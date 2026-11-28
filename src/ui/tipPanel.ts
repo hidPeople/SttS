@@ -46,7 +46,7 @@ function paintPaper(ctx: CanvasRenderingContext2D, w: number, h: number, light: 
 export class TipPanel extends Phaser.GameObjects.Container {
   private paper = document.createElement('canvas');
   private texture: Phaser.Textures.CanvasTexture;
-  private image: Phaser.GameObjects.Image;
+  readonly surface: Phaser.GameObjects.Image;
   private motion?: Phaser.Tweens.Tween;
   private content?: string;
   private links: { id: string; box: Phaser.Geom.Rectangle }[] = [];
@@ -60,8 +60,15 @@ export class TipPanel extends Phaser.GameObjects.Container {
     super(scene);
     this.excluded = new Set(ancestors);
     this.texture = scene.textures.createCanvas('tip-paper-' + nextTexture++, 1, 1)!;
-    this.image = new Phaser.GameObjects.Image(scene, 0, 0, this.texture.key).setOrigin(0).setScale(1 / resolution);
-    this.add(this.image);
+    this.surface = new Phaser.GameObjects.Image(scene, 0, 0, this.texture.key).setOrigin(0).setScale(1 / resolution);
+    this.surface.setInteractive(); // setSizeToFrame also resizes Phaser's default hit area.
+    // Let pointer movement reach the related-term navigator. Consume clicks and scrolls
+    // before scene-wide handlers (enemy selection, log scrolling, right-click menu).
+    const stopClick = (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => event.stopPropagation();
+    this.surface.on('pointerdown', stopClick);
+    this.surface.on('pointerup', stopClick);
+    this.surface.on('wheel', (_pointer: Phaser.Input.Pointer, _dx: number, _dy: number, _dz: number, event: Phaser.Types.Input.EventData) => event.stopPropagation());
+    this.add(this.surface);
     scene.add.existing(this);
     this.setVisible(false);
     this.once('destroy', () => {
@@ -151,7 +158,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
       }
     });
     this.texture.setSize(this.paper.width, this.paper.height);
-    this.image.setSizeToFrame();
+    this.surface.setSizeToFrame();
   }
 
   private draw(progress: number): void {
@@ -249,6 +256,4 @@ export class TipPanel extends Phaser.GameObjects.Container {
       new Phaser.Geom.Rectangle(this.child.x, this.child.y, this.child.width, this.child.height),
     );
   }
-
-  get hasLinks(): boolean { return this.links.length > 0; }
 }

@@ -37,7 +37,7 @@ function setup(definition, finishOpening=true, heldBeforeShow=false){
  win.addEventListener('keyup',event=>globalHeld.delete(event.code));
  win.addEventListener('blur',()=>globalHeld.clear());doc.addEventListener('visibilitychange',()=>globalHeld.clear());
  const key=(type,code='ControlLeft',repeat=false)=>{const event=new Event(type,{cancelable:true});Object.assign(event,{code,repeat});win.dispatchEvent(event);};
- const Controller=new Function('TutorialTipRuntime','GAME_FONT','KeyboardNavigation','TipPanel','TUTORIAL_TIP_PRESENTATION','TOOLTIP_LAYOUT','onPrimaryClick','NOVEL_CONTROLS','window','document','isControlKeyHeld',`${code};return TutorialTips;`)(TutorialTipRuntime,'font',{for:()=>navigation},class extends Node { show(){this.width=120;this.height=60;} },TUTORIAL_TIP_PRESENTATION,TOOLTIP_LAYOUT,onPrimaryClick,NOVEL_CONTROLS,win,doc,codes=>codes.some(code=>globalHeld.has(code)));
+ const Controller=new Function('TutorialTipRuntime','GAME_FONT','KeyboardNavigation','TipPanel','TUTORIAL_TIP_PRESENTATION','TOOLTIP_LAYOUT','onPrimaryClick','NOVEL_CONTROLS','window','document','isControlKeyHeld',`${code};return TutorialTips;`)(TutorialTipRuntime,'font',{for:()=>navigation},class extends Node { surface=new Node(); show(){this.width=120;this.height=60;} },TUTORIAL_TIP_PRESENTATION,TOOLTIP_LAYOUT,onPrimaryClick,NOVEL_CONTROLS,win,doc,codes=>codes.some(code=>globalHeld.has(code)));
  const scene={events:new EventEmitter(),time:{now:0},scale:{width:1280,height:720},add:{rectangle:(x,y)=>new Node(x,y),text:(x,y,text,style)=>new Node(x,y,style),container:(x,y,children=[])=>new Node(x,y).add(children)}};
  const tweens=[];
  scene.game={loop:{now:0},scene:{getScenes:()=>[scene]}};
@@ -158,8 +158,8 @@ test('event Tips interrupt resolution after menus close and release the caller o
 
 test('panel clicks advance pages and dismiss single-page Tips, respecting lock and primary-only input',()=>{
  for(const pages of [[faint.pages[0]],faint.pages]){
-  const h=setup({...faint,pages},false),shield=h.c.root.children[0];
-  const click=(button=0)=>shield.emit('pointerup',{x:h.c.panel.x+10,y:h.c.panel.y+10,button},0,0,{stopPropagation(){}});
+  const h=setup({...faint,pages},false);
+  const click=(button=0)=>h.c.panel.surface.emit('pointerup',{x:h.c.panel.x+10,y:h.c.panel.y+10,button},0,0,{stopPropagation(){}});
   click();assert.equal(h.c.pageIndex,0);assert.equal(h.c.active,true);
   h.scene.game.loop.now=TUTORIAL_TIP_PRESENTATION.inputLockDuration;
   for(const button of [1,2,3,4])click(button);

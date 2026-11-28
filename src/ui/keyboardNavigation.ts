@@ -135,7 +135,10 @@ export class KeyboardNavigation {
     this.keyboardMode = false;
     this.outline.clear();
     const object = this.selected?.object;
-    if (wasKeyboard && object?.active && !this.scene.input.hitTestPointer(this.scene.input.activePointer).includes(object)) {
+    if (!wasKeyboard || !object?.active) return;
+    const pointer = this.scene.input.activePointer;
+    const top = this.scene.input.sortGameObjects(this.scene.input.hitTestPointer(pointer), pointer)[0];
+    if (object !== top) {
       // A keyboard-picked card may never have received a real pointerover/out pair.
       // Release its visual hover while retaining the navigation position.
       object.emit('keyboardblur', true);

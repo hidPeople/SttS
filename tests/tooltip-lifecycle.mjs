@@ -164,6 +164,47 @@ test('the pointer may cross the anchor gap and a child tip, then dismiss the bra
   assert.equal(s.tooltipHover.source, undefined);
 });
 
+test('the paper captures presses, releases and scroll events but lets term navigation receive moves', () => {
+  const code = ts.transpileModule(fs.readFileSync('src/ui/tipPanel.ts', 'utf8')
+    .replace(/^import [^\r\n]*;\r?$/gm, '').replace('export class', 'class'),
+    { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+  class Image extends EventEmitter {
+    setOrigin() { return this; }
+    setScale() { return this; }
+    setInteractive() { this.interactive = true; return this; }
+  }
+  class Container extends ObjectNode { setVisible(visible) { this.visible = visible; } }
+  const TipPanel = new Function('Phaser', 'document', 'TOOLTIP_LAYOUT', code + ';return TipPanel;')(
+    { GameObjects: { Container, Image } }, { createElement: () => ({}) }, {screenMargin: 0});
+  const panel = new TipPanel({ textures: { createCanvas: () => ({key:'tip'}) }, add: { existing() {} } });
+  assert.equal(panel.surface.interactive, true);
+  for (const [event, args] of [['pointerdown', [0, 0]], ['pointerup', [0, 0]], ['wheel', [0, 1, 0]], ['pointermove', [0, 0]]]) {
+    let stopped = false;
+    panel.surface.emit(event, {}, ...args, { stopPropagation() { stopped = true; } });
+    assert.equal(stopped, event !== 'pointermove', event);
+  }
+});
+
+test('a tip without links also shields its background until the pointer leaves the paper', () => {
+  const h = setup(), hover = h.s.tooltipHover;
+  const paper = new Rectangle(50, 50, 100, 50);
+  hover.panel = () => ({ visible: true, containsTree: (x, y) => paper.contains(x, y),
+    visit: (x, y) => paper.contains(x, y), onPathToChild: () => false });
+  const source = h.bind(); h.advance(300);
+  h.s.input.activePointer = {x: 80, y: 80};
+  source.emit('pointerout');
+  const underneath = h.bind();
+  h.s.input.emit('pointermove', h.s.input.activePointer);
+  h.advance(600);
+  assert.equal(hover.coversPointer(), true);
+  assert.equal(hover.source, source);
+  h.s.input.activePointer.x = 160;
+  h.s.input.emit('pointermove', h.s.input.activePointer);
+  assert.equal(hover.coversPointer(), false);
+  h.advance(300);
+  assert.equal(hover.source, underneath);
+});
+
 test('an adjacent icon replaces the previous branch only after its own uninterrupted hover delay', () => {
   const h = setup(), a = h.bind(); h.advance(300);
   a.emit('pointerout'); h.advance(40);

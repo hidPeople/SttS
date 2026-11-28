@@ -4630,6 +4630,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.hoveredCardUid || this.handInputLocked || (this.isAnimating && !this.handSelection) || this.isGameOver || !this.isPlayerTurn
       || (this.isModalOpen() && !this.handSelection) || !this.input.manager.isOver || !this.input.enabled
       || this.game.scene.getScenes(true).slice(-1)[0] !== this
+      || this.tooltipHover.coversPointer()
       || (navigation.current && navigation.isKeyboardSelected(navigation.current.object))) return;
     const pointer = this.input.activePointer;
     const candidates = this.input.hitTestPointer(pointer).filter(object => {
@@ -4652,7 +4653,7 @@ export class BattleScene extends Phaser.Scene {
     }
     // A programmatic pointerover does not populate Phaser's pointer-over list.
     // On the next real mouse movement, explicitly release it if necessary.
-    if (!this.input.manager.isOver || !this.input.hitTestPointer(this.input.activePointer).includes(view.hitArea)) {
+    if (!this.input.manager.isOver || this.tooltipHover.coversPointer() || !this.input.hitTestPointer(this.input.activePointer).includes(view.hitArea)) {
       this.transferredHoverUid = undefined;
       view.hitArea.emit('pointerout', this.input.activePointer);
     }

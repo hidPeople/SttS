@@ -16,7 +16,7 @@ export function bindCardTermHover(scene: Phaser.Scene, description: Phaser.GameO
     active = undefined;
   };
   const findTerm = () => {
-    if (!scene.input.manager.isOver || !options.enabled()) return undefined;
+    if (!scene.input.manager.isOver || !options.enabled() || hover.coversPointer()) return undefined;
     const pointer = scene.input.activePointer;
     for (const line of description.list as Phaser.GameObjects.Container[]) {
       const text = line.list.find((object) => object instanceof Phaser.GameObjects.Text

@@ -124,7 +124,10 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
   thumb.on('pointerdown', (pointer: Phaser.Input.Pointer) => { if (pointer.button !== 0) return; dragOffset = pointer.y - thumb.y; });
   track.on('pointerdown', (pointer: Phaser.Input.Pointer) => { if (pointer.button === 0) scrollTo((pointer.y - viewport.y - thumbHeight / 2) / (viewport.height - thumbHeight) * maxScroll); });
   const move = (pointer: Phaser.Input.Pointer) => {
-    if (dragOffset !== undefined) scrollTo((pointer.y - dragOffset - viewport.y) / (viewport.height - thumbHeight) * maxScroll);
+    if (dragOffset === undefined) return;
+    // A foreground tip can consume the release after a drag leaves the scrollbar.
+    if (!pointer.leftButtonDown()) { dragOffset = undefined; return; }
+    scrollTo((pointer.y - dragOffset - viewport.y) / (viewport.height - thumbHeight) * maxScroll);
   };
   const release = () => { dragOffset = undefined; };
   scene.input.keyboard?.on('keydown', key);

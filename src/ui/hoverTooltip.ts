@@ -53,7 +53,7 @@ export class HoverTooltip {
     if (this.displayed?.source === source) {
       this.displayed.show = show;
       show();
-    } else if (!pointer || !this.overBranch()) this.scheduleCandidate();
+    } else if (!pointer || !this.coversPointer()) this.scheduleCandidate();
   }
 
   private scheduleCandidate(): void {
@@ -61,7 +61,7 @@ export class HoverTooltip {
     this.timer = this.scene.time.delayedCall(TOOLTIP_HOVER_DELAY, () => {
       this.timer = undefined;
       const next = this.candidate;
-      if (!next || (this.pointerCandidate && this.overBranch())) return;
+      if (!next || (this.pointerCandidate && this.coversPointer())) return;
       for (let target = next.source; target; target = target.parentContainer) {
         if (!target.active || !target.willRender(this.scene.cameras.main)) {
           this.leaveSource(next.source);
@@ -75,17 +75,16 @@ export class HoverTooltip {
     });
   }
 
-  private overBranch(): boolean {
+  coversPointer(): boolean {
     const panel = this.panel?.();
-    if (!this.displayed || !panel?.visible || !panel.hasLinks) return false;
-    const { x, y } = this.scene.input.activePointer;
-    return panel.containsTree(x, y);
+    const pointer = this.scene.input.activePointer;
+    return Boolean(panel?.visible && pointer && panel.containsTree(pointer.x, pointer.y));
   }
 
   private pointerMove(pointer: Phaser.Input.Pointer): void {
     if (!this.displayed) return;
     const panel = this.panel?.();
-    if (panel?.hasLinks && panel.visit(pointer.x, pointer.y)) {
+    if (panel?.visit(pointer.x, pointer.y)) {
       this.stopClose();
       if (this.pointerCandidate) this.stopOpening();
     } else if (this.candidate) this.scheduleCandidate();
@@ -93,13 +92,13 @@ export class HoverTooltip {
   }
 
   private scheduleClose(): void {
-    if (!this.displayed || this.candidate || this.closeTimer || this.overBranch()) return;
+    if (!this.displayed || this.candidate || this.closeTimer || this.coversPointer()) return;
     this.closeTimer = this.scene.time.delayedCall(TOOLTIP_HOVER_DELAY, () => {
       this.closeTimer = undefined;
       const panel = this.panel?.();
       const pointer = this.scene.input.activePointer;
       if (panel?.visible && pointer && panel.onPathToChild(pointer.x, pointer.y)) return;
-      if (!this.candidate && !this.overBranch()) this.dismissDisplayed();
+      if (!this.candidate && !this.coversPointer()) this.dismissDisplayed();
     });
   }
 

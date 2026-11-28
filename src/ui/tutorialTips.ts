@@ -230,6 +230,7 @@ export class TutorialTips {
     // Rebuild only the text panel; keep shade, input shield, shared highlights and paused sprites.
     this.panel?.destroy(true);
     this.panel = new TipPanel(this.scene, undefined, true);
+    onPrimaryClick(this.panel.surface, () => this.advance());
     this.panel.show(this.host.text(page));
     this.width = this.panel.width;
     this.height = this.panel.height;
