@@ -638,6 +638,7 @@ export class BattleScene extends Phaser.Scene {
     this.tooltipHover = new HoverTooltip(this, () => {
       this.clearStatusTooltipSource();
       this.statusTooltip?.hide();
+      if (this.transferredHoverUid && this.sys.isActive()) this.releaseTransferredHover();
       this.game.events.emit('battle-tooltip-hide');
     }, () => this.statusTooltip);
     this.enemies = [];
@@ -4651,12 +4652,28 @@ export class BattleScene extends Phaser.Scene {
       this.transferredHoverUid = undefined;
       return;
     }
-    // A programmatic pointerover does not populate Phaser's pointer-over list.
-    // On the next real mouse movement, explicitly release it if necessary.
-    if (!this.input.manager.isOver || this.tooltipHover.coversPointer() || !this.input.hitTestPointer(this.input.activePointer).includes(view.hitArea)) {
-      this.transferredHoverUid = undefined;
-      view.hitArea.emit('pointerout', this.input.activePointer);
+    // Phaser no longer tracks the card while its tip is the pointer target.
+    const pointer = this.input.activePointer;
+    if (this.input.manager.isOver) {
+      if (this.pointerOnHandCardTip(view)) return;
+      if (this.input.sortGameObjects(this.input.hitTestPointer(pointer), pointer)[0] === view.hitArea) return;
     }
+    this.transferredHoverUid = undefined;
+    view.hitArea.emit('pointerout', pointer);
+  }
+
+  private pointerOnHandCardTip(view: CardView): boolean {
+    return this.statusTooltipOwner === view.container && this.tooltipHover.coversPointer();
+  }
+
+  private finishHandHoverExit(view: CardView): void {
+    const uid = view.card.uid;
+    if (this.hoveredCardUid !== uid || KeyboardNavigation.for(this).isKeyboardSelected(view.hitArea)) return;
+    if (this.input.manager.isOver && this.pointerOnHandCardTip(view)) {
+      this.transferredHoverUid = uid;
+      return;
+    }
+    this.setHoveredCard(undefined, () => this.resumeHandHover(uid));
   }
 
   private isHandCardReady(view: CardView): boolean {
@@ -4917,11 +4934,7 @@ export class BattleScene extends Phaser.Scene {
       this.tooltipHover.cancelWithin(view.container, true);
       if (this.hoveredCardUid === card.uid) {
         this.hoverRelease?.remove(false);
-        this.hoverRelease = this.time.delayedCall(65, () => {
-          if (this.hoveredCardUid === card.uid && !KeyboardNavigation.for(this).isKeyboardSelected(bg)) {
-            this.setHoveredCard(undefined, () => this.resumeHandHover(card.uid));
-          }
-        });
+        this.hoverRelease = this.time.delayedCall(65, () => this.finishHandHoverExit(view));
       }
     });
     this.cardInspection!.bind(bg,

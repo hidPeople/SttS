@@ -13,11 +13,12 @@ const hoverCode = ts.transpileModule(fs.readFileSync('src/ui/hoverTooltip.ts', '
 const HoverTooltip = new Function('Phaser', `${hoverCode};return HoverTooltip;`)(Phaser);
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync('src/scenes/BattleScene.ts', 'utf8'), ts.ScriptTarget.Latest, true);
 const sceneClass = source.statements.find(node => ts.isClassDeclaration(node) && node.name.text === 'BattleScene');
-const methods = ['setHandInputLocked', 'markCardExiting', 'renderStatusIcons', 'orderedStatusEntries'].map(name => sceneClass.members.find(node => node.name?.getText(source) === name).getText(source)).join('\n');
+const methods = ['setHandInputLocked', 'markCardExiting', 'renderStatusIcons', 'orderedStatusEntries',
+  'pointerOnHandCardTip', 'finishHandHoverExit', 'releaseTransferredHover'].map(name => sceneClass.members.find(node => node.name?.getText(source) === name).getText(source)).join('\n');
 const transitions = source.statements.find(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(source) === 'STATUS_REMOVAL_TRANSITIONS')).getText(source);
 const code = ts.transpileModule(`${transitions}\nclass Harness { ${methods} }`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const Harness = new Function('KeyboardNavigation', 'PLAYER_STATUS_HUD_LAYOUT', 'ICON_HUD_LAYOUT', `${code};return Harness;`)(
-  { for: () => ({ register() {} }) }, { iconSize: 34 }, { enemyStatusSize: 30, statusColumns: 8, gap: 2, statusRowGap: 4 });
+  { for: () => ({ register() {}, isKeyboardSelected: () => false }) }, { iconSize: 34 }, { enemyStatusSize: 30, statusColumns: 8, gap: 2, statusRowGap: 4 });
 
 class ObjectNode extends EventEmitter {
   active = true; list = []; data = new Map(); x = 0; y = 0;
@@ -203,6 +204,41 @@ test('a tip without links also shields its background until the pointer leaves t
   assert.equal(hover.coversPointer(), false);
   h.advance(300);
   assert.equal(hover.source, underneath);
+});
+
+test('only the source hand card stays enlarged across its tip and descendants, then releases on exit', () => {
+  const { s } = setup();
+  const view = { card: {uid: 'card'}, container: new ObjectNode(), hitArea: new ObjectNode() };
+  const paper = new Rectangle(20, 20, 80, 40), child = new Rectangle(100, 20, 70, 40);
+  s.cardViews.set('card', view);
+  s.hoveredCardUid = 'card';
+  s.statusTooltipOwner = view.container;
+  s.input.manager = {isOver: true};
+  s.input.activePointer = {x: 50, y: 40};
+  let hits = [];
+  s.input.hitTestPointer = () => hits;
+  s.input.sortGameObjects = objects => objects;
+  s.tooltipHover.panel = () => ({visible: true, containsTree: (x, y) => paper.contains(x, y) || child.contains(x, y)});
+  s.setHoveredCard = uid => { s.hoveredCardUid = uid; };
+  view.hitArea.on('pointerout', () => s.finishHandHoverExit(view));
+
+  s.finishHandHoverExit(view);
+  assert.equal(s.transferredHoverUid, 'card');
+  s.input.activePointer.x = 130;
+  s.releaseTransferredHover();
+  assert.equal(s.hoveredCardUid, 'card');
+  s.input.activePointer.x = 10;
+  hits = [view.hitArea];
+  s.releaseTransferredHover();
+  assert.equal(s.hoveredCardUid, 'card', 'returning to the card preserves its hover');
+  hits = [new ObjectNode(), view.hitArea];
+  s.releaseTransferredHover();
+  assert.equal(s.hoveredCardUid, undefined, 'a different foreground control over the card ends its hover');
+  s.hoveredCardUid = 'card';
+  s.statusTooltipOwner = new ObjectNode();
+  s.input.activePointer.x = 50;
+  s.finishHandHoverExit(view);
+  assert.equal(s.hoveredCardUid, undefined, 'a tip belonging to another source cannot keep the card enlarged');
 });
 
 test('an adjacent icon replaces the previous branch only after its own uninterrupted hover delay', () => {
