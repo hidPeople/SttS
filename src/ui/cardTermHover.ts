@@ -12,7 +12,7 @@ export function bindCardTermHover(scene: Phaser.Scene, description: Phaser.GameO
   let active: Phaser.GameObjects.Text | undefined;
   let lastText = '', lastX = 0, lastY = 0;
   const clear = () => {
-    if (active) hover.cancelSource(active);
+    if (active) hover.leaveSource(active);
     active = undefined;
   };
   const findTerm = () => {
@@ -35,7 +35,7 @@ export function bindCardTermHover(scene: Phaser.Scene, description: Phaser.GameO
     lastText = content; lastX = bounds.centerX; lastY = bounds.top;
     hover.request(text, () => {
       // Scrolling can hide a term before the scene's next UPDATE callback.
-      if (findTerm() !== text) { hover.cancelSource(text); return; }
+      if (findTerm() !== text) { hover.leaveSource(text); return; }
       options.show(content, text.getBounds());
     });
   };

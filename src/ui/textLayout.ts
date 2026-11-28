@@ -84,26 +84,6 @@ export function setPunctuationAwareWordWrap(textObject: Phaser.GameObjects.Text,
   ).map((line) => line.map((segment) => segment.text).join('')).join('\n'));
 }
 
-export function sizeTooltipText(textObject: Phaser.GameObjects.Text, text: string, width: number, maxHeight: number): { width: number; height: number } {
-  textObject.setFontSize(TOOLTIP_LAYOUT.fontSize);
-  setPunctuationAwareWordWrap(textObject, width - TOOLTIP_LAYOUT.paddingX * 2);
-  textObject.setText(text);
-  // Only exceptionally long Tips need a smaller font to remain on screen.
-  let fontSize = TOOLTIP_LAYOUT.fontSize;
-  while (textObject.height + TOOLTIP_LAYOUT.paddingY * 2 + fontSize > maxHeight && fontSize > 1) {
-    textObject.setFontSize(--fontSize);
-  }
-  // Retain the wrapping limit, but trim unused width after wrapping. Extend the
-  // previous padding by half the actual font size on every side for rough edges.
-  const paddingX = TOOLTIP_LAYOUT.paddingX + fontSize * TOOLTIP_LAYOUT.edgePaddingRatio;
-  const paddingY = TOOLTIP_LAYOUT.paddingY + fontSize * TOOLTIP_LAYOUT.edgePaddingRatio;
-  textObject.setPosition(paddingX, paddingY);
-  return {
-    width: Math.ceil(textObject.width + paddingX * 2),
-    height: Math.ceil(textObject.height + paddingY * 2),
-  };
-}
-
 /** Position a fitted HUD tooltip; preserve the nominal-width anchor used by card terms. */
 export function tooltipPosition(x: number, y: number, width: number, height: number, screenWidth: number, screenHeight: number, above = false): { x: number; y: number } {
   const margin = TOOLTIP_LAYOUT.screenMargin;

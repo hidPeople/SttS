@@ -103,13 +103,12 @@ test('inspected card terms keep Tips enabled and render above the inspection ove
   .map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
  const code=ts.transpileModule(`class Harness {${methods}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
  let options,emitted;
- const Harness=new Function('bindCardTermHover','TOOLTIP_LAYOUT','SCREEN_WIDTH','SCREEN_HEIGHT','sizeTooltipText','tooltipPosition',`${code};return Harness;`)(
-  (_scene,_description,_hover,value)=>{options=value;},{maxWidth:260,screenMargin:8},1280,720,
-  ()=>({width:180,height:48}),(x,y)=>({x,y}));
+ const Harness=new Function('bindCardTermHover','TOOLTIP_LAYOUT',`${code};return Harness;`)(
+  (_scene,_description,_hover,value)=>{options=value;},{maxWidth:260,screenMargin:8});
  const h=new Harness(),preview={active:true,visible:true},description={};
  Object.assign(h,{cardInspection:{active:true},tooltipHover:{},cardTermDescription:term=>`Tips:${term}`,
-  statusTooltip:{visible:false,setDepth(value){this.depth=value;return this;},setPosition(x,y){Object.assign(this,{x,y});return this;},setVisible(value){this.visible=value;return this;}},
-  statusTooltipBg:{fit(width,height){this.size=[width,height];}},statusTooltipText:{},game:{events:{emit:(...args)=>{emitted=args;}}}});
+  statusTooltip:{visible:false,show(){this.visible=true;},place(x,y){Object.assign(this,{x,y});},setDepth(value){this.depth=value;return this;},setPosition(x,y){Object.assign(this,{x,y});return this;},setVisible(value){this.visible=value;return this;}},
+  game:{events:{emit:(...args)=>{emitted=args;}}}});
  h.bindInspectedCardTermTooltip(preview,description);
  assert.equal(options.enabled(),true);assert.equal(options.describe('Block'),'Tips:Block');
  options.show('description',{centerX:400,top:300});

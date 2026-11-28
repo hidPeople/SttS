@@ -4,7 +4,7 @@ import { RELIC_DEFINITIONS } from '../data/relics';
 import { CARD_SYSTEM_TERMS, CARD_SYSTEM_TERM_COLOR, CARD_BLOCK_CARRY_DESCRIPTION, CARD_EFFECT_TEXT, CARD_TEXT_TARGETS, CARD_VALUE_BASES, CARD_TEXT_PHRASES, CARD_CONDITION_NAMES, CARD_CONDITION_OPERATORS, CARD_BOOLEAN_CONDITIONS } from '../data/cardText';
 import { localizeGameText } from './gameText';
 import { SETTINGS_STATE, formatNamedDescription, type Language, type LocalizedText } from './localization';
-import type { CardDefinition, StatusEffect, EffectDefinition, CardTextSection, ConditionDefinition } from './types';
+import type { CardDefinition, StatusEffect, EffectDefinition, CardTextSection, ConditionDefinition, StatusOwner } from './types';
 
 export type CardTerm = StatusEffect | keyof typeof CARD_SYSTEM_TERMS;
 export type CardTextSegment = { text: string; term?: CardTerm; bold?: boolean; color?: string; noWrap?: boolean; };
@@ -22,10 +22,18 @@ export interface CardTextContext {
   preview?: (effect: EffectDefinition) => CardEffectPreview;
 }
 export function isCardSystemTerm(term: CardTerm): term is keyof typeof CARD_SYSTEM_TERMS { return Object.prototype.hasOwnProperty.call(CARD_SYSTEM_TERMS, term); }
-export function cardTermDescription(term: CardTerm, carryBlock = false, language: Language = SETTINGS_STATE.language): string {
+export function statusTipHeading(status: StatusEffect, language: Language): string {
+  const definition = STATUS_DESCRIPTIONS[status];
+  const name = localizeGameText(definition.name, language);
+  if (definition.exclusiveGroup !== 'arousal') return name;
+  const level = definition.groupRank === 4 ? 'MAX' : definition.groupRank;
+  return `${language === 'ja' ? '欲情' : 'Arousal'} Lv.${level} ｜ ${name}`;
+}
+export function cardTermDescription(term: CardTerm, carryBlock = false, language: Language = SETTINGS_STATE.language, owner?: StatusOwner): string {
   const definition = isCardSystemTerm(term) ? CARD_SYSTEM_TERMS[term] : STATUS_DESCRIPTIONS[term];
-  const description = term === 'block' && carryBlock ? CARD_BLOCK_CARRY_DESCRIPTION : definition.description;
-  return formatNamedDescription(localizeGameText(definition.name, language), localizeGameText(description, language), language);
+  const description = term === 'block' && carryBlock ? CARD_BLOCK_CARRY_DESCRIPTION
+    : owner && !isCardSystemTerm(term) ? STATUS_DESCRIPTIONS[term].descriptionsByOwner?.[owner] ?? definition.description : definition.description;
+  return formatNamedDescription(isCardSystemTerm(term) ? localizeGameText(definition.name, language) : statusTipHeading(term, language), localizeGameText(description, language), language);
 }
 const formatNumber = (value: number) => String(Number(value.toFixed(4)));
 const segments = (text: string, bold = false): CardTextSegment[] => text ? [{ text, ...(bold ? { bold } : {}) }] : [];

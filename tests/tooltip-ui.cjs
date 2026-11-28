@@ -86,16 +86,10 @@ const fs = require('node:fs');
           const s = testGame.scene.getScene(sceneName), battle = sceneName === 'BattleScene';
           if (battle) s.showStatusTooltipText(text, 640 - 180, 700, true);
           else s.showTooltip(text, 640 - 180, 700, true);
-          const bg = battle ? s.statusTooltipBg : s.tooltipBg, label = battle ? s.statusTooltipText : s.tooltipText;
           const root = battle ? s.statusTooltip : s.tooltip;
-          return { width: bg.displayWidth, height: bg.displayHeight, textWidth: label.width, textHeight: label.height,
-            x: label.x, y: label.y, font: Number.parseFloat(label.style.fontSize), center: root.x + bg.displayWidth / 2,
-            top: root.y, bottom: root.y + bg.displayHeight };
+          return { width: root.width, height: root.height, center: root.x + root.width / 2,
+            top: root.y, bottom: root.y + root.height };
         }, { sceneName, text: cases[i] });
-        assert.equal(layout.x, 14 + layout.font / 2);
-        assert.equal(layout.y, 12 + layout.font / 2);
-        assert.ok(Math.abs(layout.width - (layout.textWidth + 2 * layout.x)) < 1.01);
-        assert.ok(Math.abs(layout.height - (layout.textHeight + 2 * layout.y)) < 1.01);
         assert.ok(Math.abs(layout.center - 640) < 0.01, 'card term stays centred above its anchor');
         assert.ok(layout.top >= 8 && layout.bottom <= 712, 'long Tips stay inside the screen');
         assert.ok(layout.width <= 375, 'wrapping keeps the established text width');

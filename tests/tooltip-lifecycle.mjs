@@ -3,9 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
 import EventEmitter from 'eventemitter3';
+import Line from 'phaser/src/geom/line/Line.js';
+import Rectangle from 'phaser/src/geom/rectangle/Rectangle.js';
+import LineToRectangle from 'phaser/src/geom/intersects/LineToRectangle.js';
 
 const Phaser = { Scenes: { Events: { PAUSE: 'pause', SLEEP: 'sleep', SHUTDOWN: 'shutdown' } }, GameObjects: { Events: { DESTROY: 'destroy' } } };
-const hoverCode = ts.transpileModule(fs.readFileSync('src/ui/hoverTooltip.ts', 'utf8').replace("import Phaser from 'phaser';", '').replaceAll('export ', ''), { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+Phaser.Geom = { Line, Rectangle, Intersects: { LineToRectangle } };
+const hoverCode = ts.transpileModule(fs.readFileSync('src/ui/hoverTooltip.ts', 'utf8').replace(/^import [^\r\n]*;\r?$/gm, '').replaceAll('export ', ''), { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const HoverTooltip = new Function('Phaser', `${hoverCode};return HoverTooltip;`)(Phaser);
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync('src/scenes/BattleScene.ts', 'utf8'), ts.ScriptTarget.Latest, true);
 const sceneClass = source.statements.find(node => ts.isClassDeclaration(node) && node.name.text === 'BattleScene');
@@ -66,7 +70,7 @@ test('visible HUD tips remain through hand locks and update live content without
   const hides = h.counts().hides;
   h.s.setHandInputLocked(true); h.s.setHandInputLocked(false); h.s.tooltipHover.refreshVisible();
   assert.equal(h.counts().hides, hides); assert.equal(h.counts().shows, 2);
-  node.emit('pointerout'); assert.equal(h.counts().hides, hides + 1);
+  node.emit('pointerout'); h.advance(300); assert.equal(h.counts().hides, hides + 1);
   h.s.tooltipHover.refreshVisible(); assert.equal(h.counts().shows, 2);
 });
 
@@ -136,4 +140,73 @@ test('display filtering handles all three stages, ignores zero stacks and preser
   assert.deepEqual(h.s.orderedStatusEntries(statuses), [['OrgasmsHell', 1], ['Focused', 2]]);
   statuses.delete('OrgasmsHell');
   assert.deepEqual(h.s.orderedStatusEntries(statuses), [['MultipleOrgasms', 1], ['Focused', 2]]);
+});
+
+test('the pointer may cross the anchor gap and a child tip, then dismiss the branch beyond its edge', () => {
+  const { s, bind, advance } = setup();
+  const parent = new Rectangle(30, 100, 100, 60), child = new Rectangle(130, 110, 110, 60);
+  const panel = { ...parent, visible: true, hasLinks: true,
+    containsTree: (x, y) => parent.contains(x,y) || child.contains(x,y),
+    visit: (x, y) => panel.containsTree(x, y), onPathToChild: () => false };
+  s.tooltipHover.panel = () => panel;
+  const source = bind(); advance(300);
+  const move = (x, y, lastX, lastY) => {
+    s.input.activePointer = {x, y, prevPosition: {x: lastX, y: lastY}};
+    s.input.emit('pointermove', s.input.activePointer);
+  };
+  move(55, 90, 55, 85); source.emit('pointerout');
+  for (const [x, y, prevX, prevY] of [[55, 95, 55, 90], [55, 115, 55, 95], [175, 130, 55, 115]]) {
+    move(x, y, prevX, prevY);
+    assert.equal(s.tooltipHover.source, source);
+  }
+  move(247, 130, 175, 130);
+  advance(300);
+  assert.equal(s.tooltipHover.source, undefined);
+});
+
+test('an adjacent icon replaces the previous branch only after its own uninterrupted hover delay', () => {
+  const h = setup(), a = h.bind(); h.advance(300);
+  a.emit('pointerout'); h.advance(40);
+  const b = h.bind(); a.emit('keyboardblur', true); a.emit('pointerout');
+  const hides = h.counts().hides;
+  h.advance(299);
+  assert.equal(h.s.tooltipHover.source, a);
+  assert.equal(h.counts().hides, hides);
+  h.advance(1);
+  assert.equal(h.s.tooltipHover.source, b);
+  assert.equal(h.counts().shows, 2);
+});
+
+test('foreground terms win over underlying icons during transit and while reading a grandchild', () => {
+  const h = setup(), hover = h.s.tooltipHover;
+  const visits = [];
+  const rects = [new Rectangle(70, 60, 180, 70), new Rectangle(250, 110, 160, 90)];
+  const tipSource = ts.createSourceFile('tipPanel.ts', fs.readFileSync('src/ui/tipPanel.ts', 'utf8'), ts.ScriptTarget.Latest, true);
+  const tipClass = tipSource.statements.find(node => ts.isClassDeclaration(node) && node.name.text === 'TipPanel');
+  const pathMethod = tipClass.members.find(node => node.name?.getText(tipSource) === 'onPathToChild').getText(tipSource);
+  const code = ts.transpileModule('class Tip { ' + pathMethod + ' }', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+  const Tip = new Function('Phaser', code + ';return Tip;')(Phaser);
+  const panel = Object.assign(new Tip(), { x:70, y:60, visible: true, hasLinks: true,
+    scene:{scale:{width:1280,height:720}}, childLink:new Rectangle(68,50,44,20),
+    child:Object.assign(new Tip(), { x:180, y:50, width:160, height:90 }),
+    containsTree: (x, y) => rects.some(rect => rect.contains(x, y)),
+    visit(x,y) { if (!this.containsTree(x,y)) return false; visits.push([x,y]); return true; } });
+  hover.panel = () => panel;
+  const move = (x, y) => {
+    h.s.input.activePointer = { x, y };
+    h.s.input.emit('pointermove', h.s.input.activePointer);
+  };
+  move(40, 30);
+  const relic = h.bind(); h.advance(300); relic.emit('pointerout');
+  const adjacent = h.bind(); relic.emit('keyboardblur', true); relic.emit('pointerout'); h.advance(220);
+  move(140, 115); h.advance(350); adjacent.emit('pointerout');
+  move(235, 135); h.advance(500); // Slow diagonal crossing outside both paper rectangles.
+  move(280, 150);
+  const underneath = h.bind(); adjacent.emit('keyboardblur', true); adjacent.emit('pointerout');
+  h.advance(600);
+  assert.deepEqual(visits, [[140,115], [280,150]]);
+  assert.equal(hover.source, relic);
+  assert.equal(h.counts().shows, 1);
+  move(430, 180); h.advance(300); // Still over the same underlying control after leaving the paper.
+  assert.equal(hover.source, underneath);
 });

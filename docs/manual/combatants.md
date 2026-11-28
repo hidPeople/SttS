@@ -6,7 +6,7 @@
 
 `statuses.ts`の状態定義に任意の`epGrowthPerTurn`を指定すると、その状態を持つ対象の被EP倍率がプレイヤーのターン開始ごとに成長します。1以上の倍率を指定し、省略時は成長しません。付与直後は1倍で、各ターンに`epGrowthPerTurn ^ 現在スタック数`を累積倍率へ乗算します。追加付与は以後の成長を加速し、過去の成長には遡及しません。
 
-敵専用でEPゲージが必要なら`allowedOwners: ['enemy']`、`requiresEp: true`を併記します。維持する状態は`consumeEachTurn: 0`とし、`remain: 0`なら戦闘後に持ち越しません。状態が消えると倍率は無効になり、再付与は1倍からです。倍率は戦闘セーブに保存します。説明内の`{epGrowthPerTurn}`には設定値が入ります。状態アイコンのTipsには現在倍率も表示します。
+敵専用でEPゲージが必要なら`allowedOwners: ['enemy']`、`requiresEp: true`を併記します。維持する状態は`consumeEachTurn: 0`とし、`remain: 0`なら戦闘後に持ち越しません。状態が消えると倍率は無効になり、再付与は1倍からです。倍率は戦闘セーブに保存します。説明内の`{value:epGrowthPerTurn}`には設定値が入ります。状態アイコンのTipsには現在倍率も表示します。
 
 通常の被EP倍率と乗算しますが、感度転写による倍率置換中はプレイヤー側の倍率を優先します。置換中も状態の成長は継続します。
 
@@ -66,7 +66,7 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingはbefo
 
 | 項目 | 必須 | 意味・省略時 |
 | --- | --- | --- |
-| name / description | 必須 | 名称と説明本文。Tipsはnameから「名称：本文」（英語はName: body）を自動構成する。descriptionに名称を含めない。効果文自体は自動生成しない |
+| name / description | 必須 | 名称と説明本文。Tipsはnameを見出しにし、改行して本文を表示する。descriptionに名称を含めない。効果文自体は自動生成しない |
 | remain | 必須 | 0=戦闘後解除、1=引継ぎ |
 | consumeEachTurn | 必須 | 0=通常のターン消費なし、1=通常のターン消費あり |
 | allowedOwners | 必須 | player / enemyの許可配列 |
@@ -127,7 +127,7 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 
 ## レリックと報酬
 
-レリックのdescriptionも名称を含まない本文だけを書きます。戦闘中・報酬画面のTipsと報酬候補の説明は、nameを先頭に「名称：本文」の順で表示します。動的な数値置換や本文中の改行は維持します。
+レリックのdescriptionも名称を含まない本文だけを書きます。戦闘中・報酬画面のTipsと報酬候補の説明は、nameを見出しとし、次の行から本文を表示します。動的な数値置換や本文中の改行は維持します。
 
 [relics.ts](../../src/data/relics.ts) のRELIC_DEFINITIONSでdefineRelicを使います。登録キーが一意なレリックIDになり、defineRelic内へidを重ねて書く必要はありません。name・rarity・description・triggersが必須。counter・flavors・epDamageTakenMultiplierPerOrgasm・idleOrgasmsRuleは任意。counterはアイコンに出す数値で、省略時は表示しません。自動的に回数を数える機能ではありません。triggerはtiming・effects必須、conditions・chance・flavors任意です。敵文脈が必要な効果は、対応するイベントで使います。
 
@@ -179,3 +179,9 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 `selfOnlyEpDamage`・`discardAttack`・`promotionEnergy`・`overhealBlockRatio`・`generatedExhaustDamage`は、実行キュー内の効果が初めて適用された時に、レリック定義の`flavors[FLAVOR_EVENTS.Relic.Trigger]`を呼びます。通常は各効果につき1回で、全体対象でも敵の数だけ繰り返しません。ランダム対象では実際に選んだ敵を`selectedEnemy`に渡し、全体対象では渡しません。`generatedExhaustDamage`だけは、一度の除外処理で複数枚を除外しても、レリックごとに表示を1回へまとめます。EP攻撃と対象抽選は従来どおり1枚ごとで、フレーバーの`selectedEnemy`は最初に効果が適用された敵です。別の除外処理では再び表示します。対象不在・未適用の場合は呼びません。`copyCategory`・`retainAtTurnEnd`はこのキューを経由せず、この呼び出しの対象外です。
 
 レリックアイコンは`image/icon/Relic/ID.png`で自動読込します。新規コンボ用アイコンの編集元は`tools/icon-design/combo_relics.py`です。
+
+### Tipsの効果量と関連用語
+
+状態とレリックの本文では、任意の位置に `{value:hpDrainProgress.count}` のように同じ定義内の数値を指定できます。`{value:effect.epDamage.amount}` は最初の該当効果の量、`{value:modifier.epDamageTakenMultiplier.amount}` は被EP倍率を参照します。同種の効果が複数ある場合は `{value:triggers.3.effects.1.chance|percent}%` のように、0始まりの位置を指定できます。`|percent` は割合を100倍し、`|increasePercent` は倍率の増加分を百分率にします。単位は本文に書きます。
+
+通常Tipsの本文中に状態・レリック・システム用語の表示名を書くと、その語から関連Tipsを開けます。表示中の言語の名称を使います。欲情系の見出しには段階と状態名を併記し、部位感度には部位名とレベルを表示します。

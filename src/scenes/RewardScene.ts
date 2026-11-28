@@ -1,3 +1,4 @@
+import { TipPanel } from '../ui/tipPanel';
 import { battleBgm } from '../models/bgm';
 import { createAudioSettings } from '../ui/audioSettings';
 import { BGM } from '../platform/bgm';
@@ -5,7 +6,7 @@ import { onPrimaryClick, installPointerBack } from '../ui/pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
 import { GAME_FONT } from '../ui/fonts';
 import { createDataIcon } from '../ui/dataIcon';
-import { CrayonPatch, CRAYON_COLORS, createTooltipPaint } from '../ui/crayon';
+import { CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
 import { addPlayerPortrait } from '../ui/playerPortrait';
 import { preloadSprites } from '../ui/sprites';
@@ -19,7 +20,7 @@ import { renderCardText } from '../ui/cardText';
 import { CARD_NAME_FONT_SIZE, CARD_NAME_HEIGHT, createCardShell } from '../ui/cardPresentation';
 import type { CardSelectionGlow } from '../ui/selectionGlow';
 import { HoverTooltip } from '../ui/hoverTooltip';
-import { setPunctuationAwareWordWrap, sizeTooltipText, TOOLTIP_LAYOUT, tooltipPosition } from '../ui/textLayout';
+import { setPunctuationAwareWordWrap, TOOLTIP_LAYOUT } from '../ui/textLayout';
 import { cardCategoryColor } from '../data/cardCategories';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { RELIC_DEFINITIONS } from '../data/relics';
@@ -63,10 +64,9 @@ export class RewardScene extends Phaser.Scene {
   private relicRewardViews: { id: string; container: Phaser.GameObjects.Container; hitArea: Phaser.GameObjects.Rectangle; statusText: Phaser.GameObjects.Text }[] = [];
   private modalOverlay!: Phaser.GameObjects.Container;
   private modalBack?: () => void;
-  private tooltip!: Phaser.GameObjects.Container;
+  private tooltip!: TipPanel;
+  private relayedTooltip = false;
   private tooltipHover!: HoverTooltip;
-  private tooltipBg!: CrayonPatch;
-  private tooltipText!: Phaser.GameObjects.Text;
   private relicIcons!: Phaser.GameObjects.Container;
   private localizedTextBindings: LocalizedTextBinding[] = [];
 
@@ -97,7 +97,10 @@ export class RewardScene extends Phaser.Scene {
       scope: () => this.modalOverlay?.visible ? this.modalOverlay : undefined,
       escape: () => this.goBack(),
     });
-    this.tooltipHover = new HoverTooltip(this, () => this.tooltip?.setVisible(false));
+    this.tooltipHover = new HoverTooltip(this, () => {
+      this.relayedTooltip = false;
+      this.tooltip?.hide();
+    }, () => this.tooltip);
     this.selectedCardId = this.resumeState?.selectedCardId;
     this.selectedRelicId = this.resumeState?.selectedRelicId;
     this.cardRewardViews = [];
@@ -137,10 +140,12 @@ export class RewardScene extends Phaser.Scene {
     this.createSettingsButton();
     this.createTooltip();
     this.game.events.on('battle-tooltip-show', this.showBattleTooltip, this);
-    this.game.events.on('battle-tooltip-hide', this.hideTooltip, this);
+    this.game.events.on('battle-tooltip-hide', this.hideRelayedTooltip, this);
+    this.input.on('pointermove', this.visitRelayedTooltip, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off('battle-tooltip-show', this.showBattleTooltip, this);
-      this.game.events.off('battle-tooltip-hide', this.hideTooltip, this);
+      this.game.events.off('battle-tooltip-hide', this.hideRelayedTooltip, this);
+      this.input.off('pointermove', this.visitRelayedTooltip, this);
     });
     this.modalOverlay = this.add.container(0, 0);
     this.modalOverlay.setDepth(5000);
@@ -715,33 +720,31 @@ export class RewardScene extends Phaser.Scene {
   }
 
   private createTooltip(): void {
-    const bg = createTooltipPaint(this, TOOLTIP_LAYOUT.maxWidth);
-    this.tooltipBg = bg;
-    this.tooltipText = this.add.text(TOOLTIP_LAYOUT.paddingX, TOOLTIP_LAYOUT.paddingY, '', {
-      fontFamily: GAME_FONT,
-      fontSize: TOOLTIP_LAYOUT.fontSize,
-      color: '#f8fafc',
-      wordWrap: { width: TOOLTIP_LAYOUT.maxWidth - TOOLTIP_LAYOUT.paddingX * 2, useAdvancedWrap: true },
-      lineSpacing: 4,
-    });
-    this.tooltip = this.add.container(0, 0, [bg, this.tooltipText]);
+    this.tooltip = new TipPanel(this, () => ({
+      orgasms: RUN_STATE.playerOrgasmCount, carryBlock: RUN_STATE.relicIds.includes('livingClothes'),
+    }));
     this.tooltip.setDepth(6500);
     this.tooltip.setVisible(false);
   }
 
   private showTooltip(text: string, x: number, y: number, above = false): void {
-    const width = Math.min(TOOLTIP_LAYOUT.maxWidth, SCREEN_WIDTH - TOOLTIP_LAYOUT.screenMargin * 2);
-    const { width: fittedWidth, height } = sizeTooltipText(this.tooltipText, text, width, SCREEN_HEIGHT - TOOLTIP_LAYOUT.screenMargin * 2);
-    this.tooltipBg.fit(fittedWidth, height);
-    const { x: clampedX, y: clampedY } = tooltipPosition(x, y, fittedWidth, height, SCREEN_WIDTH, SCREEN_HEIGHT, above);
-    this.tooltip.setPosition(clampedX, clampedY);
-    this.tooltip.setVisible(true);
+    this.relayedTooltip = false;
+    this.tooltip.show(text);
+    this.tooltip.place(x, y, above);
   }
 
   private showBattleTooltip(payload: { text: string; x: number; y: number }): void {
     // BattleScene already applied the hover delay before relaying this Tips.
-    this.tooltipHover.cancel();
     this.showTooltip(payload.text, payload.x, payload.y);
+    this.relayedTooltip = true;
+  }
+
+  private visitRelayedTooltip(pointer: Phaser.Input.Pointer): void {
+    if (this.relayedTooltip) this.tooltip.visit(pointer.x, pointer.y);
+  }
+
+  private hideRelayedTooltip(): void {
+    if (this.relayedTooltip) this.hideTooltip();
   }
 
   private hideTooltip(): void {

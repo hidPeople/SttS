@@ -1,13 +1,11 @@
 import { onPrimaryClick } from './pointerActions';
-import { GAME_FONT } from './fonts';
 import { TUTORIAL_TIP_PRESENTATION } from '../data/ui';
 import { NOVEL_CONTROLS } from '../data/conversations';
 import type { StatusEffect } from '../models/types';
 import type Phaser from 'phaser';
 import type { TutorialTipDefinition, TutorialTipPage, TutorialTipEvent } from '../data/tutorialTips';
 import { TutorialTipRuntime, type TutorialTipMatch, type TutorialTipSnapshot } from '../models/tutorialTips';
-import { createTooltipPaint } from './crayon';
-import { sizeTooltipText, TOOLTIP_LAYOUT } from './textLayout';
+import { TipPanel } from './tipPanel';
 import { KeyboardNavigation } from './keyboardNavigation';
 import { isControlKeyHeld } from './gameSpeed';
 
@@ -31,7 +29,7 @@ export class TutorialTips {
   snapshot(): string[] { return this.runtime.snapshot(); }
   restoreShown(ids: string[]): void { this.runtime.restore(ids); }
   private match?: TutorialTipMatch;
-  private panel?: Phaser.GameObjects.Container;
+  private panel?: TipPanel;
   private pageOverlay?: Phaser.GameObjects.Container;
   private shade?: Phaser.GameObjects.Rectangle;
   private restore: (() => void)[] = [];
@@ -129,9 +127,8 @@ export class TutorialTips {
       const duration = Math.max(0, TUTORIAL_TIP_PRESENTATION.fadeInDuration);
       if (duration > 0) {
         this.shade.setAlpha(0);
-        this.panel.setAlpha(0);
         this.openingTween = this.scene.tweens.add({
-          targets: [this.shade, this.panel], alpha: 1, duration, ease: 'Sine.easeOut',
+          targets: this.shade, alpha: 1, duration, ease: 'Sine.easeOut',
         });
       }
     }
@@ -232,16 +229,10 @@ export class TutorialTips {
     this.host.decoratePage?.(this.match, this.pageOverlay);
     // Rebuild only the text panel; keep shade, input shield, shared highlights and paused sprites.
     this.panel?.destroy(true);
-    const { width, height } = this.scene.scale;
-    const paint = createTooltipPaint(this.scene, TOOLTIP_LAYOUT.maxWidth).setFillStyle(0xffffff);
-    const text = this.scene.add.text(TOOLTIP_LAYOUT.paddingX, TOOLTIP_LAYOUT.paddingY, '', { fontFamily: GAME_FONT, fontSize: TOOLTIP_LAYOUT.fontSize, color: '#000000', lineSpacing: 4 });
-    const size = sizeTooltipText(text, this.host.text(page), Math.min(TOOLTIP_LAYOUT.maxWidth, width - 31), height - 31);
-    const extraPadding = parseFloat(String(text.style.fontSize)) * TOOLTIP_LAYOUT.edgePaddingRatio;
-    text.setPosition(text.x + extraPadding, text.y + extraPadding);
-    this.width = size.width + extraPadding * 2;
-    this.height = size.height + extraPadding * 2;
-    paint.fit(this.width, this.height);
-    this.panel = this.scene.add.container(0, 0, [paint, text]);
+    this.panel = new TipPanel(this.scene, undefined, true);
+    this.panel.show(this.host.text(page));
+    this.width = this.panel.width;
+    this.height = this.panel.height;
     this.root.add(this.panel);
     this.position();
   }

@@ -27,7 +27,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: contractSigil.png / デザイン案: ピンクのハートの左右にピンクの悪魔の羽（コウモリの羽）のような形のデザイン。
     iconText: l('Co', '淫紋'),
     iconColor: 0x6f4f2d,
-    description: l('Sensitivity: {relicEpDamageMultiplier}×\nEach orgasm permanently increases EP damage taken by 0.1%, compounding across battles. After three turns without an orgasm, gain TurnedOn.', '感度：{relicEpDamageMultiplier}倍\nイく度に受けるEPダメージが永続で0.1%ずつ増加する。3ターンの間イかずにいると、発情状態を付与する。'),
+    description: l('Sensitivity: {relicEpDamageMultiplier}×\nEach orgasm permanently increases EP damage taken by {value:epDamageTakenMultiplierPerOrgasm|increasePercent}%, compounding across battles. After {value:idleOrgasmsRule.turns} turns without an orgasm, gain Turned on.', '感度：{relicEpDamageMultiplier}倍\nイく度に受けるEPダメージが永続で{value:epDamageTakenMultiplierPerOrgasm|increasePercent}%ずつ増加する。{value:idleOrgasmsRule.turns}ターンの間イかずにいると、発情状態を付与する。'),
     epDamageTakenMultiplierPerOrgasm: 1.001,
     idleOrgasmsRule: { turns: 3, status: 'TurnedOn', stacks: 1 },
     triggers: [],
@@ -40,7 +40,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: neverSkipPussyDay.png / デザイン案: ダンベルのマークの左右にピンクの波打つエフェクト。
     iconText: l('Ne', '膣圧'),
     iconColor: 0x6f4f2d,
-    description: l('On your orgasm, deal 1 EP damage to enemies with Insert V.', '絶頂時、挿入V状態の敵に1EPダメージ。'),
+    description: l('On your orgasm, deal {value:effect.epDamage.amount} EP damage to enemies with InsertV.', '絶頂時、挿入V状態の敵に{value:effect.epDamage.amount}EPダメージ。'),
     triggers: [
       {
         timing: EFFECT_TIMINGS.PlayerOrgasm,
@@ -59,7 +59,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: extremeYoga.png / デザイン案: ヨガをやっている人のシルエットの様なデザイン。
     iconText: l('Ex', 'ヨガ'),
     iconColor: 0x6f4f2d,
-    description: l('Every 10 orgasms, recover 5 HP. Also gain 1 energy if it is your turn.', '絶頂10回ごとにHPが5回復。自分のターン中ならエナジーも1回復。'),
+    description: l('Every {value:triggers.0.orgasmInterval} orgasms, recover {value:effect.hpHeal.amount} HP. Also gain {value:effect.energyGain.amount} energy if it is your turn.', '絶頂{value:triggers.0.orgasmInterval}回ごとにHPが{value:effect.hpHeal.amount}回復。自分のターン中ならエナジーも{value:effect.energyGain.amount}回復。'),
     triggers: [
       {
         timing: EFFECT_TIMINGS.PlayerOrgasm,
@@ -79,7 +79,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: marathonRunner.png / デザイン案: 走っている人のシルエットの様なデザイン。
     iconText: l('Ma', 'マラ'),
     iconColor: 0x6f4f2d,
-    description: l('At turn start, consume 1 additional Aftershocks stack per energy spent.', 'ターン開始時の絶頂余韻消費で、1エナジーにつき追加で1つ多く消費する。'),
+    description: l('At turn start, consume {value:statusConsumptionBonus.Aftershocks} additional Orgasm Aftershocks stack per energy spent.', 'ターン開始時の絶頂余韻消費で、1エナジーにつき追加で{value:statusConsumptionBonus.Aftershocks}つ多く消費する。'),
     statusConsumptionBonus: { Aftershocks: 1 },
     triggers: [],
   }),
@@ -91,7 +91,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: lilimBlood.png / デザイン案: 赤いしずくの下に波紋が広がる様なエフェクト。しずくの大きさはサキュバスの血より小さく、波紋の広がり方も小さい。
     iconText: l('Li', 'リ血'),
     iconColor: 0x6f4f2d,
-    description: l('When an enemy reaches orgasm, drain 5 HP.', '敵をイかせた時、5HPをドレインする。'),
+    description: l('When an enemy reaches orgasm, drain {value:effect.hpDrain.amount} HP.', '敵をイかせた時、{value:effect.hpDrain.amount}HPをドレインする。'),
     triggers: [
       {
         timing: EFFECT_TIMINGS.EnemyOrgasm,
@@ -107,7 +107,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: manualOfBrothel.png / デザイン案: ピンクの本のデザイン。表紙には♀のマーク
     iconText: l('Ma', '娼館'),
     iconColor: 0x6f4f2d,
-    description: l('Enemy EP damage dealt by cards is increased by 1.', 'カードで敵に与えるEPダメージが1増える。'),
+    description: l('Enemy EP damage dealt by cards is increased by {value:effect.epDamage.amount}.', 'カードで敵に与えるEPダメージが{value:effect.epDamage.amount}増える。'),
     triggers: [
       {
         timing: EFFECT_TIMINGS.Passive,
@@ -123,7 +123,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: pheromones.png / デザイン案: ピンクの霧の様なデザイン。
     iconText: l('Ph', 'フェ'),
     iconColor: 0x6f4f2d,
-    description: l('At battle start, apply Charm to all enemies.', '戦闘開始時、全ての敵にCharmを付与する。'),
+    description: l('At battle start, apply Charm to all enemies.', '戦闘開始時、全ての敵に誘惑を付与する。'),
     triggers: [
       {
         timing: EFFECT_TIMINGS.BattleStart,
@@ -147,7 +147,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: alluringBody.png / デザイン案: ピンクのハートの背景の上に、女性のシルエットが描かれているデザイン。
     iconText: l('Al', '蠱惑'),
     iconColor: 0x6f4f2d,
-    description: l('When the player reaches orgasm, each enemy has a 20% chance to gain Charm.', 'プレイヤーがイった時、各敵に20%の確率でCharmを付与する。'),
+    description: l('When the player reaches orgasm, each enemy has a {value:effect.status.chance|percent}% chance to gain Charm.', 'プレイヤーがイった時、各敵に{value:effect.status.chance|percent}%の確率で誘惑を付与する。'),
     triggers: [
       {
         timing: EFFECT_TIMINGS.PlayerOrgasm,
@@ -173,7 +173,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: livingClothes.png / デザイン案: 濃いピンクの触手のデザイン。
     iconText: l('Li', '触服'),
     iconColor: 0x6f4f2d,
-    description: l('At turn start, if you have Block, keep that Block and take 1-3 EP damage.', 'ターン開始時にBlockがあるならBlockを維持し、1〜3EPダメージを受ける。'),
+    description: l('At turn start, if you have Block, keep that Block and take {value:effect.epDamage.randomAmount.min}–{value:effect.epDamage.randomAmount.max} EP damage.', 'ターン開始時にブロックがあるならブロックを維持し、{value:effect.epDamage.randomAmount.min}〜{value:effect.epDamage.randomAmount.max}EPダメージを受ける。'),
     triggers: [
       {
         timing: EFFECT_TIMINGS.TurnStart,
@@ -208,7 +208,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: professionalism.png / デザイン案: 金縁の名札とピンクのカード2枚。
     iconText: l('Pr', 'プロ'),
     iconColor: 0x765783,
-    description: l('After playing a caress card, add a 0-cost temporary copy. Copies from this relic cannot generate further copies.', 'caressカード使用後、0コスト・一時カードのコピーを手札に加える。このレリックのコピーから再コピーは作らない。'),
+    description: l('After playing a Caress card, add a 0-cost temporary copy. Copies from this relic cannot generate further copies.', '愛撫カード使用後、0コスト・一時カードのコピーを手札に加える。このレリックのコピーから再コピーは作らない。'),
     comboRules: { copyCategory: 'caress' },
     triggers: [],
     // フレーバー不要: カードコピーという手札操作。元カードの行為とコピー使用時の台詞があり、生成のたびに重ねる必要はない。
@@ -221,7 +221,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: provocateur.png / デザイン案: ピンクのメガホンとハートの波紋。
     iconText: l('Pr', '煽り'),
     iconColor: 0x765783,
-    description: l('On your turn, after a card damages only your EP, deal 2 EP damage to all enemies. Ignore relic damage.', '自分のターン中、カードで自身だけがEPダメージを受けた時、敵全員に2EPダメージ。レリック由来のEPダメージは判定に含めない。'),
+    description: l('On your turn, after a card damages only your EP, deal {value:comboRules.selfOnlyEpDamage} EP damage to all enemies. Ignore relic damage.', '自分のターン中、カードで自身だけがEPダメージを受けた時、敵全員に{value:comboRules.selfOnlyEpDamage}EPダメージ。レリック由来のEPダメージは判定に含めない。'),
     comboRules: { selfOnlyEpDamage: 2 },
     triggers: [],
     flavors: {
@@ -242,7 +242,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: burusera.png / デザイン案: 白いパンツと金色の値札。
     iconText: l('Cl', 'ブル'),
     iconColor: 0x765783,
-    description: l('For every 3 cards discarded without being played, deal 4 EP damage to a random enemy.', '使用せずに捨て札へ送ったカード3枚ごとに、ランダムな敵に4EPダメージ。'),
+    description: l('For every {value:comboRules.discardAttack.every} cards discarded without being played, deal {value:comboRules.discardAttack.damage} EP damage to a random enemy.', '使用せずに捨て札へ送ったカード{value:comboRules.discardAttack.every}枚ごとに、ランダムな敵に{value:comboRules.discardAttack.damage}EPダメージ。'),
     comboRules: { discardAttack: { every: 3, damage: 4 } },
     triggers: [],
     flavors: {
@@ -263,7 +263,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: heroicAppetite.png / デザイン案: 月桂冠の赤いハートと金の稲妻。
     iconText: l('He', '英雄'),
     iconColor: 0x765783,
-    description: l('Gain 1 energy when an existing arousal status advances to a higher stage.', 'ムラムラ系状態異常が上位に強化された時、エナジーを1得る。初回付与では発動しない。'),
+    description: l('Gain {value:comboRules.promotionEnergy.amount} energy when an existing arousal status advances to a higher stage.', '欲情レベルが上位に強化された時、エナジーを{value:comboRules.promotionEnergy.amount}得る。初回付与では発動しない。'),
     comboRules: { promotionEnergy: { group: 'arousal', amount: 1 } },
     triggers: [],
     // フレーバー不要: 状態の段階上昇に伴うエナジー回復。変化は状態側の通知・フレーバーで表現でき、追加の行為はない。
@@ -276,7 +276,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: reciprocity.png / デザイン案: 赤い雫から銀青の盾へつながる曲線。
     iconText: l('Re', '返礼'),
     iconColor: 0x765783,
-    description: l('Gain Block equal to half of excess HP drain healing, rounded up.', 'HPドレインの余剰回復量の半分（切り上げ）のブロックを得る。'),
+    description: l('Gain Block equal to {value:comboRules.overhealBlockRatio|percent}% of excess HP drain healing, rounded up.', 'HPドレインの余剰回復量の{value:comboRules.overhealBlockRatio|percent}%（切り上げ）のブロックを得る。'),
     comboRules: { overhealBlockRatio: 0.5 },
     triggers: [],
     // フレーバー不要: HPドレインの余剰回復をブロックへ換算する数値処理。ドレインとブロックの既存表示で伝わる。
@@ -289,7 +289,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: todaysTreat.png / デザイン案: ハート印のカード束を載せた小皿とフォーク。
     iconText: l('To', '今日'),
     iconColor: 0x765783,
-    description: l('Whenever a card effect removes a generated card from this battle, deal 2 EP damage to a random enemy.', 'カード効果で戦闘中生成カードを除外するたび、ランダムな敵に2EPダメージ。'),
+    description: l('Whenever a card effect removes a generated card from this battle, deal {value:comboRules.generatedExhaustDamage} EP damage to a random enemy.', 'カード効果で戦闘中生成カードを除外するたび、ランダムな敵に{value:comboRules.generatedExhaustDamage}EPダメージ。'),
     comboRules: { generatedExhaustDamage: 2 },
     triggers: [],
     flavors: {
@@ -310,7 +310,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: secretPocket.png / デザイン案: 紫のポケットからカードが1枚のぞく。
     iconText: l('Se', '秘密'),
     iconColor: 0x765783,
-    description: l('At turn end, you may retain 1 non-temporary card instead of discarding it.', 'ターン終了時、一時カード以外の手札を1枚選び、捨てずに残せる。'),
+    description: l('At turn end, you may retain {value:comboRules.retainAtTurnEnd} non-temporary card instead of discarding it.', 'ターン終了時、一時カード以外の手札を{value:comboRules.retainAtTurnEnd}枚選び、捨てずに残せる。'),
     comboRules: { retainAtTurnEnd: 1 },
     triggers: [],
     // フレーバー不要: ターン終了時の手札保持というシステム操作。実物を身体や衣類へ収納する動作とは限らない。

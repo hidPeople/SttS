@@ -102,7 +102,7 @@ export class KeyboardNavigation {
     this.selected = item;
     this.sending = true;
     if (old?.object.active) {
-      old.object.emit('keyboardblur');
+      old.object.emit('keyboardblur', pointer);
       old.object.emit('pointerout', this.scene.input.activePointer);
     }
     item.reveal?.();
@@ -138,7 +138,7 @@ export class KeyboardNavigation {
     if (wasKeyboard && object?.active && !this.scene.input.hitTestPointer(this.scene.input.activePointer).includes(object)) {
       // A keyboard-picked card may never have received a real pointerover/out pair.
       // Release its visual hover while retaining the navigation position.
-      object.emit('keyboardblur');
+      object.emit('keyboardblur', true);
       object.emit('pointerout', this.scene.input.activePointer);
     }
   }

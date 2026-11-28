@@ -37,7 +37,7 @@ function setup(definition, finishOpening=true, heldBeforeShow=false){
  win.addEventListener('keyup',event=>globalHeld.delete(event.code));
  win.addEventListener('blur',()=>globalHeld.clear());doc.addEventListener('visibilitychange',()=>globalHeld.clear());
  const key=(type,code='ControlLeft',repeat=false)=>{const event=new Event(type,{cancelable:true});Object.assign(event,{code,repeat});win.dispatchEvent(event);};
- const Controller=new Function('TutorialTipRuntime','GAME_FONT','KeyboardNavigation','createTooltipPaint','sizeTooltipText','TUTORIAL_TIP_PRESENTATION','TOOLTIP_LAYOUT','onPrimaryClick','NOVEL_CONTROLS','window','document','isControlKeyHeld',`${code};return TutorialTips;`)(TutorialTipRuntime,'font',{for:()=>navigation},()=>new Node(),()=>({width:120,height:60}),TUTORIAL_TIP_PRESENTATION,TOOLTIP_LAYOUT,onPrimaryClick,NOVEL_CONTROLS,win,doc,codes=>codes.some(code=>globalHeld.has(code)));
+ const Controller=new Function('TutorialTipRuntime','GAME_FONT','KeyboardNavigation','TipPanel','TUTORIAL_TIP_PRESENTATION','TOOLTIP_LAYOUT','onPrimaryClick','NOVEL_CONTROLS','window','document','isControlKeyHeld',`${code};return TutorialTips;`)(TutorialTipRuntime,'font',{for:()=>navigation},class extends Node { show(){this.width=120;this.height=60;} },TUTORIAL_TIP_PRESENTATION,TOOLTIP_LAYOUT,onPrimaryClick,NOVEL_CONTROLS,win,doc,codes=>codes.some(code=>globalHeld.has(code)));
  const scene={events:new EventEmitter(),time:{now:0},scale:{width:1280,height:720},add:{rectangle:(x,y)=>new Node(x,y),text:(x,y,text,style)=>new Node(x,y,style),container:(x,y,children=[])=>new Node(x,y).add(children)}};
  const tweens=[];
  scene.game={loop:{now:0},scene:{getScenes:()=>[scene]}};
@@ -46,11 +46,11 @@ function setup(definition, finishOpening=true, heldBeforeShow=false){
  scene.children={depthSort(){},getChildren:()=>[card,other],exists:node=>[card,other].includes(node),moveBelow(){},moveAbove(){}};
  const sprite={active:true,anims:{isPlaying:true,isPaused:false,pause:()=>{paused++;},resume:()=>{resumed++;}}};
  const texts=[];
- const host={snapshot:()=>({battleId:'tutorial',turn:5,ready:true,cards:['faint'],enemies:[]}),text:page=>{texts.push(page.text.ja);return page.text.ja;},anchor:()=>({x:500,y:500,centered:false}),highlights:match=>match.page.highlightCardId==='faint'?[card]:match.page.highlightCardId==='other'?[other]:[],sprites:()=>[sprite],beforeShow:()=>{before++;}};
+ const host={snapshot:()=>({battleId:'prologue',turn:5,ready:true,cards:['faint'],enemies:[]}),text:page=>{texts.push(page.text.ja);return page.text.ja;},anchor:()=>({x:500,y:500,centered:false}),highlights:match=>match.page.highlightCardId==='faint'?[card]:match.page.highlightCardId==='other'?[other]:[],sprites:()=>[sprite],beforeShow:()=>{before++;}};
  const c=new Controller(scene,[definition],host);
  if(heldBeforeShow)key('keydown');
  c.check();
- if(finishOpening){scene.game.loop.now=TUTORIAL_TIP_PRESENTATION.inputLockDuration;for(const target of tweens[0]?.targets??[])target.setAlpha(1);}
+ if(finishOpening){scene.game.loop.now=TUTORIAL_TIP_PRESENTATION.inputLockDuration;tweens[0]?.targets.setAlpha(1);}
  return {c,scene,card,other,texts,tweens,key,win,doc,confirm:()=>registration.activate(),counts:()=>({registered,before,paused,resumed})};
 }
 const faint=TUTORIAL_TIPS.find(t=>t.id==='firstFaint');
@@ -117,8 +117,8 @@ test('page-specific highlights restore only removed targets and shutdown restore
 test('opening locks click, confirm and dismissal for 500 ms of real time, then permits page changes',()=>{
  const h=setup(faint,false),root=h.c.root,shade=h.c.shade,panel=h.c.panel,shield=root.children[0];
  const click=()=>shield.emit('pointerup',{x:0,y:0,button:0},0,0,{stopPropagation(){}});
- assert.equal(h.tweens[0].duration,500);assert.deepEqual(h.tweens[0].targets,[shade,panel]);
- assert.equal(shade.alpha,0);assert.equal(panel.alpha,0);
+ assert.equal(h.tweens[0].duration,500);assert.equal(h.tweens[0].targets,shade);
+ assert.equal(shade.alpha,0);assert.equal(panel.active,true);
  for(const t of [0,100,250,499]) {
   h.scene.game.loop.now=t;h.scene.time.now=t*100;
   click();h.confirm();h.c.dismiss();
@@ -146,12 +146,12 @@ test('event Tips interrupt resolution after menus close and release the caller o
  const definition=TUTORIAL_TIPS.find(t=>t.id==='firstEnemyOrgasmDrain');
  const h=setup(definition);assert.equal(h.c.active,false);
  let eventReady=false;
- h.c.host.snapshot=()=>({battleId:'tutorial',turn:2,ready:false,eventReady,cards:[],enemies:[]});
+ h.c.host.snapshot=()=>({battleId:'prologue',turn:2,ready:false,eventReady,cards:[],enemies:[]});
  let done=false;const waiting=h.c.showEvent('enemyOrgasmDrain',2).then(()=>done=true);
  assert.equal(h.c.active,false);eventReady=true;h.c.check();assert.equal(h.c.active,true);assert.equal(h.c.match.enemyIndex,2);
  await Promise.resolve();assert.equal(done,false);h.c.dismiss(true);await waiting;assert.equal(done,true);
  assert.equal(h.c.hasEvent('enemyOrgasmDrain'),false);
- const pending=setup(definition);pending.c.host.snapshot=()=>({battleId:'tutorial',turn:2,ready:false,eventReady:false,cards:[],enemies:[]});
+ const pending=setup(definition);pending.c.host.snapshot=()=>({battleId:'prologue',turn:2,ready:false,eventReady:false,cards:[],enemies:[]});
  const cancelled=pending.c.showEvent('enemyOrgasmDrain',0);pending.scene.events.emit('shutdown');await cancelled;
 });
 

@@ -13,7 +13,7 @@ try {
 } finally { await server.close(); }
 const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, STATUS_DESCRIPTIONS, StatusRuntime, statusTargetAllowed,
   EFFECT_TIMINGS, RUN_STATE, resetRunState, startEventBattle, saveRunVitals, advanceRunBattle, currentEncounterThreat,
-  relicEpDamageTakenMultiplier, relicTextReplacements, localizeGameText, idleOrgasmRelicApplications, statusTriggersForTiming, localize, effect: makeEffect } = modules;
+  relicEpDamageTakenMultiplier, relicTextReplacements, localizeGameText, idleOrgasmRelicApplications, statusTriggersForTiming, formatNamedDescription, localize, effect: makeEffect } = modules;
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['runTurnStartHooks', 'applyStatusToCombatant', 'removeStatusByEffect', 'remainingPlayerStatuses', 'playerNonArousalEpDamageMultiplier'];
@@ -109,9 +109,9 @@ test('persistent statuses and encounter threat carry into the next battle', () =
 
 test('relic description shows its name before the current multiplier without rounding actual damage', () => {
   const relic = RELIC_DEFINITIONS.contractSigil;
-  const describe = (count, language) => localizeGameText(relic.description, language, () => relicTextReplacements(relic, count));
-  assert.equal(describe(0, 'ja').split('\n')[0], '契約の淫紋');
-  assert.equal(describe(0, 'en').split('\n')[0], 'Contract Sigil');
+  const describe = (count, language) => formatNamedDescription(localizeGameText(relic.name, language), localizeGameText(relic.description, language, () => relicTextReplacements(relic, count)), language);
+  assert.equal(describe(0, 'ja').split('\n')[0], '契約の淫紋：');
+  assert.equal(describe(0, 'en').split('\n')[0], 'Contract Sigil:');
   assert.equal(describe(0, 'ja').split('\n')[1], '感度：1倍');
   assert.equal(describe(1, 'ja').split('\n')[1], '感度：1.001倍');
   assert.equal(describe(1000, 'ja').split('\n')[1], '感度：2.717倍');

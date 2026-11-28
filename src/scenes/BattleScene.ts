@@ -1,3 +1,4 @@
+import { TipPanel } from '../ui/tipPanel';
 import { battleBgm } from '../models/bgm';
 import { createAudioSettings } from '../ui/audioSettings';
 import { BGM } from '../platform/bgm';
@@ -39,7 +40,7 @@ import { createPortraitMenuStats } from '../ui/portraitMenuStats';
 import { TUTORIAL_TIPS } from '../data/tutorialTips';
 import { TutorialTips } from '../ui/tutorialTips';
 import type { TutorialEnemyState } from '../data/tutorialTips';
-import { CrayonPatch, CRAYON_COLORS, paintBehindLabel, createTooltipPaint } from '../ui/crayon';
+import { CrayonPatch, CRAYON_COLORS, paintBehindLabel } from '../ui/crayon';
 import { addPlayerPortrait, PortraitTransition, bringPlayerPortraitForward } from '../ui/playerPortrait';
 import { PortraitOverlay } from '../ui/portraitOverlay';
 import { overlayRules, type ActionOverlayHits } from '../models/portraitOverlay';
@@ -60,14 +61,14 @@ import { KeyboardNavigation, type Direction, type NavigationItem } from '../ui/k
 import { TurnEpEffects } from '../models/turnEpEffects';
 import { statusInitialFreeStacks, statusStacksPerEnergy } from '../models/statusConsumption';
 import Phaser from 'phaser';
-import { cardDescriptionLines, cardTermDescription, type CardTerm, type CardEffectPreview } from '../models/cardDescription';
+import { cardDescriptionLines, cardTermDescription, statusTipHeading, type CardTerm, type CardEffectPreview } from '../models/cardDescription';
 import { bindCardTermHover } from '../ui/cardTermHover';
 import { renderCardText } from '../ui/cardText';
 import { CARD_WIDTH, CARD_HEIGHT, createCardShell, fitCardName } from '../ui/cardPresentation';
 import { HAND_REST_Y, handPose, flyCard, cardBurst } from '../ui/cardMotion';
 import { populatePileBrowser } from '../ui/pileBrowser';
 import { HoverTooltip } from '../ui/hoverTooltip';
-import { setPunctuationAwareWordWrap, sizeTooltipText, TOOLTIP_LAYOUT, tooltipPosition } from '../ui/textLayout';
+import { setPunctuationAwareWordWrap, TOOLTIP_LAYOUT } from '../ui/textLayout';
 import { BODY_PART_TOKENS, bodyPartDefaultName, bodyPartName, bodyPartStatPart, isBodyPartToken, type BodyPartNameLevel, type BodyPartToken } from '../data/bodyParts';
 import { canPlayCardDuringCraving, canPlayCardWhileBound, cardCategoryColor } from '../data/cardCategories';
 import { CARD_DEFINITIONS, createDeckDefinitions } from '../data/cards';
@@ -426,10 +427,8 @@ export class BattleScene extends Phaser.Scene {
   private nextBattleLogId = 1;
   private logHistoryMode = false;
   private logScrollOffset = 0;
-  private statusTooltip!: Phaser.GameObjects.Container;
+  private statusTooltip!: TipPanel;
   private tooltipHover!: HoverTooltip;
-  private statusTooltipBg!: CrayonPatch;
-  private statusTooltipText!: Phaser.GameObjects.Text;
   private statusTooltipStatus?: StatusEffect;
   private statusTooltipOwner?: Phaser.GameObjects.Container;
   private resultOverlay!: Phaser.GameObjects.Container;
@@ -638,9 +637,9 @@ export class BattleScene extends Phaser.Scene {
     this.statusTooltipOwner = undefined;
     this.tooltipHover = new HoverTooltip(this, () => {
       this.clearStatusTooltipSource();
-      this.statusTooltip?.setVisible(false);
+      this.statusTooltip?.hide();
       this.game.events.emit('battle-tooltip-hide');
-    });
+    }, () => this.statusTooltip);
     this.enemies = [];
     this.enemyViews = [];
     this.selectedEnemyIndex = 0;
@@ -3682,16 +3681,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createStatusTooltip(): void {
-    const bg = createTooltipPaint(this, TOOLTIP_LAYOUT.maxWidth);
-    this.statusTooltipBg = bg;
-    this.statusTooltipText = this.add.text(TOOLTIP_LAYOUT.paddingX, TOOLTIP_LAYOUT.paddingY, '', {
-      fontFamily: GAME_FONT,
-      fontSize: TOOLTIP_LAYOUT.fontSize,
-      color: '#f8fafc',
-      wordWrap: { width: TOOLTIP_LAYOUT.maxWidth - TOOLTIP_LAYOUT.paddingX * 2, useAdvancedWrap: true },
-      lineSpacing: 4,
-    });
-    this.statusTooltip = this.add.container(0, 0, [bg, this.statusTooltipText]);
+    this.statusTooltip = new TipPanel(this, () => ({
+      orgasms: this.player.orgasmCount, carryBlock: this.player.relicIds.includes('livingClothes'),
+      owner: this.statusTooltipOwner === this.playerStatusIcons ? 'player' : this.enemyViews.some(view => view.statusIcons === this.statusTooltipOwner) ? 'enemy' : undefined,
+    }));
     this.statusTooltip.setDepth(6500);
     this.statusTooltip.setVisible(false);
   }
@@ -4146,14 +4139,14 @@ export class BattleScene extends Phaser.Scene {
     const definition = STATUS_DESCRIPTIONS[status];
     const ownerType = owner === this.playerStatusIcons ? 'player' : 'enemy';
     const description = formatNamedDescription(
-      this.localizeDisplayText(definition?.name ?? status),
+      statusTipHeading(status, SETTINGS_STATE.language),
       this.localizeDisplayText(definition?.descriptionsByOwner?.[ownerType] ?? definition?.description ?? l('No description.', '説明なし。')),
       SETTINGS_STATE.language,
     );
     const combatant = owner === this.playerStatusIcons ? this.player : this.enemyViews.find(view => view.statusIcons === owner)?.enemy;
     const growthText = definition?.epGrowthPerTurn && combatant
       ? `\n${localize(l('Current multiplier', '現在の倍率'))}: ×${Number(this.statusRuntime.growthMultiplier(combatant, status).toFixed(3))}` : '';
-    const stackText = growthText + (stacks > 1 ? `\nStacks: ${stacks}` : '');
+    const stackText = growthText + (stacks > 1 ? `\n${localize(definition.durationTurns ? l('Turns', '残りターン') : l('Stacks', 'スタック数'))}: ${stacks}` : '');
     this.showStatusTooltipText(`${description}${stackText}`, x, y);
   }
 
@@ -4200,13 +4193,9 @@ export class BattleScene extends Phaser.Scene {
     if (duringTutorial && !(this.statusTooltipOwner === this.playerStatusIcons && this.statusTooltipStatus
       && this.tutorialTips?.allowsPlayerStatusTooltip(this.statusTooltipStatus))) return;
     this.statusTooltip.setDepth(duringTutorial ? 10003 : this.cardInspection?.active ? 9600 : 6500);
-    const width = Math.min(TOOLTIP_LAYOUT.maxWidth, SCREEN_WIDTH - TOOLTIP_LAYOUT.screenMargin * 2);
-    const { width: fittedWidth, height } = sizeTooltipText(this.statusTooltipText, text, width, SCREEN_HEIGHT - TOOLTIP_LAYOUT.screenMargin * 2);
-    this.statusTooltipBg.fit(fittedWidth, height);
-    const { x: clampedX, y: clampedY } = tooltipPosition(x, y, fittedWidth, height, SCREEN_WIDTH, SCREEN_HEIGHT, above);
-    this.statusTooltip.setPosition(clampedX, clampedY);
-    this.statusTooltip.setVisible(true);
-    this.game.events.emit('battle-tooltip-show', { text, x: clampedX, y: clampedY });
+    this.statusTooltip.show(text);
+    this.statusTooltip.place(x, y, above);
+    this.game.events.emit('battle-tooltip-show', { text, x: this.statusTooltip.x, y: this.statusTooltip.y });
   }
 
   private hideStatusTooltip(): void {
@@ -4924,7 +4913,7 @@ export class BattleScene extends Phaser.Scene {
     bg.on('pointerout', () => {
       if (!this.isHandCardReady(view) || KeyboardNavigation.for(this).isKeyboardSelected(bg)) return;
       if (bg.input) (bg.input.hitArea as Phaser.Geom.Rectangle).height = CARD_HEIGHT;
-      this.tooltipHover.cancelWithin(view.container);
+      this.tooltipHover.cancelWithin(view.container, true);
       if (this.hoveredCardUid === card.uid) {
         this.hoverRelease?.remove(false);
         this.hoverRelease = this.time.delayedCall(65, () => {

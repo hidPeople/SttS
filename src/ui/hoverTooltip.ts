@@ -1,82 +1,151 @@
 import Phaser from 'phaser';
+import type { TipPanel } from './tipPanel';
 
 export const TOOLTIP_HOVER_DELAY = 300;
 
-/** One hover target per scene; repeated position updates preserve the wait. */
-export class HoverTooltip {
-  private source?: Phaser.GameObjects.GameObject;
-  private timer?: Phaser.Time.TimerEvent;
-  private show?: () => void;
-  private visible = false;
+type HoverTarget = { source: Phaser.GameObjects.GameObject; show: () => void };
 
-  constructor(private scene: Phaser.Scene, private hide: () => void) {
+/** Keep the displayed branch alive while another hover target waits its turn. */
+export class HoverTooltip {
+  private displayed?: HoverTarget;
+  private candidate?: HoverTarget;
+  private pointerCandidate = false;
+  private timer?: Phaser.Time.TimerEvent;
+  private closeTimer?: Phaser.Time.TimerEvent;
+
+  get source(): Phaser.GameObjects.GameObject | undefined {
+    return (this.displayed ?? this.candidate)?.source;
+  }
+
+  constructor(private scene: Phaser.Scene, private hide: () => void, private panel?: () => TipPanel | undefined) {
     scene.input.on('gameout', this.cancel, this);
+    scene.input.on('pointermove', this.pointerMove, this);
     scene.events.on(Phaser.Scenes.Events.PAUSE, this.cancel, this);
     scene.events.on(Phaser.Scenes.Events.SLEEP, this.cancel, this);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.cancel();
       scene.input.off('gameout', this.cancel, this);
+      scene.input.off('pointermove', this.pointerMove, this);
       scene.events.off(Phaser.Scenes.Events.PAUSE, this.cancel, this);
       scene.events.off(Phaser.Scenes.Events.SLEEP, this.cancel, this);
     });
   }
 
   bind(source: Phaser.GameObjects.GameObject, show: () => void): void {
-    source.on('keyboardfocus', () => this.request(source, show));
-    source.on('keyboardblur', () => this.cancelSource(source));
+    source.on('keyboardfocus', () => this.request(source, show, false));
+    // Pointer navigation emits a synthetic blur/out pair even for icons behind a tip.
+    source.on('keyboardblur', (fromPointer?: boolean) => {
+      if (!fromPointer) this.cancelSource(source);
+    });
     source.on('pointerover', () => this.request(source, show));
-    source.on('pointerout', () => this.cancelSource(source));
+    source.on('pointerout', () => this.leaveSource(source));
   }
 
-  request(source: Phaser.GameObjects.GameObject, show: () => void): void {
-    if (this.source === source) {
-      this.show = show;
-      if (this.visible) show();
-      return;
+  request(source: Phaser.GameObjects.GameObject, show: () => void, pointer = true): void {
+    this.stopClose();
+    if (this.candidate?.source !== source) {
+      this.clearCandidate();
+      this.candidate = { source, show };
+      source.once(Phaser.GameObjects.Events.DESTROY, this.leaveSource, this);
     }
-    this.cancel();
-    this.source = source;
-    this.show = show;
-    source.once(Phaser.GameObjects.Events.DESTROY, this.cancel, this);
+    this.candidate.show = show;
+    this.pointerCandidate = pointer;
+    if (this.displayed?.source === source) {
+      this.displayed.show = show;
+      show();
+    } else if (!pointer || !this.overBranch()) this.scheduleCandidate();
+  }
+
+  private scheduleCandidate(): void {
+    if (this.timer || !this.candidate || this.displayed?.source === this.candidate.source) return;
     this.timer = this.scene.time.delayedCall(TOOLTIP_HOVER_DELAY, () => {
       this.timer = undefined;
-      // A HUD can disappear without sending pointerout (for example on defeat).
-      let target: Phaser.GameObjects.GameObject | undefined = this.source;
-      while (target) {
+      const next = this.candidate;
+      if (!next || (this.pointerCandidate && this.overBranch())) return;
+      for (let target = next.source; target; target = target.parentContainer) {
         if (!target.active || !target.willRender(this.scene.cameras.main)) {
-          this.cancel();
+          this.leaveSource(next.source);
           return;
         }
-        target = target.parentContainer;
       }
-      this.visible = true;
-      this.show?.();
+      if (this.displayed) this.dismissDisplayed();
+      this.displayed = next;
+      next.source.once(Phaser.GameObjects.Events.DESTROY, this.dismissDisplayed, this);
+      next.show();
     });
   }
 
+  private overBranch(): boolean {
+    const panel = this.panel?.();
+    if (!this.displayed || !panel?.visible || !panel.hasLinks) return false;
+    const { x, y } = this.scene.input.activePointer;
+    return panel.containsTree(x, y);
+  }
+
+  private pointerMove(pointer: Phaser.Input.Pointer): void {
+    if (!this.displayed) return;
+    const panel = this.panel?.();
+    if (panel?.hasLinks && panel.visit(pointer.x, pointer.y)) {
+      this.stopClose();
+      if (this.pointerCandidate) this.stopOpening();
+    } else if (this.candidate) this.scheduleCandidate();
+    else this.scheduleClose();
+  }
+
+  private scheduleClose(): void {
+    if (!this.displayed || this.candidate || this.closeTimer || this.overBranch()) return;
+    this.closeTimer = this.scene.time.delayedCall(TOOLTIP_HOVER_DELAY, () => {
+      this.closeTimer = undefined;
+      const panel = this.panel?.();
+      const pointer = this.scene.input.activePointer;
+      if (panel?.visible && pointer && panel.onPathToChild(pointer.x, pointer.y)) return;
+      if (!this.candidate && !this.overBranch()) this.dismissDisplayed();
+    });
+  }
+
+  leaveSource(source: Phaser.GameObjects.GameObject): void {
+    if (this.candidate?.source === source) this.clearCandidate();
+    this.scheduleClose();
+  }
+
   cancelSource(source: Phaser.GameObjects.GameObject): void {
-    if (this.source === source) this.cancel();
+    if (this.candidate?.source === source) this.clearCandidate();
+    if (this.displayed?.source === source) this.dismissDisplayed();
+    else this.scheduleClose();
   }
 
-  /** Refresh live HUD values without restarting a pending hover or hiding a visible tip. */
-  refreshVisible(): void {
-    if (this.visible) this.show?.();
-  }
+  refreshVisible(): void { this.displayed?.show(); }
 
-  /** Leaving a card must not cancel a newer HUD tooltip, including its pending timer. */
-  cancelWithin(owner: Phaser.GameObjects.GameObject): void {
-    for (let source = this.source; source; source = source.parentContainer) {
-      if (source === owner) { this.cancel(); return; }
+  cancelWithin(owner: Phaser.GameObjects.GameObject, pointerOut = false): void {
+    for (const entry of [this.candidate, this.displayed]) {
+      if (!entry) continue;
+      for (let node = entry.source; node; node = node.parentContainer) {
+        if (node !== owner) continue;
+        if (pointerOut) this.leaveSource(entry.source);
+        else this.cancelSource(entry.source);
+        break;
+      }
     }
   }
 
-  cancel(): void {
-    this.timer?.remove(false);
-    this.timer = undefined;
-    this.source?.off(Phaser.GameObjects.Events.DESTROY, this.cancel, this);
-    this.source = undefined;
-    this.show = undefined;
-    this.visible = false;
+  private stopOpening(): void { this.timer?.remove(false); this.timer = undefined; }
+  private stopClose(): void { this.closeTimer?.remove(false); this.closeTimer = undefined; }
+
+  private clearCandidate(): void {
+    this.stopOpening();
+    this.candidate?.source.off(Phaser.GameObjects.Events.DESTROY, this.leaveSource, this);
+    this.candidate = undefined;
+  }
+
+  private dismissDisplayed(): void {
+    this.stopClose();
+    this.displayed?.source.off(Phaser.GameObjects.Events.DESTROY, this.dismissDisplayed, this);
+    this.displayed = undefined;
     this.hide();
+  }
+
+  cancel(): void {
+    this.clearCandidate();
+    this.dismissDisplayed();
   }
 }

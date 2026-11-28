@@ -97,14 +97,14 @@
 | RELIC_HUD_LAYOUT.x / y / iconSize | レリック列の座標とアイコン寸法 |
 | PLAYER_STATUS_HUD_LAYOUT.x / y / iconSize | プレイヤー状態欄。下端が立ち絵の基準Yにもなる |
 | PLAYER_PORTRAIT_HOVER.delayMs | ホバー開始／解除の安定待ち実時間。0即時、Ctrl短縮なし |
-| TUTORIAL_TIP_PRESENTATION.fadeInDuration | 初回の暗転とTipsの出現時間、0即時 |
+| TUTORIAL_TIP_PRESENTATION.fadeInDuration | 初回の背景暗転の時間、0即時 |
 | TUTORIAL_TIP_PRESENTATION.inputLockDuration | 初回表示からページ送り・終了を禁止する実時間。Ctrl短縮なし |
 
 scaleResolutionsのcardScaleはカード通常表示を1とする倍率、resolutionは1以上の内部文字解像度です。**最も近いcardScaleの設定**を使い、線形補間はしません。配列順は不問です。表示サイズそのものを変える設定ではありません。
 
 PLAYER_PORTRAIT_FLASHはdamageColor、damageCycleDuration、damageFlashCount、orgasmColor、tintRatio、maxTintDurationを全て指定します。通常ダメージ色、周期ms、回数、絶頂色、1周期内の着色割合（0より大きく1未満）、着色時間上限msです。素の画像との点滅で、透明化ではありません。連続絶頂の周期が速くなると着色も短くなります。
 
-クレヨンは初回に一括表示し、同じUIの色・内容・サイズ変更時に描き替えます。短時間に反復するホバー発光では形を作り直しません。Tipsは内容の幅・高さから背景を組み立て、上記定数で個々のTips本文を設定するものではありません。
+クレヨンは初回に一括表示し、同じUIの色・内容・サイズ変更時に描き替えます。短時間に反復するホバー発光では形を作り直しません。通常TipsとチュートリアルTipsは文章に合わせた紙面を作り、背景・見出し・本文を左上から右下へ一緒に描きます。チュートリアルのページ送りは紙面だけを描き直し、暗転とハイライトを維持します。
 
 `src/data/ui.ts` の `END_TURN_PROMPT` は、使用可能な手札がない時のEnd Turn背景の明滅を設定します。`cycleDuration`（必須、正のms）は元の色→濃い色→元の色の1周期で、Ctrl早送り対象です。`minBrightness`（必須、0～1）は最も濃い時の明るさで、1なら色変化なし。背景へのTintのみを変更し、文字色やクレヨンの形状は変更・再生成しません。
 

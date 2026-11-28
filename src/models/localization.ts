@@ -30,7 +30,7 @@ export function englishText(value: LocalizedText): string {
 
 /** Descriptions contain only body text; the displayed heading always comes from name. */
 export function formatNamedDescription(name: string, description: string, language: Language): string {
-  return `${name}${language === 'ja' ? '：' : ': '}${description}`;
+  return `${name}${language === 'ja' ? '：' : ':'}\n${description}`;
 }
 
 export function toggleLanguage(): Language {

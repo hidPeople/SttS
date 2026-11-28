@@ -10,7 +10,6 @@ export const CRAYON_COLORS = {
   button: 0x344860,
   hover: 0x526b86,
   dangerHover: 0x934753,
-  tooltip: 0x141b26,
 };
 
 interface CrayonPatchOptions {
@@ -460,13 +459,6 @@ export class CachedCrayonPatch extends Phaser.GameObjects.Image {
     }
     return this.setTexture(key);
   }
-}
-
-/** Tooltip text keeps its existing padding and layout; only the painted surface changes. */
-export function createTooltipPaint(scene: Phaser.Scene, width: number): CrayonPatch {
-  return new CrayonPatch(scene, 0, 0, width, 40, CRAYON_COLORS.tooltip, 1, {
-    pattern: 'diagonal', animateChanges: false,
-  }).setOrigin(0, 0).setName('tooltip-paint');
 }
 
 /** Root HUD labels keep their original coordinates, bounds, hit areas and lifetime. */

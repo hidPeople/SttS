@@ -1007,7 +1007,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
-| <code>fadeInDuration</code> | 必須 | <code>number</code> | 暗転とTipsが徐々に現れる時間ms。Ctrl早送り対象。0で即時。 |
+| <code>fadeInDuration</code> | 必須 | <code>number</code> | 背景の暗転にかける時間ms。Ctrl早送り対象。0で即時。 |
 | <code>inputLockDuration</code> | 必須 | <code>number</code> | 表示後のページ送り・終了を禁止する実時間ms。Ctrlでは短縮しない。 |
 
 ### ICON_HUD_LAYOUT

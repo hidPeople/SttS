@@ -1,3 +1,4 @@
+import { descriptionValues } from '../models/descriptionValues';
 import type {
   AttackAttribute,
   BattleFlavorSet,
@@ -201,7 +202,7 @@ export function defineRelic(input: RelicDefinitionInput): RelicDefinition {
     iconColor: input.iconColor,
     name: input.name,
     rarity: input.rarity,
-    description: input.description,
+    description: descriptionValues(input.description, input),
     triggers: input.triggers,
     statusConsumptionBonus: input.statusConsumptionBonus,
     epDamageTakenMultiplierPerOrgasm: input.epDamageTakenMultiplierPerOrgasm,
