@@ -103,32 +103,33 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
   };
   const sortLabel = scene.add.text(682, 107, ja ? '並び順：標準' : 'ORDER: DEFAULT', { fontFamily: GAME_FONT, fontSize: '11px', color: '#a4afbf' });
   host.add(sortLabel);
+  const categoryOrder = Object.keys(CARD_CATEGORY_NAMES);
+  const compareNames = (a: CardInstance, b: CardInstance) =>
+    localizeGameText(a.definition.name).localeCompare(localizeGameText(b.definition.name), ja ? 'ja' : 'en');
+  const compareCategories = (a: CardInstance, b: CardInstance) => {
+    const left = a.definition.categories;
+    const right = b.definition.categories;
+    const primaryOrder = categoryOrder.indexOf(left[0]) - categoryOrder.indexOf(right[0]);
+    if (primaryOrder !== 0) return primaryOrder;
+    if (left.length !== right.length) return left.length - right.length;
+    for (let i = 1; i < left.length; i++) {
+      const difference = categoryOrder.indexOf(left[i]) - categoryOrder.indexOf(right[i]);
+      if (difference !== 0) return difference;
+    }
+    return compareNames(a, b) || a.definition.id.localeCompare(b.definition.id);
+  };
   button(725, 84, ja ? 'コスト' : 'Cost', () => {
-    ordered = [...cards].sort((a, b) => a.definition.cost - b.definition.cost);
+    ordered = [...cards].sort((a, b) => a.definition.cost - b.definition.cost || compareCategories(a, b));
     sortLabel.setText(ja ? '並び順：コスト' : 'ORDER: COST');
     render();
   });
-  const compareNames = (a: CardInstance, b: CardInstance) =>
-    localizeGameText(a.definition.name).localeCompare(localizeGameText(b.definition.name), ja ? 'ja' : 'en');
   button(823, 84, ja ? '名前' : 'Name', () => {
     ordered = [...cards].sort(compareNames);
     sortLabel.setText(ja ? '並び順：名前' : 'ORDER: NAME');
     render();
   });
   button(921, 84, ja ? '種別' : 'Category', () => {
-    const categoryOrder = Object.keys(CARD_CATEGORY_NAMES);
-    ordered = [...cards].sort((a, b) => {
-      const left = a.definition.categories;
-      const right = b.definition.categories;
-      const primaryOrder = categoryOrder.indexOf(left[0]) - categoryOrder.indexOf(right[0]);
-      if (primaryOrder !== 0) return primaryOrder;
-      if (left.length !== right.length) return left.length - right.length;
-      for (let i = 1; i < left.length; i++) {
-        const difference = categoryOrder.indexOf(left[i]) - categoryOrder.indexOf(right[i]);
-        if (difference !== 0) return difference;
-      }
-      return compareNames(a, b) || a.definition.id.localeCompare(b.definition.id);
-    });
+    ordered = [...cards].sort(compareCategories);
     sortLabel.setText(ja ? '並び順：種別' : 'ORDER: CATEGORY');
     render();
   });
