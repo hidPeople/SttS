@@ -115,4 +115,7 @@ test('boolean condition phrases remain editable and draft text reaches card prev
  const preview=cardTextPreview(p,root,'thornArmor');assert.deepEqual(preview.issues,[]);
  assert.match(preview.ja.flat().map(s=>s.text).join(''),/EPあり確認/);
  assert.match(preview.en.flat().map(s=>s.text).join(''),/EP available/);
+ const arousal=cardTextPreview(p,root,'rubOne');
+ assert.match(arousal.ja.flat().map(s=>s.text).join(''),/自身の欲情Lvを1段階上げる。/);
+ assert.ok(arousal.en.flat().some(s=>s.term==='arousalLevel'));
 });

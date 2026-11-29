@@ -160,8 +160,19 @@ export function cardDescriptionLines(card: CardDefinition, language: Language = 
       template = effect.amount < 0 ? CARD_TEXT_PHRASES.energyLoss : CARD_TEXT_PHRASES.energyGain;
       if(effect.amount < 0) values.amount = preview ? range(preview.amounts.map(Math.abs), preview.baseAmounts.map(Math.abs)) : segments(formatNumber(Math.abs(effect.amount)));
     }
-    if(effect.kind === 'status' && preview?.statusBlocked) template = CARD_TEXT_PHRASES.blocked;
-    else if(effect.kind === 'status' && preview?.fromStatus && preview.status) template = preview.fromStatus === preview.status ? CARD_TEXT_PHRASES.unchanged : CARD_TEXT_PHRASES.upgrade;
+    if(effect.kind === 'status' && effect.status) {
+      const definition = STATUS_DESCRIPTIONS[effect.status];
+      const raisesArousal = definition?.exclusiveGroup === 'arousal';
+      if(raisesArousal) values.arousalLevel = term('arousalLevel');
+      if(preview?.statusBlocked) template = raisesArousal ? CARD_TEXT_PHRASES.arousalBlocked : CARD_TEXT_PHRASES.blocked;
+      else if(raisesArousal && !preview?.status) {
+        template = CARD_TEXT_PHRASES.arousalGain;
+        values.levels = segments(String(definition.groupRank ?? 1));
+      } else if(preview?.fromStatus && preview.status) {
+        if(preview.fromStatus !== preview.status) template = CARD_TEXT_PHRASES.upgrade;
+        else template = raisesArousal ? CARD_TEXT_PHRASES.arousalAtMax : CARD_TEXT_PHRASES.unchanged;
+      }
+    }
     const line = fill(template, values);
     if(effect.unlessPlayerOrgasm) line.unshift(...fill(CARD_TEXT_PHRASES.noPlayerOrgasm, {}));
     if(effect.onlyDuringPlayerTurn) line.unshift(...fill(CARD_TEXT_PHRASES.turnOnly, {}));

@@ -284,7 +284,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 1, owners: ['player'] } },
     name: l('Turned on', '発情状態'),
 // ===================================================================
-    description: l('Gain Horny at the start of each turn. Removed on your own orgasm.', 'ターン開始時にムラムラを付与する。イくと解除される。'),
+    description: l('At the start of each turn, your Arousal Level rises by {status:Horny.groupRank}. This status clears when you reach orgasm.', '毎ターン開始時、欲情Lvが{status:Horny.groupRank}段階上がる。自身が絶頂すると発情は収まる。'),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -304,7 +304,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     descriptionsByOwner: {
       enemy: l('Take {value:modifier.epDamageTakenMultiplier.amount}× EP damage for {value:durationTurns} turns. Reapplication refreshes the duration without stacking.', '{value:durationTurns}ターン、受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍になる。再付与で持続時間を更新し、重ね掛けでは効果量が増えない。'),
     },
-    description: l('Take {value:modifier.epDamageTakenMultiplier.amount}× EP damage for {value:durationTurns} turns. Duration refreshes on reapplication. At turn start, your EP and its reset floor do not decrease. After {value:idleOrgasmsRule.turns} turns without an orgasm, gain Horny. Intimate contact with your mouth or lower body can pass the aphrodisiac to a susceptible partner.', '{value:durationTurns}ターン、被EPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。再付与で持続時間を更新。ターン開始時にEPとEPリセット下限が下がらない。{value:idleOrgasmsRule.turns}ターン絶頂しないとムラムラになる。口や下半身で深く触れ合うと、媚薬の効く相手にはこの熱がうつる。'),
+    description: l('Take {value:modifier.epDamageTakenMultiplier.amount}× EP damage for {value:durationTurns} turns. Duration refreshes on reapplication. At turn start, your EP and its reset floor do not decrease. At turn start, if you went the last {value:idleOrgasmsRule.turns} turns without an orgasm, your Arousal Level rises by {status:Horny.groupRank}. Intimate contact with your mouth or lower body can pass the aphrodisiac to a susceptible partner.', '{value:durationTurns}ターン、被EPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。再付与で持続時間を更新。ターン開始時にEPとEPリセット下限が下がらない。ターン開始時、直前の{value:idleOrgasmsRule.turns}ターンに一度も絶頂していなければ、欲情Lvが{status:Horny.groupRank}段階上がる。口や下半身で深く触れ合うと、媚薬の効く相手にはこの熱がうつる。'),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player', 'enemy'],
@@ -361,7 +361,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
     name: l('Horny', 'ムラムラ'),
 // ===================================================================
-    description: l('Reapplication upgrades this status. EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}. At turn start, add {value:effect.addCardToHand.amount} RubOneOut card to your hand. Clears at orgasm. On your turn, also gain {value:effect.energyGain.amount} energy.', '重ね掛けで強化される。受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。絶頂時に解除。自分のターンならエナジーを{value:effect.energyGain.amount}得る。'),
+    description: l('EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}. At turn start, add {value:effect.addCardToHand.amount} RubOneOut card to your hand. Clears at orgasm. On your turn, also gain {value:effect.energyGain.amount} energy. When your Arousal Level rises, this changes to In Heat.', '受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。絶頂時に解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。欲情Lvが上がると、火照りに変化する。'),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -404,7 +404,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
     name: l('In Heat', '火照り'),
 // ===================================================================
-    description: l('EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}. At turn start, add {value:effect.addCardToHand.amount} RubOneOut cards to your hand. Clears at orgasm. On your turn, also gain {value:effect.energyGain.amount} energy.', '受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。絶頂時に解除。自分のターンならエナジーを{value:effect.energyGain.amount}得る。'),
+    description: l('EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}. At turn start, add {value:effect.addCardToHand.amount} RubOneOut cards to your hand. Clears at orgasm. On your turn, also gain {value:effect.energyGain.amount} energy. When your Arousal Level rises, this changes to Frustrated.', '受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。絶頂時に解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。欲情Lvが上がると、快楽焦燥に変化する。'),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -446,7 +446,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
     name: l('Frustrated', '快楽焦燥'),
 // ===================================================================
-    description: l('EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}. At turn start, add {value:effect.addCardToHand.amount} RubOneOut cards to your hand. Clears at orgasm. On your turn, also gain {value:effect.energyGain.amount} energy.', '受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。絶頂時に解除。自分のターンならエナジーを{value:effect.energyGain.amount}得る。'),
+    description: l('EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}. At turn start, add {value:effect.addCardToHand.amount} RubOneOut cards to your hand. Clears at orgasm. On your turn, also gain {value:effect.energyGain.amount} energy. When your Arousal Level rises, this changes to Desperate to Cum.', '受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。絶頂時に解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。欲情Lvが上がると、快楽渇望に変化する。'),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -493,7 +493,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
     name: l('Desperate to Cum', '快楽渇望'),
 // ===================================================================
-    description: l('EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}. At turn start, add {value:effect.addCardToHand.amount} RubOneOut. You can only play cards marked {cravingCategories}. At orgasm, has a {value:trigger.playerOrgasm.effect.removeStatus.chance|percent}% chance to clear. On your turn, also gain {value:effect.energyGain.amount} energy.', '受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。カード下部に{cravingCategories}のどちらかが書かれたカードだけ使える。絶頂時、{value:trigger.playerOrgasm.effect.removeStatus.chance|percent}%の確率で解除。自分のターンならエナジーを{value:effect.energyGain.amount}得る。'),
+    description: l('EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}. At turn start, add {value:effect.addCardToHand.amount} RubOneOut. You can only play cards marked {cravingCategories}. At orgasm, has a {value:trigger.playerOrgasm.effect.removeStatus.chance|percent}% chance to clear. On your turn, also gain {value:effect.energyGain.amount} energy.', '受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。カード下部に{cravingCategories}のどちらかが書かれたカードだけ使える。絶頂時、{value:trigger.playerOrgasm.effect.removeStatus.chance|percent}%の確率で解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。'),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],

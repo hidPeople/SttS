@@ -102,7 +102,7 @@ textOrderは description / conditions / effects / categories / vanish / temporar
 | CARD_TEXT_TARGETS / CARD_VALUE_BASES | 対象・割合基準の表示名 |
 | CARD_TEXT_PHRASES | ランダム、回数、確率、条件、切り捨て等の補足 |
 | CARD_CONDITION_NAMES / CARD_CONDITION_OPERATORS | 条件説明の名称と比較語 |
-| CARD_SYSTEM_TERMS | block / noMotion / temporary / vanish のname・description |
+| CARD_SYSTEM_TERMS | arousalLevel / block / noMotion / temporary / vanish のname・description |
 | CARD_SYSTEM_TERM_COLOR | システム用語色。状態異常用語色とは別 |
 | CARD_BLOCK_CARRY_DESCRIPTION | ブロック持越しが有効な時のTips |
 
@@ -134,6 +134,7 @@ CARD_TEXT_PHRASESは用途に応じて差し込み値が異なります。
 | supplement | target、value |
 | upgrade | target、from、status |
 | unchanged / blocked | target、status |
+| arousalGain / arousalAtMax / arousalBlocked | arousalLevel（共通用語）。arousalGainではlevels（付与する状態のgroupRank）も使用可 |
 | energyGain / energyLoss | amount、repeat |
 | blockToHpDamageAmount | amount（消費ブロックと同量のHP攻撃）、target。手札の計算済み表示専用 |
 | fractionalSelfEpDamage / keywordSeparator / turnOnly / turnStart / eachTarget / allConnections | 差し込みなし |

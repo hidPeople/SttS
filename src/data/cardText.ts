@@ -2,6 +2,7 @@ import { text as l, type LocalizedText } from '../models/localization';
 import type { EffectKind, EffectTarget, EffectPercentOf, EpRatioBase, ConditionKind, ConditionOperator } from '../models/types';
 
 export const CARD_SYSTEM_TERMS = {
+  arousalLevel: { name: l('Arousal Level', '欲情Lv'), description: l('Each increase advances you one stage.\nHorny → In Heat → Frustrated → Desperate to Cum', '欲情Lvが1段階上がるごとに、次の状態へ進む。\nムラムラ → 火照り → 快楽焦燥 → 快楽渇望') },
   block: { name: l('Block', 'ブロック'), description: l('Reinforces clothing to prevent HP damage by the indicated amount. Resets at the start of your turn.', '衣類を強化して、HPへの攻撃を数値の分だけ防ぐ。ターン開始時にリセットされる。') },
   noMotion: { name: l('Motionless', '不動'), description: l('Can be played while bound.', '拘束中でも使用できる。') },
   temporary: { name: l('Temporary', '一時カード'), description: l('These cards Vanish after you play or discard them.', '使った後、または手札から捨てた時に消滅する。') },
@@ -52,7 +53,10 @@ export const CARD_EFFECT_TEXT: Record<EffectKind, LocalizedText> = {
 };
 export const CARD_TEXT_PHRASES = {
   blockToHpDamageAmount: l('Consume {amount} Block and deal {amount} HP damage to {target}.', '{amount}ブロック消費し、{target}のHPに{amount}ダメージ。'),
-  noPlayerOrgasm: l('If you did not reach orgasm during this use: ', 'このカードで自身が絶頂しなかった場合：'),
+  noPlayerOrgasm: l('If you did not reach orgasm during this use: ', 'このカードで自身が絶頂しなかった場合、'),
+  arousalGain: l('Raise your {arousalLevel} by {levels}.', '自身の{arousalLevel}を{levels}段階上げる。'),
+  arousalAtMax: l('Your {arousalLevel} is already at maximum.', '{arousalLevel}はすでに最大。'),
+  arousalBlocked: l('Your {arousalLevel} cannot rise right now.', '今は{arousalLevel}を上げられない。'),
   recallFromDiscard: l('Return this card from discard to hand whenever you reach orgasm.', '自身の絶頂時、捨て札にあるこのカードを手札に戻す。'),
   connectionRequired: l('Playable when an enemy has any of: {parts}.', '使用条件：{parts}のいずれか。'),
   connectionFallback: l('Targets inserted enemies ({parts}); otherwise the selected enemy.', '挿入中の敵（{parts}）へ使用。未挿入なら選択した敵へ。'),
@@ -67,7 +71,7 @@ export const CARD_TEXT_PHRASES = {
   probability: l('{value}% chance', '発動率{value}%'),
   repetitions: l('{value} times', '{value}回'),
   supplement: l('{target}: {value}', '{target}：{value}'),
-  upgrade: l('Upgrade {target}’s {from} to {status}.', '{target}の{from}を{status}に強化する。'),
+  upgrade: l('{from} changes to {status}.', '{target}の{from}が{status}に変化する。'),
   unchanged: l('{target} already has {status}.', '{target}の{status}は既に最大段階。'),
   blocked: l('{status} cannot be applied to {target} now.', '現在、{target}に{status}を付与できない。'),
   turnStart: l('Playable when: no cards played this turn.', '使用条件：このターン、カード未使用。'),

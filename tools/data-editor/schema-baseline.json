@@ -254,13 +254,13 @@
     "createDeckDefinitions()": "export function createDeckDefinitions(cardIds: string[]): CardDefinition[] "
   },
   "src/data/cardText.ts": {
-    "const CARD_SYSTEM_TERMS": "{ block: { name: LocalizedText; description: LocalizedText; }; noMotion: { name: LocalizedText; description: LocalizedText; }; temporary: { name: LocalizedText; description: LocalizedText; }; vanish: { name: LocalizedText; description: LocalizedText; }; }",
+    "const CARD_SYSTEM_TERMS": "{ arousalLevel: { name: LocalizedText; description: LocalizedText; }; block: { name: LocalizedText; description: LocalizedText; }; noMotion: { name: LocalizedText; description: LocalizedText; }; temporary: { name: LocalizedText; description: LocalizedText; }; vanish: { name: LocalizedText; description: LocalizedText; }; }",
     "const CARD_SYSTEM_TERM_COLOR": "\"#478dc7\"",
     "const CARD_BLOCK_CARRY_DESCRIPTION": "LocalizedText",
     "const CARD_TEXT_TARGETS": "Record<EffectTarget, LocalizedText>",
     "const CARD_VALUE_BASES": "Record<EffectPercentOf | EpRatioBase, LocalizedText>",
     "const CARD_EFFECT_TEXT": "Record<EffectKind, LocalizedText>",
-    "const CARD_TEXT_PHRASES": "{ blockToHpDamageAmount: LocalizedText; noPlayerOrgasm: LocalizedText; recallFromDiscard: LocalizedText; connectionRequired: LocalizedText; connectionFallback: LocalizedText; allConnections: LocalizedText; eachTarget: LocalizedText; repeat: LocalizedText; fractionalSelfEpDamage: LocalizedText; keywordSeparator: LocalizedText; random: LocalizedText; percent: LocalizedText; chance: LocalizedText; turnOnly: LocalizedText; probability: LocalizedText; repetitions: LocalizedText; supplement: LocalizedText; upgrade: LocalizedText; unchanged: LocalizedText; blocked: LocalizedText; turnStart: LocalizedText; condition: LocalizedText; energyGain: LocalizedText; energyLoss: LocalizedText; }",
+    "const CARD_TEXT_PHRASES": "{ blockToHpDamageAmount: LocalizedText; noPlayerOrgasm: LocalizedText; arousalGain: LocalizedText; arousalAtMax: LocalizedText; arousalBlocked: LocalizedText; recallFromDiscard: LocalizedText; connectionRequired: LocalizedText; connectionFallback: LocalizedText; allConnections: LocalizedText; eachTarget: LocalizedText; repeat: LocalizedText; fractionalSelfEpDamage: LocalizedText; keywordSeparator: LocalizedText; random: LocalizedText; percent: LocalizedText; chance: LocalizedText; turnOnly: LocalizedText; probability: LocalizedText; repetitions: LocalizedText; supplement: LocalizedText; upgrade: LocalizedText; unchanged: LocalizedText; blocked: LocalizedText; turnStart: LocalizedText; condition: LocalizedText; energyGain: LocalizedText; energyLoss: LocalizedText; }",
     "const CARD_CONDITION_NAMES": "Record<ConditionKind, LocalizedText>",
     "const CARD_CONDITION_OPERATORS": "Record<ConditionOperator, LocalizedText>",
     "const CARD_BOOLEAN_CONDITIONS": "Partial<Record<ConditionKind, { yes: LocalizedText; no: LocalizedText }>>"

@@ -140,8 +140,19 @@ test('related terms use localized names, link through multiple levels and exclud
     SETTINGS_STATE.language = 'ja';
     const termsIn = (id, ancestors) => tipSpans(relatedTip(id, context).split('\n').slice(1).join('\n'), new Set(ancestors)).flatMap(span => span.term ?? []);
     assert.deepEqual(termsIn('contractSigil', ['contractSigil']), ['TurnedOn']);
-    assert.deepEqual(termsIn('TurnedOn', ['contractSigil', 'TurnedOn']), ['Horny']);
-    assert.deepEqual(termsIn('TurnedOn', ['Horny']), []);
+    for (const language of ['ja', 'en']) {
+      SETTINGS_STATE.language = language;
+      const path = ['contractSigil', 'TurnedOn'];
+      assert.deepEqual(termsIn('TurnedOn', path), ['arousalLevel']);
+      path.push('arousalLevel');
+      const stages = ['Horny', 'InHeat', 'Frustrated', 'DesperateToCum'];
+      assert.deepEqual(termsIn('arousalLevel', path), stages);
+      for (const [i, status] of stages.slice(0, -1).entries()) {
+        assert.deepEqual(termsIn(status, [...path, status]), [stages[i + 1]]);
+      }
+      assert.ok(!termsIn('TurnedOn', path).includes('arousalLevel'));
+    }
+    SETTINGS_STATE.language = 'ja';
     assert.match(relatedTip('Horny', context), /^欲情 Lv\.1 ｜ ムラムラ：\n/);
     assert.match(relatedTip('CSensitivityLv1', context), /^クリの感度 Lv\.1：\n/);
     assert.deepEqual(termsIn('pheromones', ['pheromones']), ['Charm']);

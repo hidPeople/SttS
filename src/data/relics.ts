@@ -263,7 +263,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: heroicAppetite.png / デザイン案: 月桂冠の赤いハートと金の稲妻。
     iconText: l('He', '英雄'),
     iconColor: 0x765783,
-    description: l('Gain {value:comboRules.promotionEnergy.amount} energy when an existing arousal status advances to a higher stage.', '欲情レベルが上位に強化された時、エナジーを{value:comboRules.promotionEnergy.amount}得る。初回付与では発動しない。'),
+    description: l('Gain {value:comboRules.promotionEnergy.amount} energy whenever your Arousal Level rises to Lv.2 or higher.', '欲情LvがLv.2以上に上がるたび、エナジーを{value:comboRules.promotionEnergy.amount}得る。'),
     comboRules: { promotionEnergy: { group: 'arousal', amount: 1 } },
     triggers: [],
     // フレーバー不要: 状態の段階上昇に伴うエナジー回復。変化は状態側の通知・フレーバーで表現でき、追加の行為はない。

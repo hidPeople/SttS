@@ -349,6 +349,9 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>arousalLevel</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
+| <code>arousalLevel.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>arousalLevel.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>block</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
 | <code>block.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>block.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
@@ -394,6 +397,9 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | --- | --- | --- | --- |
 | <code>blockToHpDamageAmount</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>noPlayerOrgasm</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>arousalGain</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>arousalAtMax</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>arousalBlocked</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>recallFromDiscard</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>connectionRequired</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>connectionFallback</code> | 必須 | <code>LocalizedText</code> |  |

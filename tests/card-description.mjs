@@ -54,11 +54,16 @@ test('connection conditions expose status Tips and repeated effects keep separat
 });
 test('base percentage remains a formula; battle numbers and promoted status are typed segments with Tips', () => {
   assert.match(text(lines(cards.rubOneOut, 'ja')), /最大EP.*20%/);
-  for(const [current, next, label] of [['Horny', 'InHeat', '火照り'], ['InHeat', 'Frustrated', '快楽焦燥'], ['DesperateToCum', 'DesperateToCum', '快楽渇望']]) {
+  for(const card of [cards.rubOneOut, cards.rubOne, cards.feverPiston]) {
+    assert.match(text(lines(card, 'ja')), /自身の欲情Lvを1段階上げる。/);
+    assert.ok(lines(card, 'en').flat().some(s => s.term === 'arousalLevel'));
+  }
+  assert.match(text(lines(cards.feverPiston, 'ja')), /このカードで自身が絶頂しなかった場合、自身の欲情Lvを1段階上げる。/);
+  assert.match(text(lines(cards.rubOne, 'ja', { preview: e => ({ amounts: [e.amount], baseAmounts: [e.amount], statusBlocked: e.kind === 'status' }) })), /今は欲情Lvを上げられない。/);
+  for(const [current, next, phrase] of [[undefined, 'Horny', '自身にムラムラを付与'], ['Horny', 'InHeat', 'ムラムラが火照りに変化する。'], ['InHeat', 'Frustrated', '火照りが快楽焦燥に変化する。'], ['Frustrated', 'DesperateToCum', '快楽焦燥が快楽渇望に変化する。'], ['DesperateToCum', 'DesperateToCum', '欲情Lvはすでに最大。']]) {
     const result = lines(cards.rubOneOut, 'ja', { preview: e => e.kind === 'status' ? { amounts: [1], baseAmounts: [1], fromStatus: current, status: next } : { amounts: [30], baseAmounts: [20] } });
-    assert.ok(text(result).includes(label)); assert.ok(result.flat().some(s => s.term === next));
+    assert.ok(text(result).includes(phrase)); assert.ok(result.flat().some(s => s.term === (current === next ? 'arousalLevel' : next)));
     assert.ok(result.flat().some(s => s.text === '30' && s.bold));
-    assert.ok(text(result).includes(current === next ? '既に最大段階' : 'に強化する'));
   }
 });
 test('repeated effects use stable names, reject ambiguous paths, and can be placed in a custom order', () => {
@@ -88,10 +93,10 @@ test('all effect kinds have nonempty descriptions; random damage keeps range, ch
   assert.match(text(live), /50%の確率/); assert.match(text(live), /ランダムに4～12/);
 });
 test('system terms are blue, status terms keep status styling, and block Tips support carryover', () => {
-  const card = make({ categories: ['utility', 'noMotion'], vanish: true, temporary: true, effects: [effect('block', 'player', 5), effect('status', 'player', 1, { status: 'Horny' })] });
+  const card = make({ categories: ['utility', 'noMotion'], vanish: true, temporary: true, effects: [effect('block', 'player', 5), effect('status', 'player', 1, { status: 'Focused' })] });
   const result = lines(card, 'ja').flat();
   for(const term of ['block', 'noMotion', 'vanish', 'temporary']) assert.equal(result.find(s => s.term === term).color, CARD_SYSTEM_TERM_COLOR);
-  assert.equal(result.find(s => s.term === 'Horny').color, undefined);
+  assert.equal(result.find(s => s.term === 'Focused').color, undefined);
   assert.equal(text([lines(card, 'ja').at(-1)]), '不動、消滅、一時カード');
   assert.equal(text([lines(card, 'en').at(-1)]), 'Motionless, Vanish, Temporary');
   assert.ok(lines(card, 'ja').at(-1).every(segment => segment.noWrap));
@@ -108,7 +113,7 @@ test('battle arousal projection uses actual group rank rules and leaves live sta
   const b = new Battle(); b.player = new Player(); b.player.statuses = new Map([['Horny', 1]]);
   Object.assign(b, { cardPrimaryTargetEnemy: () => undefined, battleEventContext: c => c, effectTargets: () => [b.player], effectChance: () => 1, cardPreviewEffectTimes: () => 1, effectBaseAmountForContext: e => e.kind === 'status' ? 1 : 20, modifiedPlayerEpDamageForCard: () => 30, resolvePlayerEpDamageParts: () => [], isEnemyTargetEffect: e => e.target === 'selectedEnemy' });
   const result = b.cardEffectDisplay(cards.rubOneOut).lines;
-  assert.match(text(result), /自身のムラムラを火照りに強化する/);
+  assert.match(text(result), /自身のムラムラが火照りに変化する/);
   assert.deepEqual([...b.player.statuses], [['Horny', 1]]);
 });
 

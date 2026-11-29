@@ -1879,7 +1879,7 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `d9d9b2195ab8c130d0c987d5111aaa4ca722713433bee4e4215c329d5a505ee1`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `15114532021c375abe4bdd9b22c0987845f43101a8246a833d0f29da866aa7d1`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -1887,9 +1887,9 @@ const BGM_BINDINGS = {
 | --- | --- |
 | docs/manual/assets.md | ccd7a2bea03390be5fb35fe6da26e7b612efb57a0be1093dab5abc681af5dae7 |
 | docs/manual/audio.md | ecba84854e983f038034d66712773bd9351a5f99b916ce8460fa3b88b5fe7d0b |
-| docs/manual/cards.md | 865e24ea9dd6d270c178db1943e71861029dde886f53793400e2cd5bbb31f91d |
+| docs/manual/cards.md | 971145a8b9152b4df6a4e332c0ced4bd461781372a575d3f3de6dd77608f87e0 |
 | docs/manual/combatants.md | 170a0c5eb66f492a8795de901c04aeeda90611734ad386abbe6748fa9875a47d |
-| docs/manual/editor.md | 10e6f385397db0a57ad03f225251606635d8c359abd57b988674ebde4ea0edf2 |
+| docs/manual/editor.md | eddffbfee44fc7524ffc1a545f8cc51963c796f21b8a41d585238774275d623d |
 | docs/manual/effects.md | a50672bcc717f8916762bc26b22ce817970ec815e4dc3eec1301c6e0a90f9066 |
 | docs/manual/events.md | 10d75a194cfbc03aa3a487494da66a79cbcc660b8fe80a2b6356792a9cd79408 |
 | docs/manual/presentation.md | cd0b99c69d84af3b2b19c16e757fa8e7f2b914c02b5e0c5f9b69c6b8376039a5 |
@@ -1899,13 +1899,13 @@ const BGM_BINDINGS = {
 | src/data/conversationTransitions.ts | 667208a22271c04c8f7c6fab3bbd04f5ff117daba974a8e7bdadc50443ea9aae |
 | src/data/conversations.ts | 44daf6d01d0ffde1d163a83616cffff93321003ad032c67635786b87d737998d |
 | src/data/effectBuilders.ts | a975968a0c48fd412e17fc8681cbc61310f75194caceb57ceb1c65731e57c744 |
-| src/data/enemies.ts | 3e77707508cbbd2ca08ce61518b9f8e5f5966e08e43dca371a243c7c8fbcc72e |
+| src/data/enemies.ts | 43e00d056a76c330ae60e1e83099bf9a9f59ba123c0934c3a80ab74ae5f39905 |
 | src/data/eventBattles.ts | a6aed7d9e2570e64698c9e43f0dee5f45643844ad975298c33713e71041f1343 |
 | src/data/flavorCatalog.ts | 743b1e9aef4d9b3e4c5cd1449730ee75a1f1224dc46f9a616147dc01eafa4581 |
 | src/data/playerStates.ts | 9cfac7abdb86b15d404ac00578fe8011dd9262c7d44123a45a1a2c74a8981c2c |
 | src/data/portraitTouch.ts | 7cfb354296094b1c758dc7bae226d9b3c1028538a31a606c6d2f041a4043984b |
-| src/data/relics.ts | 475517f22c78ff8625fbb9c16a483437a219206269090701ed1fb185eab93c07 |
-| src/data/statuses.ts | f62bd75e3e057dea6422e79b1511338dd9add4600ebb5e8ab8577dfca0efbb9a |
+| src/data/relics.ts | 802b60b5f5ca2022b2d7ce9124e9209cb102a88298c6ef1b2c2b14f17c3afd7e |
+| src/data/statuses.ts | 785deeb0789f1a29c0dff7bfc27c9f28b09659d224ace65fcb28e7038473eca6 |
 | src/models/bgm.ts | 7e3e0b326e13ac94158b4a0f6b86ff7675c2537b577f5734b44a9a0038b8b34a |
 | src/models/comboRules.ts | c7804360e27ea2af1d1731a83ec288654ce52930ed29a91fe836e4100423bdf5 |
 | src/models/conditions.ts | 95ca297ed36f46b373896ac48eb0e0f8266bab6d4a953e59ea4a7540ab654d3d |
@@ -1917,7 +1917,7 @@ const BGM_BINDINGS = {
 | src/models/statusRestrictions.ts | 4c1427ac6769e01c77cced8144987637490cfd0ef80749aef10b6b2fe2928ef5 |
 | src/models/statusRuntime.ts | 992374f5765cbbab43bdf468e3fb422012d36cbb1a135ec7bf73551376702dbe |
 | src/models/types.ts | 7237c9b970bb18000096aca73742b6f1317a2cbbb5db079e27ede0354fef0d47 |
-| src/scenes/BattleScene.ts | 605b47c2131b0e17be0d19d7f1c4886a22527cd1a6423cdb8d5eef040380db03 |
+| src/scenes/BattleScene.ts | fba5c06d8f897bd02102ebe14905636f941ed465f53a1c8e7cc89c9aad0bd7b9 |
 | src/scenes/DefeatEventScene.ts | 81ec26fb03f2e488d4712d0e54f28f97a8a5df4e768bb90f6223c9618cc6a2b4 |
 | src/ui/battleLogStyle.ts | ff5526c7c6a9d7b3a712f394076fd35949b1ffd68782d8df12f269177756d88c |
 | src/ui/conversation.ts | b671c7a462510c119b4636ee0f2740157e677cd3a311fe6224fa284706f05d9f |

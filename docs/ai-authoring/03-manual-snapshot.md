@@ -689,7 +689,7 @@ textOrderは description / conditions / effects / categories / vanish / temporar
 | CARD_TEXT_TARGETS / CARD_VALUE_BASES | 対象・割合基準の表示名 |
 | CARD_TEXT_PHRASES | ランダム、回数、確率、条件、切り捨て等の補足 |
 | CARD_CONDITION_NAMES / CARD_CONDITION_OPERATORS | 条件説明の名称と比較語 |
-| CARD_SYSTEM_TERMS | block / noMotion / temporary / vanish のname・description |
+| CARD_SYSTEM_TERMS | arousalLevel / block / noMotion / temporary / vanish のname・description |
 | CARD_SYSTEM_TERM_COLOR | システム用語色。状態異常用語色とは別 |
 | CARD_BLOCK_CARRY_DESCRIPTION | ブロック持越しが有効な時のTips |
 
@@ -721,6 +721,7 @@ CARD_TEXT_PHRASESは用途に応じて差し込み値が異なります。
 | supplement | target、value |
 | upgrade | target、from、status |
 | unchanged / blocked | target、status |
+| arousalGain / arousalAtMax / arousalBlocked | arousalLevel（共通用語）。arousalGainではlevels（付与する状態のgroupRank）も使用可 |
 | energyGain / energyLoss | amount、repeat |
 | blockToHpDamageAmount | amount（消費ブロックと同量のHP攻撃）、target。手札の計算済み表示専用 |
 | fractionalSelfEpDamage / keywordSeparator / turnOnly / turnStart / eachTarget / allConnections | 差し込みなし |
@@ -1471,6 +1472,8 @@ EPハートの扇角度・曲線幅・放射終了時点のばらつきは「EP�
 
 
 カード表示文の`CARD_BOOLEAN_CONDITIONS`は条件IDごとのyes/noを汎用日英フォームで編集できます。カードプレビューにも下書きを反映します。`CARD_TEXT_PHRASES.blockToHpDamageAmount`は手札での計算済み量の文です。ツールのカードプレビューには戦闘中のブロック値がないため、`CARD_EFFECT_TEXT.blockToHpDamage`の基本説明を表示します。
+
+欲情Lvの共通Tipsはカード表示文の `CARD_SYSTEM_TERMS.arousalLevel` で編集します。カードの基本説明・ツールのカードプレビューは `CARD_TEXT_PHRASES.arousalGain`、手札で最大に達したときの表示は `arousalAtMax` を使います。各段階のTipsに表示する次の状態名は、その状態の本文で編集できます。
 
 `targetOccupancy`は汎用フォームで編集できます。parts（M/V/A）とkinds（insert/intruded）は必須の配列で、空配列・重複を整合チェックで検出します。requireFreePartは任意の真偽値、既定falseです。部位・種別に外部ID参照や数値単位はなく、通常のオブジェクトとして保存します。使用可否・対象切り替え・拒否ログの戦闘中プレビューは提供しません。設定の意味は[カード](../manual/cards.md)を参照してください。
 
