@@ -6,8 +6,7 @@ import { KeyboardNavigation } from './keyboardNavigation';
 import Phaser from 'phaser';
 import { CARD_HEIGHT, CARD_WIDTH } from './cardPresentation';
 import { CARD_INSPECTION } from '../data/ui';
-
-
+import { CARD_CATEGORY_NAMES } from '../data/cardCategories';
 import { localizeGameText } from '../models/gameText';
 import { SETTINGS_STATE } from '../models/localization';
 import type { CardInstance } from '../models/types';
@@ -114,6 +113,23 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
     sortLabel.setText(ja ? '並び順：名前' : 'ORDER: NAME');
     render();
   });
+  button(921, 84, ja ? '種別' : 'Category', () => {
+    const categoryOrder = Object.keys(CARD_CATEGORY_NAMES);
+    ordered = [...cards].sort((a, b) => {
+      const left = a.definition.categories;
+      const right = b.definition.categories;
+      const primaryOrder = categoryOrder.indexOf(left[0]) - categoryOrder.indexOf(right[0]);
+      if (primaryOrder !== 0) return primaryOrder;
+      if (left.length !== right.length) return left.length - right.length;
+      for (let i = 1; i < left.length; i++) {
+        const difference = categoryOrder.indexOf(left[i]) - categoryOrder.indexOf(right[i]);
+        if (difference !== 0) return difference;
+      }
+      return 0;
+    });
+    sortLabel.setText(ja ? '並び順：種別' : 'ORDER: CATEGORY');
+    render();
+  });
   button(1145, 110, ja ? '閉じる  ×' : 'Close  ×', options.close);
   const key = (event: KeyboardEvent) => {
     if (event.key === 'Home') scrollTo(0);
@@ -159,7 +175,7 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
   });
   render();
   if (!cards.length) {
-    grid.add(scene.add.text(480, 350, ja ? 'カードはありません' : 'No cards here', { fontFamily: GAME_FONT, fontSize: '23px', color: '#a4afbf' }).setOrigin(0.5));
+    host.add(scene.add.text(480, 350, ja ? 'カードはありません' : 'No cards here', { fontFamily: GAME_FONT, fontSize: '23px', color: '#a4afbf' }).setOrigin(0.5));
     detailTitle.setVisible(false);
   }
   if (!maxScroll) {
