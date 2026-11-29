@@ -35,11 +35,11 @@ export function tipSpans(body: string, excluded: ReadonlySet<string>, language =
   return result;
 }
 
-export type TipContext = { orgasms: number; carryBlock: boolean; owner?: StatusOwner };
+export type TipContext = { orgasms: number; carryBlock: boolean; owner?: StatusOwner; aftershocksBonus?: () => number };
 export function relatedTip(id: string, context: TipContext): string {
   const language = SETTINGS_STATE.language;
   const relic = RELIC_DEFINITIONS[id];
   if (relic) return formatNamedDescription(localizeGameText(relic.name), localizeGameText(relic.description, language,
     () => relicTextReplacements(relic, context.orgasms)), language);
-  return cardTermDescription(id as CardTerm, context.carryBlock, language, context.owner);
+  return cardTermDescription(id as CardTerm, context.carryBlock, language, context.owner, context.aftershocksBonus);
 }

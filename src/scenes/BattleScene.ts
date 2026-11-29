@@ -80,7 +80,7 @@ import { ENEMY_SPRITES } from '../data/enemySprites';
 import { DAMAGE_SPRITE_EFFECTS } from '../data/sprites';
 import { preloadSprites, ensureSprites, createSpriteAnimations, playSpriteEffect } from '../ui/sprites';
 import { globalFlavorEntries } from '../data/flavorCatalog';
-import { PLAYER_DEFINITION, PLAYER_PORTRAIT } from '../data/player';
+import { PLAYER_DEFINITION, PLAYER_PORTRAIT, TURN_START_DRAW_COUNT, TURN_START_EP_RECOVERY } from '../data/player';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, relicTextReplacements, orgasmIntervalActivations, relicStatusConsumptionBonus } from '../models/relicRules';
 import { PART_SENSITIVITY_LEVELS, STATUS_DESCRIPTIONS, sensitivityStatusId, statusTriggersForTiming, type SensitivityLevel } from '../data/statuses';
@@ -3684,6 +3684,7 @@ export class BattleScene extends Phaser.Scene {
   private createStatusTooltip(): void {
     this.statusTooltip = new TipPanel(this, () => ({
       orgasms: this.player.orgasmCount, carryBlock: this.player.relicIds.includes('livingClothes'),
+      aftershocksBonus: () => relicStatusConsumptionBonus(this.player, 'Aftershocks'),
       owner: this.statusTooltipOwner === this.playerStatusIcons ? 'player' : this.enemyViews.some(view => view.statusIcons === this.statusTooltipOwner) ? 'enemy' : undefined,
     }));
     this.statusTooltip.setDepth(6500);
@@ -4011,7 +4012,7 @@ export class BattleScene extends Phaser.Scene {
       SETTINGS_STATE.language === 'ja'
         ? [
             'プレイヤーHP：体力。0になると敗北する。',
-            'プレイヤーEP：快感値。毎ターン1下がり、最大値に達するとイってしまい、状態異常：余韻が付与される。',
+            `プレイヤーEP：通常はターン開始時に${TURN_START_EP_RECOVERY}下がる。最大値に達すると絶頂し、絶頂余韻が付く。`,
             'エナジー：カード使用に消費する。コスト0のカードはエナジー0でも使用できる。',
             cardTermDescription('block', this.player.relicIds.includes('livingClothes'), 'ja'),
             '',
@@ -4021,11 +4022,11 @@ export class BattleScene extends Phaser.Scene {
             cardTermDescription('Charm', false, 'ja'),
             formatNamedDescription(this.localizeDisplayText(STATUS_DESCRIPTIONS.Aftershocks.name, undefined, 'ja'), this.localizeDisplayText(STATUS_DESCRIPTIONS.Aftershocks.description, undefined, 'ja'), 'ja'),
             '',
-            'デッキループ：戦闘開始時と各ターンに5枚ドロー。使用カードとターン終了時の手札は捨て札へ。山札が空なら捨て札をシャッフルして山札に戻す。',
+            `山札：通常はターン開始時に${TURN_START_DRAW_COUNT}枚引く。山札が空になると、捨て札をシャッフルして山札に戻す。`,
           ]
         : [
             'Player HP: Your health. If it reaches 0, you lose.',
-            'Player EP: Your ecstasy point. It decreases by 1 each turn. If it reaches max, it drops to a reduced value and applies Aftershocks.',
+            `Player EP normally drops by ${TURN_START_EP_RECOVERY} at turn start. Reaching maximum EP causes an orgasm and applies Orgasm Aftershocks.`,
             'Energy: Spent to play cards. Cards with cost 0 can be played with 0 energy.',
             cardTermDescription('block', this.player.relicIds.includes('livingClothes'), 'en'),
             '',
@@ -4035,7 +4036,7 @@ export class BattleScene extends Phaser.Scene {
             cardTermDescription('Charm', false, 'en'),
             formatNamedDescription(this.localizeDisplayText(STATUS_DESCRIPTIONS.Aftershocks.name, undefined, 'en'), this.localizeDisplayText(STATUS_DESCRIPTIONS.Aftershocks.description, undefined, 'en'), 'en'),
             '',
-            'Deck Loop: Draw 5 cards at battle start and each turn. Played cards and end-turn hand cards go to discard. If the draw pile is empty, the discard pile is shuffled back into the draw pile.',
+            `Draw pile: Normally, you draw ${TURN_START_DRAW_COUNT} cards at turn start. When the draw pile runs out, shuffle the discard pile back in.`,
           ],
       {
         fontFamily: GAME_FONT,
@@ -4152,7 +4153,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private cardTermDescription(term: CardTerm): string {
-    return cardTermDescription(term, this.player.relicIds.includes('livingClothes'));
+    return cardTermDescription(term, this.player.relicIds.includes('livingClothes'), SETTINGS_STATE.language, undefined,
+      () => relicStatusConsumptionBonus(this.player, 'Aftershocks'));
   }
 
   private bindCardTermTooltip(view: CardView): void {
@@ -6821,7 +6823,7 @@ export class BattleScene extends Phaser.Scene {
     this.clearPlayerBlockAfterTurnStartHooks();
     this.addBindingIntentWarnings();
     if (!await this.runBeforeDrawEvents()) return;
-    if (turnStartDrawAllowed(this.player)) await this.drawCards(5, true);
+    if (turnStartDrawAllowed(this.player)) await this.drawCards(TURN_START_DRAW_COUNT, true);
     if (!this.canContinueAfterPlayerEffects()) return;
     await this.runPlayerActionStartHooks();
     if (!this.canContinueAfterPlayerEffects()) return;
@@ -8770,16 +8772,8 @@ export class BattleScene extends Phaser.Scene {
     context?: Partial<BattleEventContext>,
     language: Language = SETTINGS_STATE.language,
   ): string {
-    return localize(text, language, () => ({
-      ...this.flavorReplacements(context, language),
-      aftershocksInitialFreeStacks: String(statusInitialFreeStacks(
-        STATUS_DESCRIPTIONS.Aftershocks.triggers.find(trigger => trigger.consumeRule === 'allWhileEnergy'),
-      )),
-      aftershocksStacksPerEnergy: String(statusStacksPerEnergy(
-        STATUS_DESCRIPTIONS.Aftershocks.triggers.find(trigger => trigger.consumeRule === 'allWhileEnergy'),
-        relicStatusConsumptionBonus(this.player, 'Aftershocks'),
-      )),
-    }));
+    return localize(text, language, () => this.flavorReplacements(context, language),
+      () => relicStatusConsumptionBonus(this.player, 'Aftershocks'));
   }
 
   private flavorReplacements(context: Partial<BattleEventContext> | undefined, language: Language): Record<string, string> {

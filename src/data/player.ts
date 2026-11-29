@@ -4,6 +4,9 @@ import { text as l } from '../models/localization';
 /** 全立ち絵に共通する縦横倍率。画像ごとの配置はcharacterPortraits.tsで設定。 */
 export const PLAYER_PORTRAIT = { battleScale: 1 };
 
+export const TURN_START_EP_RECOVERY: number = 1;
+export const TURN_START_DRAW_COUNT: number = 5;
+
 export const PLAYER_DEFINITION: PlayerDefinition = {
   id: 'Succubus',
   name: l('Succubus', 'サキュバス'),

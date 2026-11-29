@@ -214,6 +214,8 @@
     "ConversationPageCondition": "export interface ConversationPageCondition { minBattleTurn?: number; // 表示する戦闘ターンの下限（含む）。0以上の整数。省略時は下限なし。 maxBattleTurn?: number; // 表示する戦闘ターンの上限（含む）。0以上の整数。省略時は上限なし。 }"
   },
   "src/data/player.ts": {
+    "const TURN_START_EP_RECOVERY": "number",
+    "const TURN_START_DRAW_COUNT": "number",
     "const PLAYER_PORTRAIT": "{ battleScale: number; }",
     "const PLAYER_DEFINITION": "PlayerDefinition"
   },
@@ -267,6 +269,8 @@
     "ColoredCardCategory": "export type ColoredCardCategory = Exclude<CardCategory, 'noMotion'>;",
     "const CARD_CATEGORY_COLORS": "Record<ColoredCardCategory, number>",
     "const CRAVING_PLAYABLE_CARD_CATEGORIES": "Set<CardCategory>",
+    "const CARD_CATEGORY_NAMES": "Record<CardCategory, LocalizedText>",
+    "cravingCategoryNames()": "export function cravingCategoryNames(language: Language): string ",
     "cardCategoryColor()": "export function cardCategoryColor(category: CardCategory): number ",
     "canPlayCardDuringCraving()": "export function canPlayCardDuringCraving(categories: CardCategory[]): boolean ",
     "canPlayCardWhileBound()": "export function canPlayCardWhileBound(categories: CardCategory[]): boolean "

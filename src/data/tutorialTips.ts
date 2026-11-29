@@ -129,8 +129,8 @@ export const TUTORIAL_TIPS: TutorialTipDefinition[] = [
       },
       {
         text: l(
-          'Fainting resets the EP gauge and restores the body after it has become prone to orgasm. However, {player} will be defenseless against enemies while unconscious, so be careful!',
-          '失神するとEPゲージをリセットし、イきやすくなった体を元に戻せるぞ。ただし失神中は敵に対して無防備になってしまうので注意だ！'
+          'Fainting brings EP way down and lets the aftershocks subside. However, {player} will be defenseless against enemies while unconscious, so be careful!',
+          '失神するとEPがぐっと下がって、絶頂の余韻も収まるぞ。ただし失神中は敵に対して無防備になってしまうので注意だ！'
         ),
         position: { anchor: 'card', cardId: 'faint', x: 5, y: -5 },
         highlightCardId: 'faint',

@@ -11,7 +11,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: succubusBlood.png / デザイン案: 赤いしずくの下に波紋が広がる様なエフェクト。
     iconText: l('Su', 'サ血'),
     iconColor: 0x6f4f2d,
-    description: l('When an enemy reaches orgasm, drain HP equal to that enemy max EP.', '敵をイかせた時、その敵の最大EP分のHPをドレインする。'),
+    description: l('When an enemy reaches orgasm, drain HP equal to {value:effect.hpDrain.amount|percent}% of its maximum EP.', '敵をイかせた時、その敵の最大EPの{value:effect.hpDrain.amount|percent}%にあたるHPを吸収する。'),
     triggers: [
       {
         timing: EFFECT_TIMINGS.EnemyOrgasm,
@@ -59,7 +59,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: extremeYoga.png / デザイン案: ヨガをやっている人のシルエットの様なデザイン。
     iconText: l('Ex', 'ヨガ'),
     iconColor: 0x6f4f2d,
-    description: l('Every {value:triggers.0.orgasmInterval} orgasms, recover {value:effect.hpHeal.amount} HP. Also gain {value:effect.energyGain.amount} energy if it is your turn.', '絶頂{value:triggers.0.orgasmInterval}回ごとにHPが{value:effect.hpHeal.amount}回復。自分のターン中ならエナジーも{value:effect.energyGain.amount}回復。'),
+    description: l('Every {value:trigger.playerOrgasm.orgasmInterval} orgasms, recover {value:effect.hpHeal.amount} HP. Also gain {value:effect.energyGain.amount} energy if it is your turn.', '絶頂{value:trigger.playerOrgasm.orgasmInterval}回ごとにHPが{value:effect.hpHeal.amount}回復。自分のターン中ならエナジーも{value:effect.energyGain.amount}回復。'),
     triggers: [
       {
         timing: EFFECT_TIMINGS.PlayerOrgasm,
@@ -123,7 +123,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: pheromones.png / デザイン案: ピンクの霧の様なデザイン。
     iconText: l('Ph', 'フェ'),
     iconColor: 0x6f4f2d,
-    description: l('At battle start, apply Charm to all enemies.', '戦闘開始時、全ての敵に誘惑を付与する。'),
+    description: l('At battle start, apply {value:effect.status.stacks} stack of Charm to each susceptible enemy.', '戦闘開始時、誘惑が効く敵全員に{value:effect.status.stacks}スタック付与する。'),
     triggers: [
       {
         timing: EFFECT_TIMINGS.BattleStart,
@@ -147,7 +147,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: alluringBody.png / デザイン案: ピンクのハートの背景の上に、女性のシルエットが描かれているデザイン。
     iconText: l('Al', '蠱惑'),
     iconColor: 0x6f4f2d,
-    description: l('When the player reaches orgasm, each enemy has a {value:effect.status.chance|percent}% chance to gain Charm.', 'プレイヤーがイった時、各敵に{value:effect.status.chance|percent}%の確率で誘惑を付与する。'),
+    description: l('When the player reaches orgasm, each enemy has a {value:effect.status.chance|percent}% chance to gain {value:effect.status.stacks} stack of Charm.', 'プレイヤーがイった時、各敵に{value:effect.status.chance|percent}%の確率で誘惑を{value:effect.status.stacks}スタック付与する。'),
     triggers: [
       {
         timing: EFFECT_TIMINGS.PlayerOrgasm,
@@ -208,7 +208,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: professionalism.png / デザイン案: 金縁の名札とピンクのカード2枚。
     iconText: l('Pr', 'プロ'),
     iconColor: 0x765783,
-    description: l('After playing a Caress card, add a 0-cost temporary copy. Copies from this relic cannot generate further copies.', '愛撫カード使用後、0コスト・一時カードのコピーを手札に加える。このレリックのコピーから再コピーは作らない。'),
+    description: l('Play a {value:comboRules.copyCategory|category} card to add a 0-cost Temporary copy to your hand. Playing that copy gives you no further copy.', '{value:comboRules.copyCategory|category}カードを使うと、同じカードがコスト0の一時カードとして手札に加わる。そのコピーを使っても、新しいコピーは手札に加わらない。'),
     comboRules: { copyCategory: 'caress' },
     triggers: [],
     // フレーバー不要: カードコピーという手札操作。元カードの行為とコピー使用時の台詞があり、生成のたびに重ねる必要はない。
@@ -276,7 +276,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: reciprocity.png / デザイン案: 赤い雫から銀青の盾へつながる曲線。
     iconText: l('Re', '返礼'),
     iconColor: 0x765783,
-    description: l('Gain Block equal to {value:comboRules.overhealBlockRatio|percent}% of excess HP drain healing, rounded up.', 'HPドレインの余剰回復量の{value:comboRules.overhealBlockRatio|percent}%（切り上げ）のブロックを得る。'),
+    description: l('Gain Block equal to {value:comboRules.overhealBlockRatio|percent}% of excess HP drain healing, rounded up.', 'HPドレインでHPが満タンになると、余った回復量の{value:comboRules.overhealBlockRatio|percent}%をブロックとして得る（端数切り上げ）。'),
     comboRules: { overhealBlockRatio: 0.5 },
     triggers: [],
     // フレーバー不要: HPドレインの余剰回復をブロックへ換算する数値処理。ドレインとブロックの既存表示で伝わる。
@@ -289,7 +289,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: todaysTreat.png / デザイン案: ハート印のカード束を載せた小皿とフォーク。
     iconText: l('To', '今日'),
     iconColor: 0x765783,
-    description: l('Whenever a card effect removes a generated card from this battle, deal {value:comboRules.generatedExhaustDamage} EP damage to a random enemy.', 'カード効果で戦闘中生成カードを除外するたび、ランダムな敵に{value:comboRules.generatedExhaustDamage}EPダメージ。'),
+    description: l('Whenever a card effect removes a generated card from this battle, deal {value:comboRules.generatedExhaustDamage} EP damage to a random enemy.', 'この戦闘で生成されたカードをカード効果で除外するたび、ランダムな敵に{value:comboRules.generatedExhaustDamage}EPダメージ。'),
     comboRules: { generatedExhaustDamage: 2 },
     triggers: [],
     flavors: {

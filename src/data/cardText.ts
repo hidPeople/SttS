@@ -4,8 +4,8 @@ import type { EffectKind, EffectTarget, EffectPercentOf, EpRatioBase, ConditionK
 export const CARD_SYSTEM_TERMS = {
   block: { name: l('Block', 'ブロック'), description: l('Reinforces clothing to prevent HP damage by the indicated amount. Resets at the start of your turn.', '衣類を強化して、HPへの攻撃を数値の分だけ防ぐ。ターン開始時にリセットされる。') },
   noMotion: { name: l('Motionless', '不動'), description: l('Can be played while bound.', '拘束中でも使用できる。') },
-  temporary: { name: l('Temporary', '一時カード'), description: l('Disappears after use or when discarded, instead of entering the discard pile.', '使用後や手札から捨てられる時、捨て札に入らず消滅する。') },
-  vanish: { name: l('Vanish', '消滅'), description: l('Disappears after use instead of entering the discard pile.', '使用後、捨て札に入らず消滅する。') },
+  temporary: { name: l('Temporary', '一時カード'), description: l('These cards Vanish after you play or discard them.', '使った後、または手札から捨てた時に消滅する。') },
+  vanish: { name: l('Vanish', '消滅'), description: l('The card goes to the Exhausted pile and cannot be drawn again this battle.', 'カードは「除外済」に移り、この戦闘中は引き直せない。') },
 };
 export const CARD_SYSTEM_TERM_COLOR = '#478dc7';
 export const CARD_BLOCK_CARRY_DESCRIPTION = l('Reinforces clothing to prevent HP damage by the indicated amount. Carries over between turns.', '衣類を強化して、HPへの攻撃を数値の分だけ防ぐ。ターンをまたいで持ち越せる。');
@@ -26,7 +26,7 @@ export const CARD_EFFECT_TEXT: Record<EffectKind, LocalizedText> = {
   inspectDeck: l('Inspect the top {amount} cards. Take {take} into your hand; discard any of the rest.', '山札上{amount}枚を見て{take}枚を手札へ、好きな枚数を捨て札へ送る。'),
   exhaustHandDraw: l('Remove any cards from your hand for this battle, then draw that many.', '手札から好きな枚数をこの戦闘中除外し、その枚数引く。'),
   removeGeneratedCards: l('Remove all cards generated during this battle from your hand, draw and discard piles.', '手札・山札・捨て札の戦闘中に生成されたカードを全て消滅させる。'),
-  transformGeneratedCards: l('Transform all generated cards in your hand into {card}.', '手札の戦闘中生成カードを全て{card}に変える。'),
+  transformGeneratedCards: l('Transform all generated cards in your hand into {card}.', '手札にある、この戦闘で生成されたカードを全て{card}に変える。'),
   chooseEffect: l('Choose one: {choices} Unchosen effects improve up to {growth} times.', '{choices}から1つ選ぶ。未選択効果が{growth}回まで強化される。'),
   clearConnections: l('Remove {connections} from {target}.', '{target}の{connections}を解除する。'),
   hpDamage: l('Deal {amount}{repeat} HP damage to {target}.', '{target}のHPに{amount}{repeat}ダメージ。'),

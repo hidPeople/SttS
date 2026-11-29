@@ -576,7 +576,7 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 
 ### Tipsの効果量と関連用語
 
-状態とレリックの本文では、任意の位置に `{value:hpDrainProgress.count}` のように同じ定義内の数値を指定できます。`{value:effect.epDamage.amount}` は最初の該当効果の量、`{value:modifier.epDamageTakenMultiplier.amount}` は被EP倍率を参照します。同種の効果が複数ある場合は `{value:triggers.3.effects.1.chance|percent}%` のように、0始まりの位置を指定できます。`|percent` は割合を100倍し、`|increasePercent` は倍率の増加分を百分率にします。単位は本文に書きます。
+状態とレリックの本文では、任意の位置に `{value:hpDrainProgress.count}` のように同じ定義内の数値を指定できます。`{value:effect.epDamage.amount}` は最初の該当効果の量、`{value:modifier.epDamageTakenMultiplier.amount}` は被EP倍率を参照します。同種の効果が複数ある場合は `{value:triggers.3.effects.1.chance|percent}%` のように、0始まりの位置を指定できます。`|percent` は割合を100倍し、`|increasePercent` は倍率の増加分を百分率にします。単位は本文に書きます。`{value:trigger.playerOrgasm.effect.removeStatus.chance|percent}` は絶頂時の状態解除率、`{value:effect.energyGain.amount|absolute}` はエナジー変化量の絶対値、`{value:comboRules.copyCategory|category}` はカードに表示するカテゴリ名です。チュートリアルなど別の定義からは `{status:Starvation.receivedEpDamage}` や `{relic:succubusBlood.effect.hpDrain.amount|percent}` で同じ値を参照できます。
 
 通常Tipsの本文中に状態・レリック・システム用語の表示名を書くと、その語から関連Tipsを開けます。表示中の言語の名称を使います。欲情系の見出しには段階と状態名を併記し、部位感度には部位名とレベルを表示します。
 
@@ -628,7 +628,7 @@ sample: defineCard({
 }),
 ~~~
 
-カテゴリの表示色は [cardCategories.ts](../../src/data/cardCategories.ts) の CARD_CATEGORY_COLORS、快楽渇望中に使用可能なカテゴリは同ファイルの CRAVING_PLAYABLE_CARD_CATEGORIES です。noMotionは拘束中の使用可否にも関係します。新カテゴリの追加には型・色・必要な制限処理を揃えます。
+カード下部には登録した全カテゴリの表示名（CARD_CATEGORY_NAMES）が定義順に「 / 」区切りで並びます。枠の色は先頭カテゴリで決まります。カテゴリの表示色は [cardCategories.ts](../../src/data/cardCategories.ts) の CARD_CATEGORY_COLORS、快楽渇望中に使用可能なカテゴリは同ファイルの CRAVING_PLAYABLE_CARD_CATEGORIES です。noMotionは拘束中の使用可否にも関係します。新カテゴリの追加には型・色・必要な制限処理を揃えます。
 
 ## 選択・生成カード・戦闘中の成長
 
@@ -1355,7 +1355,7 @@ APIのない静的Web配信では従来どおりブラウザ内保存です。�
 
 ## 起動と編集
 
-状態・レリック・カード用語のnameは名称、descriptionとdescriptionsByOwnerは名称を含まない本文として編集します。ゲームは必ず「名称（改行）本文」の順に組み立てます。数値・改行・所有者別の本文はそのまま利用できます。カード本文プレビューは従来どおり効果文が対象で、状態・レリックTips自体の画面プレビューはありません。
+状態・レリック・カード用語のnameは名称、descriptionとdescriptionsByOwnerは名称を含まない本文として編集します。ゲームは必ず「名称（改行）本文」の順に組み立てます。数値・改行・所有者別の本文はそのまま利用できます。カテゴリの訳語は `cardCategories.ts` の `CARD_CATEGORY_NAMES` で編集できます。説明文の数値参照とチュートリアルからの参照例は [状態・レリック](../manual/combatants.md) にあります。カード本文プレビューは従来どおり効果文が対象で、状態・レリックTips自体の画面プレビューはありません。
 
 1. リポジトリ直下で npm install を済ませます。
 2. tools/data-editor/start.cmd を実行するか、tools/data-editor で npm start を実行します。

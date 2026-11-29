@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_FONT } from './fonts';
-import { cardCategoryColor } from '../data/cardCategories';
-import { SETTINGS_STATE } from '../models/localization';
+import { CARD_CATEGORY_NAMES, cardCategoryColor } from '../data/cardCategories';
+import { localize } from '../models/localization';
 import type { CardDefinition } from '../models/types';
 import { cardTextResolution } from '../models/cardTextResolution';
 import { bindCardTextResolution } from './cardTextResolution';
@@ -23,12 +23,6 @@ export const CARD_NAME_FONT_SIZE = 16;
 export const CARD_NAME_PANEL = { x: -71, y: -108, width: 142, height: 29, radius: 5 };
 export const CARD_FONT = GAME_FONT;
 export const CARD_INK = '#303744';
-
-const CATEGORY_LABELS = {
-  attack: ['ATTACK', '攻撃'], utility: ['SKILL', 'スキル'], caress: ['CARESS', '愛撫'],
-  lust: ['LUST', '欲望'], physiology: ['PHYSIOLOGY', '生理'], remedy: ['REMEDY', '回復'],
-  noMotion: ['STILL', '静止'],
-};
 
 export function fitCardName(text: Phaser.GameObjects.Text): void {
   text.setFontSize(CARD_NAME_FONT_SIZE).setScale(1);
@@ -68,15 +62,15 @@ export function createCardShell(scene: Phaser.Scene, definition: CardDefinition,
     align: 'center', wordWrap: { width: CARD_NAME_WIDTH, useAdvancedWrap: true },
   }).setOrigin(0.5).setResolution(cardTextResolution(1));
   fitCardName(nameText);
-  const label = cardCategoryLabel(definition);
-  const category = scene.add.text(0, 105, label, { fontFamily: CARD_FONT, fontSize: '9px', color: '#d6c9ae', letterSpacing: 1, stroke: '#151923', strokeThickness: 2 }).setOrigin(0.5).setResolution(cardTextResolution(1));
+  const category = scene.add.text(0, 105, '', { fontFamily: CARD_FONT, fontSize: '9px', color: '#d6c9ae', stroke: '#151923', strokeThickness: 2 }).setOrigin(0.5).setResolution(cardTextResolution(1));
+  const refreshCategory = () => {
+    category.setText(definition.categories.map(id => localize(CARD_CATEGORY_NAMES[id]).toUpperCase()).join(' / '));
+    category.setScale(Math.min(1, title.width / Math.max(1, category.width)));
+  };
+  refreshCategory();
   container.add([shadow, bg, surface, art, frame, costRing, costText, nameText, category]);
   const selectionGlow = new CardSelectionGlow(scene, container, CARD_WIDTH, CARD_HEIGHT);
-  container.setData('refreshCardLabels', () => category.setText(cardCategoryLabel(definition)));
+  container.setData('refreshCardLabels', refreshCategory);
   bindCardTextResolution(scene, container);
   return { container, bg, costText, nameText, selectionGlow };
-}
-
-function cardCategoryLabel(definition: CardDefinition): string {
-  return CATEGORY_LABELS[definition.categories[0]][SETTINGS_STATE.language === 'ja' ? 1 : 0];
 }

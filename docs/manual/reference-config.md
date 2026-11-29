@@ -291,6 +291,18 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 値の詳細: [ColoredCardCategory](reference-types.md#coloredcardcategory)
 
+### CARD_CATEGORY_NAMES
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>attack</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>utility</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>caress</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>lust</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>physiology</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>remedy</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>noMotion</code> | 必須 | <code>LocalizedText</code> |  |
+
 ## cardTacticsUi.ts
 
 [src/data/cardTacticsUi.ts](../../src/data/cardTacticsUi.ts) ／ [意味・単位・手順](cards.md)
@@ -716,6 +728,14 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
 | <code>battleScale</code> | 必須 | <code>number</code> |  |
+
+### TURN_START_EP_RECOVERY
+
+型: <code>number</code>
+
+### TURN_START_DRAW_COUNT
+
+型: <code>number</code>
 
 ### PLAYER_DEFINITION
 

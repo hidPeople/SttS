@@ -1,5 +1,6 @@
 import { conditionCauseStatus, evaluateConditions, firstMatchingCondition } from './conditions';
 import { statusTriggersForTiming } from '../data/statuses';
+import { TURN_START_EP_RECOVERY } from '../data/player';
 import { EFFECT_TIMINGS } from './types';
 import { englishText } from './localization';
 import { energyRecovery, removeRecoveredRestrictions } from './statusRestrictions';
@@ -108,7 +109,7 @@ export class Player extends Combatant {
     removeRecoveredRestrictions(this);
     const recovery = energyRecovery(this, this.maxEnergy, true);
     this.energy = recovery.amount;
-    if (recoverEp) this.ep = Math.max(0, this.ep - 1);
+    if (recoverEp) this.ep = Math.max(0, this.ep - TURN_START_EP_RECOVERY);
     return recovery.cause;
   }
 

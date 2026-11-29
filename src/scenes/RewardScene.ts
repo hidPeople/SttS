@@ -24,7 +24,7 @@ import { setPunctuationAwareWordWrap, TOOLTIP_LAYOUT } from '../ui/textLayout';
 import { cardCategoryColor } from '../data/cardCategories';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { RELIC_DEFINITIONS } from '../data/relics';
-import { relicTextReplacements } from '../models/relicRules';
+import { relicStatusConsumptionBonus, relicTextReplacements } from '../models/relicRules';
 import { REWARD_RARITY_DROP_RATES } from '../data/rarities';
 import { localizeGameText as localize } from '../models/gameText';
 import { SETTINGS_STATE, text as l, toggleLanguage, formatNamedDescription, type LocalizedText } from '../models/localization';
@@ -258,7 +258,8 @@ export class RewardScene extends Phaser.Scene {
     hitArea.on('pointerout', () => { overCard = false; });
     bindCardTermHover(this, description, this.tooltipHover, {
       enabled: () => overCard && !this.modalOverlay?.visible && Boolean(hitArea.input?.enabled),
-      describe: (term) => cardTermDescription(term, RUN_STATE.relicIds.includes('livingClothes')),
+      describe: (term) => cardTermDescription(term, RUN_STATE.relicIds.includes('livingClothes'), SETTINGS_STATE.language, undefined,
+        () => relicStatusConsumptionBonus(RUN_STATE, 'Aftershocks')),
       visible: () => this.tooltip.visible,
       show: (text, bounds) => this.showTooltip(text, bounds.centerX - TOOLTIP_LAYOUT.maxWidth / 2, bounds.top - 4, true),
     });
@@ -595,17 +596,17 @@ export class RewardScene extends Phaser.Scene {
     const text = this.add.text(275, 180, SETTINGS_STATE.language === 'ja'
       ? [
           'HPが0になると倒れる。',
-          'EPはダメージで上昇し、最大値に達するとイってしまい、reserve値まで下がる。',
+          '自分のEPはEPダメージで上昇する。最大値に達すると絶頂し、EPリセット下限まで下がる。',
           'エナジーはカード使用に消費する。コスト0カードはエナジー0でも使用できる。',
-          'BlockはHPダメージを先に防ぎ、ターン開始時にリセットされる。',
-          '山札、手札、捨て札でドローループを構成する。山札が空なら捨て札をシャッフルして戻す。',
+          cardTermDescription('block', RUN_STATE.relicIds.includes('livingClothes'), 'ja'),
+          '山札が空の時にカードを引くと、捨て札をシャッフルして新しい山札にする。',
           '報酬でカードとレリックを現在のランに追加する。',
         ]
       : [
-          'HP reaches 0 to defeat a combatant.',
+          'A combatant is defeated when their HP reaches zero.',
           'EP rises from damage. At max, an orgasm effect triggers and EP drops to the reserve value.',
           'Energy is spent to play cards. Cost 0 cards can be played at 0 energy.',
-          'Block prevents HP damage first and resets at turn start.',
+          cardTermDescription('block', RUN_STATE.relicIds.includes('livingClothes'), 'en'),
           'Deck, hand, and discard form the draw loop. If the deck is empty, discard is shuffled back.',
           'Rewards add cards and relics to the current run for later battles.',
         ], {
@@ -722,6 +723,7 @@ export class RewardScene extends Phaser.Scene {
   private createTooltip(): void {
     this.tooltip = new TipPanel(this, () => ({
       orgasms: RUN_STATE.playerOrgasmCount, carryBlock: RUN_STATE.relicIds.includes('livingClothes'),
+      aftershocksBonus: () => relicStatusConsumptionBonus(RUN_STATE, 'Aftershocks'),
     }));
     this.tooltip.setDepth(6500);
     this.tooltip.setVisible(false);

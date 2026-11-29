@@ -1,6 +1,10 @@
 import { BODY_PART_TOKENS, bodyPartDefaultName } from '../data/bodyParts';
+import { cravingCategoryNames } from '../data/cardCategories';
+import { RELIC_DEFINITIONS } from '../data/relics';
+import { TURN_START_EP_RECOVERY } from '../data/player';
+import { expandDescriptionText } from './descriptionValues';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
-import { EFFECT_TIMINGS } from './types';
+import { EFFECT_TIMINGS, type StatusEffect } from './types';
 import { statusInitialFreeStacks, statusStacksPerEnergy } from './statusConsumption';
 import { localize, SETTINGS_STATE, type Language, type LocalizedText } from './localization';
 
@@ -31,6 +35,7 @@ export function localizeGameText(
   value: LocalizedText,
   language: Language = SETTINGS_STATE.language,
   contextualReplacements?: GameTextReplacements | (() => GameTextReplacements),
+  aftershocksBonus?: () => number,
 ): string {
   const localized = localize(value, language);
   if (!localized.includes('{')) {
@@ -38,12 +43,12 @@ export function localizeGameText(
   }
 
   const defaultBodyPartReplacements: Record<string, string> = {};
-  defaultBodyPartReplacements.aftershocksInitialFreeStacks = String(statusInitialFreeStacks(
-    STATUS_DESCRIPTIONS.Aftershocks.triggers.find(trigger => trigger.timing === EFFECT_TIMINGS.TurnStart && trigger.consumeRule === 'allWhileEnergy'),
-  ));
-  defaultBodyPartReplacements.aftershocksStacksPerEnergy = String(statusStacksPerEnergy(
-    STATUS_DESCRIPTIONS.Aftershocks.triggers.find(trigger => trigger.timing === EFFECT_TIMINGS.TurnStart && trigger.consumeRule === 'allWhileEnergy'),
-  ));
+  if (localized.includes('{cravingCategories}')) defaultBodyPartReplacements.cravingCategories = cravingCategoryNames(language);
+  if (localized.includes('{aftershocks')) {
+    const trigger = STATUS_DESCRIPTIONS.Aftershocks.triggers.find(t => t.timing === EFFECT_TIMINGS.TurnStart && t.consumeRule === 'allWhileEnergy');
+    defaultBodyPartReplacements.aftershocksInitialFreeStacks = String(statusInitialFreeStacks(trigger));
+    defaultBodyPartReplacements.aftershocksStacksPerEnergy = String(statusStacksPerEnergy(trigger, aftershocksBonus?.()));
+  }
   for (const part of BODY_PART_TOKENS) {
     defaultBodyPartReplacements[`default${part}`] = localize(bodyPartDefaultName(part), language);
   }
@@ -51,5 +56,9 @@ export function localizeGameText(
   const replacements = typeof contextualReplacements === 'function'
     ? contextualReplacements()
     : contextualReplacements;
-  return replacePlaceholders(localized, { ...defaultBodyPartReplacements, ...replacements }, language);
+  const expanded = localized.replace(/\{(status|relic):(\w+)\.([\w.|]+)\}/g, (token, kind, id, path) => {
+    const definition = kind === 'status' ? STATUS_DESCRIPTIONS[id as StatusEffect] : RELIC_DEFINITIONS[id];
+    return definition ? expandDescriptionText('{value:' + path + '}', definition, language) : token;
+  });
+  return replacePlaceholders(expanded, { ...defaultBodyPartReplacements, turnStartEpRecovery: String(TURN_START_EP_RECOVERY), ...replacements }, language);
 }

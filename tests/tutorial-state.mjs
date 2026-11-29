@@ -6,7 +6,7 @@ import ts from 'typescript';
 
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const { Player, Enemy } = await server.ssrLoadModule('/src/models/Combatants.ts');
-const { PLAYER_DEFINITION } = await server.ssrLoadModule('/src/data/player.ts');
+const { PLAYER_DEFINITION, TURN_START_DRAW_COUNT } = await server.ssrLoadModule('/src/data/player.ts');
 const { STATUS_DESCRIPTIONS } = await server.ssrLoadModule('/src/data/statuses.ts');
 const { ENEMY_DEFINITIONS } = await server.ssrLoadModule('/src/data/enemies.ts');
 const { EVENT_BATTLES } = await server.ssrLoadModule('/src/data/eventBattles.ts');
@@ -195,7 +195,7 @@ test('battle-start dialogue follows status announcements/hooks and gates the fir
    const calls=[];let close,opened;
    const opening=new Promise(resolve=>opened=resolve);
    class Dialogue{constructor(_scene,id){assert.equal(id,'prologueTurn1');calls.push('conversation');this.finished=new Promise(resolve=>close=resolve);opened();}}
-   const Harness=new Function('RUN_STATE','EVENT_BATTLES','ConversationWindow','playBattleEntrance','FLAVOR_EVENTS','blocksTurnStartEpRecovery','turnStartDrawAllowed','USER_SETTINGS',code+';return Harness;')(RUN_STATE,EVENT_BATTLES,Dialogue,async()=>true,{Battle:{PlayerTurnStart:'turn'}},()=>false,()=>true,{markConversationSeen(){}});
+   const Harness=new Function('RUN_STATE','EVENT_BATTLES','ConversationWindow','playBattleEntrance','FLAVOR_EVENTS','blocksTurnStartEpRecovery','turnStartDrawAllowed','USER_SETTINGS','TURN_START_DRAW_COUNT',code+';return Harness;')(RUN_STATE,EVENT_BATTLES,Dialogue,async()=>true,{Battle:{PlayerTurnStart:'turn'}},()=>false,()=>true,{markConversationSeen(){}},TURN_START_DRAW_COUNT);
    const h=new Harness();Object.assign(h,{player:{statuses:new Map([['Starvation',1],['ExtremeFatigue',1]]),startTurn(){calls.push('recovery');}},reticle:{active:true,setVisible(){}},sys:{isActive:()=>true},modalOverlay:{visible:false},statusRuntime:{turn:0},refreshSaveMenuAvailability(){}});
    for(const name of ['updateHud','setTurnOverlayColor','setEndTurnEnabled','addBattleLogSpacing','addGlobalFlavorEvent','resetRecentOrgasmsIfNoAftershocksAtTurnStart','showEnergyRecoveryBlocked','syncPlayerEpReserveAfterTurnRecovery','clearPlayerBlockAfterTurnStartHooks','addBindingIntentWarnings','addPlayerActionReadySpacing','hideStatusTooltip','setHandInputLocked'])h[name]=()=>{};
    for(const name of ['runBattleStartHooks','startTurnCounters','runTurnStartHooks','drawCards','runPlayerActionStartHooks'])h[name]=async()=>{calls.push(name);};

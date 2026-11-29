@@ -8,7 +8,9 @@ const server = await createServer({ resolve: { preserveSymlinks: true }, optimiz
 const { STATUS_DESCRIPTIONS: statuses } = await server.ssrLoadModule('/src/data/statuses.ts');
 const { RELIC_DEFINITIONS: relics } = await server.ssrLoadModule('/src/data/relics.ts');
 const { CARD_SYSTEM_TERMS: terms, CARD_BLOCK_CARRY_DESCRIPTION: carry } = await server.ssrLoadModule('/src/data/cardText.ts');
-const { cardTermDescription, statusTipHeading } = await server.ssrLoadModule('/src/models/cardDescription.ts');
+const { cardTermDescription, cardDescriptionLines, statusTipHeading } = await server.ssrLoadModule('/src/models/cardDescription.ts');
+const { CARD_DEFINITIONS: cards } = await server.ssrLoadModule('/src/data/cards.ts');
+const { TUTORIAL_TIPS } = await server.ssrLoadModule('/src/data/tutorialTips.ts');
 const { formatNamedDescription, localize, SETTINGS_STATE, text: l } = await server.ssrLoadModule('/src/models/localization.ts');
 const { localizeGameText } = await server.ssrLoadModule('/src/models/gameText.ts');
 const { relicTextReplacements } = await server.ssrLoadModule('/src/models/relicRules.ts');
@@ -16,6 +18,39 @@ const { BODY_PART_NAMES } = await server.ssrLoadModule('/src/data/bodyParts.ts')
 const { tipSpans, relatedTip } = await server.ssrLoadModule('/src/models/tipTerms.ts');
 const { descriptionValues } = await server.ssrLoadModule('/src/models/descriptionValues.ts');
 await server.close();
+
+test('all player-facing Tips resolve references in both languages and keep implementation terms out of Japanese', () => {
+  for (const lang of ['en', 'ja']) {
+    const check = (id, rendered) => {
+      assert.doesNotMatch(rendered, /\{[^{}]+\}/, id);
+      if (lang === 'ja') assert.doesNotMatch(rendered, /\b(?:Charm|Block|caress|reserve|sexToy|softBody|noMotion|RubOneOut)\b/i, id);
+    };
+    for (const [id, card] of Object.entries(cards)) check(id, cardDescriptionLines(card, lang).flat().map(segment => segment.text).join(''));
+    for (const id of Object.keys({ ...statuses, ...terms })) for (const owner of ['player', 'enemy']) check(id, cardTermDescription(id, false, lang, owner));
+    for (const relic of Object.values(relics)) check(relic.id, localizeGameText(relic.description, lang, () => relicTextReplacements(relic, 12)));
+    for (const tip of TUTORIAL_TIPS) for (const page of tip.pages) check(tip.id, localizeGameText(page.text, lang, { player: 'Player' }));
+
+    const temporary = localize(terms.temporary.description, lang), vanish = localize(terms.vanish.description, lang);
+    assert.ok(tipSpans(temporary, new Set(['temporary']), lang).some(span => span.term === 'vanish'));
+    assert.ok(!tipSpans(vanish, new Set(), lang).some(span => span.term === 'vanish'));
+    assert.match(vanish, lang === 'ja' ? /除外済/ : /Exhausted/);
+  }
+});
+
+test('descriptions select the effect by timing, localize the category and resolve cross-references to gameplay values', () => {
+  const def = { comboRules: { copyCategory: 'caress' }, triggers: [
+    { timing: 'turnStart', effects: [{ kind: 'energyGain', amount: 2 }] },
+    { timing: 'playerOrgasm', effects: [{ kind: 'energyGain', amount: -4 }] },
+  ] };
+  assert.deepEqual(descriptionValues('{value:comboRules.copyCategory|category} {value:trigger.playerOrgasm.effect.energyGain.amount|absolute}', def),
+    { en: 'Caress 4', ja: '愛撫 4' });
+  const reference = '{status:Starvation.receivedEpDamage}';
+  const original = statuses.Starvation.receivedEpDamage;
+  try {
+    statuses.Starvation.receivedEpDamage = 7;
+    for (const lang of ['en', 'ja']) assert.equal(localizeGameText(reference, lang), '7');
+  } finally { statuses.Starvation.receivedEpDamage = original; }
+});
 
 test('body-part names stay lowercase within a sentence and capitalize only at sentence starts', () => {
   for (const definition of BODY_PART_NAMES) for (const name of Object.values(definition.names)) {

@@ -783,7 +783,7 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
     { kind: 'system', text: l('{source}: set EP reserve {amount}', '{source}：EPリセット下限を{amount}に変更') },
   ],
   [FLAVOR_EVENTS.Effect.RetainBlock]: [
-    { kind: 'system', text: l('{source}: retain block', '{source}：Blockを維持') },
+    { kind: 'system', text: l('{source}: retain block', '{source}：ブロックを維持') },
   ],
   [FLAVOR_EVENTS.Effect.EpReserveHeal]: [
     { kind: 'system', text: l('{source}: recover EP reserve', '{source}：EPリセット下限を回復') },
@@ -798,7 +798,7 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
     { kind: 'system', text: l('{target} recovers {amount} EP', '{target}がEPを{amount}回復') },
   ],
   [FLAVOR_EVENTS.Effect.BlockGain]: [
-    { kind: 'system', text: l('{target} gains {amount} Block', '{target}がBlockを{amount}得る') },
+    { kind: 'system', text: l('{target} gains {amount} Block', '{target}がブロックを{amount}得る') },
   ],
   [FLAVOR_EVENTS.Effect.HpDamage]: [
     {

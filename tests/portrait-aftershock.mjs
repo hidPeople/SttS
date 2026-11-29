@@ -132,7 +132,7 @@ test('free consumption defaults and localized descriptions follow the configured
  const originalFree=trigger.initialFreeStacks,originalBatch=trigger.stacksPerEnergy;
  try {
   trigger.initialFreeStacks=2;trigger.stacksPerEnergy=4;
-  assert.match(localizeGameText(definition.description,'ja'),/ターン開始時2スタック消費される。その後.*4スタックごと/);
-  assert.match(localizeGameText(definition.description,'en'),/consume 2 stack.*lose 1 energy per 4 stacks/);
+  assert.match(localizeGameText(definition.description,'ja'),/まず2スタックを消費.*エナジーを1ずつ失い.*最大4スタック/);
+  assert.match(localizeGameText(definition.description,'en'),/clear 2 stack.*spend 1 energy to clear up to 4 stacks/);
  } finally {trigger.initialFreeStacks=originalFree;trigger.stacksPerEnergy=originalBatch;}
 });
