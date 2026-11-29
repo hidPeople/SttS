@@ -1879,7 +1879,7 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `b90b5dbf52df464d0b222f987fb9f608855c0b4c1e0af96401509b862c41464b`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `518791847d2a4618a8e1de83dd1e9a6a4642aa496ffcf5197252304187df4393`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -1905,7 +1905,7 @@ const BGM_BINDINGS = {
 | src/data/playerStates.ts | 9cfac7abdb86b15d404ac00578fe8011dd9262c7d44123a45a1a2c74a8981c2c |
 | src/data/portraitTouch.ts | 7cfb354296094b1c758dc7bae226d9b3c1028538a31a606c6d2f041a4043984b |
 | src/data/relics.ts | 802b60b5f5ca2022b2d7ce9124e9209cb102a88298c6ef1b2c2b14f17c3afd7e |
-| src/data/statuses.ts | ed3d52e75eb0dedfd170a760bb5ba6c7468b7e6389074e8d5ca77c04342b4f07 |
+| src/data/statuses.ts | 0ec46db2e8eeb99f362be474491b21f14d254e6655899ee7c11655b1ba011c5c |
 | src/models/bgm.ts | 7e3e0b326e13ac94158b4a0f6b86ff7675c2537b577f5734b44a9a0038b8b34a |
 | src/models/comboRules.ts | c7804360e27ea2af1d1731a83ec288654ce52930ed29a91fe836e4100423bdf5 |
 | src/models/conditions.ts | 95ca297ed36f46b373896ac48eb0e0f8266bab6d4a953e59ea4a7540ab654d3d |
