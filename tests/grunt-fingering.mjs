@@ -34,7 +34,7 @@ test('fingering defaults to V and switches to C only for a living enemy with Ins
  c.enemies[1].hp = 1; assert.deepEqual(resolvePart(c), ['C']);
  c.enemies[1].statuses.delete('InsertV'); assert.deepEqual(resolvePart(c), ['V']);
  assert.equal(intent.effects.length, 1); assert.equal(intent.effects[0].amount, 5);
- assert.equal(ENEMY_DEFINITIONS.tutorialGrunt.intents.find(i => i.id === 'fingering'), intent);
+ assert.equal(ENEMY_DEFINITIONS.prologueGrunt.intents.find(i => i.id === 'fingering'), intent);
 });
 test('each part has normal and two starvation branches, including the 50% boundary', () => {
  for (const [part, offset] of [['C', 0], ['V', 3]]) {

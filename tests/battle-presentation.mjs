@@ -12,19 +12,19 @@ const { preloadBattleBackgrounds, addBattleBackground } = await server.ssrLoadMo
 await server.close();
 
 test('background resolution uses event, stage, then fallback and new runs reset stage to 1',()=>{
- assert.equal(battleBackgroundFile(1),'Prison.png');assert.equal(battleBackgroundFile(1,'tutorial'),'Prison_cell.png');
+ assert.equal(battleBackgroundFile(1),'Prison.png');assert.equal(battleBackgroundFile(1,'prologue'),'Prison_cell.png');
  const config={fallback:'Fallback.png',stages:{2:'Second.png'},events:{event:'Event.png'}};
  assert.equal(battleBackgroundFile(2,undefined,config),'Second.png');assert.equal(battleBackgroundFile(2,'event',config),'Event.png');assert.equal(battleBackgroundFile(3,'unknown',config),'Fallback.png');
- RUN_STATE.stage=2;resetRunState();assert.equal(RUN_STATE.stage,1);startEventBattle('tutorial');assert.equal(RUN_STATE.stage,1);resetRunState();
+ RUN_STATE.stage=2;resetRunState();assert.equal(RUN_STATE.stage,1);startEventBattle('prologue');assert.equal(RUN_STATE.stage,1);resetRunState();
 });
 
 test('moved background files are loaded once and chosen for the arena',()=>{
  const loaded=[],scene={textures:{exists:()=>false},load:{image:(key,url)=>loaded.push({key,url})}};
  preloadBattleBackgrounds(scene,1);assert.equal(loaded.length,1);assert.equal(loaded[0].key,'battle-background:Prison.png');
- preloadBattleBackgrounds(scene,1,'tutorial');assert.equal(loaded.length,2);assert.ok(loaded.every(x=>x.url.includes('/image/background/')));
+ preloadBattleBackgrounds(scene,1,'prologue');assert.equal(loaded.length,2);assert.ok(loaded.every(x=>x.url.includes('/image/background/')));
  let chosen;scene.textures.exists=key=>loaded.some(x=>x.key===key);
  scene.add={image:(x,y,key)=>{chosen=key;return {setDisplaySize(){return this;},setDepth(){return this;}};}};
- addBattleBackground(scene,1,'tutorial',1280,720);assert.equal(chosen,'battle-background:Prison_cell.png');
+ addBattleBackground(scene,1,'prologue',1280,720);assert.equal(chosen,'battle-background:Prison_cell.png');
  addBattleBackground(scene,1,undefined,1280,720);assert.equal(chosen,'battle-background:Prison.png');
 });
 

@@ -23,19 +23,19 @@ function eventCoordinator(ConversationWindow, definitions = EVENT_BATTLES) {
   const battle = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
   const method = ['runBattleConversation', 'runBeforeDrawEvents'].map(name => battle.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
   const code = ts.transpileModule(`class Coordinator { ${method} }`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-  const Coordinator = new Function('EVENT_BATTLES', 'RUN_STATE', 'ConversationWindow', 'makeEffect', 'EFFECT_TIMINGS', `${code}; return Coordinator;`)(definitions, RUN_STATE, ConversationWindow, makeEffect, EFFECT_TIMINGS);
+  const Coordinator = new Function('EVENT_BATTLES', 'RUN_STATE', 'ConversationWindow', 'makeEffect', 'EFFECT_TIMINGS', 'USER_SETTINGS', `${code}; return Coordinator;`)(definitions, RUN_STATE, ConversationWindow, makeEffect, EFFECT_TIMINGS, { markConversationSeen() {} });
   const calls = [], scene = new Coordinator();
   Object.assign(scene, { completedTurnEvents: new Map(), player: new Player(PLAYER_DEFINITION), statusRuntime: { turn: 3 }, modalOverlay: { visible: false },
-    sys: { isActive: () => true }, hideStatusTooltip() {}, battleEventContext: c => c,
+    sys: { isActive: () => true }, hideStatusTooltip() {}, refreshSaveMenuAvailability() {}, battleEventContext: c => c,
     executeEffects: async (effects, context) => { calls.push({ effects, context }); } });
   return { scene, calls };
 }
 
 test('turn events wait for dialogue, add cards once via the special route, and stop after cancellation', async () => {
-  startEventBattle('tutorial');
+  startEventBattle('prologue');
   let close, shows = 0;
   class Dialogue {
-    constructor(_scene, id) { assert.equal(id, 'tutorialTurn3'); shows++; this.finished = new Promise(resolve => { close = resolve; }); }
+    constructor(_scene, id) { assert.equal(id, 'prologueTurn3'); shows++; this.finished = new Promise(resolve => { close = resolve; }); }
   }
   const { scene, calls } = eventCoordinator(Dialogue);
   const pending = scene.runBeforeDrawEvents();
@@ -52,16 +52,16 @@ test('turn events wait for dialogue, add cards once via the special route, and s
 });
 
 test('tutorial setup is isolated and a fresh run restores all standard starting data', () => {
-  startEventBattle('tutorial');
-  assert.equal(RUN_STATE.eventBattleId, 'tutorial'); assert.equal(RUN_STATE.playerHp, 2);
-  assert.deepEqual(RUN_STATE.deckIds, EVENT_BATTLES.tutorial.deckIds);
-  assert.notEqual(RUN_STATE.deckIds, EVENT_BATTLES.tutorial.deckIds);
-  assert.deepEqual(RUN_STATE.encounterEnemyIds, ['tutorialGrunt', 'tutorialGrunt', 'tutorialGrunt']);
+  startEventBattle('prologue');
+  assert.equal(RUN_STATE.eventBattleId, 'prologue'); assert.equal(RUN_STATE.playerHp, 2);
+  assert.deepEqual(RUN_STATE.deckIds, EVENT_BATTLES.prologue.deckIds);
+  assert.notEqual(RUN_STATE.deckIds, EVENT_BATTLES.prologue.deckIds);
+  assert.deepEqual(RUN_STATE.encounterEnemyIds, ['prologueGrunt', 'prologueGrunt', 'prologueGrunt']);
   assert.deepEqual(RUN_STATE.playerStatuses.map(s => s.effect), ['Starvation', 'ExtremeFatigue']);
-  assert.deepEqual(RUN_STATE.relicIds, PLAYER_DEFINITION.relics.filter(id => !EVENT_BATTLES.tutorial.excludedRelicIds?.includes(id)));
-  const originalDeckSize = EVENT_BATTLES.tutorial.deckIds.length;
-  RUN_STATE.deckIds.pop(); assert.equal(EVENT_BATTLES.tutorial.deckIds.length, originalDeckSize);
-  const event = EVENT_BATTLES.tutorial.beforeDrawEvents.find(event => event.turn === 3);
+  assert.deepEqual(RUN_STATE.relicIds, PLAYER_DEFINITION.relics.filter(id => !EVENT_BATTLES.prologue.excludedRelicIds?.includes(id)));
+  const originalDeckSize = EVENT_BATTLES.prologue.deckIds.length;
+  RUN_STATE.deckIds.pop(); assert.equal(EVENT_BATTLES.prologue.deckIds.length, originalDeckSize);
+  const event = EVENT_BATTLES.prologue.beforeDrawEvents.find(event => event.turn === 3);
   assert.equal(event.turn, 3); assert.deepEqual(event.cardIds, ['seduction']);
   assert.ok(CONVERSATIONS[event.conversationId]?.length > 0, 'configured dialogue exists');
   resetRunState();
@@ -100,9 +100,9 @@ test('fatigue blocks start draws and overrides positive EP hits until HP strictl
 });
 
 test('event enemy shares grunt behavior except HP and requested intent pools and cannot spawn normally', () => {
-  const base = ENEMY_DEFINITIONS.grunt, tutorial = ENEMY_DEFINITIONS.tutorialGrunt;
+  const base = ENEMY_DEFINITIONS.grunt, tutorial = ENEMY_DEFINITIONS.prologueGrunt;
   assert.equal(tutorial.maxHp, 24); assert.equal(base.maxHp, 54); assert.deepEqual(tutorial.stages, []);
-  assert.equal(tutorial.sprite, base.sprite); assert.equal(tutorial.maxEp, base.maxEp);
+  assert.equal(tutorial.sprite, 'gruntCharm'); assert.equal(tutorial.maxEp, base.maxEp);
   assert.equal(tutorial.intents.length, 2); assert.equal(tutorial.intents_E.length, base.intents_E.length - 1);
   const player = new Player(PLAYER_DEFINITION), enemy = new Enemy(tutorial);
   assert.equal(enemy.currentIntent(player).id, 'fingering');
@@ -111,7 +111,7 @@ test('event enemy shares grunt behavior except HP and requested intent pools and
 });
 
 test('tutorial repeats the card from turn four only while fatigued, at most once per turn', async () => {
-  startEventBattle('tutorial');
+  startEventBattle('prologue');
   const { scene, calls } = eventCoordinator(class { constructor() { assert.fail('Repeated additions must not open dialogue'); } });
   scene.player.hp = 2;
   scene.player.addStatus('ExtremeFatigue');
@@ -135,18 +135,18 @@ test('tutorial repeats the card from turn four only while fatigued, at most once
 
 
 test('dialogue-only turn events resume after closing, run once, and continue to following events', async () => {
-  startEventBattle('tutorial');
+  startEventBattle('prologue');
   try {
     for (const cards of [undefined, []]) {
       let close, shows = 0;
       class Dialogue {
         constructor(_scene, id) {
-          assert.equal(id, 'tutorialTurn1');shows++;
+          assert.equal(id, 'prologueTurn1');shows++;
           this.finished = new Promise(resolve => { close = resolve; });
         }
       }
-      const event = { turn: 1, conversationId: 'tutorialTurn1', ...(cards ? { cardIds: cards } : {}) };
-      const definitions = { tutorial: { beforeDrawEvents: [event, { turn: 1, cardIds: ['seduction'] }] } };
+      const event = { turn: 1, conversationId: 'prologueTurn1', ...(cards ? { cardIds: cards } : {}) };
+      const definitions = { prologue: { beforeDrawEvents: [event, { turn: 1, cardIds: ['seduction'] }] } };
       const { scene, calls } = eventCoordinator(Dialogue, definitions);
       scene.statusRuntime.turn = 1;
       const pending = scene.runBeforeDrawEvents();

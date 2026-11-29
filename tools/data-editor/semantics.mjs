@@ -137,11 +137,11 @@ export function inspectModel(model) {
     if (n.kind === 'object') {
       if (!(context.template && s.name?.startsWith('Record<')) && !n.entries.some(e => !e.key)) for (const p of s.properties ?? []) if (!p.optional && !n.entries.some(e => e.key === p.name)) issue(n, `${path}.${p.name}`, '型定義の必須項目がありません。');
       const map = fieldsOf(n);
-      if (map.connection) {
+      if (unwrap(map.connection)?.kind === 'object') {
         const parts = unwrap(fieldsOf(map.connection).parts)?.items ?? [];
         if (!parts.length) issue(n, path + '.connection.parts', '接続部位を1件以上選択してください。');
       }
-      if (map.targetOccupancy) {
+      if (unwrap(map.targetOccupancy)?.kind === 'object') {
         const fields = fieldsOf(map.targetOccupancy);
         for (const key of ['parts', 'kinds']) {
           const items = unwrap(fields[key])?.items ?? [];

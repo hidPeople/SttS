@@ -1,3 +1,4 @@
+const { openTestGame, startFreshBattle } = require('./helpers/browser-game.cjs');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,14 +9,9 @@ const fs = require('node:fs');
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   try {
-    await page.route('**/src/main.ts*', async route => {
-      const response = await route.fetch();
-      await route.fulfill({ response, body: (await response.text()).replace('new Phaser.Game(config)', 'window.testGame = new Phaser.Game(config)') });
-    });
-    await page.goto(process.env.GAME_TEST_URL || 'http://127.0.0.1:5175');
+    await openTestGame(page);
     await page.waitForFunction(() => window.testGame?.scene.isActive('TitleScene'));
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter');
+    await startFreshBattle(page);
     await page.waitForFunction(() => {
       const s = testGame.scene.getScene('BattleScene');
       return s.canEndTurn && !s.isAnimating && !s.handInputLocked;

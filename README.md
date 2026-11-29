@@ -17,6 +17,12 @@ npm run dev
 npm run build
 ```
 
+## 自動テスト
+
+Node.js 22 で `npm test` を実行すると、ゲーム本体、データ編集ツール、UIコンペのロジックテストをまとめて実行できます。結合テストは一時フォルダとローカルの空きポートを使用します。データ編集ツールだけを確認する場合は `npm run test:editor` を使います。
+
+Playwright と Chromium が使える環境では、`npm run test:battle-browser` で Phaser 上の戦闘ロジック6シナリオも実行できます。ローカルサーバーは自動で起動・終了し、セーブと設定はテストごとに隔離されます。既存の Playwright を使う場合は `PLAYWRIGHT_MODULE`、Edge 等を使う場合は `BROWSER_EXECUTABLE` にそれぞれのパスを設定できます。
+
 ## ドキュメント
 
 - [設定を調べるユーザーズマニュアル](docs/manual/README.md)

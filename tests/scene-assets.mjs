@@ -24,15 +24,15 @@ function mock() {
 }
 
 test('portrait scope includes active category, normal fallback and common aliases without other players or events',()=>{
-  const ids=['P_normal_idle_1','P_tutorial_idle_1','P_tutorial_Starvation_1','P_Death_1','P_other_idle_1','Q_normal_idle_1'];
+  const ids=['P_normal_idle_1','P_prologue_idle_1','P_prologue_Starvation_1','P_Death_1','P_other_idle_1','Q_normal_idle_1'];
   const selection=new PortraitSelection(ids,PORTRAIT_FACTORS,()=>{throw Error('enumeration must not draw randomness');});
-  assert.deepEqual(new Set(selection.availableIds('P','tutorial')),new Set(ids.slice(0,4)));
+  assert.deepEqual(new Set(selection.availableIds('P','prologue')),new Set(ids.slice(0,4)));
   assert.deepEqual(new Set(selection.availableIds('P','normal')),new Set([ids[0],ids[3]]));
   const normal=battlePortraitAssets('Succubus','normal');
   assert.ok(normal.length>0);
-  assert.ok(!normal.includes(characterPortraitAssets.Succubus_tutorial_Starvation_idle_1));
-  assert.ok(normal.includes(characterPortraitAssets.Succubus_Death_1), 'common alias may use a tutorial-named physical file');
-  const tut=battlePortraitAssets('Succubus','tutorial');
+  assert.ok(!normal.includes(characterPortraitAssets.Succubus_prologue_Starvation_idle_1));
+  assert.ok(normal.includes(characterPortraitAssets.Succubus_Death_1), 'common alias may use a prologue-named physical file');
+  const tut=battlePortraitAssets('Succubus','prologue');
   assert.ok(tut.includes(characterPortraitAssets.Succubus_normal_idle_1));
 });
 
@@ -48,7 +48,7 @@ test('enemy scope includes appearance variants and deduplicates repeated enemy t
 
 test('preloading aliases does not queue duplicates, and cached textures/animations are reused',()=>{
   const {scene,requests,textures,animations}=mock();
-  const assets=battlePortraitAssets('Succubus','tutorial');
+  const assets=battlePortraitAssets('Succubus','prologue');
   preloadSprites(scene,assets);
   assert.equal(requests.length,new Set(assets.map(v=>v.textureKey)).size);
   requests.forEach(r=>textures.add(r.key));
@@ -90,7 +90,7 @@ test('conversation preload queues only the requested conversation backgrounds an
   const code=ts.transpileModule(fn.getText(source).replace('export ',''),{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
   let panels=0;
   const portrait=characterPortraitAssets.Succubus_normal_idle_1;
-  const run=new Function('CONVERSATIONS','assets','backgroundKey','characterPortraitAssets','preloadConversationGraphite','preloadSprites',code+';return preloadConversationAssets;')(
+  const run=new Function('CONVERSATIONS','assets','conversationBackgroundTextureKey','characterPortraitAssets','preloadConversationGraphite','preloadSprites',code+';return preloadConversationAssets;')(
     {a:[{background:'a.png',portrait:'Succubus_normal_idle_1'},{background:'a.png'},{background:'b.png'}],b:[{background:'other.png'}]},
     {'../../image/a.png':'a','../../image/b.png':'b','../../image/other.png':'other'},f=>'bg:'+f,characterPortraitAssets,()=>panels++,preloadSprites);
   const {scene,requests}=mock();run(scene,[]);assert.equal(panels,0);

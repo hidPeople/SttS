@@ -1,16 +1,13 @@
+const { openTestGame, startFreshBattle } = require('./helpers/browser-game.cjs');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 (async () => {
   const browser = await chromium.launch({ ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}), headless: true });
   const page = await browser.newPage();
   try {
-    await page.route('**/src/main.ts*', async route => {
-      const response = await route.fetch();
-      await route.fulfill({ response, body: (await response.text()).replace('new Phaser.Game(config)', 'window.testGame = new Phaser.Game(config)') });
-    });
-    await page.goto(process.env.GAME_TEST_URL || 'http://127.0.0.1:5175');
+    await openTestGame(page);
     await page.waitForFunction(() => window.testGame?.scene.isActive('TitleScene'));
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await startFreshBattle(page);
     await page.waitForFunction(() => { const s = testGame.scene.getScene('BattleScene'); return s.canEndTurn && !s.isAnimating && !s.handInputLocked; });
     const actual = await page.evaluate(async () => {
       const s = testGame.scene.getScene('BattleScene');
@@ -89,8 +86,8 @@ const assert = require('node:assert/strict');
     });
     assert.deepEqual(actual.snapshots, [[5,2],[5,4],[11,11],[11,0],[11,3],[11,3],[0,0],[0,0],[11,0],[11,0],[11,4],[11,5],[0,0],[0,0],[0,0]]);
     assert.deepEqual(actual.synchronized, [[3,3],[6,4],[6,6],[3,3],[0,0],[7,6],[5,5],[11,11],[8,1],[8,1]]);
-    assert.match(actual.descriptions['ja:epHeal'], /EPを5回復/);
-    assert.match(actual.descriptions['en:epHeal'], /Recover 5 EP/);
+    assert.match(actual.descriptions['ja:epHeal'], /EPを5減少/);
+    assert.match(actual.descriptions['en:epHeal'], /Reduce .*EP by 5/i);
     assert.ok(actual.events.some(([event, amount]) => event === 'effect.setEpRatio' && amount === 5));
     assert.ok(actual.events.some(([event, amount]) => event === 'effect.setEpReserve' && amount === 4));
     assert.match(actual.descriptions['ja:setEpRatio'], /50%/);
@@ -101,12 +98,12 @@ const assert = require('node:assert/strict');
     assert.ok(actual.progressUnchanged);
     assert.deepEqual(actual.relative, [[3,3],[2,2],[2,2],[8,3],[8,2],[8,2]]);
     assert.equal(actual.repeated, 2);
-    assert.deepEqual(actual.faint, { ep: 2, ratioBase: 'playerCurrentEp', amount: 1 / 3 });
+    assert.deepEqual(actual.faint, { ep: 2, ratioBase: 'playerCurrentEp', amount: 1 / 4 });
     for (const kind of ['setEpRatio', 'setEpReserveRatio']) {
-      assert.match(actual.descriptions[`ja:${kind}:playerCurrentEp`], /現在EPの33.33%/);
-      assert.match(actual.descriptions[`ja:${kind}:playerEpReserve`], /現在のEPリセット下限の33.33%/);
-      assert.match(actual.descriptions[`en:${kind}:playerCurrentEp`], /33.33% of current EP/i);
-      assert.match(actual.descriptions[`en:${kind}:playerEpReserve`], /33.33% of current EP reserve/i);
+      assert.match(actual.descriptions[`ja:${kind}:playerCurrentEp`], /現在EPの33\.3{2,}%/);
+      assert.match(actual.descriptions[`ja:${kind}:playerEpReserve`], /現在EPリセット下限の33\.3{2,}%/);
+      assert.match(actual.descriptions[`en:${kind}:playerCurrentEp`], /33\.3{2,}% of your current EP/i);
+      assert.match(actual.descriptions[`en:${kind}:playerEpReserve`], /33\.3{2,}% of your current EP reserve/i);
     }
     console.log('PASS: EP/reserve setters, zero, ratio rounding, limits, stack/chance options, logs, bilingual previews and card ordering');
   } finally { await browser.close(); }

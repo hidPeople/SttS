@@ -13,9 +13,9 @@ const names = ['beginPlayerPortraitFactor','applyEffectEpDamage','resolveRegular
 const methods = names.map(name=>scene.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
 const code = ts.transpileModule(`class Harness { ${methods} }`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 const Harness = new Function('Enemy','receivedEpDamage','EFFECT_TIMINGS','ORGASM_FLASH_CYCLE_DURATION','PLAYER_EFFECT_X',`${code}; return Harness;`)(class Enemy {},()=>({cause:undefined}),{PlayerOrgasm:'orgasm',PlayerOrgasmRecovered:'recovered'},160,145);
-const prefix = 'Succubus_tutorial_Starvation_';
+const prefix = 'Succubus_prologue_Starvation_';
 function fresh() {
- const h=new Harness(), ctx={playerId:'Succubus',category:'tutorial',statuses:new Set(['Starvation']),relics:new Set(),hpRatio:.04,epRatio:0};
+ const h=new Harness(), ctx={playerId:'Succubus',category:'prologue',statuses:new Set(['Starvation']),relics:new Set(),hpRatio:.04,epRatio:0};
  h.portraitSelection=new PortraitSelection(['idle','EPdamage','orgasm'].map(t=>prefix+t+'_1'),PORTRAIT_FACTORS);
  h.refreshPlayerPortrait=()=>{h.current=h.portraitSelection.select(ctx);}; h.refreshPlayerPortrait();
  h.player={ep:1,relicIds:[],recoverFromOrgasm:()=>{}}; h.playerBars={ribbon:{startOverflow:()=>()=>{}}};

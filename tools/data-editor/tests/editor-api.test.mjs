@@ -1,24 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 
 // Isolated source/tool copies: no requests write the developer's real drafts or game.
 test('portrait numeric saves, explicit validation and no-build apply work through the API', async t => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'stts-editor-api-'));
-    const repo = process.cwd(), tool = path.join(root, 'tools/data-editor');
+    const repo = process.cwd();
+    // Vite ignores node_modules, so fixture writes never reload a developer's open game.
+    const cache = path.join(repo, 'node_modules', '.cache');
+    await fs.mkdir(cache, { recursive: true });
+    const prefix = path.join(cache, 'stts-editor-api-');
+    const root = await fs.mkdtemp(prefix);
+    const tool = path.join(root, 'tools/data-editor');
     let child;
     t.after(async () => {
         if (child && child.exitCode === null) { const closed = once(child, 'exit'); child.stdin.write('exit\n'); await closed; }
-        assert.ok(path.resolve(root).startsWith(path.resolve(os.tmpdir()) + path.sep + 'stts-editor-api-'));
+        assert.ok(path.resolve(root).startsWith(prefix));
         await fs.rm(root, { recursive: true, force: true });
     });
     await fs.cp(path.join(repo, 'src'), path.join(root, 'src'), { recursive: true });
     await fs.copyFile(path.join(repo, 'tsconfig.json'), path.join(root, 'tsconfig.json'));
-    await fs.symlink(path.join(repo, 'node_modules'), path.join(root, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
     await fs.mkdir(tool, { recursive: true });
     await fs.copyFile(path.join(repo, 'tools/gallery-thumbnail.mjs'), path.join(root, 'tools/gallery-thumbnail.mjs'));
     for (const entry of await fs.readdir(path.join(repo, 'tools/data-editor'), { withFileTypes: true })) {

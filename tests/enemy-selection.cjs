@@ -1,3 +1,4 @@
+const { openTestGame } = require('./helpers/browser-game.cjs');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 
@@ -7,10 +8,6 @@ const assert = require('node:assert/strict');
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   try {
-    await page.route('**/src/main.ts*', async route => {
-      const response = await route.fetch();
-      await route.fulfill({ response, body: (await response.text()).replace('new Phaser.Game(config)', 'window.testGame = new Phaser.Game(config)') });
-    });
     await page.route('**/src/ui/keyboardNavigation.ts*', async route => {
       const response = await route.fetch();
       await route.fulfill({ response, body: (await response.text()) + '\nwindow.Nav = KeyboardNavigation;' });
@@ -19,7 +16,7 @@ const assert = require('node:assert/strict');
       const response = await route.fetch();
       await route.fulfill({ response, body: (await response.text()) + '\nwindow.rebuildDebugEnemies = rebuildEnemyViews;' });
     });
-    await page.goto(process.env.GAME_TEST_URL || 'http://127.0.0.1:5175');
+    await openTestGame(page);
     await page.waitForFunction(() => window.testGame?.scene.isActive('TitleScene'));
     await page.evaluate(async () => {
       const { RUN_STATE, resetRunState } = await import('/src/models/RunState.ts');
@@ -140,7 +137,7 @@ const assert = require('node:assert/strict');
     await page.evaluate(async () => {
       const { RUN_STATE, resetRunState } = await import('/src/models/RunState.ts');
       resetRunState(); RUN_STATE.encounterEnemyIds = ['slimeColony'];
-      testGame.scene.getScene('BattleScene').scene.restart();
+      testGame.scene.getScene('BattleScene').scene.restart({ freshRun: false });
     });
     await page.waitForFunction(() => { const s = testGame.scene.getScene('BattleScene'); return s.enemyViews.length === 1 && s.enemyViews[0].enemy.definition.id === 'slimeColony' && s.canEndTurn && !s.isAnimating && !s.handInputLocked; });
     assert.ok(await page.evaluate(() => {

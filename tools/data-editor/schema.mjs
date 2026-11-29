@@ -265,8 +265,12 @@ export function contracts(program, root) {
             if (ts.isFunctionDeclaration(n))
                 result[relative][`${n.name?.text}()`] = n.getText(f).slice(0, n.body ? n.body.getStart(f) - n.getStart(f) : undefined).replace(/\s+/g, ' ');
             if (ts.isVariableStatement(n))
-                for (const d of n.declarationList.declarations)
-                    result[relative][`const ${d.name.getText(f)}`] = d.type?.getText(f) ?? checker.typeToString(checker.getTypeAtLocation(d.name), d, ts.TypeFormatFlags.NoTruncation);
+                for (const d of n.declarationList.declarations) {
+                    // Preserve the declared contract of an assertion even if the checker visits its union members in a different order.
+                    const assertion = d.initializer && ts.isAsExpression(d.initializer) ? d.initializer.type.getText(f) : undefined;
+                    const declared = d.type?.getText(f) ?? (assertion === 'const' ? undefined : assertion);
+                    result[relative][`const ${d.name.getText(f)}`] = declared ?? checker.typeToString(checker.getTypeAtLocation(d.name), d, ts.TypeFormatFlags.NoTruncation);
+                }
         }
     }
     return result;

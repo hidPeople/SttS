@@ -17,6 +17,7 @@ const code = ts.transpileModule(`class Harness { ${methods} }`, { compilerOption
 const Harness = new Function('statusChanges', 'statusNoticeKind', 'makeEffect', 'l', 'FLAVOR_EVENTS', 'evaluateConditions', 'Enemy', 'IMPORTANT_LOG_PAUSE_MS', 'STATUS_REMOVAL_TRANSITIONS', 'ORGASM_BASE_FLASH_COUNT', `${code};return Harness;`)(statusChanges, statusNoticeKind, makeEffect, l, FLAVOR_EVENTS, evaluateConditions, Enemy, 1000, { MultipleOrgasms: 'OrgasmsHell', OrgasmsHell: 'MultipleOrgasmsTorture' }, 3);
 function fresh() {
  const s = new Harness();
+ s.portraitOverlay = { advanceTurn() {} };
  s.player = new Player({ ...PLAYER_DEFINITION, maxHp: 40 }); s.player.hp = 2;
  s.enemies = [new Enemy(ENEMY_DEFINITIONS.grunt)]; s.events = []; s.waits = []; s.statusRuntime = new StatusRuntime(); s.turnEpEffects = { clear() {} };
  for (const key of ['updateHud', 'refreshPlayerPortrait', 'syncPlayerFaintedPose', 'refreshHandCardUsabilities', 'playStatusAppliedMotion', 'playStatusRemovedMotion', 'addRandomAmountFlavors']) s[key] = () => {};

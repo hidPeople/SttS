@@ -5,7 +5,7 @@ const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false}
 const {TutorialTipRuntime}=await server.ssrLoadModule('/src/models/tutorialTips.ts');
 const {TUTORIAL_TIPS}=await server.ssrLoadModule('/src/data/tutorialTips.ts');
 await server.close();
-const state=(extra={})=>({battleId:'tutorial',turn:1,ready:true,cards:[],enemies:[],...extra});
+const state=(extra={})=>({battleId:'prologue',turn:1,ready:true,cards:[],enemies:[],...extra});
 // Isolate timeout behavior from editable balance values and unrelated turn-specific Tips.
 const timeoutTips=[{...TUTORIAL_TIPS.find(t=>t.id==='endFirstTurn'),delayMs:30000}];
 
@@ -102,7 +102,7 @@ test('BattleScene creates and supplies the coordinator for normal as well as eve
  const method=cls.members.find(n=>n.name?.getText(source)==='createTutorialTips').getText(source);
  const code=ts.transpileModule(`class Harness { ${method} }`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
  const definitions=[{...TUTORIAL_TIPS[0],id:'normalHelp',battleId:'normal'},...TUTORIAL_TIPS];
- for(const eventBattleId of [undefined,'tutorial']) {
+ for(const eventBattleId of [undefined,'prologue']) {
   let coordinator;
   const Harness=new Function('RUN_STATE','TUTORIAL_TIPS','TutorialTips',`${code};return Harness;`)({eventBattleId},definitions,class {constructor(scene,defs,host){coordinator={defs,host};}});
   const h=new Harness();Object.assign(h,{statusRuntime:{turn:1},deck:{hand:[]},enemyViews:[],isPlayerTurn:true,canEndTurn:true,isModalOpen:()=>false});

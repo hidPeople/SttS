@@ -13,7 +13,7 @@ const {TutorialTipRuntime}=await server.ssrLoadModule('/src/models/tutorialTips.
 const {TUTORIAL_TIPS}=await server.ssrLoadModule('/src/data/tutorialTips.ts');
 await server.close();
 const definition=TUTORIAL_TIPS.find(t=>t.id==='firstEnemyOrgasmDrain');
-const snapshot={battleId:'tutorial',turn:2,ready:true,cards:[],enemies:[]};
+const snapshot={battleId:'prologue',turn:2,ready:true,cards:[],enemies:[]};
 
 test('drain event is never polled and is shown once per tutorial with the triggering enemy',()=>{
  const r=new TutorialTipRuntime([definition]);
@@ -27,7 +27,7 @@ const source=ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/Ba
 const scene=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
 const methods=['runEnemyOrgasmHooks','hpDrainEffect','tutorialBarHighlights'].map(name=>scene.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
 const code=ts.transpileModule(`class Harness {${methods}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-const Harness=new Function('EFFECT_TIMINGS','localize','Phaser','GAME_FONT',`${code};return Harness;`)({EnemyOrgasm:'orgasm'},x=>x,{Math:{Between:()=>0}},'font');
+const Harness=new Function('EFFECT_TIMINGS','localize','Phaser','GAME_FONT','ignorePortraitHoverOcclusion',`${code};return Harness;`)({EnemyOrgasm:'orgasm'},x=>x,{Math:{Between:()=>0}},'font',()=>{});
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 
 test('drain animation waits for the last staggered particle and releases on scene shutdown',async()=>{

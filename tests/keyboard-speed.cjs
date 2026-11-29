@@ -1,3 +1,4 @@
+const { openTestGame } = require('./helpers/browser-game.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert=require('node:assert/strict');
 (async()=>{
@@ -7,11 +8,8 @@ const assert=require('node:assert/strict');
  p.on('requestfailed',r=>console.log('REQUEST',r.url(),r.failure()));
  p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE',e.message)});
  try{
-  await p.route('**/src/main.ts*',async route=>{
-   const r=await route.fetch();await route.fulfill({response:r,body:(await r.text()).replace('new Phaser.Game(config)','window.testGame = new Phaser.Game(config)')});
-  });
   await p.route('**/src/ui/keyboardNavigation.ts*',async route=>{const r=await route.fetch();await route.fulfill({response:r,body:(await r.text())+'\nwindow.Nav = KeyboardNavigation;'});});
-  await p.goto(process.env.GAME_TEST_URL || 'http://127.0.0.1:5175');
+  await openTestGame(p);
   await p.waitForFunction(()=>window.testGame?.scene.isActive('TitleScene'));
   await p.waitForFunction(()=>Boolean(window.Nav));
   const snap=()=>p.evaluate(()=>{
@@ -22,7 +20,10 @@ const assert=require('node:assert/strict');
   const key=async value=>{await p.keyboard.press(value);await p.waitForTimeout(55);return snap();};
   assert.equal((await key('Enter')).scene,'TitleScene');
   assert.equal((await key('ArrowDown')).group,'buttons');
-  assert.equal((await key('w')).group,'buttons');
+  assert.equal((await key('ArrowDown')).group,'buttons'); // New Game, below Prologue.
+  await key('z');
+  await p.waitForFunction(()=>Boolean(testGame.scene.getScene('TitleScene').newGameChoice));
+  await key('ArrowDown'); // Start Fresh
   await p.keyboard.press('z');
   await p.waitForFunction(()=>{const s=testGame.scene.getScene('BattleScene');return s.canEndTurn&&!s.isAnimating&&!s.handInputLocked&&s.deck.hand.length>0;});
   console.log('title passed');
@@ -110,7 +111,7 @@ const assert=require('node:assert/strict');
    testGame.scene.stop('RewardScene');
    const {RUN_STATE,resetRunState}=await import('/src/models/RunState.ts');resetRunState();
    RUN_STATE.encounterEnemyIds=['grunt','grunt','grunt'];RUN_STATE.deckIds=Array(60).fill('defend');
-   testGame.scene.getScene('BattleScene').scene.restart();
+   testGame.scene.getScene('BattleScene').scene.restart({freshRun:false});
   });
   await p.waitForFunction(()=>{const s=testGame.scene.getScene('BattleScene');return s.enemyViews?.length===3&&s.deck?.drawPile.length===55&&s.canEndTurn&&!s.isAnimating&&!s.handInputLocked;});
   assert.equal(await p.evaluate(()=>testGame.scene.getScene('BattleScene').tweens.timeScale),2);

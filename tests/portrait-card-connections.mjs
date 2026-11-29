@@ -18,6 +18,7 @@ const id=tag=>'Succubus_tutorial_'+tag+'_1';
 const enemy=(status,count=1,defeated=false)=>({isDefeated:defeated,statuses:new Map(status?[[status,count]]:[]),hasStatus(s){return (this.statuses.get(s)??0)>0;}});
 function fresh() {
  const h=new Harness();
+ h.portraitOverlay={advanceTurn(){}};
  h.player={definition:{id:'Succubus'},statuses:new Map(),relicIds:[],hp:10,maxHp:10,ep:0,energy:3};
  h.enemies=[enemy()];h.enemy=h.enemies[0];h.playerEffectiveMaxEp=()=>100;
  h.portraitSelection=new PortraitSelection(['idle','seduction','EPdamage','hasInserted','hasIntruded'].map(id),PORTRAIT_FACTORS);

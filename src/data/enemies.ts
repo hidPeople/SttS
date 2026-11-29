@@ -350,7 +350,7 @@ const GRUNT_DEFINITION: EnemyDefinition = {
               conditions: [
                 condition('bodyPartStatus', 'notHas', { parts: ['V'], bodyPartStatusKinds: ['insert'] }),
                 condition('status', 'has', { target: 'player', status: 'Starvation' }),
-                condition('epPercent', 'lt', { target: 'player', value: 50 }),
+                condition('epPercent', 'lte', { target: 'player', value: 50 }),
                 condition('playerOrgasmsThisBattle', 'eq', { value: 0 }),
               ],
               lines: [

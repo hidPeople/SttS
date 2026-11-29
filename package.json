@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --test --test-concurrency=4 \"tests/*.mjs\" \"tools/data-editor/tests/*.test.mjs\" \"tools/ui-competition/*.test.mjs\"",
+    "test:battle-browser": "node scripts/test-battle-browser.mjs",
+    "test:editor": "node --test --test-concurrency=4 \"tools/data-editor/tests/*.test.mjs\"",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc && vite build",
     "release:windows": "node scripts/release-windows.mjs",

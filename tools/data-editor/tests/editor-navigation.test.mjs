@@ -14,7 +14,7 @@ function fixture(names=['saveSource','saveLiteral','unwrap','load']) {
  const calls=[],requests=[],renders=[];
  const context=vm.createContext({session,model:a,file:'a',declaration:'DATA',entry:'first',focused:null,fullFile:false,codeNeedsRefresh:false,
   catalog:{files:[{file:'a'},{file:'b'}]},api:(...args)=>{calls.push(args);const req=deferred();requests.push(req);return req.promise;},
-  notice:()=>{},render:()=>renders.push(context.file+':'+context.entry),renderTabs:()=>{},sourceLiteral:v=>String(v),isSpriteChecker:()=>false,
+  branchTab:null, $:()=>({}), document:{body:{classList:{remove(){}}}}, notice:()=>{},render:()=>renders.push(context.file+':'+context.entry),renderTabs:()=>{},sourceLiteral:v=>String(v),isSpriteChecker:()=>false,
   updateLiteralModel:(m,n,replacement,value,hash)=>{m.source=replacement;m.sourceHash=hash;n.value=value;},
  });
  vm.runInContext(code(names),context);

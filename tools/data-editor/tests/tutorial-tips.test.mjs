@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { analyze, programFor, contracts, contractChanges } from '../schema.mjs';
 import { validateTutorialTips } from '../tutorial-tips-validation.mjs';
+import { bgmFiles } from '../bgm-validation.mjs';
 import { requirements } from '../semantics.mjs';
 import { statusReferenceOptions } from '../status-icon-references.mjs';
 const root=process.cwd(),file='src/data/tutorialTips.ts',source=fs.readFileSync(file,'utf8');
@@ -27,7 +28,7 @@ test('normal battle IDs are editable and offered alongside event definitions',as
  const {default:ts}=await import('typescript');
  const server=ts.createSourceFile('server.mjs',fs.readFileSync('tools/data-editor/server.mjs','utf8'),ts.ScriptTarget.Latest,true);
  const fn=server.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name.text==='referenceOptions').getText(server);
- const options=new Function('analyze','root','readdirSync','path','statusReferenceOptions',`${fn};return referenceOptions;`)(analyze,root,fs.readdirSync,await import('node:path'),statusReferenceOptions)(program);
+ const options=new Function('analyze','root','readdirSync','path','statusReferenceOptions','bgmFiles',`${fn};return referenceOptions;`)(analyze,root,fs.readdirSync,await import('node:path'),statusReferenceOptions,bgmFiles)(program);
  assert.ok(options.battles.some(option=>option.key==='normal'));
  for(const event of options.eventBattles) assert.ok(options.battles.some(option=>option.key===event.key&&option.definition===event.definition));
  assert.ok(!options.battles.some(option=>option.key==='nonexistent'));

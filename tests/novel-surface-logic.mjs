@@ -7,10 +7,11 @@ const cls=source.statements.find(n=>ts.isClassDeclaration(n));
 const methods=cls.members.filter(n=>['update','slide'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n');
 const constants=source.statements.filter(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>['OPACITY_SLIDER','CONTROLS_HIDE_TRANSPARENCY'].includes(d.name.getText(source)))).map(n=>n.getText(source)).join('\n');
 const js=ts.transpileModule(constants+'\nclass Surface {'+methods+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-const {Surface,slider}=new Function(js+';return {Surface,slider:OPACITY_SLIDER};')();
+const settings={conversation:{opacity:1}};
+const {Surface,slider}=new Function('USER_SETTINGS',js+';return {Surface,slider:OPACITY_SLIDER};')({update:({conversation})=>Object.assign(settings.conversation,conversation)});
 function setup(){
  const s=new Surface();s.root={getLocalPoint:(x,y)=>({x,y})};s.scene={input:{activePointer:{x:0,y:0}}};
- const node=()=>({visible:true,setVisible(v){this.visible=v;}});s.toolbar=node();s.closeButton=node();s.prefs={opacity:1};s.syncOpacity=()=>{};
+ const node=()=>({visible:true,setVisible(v){this.visible=v;}});s.toolbar=node();s.closeButton=node();s.prefs=settings.conversation;s.prefs.opacity=1;s.syncOpacity=()=>{};
  return s;
 }
 test('controls hide at 50% transparency, reveal near their own area, and remain visible while dragging',()=>{

@@ -1,3 +1,4 @@
+const { openTestGame, startFreshBattle } = require('./helpers/browser-game.cjs');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 (async () => {
@@ -6,13 +7,9 @@ const assert = require('node:assert/strict');
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   try {
-    await page.route('**/src/main.ts*', async route => {
-      const response = await route.fetch();
-      await route.fulfill({ response, body: (await response.text()).replace('new Phaser.Game(config)', 'window.testGame = new Phaser.Game(config)') });
-    });
-    await page.goto(process.env.GAME_TEST_URL || 'http://127.0.0.1:5175');
+    await openTestGame(page);
     await page.waitForFunction(() => window.testGame?.scene.isActive('TitleScene'));
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await startFreshBattle(page);
     await page.waitForFunction(() => { const s = testGame.scene.getScene('BattleScene'); return s.canEndTurn && !s.isAnimating && !s.handInputLocked; });
     const rows = await page.evaluate(async () => {
       const s = testGame.scene.getScene('BattleScene');
@@ -57,7 +54,7 @@ const assert = require('node:assert/strict');
       assert.equal(logs.length, ineffective && row.source !== 'card' ? 1 : 0);
       if (logs.length) {
         const part = typeof row.expectedPart === 'string' ? row.expectedPart : row.expectedPart.ja;
-        assert.equal(logs[0].ja, `${row.player}の${row.parts.length > 1 ? '身体' : part}はまだ感じないようだ`);
+        assert.equal(logs[0].ja, `${row.player}の${row.parts.length > 1 ? '身体' : part}はまだ感じないようだ。`);
         assert.ok(!logs[0].en.includes('{'), 'English placeholders must resolve');
       }
     }

@@ -13,7 +13,8 @@ function harness(name, names, dependencies = {}) {
   const setup = cls.members.find(n => n.name?.getText(source) === 'create').body.statements
     .find(n => n.getText(source).startsWith('KeyboardNavigation.for(this).configure'));
   let options;
-  new Function('KeyboardNavigation', setup.getText(source)).call(instance, { for: () => ({ configure: value => { options = value; } }) });
+  const back = cls.members.find(n => n.name?.getText(source) === 'create').body.statements.find(n => n.getText(source).startsWith('const back ='));
+  new Function('KeyboardNavigation', (back?.getText(source) ?? '') + '\n' + setup.getText(source)).call(instance, { for: () => ({ configure: value => { options = value; } }) });
   return { instance, options };
 }
 const textureSet = new Set(['battle-portrait']);

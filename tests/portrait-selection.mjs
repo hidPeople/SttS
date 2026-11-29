@@ -8,19 +8,19 @@ const { characterPortraitAssets, characterPortraitFiles } = await server.ssrLoad
 const { CHARACTER_PORTRAITS, DEFAULT_CHARACTER_PLACEMENT } = await server.ssrLoadModule('/src/data/characterPortraits.ts');
 const { resolvePortraitRegistry } = await server.ssrLoadModule('/src/models/portraitRegistry.ts');
 await server.close();
-const context = (changes={}) => ({playerId:'Succubus',category:'tutorial',statuses:new Set(['Starvation']),relics:new Set(),hpRatio:.04,epRatio:0,...changes});
-const id = suffix => 'Succubus_tutorial_'+suffix;
+const context = (changes={}) => ({playerId:'Succubus',category:'prologue',statuses:new Set(['Starvation']),relics:new Set(),hpRatio:.04,epRatio:0,...changes});
+const id = suffix => 'Succubus_prologue_'+suffix;
 // Selection fixtures remain independent of user-added/deleted artwork.
-const ids = [...new Set([...Object.keys(characterPortraitAssets), id('idle_1')])];
+const ids = [...["idle_1", "Starvation_idle_1", "Starvation_EPdamage_1", "Starvation_orgasm_1", "Starvation_EPgte50per_1"].map(id), "Succubus_normal_idle_1", "Succubus_Death_1"];
 const selector = (files=ids,rules=PORTRAIT_FACTORS) => new PortraitSelection(files,rules,()=>0);
-test('discovery supplies all provided tutorial states, with default-sized independent assets',()=>{
+test('discovery supplies all provided prologue states, with default-sized independent assets',()=>{
  for(const suffix of ['Starvation_idle_1','Starvation_EPdamage_1','Starvation_orgasm_1']) {
-  assert.ok(ids.includes(id(suffix))); assert.ok(characterPortraitFiles.includes(id(suffix)+'.png'));
+  assert.ok(characterPortraitAssets[id(suffix)]); assert.ok(characterPortraitFiles.includes(id(suffix)+'.png'));
   assert.equal(characterPortraitAssets[id(suffix)].displayHeight,(CHARACTER_PORTRAITS[id(suffix)] ?? DEFAULT_CHARACTER_PLACEMENT).displayHeight);
  }
- assert.ok(ids.every(name=>/_[1-9]\d*$/.test(name)));
+ assert.ok(Object.keys(characterPortraitAssets).every(name=>/_[1-9]\d*$/.test(name)));
 });
-test('tutorial moves idle -> EPdamage -> orgasm and restores the exact interrupted image',()=>{
+test('prologue moves idle -> EPdamage -> orgasm and restores the exact interrupted image',()=>{
  const s=selector(), c=context();
  assert.equal(s.select(c),id('Starvation_idle_1'));
  const damage=s.begin('EPdamage'); assert.equal(s.select(c),id('Starvation_EPdamage_1'));
@@ -124,7 +124,7 @@ test('Death shares image/placement and overrides status, orgasm and percentage a
  assert.equal(typeof CHARACTER_PORTRAITS.Succubus_Death_1,'string');
  assert.equal(characterPortraitAssets.Succubus_Death_1,characterPortraitAssets[CHARACTER_PORTRAITS.Succubus_Death_1]);
  assert.ok(!characterPortraitFiles.includes('Succubus_Death_1.png'));
- for(const category of ['normal','tutorial','otherEvent']) {
+ for(const category of ['normal','prologue','otherEvent']) {
   const s=selector([...ids,'Succubus_HPlte0per_1']),c=context({category,hpRatio:0});
   const release=s.begin('orgasm');assert.equal(s.select(c),'Succubus_Death_1');
   c.hpRatio=-.01;assert.equal(s.select(c),'Succubus_Death_1');

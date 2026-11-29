@@ -1,3 +1,4 @@
+const { openTestGame, startFreshBattle } = require('./helpers/browser-game.cjs');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 (async () => {
@@ -6,10 +7,6 @@ const assert = require('node:assert/strict');
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   try {
-    await page.route('**/src/main.ts*', async route => {
-      const response = await route.fetch();
-      await route.fulfill({ response, body: (await response.text()).replace('new Phaser.Game(config)', 'window.testGame = new Phaser.Game(config)') });
-    });
     await page.route('**/src/data/player.ts*', async route => {
       const response = await route.fetch();
       await route.fulfill({ response, body: (await response.text()) + '\nPLAYER_DEFINITION.initialEpProgress = { A: {epDamage:100,orgasmCount:0}, B: {epDamage:0,orgasmCount:20}, C: {epDamage:450,orgasmCount:0}, V: {epDamage:450,orgasmCount:90}, M: {epDamage:5000,orgasmCount:1000} };' });
@@ -22,7 +19,7 @@ const assert = require('node:assert/strict');
       const response = await route.fetch();
       await route.fulfill({ response, body: (await response.text()) + '\nconst originalStartHooks = BattleScene.prototype.runBattleStartHooks; BattleScene.prototype.runBattleStartHooks = function (...args) { window.startLevels = ["A","B","C","V","M"].map(p => this.currentPlayerSensitivityLevel(p)); return originalStartHooks.apply(this,args); };' });
     });
-    await page.goto(process.env.GAME_TEST_URL || 'http://127.0.0.1:5175');
+    await openTestGame(page);
     await page.waitForFunction(() => window.testGame?.scene.isActive('TitleScene'));
     const initial = await page.evaluate(async () => {
       const { RUN_STATE } = await import('/src/models/RunState.ts');
@@ -35,7 +32,7 @@ const assert = require('node:assert/strict');
     assert.deepEqual(initial.damage, { A:100, B:0, C:450, V:450, M:5000 });
     assert.deepEqual(initial.orgasms, { A:0, B:20, C:0, V:90, M:1000 });
     assert.ok(initial.independent); assert.ok(Object.values(initial.recent).every(v => v === 0));
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await startFreshBattle(page);
     const ready = () => page.waitForFunction(() => { const s = testGame.scene.getScene('BattleScene'); return s.canEndTurn && !s.isAnimating && !s.handInputLocked; });
     await ready();
     assert.deepEqual(await page.evaluate(() => window.startLevels), [1,1,1,2,5], 'levels must exist before battle-start hooks, including OR and AND thresholds');
@@ -44,7 +41,7 @@ const assert = require('node:assert/strict');
       const s = testGame.scene.getScene('BattleScene');
       s.player.epDamageByPart.A = 1600;
       s.persistRunVitals();
-      s.scene.restart();
+      s.scene.restart({ freshRun: false });
     });
     await page.waitForFunction(() => window.startLevels?.[0] === 3);
     await ready();

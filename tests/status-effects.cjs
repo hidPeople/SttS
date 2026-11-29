@@ -1,3 +1,4 @@
+const { openTestGame } = require('./helpers/browser-game.cjs');
 // Browser is only a module host for Phaser-dependent combat logic. No UI operations or visual assertions.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
@@ -5,7 +6,7 @@ const assert = require('node:assert/strict');
   const browser = await chromium.launch({ ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}), headless: true });
   try {
     const page = await browser.newPage();
-    await page.goto(process.env.GAME_TEST_URL || 'http://127.0.0.1:5175');
+    await openTestGame(page);
     const result = await page.evaluate(async () => {
       const { BattleScene } = await import('/src/scenes/BattleScene.ts');
       const { Enemy, Player } = await import('/src/models/Combatants.ts');
@@ -16,6 +17,7 @@ const assert = require('node:assert/strict');
       const { EFFECT_TIMINGS } = await import('/src/models/types.ts');
       const { SETTINGS_STATE } = await import('/src/models/localization.ts');
       const s = new BattleScene();
+      s.battleRandom = () => 0.5;
       // Stub presentation boundaries, leaving target resolution, chance, damage and status hooks real.
       for (const key of ['updateHud', 'playStatusAppliedMotion', 'syncPlayerFaintedPose', 'refreshHandCardUsabilities', 'addGlobalFlavorEvent', 'playDamageEffect', 'showDamageNumber', 'addPlayerEpDamageQuote', 'addEpDamageBattleLog', 'playerEpDamageMotion']) s[key] = () => {};
       s.addFlavorEvent = () => new Set();
@@ -31,24 +33,30 @@ const assert = require('node:assert/strict');
         s.statusRuntime.advance(s.player, s.enemies, 0);
       };
       const apply = (target, status) => s.applyStatusToCombatantWithTriggers(target, status, 1);
-      const state = 'Aphrodisiac', connected = [], contacts = [], slimeContacts = [], rolls = [], idle = [];
+      const state = 'Aphrodisiac', cardSpread = [], contacts = [], slimeContacts = [], rolls = [], idle = [];
       for (const contact of ['InsertA', 'InsertV', 'InsertM', 'IntrudedA', 'IntrudedV', 'IntrudedM']) {
         fresh(); await apply(s.player, state); await apply(s.enemy, contact);
         contacts.push([s.enemy.hasStatus(contact), s.enemy.statuses.get(state)]);
       }
       for (const [part, amount, source, chance] of [['M', .1, 'card', 1], ['V', .1, 'card', 1], ['A', .1, 'card', 1], ['B', .1, 'card', 1], ['C', .1, 'card', 1], ['M', 0, 'card', 1], ['M', .1, 'status', 1], ['M', .1, 'card', 0]]) {
         fresh([ENEMY_DEFINITIONS.grunt, ENEMY_DEFINITIONS.grunt, ...['softBody', 'sexToy'].map(trait => ({ ...ENEMY_DEFINITIONS.grunt, traits: [trait] })), { ...ENEMY_DEFINITIONS.grunt, maxEp: 0 }]);
-        for (const [i, enemy] of s.enemies.entries()) if (i !== 1) enemy.statuses.set('IntrudedV', 1);
+        // The other grunt is connected but was not hit by this card.
+        s.enemies[1].statuses.set('IntrudedV', 1);
         await apply(s.player, state);
-        await s.executeEffects([effect('epDamage', 'player', amount, { epDamageParts: [part], chance })], s.battleEventContext({ source, actor: s.player }));
-        connected.push(s.enemies.map(e => e.hasStatus(state)));
+        const damageResult = { messages: [], causedPlayerOrgasm: false, damagedEnemies: new Map() };
+        for (const [index, enemy] of s.enemies.entries()) if (index !== 1) s.addEnemyDamage(damageResult, enemy, 1);
+        const selfHit = effect('epDamage', 'player', amount, { epDamageParts: [part], chance });
+        await s.executeEffect(selfHit, s.battleEventContext({ source, actor: s.player }), damageResult);
+        cardSpread.push(s.enemies.map(e => e.hasStatus(state)));
       }
       fresh(); await apply(s.player, state); await apply(s.enemy, state);
       const multipliers = [s.playerNonArousalEpDamageMultiplier(), s.modifiedEnemyEpDamage(4, s.enemy, false)];
       for (const contact of ['IntrudedA', 'IntrudedV', 'IntrudedM']) {
         fresh([ENEMY_DEFINITIONS.aphrodisiacSlime]);
-        await apply(s.enemy, contact);
+        const reaction = s.enemy.definition.reactionRules.find(rule => rule.effects.some(e => e.status === contact));
+        await s.executeEffects(reaction.effects.filter(e => e.kind === 'status'), s.battleEventContext({ source: 'enemyIntent', actor: s.enemy }));
         const immediate = s.player.statuses.get(state);
+        s.player.consumeStatus(state, 1);
         s.statusRuntime.advance(s.player, s.enemies, 0);
         await s.runStatusTriggersForTiming(EFFECT_TIMINGS.TurnStart, {}, { skipEffectKinds: new Set(['hpDamage', 'epDamage', 'addCardToHand']) });
         slimeContacts.push([immediate, s.player.statuses.get(state), s.enemy.hasStatus(state)]);
@@ -59,9 +67,9 @@ const assert = require('node:assert/strict');
         s.player.statuses.set(`Infested${part}_AphrodisiacSlime`, stacks);
         const threshold = 1 - .85 ** stacks;
         const roll = threshold + (passes ? -1e-6 : 1e-6);
-        const random = Math.random; Math.random = () => roll;
+        const random = s.battleRandom; s.battleRandom = () => roll;
         try { await s.runStatusTriggersForTiming(EFFECT_TIMINGS.PlayerActionStart); }
-        finally { Math.random = random; }
+        finally { s.battleRandom = random; }
         rolls.push([damage, s.player.hasStatus(state)]);
       }
       fresh();
@@ -86,10 +94,10 @@ const assert = require('node:assert/strict');
         s.statusRuntime.advance(s.player, s.enemies, history[1]);
         await s.runTurnStartHooks(); idle.push([first, s.player.hasStatus('Horny')]);
       }
-      return { contacts, connected, multipliers, slimeContacts, rolls, idle, chances, ordinaryChance, tips };
+      return { contacts, cardSpread, multipliers, slimeContacts, rolls, idle, chances, ordinaryChance, tips };
     });
     assert.deepEqual(result.contacts, Array(6).fill([true, 3]));
-    assert.deepEqual(result.connected, [...Array(3).fill([true, false, false, false, false]), ...Array(5).fill(Array(5).fill(false))]);
+    assert.deepEqual(result.cardSpread, [...Array(3).fill([true, false, false, false, false]), ...Array(5).fill(Array(5).fill(false))]);
     assert.deepEqual(result.multipliers, [1.5, 6]);
     assert.deepEqual(result.slimeContacts, Array(3).fill([3, 3, false]));
     assert.deepEqual(result.rolls, Array(2).fill([1, 2, 10].flatMap(n => [[[n], true], [[n], false]])).flat());
@@ -97,13 +105,13 @@ const assert = require('node:assert/strict');
     assert.ok(Math.abs(result.chances[2] - .2775) < 1e-12);
     assert.ok(Math.abs(result.chances[3] - .8031255956592774) < 1e-12);
     assert.equal(result.ordinaryChance, .15);
-    assert.match(result.tips['ja:player'], /自然回復/);
+    assert.match(result.tips['ja:player'], /EPとEPリセット下限が下がらない/);
     assert.doesNotMatch(result.tips['ja:enemy'], /自然回復|伝播|プレイヤー/);
     assert.match(result.tips['ja:enemy'], /EPダメージ/);
-    assert.match(result.tips['en:player'], /recovery/);
+    assert.match(result.tips['en:player'], /reset floor/);
     assert.doesNotMatch(result.tips['en:enemy'], /recovery|transfer|Player/);
     assert.match(result.tips['en:enemy'], /EP damage/);
     assert.deepEqual(result.idle, [[false, true], [false, false], [false, false]]);
-    console.log('PASS combat hooks: connected-only transfer, immunity, multipliers, contact refresh, additive 15% chance, two-turn history');
+    console.log('PASS combat hooks: transfer to damaged targets, immunity, multipliers, contact refresh, independent per-stack chance, two-turn history');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exit(1); });
