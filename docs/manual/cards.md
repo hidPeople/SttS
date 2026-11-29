@@ -102,7 +102,7 @@ textOrderは description / conditions / effects / categories / vanish / temporar
 | CARD_TEXT_TARGETS / CARD_VALUE_BASES | 対象・割合基準の表示名 |
 | CARD_TEXT_PHRASES | ランダム、回数、確率、条件、切り捨て等の補足 |
 | CARD_CONDITION_NAMES / CARD_CONDITION_OPERATORS | 条件説明の名称と比較語 |
-| CARD_SYSTEM_TERMS | arousalLevel / block / noMotion / temporary / vanish のname・description |
+| CARD_SYSTEM_TERMS | cardCategory / arousalLevel / block / noMotion / temporary / vanish のname・description |
 | CARD_SYSTEM_TERM_COLOR | システム用語色。状態異常用語色とは別 |
 | CARD_BLOCK_CARRY_DESCRIPTION | ブロック持越しが有効な時のTips |
 

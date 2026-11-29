@@ -493,7 +493,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
     name: l('Desperate to Cum', '快楽渇望'),
 // ===================================================================
-    description: l('EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}. At turn start, add {value:effect.addCardToHand.amount} RubOneOut. You can only play cards marked {cravingCategories}. At orgasm, has a {value:trigger.playerOrgasm.effect.removeStatus.chance|percent}% chance to clear. On your turn, also gain {value:effect.energyGain.amount} energy.', '受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。カード下部に{cravingCategories}のどちらかが書かれたカードだけ使える。絶頂時、{value:trigger.playerOrgasm.effect.removeStatus.chance|percent}%の確率で解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。'),
+    description: l('EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}. At turn start, add {value:effect.addCardToHand.amount} RubOneOut. You cannot play a card unless it has the {cravingCategories} category. At orgasm, has a {value:trigger.playerOrgasm.effect.removeStatus.chance|percent}% chance to clear. On your turn, also gain {value:effect.energyGain.amount} energy.', '受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。属性：{cravingCategories}のカード以外は使用できない。絶頂時、{value:trigger.playerOrgasm.effect.removeStatus.chance|percent}%の確率で解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。'),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -1155,7 +1155,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   Bound: defineStatus({
     name: l('Bound', '拘束'),
 // ===================================================================
-    description: l('Limbs and body are restrained. Only Motionless cards can be played.', '手足と体が拘束され動かせない。不動のカードだけ使用できる。'),
+    description: l('Limbs and body are restrained. You cannot play a card unless it has the Motionless category.', '手足と体が拘束され動かせない。属性：不動のカード以外は使用できない。'),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['player'],

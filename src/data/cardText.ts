@@ -2,6 +2,7 @@ import { text as l, type LocalizedText } from '../models/localization';
 import type { EffectKind, EffectTarget, EffectPercentOf, EpRatioBase, ConditionKind, ConditionOperator } from '../models/types';
 
 export const CARD_SYSTEM_TERMS = {
+  cardCategory: { name: l('Category', '属性'), description: l('Categories are shown at the bottom of the card. Some cards have more than one.', 'カード下部に表示される分類。複数の属性を持つカードもある。') },
   arousalLevel: { name: l('Arousal Level', '欲情Lv'), description: l('Each increase advances you one stage.\nHorny → In Heat → Frustrated → Desperate to Cum', '欲情Lvが1段階上がるごとに、次の状態へ進む。\nムラムラ → 火照り → 快楽焦燥 → 快楽渇望') },
   block: { name: l('Block', 'ブロック'), description: l('Reinforces clothing to prevent HP damage by the indicated amount. Resets at the start of your turn.', '衣類を強化して、HPへの攻撃を数値の分だけ防ぐ。ターン開始時にリセットされる。') },
   noMotion: { name: l('Motionless', '不動'), description: l('Can be played while bound.', '拘束中でも使用できる。') },

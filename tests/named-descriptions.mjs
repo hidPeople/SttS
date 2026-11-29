@@ -143,6 +143,10 @@ test('related terms use localized names, link through multiple levels and exclud
     for (const language of ['ja', 'en']) {
       SETTINGS_STATE.language = language;
       const path = ['contractSigil', 'TurnedOn'];
+      assert.ok(termsIn('DesperateToCum', ['DesperateToCum']).includes('cardCategory'));
+      const boundLinks = termsIn('Bound', ['Bound']);
+      assert.ok(boundLinks.includes('cardCategory') && boundLinks.includes('noMotion'));
+      assert.match(relatedTip('cardCategory', context), language === 'ja' ? /カード下部/ : /bottom of the card/);
       assert.deepEqual(termsIn('TurnedOn', path), ['arousalLevel']);
       path.push('arousalLevel');
       const stages = ['Horny', 'InHeat', 'Frustrated', 'DesperateToCum'];
