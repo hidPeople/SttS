@@ -87,7 +87,7 @@ test('pre-hover silhouette remains hittable after texture, size and placement ch
   const events=new EventEmitter(), gameEvents=new EventEmitter();
   const pointer={x:50,y:50};
   const poses={idle:{x:10,y:10,scale:2,width:100,height:100},hover:{x:300,y:10,scale:3,width:20,height:20}};
-  let pose=poses.idle;
+  let pose=poses.idle, menuOpen=false;
   const sprite=Object.assign(new EventEmitter(),{
     visible:true,active:true,alpha:1,flipX:false,flipY:false,
     frame:{realWidth:100,realHeight:100,name:'frame'},texture:{key:'idle'},
@@ -102,7 +102,7 @@ test('pre-hover silhouette remains hittable after texture, size and placement ch
   bindPortraitHover(sprite,value=>{
     changes.push(value);const key=value?'hover':'idle';pose=poses[key];
     sprite.texture={key};sprite.frame={realWidth:pose.width,realHeight:pose.height,name:'frame'};
-  });
+  },()=>menuOpen);
   let now=0;
   const tick=()=>{ gameEvents.emit('poststep',now); now+=100; gameEvents.emit('poststep',now); };
   tick();for(let i=0;i<60;i++)tick();assert.deepEqual(changes,[true]);
@@ -118,6 +118,16 @@ test('pre-hover silhouette remains hittable after texture, size and placement ch
   scene.children.list.pop();tick();assert.equal(changes.at(-1),true);
   scene.input.manager.isOver=false;tick();assert.equal(changes.at(-1),false);
   scene.input.manager.isOver=true;pointer.x=330;tick();assert.equal(changes.at(-1),false);
+  // Observe only transitions made while opening and closing the menu.
+  const menuStart=changes.length;
+  const openMenu=()=>{menuOpen=true;scene.children.list.push(box());};
+  const closeMenu=()=>{scene.children.list.pop();menuOpen=false;};
+  pointer.x=50;tick();openMenu();pointer.x=70;tick();pointer.x=50;tick();closeMenu();tick();
+  assert.deepEqual(changes.slice(menuStart),[true],'closing over the pre-hover silhouette retains the pose');
+  openMenu();pointer.x=70;tick();assert.deepEqual(changes.slice(menuStart),[true]);
+  closeMenu();tick();assert.deepEqual(changes.slice(menuStart),[true,false],'closing outside releases hover without another pointer move');
+  openMenu();pointer.x=50;tick();assert.deepEqual(changes.slice(menuStart),[true,false]);
+  closeMenu();tick();assert.deepEqual(changes.slice(menuStart),[true,false,true]);
   events.emit('shutdown');
 });
 

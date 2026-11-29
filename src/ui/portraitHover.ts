@@ -110,13 +110,18 @@ function capturePortraitHitTest(sprite: Phaser.GameObjects.Sprite): (x: number, 
 }
 
 /** Observe mouse position after all scenes update; do not register or consume pointer events. */
-export function bindPortraitHover(sprite: Phaser.GameObjects.Sprite, changed: (hovered: boolean) => void): void {
+export function bindPortraitHover(sprite: Phaser.GameObjects.Sprite, changed: (hovered: boolean) => void, isSuspended?: () => boolean): void {
   const scene = sprite.scene;
   let hovered = false;
   let pendingSince: number | undefined;
   let beforeHoverHit: ((x: number, y: number) => boolean) | undefined;
   // Game POST_STEP time is real elapsed time, independent of Ctrl fast-forward.
   const update = (time: number) => {
+    if (isSuspended?.()) {
+      // Keep the current pose and its original silhouette, but debounce afresh on return.
+      pendingSince = undefined;
+      return;
+    }
     const pointer = scene.input.manager.mousePointer;
     let next = false;
     if (pointer && scene.input.manager.isOver && sprite.active && sprite.visible) {

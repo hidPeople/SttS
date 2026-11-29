@@ -1013,7 +1013,7 @@ export class BattleScene extends Phaser.Scene {
     bindPortraitHover(this.playerBody, hovered => {
       this.portraitHovered = hovered;
       this.refreshPlayerPortrait();
-    });
+    }, () => this.modalOverlay?.visible);
     bindPortraitTouch(
       this.playerBody,
       () => this.currentPortraitId,
