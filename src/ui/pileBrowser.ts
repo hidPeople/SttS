@@ -108,8 +108,10 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
     sortLabel.setText(ja ? '並び順：コスト' : 'ORDER: COST');
     render();
   });
+  const compareNames = (a: CardInstance, b: CardInstance) =>
+    localizeGameText(a.definition.name).localeCompare(localizeGameText(b.definition.name), ja ? 'ja' : 'en');
   button(823, 84, ja ? '名前' : 'Name', () => {
-    ordered = [...cards].sort((a, b) => localizeGameText(a.definition.name).localeCompare(localizeGameText(b.definition.name), ja ? 'ja' : 'en'));
+    ordered = [...cards].sort(compareNames);
     sortLabel.setText(ja ? '並び順：名前' : 'ORDER: NAME');
     render();
   });
@@ -125,7 +127,7 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
         const difference = categoryOrder.indexOf(left[i]) - categoryOrder.indexOf(right[i]);
         if (difference !== 0) return difference;
       }
-      return 0;
+      return compareNames(a, b) || a.definition.id.localeCompare(b.definition.id);
     });
     sortLabel.setText(ja ? '並び順：種別' : 'ORDER: CATEGORY');
     render();
