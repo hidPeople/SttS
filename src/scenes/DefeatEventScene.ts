@@ -7,6 +7,7 @@ import { CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
 import { ConversationWindow, preloadConversationAssets } from '../ui/conversation';
 import { DEFEAT_CONVERSATIONS, NOVEL_PRESENTATION } from '../data/conversations';
+import { EVENT_BATTLES } from '../data/eventBattles';
 import Phaser from 'phaser';
 import { localizeGameText as localize } from '../models/gameText';
 import { SETTINGS_STATE, text as l, toggleLanguage, type LocalizedText } from '../models/localization';
@@ -60,6 +61,11 @@ export class DefeatEventScene extends Phaser.Scene {
     this.eventBattleId = data.eventBattleId;
     this.nextAction = data.nextAction;
     this.completion = data.completion ?? (data.nextAction === 'newGame' ? 'newGame' : data.eventBattleId ? 'battle' : 'title');
+    // A save made during a victory conversation may still name an older destination.
+    const battle = data.eventBattleId && EVENT_BATTLES[data.eventBattleId];
+    if (battle && this.completion !== 'extra' && battle.victoryConversationId === this.conversationId) {
+      this.completion = battle.victory;
+    }
     this.modalBack = undefined;
     installPointerBack(this, () => {
       if (!this.modalOverlay?.visible) return false;
@@ -80,11 +86,15 @@ export class DefeatEventScene extends Phaser.Scene {
     this.events.once('shutdown', releaseSaveCapture);
     void this.conversation.finished.then(completed => {
       if (!completed || !this.sys.isActive()) return;
-      USER_SETTINGS.markConversationSeen(this.conversationId);
-      if (this.completion === 'battle' || this.completion === 'newGame') this.startBattle();
-      else if (this.completion === 'extra') this.returnToEventList();
-      else this.returnToTitle();
+      this.finishConversation();
     });
+  }
+
+  private finishConversation(): void {
+    const firstViewing = USER_SETTINGS.markConversationSeen(this.conversationId);
+    if (this.completion === 'battle' || this.completion === 'newGame') this.startBattle();
+    else if (this.completion === 'extra') this.returnToEventList();
+    else this.returnToTitle(firstViewing ? this.conversationId : undefined);
   }
 
   private captureRunSave() {
@@ -283,9 +293,9 @@ export class DefeatEventScene extends Phaser.Scene {
     this.scene.start('ExtraScene', { tab: 'events', conversationId: this.conversationId });
   }
 
-  private returnToTitle(): void {
+  private returnToTitle(newEndingId?: string): void {
     resetRunState();
-    this.scene.start('TitleScene');
+    this.scene.start('TitleScene', { newEndingId });
   }
 
   private startBattle(): void {

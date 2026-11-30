@@ -7500,8 +7500,16 @@ export class BattleScene extends Phaser.Scene {
   private async runTurnStartHooks(): Promise<void> {
     this.retainPlayerBlockThisTurn = false;
     for (const [status, stacks] of [...this.player.statuses]) {
-      const rule = STATUS_DESCRIPTIONS[status]?.idleOrgasmsRule;
-      if (stacks > 0 && rule && this.statusRuntime.hadNoOrgasms(rule.turns)) {
+      if (stacks <= 0) continue;
+      const { idleOrgasmsRule: rule, spreadRule } = STATUS_DESCRIPTIONS[status];
+      if (spreadRule?.checkAtTurnStart) {
+        for (const enemy of this.enemies) {
+          if (!enemy.isDefeated && !enemy.hasStatus(status) && spreadRule.appliedStatuses?.some(id => enemy.hasStatus(id))) {
+            await this.applyStatusToCombatantWithTriggers(enemy, status, 1, { source: 'status', status });
+          }
+        }
+      }
+      if (rule && this.statusRuntime.hadNoOrgasms(rule.turns)) {
         await this.applyStatusToCombatantWithTriggers(this.player, rule.status, rule.stacks, { source: 'status', status });
       }
     }
@@ -8124,16 +8132,17 @@ export class BattleScene extends Phaser.Scene {
               this.time.delayedCall(700, () => {
                 this.resultOverlay.removeAll(true);
                 this.resultOverlay.setVisible(false);
-                if (RUN_STATE.eventBattleId && EVENT_BATTLES[RUN_STATE.eventBattleId]?.victory === 'newGame') {
-                  const conversationId = EVENT_BATTLES[RUN_STATE.eventBattleId].victoryConversationId;
-                  if (conversationId) {
+                const eventBattle = RUN_STATE.eventBattleId && EVENT_BATTLES[RUN_STATE.eventBattleId];
+                if (eventBattle) {
+                  if (eventBattle.victoryConversationId) {
                     this.scene.start('DefeatEventScene', {
-                      conversationId, eventBattleId: RUN_STATE.eventBattleId, completion: 'newGame',
+                      conversationId: eventBattle.victoryConversationId, eventBattleId: RUN_STATE.eventBattleId, completion: eventBattle.victory,
                       conversationContext: { battleTurn: this.statusRuntime.turn },
                     });
                   } else {
                     resetRunState();
-                    this.scene.restart({ freshRun: false });
+                    if (eventBattle.victory === 'title') this.scene.start('TitleScene');
+                    else this.scene.restart({ freshRun: false });
                   }
                   return;
                 }

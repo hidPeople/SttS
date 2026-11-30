@@ -317,9 +317,33 @@ test('auto and button skip consume the stopping mouse gesture, then allow the ne
 });
 
 
-test('victory conversation completion starts normal battle one with default run values',()=>{
+test('prologue endings return to title and announce each newly seen route once', () => {
   assert.equal(EVENT_BATTLES.prologue.victoryConversationId, 'prologueAfterBattle');
-  assert.ok(CONVERSATIONS.prologueAfterBattle.length > 0);
+  assert.equal(EVENT_BATTLES.prologue.victory, 'title');
+  const seen = new Set();
+  const store = { markConversationSeen(id) { const fresh = !seen.has(id); seen.add(id); return fresh; } };
+  const Scene = new Function('USER_SETTINGS', 'resetRunState', classCode('src/scenes/DefeatEventScene.ts', 'DefeatEventScene', ['finishConversation', 'returnToTitle']) + ';return DefeatEventScene;')(store, resetRunState);
+  const scene = new Scene();
+  const destinations = [];
+  scene.scene = { start: (...args) => destinations.push(args) };
+  scene.completion = 'title';
+  for (const id of ['prologueAfterBattle', ...EVENT_BATTLES.prologue.defeatConversations.map(rule => rule.conversationId)]) {
+    assert.ok(CONVERSATIONS[id].length);
+    scene.conversationId = id;
+    startEventBattle('prologue');
+    scene.finishConversation();
+    assert.equal(RUN_STATE.eventBattleId, undefined);
+    assert.deepEqual(destinations.pop(), ['TitleScene', { newEndingId: id }]);
+    scene.finishConversation();
+    assert.deepEqual(destinations.pop(), ['TitleScene', { newEndingId: undefined }]);
+  }
+  scene.completion = 'extra';
+  scene.returnToEventList = () => destinations.push('event list');
+  scene.finishConversation();
+  assert.deepEqual(destinations, ['event list']);
+});
+
+test('newGame destination still starts normal battle one with default run values',()=>{
   const Scene = new Function('resetRunState','startEventBattle',classCode('src/scenes/DefeatEventScene.ts','DefeatEventScene',['startBattle'])+';return DefeatEventScene;')(resetRunState,startEventBattle);
   resetRunState();
   const defaultHp=RUN_STATE.playerHp, defaultDeck=[...RUN_STATE.deckIds];

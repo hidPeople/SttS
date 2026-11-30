@@ -30,6 +30,34 @@ function fresh() {
   return s;
 }
 
+test('turn start spreads a carried status to each susceptible connected enemy without refreshing its duration', async () => {
+  const s = fresh(), carrier = 'Aphrodisiac';
+  const contacts = STATUS_DESCRIPTIONS[carrier].spreadRule.appliedStatuses;
+  const enemies = contacts.map(id => {
+    const enemy = new Enemy(ENEMY_DEFINITIONS.grunt);
+    enemy.addStatus(id, 1);
+    return enemy;
+  });
+  const unrelated = new Enemy(ENEMY_DEFINITIONS.grunt);
+  const defeated = new Enemy(ENEMY_DEFINITIONS.grunt);
+  defeated.addStatus('InsertV', 1);
+  defeated.hp = 0;
+  const immune = new Enemy(ENEMY_DEFINITIONS.aphrodisiacSlime);
+  immune.addStatus('IntrudedV', 1);
+  s.enemies = [...enemies, unrelated, defeated, immune];
+  s.isPlayerTurn = true;
+  s.canApplyEnemyBodyPartStatus = (_target, status) => status === carrier;
+  s.runStatusTriggersForTiming = s.applyRelicTriggerBatch = async () => {};
+  s.applyStatusToCombatantWithTriggers = (target, status, stacks) => s.applyStatusToCombatant(target, status, stacks);
+  await s.runTurnStartHooks();
+  assert.ok(s.enemies.every(enemy => !enemy.hasStatus(carrier)));
+  s.player.addStatus(carrier, 3);
+  enemies[0].addStatus(carrier, 1);
+  await s.runTurnStartHooks();
+  assert.deepEqual(enemies.map(enemy => enemy.statuses.get(carrier)), [1, 3, 3, 3, 3, 3]);
+  assert.ok([unrelated, defeated, immune].every(enemy => !enemy.hasStatus(carrier)));
+});
+
 test('default order, prologue exclusion, retry and normal-new-game restoration', () => {
   resetRunState();
   const index = RUN_STATE.relicIds.indexOf('succubusBlood');

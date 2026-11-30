@@ -462,6 +462,7 @@
 | <code>idleOrgasmsRule.stacks</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>spreadRule</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>spreadRule.appliedStatuses</code> | 任意 | <code>StatusEffect[]</code> | プレイヤー所持中、この状態が敵へ付与されたら同じ状態を伝播。 |
+| <code>spreadRule.checkAtTurnStart</code> | 任意 | <code>boolean</code> | ターン開始時にもappliedStatusesを持つ敵へ伝播。既に伝播済みの敵の残り時間は更新しない。 |
 | <code>spreadRule.cardSelfEpDamageParts</code> | 任意 | <code>EpDamagePart[]</code> | この部位への正のEP自傷カード効果で伝播。補正後0でも対象。 |
 | <code>spreadRule.cardTarget</code> | 任意 | <code>'selectedEnemy' &#124; 'cardDamagedEnemies' &#124; 'allEnemies' &#124; 'connectedEnemies'</code> | カードによる伝播先。省略時はカード解決対象の敵。 |
 | <code>blockedFlavorKinds</code> | 任意 | <code>BattleLogKind[]</code> |  |
@@ -1109,7 +1110,7 @@
 | <code>beforeDrawEvents[].conversationId</code> | 任意 | <code>string</code> | conversations.ts / CONVERSATIONSのキー。省略すると会話なしでカード追加のみ実行。 |
 | <code>beforeDrawEvents[].repeatWhileStatus</code> | 任意 | <code>StatusEffect</code> | StatusEffect。この状態中、開始ターン以降の各ターンに1回実行。省略時は単発。 |
 | <code>beforeDrawEvents[].cardIds</code> | 任意 | <code>string[]</code> | cards.ts / CARD_DEFINITIONSのキー。省略・空配列ならカード追加なし。会話のみのイベントも可能。 |
-| <code>victory</code> | 必須 | <code>'newGame'</code> |  |
+| <code>victory</code> | 必須 | <code>'newGame' &#124; 'title'</code> | 勝利会話を読み終えた後の行き先。会話がない場合は直接遷移する。 |
 
 ## PlayerStateDefinition
 

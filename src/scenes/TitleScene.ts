@@ -26,7 +26,7 @@ export class TitleScene extends Phaser.Scene {
     super('TitleScene');
   }
 
-  create(): void {
+  create(data: { newEndingId?: string } = {}): void {
     BGM.enterMenu();
     this.newGameChoice = undefined;
     this.settings = undefined;
@@ -49,10 +49,12 @@ export class TitleScene extends Phaser.Scene {
     title.setOrigin(0.5);
 
     this.menu = this.add.container(0, 0);
-    this.renderMenu();
+    this.renderMenu(data.newEndingId);
+    // Phaser retains scene data when a later start supplies no arguments.
+    delete data.newEndingId;
   }
 
-  private renderMenu(): void {
+  private renderMenu(newEndingId?: string): void {
     this.menu.removeAll(true);
     const subtitle = this.add.text(640, 286, this.ui('A Roguelike Deckbuilder · Prototype', 'デッキ構築型ローグライク・プロトタイプ'), {
       fontFamily: GAME_FONT,
@@ -68,7 +70,7 @@ export class TitleScene extends Phaser.Scene {
         conversationId, eventBattleId: 'prologue', completion: 'battle',
       });
     });
-    this.menu.add([subtitle, prologue, this.createPrologueEndStatus(),
+    this.menu.add([subtitle, prologue, this.createPrologueEndStatus(newEndingId),
       this.createButton(640, 430, 320, 52, this.ui('New Game', 'ニューゲーム'), () => this.showNewGameChoice()),
       this.createButton(640, 496, 320, 52, this.ui('Load Game', 'セーブデータから続ける'), () => openSaveLoad(this, { mode: 'load' }), RUN_SAVES.list().length > 0),
       this.createButton(1160, 38, 200, 40, this.ui('Settings', '設定'), () => {
@@ -79,7 +81,7 @@ export class TitleScene extends Phaser.Scene {
     ]);
   }
 
-  private createPrologueEndStatus(): Phaser.GameObjects.Container {
+  private createPrologueEndStatus(newEndingId?: string): Phaser.GameObjects.Container {
     const seen = new Set(USER_SETTINGS.value.gallery.seenConversationIds);
     const entries = [
       { label: 'END', id: 'prologueAfterBattle' },
@@ -93,6 +95,18 @@ export class TitleScene extends Phaser.Scene {
         fontFamily: GAME_FONT, fontSize: '15px', fontStyle: seen.has(entry.id) ? 'bold' : 'normal',
         color: seen.has(entry.id) ? '#f3d27b' : '#697382',
       }).setOrigin(0, 0.5);
+      if (entry.id === newEndingId && seen.has(entry.id)) {
+        const glow = this.add.graphics({ x: x + label.width / 2, y: 0 });
+        for (let layer = 8; layer > 0; layer--) {
+          const spread = layer / 8;
+          glow.fillStyle(0xffdd85, 0.08);
+          glow.fillEllipse(0, 0, (label.width + 18) * spread, 28 * spread);
+        }
+        status.add(glow);
+        glow.setScale(0.45);
+        this.tweens.add({ targets: glow, scale: 1.55, alpha: 0, duration: 900, ease: 'Sine.easeOut', onComplete: () => glow.destroy() });
+        this.tweens.add({ targets: label.setAlpha(0.45), alpha: 1, duration: 460, ease: 'Sine.easeOut' });
+      }
       status.add(label);
       x += label.width + 10;
       if (index < entries.length - 1) {

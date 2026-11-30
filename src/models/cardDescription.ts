@@ -1,5 +1,6 @@
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import { CARD_DEFINITIONS } from '../data/cards';
+import { bodyPartDefaultName } from '../data/bodyParts';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { CARD_SYSTEM_TERMS, CARD_SYSTEM_TERM_COLOR, CARD_BLOCK_CARRY_DESCRIPTION, CARD_EFFECT_TEXT, CARD_TEXT_TARGETS, CARD_VALUE_BASES, CARD_TEXT_PHRASES, CARD_CONDITION_NAMES, CARD_CONDITION_OPERATORS, CARD_BOOLEAN_CONDITIONS } from '../data/cardText';
 import { localizeGameText } from './gameText';
@@ -36,7 +37,7 @@ export function cardTermDescription(term: CardTerm, carryBlock = false, language
   const spread = term === 'mucosalContact' ? STATUS_DESCRIPTIONS.Aphrodisiac.spreadRule : undefined;
   const replacements = spread && {
     contactStatuses: (spread.appliedStatuses ?? []).map(id => localizeGameText(STATUS_DESCRIPTIONS[id].name, language)).join(language === 'ja' ? '・' : ', '),
-    contactParts: (spread.cardSelfEpDamageParts ?? []).join(language === 'ja' ? '・' : '/'),
+    contactParts: (spread.cardSelfEpDamageParts ?? []).map(part => localizeGameText(bodyPartDefaultName(part), language)).join(language === 'ja' ? '、' : ' or '),
   };
   return formatNamedDescription(isCardSystemTerm(term) ? localizeGameText(definition.name, language) : statusTipHeading(term, language), localizeGameText(description, language, replacements, aftershocksBonus), language);
 }

@@ -101,9 +101,10 @@ export class UserSettingsStore {
     this.timer = setTimeout(() => { void this.flush(); }, SAVE_DEBOUNCE_MS);
   }
 
-  markConversationSeen(id: string): void {
-    if (!id || this.current.gallery.seenConversationIds.includes(id)) return;
+  markConversationSeen(id: string): boolean {
+    if (!id || this.current.gallery.seenConversationIds.includes(id)) return false;
     this.update({ gallery: { ...this.current.gallery, seenConversationIds: [...this.current.gallery.seenConversationIds, id] } });
+    return true;
   }
 
   markPortraitSeen(id: string): void {

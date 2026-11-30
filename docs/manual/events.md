@@ -14,7 +14,7 @@
 | statuses | 必須 | {effect: StatusEffect, stacks: 正の整数}配列 |
 | enemyIds | 必須 | ENEMY_DEFINITIONSのキー配列。1～3体を配置順に指定 |
 | beforeDrawEvents | 必須 | ターン開始の通常ドロー前イベント。空配列可 |
-| victory | 必須 | 現在の対応値はnewGame。通常初期値へ戻して通常1戦目 |
+| victory | 必須 | 勝利後の会話の行き先。`title` はタイトルへ戻り、`newGame` は通常の初期値で1戦目を始める |
 | battleStartConversationId | 任意 | CONVERSATIONSキー。初期状態異常の付与通知・戦闘開始効果の後、初回ターン開始処理の前に会話を表示。省略時は会話なし |
 | introConversationId / victoryConversationId | 任意 | CONVERSATIONSキー。戦闘前／勝利後の会話 |
 | defeatConversations | 任意 | conditions任意、conversationId必須の候補。先頭一致。終了後はタイトルへ戻る |

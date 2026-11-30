@@ -141,7 +141,7 @@ CARD_TEXT_PHRASESは用途に応じて差し込み値が異なります。
 
 CARD_SYSTEM_TERMSのnameとdescriptionは両方必須です。CARD_CONDITION_NAMESとCARD_CONDITION_OPERATORSは該当型の全キーに表示文を定義します。
 
-`mucosalContact.description` の `{contactStatuses}` と `{contactParts}` は、媚薬状態の `spreadRule.appliedStatuses` と `spreadRule.cardSelfEpDamageParts` の登録順で展開します。状態名からは各状態のTipsを開けます。
+`mucosalContact.description` の `{contactStatuses}` は媚薬状態の `spreadRule.appliedStatuses` を状態名に、`{contactParts}` は `spreadRule.cardSelfEpDamageParts` を各部位の既定名に置き換え、登録順で表示します。状態名からは各状態のTipsを開けます。
 
 ### HP・EP割合の使用条件
 

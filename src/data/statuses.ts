@@ -316,6 +316,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     idleOrgasmsRule: { turns: 2, status: 'Horny', stacks: 1 },
     spreadRule: {
       appliedStatuses: ['InsertV', 'InsertA', 'InsertM', 'IntrudedV', 'IntrudedA', 'IntrudedM'],
+      checkAtTurnStart: true,
       cardSelfEpDamageParts: ['M', 'V', 'A'],
       cardTarget: 'cardDamagedEnemies',
     },
@@ -553,7 +554,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   IntrudedA: defineStatus({
     name: l('IntrudedA', '侵入A'),
 // ===================================================================
-    description: l('At turn start, add {value:effect.addCardToHand.amount} Purge card to your hand. Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', 'ターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加える。排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
+    description: l('The enemy has entered your {defaultA}.\nAt turn start, add {value:effect.addCardToHand.amount} Purge card to your hand. Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultA}に侵入された状態。\nターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加える。排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -599,7 +600,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   IntrudedV: defineStatus({
     name: l('IntrudedV', '侵入V'),
 // ===================================================================
-    description: l('At turn start, add {value:effect.addCardToHand.amount} Purge card to your hand. Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', 'ターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加える。排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
+    description: l('The enemy has entered your {defaultV}.\nAt turn start, add {value:effect.addCardToHand.amount} Purge card to your hand. Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultV}に侵入された状態。\nターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加える。排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -645,7 +646,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   IntrudedM: defineStatus({
     name: l('IntrudedM', '侵入M'),
 // ===================================================================
-    description: l('At turn start, add {value:effect.addCardToHand.amount} Purge card to your hand and take {value:effect.hpDamage.amount} HP damage. Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', 'ターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加え、HPに{value:effect.hpDamage.amount}ダメージを受ける。排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
+    description: l('The enemy has entered your {defaultM}.\nAt turn start, add {value:effect.addCardToHand.amount} Purge card to your hand and take {value:effect.hpDamage.amount} HP damage. Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultM}に侵入された状態。\nターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加え、HPに{value:effect.hpDamage.amount}ダメージを受ける。排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -701,7 +702,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   InsertA: defineStatus({
     name: l('InsertA', '挿入A'),
 // ===================================================================
-    description: l('At turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand. Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', 'ターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
+    description: l('The enemy has penetrated your {defaultA}.\nAt turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand. Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultA}に挿入された状態。\nターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -747,7 +748,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   InsertV: defineStatus({
     name: l('InsertV', '挿入V'),
 // ===================================================================
-    description: l('At turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand. Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', 'ターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
+    description: l('The enemy has penetrated your {defaultV}.\nAt turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand. Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultV}に挿入された状態。\nターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -793,7 +794,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   InsertM: defineStatus({
     name: l('InsertM', '挿入M'),
 // ===================================================================
-    description: l('At turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand. Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', 'ターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
+    description: l('The enemy has penetrated your {defaultM}.\nAt turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand. Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultM}に挿入された状態。\nターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],

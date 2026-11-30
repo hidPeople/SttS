@@ -460,6 +460,7 @@ export interface StatusDefinition {
   idleOrgasmsRule?: { turns: number; status: StatusEffect; stacks: number }; // 直前の指定ターン数に絶頂がない場合、開始時に状態を付与。
   spreadRule?: {
     appliedStatuses?: StatusEffect[]; // プレイヤー所持中、この状態が敵へ付与されたら同じ状態を伝播。
+    checkAtTurnStart?: boolean; // ターン開始時にもappliedStatusesを持つ敵へ伝播。既に伝播済みの敵の残り時間は更新しない。
     cardSelfEpDamageParts?: EpDamagePart[]; // この部位への正のEP自傷カード効果で伝播。補正後0でも対象。
     cardTarget?: 'selectedEnemy' | 'cardDamagedEnemies' | 'allEnemies' | 'connectedEnemies'; // カードによる伝播先。省略時はカード解決対象の敵。
   };

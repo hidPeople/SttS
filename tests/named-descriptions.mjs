@@ -14,7 +14,7 @@ const { TUTORIAL_TIPS } = await server.ssrLoadModule('/src/data/tutorialTips.ts'
 const { formatNamedDescription, localize, SETTINGS_STATE, text: l } = await server.ssrLoadModule('/src/models/localization.ts');
 const { localizeGameText } = await server.ssrLoadModule('/src/models/gameText.ts');
 const { relicTextReplacements } = await server.ssrLoadModule('/src/models/relicRules.ts');
-const { BODY_PART_NAMES } = await server.ssrLoadModule('/src/data/bodyParts.ts');
+const { BODY_PART_NAMES, bodyPartDefaultName } = await server.ssrLoadModule('/src/data/bodyParts.ts');
 const { tipSpans, relatedTip } = await server.ssrLoadModule('/src/models/tipTerms.ts');
 const { descriptionValues } = await server.ssrLoadModule('/src/models/descriptionValues.ts');
 await server.close();
@@ -145,7 +145,16 @@ test('related terms use localized names, link through multiple levels and exclud
       const path = ['contractSigil', 'TurnedOn'];
       assert.ok(termsIn('Aphrodisiac', ['Aphrodisiac']).includes('mucosalContact'));
       assert.deepEqual(termsIn('mucosalContact', ['Aphrodisiac', 'mucosalContact']), ['InsertV', 'InsertA', 'InsertM', 'IntrudedV', 'IntrudedA', 'IntrudedM']);
-      assert.match(relatedTip('mucosalContact', context), language === 'ja' ? /M・V・A/ : /M\/V\/A/);
+      const parts = ['M', 'V', 'A'].map(part => localize(bodyPartDefaultName(part), language));
+      assert.ok(relatedTip('mucosalContact', context).includes(parts.join(language === 'ja' ? '、' : ' or ')));
+      for (const part of ['M', 'V', 'A']) {
+        for (const kind of ['Insert', 'Intruded']) {
+          const name = localize(bodyPartDefaultName(part), language);
+          const firstLine = relatedTip(kind + part, context).split('\n')[1];
+          assert.equal(firstLine, language === 'ja' ? name + (kind === 'Insert' ? 'に挿入された状態。' : 'に侵入された状態。')
+            : `The enemy has ${kind === 'Insert' ? 'penetrated' : 'entered'} your ${name}.`);
+        }
+      }
       assert.ok(termsIn('DesperateToCum', ['DesperateToCum']).includes('cardCategory'));
       const boundLinks = termsIn('Bound', ['Bound']);
       assert.ok(boundLinks.includes('cardCategory') && boundLinks.includes('noMotion'));

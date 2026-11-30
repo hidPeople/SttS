@@ -261,7 +261,7 @@ Gaggedの判定は各イベントの発火時点で行います。Card.Playだ�
 | statuses | 必須 | {effect: StatusEffect, stacks: 正の整数}配列 |
 | enemyIds | 必須 | ENEMY_DEFINITIONSのキー配列。1～3体を配置順に指定 |
 | beforeDrawEvents | 必須 | ターン開始の通常ドロー前イベント。空配列可 |
-| victory | 必須 | 現在の対応値はnewGame。通常初期値へ戻して通常1戦目 |
+| victory | 必須 | 勝利後の会話の行き先。`title` はタイトルへ戻り、`newGame` は通常の初期値で1戦目を始める |
 | battleStartConversationId | 任意 | CONVERSATIONSキー。初期状態異常の付与通知・戦闘開始効果の後、初回ターン開始処理の前に会話を表示。省略時は会話なし |
 | introConversationId / victoryConversationId | 任意 | CONVERSATIONSキー。戦闘前／勝利後の会話 |
 | defeatConversations | 任意 | conditions任意、conversationId必須の候補。先頭一致。終了後はタイトルへ戻る |
@@ -492,6 +492,7 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingはbefo
 | trackActiveTurns | 有効だったプレイヤーターン数をラン全体で累計 |
 | idleOrgasmsRule | turns・status・stacks全て必須。直前の指定ターン数に絶頂がなければ付与 |
 | spreadRule.appliedStatuses | プレイヤーがこの状態の間、指定状態が敵へ付いたら伝播 |
+| spreadRule.checkAtTurnStart | trueならプレイヤーのターン開始時にも、appliedStatusesのいずれかを持つ生存中の敵へ伝播。伝播済みの敵の残りターンはそのまま |
 | spreadRule.cardSelfEpDamageParts | 指定部位への正のEP自傷カードで伝播。補正後0でも対象 |
 | spreadRule.cardTarget | selectedEnemy / cardDamagedEnemies / allEnemies / connectedEnemies。省略時カード解決対象 |
 
@@ -728,7 +729,7 @@ CARD_TEXT_PHRASESは用途に応じて差し込み値が異なります。
 
 CARD_SYSTEM_TERMSのnameとdescriptionは両方必須です。CARD_CONDITION_NAMESとCARD_CONDITION_OPERATORSは該当型の全キーに表示文を定義します。
 
-`mucosalContact.description` の `{contactStatuses}` と `{contactParts}` は、媚薬状態の `spreadRule.appliedStatuses` と `spreadRule.cardSelfEpDamageParts` の登録順で展開します。状態名からは各状態のTipsを開けます。
+`mucosalContact.description` の `{contactStatuses}` は媚薬状態の `spreadRule.appliedStatuses` を状態名に、`{contactParts}` は `spreadRule.cardSelfEpDamageParts` を各部位の既定名に置き換え、登録順で表示します。状態名からは各状態のTipsを開けます。
 
 ### HP・EP割合の使用条件
 

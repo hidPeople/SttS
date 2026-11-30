@@ -21,7 +21,7 @@ export interface EventBattleDefinition {
     repeatWhileStatus?: StatusEffect; // この状態中、開始ターン以降の各ターンに1回実行。省略時は単発。
     cardIds?: string[]; // 省略・空配列ならカード追加なし。会話のみのイベントも可能。
   }[];
-  victory: 'newGame';
+  victory: 'newGame' | 'title'; // 勝利会話を読み終えた後の行き先。会話がない場合は直接遷移する。
 }
 
 export const EVENT_BATTLES: Record<string, EventBattleDefinition> = {
@@ -43,6 +43,6 @@ export const EVENT_BATTLES: Record<string, EventBattleDefinition> = {
       { turn: 3, conversationId: 'prologueTurn3', cardIds: ['seduction'] },
       { turn: 4, repeatWhileStatus: 'ExtremeFatigue', cardIds: ['seduction'] },
     ],
-    victory: 'newGame',
+    victory: 'title',
   },
 };
