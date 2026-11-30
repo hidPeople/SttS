@@ -97,15 +97,21 @@ export class TitleScene extends Phaser.Scene {
       }).setOrigin(0, 0.5);
       if (entry.id === newEndingId && seen.has(entry.id)) {
         const glow = this.add.graphics({ x: x + label.width / 2, y: 0 });
-        for (let layer = 8; layer > 0; layer--) {
-          const spread = layer / 8;
-          glow.fillStyle(0xffdd85, 0.08);
-          glow.fillEllipse(0, 0, (label.width + 18) * spread, 28 * spread);
+        const layers = 14;
+        for (let layer = layers; layer > 0; layer--) {
+          const spread = layer / layers;
+          glow.fillStyle(0xffbf46, 0.12);
+          glow.fillEllipse(0, 0, (label.width + 24) * spread, 34 * spread);
         }
         status.add(glow);
-        glow.setScale(0.45);
-        this.tweens.add({ targets: glow, scale: 1.55, alpha: 0, duration: 900, ease: 'Sine.easeOut', onComplete: () => glow.destroy() });
-        this.tweens.add({ targets: label.setAlpha(0.45), alpha: 1, duration: 460, ease: 'Sine.easeOut' });
+        glow.setScale(0.5);
+        this.tweens.add({ targets: glow, scale: 1.6, duration: 1050, ease: 'Sine.easeOut' });
+        this.tweens.add({ targets: glow, alpha: 0, delay: 240, duration: 810, ease: 'Sine.easeInOut', onComplete: () => glow.destroy() });
+        label.setColor('#fff8df');
+        this.tweens.add({
+          targets: label.setAlpha(0.75), alpha: 1, duration: 460, ease: 'Sine.easeOut',
+          onComplete: () => { if (label.active) label.setColor('#f3d27b'); },
+        });
       }
       status.add(label);
       x += label.width + 10;
