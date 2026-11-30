@@ -315,7 +315,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     trackActiveTurns: true,
     idleOrgasmsRule: { turns: 2, status: 'Horny', stacks: 1 },
     spreadRule: {
-      appliedStatuses: ['InsertA', 'InsertV', 'InsertM', 'IntrudedA', 'IntrudedV', 'IntrudedM'],
+      appliedStatuses: ['InsertV', 'InsertA', 'InsertM', 'IntrudedV', 'IntrudedA', 'IntrudedM'],
       cardSelfEpDamageParts: ['M', 'V', 'A'],
       cardTarget: 'cardDamagedEnemies',
     },

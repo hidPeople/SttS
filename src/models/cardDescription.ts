@@ -33,7 +33,12 @@ export function cardTermDescription(term: CardTerm, carryBlock = false, language
   const definition = isCardSystemTerm(term) ? CARD_SYSTEM_TERMS[term] : STATUS_DESCRIPTIONS[term];
   const description = term === 'block' && carryBlock ? CARD_BLOCK_CARRY_DESCRIPTION
     : owner && !isCardSystemTerm(term) ? STATUS_DESCRIPTIONS[term].descriptionsByOwner?.[owner] ?? definition.description : definition.description;
-  return formatNamedDescription(isCardSystemTerm(term) ? localizeGameText(definition.name, language) : statusTipHeading(term, language), localizeGameText(description, language, undefined, aftershocksBonus), language);
+  const spread = term === 'mucosalContact' ? STATUS_DESCRIPTIONS.Aphrodisiac.spreadRule : undefined;
+  const replacements = spread && {
+    contactStatuses: (spread.appliedStatuses ?? []).map(id => localizeGameText(STATUS_DESCRIPTIONS[id].name, language)).join(language === 'ja' ? '・' : ', '),
+    contactParts: (spread.cardSelfEpDamageParts ?? []).join(language === 'ja' ? '・' : '/'),
+  };
+  return formatNamedDescription(isCardSystemTerm(term) ? localizeGameText(definition.name, language) : statusTipHeading(term, language), localizeGameText(description, language, replacements, aftershocksBonus), language);
 }
 const formatNumber = (value: number) => String(Number(value.toFixed(4)));
 const segments = (text: string, bold = false): CardTextSegment[] => text ? [{ text, ...(bold ? { bold } : {}) }] : [];

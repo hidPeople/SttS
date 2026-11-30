@@ -143,6 +143,9 @@ test('related terms use localized names, link through multiple levels and exclud
     for (const language of ['ja', 'en']) {
       SETTINGS_STATE.language = language;
       const path = ['contractSigil', 'TurnedOn'];
+      assert.ok(termsIn('Aphrodisiac', ['Aphrodisiac']).includes('mucosalContact'));
+      assert.deepEqual(termsIn('mucosalContact', ['Aphrodisiac', 'mucosalContact']), ['InsertV', 'InsertA', 'InsertM', 'IntrudedV', 'IntrudedA', 'IntrudedM']);
+      assert.match(relatedTip('mucosalContact', context), language === 'ja' ? /M・V・A/ : /M\/V\/A/);
       assert.ok(termsIn('DesperateToCum', ['DesperateToCum']).includes('cardCategory'));
       const boundLinks = termsIn('Bound', ['Bound']);
       assert.ok(boundLinks.includes('cardCategory') && boundLinks.includes('noMotion'));

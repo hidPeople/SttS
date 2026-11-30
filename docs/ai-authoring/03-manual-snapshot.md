@@ -689,7 +689,7 @@ textOrderは description / conditions / effects / categories / vanish / temporar
 | CARD_TEXT_TARGETS / CARD_VALUE_BASES | 対象・割合基準の表示名 |
 | CARD_TEXT_PHRASES | ランダム、回数、確率、条件、切り捨て等の補足 |
 | CARD_CONDITION_NAMES / CARD_CONDITION_OPERATORS | 条件説明の名称と比較語 |
-| CARD_SYSTEM_TERMS | cardCategory / arousalLevel / block / noMotion / temporary / vanish のname・description |
+| CARD_SYSTEM_TERMS | mucosalContact / cardCategory / arousalLevel / block / noMotion / temporary / vanish のname・description |
 | CARD_SYSTEM_TERM_COLOR | システム用語色。状態異常用語色とは別 |
 | CARD_BLOCK_CARRY_DESCRIPTION | ブロック持越しが有効な時のTips |
 
@@ -727,6 +727,8 @@ CARD_TEXT_PHRASESは用途に応じて差し込み値が異なります。
 | fractionalSelfEpDamage / keywordSeparator / turnOnly / turnStart / eachTarget / allConnections | 差し込みなし |
 
 CARD_SYSTEM_TERMSのnameとdescriptionは両方必須です。CARD_CONDITION_NAMESとCARD_CONDITION_OPERATORSは該当型の全キーに表示文を定義します。
+
+`mucosalContact.description` の `{contactStatuses}` と `{contactParts}` は、媚薬状態の `spreadRule.appliedStatuses` と `spreadRule.cardSelfEpDamageParts` の登録順で展開します。状態名からは各状態のTipsを開けます。
 
 ### HP・EP割合の使用条件
 

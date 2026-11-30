@@ -687,7 +687,7 @@ const STATUS_DESCRIPTIONS = {
         trackActiveTurns: true,
         idleOrgasmsRule: { turns: 2, status: 'Horny', stacks: 1 },
         spreadRule: {
-            appliedStatuses: ['InsertA', 'InsertV', 'InsertM', 'IntrudedA', 'IntrudedV', 'IntrudedM'],
+            appliedStatuses: ['InsertV', 'InsertA', 'InsertM', 'IntrudedV', 'IntrudedA', 'IntrudedM'],
             cardSelfEpDamageParts: ['M', 'V', 'A'],
             cardTarget: 'cardDamagedEnemies'
         },
@@ -1879,7 +1879,7 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `518791847d2a4618a8e1de83dd1e9a6a4642aa496ffcf5197252304187df4393`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `f887dc184219b72949eae09e0960cc6d64539a99664d44fc95ce29d586323fee`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -1887,7 +1887,7 @@ const BGM_BINDINGS = {
 | --- | --- |
 | docs/manual/assets.md | ccd7a2bea03390be5fb35fe6da26e7b612efb57a0be1093dab5abc681af5dae7 |
 | docs/manual/audio.md | ecba84854e983f038034d66712773bd9351a5f99b916ce8460fa3b88b5fe7d0b |
-| docs/manual/cards.md | fb1dde43f2c87455192cce3ea1d6bb754a094fd0ae118b47a538aca2de5deeac |
+| docs/manual/cards.md | 1a5dc3ff82c66b9a9991e25cb8b7bc86d432fc6a1b1ac5f49919b0b298b31613 |
 | docs/manual/combatants.md | 170a0c5eb66f492a8795de901c04aeeda90611734ad386abbe6748fa9875a47d |
 | docs/manual/editor.md | eddffbfee44fc7524ffc1a545f8cc51963c796f21b8a41d585238774275d623d |
 | docs/manual/effects.md | a50672bcc717f8916762bc26b22ce817970ec815e4dc3eec1301c6e0a90f9066 |
@@ -1905,7 +1905,7 @@ const BGM_BINDINGS = {
 | src/data/playerStates.ts | 9cfac7abdb86b15d404ac00578fe8011dd9262c7d44123a45a1a2c74a8981c2c |
 | src/data/portraitTouch.ts | 7cfb354296094b1c758dc7bae226d9b3c1028538a31a606c6d2f041a4043984b |
 | src/data/relics.ts | 802b60b5f5ca2022b2d7ce9124e9209cb102a88298c6ef1b2c2b14f17c3afd7e |
-| src/data/statuses.ts | 0ec46db2e8eeb99f362be474491b21f14d254e6655899ee7c11655b1ba011c5c |
+| src/data/statuses.ts | ad58cbc316dfd3b20fa5062e7f9893ef130471d838b165a928d813ebeeecebf1 |
 | src/models/bgm.ts | 7e3e0b326e13ac94158b4a0f6b86ff7675c2537b577f5734b44a9a0038b8b34a |
 | src/models/comboRules.ts | c7804360e27ea2af1d1731a83ec288654ce52930ed29a91fe836e4100423bdf5 |
 | src/models/conditions.ts | 95ca297ed36f46b373896ac48eb0e0f8266bab6d4a953e59ea4a7540ab654d3d |

@@ -161,6 +161,7 @@ export const help = {
     TURN_START_DRAW_COUNT: '通常のターン開始時に山札から引く枚数。ドローを禁止する状態では引きません。',
     TURN_START_EP_RECOVERY: '通常のターン開始時に下がるプレイヤーEP。チュートリアルTipsの {turnStartEpRecovery} にも反映されます。',
     CARD_SYSTEM_TERMS: 'カード・関連Tipsで使う共通用語の名前と説明。欲情Lvの説明に各段階の状態名を書くと、その状態のTipsを開けます。',
+    mucosalContact: '粘膜接触のTips。{contactStatuses}は敵に付く状態名、{contactParts}はカードのEP自傷部位。どちらも媚薬状態のspreadRuleから表示します。',
     arousalGain: '山札などで表示する欲情Lvの上昇。{arousalLevel}は共通用語、{levels}は付与する状態のgroupRank。',
     arousalAtMax: '手札で欲情Lvがすでに最大のときの表示。{arousalLevel}から共通用語のTipsを開けます。',
     CARD_TEXT_RENDERING: 'カードの表示倍率に最も近い設定点から文字の内部描画倍率を選びます。手札・ホバー・報酬・一覧・拡大表示で共通です。',

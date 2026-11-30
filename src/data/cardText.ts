@@ -2,6 +2,7 @@ import { text as l, type LocalizedText } from '../models/localization';
 import type { EffectKind, EffectTarget, EffectPercentOf, EpRatioBase, ConditionKind, ConditionOperator } from '../models/types';
 
 export const CARD_SYSTEM_TERMS = {
+  mucosalContact: { name: l('Mucosal contact', '粘膜接触'), description: l('Contact occurs when an enemy gains one of these statuses:\n{contactStatuses}.\nA card also counts as contact with an enemy it damages if it deals EP damage to your {contactParts}, even if that self-damage rounds down to 0.', '敵に次のいずれかが付くと、その敵と接触した扱いになる。\n{contactStatuses}\n敵にダメージを与え、自身の{contactParts}のいずれかにEP自傷があるカードも対象。自傷が切り捨てで0になっても該当する。') },
   cardCategory: { name: l('Category', '属性'), description: l('Categories are shown at the bottom of the card. Some cards have more than one.', 'カード下部に表示される分類。複数の属性を持つカードもある。') },
   arousalLevel: { name: l('Arousal Level', '欲情Lv'), description: l('Each increase advances you one stage.\nHorny → In Heat → Frustrated → Desperate to Cum', '欲情Lvが1段階上がるごとに、次の状態へ進む。\nムラムラ → 火照り → 快楽焦燥 → 快楽渇望') },
   block: { name: l('Block', 'ブロック'), description: l('Reinforces clothing to prevent HP damage by the indicated amount. Resets at the start of your turn.', '衣類を強化して、HPへの攻撃を数値の分だけ防ぐ。ターン開始時にリセットされる。') },
