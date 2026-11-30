@@ -91,10 +91,10 @@ export class DefeatEventScene extends Phaser.Scene {
   }
 
   private finishConversation(): void {
-    const firstViewing = USER_SETTINGS.markConversationSeen(this.conversationId);
+    const firstEnding = USER_SETTINGS.markConversationSeen(this.conversationId, this.completion === 'title');
     if (this.completion === 'battle' || this.completion === 'newGame') this.startBattle();
     else if (this.completion === 'extra') this.returnToEventList();
-    else this.returnToTitle(firstViewing ? this.conversationId : undefined);
+    else this.returnToTitle(firstEnding ? this.conversationId : undefined);
   }
 
   private captureRunSave() {

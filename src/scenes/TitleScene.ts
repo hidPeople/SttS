@@ -13,6 +13,7 @@ import { installTitleDebugSequence } from '../debug/debugMode';
 import { resetRunState, startEventBattle } from '../models/RunState';
 import { EVENT_BATTLES } from '../data/eventBattles';
 import { USER_SETTINGS } from '../models/userSettings';
+import { PROLOGUE_ENDINGS } from '../models/prologueEndings';
 import { RUN_SAVES } from '../models/runSaves';
 import { SETTINGS_STATE } from '../models/localization';
 import { openSaveLoad } from './SaveLoadScene';
@@ -82,12 +83,8 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private createPrologueEndStatus(newEndingId?: string): Phaser.GameObjects.Container {
-    const seen = new Set(USER_SETTINGS.value.gallery.seenConversationIds);
-    const entries = [
-      { label: 'END', id: 'prologueAfterBattle' },
-      { label: 'BAD END 1', id: 'prologueDefeat1' },
-      { label: 'BAD END 2', id: 'prologueDefeat2' },
-    ];
+    const seen = new Set(USER_SETTINGS.value.gallery.clearedPrologueEndingIds);
+    const entries = PROLOGUE_ENDINGS;
     const status = this.add.container(0, 383);
     let x = 0;
     entries.forEach((entry, index) => {

@@ -1,5 +1,7 @@
 # ユーザー設定の保存
 
+タイトル画面のEND・BAD ENDの到達記録は `gallery.clearedPrologueEndingIds` に保存する。旧版ではイベント通過履歴と共通だったため、旧設定を読み込んだときは通過済みの該当会話から引き継ぐ。デバッグモードではタイトル・Extraの設定から、プロローグの到達記録、立ち絵表示履歴、イベント通過履歴を個別に削除できる。立ち絵・イベントの履歴を削除すると、対応する一覧の強制解放の刻印も消える。
+
 `models/userSettings.ts` が設定の型・検証・現在値・保存予約を所有し、`platform/userSettingsStorage.ts` が保存先を所有する。`RunState`、戦闘状態、将来の進捗セーブからは独立させる。起動時は設定読み込みとフォント読み込みを終えてからPhaserを開始し、言語や外観が初期値で一瞬表示されることを避ける。
 
 保存形式は `{ version, settings }` のJSON。`settings` は `language`、`cardHoverLevel`、`conversation`、`gallery`、`audio` の名前付き項目で構成する。`gallery.seenConversationIds`と`gallery.seenPortraitIds`はExtraの解放履歴、`forcedEventsUnlocked`と`forcedPortraitsUnlocked`は全解放操作の刻印で、ランの開始・終了とは独立して自動保存する。会話設定の省略値はdata側の既定値へフォールバックする。列挙値と数値を読み込み・更新時に検証し、不正な項目のみ初期値へ戻す。JSON破損・読み込み失敗でも通知して起動を継続する。その場合は元データを保護し、明示的な全削除まで自動書き込みを行わない。新しい版が保存した未知のversionは読み込まず、上書きもせず保持する。

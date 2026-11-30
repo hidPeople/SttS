@@ -1,5 +1,6 @@
 import { AUDIO_SETTINGS } from '../data/bgm';
 import { reportStorageError } from './storageErrors';
+import { isPrologueEnding } from './prologueEndings';
 import type { Language } from './localization';
 import type { ConversationDesign } from '../data/conversationAppearance';
 
@@ -10,6 +11,7 @@ export interface UserSettings {
   // Unset fields follow the editable defaults in CONVERSATION_APPEARANCE.
   conversation: { design?: ConversationDesign; opacity?: number };
   gallery: {
+    clearedPrologueEndingIds: string[];
     seenConversationIds: string[];
     seenPortraitIds: string[];
     forcedEventsUnlocked: boolean;
@@ -25,7 +27,7 @@ export interface UserSettingsStorage {
 }
 
 export const USER_SETTINGS_STORAGE_KEY = 'stts.user-settings';
-const USER_SETTINGS_VERSION = 4;
+const USER_SETTINGS_VERSION = 5;
 const SAVE_DEBOUNCE_MS = 150;
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -49,6 +51,10 @@ export function normalizeUserSettings(value: unknown): UserSettings {
         ? { opacity: Math.max(0, Math.min(1, conversation.opacity)) } : {}),
     },
     gallery: {
+      // Older versions used the gallery's seen conversations for the title indicators.
+      clearedPrologueEndingIds: gallery.clearedPrologueEndingIds === undefined
+        ? stringArray(gallery.seenConversationIds).filter(isPrologueEnding)
+        : stringArray(gallery.clearedPrologueEndingIds),
       seenConversationIds: stringArray(gallery.seenConversationIds),
       seenPortraitIds: stringArray(gallery.seenPortraitIds),
       forcedEventsUnlocked: gallery.forcedEventsUnlocked === true,
@@ -101,10 +107,18 @@ export class UserSettingsStore {
     this.timer = setTimeout(() => { void this.flush(); }, SAVE_DEBOUNCE_MS);
   }
 
-  markConversationSeen(id: string): boolean {
-    if (!id || this.current.gallery.seenConversationIds.includes(id)) return false;
-    this.update({ gallery: { ...this.current.gallery, seenConversationIds: [...this.current.gallery.seenConversationIds, id] } });
-    return true;
+  markConversationSeen(id: string, reachedEnding = false): boolean {
+    const gallery = this.current.gallery;
+    const firstViewing = !!id && !gallery.seenConversationIds.includes(id);
+    const firstEnding = reachedEnding && isPrologueEnding(id) && !gallery.clearedPrologueEndingIds.includes(id);
+    if (firstViewing || firstEnding) {
+      this.update({ gallery: {
+        ...gallery,
+        ...(firstViewing && { seenConversationIds: [...gallery.seenConversationIds, id] }),
+        ...(firstEnding && { clearedPrologueEndingIds: [...gallery.clearedPrologueEndingIds, id] }),
+      } });
+    }
+    return reachedEnding ? firstEnding : firstViewing;
   }
 
   markPortraitSeen(id: string): void {
@@ -116,6 +130,7 @@ export class UserSettingsStore {
     this.update({ gallery: {
       ...this.current.gallery,
       seenConversationIds: [...new Set([...this.current.gallery.seenConversationIds, ...ids])],
+      clearedPrologueEndingIds: [...new Set([...this.current.gallery.clearedPrologueEndingIds, ...ids.filter(isPrologueEnding)])],
       forcedEventsUnlocked: true,
     } });
   }

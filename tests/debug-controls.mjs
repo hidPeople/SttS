@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const deps = {};
 try {
-  for (const module of ['data/statuses', 'data/relics', 'data/player', 'models/Combatants', 'models/types']) {
+  for (const module of ['data/statuses', 'data/relics', 'data/player', 'models/Combatants', 'models/types', 'models/userSettings']) {
     Object.assign(deps, await server.ssrLoadModule(`/src/${module}.ts`));
   }
 } finally { await server.close(); }
@@ -25,6 +25,42 @@ const player = () => new deps.Player(deps.PLAYER_DEFINITION);
 const scene = () => ({ player: player() });
 const selection = () => ({ selectedIds: new Set(), entries: new Map(['a', 'b', 'c', 'd', 'e', 'f'].map(id => [id, { setSelected() {} }])) });
 const selected = state => [...state.selectedIds].sort();
+
+test('debug history deletion is scoped, survives reload, and permits another first-ending glow', async () => {
+  const store = new deps.UserSettingsStore();
+  const ending = 'prologueDefeat1';
+  const storage = {
+    raw: JSON.stringify({ version: 4, settings: { gallery: { seenConversationIds: [ending, 'anotherEvent'] } } }),
+    async read() { return this.raw; }, async write(raw) { this.raw = raw; },
+  };
+  await store.initialize(storage);
+  assert.deepEqual(store.value.gallery.clearedPrologueEndingIds, [ending]);
+  store.unlockAllEvents([ending, 'anotherEvent']);
+  store.unlockAllPortraits(['pose']);
+  const debugSource = ts.createSourceFile('galleryHistory.ts', fs.readFileSync('src/debug/galleryHistory.ts', 'utf8'), ts.ScriptTarget.Latest, true);
+  const body = debugSource.statements.find(node => node.name?.text === 'clearHistory').getText(debugSource);
+  let debug = false;
+  const clear = new Function('USER_SETTINGS', 'isDebugMode', ts.transpileModule(body, {}).outputText + ';return clearHistory;')(store, () => debug);
+  const original = store.value.gallery;
+  for (const kind of ['prologue', 'portraits', 'events']) clear(kind);
+  assert.deepEqual(store.value.gallery, original);
+  debug = true;
+  clear('prologue');
+  assert.deepEqual(store.value.gallery, { ...original, clearedPrologueEndingIds: [] });
+  await store.flush();
+  const reloaded = new deps.UserSettingsStore();
+  await reloaded.initialize(storage);
+  assert.deepEqual(reloaded.value.gallery, store.value.gallery);
+  reloaded.markConversationSeen(ending); // Extra replay does not complete the route.
+  assert.deepEqual(reloaded.value.gallery.clearedPrologueEndingIds, []);
+  assert.equal(reloaded.markConversationSeen(ending, true), true);
+  assert.equal(reloaded.markConversationSeen(ending, true), false);
+  store.markConversationSeen(ending, true);
+  clear('events');
+  assert.deepEqual(store.value.gallery, { ...original, seenConversationIds: [], forcedEventsUnlocked: false });
+  clear('portraits');
+  assert.deepEqual(store.value.gallery, { ...original, seenConversationIds: [], forcedEventsUnlocked: false, seenPortraitIds: [], forcedPortraitsUnlocked: false });
+});
 
 test('Shift selects forward/backward ranges, shrinks from the same anchor, and Ctrl+Shift adds ranges', () => {
   const s = selection();

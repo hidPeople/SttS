@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 const server = await createServer({ resolve: { preserveSymlinks: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const { CONVERSATIONS, CONVERSATION_WINDOW, NOVEL_PRESENTATION, NOVEL_CONTROLS } = await server.ssrLoadModule('/src/data/conversations.ts');
 const { EVENT_BATTLES } = await server.ssrLoadModule('/src/data/eventBattles.ts');
+const { UserSettingsStore } = await server.ssrLoadModule('/src/models/userSettings.ts');
 const { evaluateConditions } = await server.ssrLoadModule('/src/models/conditions.ts');
 const { RUN_STATE, startEventBattle, resetRunState } = await server.ssrLoadModule('/src/models/RunState.ts');
 const {pointerActionHandled,markPointerActionHandled,onPrimaryClick}=await server.ssrLoadModule('/src/ui/pointerActions.ts');
@@ -320,8 +321,7 @@ test('auto and button skip consume the stopping mouse gesture, then allow the ne
 test('prologue endings return to title and announce each newly seen route once', () => {
   assert.equal(EVENT_BATTLES.prologue.victoryConversationId, 'prologueAfterBattle');
   assert.equal(EVENT_BATTLES.prologue.victory, 'title');
-  const seen = new Set();
-  const store = { markConversationSeen(id) { const fresh = !seen.has(id); seen.add(id); return fresh; } };
+  const store = new UserSettingsStore();
   const Scene = new Function('USER_SETTINGS', 'resetRunState', classCode('src/scenes/DefeatEventScene.ts', 'DefeatEventScene', ['finishConversation', 'returnToTitle']) + ';return DefeatEventScene;')(store, resetRunState);
   const scene = new Scene();
   const destinations = [];

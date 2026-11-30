@@ -11,7 +11,7 @@ const {CARD_HOVER} = await server.ssrLoadModule('/src/data/ui.ts');
 await server.close();
 
 const audio = {master:7,bgm:5,pauseOnBlur:true};
-const gallery = {seenConversationIds:[],seenPortraitIds:[],forcedEventsUnlocked:false,forcedPortraitsUnlocked:false};
+const gallery = {clearedPrologueEndingIds:[],seenConversationIds:[],seenPortraitIds:[],forcedEventsUnlocked:false,forcedPortraitsUnlocked:false};
 function memory(raw=null) {
  return {raw,writes:[],async read(){return this.raw;},async write(value){this.writes.push(value);this.raw=value;}};
 }
@@ -21,7 +21,7 @@ test('all user choices persist together and restore independently of a new run',
  await a.flush();assert.equal(storage.writes.length,1);
  const b=new UserSettingsStore();await b.initialize(storage);
  assert.deepEqual(b.value,{language:'en',cardHoverLevel:2,conversation:{design:'paper',opacity:0},gallery,audio});
- assert.equal(JSON.parse(storage.raw).version,4);
+ assert.equal(JSON.parse(storage.raw).version,5);
  b.update({conversation:{opacity:1}});await b.flush();assert.equal(b.value.conversation.design,'paper');
 });
 test('new installs and invalid fields use safe defaults without erasing valid siblings',()=>{
