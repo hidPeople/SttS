@@ -683,7 +683,7 @@ export class RewardScene extends Phaser.Scene {
   }
 
   private retryBattle(): void {
-    const autoSave = retryableBattleAutoSave(RUN_STATE);
+    const autoSave = retryableBattleAutoSave(RUN_STATE, 'afterBattle');
     if (!autoSave) return;
     restoreRunState(autoSave.run);
     this.scene.stop('RewardScene');
@@ -692,7 +692,7 @@ export class RewardScene extends Phaser.Scene {
   }
 
   private canRetryAutoSave(): boolean {
-    return Boolean(retryableBattleAutoSave(RUN_STATE));
+    return Boolean(retryableBattleAutoSave(RUN_STATE, 'afterBattle'));
   }
 
   private persistPreviousBattleVitals(): void {

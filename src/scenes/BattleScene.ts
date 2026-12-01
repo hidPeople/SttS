@@ -673,19 +673,24 @@ export class BattleScene extends Phaser.Scene {
     const releaseSaveCapture = RUN_SAVES.setCaptureProvider(() => this.captureRunSave());
     this.events.once('shutdown', releaseSaveCapture);
     if (this.resumeState) this.events.once(Phaser.Scenes.Events.CREATE, () => this.resumeSavedBattle());
-    else void this.startInitialTurn().then(() => this.saveBattleStartAutoSave());
+    else {
+      const generation = RUN_SAVES.retryGeneration;
+      void this.startInitialTurn().then(() => this.saveBattleStartAutoSave(generation));
+    }
   }
 
-  private async saveBattleStartAutoSave(): Promise<void> {
-    if (!this.sys.isActive() || this.isGameOver) return;
-    const generation = RUN_SAVES.retryGeneration;
+  private async saveBattleStartAutoSave(generation: number): Promise<void> {
+    if (!this.sys.isActive() || this.isGameOver || generation !== RUN_SAVES.retryGeneration) return;
     try {
       const captured = this.captureRunSave();
       // Thumbnail capture failure does not discard an otherwise valid save.
       const image = await captureSavePreview(this).catch(() => undefined);
       if (!this.sys.isActive() || generation !== RUN_SAVES.retryGeneration) return;
       const save = await RUN_SAVES.saveAuto({ ...captured, preview: { ...captured.preview, image } });
-      if (this.sys.isActive()) RUN_SAVES.enableRetry(save, generation);
+      if (this.sys.isActive() && generation === RUN_SAVES.retryGeneration) {
+        RUN_SAVES.enableRetry(save, generation);
+        if (this.restartMenuButton?.active) this.restartMenuButton.getData('setEnabled')?.(this.hasBattleAutoSave());
+      }
     } catch (error) { reportStorageError(error, 'auto'); }
   }
 
@@ -3915,7 +3920,8 @@ export class BattleScene extends Phaser.Scene {
         l('Restart battle from the beginning?', '戦闘をはじめからやり直します。よろしいですか？'),
         () => this.restartBattle(),
       );
-    }, RUN_STATE.eventBattleId !== 'prologue' && this.hasBattleAutoSave());
+    }, this.hasBattleAutoSave());
+    this.restartMenuButton = restart;
     const help = this.createModalButton(640, 398, 360, 42, this.uiText('Help', 'ヘルプ'), () => this.showHelpPage());
     const titleButton = this.createModalButton(640, 448, 360, 42, this.uiText('Return to Title', 'タイトルに戻る'), () => {
       this.showConfirmDialog(
@@ -4099,6 +4105,7 @@ export class BattleScene extends Phaser.Scene {
   public currentPlayerPortraitId(): string | undefined { return this.currentPortraitId; }
 
   private saveMenuButtons?: Phaser.GameObjects.Container[];
+  private restartMenuButton?: Phaser.GameObjects.Container;
   private refreshSaveMenuAvailability(): void {
     if (!this.saveMenuButtons?.some(button => button.active)) return;
     const enabled = this.canCaptureBattleSave();
@@ -4289,14 +4296,14 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private restartBattle(): void {
-    const autoSave = retryableBattleAutoSave(RUN_STATE);
+    const autoSave = retryableBattleAutoSave(RUN_STATE, 'battle');
     if (!autoSave) return;
     restoreRunState(autoSave.run);
     this.scene.restart({ resumeState: autoSave.sceneState, bgm: autoSave.bgm });
   }
 
   private hasBattleAutoSave(): boolean {
-    return Boolean(retryableBattleAutoSave(RUN_STATE));
+    return Boolean(retryableBattleAutoSave(RUN_STATE, 'battle'));
   }
 
   private returnToTitle(): void {

@@ -305,14 +305,14 @@ export class DefeatEventScene extends Phaser.Scene {
   }
 
   private retryBattle(): void {
-    const autoSave = retryableBattleAutoSave(RUN_STATE);
+    const autoSave = retryableBattleAutoSave(RUN_STATE, 'afterBattle');
     if (!autoSave) return;
     restoreRunState(autoSave.run);
     this.scene.start('BattleScene', { resumeState: autoSave.sceneState, bgm: autoSave.bgm });
   }
 
   private canRetryAutoSave(): boolean {
-    return Boolean(retryableBattleAutoSave(RUN_STATE));
+    return Boolean(retryableBattleAutoSave(RUN_STATE, 'afterBattle'));
   }
 
   private centerStyle(fontSize: number): Phaser.Types.GameObjects.Text.TextStyle {

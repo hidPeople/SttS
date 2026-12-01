@@ -147,9 +147,10 @@ function clampPage(value: unknown): number {
 export const RUN_SAVES = new RunSaveStore();
 
 /** Return slot 0 only when it belongs to the battle represented by the current run state. */
-export function retryableBattleAutoSave(run: RunStateSnapshot): RunSaveSlot | undefined {
+export function retryableBattleAutoSave(run: RunStateSnapshot, from: 'battle' | 'afterBattle'): RunSaveSlot | undefined {
   const save = RUN_SAVES.get(0);
-  if (!save || !RUN_SAVES.canRetry(save) || save.scene !== 'battle' || save.run.eventBattleId === 'prologue') return undefined;
+  if (!save || !RUN_SAVES.canRetry(save) || save.scene !== 'battle') return undefined;
+  if (from === 'afterBattle' && run.eventBattleId === 'prologue') return undefined;
   const sameEncounter = save.run.encounterEnemyIds.length === run.encounterEnemyIds.length
     && save.run.encounterEnemyIds.every((enemyId, index) => enemyId === run.encounterEnemyIds[index]);
   return save.run.stage === run.stage

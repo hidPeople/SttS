@@ -95,15 +95,27 @@ try {
 
   const autoStorage = memory(); await RUN_SAVES.initialize(autoStorage);
   const generation = RUN_SAVES.invalidateRetry(); const auto = await RUN_SAVES.saveAuto(capture);
-  assert.equal(retryableBattleAutoSave(run), undefined);
-  RUN_SAVES.enableRetry(auto, generation); assert.equal(retryableBattleAutoSave(run), auto);
+  assert.equal(retryableBattleAutoSave(run, 'battle'), undefined);
+  RUN_SAVES.enableRetry(auto, generation); assert.equal(retryableBattleAutoSave(run, 'battle'), auto);
   // Retry itself preserves capability, explicit load revokes it even when encounters match.
-  assert.equal(retryableBattleAutoSave({ ...run }), auto);
-  RUN_SAVES.invalidateRetry(); assert.equal(retryableBattleAutoSave(run), undefined);
-  RUN_SAVES.enableRetry(auto, generation); assert.equal(retryableBattleAutoSave(run), undefined);
+  assert.equal(retryableBattleAutoSave({ ...run }, 'battle'), auto);
+  RUN_SAVES.invalidateRetry(); assert.equal(retryableBattleAutoSave(run, 'battle'), undefined);
+  RUN_SAVES.enableRetry(auto, generation); assert.equal(retryableBattleAutoSave(run, 'battle'), undefined);
   const nextGeneration = RUN_SAVES.invalidateRetry(); const nextAuto = await RUN_SAVES.saveAuto(capture);
-  RUN_SAVES.enableRetry(nextAuto, nextGeneration); assert.equal(retryableBattleAutoSave(run), nextAuto);
-  assert.equal(retryableBattleAutoSave({ ...run, battleIndex: 1 }), undefined);
+  RUN_SAVES.enableRetry(nextAuto, nextGeneration); assert.equal(retryableBattleAutoSave(run, 'battle'), nextAuto);
+  assert.equal(retryableBattleAutoSave({ ...run, battleIndex: 1 }, 'battle'), undefined);
+  assert.equal(retryableBattleAutoSave(run, 'afterBattle'), nextAuto);
+
+  const prologue = { ...run, eventBattleId: 'prologue' };
+  const prologueGeneration = RUN_SAVES.invalidateRetry();
+  const opening = await RUN_SAVES.saveAuto({ ...capture, run: prologue });
+  assert.equal(retryableBattleAutoSave(prologue, 'battle'), undefined);
+  RUN_SAVES.enableRetry(opening, prologueGeneration);
+  assert.equal(retryableBattleAutoSave(prologue, 'battle'), opening);
+  assert.equal(retryableBattleAutoSave(prologue, 'afterBattle'), undefined);
+  assert.equal(retryableBattleAutoSave(run, 'battle'), undefined);
+  RUN_SAVES.invalidateRetry();
+  assert.equal(retryableBattleAutoSave(prologue, 'battle'), undefined);
 
   const withRemoved = JSON.parse(JSON.stringify(saved));
   withRemoved.sceneState.deck.exhaustedPile = [{uid:'adapt-9999',cardId:'adapt',generated:false}];
