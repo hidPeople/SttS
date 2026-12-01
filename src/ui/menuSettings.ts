@@ -19,7 +19,7 @@ export function createMenuSettings(scene: Phaser.Scene, refreshScene: () => void
     fontFamily: GAME_FONT, fontSize: `${size}px`, color: '#f8fafc', fontStyle: 'bold',
   }).setOrigin(0.5);
   const button = (y: number, caption: string, action: () => void, x = 640, width = 330, danger = false) => {
-    const bg = new CachedCrayonPatch(scene, x, y, width, 44, danger ? 0x713943 : CRAYON_COLORS.button, 1, { button: true }).setInteractive({ useHandCursor: true });
+    const bg = new CachedCrayonPatch(scene, x, y, width, 44, danger ? 0x713943 : CRAYON_COLORS.button, 1, { staggeredEdges: true }).setInteractive({ useHandCursor: true });
     bindMenuHover(bg, undefined, danger ? CRAYON_COLORS.dangerHover : CRAYON_COLORS.hover);
     onPrimaryClick(bg, action);
     KeyboardNavigation.for(scene).register(bg, { group: 'settings', activate: action });

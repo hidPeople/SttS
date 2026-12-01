@@ -140,7 +140,7 @@ assert.equal(paints.length, textureCreations);
 assert.deepEqual(paints[0], { layout: { width: 230, height: 242 }, pigment: 0x26303e });
 assert.ok(paints.every(paint => paint.layout === paints[0].layout), 'hover and accent must retain the same brush shapes');
 const buttonMaterialKeys = () => Array.from({ length: 6 }, () =>
-  new Patch(patchScene, 0, 0, 160, 44, 0x26303e, 1, { button: true }).key);
+  new Patch(patchScene, 0, 0, 160, 44, 0x26303e, 1, { staggeredEdges: true }).key);
 const buttonKeys = buttonMaterialKeys();
 assert.equal(new Set(buttonKeys).size, 6);
 const afterButtons = textureCreations;

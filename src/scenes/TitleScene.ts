@@ -155,7 +155,7 @@ export class TitleScene extends Phaser.Scene {
     enabled = true,
   ): Phaser.GameObjects.Container {
     const button = this.add.container(x, y);
-    const bg = new CrayonPatch(this, 0, 0, width, height, CRAYON_COLORS.button, 1, { button: true });
+    const bg = new CrayonPatch(this, 0, 0, width, height, CRAYON_COLORS.button, 1, { staggeredEdges: true });
     bg.setStrokeStyle(2, 0xaeb8c8, 0.95);
     const label = this.add.text(0, 0, labelText, {
       fontFamily: GAME_FONT,
