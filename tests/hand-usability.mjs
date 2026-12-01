@@ -110,3 +110,13 @@ test('retention excludes temporary cards while allowing unavailable normal cards
  assert.equal(selfEp.hitArea.enabled,false);assert.equal(selfEp.container.alpha,0.45);assert.equal(selfEp.selectionGlow.selected,false);
  assert.equal(attack.hitArea.enabled,true);assert.equal(attack.container.alpha,1);
 });
+
+test('a queued card retains its green glow across hover changes and resumes the hover color on cancellation',()=>{
+ const {h,attack}=setup();attack.queueBadge={visible:true};
+ for(const hovered of [attack.card.uid,undefined]){
+  h.hoveredCardUid=hovered;h.refreshHandCardUsability(attack);
+  assert.equal(attack.selectionGlow.steady,true);assert.equal(attack.selectionGlow.color,CARD_TACTICS_UI.queuedColor);
+ }
+ h.hoveredCardUid=attack.card.uid;attack.queueBadge.visible=false;h.refreshHandCardUsability(attack);
+ assert.equal(attack.selectionGlow.steady,false);assert.equal(attack.selectionGlow.selected,true);
+});

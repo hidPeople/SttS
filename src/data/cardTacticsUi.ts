@@ -8,6 +8,7 @@ export const CARD_TACTICS_UI = {
   inspectGroupGap: 100, // 手札取得枠と捨て札枠の追加間隔px。
   takeColor: 0x63b8ff, discardColor: 0xff7e86,
   selectedColor: 0xffd249, selectedAlpha: 1, // 手札除外選択中の常時点灯。
+  queuedColor: 0xadf36a, // 使用予約中のカードの発光と順番の文字色。
   confirm: l('Confirm', '確定'),
   inspect: l('Take cards first, then choose any cards to discard. Click again to undo.\nUnselected cards remain on top of the draw pile.', '手札に加えるカード、捨て札へ送るカードの順に選択。再クリックで取り消し。\n選ばなかったカードは山札の上に残ります。'),
   take: l('To hand', '手札に加えるカード'), discard: l('To discard', '捨て札に送るカード'),

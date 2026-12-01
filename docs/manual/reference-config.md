@@ -331,6 +331,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>discardColor</code> | 必須 | <code>number</code> |  |
 | <code>selectedColor</code> | 必須 | <code>number</code> |  |
 | <code>selectedAlpha</code> | 必須 | <code>number</code> | 手札除外選択中の常時点灯。 |
+| <code>queuedColor</code> | 必須 | <code>number</code> | 使用予約中のカードの発光と順番の文字色。 |
 | <code>confirm</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
 | <code>inspect</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
 | <code>take</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |

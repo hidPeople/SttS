@@ -4776,6 +4776,8 @@ export class BattleScene extends Phaser.Scene {
     }
     if (this.handSelection && this.handSelectionUids.has(view.card.uid)) {
       view.selectionGlow.setSteady(CARD_TACTICS_UI.selectedColor, CARD_TACTICS_UI.selectedAlpha);
+    } else if (view.queueBadge?.visible) {
+      view.selectionGlow.setSteady(CARD_TACTICS_UI.queuedColor, 1);
     } else {
       view.selectionGlow.set(this.hoveredCardUid === view.card.uid, !blockReason && hasEnoughEnergy, Boolean(blockReason));
     }
@@ -5135,12 +5137,19 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private canRequestCard(view: CardView): boolean {
-    return this.canRequestBattleAction() && !this.endTurnQueued && view.ready
+    return this.canRequestBattleAction() && (!this.endTurnQueued || this.queuedCards.some(entry => entry.uid === view.card.uid)) && view.ready
       && !this.exitingCardUids.has(view.card.uid) && this.deck.hand.includes(view.card);
   }
 
   private requestCard(view: CardView): void {
-    if (!this.canRequestCard(view) || this.queuedCards.some(entry => entry.uid === view.card.uid)) return;
+    if (!this.canRequestCard(view)) return;
+    const index = this.queuedCards.findIndex(entry => entry.uid === view.card.uid);
+    if (index >= 0) {
+      this.queuedCards.splice(index, 1);
+      this.refreshQueuedCardBadges();
+      this.refreshSaveMenuAvailability();
+      return;
+    }
     if ((!this.enemy || this.enemy.isDefeated) && !this.selectNextAliveEnemy()) return;
     const { card } = view;
     if (!this.isAnimating && !this.handInputLocked && !this.queuedCards.length) {
@@ -5166,17 +5175,22 @@ export class BattleScene extends Phaser.Scene {
     for (const view of this.cardViews.values()) {
       const index = this.queuedCards.findIndex(entry => entry.uid === view.card.uid);
       if (index < 0) {
-        view.queueBadge?.setVisible(false);
+        if (view.queueBadge?.visible) {
+          view.queueBadge.setVisible(false);
+          this.refreshHandCardUsability(view);
+        }
         continue;
       }
       if (!view.queueBadge) {
         view.queueBadge = this.add.text(-CARD_WIDTH / 2 + 5, -CARD_HEIGHT / 2, '', {
-          fontFamily: GAME_FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffffff',
-          backgroundColor: '#26394f', padding: { x: 5, y: 1 },
+          fontFamily: GAME_FONT, fontSize: '20px', fontStyle: 'bold',
+          color: Phaser.Display.Color.IntegerToColor(CARD_TACTICS_UI.queuedColor).rgba,
+          backgroundColor: '#213124', padding: { x: 5, y: 1 },
         }).setOrigin(0, 1);
         view.container.add(view.queueBadge);
       }
       view.queueBadge.setText(String(index + 1)).setVisible(true);
+      this.refreshHandCardUsability(view);
     }
   }
 

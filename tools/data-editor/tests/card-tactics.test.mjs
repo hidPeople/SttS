@@ -60,7 +60,7 @@ test('invalid inspection counts, unsupported choices and growth factors are reje
 
 test('selection presentation settings expose color, alpha and spacing constraints', () => {
   const context = {declaration:'CARD_TACTICS_UI'};
-  for (const key of ['takeColor','discardColor','selectedColor']) {
+  for (const key of ['takeColor','discardColor','selectedColor','queuedColor']) {
     assert.equal(isColorField(key,context.declaration),true);
     assert.equal(numericPolicy(key,context).max,0xffffff);
   }

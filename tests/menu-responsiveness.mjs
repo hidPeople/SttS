@@ -70,7 +70,7 @@ const inputQueue = harness('src/scenes/BattleScene.ts', 'BattleScene', [
   'processRequestedActions', 'update', 'refreshQueuedCardBadges',
 ]);
 const enemies = [{}, {}], played = [];
-const hand = ['first', 'second'].map(uid => ({ uid, definition: { cost: 1, effects: [{ target: 'selectedEnemy' }] } }));
+const hand = ['first', 'second', 'third'].map(uid => ({ uid, definition: { cost: 1, effects: [{ target: 'selectedEnemy' }] } }));
 const views = hand.map(card => ({ card, ready: true, queueBadge: {
   setText(text) { this.text = text; return this; }, setVisible(value) { this.visible = value; },
 } }));
@@ -79,14 +79,22 @@ Object.assign(inputQueue, { isPlayerTurn: true, canEndTurn: true, isAnimating: t
   player: { energy: 2 }, enemies, enemy: enemies[0], isModalOpen() { return this.modal; },
   cardPlayBlockReason() {}, isHandCardReady: view => view.ready, targetsEnemy: () => true,
   cardPrimaryTargetEnemy: (_definition, selected) => selected, refreshSaveMenuAvailability() {},
-  setEndTurnEnabled() {}, endTurn() { played.push('end'); },
+  setEndTurnEnabled() {}, refreshHandCardUsability() {}, endTurn() { played.push('end'); },
   playCard(card, _container, _hit, selected) { played.push([card.uid, selected]); this.isAnimating = true; return true; },
 });
 inputQueue.requestCard(views[0]);
 inputQueue.requestCard(views[0]);
+assert.equal(inputQueue.queuedCards.length, 0);
+inputQueue.requestCard(views[0]);
+inputQueue.requestCard(views[2]);
 inputQueue.enemy = enemies[1]; inputQueue.requestCard(views[1]);
-assert.deepEqual(views.map(view => view.queueBadge.text), ['1','2']);
+assert.deepEqual(views.map(view => view.queueBadge.text), ['1','3','2']);
 inputQueue.requestEndTurn(); assert.equal(inputQueue.endTurnQueued, true);
+inputQueue.requestCard(views[2]); // Cancel the middle card while End Turn is pending.
+assert.equal(views[2].queueBadge.visible, false);
+assert.deepEqual(views.slice(0,2).map(view => view.queueBadge.text), ['1','2']);
+assert.equal(inputQueue.endTurnQueued, true);
+inputQueue.requestCard(views[2]); assert.equal(inputQueue.queuedCards.length, 2);
 inputQueue.requestEndTurn(); assert.equal(inputQueue.endTurnQueued, false);
 inputQueue.requestEndTurn(); inputQueue.update(); assert.deepEqual(played, []);
 inputQueue.modal = true; inputQueue.isAnimating = false; inputQueue.update(); assert.deepEqual(played, []);
@@ -118,6 +126,20 @@ for (const reason of ['energy', 'condition']) {
   assert.equal(rejections.at(-1), reason); assert.equal(inputQueue.queuedCards.length, 0);
   assert.equal(inputQueue.endTurnQueued, false); assert.equal(played.length, 3);
 }
+
+// While cancelling End Turn under the pointer, only the revealed part gets hover orange.
+const brush = JSON.parse(fs.readFileSync('src/ui/assets/end-turn-brush.json', 'utf8'));
+const strokes = [];
+const paint = harness('src/ui/endTurnPaint.ts', 'EndTurnPaint', ['paint'], {
+  layout: brush, lastFrame: brush.frames - 1,
+  drawCrayon: (_scene, _ctx, _shape, color, fraction) => strokes.push([color, fraction]),
+});
+Object.assign(paint, { surface: { context: { clearRect() {} }, refresh() {} }, enabled: true, hovered: true,
+  fromEnabled: false, toEnabled: true, cursor: { fraction: 0 } });
+paint.paint();
+assert.deepEqual(strokes[0], [brush.colors.disabled, 1]);
+paint.cursor.fraction = 1; paint.paint();
+assert.deepEqual(strokes.at(-1), [brush.colors.hover, 1]);
 
 // Releasing over the log after dragging can also dispatch the panel's click.
 const log = harness('src/scenes/BattleScene.ts', 'BattleScene', [

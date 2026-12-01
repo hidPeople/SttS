@@ -76,7 +76,7 @@ export class EndTurnPaint extends Phaser.GameObjects.Image {
     const frame = Math.round(this.cursor.fraction * lastFrame);
     this.paintedFrame = frame;
     const stamp = (shape: ReturnType<typeof newShape>, enabled: boolean, index: number) => {
-      const color = this.hovered && this.enabled ? 'hover' : enabled ? 'enabled' : 'disabled';
+      const color = enabled ? (this.hovered ? 'hover' : 'enabled') : 'disabled';
       drawCrayon(this.scene, ctx, shape, layout.colors[color], index / lastFrame);
     };
     ctx.clearRect(0, 0, layout.width, layout.height);
