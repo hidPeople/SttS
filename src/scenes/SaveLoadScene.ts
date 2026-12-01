@@ -332,7 +332,7 @@ export class SaveLoadScene extends Phaser.Scene {
 
   private createButton(x: number, y: number, width: number, height: number, label: MenuButtonLabel, action: () => void, enabled = true, danger = false): Phaser.GameObjects.Container {
     const root = this.add.container(x, y);
-    const bg = new CrayonPatch(this, 0, 0, width, height, enabled ? (danger ? 0x562d34 : CRAYON_COLORS.button) : 0x353b45, 1);
+    const bg = new CrayonPatch(this, 0, 0, width, height, enabled ? (danger ? 0x562d34 : CRAYON_COLORS.button) : 0x353b45, 1, { button: true });
     bg.setStrokeStyle(2, danger ? 0xc36b70 : 0x91a0b2, enabled ? 0.9 : 0.45);
     const text = menuButtonLabel(this, label, width, 16, enabled ? '#f8fafc' : '#737b86');
     if (enabled) {

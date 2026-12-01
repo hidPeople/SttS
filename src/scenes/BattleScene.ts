@@ -41,6 +41,7 @@ import { TUTORIAL_TIPS } from '../data/tutorialTips';
 import { TutorialTips } from '../ui/tutorialTips';
 import type { TutorialEnemyState } from '../data/tutorialTips';
 import { CrayonPatch, CRAYON_COLORS, paintBehindLabel } from '../ui/crayon';
+import { EndTurnPaint, preloadEndTurnPaint } from '../ui/endTurnPaint';
 import { addPlayerPortrait, PortraitTransition, bringPlayerPortraitForward } from '../ui/playerPortrait';
 import { PortraitOverlay } from '../ui/portraitOverlay';
 import { overlayRules, type ActionOverlayHits } from '../models/portraitOverlay';
@@ -406,7 +407,7 @@ export class BattleScene extends Phaser.Scene {
   private energyText!: Phaser.GameObjects.Text;
   private energyMaxText!: Phaser.GameObjects.Text;
   private endTurnButton!: Phaser.GameObjects.Container;
-  private endTurnButtonBg!: CrayonPatch;
+  private endTurnButtonBg!: EndTurnPaint;
   private endTurnButtonLabel!: Phaser.GameObjects.Text;
   private turnOverlay!: Phaser.GameObjects.Image;
   private deckPileText!: Phaser.GameObjects.Text;
@@ -509,6 +510,7 @@ export class BattleScene extends Phaser.Scene {
   private preparedEnemies: Enemy[] = [];
 
   preload(): void {
+    preloadEndTurnPaint(this);
     preloadEpEffects(this);
     let encounterThreat = currentEncounterThreat();
     // DEBUG_MODE_START
@@ -1645,7 +1647,7 @@ export class BattleScene extends Phaser.Scene {
     this.discardPileText = this.add.text(1150, 660, '', this.hudStyle(17)).setDepth(35);
     this.exhaustedPileText = this.add.text(1150, 692, '', this.hudStyle(17)).setDepth(35);
     const bind = (label: Phaser.GameObjects.Text, open: () => void) => {
-      const paint = paintBehindLabel(label, CRAYON_COLORS.button, 12, 8);
+      const paint = paintBehindLabel(label, CRAYON_COLORS.button, 12, 8, { button: true });
       label.setInteractive({useHandCursor:true});
       label.on('pointerover', () => { label.setColor('#ffffff'); paint.setHoverColor(CRAYON_COLORS.hover); });
       label.on('pointerout', () => { label.setColor('#f1f5f9'); paint.setHoverColor(); });
@@ -3827,7 +3829,7 @@ export class BattleScene extends Phaser.Scene {
 
   private createSettingsButton(): void {
     const button = this.add.container(1220, 28);
-    const bg = new CrayonPatch(this, 0, 0, 100, 36, CRAYON_COLORS.button, 1);
+    const bg = new CrayonPatch(this, 0, 0, 100, 36, CRAYON_COLORS.button, 1, { button: true });
     this.settingsButtonBg = bg;
     bg.setStrokeStyle(2, 0x7d8ba0, 0.85);
     const label = this.add.text(0, 0, this.uiText('Settings', '設定'), {
@@ -4062,7 +4064,7 @@ export class BattleScene extends Phaser.Scene {
     enabled = true,
   ): Phaser.GameObjects.Container {
     const button = this.add.container(x, y);
-    const bg = new CrayonPatch(this, 0, 0, width, height, enabled ? CRAYON_COLORS.button : 0x383e48, 1);
+    const bg = new CrayonPatch(this, 0, 0, width, height, enabled ? CRAYON_COLORS.button : 0x383e48, 1, { button: true });
     bg.setStrokeStyle(2, 0x9ba8ba, enabled ? 0.9 : 0.4);
     const label = this.add.text(0, 0, labelText, {
       fontFamily: GAME_FONT,
@@ -4351,8 +4353,7 @@ export class BattleScene extends Phaser.Scene {
 
   private createEndTurnButton(): void {
     this.endTurnButton = this.add.container(1110, 622);
-    this.endTurnButtonBg = new CrayonPatch(this, 0, 0, 150, 52, 0xd08b3e, 1);
-    this.endTurnButtonBg.setStrokeStyle(3, 0xffd48a, 0.8);
+    this.endTurnButtonBg = new EndTurnPaint(this);
     this.endTurnButtonLabel = this.add.text(0, 0, 'End Turn', {
       fontFamily: GAME_FONT,
       fontSize: '21px',
@@ -4367,13 +4368,11 @@ export class BattleScene extends Phaser.Scene {
     this.endTurnButtonBg.on('pointerover', () => {
       endTurnHovered = true;
       this.endTurnButtonBg.clearTint();
-      if (this.canEndTurn) {
-        this.endTurnButtonBg.setHoverColor(0xf0a54e);
-      }
+      this.endTurnButtonBg.setHovered(true);
     });
     this.endTurnButtonBg.on('pointerout', () => {
       endTurnHovered = false;
-      this.endTurnButtonBg.setHoverColor();
+      this.endTurnButtonBg.setHovered(false);
     });
     onPrimaryClick(this.endTurnButtonBg, () => this.endTurn());
     KeyboardNavigation.for(this).register(this.endTurnButtonBg, { group: 'end-turn', enabled: () => this.canEndTurn && !this.isAnimating && !this.handInputLocked });
@@ -4472,9 +4471,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    if (!this.canEndTurn) this.endTurnButtonBg.setHoverColor();
-    this.endTurnButtonBg.setFillStyle(this.canEndTurn ? 0xd08b3e : 0x5b6472);
-    this.endTurnButtonBg.setStrokeStyle(3, this.canEndTurn ? 0xffd48a : 0x8b94a3, this.canEndTurn ? 0.8 : 0.55);
+    this.endTurnButtonBg.setEnabled(this.canEndTurn);
     this.endTurnButtonLabel.setColor(this.canEndTurn ? '#1b1510' : '#d4dae3');
     this.endTurnButton.setAlpha(this.canEndTurn ? 1 : 0.72);
   }

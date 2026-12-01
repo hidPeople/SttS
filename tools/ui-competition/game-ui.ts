@@ -1,6 +1,7 @@
 // Comparison tool -> game only. Reuse real definitions and name backgrounds without changing the game.
 import Phaser from 'phaser';
 import { CrayonPatch, CRAYON_COLORS } from '../../src/ui/crayon';
+import { preloadCrayonMaterial } from '../../src/ui/crayonMaterial';
 import { PLAYER_DEFINITION } from '../../src/data/player';
 import { ENEMY_DEFINITIONS } from '../../src/data/enemies';
 import { RELIC_DEFINITIONS } from '../../src/data/relics';
@@ -39,7 +40,7 @@ export async function loadGameUi() {
   const patches = await new Promise<Record<string, HTMLCanvasElement>>((resolve, reject) => {
     const host = document.createElement('div'); host.style.display = 'none'; document.body.append(host);
     const game = new Phaser.Game({ type: Phaser.CANVAS, parent: host, width: 8, height: 8, audio: { noAudio: true }, banner: false,
-      scene: { create() {
+      scene: { preload() { preloadCrayonMaterial(this); }, create() {
         try {
           const result: Record<string, HTMLCanvasElement> = {};
           for (const owner of ['player', 'enemy'] as const) {

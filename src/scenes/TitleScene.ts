@@ -4,6 +4,7 @@ import { onPrimaryClick, installPointerBack } from '../ui/pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
 import { GAME_FONT } from '../ui/fonts';
 import { CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
+import { preloadCrayonMaterial } from '../ui/crayonMaterial';
 import { bindMenuHover } from '../ui/menuButton';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
 import Phaser from 'phaser';
@@ -26,6 +27,8 @@ export class TitleScene extends Phaser.Scene {
   constructor() {
     super('TitleScene');
   }
+
+  preload(): void { preloadCrayonMaterial(this); }
 
   create(data: { newEndingId?: string } = {}): void {
     BGM.enterMenu();
@@ -152,7 +155,7 @@ export class TitleScene extends Phaser.Scene {
     enabled = true,
   ): Phaser.GameObjects.Container {
     const button = this.add.container(x, y);
-    const bg = new CrayonPatch(this, 0, 0, width, height, CRAYON_COLORS.button, 1);
+    const bg = new CrayonPatch(this, 0, 0, width, height, CRAYON_COLORS.button, 1, { button: true });
     bg.setStrokeStyle(2, 0xaeb8c8, 0.95);
     const label = this.add.text(0, 0, labelText, {
       fontFamily: GAME_FONT,
