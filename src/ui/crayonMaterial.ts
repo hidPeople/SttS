@@ -17,6 +17,14 @@ export function preloadCrayonMaterial(scene: Phaser.Scene): void {
   if (!scene.textures.exists(paperKey)) scene.load.image(paperKey, paperUrl);
 }
 
+/** Crop a continuous piece of paper, keeping the grain at its native aspect ratio. */
+function drawPaperGrain(ctx: CanvasRenderingContext2D, paper: HTMLImageElement, w: number, h: number,
+  originX = 0.5, originY = 0.5): void {
+  const scale = Math.min(1, paper.width / w, paper.height / h);
+  const sw = w * scale, sh = h * scale;
+  ctx.drawImage(paper, (paper.width - sw) * originX, (paper.height - sh) * originY, sw, sh, 0, 0, w, h);
+}
+
 /** Keep the brushed silhouette and lay a continuous paper texture across its interior. */
 export function finishMenuPaper(scene: Phaser.Scene, ctx: CanvasRenderingContext2D, pigment: number): void {
   const { width: w, height: h } = ctx.canvas;
@@ -29,7 +37,7 @@ export function finishMenuPaper(scene: Phaser.Scene, ctx: CanvasRenderingContext
   ctx.fillRect(margin, margin, w - 2 * margin, h - 2 * margin);
   ctx.globalCompositeOperation = 'source-atop';
   ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(scene.textures.get(paperKey).getSourceImage() as HTMLImageElement, 0, 0, w, h);
+  drawPaperGrain(ctx, scene.textures.get(paperKey).getSourceImage() as HTMLImageElement, w, h);
   ctx.restore();
 }
 
@@ -149,11 +157,8 @@ export function drawCrayon(scene: Phaser.Scene, ctx: CanvasRenderingContext2D,
   brush.fillStyle = '#' + color.toString(16).padStart(6, '0');
   brush.fillRect(0, 0, w, h);
   const paper = scene.textures.get(paperKey).getSourceImage() as HTMLImageElement;
-  // Uniform paper scale keeps a wide button from stretching the grain into horizontal lines.
-  const scale = Math.min(1, paper.width / w, paper.height / h);
   brush.globalAlpha = .68;
-  brush.drawImage(paper, (paper.width - w * scale) * paperOrigin.x, (paper.height - h * scale) * paperOrigin.y,
-    w * scale, h * scale, 0, 0, w, h);
+  drawPaperGrain(brush, paper, w, h, paperOrigin.x, paperOrigin.y);
   brush.restore();
   ctx.drawImage(layer, 0, 0);
 }

@@ -240,7 +240,7 @@ export class ExtraScene extends Phaser.Scene {
       this.musicRows.set(id, { background, indicator });
       this.content.add([background, indicator, name]);
     });
-    const player = new CrayonPatch(this, 640, 610, 1160, 116, 0x253343);
+    const player = new CrayonPatch(this, 640, 610, 1160, 116, 0x253343, 1, { menuPaper: true });
     this.musicStatus = this.add.text(118, 587, '', this.style(16, '#a6d7cb')).setOrigin(0, 0.5);
     this.musicTitle = this.add.text(118, 620, '', this.style(24, '#f8fafc')).setOrigin(0, 0.5);
     this.content.add([player, this.musicStatus, this.musicTitle]);
