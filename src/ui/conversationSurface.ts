@@ -27,6 +27,7 @@ export class ConversationSurface {
   private name: Phaser.GameObjects.Text;
   private namePlate: Phaser.GameObjects.Container;
   private paint: Phaser.GameObjects.Container;
+  private revealPaint?: (fraction: number) => void;
   private decorations: Phaser.GameObjects.Container;
   private paperRules?: Phaser.GameObjects.Graphics;
   private toolbar: Phaser.GameObjects.Container;
@@ -128,7 +129,7 @@ export class ConversationSurface {
     this.paperRules = undefined;
     const { design } = this.prefs, theme = CONVERSATION_THEMES[design];
     const patch = (x: number, y: number, w: number, h: number, color: number, alpha = 1) => new CrayonPatch(this.scene, x, y, w, h, color, alpha, { animateChanges: false });
-    paintConversationPanel(this.scene, design, 1100, 192, this.paint, this.decorations);
+    this.revealPaint = paintConversationPanel(this.scene, design, 1100, 192, this.paint, this.decorations);
     const old = this.namePlate.list.filter(child => child !== this.name);
     old.forEach(child => this.namePlate.remove(child, true));
     this.namePlate.addAt(patch(0, 0, 208, 34, design === 'paper' ? 0x805350 : 0x304360), 0);
@@ -137,6 +138,20 @@ export class ConversationSurface {
     this.progress.setFillStyle(theme.progressColor);
     this.refreshPaperRules();
     this.syncOpacity(); this.updateButtons();
+  }
+
+  setOpeningProgress(fraction: number): void {
+    if (!this.revealPaint) {
+      this.root.setScale(Math.max(.001, Math.sin(fraction * Math.PI / 2)));
+      return;
+    }
+    this.root.setScale(1);
+    this.revealPaint(fraction);
+    const ink = Math.min(1, Math.max(0, (fraction - .55) / .45));
+    this.body.setAlpha(ink);
+    this.namePlate.setAlpha(ink);
+    this.toolbar.setAlpha(ink);
+    this.closeButton.setAlpha(ink);
   }
 
   /** Dialogue only: follow the final font metrics, including long-page font shrinking. */

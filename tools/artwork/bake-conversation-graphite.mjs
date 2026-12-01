@@ -1,4 +1,4 @@
-// Offline only. The game loads the finished panels and the End Turn brush sheet.
+// Offline only. The game loads the finished panels, the opening animation and shared crayon strokes.
 import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import sharp from 'sharp';
@@ -7,7 +7,7 @@ import { returnStrokes } from './return-strokes.mjs';
 const require = createRequire(import.meta.url);
 const { createCanvas, loadImage, Path2D } = require(process.env.CANVAS_MODULE || '@napi-rs/canvas');
 const output = new URL('../../src/ui/assets/', import.meta.url);
-const layout = JSON.parse(await fs.readFile(new URL('end-turn-brush.json', output), 'utf8'));
+const layout = JSON.parse(await fs.readFile(new URL('conversation-brush.json', output), 'utf8'));
 const style = process.argv[2] ?? 'worn';
 if (!['worn', 'short'].includes(style)) throw new Error('Choose worn (1案) or short (3案).');
 const brush = (w, h, seed, surface = 'panel') => returnStrokes(createCanvas, Path2D, w, h, seed, style === 'worn', surface);
@@ -18,7 +18,7 @@ const paperContext = paper.getContext('2d');
 paperContext.drawImage(paperImage, 0, 0);
 const grain = paperContext.getImageData(0, 0, paper.width, paper.height).data;
 
-function pigment(mask, color, seed, textureStrength = 1) {
+function pigment(mask, color, seed) {
   const { width, height } = mask;
   const output = createCanvas(width, height);
   const pixels = mask.getContext('2d').getImageData(0, 0, width, height);
@@ -32,38 +32,37 @@ function pigment(mask, color, seed, textureStrength = 1) {
       const value = grain[(ty * paper.width + tx) * 4] / 255;
       const adjacent = grain[(((ty + 1) % paper.height) * paper.width + (tx + 1) % paper.width) * 4] / 255;
       const lift = (value - .69) * 37 + (adjacent - value) * 13 + (pixels.data[i] - 128) * .38;
-      for (let channel = 0; channel < 3; channel++) pixels.data[i + channel] = channels[channel] + lift * textureStrength;
-      pixels.data[i + 3] *= 1 - Math.min(1, Math.max(0, (.78 - value) * 2.6)) * .18 * textureStrength;
+      for (let channel = 0; channel < 3; channel++) pixels.data[i + channel] = channels[channel] + lift;
+      pixels.data[i + 3] *= 1 - Math.min(1, Math.max(0, (.78 - value) * 2.6)) * .18;
     }
   }
   output.getContext('2d').putImageData(pixels, 0, 0);
   return output;
 }
 
-for (const [name, height, seed] of [['dialogue', 197, 0x47324101], ['log', 615, 0x47324102]]) {
-  const material = brush(1134, height, seed, name);
-  const image = pigment(material.canvas, 0x202938, 0x47324101);
-  await fs.writeFile(new URL('conversation-graphite-' + name + '.png', output), image.toBuffer('image/png'));
-}
-
-const { width, height, frames, columns, variants, colors } = layout;
-const palette = Object.values(colors);
-const rows = Math.ceil(frames / columns);
-const atlas = createCanvas(columns * width, variants * palette.length * rows * height);
-const ctx = atlas.getContext('2d');
-for (let shape = 0; shape < variants; shape++) {
-  const material = brush(width, height, 0x47ac501 + 1987 * shape, 'button');
-  // Frame zero is blank. The last is the exact finished brush, including paper grain.
-  for (let frame = 1; frame < frames; frame++) {
-    const coverage = frame === frames - 1 ? material.canvas : material.trailAt(frame / (frames - 1));
-    for (const [index, color] of palette.entries()) {
-      const row = (shape * palette.length + index) * rows + Math.floor(frame / columns);
-      ctx.drawImage(pigment(coverage, parseInt(color, 16), 0x1832, .68), (frame % columns) * width, row * height);
-    }
+const { width, height, variants, steps, columns, previewWidth, previewHeight } = layout;
+const panels = createCanvas(width, variants * height);
+const cellWidth = previewWidth + 2, cellHeight = previewHeight + 2;
+const previews = createCanvas(columns * cellWidth, Math.ceil(variants * (steps - 1) / columns) * cellHeight);
+const previewContext = previews.getContext('2d');
+for (let variant = 0; variant < variants; variant++) {
+  const seed = (0x47324101 + Math.imul(variant, 0x9e3779b1)) >>> 0;
+  const material = brush(width, height, seed, 'dialogue');
+  panels.getContext('2d').drawImage(pigment(material.canvas, 0x202938, seed), 0, variant * height);
+  // Only the opening needs intermediate frames. The completed surface stays at native resolution.
+  for (let step = 1; step < steps; step++) {
+    const frame = variant * (steps - 1) + step - 1;
+    const image = pigment(material.trailAt(step / steps), 0x202938, seed);
+    previewContext.drawImage(image, (frame % columns) * cellWidth + 1,
+      Math.floor(frame / columns) * cellHeight + 1, previewWidth, previewHeight);
   }
 }
-const encoded = await sharp(atlas.toBuffer('image/png')).webp({ lossless: true }).toBuffer();
-await fs.writeFile(new URL('end-turn-brush.webp', output), encoded);
+await fs.writeFile(new URL('conversation-graphite-dialogue.png', output), panels.toBuffer('image/png'));
+await fs.writeFile(new URL('conversation-graphite-reveal.webp', output),
+  await sharp(previews.toBuffer('image/png')).webp({ quality: 76, alphaQuality: 94 }).toBuffer());
+const log = brush(width, 615, 0x47324102, 'log');
+await fs.writeFile(new URL('conversation-graphite-log.png', output),
+  pigment(log.canvas, 0x202938, 0x47324101).toBuffer('image/png'));
 
 // Variable-sized UI surfaces assemble these small, pre-painted strokes at runtime.
 const strips = JSON.parse(await fs.readFile(new URL('crayon-strokes.json', output), 'utf8'));

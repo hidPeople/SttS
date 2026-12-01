@@ -26,9 +26,9 @@ CONVERSATIONSは会話IDからページ配列を引く。ページ数、話者�
 
 [conversationSurface.ts](../src/ui/conversationSurface.ts) と [conversationPaint.ts](../src/ui/conversationPaint.ts) がテーマ別の背景を描く。テーマ選択は本文ウインドウと会話ログで共有し、ログ本文の可変行高にノート罫線を流用しない。
 
-A案の会話枠とログ枠は [conversationGraphite.ts](../src/ui/conversationGraphite.ts) が画用紙Cの紙目と顔料を含む完成画像を読む。標準色では画像をそのまま表示する。テーマで色を変更すると紙目の明暗を保って一度だけ着色し、同じ素材・色で再利用する。CanvasRendererでも同じ素材を使う。
+A案の会話枠とログ枠は [conversationGraphite.ts](../src/ui/conversationGraphite.ts) が画用紙Cの紙目と顔料を含む完成画像を読む。会話枠は新たに開くときに4種類を一巡するまで重複なく選び、同じ会話内のページ送りでは形を維持する。開く間だけ事前生成した縮小コマを再生し、後半から本文・操作部をフェードインする。表示完了後とログ閲覧時は原寸の静止画を使う。テーマで色を変更すると紙目の明暗を保って一度だけ着色し、同じ素材・色で再利用する。CanvasRendererでも同じ素材を使う。
 
-共通UIの筆跡、会話AとEnd Turnの専用素材は同時に切り替えられる。リポジトリのルートで `node tools/artwork/bake-conversation-graphite.mjs worn` を実行すると1案（短い返し塗り＋縁の擦れ）、末尾を `short` にすると3案（元の短い返し塗り）の素材を生成する。生成には `@napi-rs/canvas` が必要。既存のインストールを使う場合は環境変数 `CANVAS_MODULE` にそのモジュールのパスを指定する。生成後にゲームを再読み込みする。配布には選んだ案の生成済み素材だけを使う。
+End Turnを含む共通UIの筆跡と会話Aの専用素材は同時に切り替えられる。リポジトリのルートで `node tools/artwork/bake-conversation-graphite.mjs worn` を実行すると1案（短い返し塗り＋縁の擦れ）、末尾を `short` にすると3案（元の短い返し塗り）の素材を生成する。生成には `@napi-rs/canvas` が必要。既存のインストールを使う場合は環境変数 `CANVAS_MODULE` にそのモジュールのパスを指定する。生成後にゲームを再読み込みする。配布には選んだ案の生成済み素材だけを使う。
 
 ## 背景・立ち絵の遷移
 

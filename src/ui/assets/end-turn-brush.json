@@ -2,7 +2,5 @@
   "width": 150,
   "height": 52,
   "frames": 16,
-  "columns": 8,
-  "variants": 6,
-  "colors": { "enabled": "d49045", "disabled": "5e6775", "hover": "f1aa54" }
+  "colors": { "enabled": 13930565, "disabled": 6186869, "hover": 15837780 }
 }

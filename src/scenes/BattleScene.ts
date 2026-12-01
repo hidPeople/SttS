@@ -41,7 +41,8 @@ import { TUTORIAL_TIPS } from '../data/tutorialTips';
 import { TutorialTips } from '../ui/tutorialTips';
 import type { TutorialEnemyState } from '../data/tutorialTips';
 import { CrayonPatch, CRAYON_COLORS, paintBehindLabel } from '../ui/crayon';
-import { EndTurnPaint, preloadEndTurnPaint } from '../ui/endTurnPaint';
+import { EndTurnPaint } from '../ui/endTurnPaint';
+import { preloadCrayonMaterial } from '../ui/crayonMaterial';
 import { addPlayerPortrait, PortraitTransition, bringPlayerPortraitForward } from '../ui/playerPortrait';
 import { PortraitOverlay } from '../ui/portraitOverlay';
 import { overlayRules, type ActionOverlayHits } from '../models/portraitOverlay';
@@ -510,7 +511,7 @@ export class BattleScene extends Phaser.Scene {
   private preparedEnemies: Enemy[] = [];
 
   preload(): void {
-    preloadEndTurnPaint(this);
+    preloadCrayonMaterial(this);
     preloadEpEffects(this);
     let encounterThreat = currentEncounterThreat();
     // DEBUG_MODE_START

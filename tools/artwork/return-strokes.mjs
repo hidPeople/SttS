@@ -1,11 +1,11 @@
 // A stamp follows the pressure and angle of a short forward stroke and its return.
 // Each pass gets a separate wear mask so gaps reveal the wax already beneath it.
 export function returnStrokes(canvas, Path2D, w, h, seed, worn, surface = 'panel') {
-  const singleStroke = surface === 'strip', button = surface === 'button', animate = singleStroke || button;
+  const singleStroke = surface === 'strip', dialogue = surface === 'dialogue', animate = singleStroke || dialogue;
   const runs = [];
   let state = seed >>> 0;
   const rng = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 4294967296; };
-  const large = w > 200, radius = singleStroke ? h * .33 : button ? 5.8 + rng() * 2.8 : 16, stamps = [], nibs = [];
+  const large = w > 200, radius = singleStroke ? h * .33 : 16, stamps = [], nibs = [];
   for (let index = 0; index < 7; index++) {
     const nib = canvas(64, 64), c = nib.getContext('2d'), hull = new Path2D();
     const gray = 117 + Math.round(rng() * 23);
@@ -57,24 +57,25 @@ export function returnStrokes(canvas, Path2D, w, h, seed, worn, surface = 'panel
   }
   const marginX = large ? 17 : 6, marginY = radius + 2;
   const count = singleStroke ? 1 : Math.ceil((h - 2 * marginY) / (radius * .96)) + 1;
-  let entry = button ? rng() : 0, exit = button ? rng() : 0;
   for (let j = 0; j < count; j++) {
     const y = singleStroke ? h / 2 : marginY + j * (h - 2 * marginY) / (count - 1);
-    if (button) {
-      entry = (entry + .28 + rng() * .44) % 1;
-      exit = (exit + .28 + rng() * .44) % 1;
-    }
-    const l = marginX + (button ? entry * 22 : rng() * (large ? 11 : 4));
-    const r = w - marginX - (button ? exit * 22 : rng() * (large ? 11 : 4));
-    const run = singleStroke ? w : large ? 166 : 36;
-    for (let x = l, k = 0; x < r; x += run * .79, k++) {
+    const l = marginX + rng() * (large ? 11 : 4), r = w - marginX - rng() * (large ? 11 : 4);
+    // A fixed stride and uniform pressure read as regularly spaced scallops along the rim.
+    const freehand = dialogue && (j < 2 || j >= count - 2);
+    let startY = y;
+    for (let x = l, k = 0; x < r; k++) {
+      const run = singleStroke ? w : freehand ? 70 + rng() * 195 : 166;
       const end = Math.min(r, x + run * (.97 + .12 * rng()));
-      pass(x, y + radius * .34, end, y - radius * .27, radius, j + k);
-      pass(end, y - radius * .27, Math.max(x, end - run * .29), y + radius * .39, radius * .92, j + k + 2);
+      const endY = freehand ? y + (rng() - .5) * 9 : y;
+      const pressure = freehand ? radius * (.79 + rng() * .43) : radius;
+      pass(x, startY + radius * .34, end, endY - radius * .27, pressure, j + k);
+      pass(end, endY - radius * .27, Math.max(x, end - run * .29), startY + radius * .39, pressure * .92, j + k + 2);
       if (singleStroke) break;
+      x += run * (freehand ? .62 + rng() * .25 : .79);
+      startY = endY;
     }
   }
-  if (button || surface === 'dialogue') {
+  if (!singleStroke) {
     // Leave room for the tilted nib and loose crumbs. Move only the outer rows.
     const band = Math.min(64, h / 2);
     let topScale = 1, bottomScale = 1;

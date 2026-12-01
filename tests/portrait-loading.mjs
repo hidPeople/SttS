@@ -86,7 +86,7 @@ test('battle preload restores vitals/statuses before selecting art and only load
  const names=['preload','restorePlayerForBattle','playerPortraitContext','setPlayerSensitivityLevel','clearPlayerSensitivityStatusesForPart','sensitivityLevelForProgress','playerEffectiveMaxEp','enemyHasBodyPartStatus','bodyPartStatusForKind'];
  const code=ts.transpileModule('class Harness {'+names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
  const state={...m.RUN_STATE,eventBattleId:'prologue',playerHp:2,playerEp:1,playerEpReserveValue:1,playerStatuses:[{effect:'Starvation',stacks:1},{effect:'ExtremeFatigue',stacks:1}],playerOrgasmCount:123};
- const requests=[],deps={...m,preloadEndTurnPaint(){},preloadEpEffects(){},BGM:{play(){}},battleBgm(){},RUN_STATE:state,Phaser:{Math:{Clamp:(value,min,max)=>Math.max(min,Math.min(max,value))}},currentEncounterThreat:()=>5,debugEncounterThreat:x=>x,preloadConversationAssets:()=>{},preloadBattleBackgrounds:()=>{},preloadSprites:(_scene,assets)=>requests.push(...assets)};
+ const requests=[],deps={...m,preloadCrayonMaterial(){},preloadEpEffects(){},BGM:{play(){}},battleBgm(){},RUN_STATE:state,Phaser:{Math:{Clamp:(value,min,max)=>Math.max(min,Math.min(max,value))}},currentEncounterThreat:()=>5,debugEncounterThreat:x=>x,preloadConversationAssets:()=>{},preloadBattleBackgrounds:()=>{},preloadSprites:(_scene,assets)=>requests.push(...assets)};
  const Harness=new Function(...Object.keys(deps),code+';return Harness;')(...Object.values(deps));
  const h=new Harness();let encounters=0;
  h.restoreSavedCombatants=()=>{};

@@ -6,11 +6,13 @@ import { createConversationGraphite } from './conversationGraphite';
 export function paintConversationPanel(
   scene: Phaser.Scene, design: ConversationDesign, width: number, height: number,
   paint: Phaser.GameObjects.Container, decorations: Phaser.GameObjects.Container,
-): void {
+): ((fraction: number) => void) | undefined {
   const theme = CONVERSATION_THEMES[design];
   const left = -width / 2, top = -height / 2;
   if (design === 'graphite') {
-    paint.add(createConversationGraphite(scene, width, height, theme.surface));
+    const panel = createConversationGraphite(scene, width, height, theme.surface);
+    paint.add(panel.image);
+    return panel.reveal;
   } else if (design === 'paper') {
     const paper = scene.add.graphics();
     // Repeatable paper fibres and torn edges use local arithmetic, never combat randomness.

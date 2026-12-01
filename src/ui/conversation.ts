@@ -173,8 +173,18 @@ export class ConversationWindow {
   private closeLog(): void { this.log?.destroy(); this.log = undefined; }
 
   private open(): void {
+    this.surface.setOpeningProgress(0);
     this.window.setVisible(true);
-    this.tween = this.scene.tweens.add({ targets: this.window, scaleX: 1, scaleY: 1, duration: CONVERSATION_WINDOW.openDuration, ease: 'Sine.easeOut', onComplete: () => { this.ready = true; if (!this.pages.length) this.close(); } });
+    const opening = { fraction: 0 };
+    this.tween = this.scene.tweens.add({
+      targets: opening, fraction: 1, duration: CONVERSATION_WINDOW.openDuration, ease: 'Linear',
+      onUpdate: () => this.surface.setOpeningProgress(opening.fraction),
+      onComplete: () => {
+        this.surface.setOpeningProgress(1);
+        this.ready = true;
+        if (!this.pages.length) this.close();
+      },
+    });
   }
 
   refresh(): void {
