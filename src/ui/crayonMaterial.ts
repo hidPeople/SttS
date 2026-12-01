@@ -1,14 +1,33 @@
 import type Phaser from 'phaser';
 import dimensions from './assets/crayon-strokes.json';
 import strokesUrl from './assets/crayon-strokes.webp';
+import paperUrl from './assets/menu-paper.webp';
 
 const key = 'shared-crayon-strokes';
+const paperKey = 'shared-menu-paper';
 const { width, height, frames, enabledVariants } = dimensions;
 // The artwork catalog numbers strokes from 01; texture rows start at zero.
 const variantRows = enabledVariants.map(number => number - 1);
 
 export function preloadCrayonMaterial(scene: Phaser.Scene): void {
   if (!scene.textures.exists(key)) scene.load.image(key, strokesUrl);
+  if (!scene.textures.exists(paperKey)) scene.load.image(paperKey, paperUrl);
+}
+
+/** Keep the brushed silhouette and lay a continuous paper texture across its interior. */
+export function finishMenuPaper(scene: Phaser.Scene, ctx: CanvasRenderingContext2D, pigment: number): void {
+  const { width: w, height: h } = ctx.canvas;
+  const color = '#' + pigment.toString(16).padStart(6, '0');
+  ctx.save();
+  ctx.fillStyle = color;
+  // Inside the brushed margin the paper is solid, including where two strokes meet.
+  const margin = 21; // Half the maximum shared stroke height (42 px).
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillRect(margin, margin, w - 2 * margin, h - 2 * margin);
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(scene.textures.get(paperKey).getSourceImage() as HTMLImageElement, 0, 0, w, h);
+  ctx.restore();
 }
 
 export function paintCanvas(w: number, h: number): HTMLCanvasElement {

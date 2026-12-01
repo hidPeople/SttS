@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { crayonArtwork, drawCrayon, paintCanvas } from './crayonMaterial';
+import { crayonArtwork, drawCrayon, finishMenuPaper, paintCanvas } from './crayonMaterial';
 import { CRAYON_ANIMATION } from '../data/ui';
 
 // Colour choices are shared; every generated patch has its own random strokes.
@@ -176,13 +176,14 @@ export class CachedCrayonPatch extends Phaser.GameObjects.Image {
   private static readonly materials = new WeakMap<Phaser.Textures.TextureManager, Map<string, CrayonArtwork>>();
   private static nextButton = 0;
   private readonly artwork: CrayonArtwork;
+  private readonly menuPaper: boolean;
   private accentColor = 0;
   private accentAmount = 0;
   private hoverColor?: number;
   constructor(scene: Phaser.Scene, x: number, y: number, width: number, height: number,
-    private paintColor: number, alpha = 1, options: CrayonPatchOptions = {}) {
+    private paintColor: number, alpha = 1, options: CrayonPatchOptions & { menuPaper?: boolean } = {}) {
     const variation = options.staggeredEdges ? ':button-' + (CachedCrayonPatch.nextButton++ % 6) : '';
-    const materialKey = `menu-crayon:${Math.ceil(width)}x${Math.ceil(height)}${variation}`;
+    const materialKey = `menu-crayon:${Math.ceil(width)}x${Math.ceil(height)}${variation}${options.menuPaper ? ':paper' : ''}`;
     super(scene, x, y, '__WHITE');
     let materials = CachedCrayonPatch.materials.get(scene.textures);
     if (!materials) {
@@ -192,6 +193,7 @@ export class CachedCrayonPatch extends Phaser.GameObjects.Image {
     const artwork = materials.get(materialKey) ?? crayonArtwork(width, height, options.staggeredEdges);
     materials.set(materialKey, artwork);
     this.artwork = artwork;
+    this.menuPaper = options.menuPaper === true;
     this.setData('materialKey', materialKey);
     scene.add.existing(this);
     this.setSize(width, height).setAlpha(alpha);
@@ -215,7 +217,8 @@ export class CachedCrayonPatch extends Phaser.GameObjects.Image {
     const key = `${materialKey}:${pigment}`;
     if (!this.scene.textures.exists(key)) {
       const texture = this.scene.textures.createCanvas(key, Math.ceil(this.width), Math.ceil(this.height))!;
-      drawCrayon(this.scene, texture.context, this.artwork, pigment);
+      drawCrayon(this.scene, texture.context, this.artwork, this.menuPaper ? 0x808080 : pigment);
+      if (this.menuPaper) finishMenuPaper(this.scene, texture.context, pigment);
       texture.refresh();
     }
     return this.setTexture(key);

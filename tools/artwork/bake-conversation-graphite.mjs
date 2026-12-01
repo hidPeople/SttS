@@ -18,6 +18,17 @@ const paperContext = paper.getContext('2d');
 paperContext.drawImage(paperImage, 0, 0);
 const grain = paperContext.getImageData(0, 0, paper.width, paper.height).data;
 
+// Translucent highlights and shadows for a single sheet of paper across a menu panel.
+const wash = Buffer.alloc(paper.width * paper.height * 4);
+for (let i = 0; i < grain.length; i += 4) {
+  const offset = grain[i] / 255 - .69;
+  wash.fill(offset > 0 ? 255 : 0, i, i + 3);
+  wash[i + 3] = Math.round(Math.abs(offset) * (offset > 0 ? 64 : 110));
+}
+await fs.writeFile(new URL('menu-paper.webp', output), await sharp(wash, {
+  raw: { width: paper.width, height: paper.height, channels: 4 },
+}).webp({ lossless: true }).toBuffer());
+
 function pigment(mask, color, seed) {
   const { width, height } = mask;
   const output = createCanvas(width, height);

@@ -34,7 +34,7 @@ export function createMenuSettings(scene: Phaser.Scene, refreshScene: () => void
     inSubmenu = false;
     const shade = scene.add.rectangle(640, 360, 1280, 720, 0x050607, 0.7).setInteractive();
     onPrimaryClick(shade, close);
-    const panel = new CachedCrayonPatch(scene, 640, 360, 500, 330, 0x242a33).setInteractive();
+    const panel = new CachedCrayonPatch(scene, 640, 360, 500, 330, 0x242a33, 1, { menuPaper: true }).setInteractive();
     root.add([shade, panel, label(250, ui('Settings', '設定'), 30)]);
     button(325, ui('Language: English', 'Language / 言語：日本語'), () => {
       toggleLanguage();

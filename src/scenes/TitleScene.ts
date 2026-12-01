@@ -3,7 +3,7 @@ import { createMenuSettings } from '../ui/menuSettings';
 import { onPrimaryClick, installPointerBack } from '../ui/pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
 import { GAME_FONT } from '../ui/fonts';
-import { CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
+import { CachedCrayonPatch, CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
 import { preloadCrayonMaterial } from '../ui/crayonMaterial';
 import { bindMenuHover } from '../ui/menuButton';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
@@ -131,7 +131,7 @@ export class TitleScene extends Phaser.Scene {
     this.closeChoice();
     const overlay = this.newGameChoice = this.add.container(0, 0).setDepth(5000);
     const shade = this.add.rectangle(640, 360, 1280, 720, 0x050607, 0.72).setInteractive();
-    const panel = new CrayonPatch(this, 640, 360, 600, 330, 0x242a33, 1); panel.setStrokeStyle(3, 0x758195, 0.9);
+    const panel = new CachedCrayonPatch(this, 640, 360, 600, 330, 0x242a33, 1, { menuPaper: true }); panel.setStrokeStyle(3, 0x758195, 0.9);
     const title = this.add.text(640, 260, this.ui('How would you like to start?', '開始状態を選択してください'), {
       fontFamily: GAME_FONT, fontSize: '24px', fontStyle: 'bold', color: '#f8fafc',
     }).setOrigin(0.5);
