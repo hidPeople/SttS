@@ -79,14 +79,23 @@ await fs.writeFile(new URL('conversation-graphite-log.png', output),
 const strips = JSON.parse(await fs.readFile(new URL('crayon-strokes.json', output), 'utf8'));
 const sheet = createCanvas(strips.frames * strips.width, strips.variants * strips.height);
 const stripContext = sheet.getContext('2d');
+const mask = createCanvas(sheet.width, sheet.height);
+const maskContext = mask.getContext('2d');
 for (let variant = 0; variant < strips.variants; variant++) {
   const seed = 0x43ac501 + 1987 * variant;
   const stroke = brush(strips.width, strips.height, seed, 'strip');
   for (let frame = 0; frame < strips.frames; frame++) {
     const coverage = frame === strips.frames - 1 ? stroke.canvas : stroke.trailAt((frame + 1) / strips.frames);
+    maskContext.drawImage(coverage, frame * strips.width, variant * strips.height);
     stripContext.drawImage(pigment(coverage, 0x808080, seed), frame * strips.width, variant * strips.height);
   }
 }
+// Button strokes carry only wax coverage. Their paper grain is applied to the assembled button.
+maskContext.globalCompositeOperation = 'source-in';
+maskContext.fillStyle = '#fff';
+maskContext.fillRect(0, 0, mask.width, mask.height);
+await fs.writeFile(new URL('crayon-coverage.webp', output),
+  await sharp(mask.toBuffer('image/png')).webp({ lossless: true }).toBuffer());
 await fs.writeFile(new URL('crayon-strokes.webp', output),
   await sharp(sheet.toBuffer('image/png')).webp({ lossless: true }).toBuffer());
 console.log('Baked ' + style + ' brush for shared UI, dialogue, log and End Turn.');

@@ -1,9 +1,11 @@
 import type Phaser from 'phaser';
 import dimensions from './assets/crayon-strokes.json';
 import strokesUrl from './assets/crayon-strokes.webp';
+import coverageUrl from './assets/crayon-coverage.webp';
 import paperUrl from './assets/menu-paper.webp';
 
 const key = 'shared-crayon-strokes';
+const coverageKey = 'shared-crayon-coverage';
 const paperKey = 'shared-menu-paper';
 const { width, height, frames, enabledVariants } = dimensions;
 // The artwork catalog numbers strokes from 01; texture rows start at zero.
@@ -11,6 +13,7 @@ const variantRows = enabledVariants.map(number => number - 1);
 
 export function preloadCrayonMaterial(scene: Phaser.Scene): void {
   if (!scene.textures.exists(key)) scene.load.image(key, strokesUrl);
+  if (!scene.textures.exists(coverageKey)) scene.load.image(coverageKey, coverageUrl);
   if (!scene.textures.exists(paperKey)) scene.load.image(paperKey, paperUrl);
 }
 
@@ -72,8 +75,12 @@ function tintedStrokes(scene: Phaser.Scene, color: number, staggeredEdges: boole
 
 type Stroke = { x: number; y: number; w: number; h: number; variant: number };
 
+export type CrayonSurface = 'label' | 'button';
+type PaperOrigin = { x: number; y: number };
+
 /** Place overlapping brush passes at their natural scale even on very wide or tall panels. */
-export function crayonArtwork(w: number, h: number, staggeredEdges = false) {
+export function crayonArtwork(w: number, h: number, surface?: CrayonSurface, paperOrigin?: PaperOrigin) {
+  const staggeredEdges = surface !== undefined;
   let seed = crypto.getRandomValues(new Uint32Array(1))[0];
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const brushHeight = Math.min(h, Math.max(13, Math.min(42, h * (staggeredEdges ? .42 + random() * .15 : .35))));
@@ -101,17 +108,52 @@ export function crayonArtwork(w: number, h: number, staggeredEdges = false) {
       strokes.push({ x, y: y + dy, w: passWidth, h: brushHeight, variant });
     }
   }
-  return { strokes, staggeredEdges };
+  if (surface === 'button') paperOrigin ??= { x: random(), y: random() };
+  return { strokes, surface, w, h, paperOrigin };
 }
 
-export function drawCrayon(scene: Phaser.Scene, ctx: CanvasRenderingContext2D,
-  { strokes, staggeredEdges }: ReturnType<typeof crayonArtwork>, color: number, progress = 1): void {
-  if (progress <= 0) return;
-  const sheet = tintedStrokes(scene, color, staggeredEdges);
+function drawStrokes(ctx: CanvasRenderingContext2D, sheet: CanvasImageSource, strokes: Stroke[], progress: number) {
   const count = strokes.length * Math.min(1, progress);
   for (let i = 0; i < count; i++) {
     const stroke = strokes[i];
     const frame = Math.min(frames - 1, Math.floor((count - i) * frames));
     ctx.drawImage(sheet, frame * width, stroke.variant * height, width, height, stroke.x, stroke.y, stroke.w, stroke.h);
   }
+}
+
+const buttonLayers = new WeakMap<CanvasRenderingContext2D, HTMLCanvasElement>();
+
+export function drawCrayon(scene: Phaser.Scene, ctx: CanvasRenderingContext2D,
+  { strokes, surface, w, h, paperOrigin }: ReturnType<typeof crayonArtwork>, color: number, progress = 1): void {
+  if (progress <= 0) return;
+  if (!paperOrigin) {
+    drawStrokes(ctx, tintedStrokes(scene, color, surface === 'label'), strokes, progress);
+    return;
+  }
+  const coverage = scene.textures.get(coverageKey).getSourceImage() as HTMLImageElement;
+  if (ctx.globalCompositeOperation === 'destination-out') {
+    drawStrokes(ctx, coverage, strokes, progress);
+    return;
+  }
+  // Isolate this layer: during a wipe the destination may already contain the old button.
+  let layer = buttonLayers.get(ctx);
+  if (!layer || layer.width !== Math.ceil(w) || layer.height !== Math.ceil(h)) {
+    layer = paintCanvas(w, h);
+    buttonLayers.set(ctx, layer);
+  }
+  const brush = layer.getContext('2d')!;
+  brush.clearRect(0, 0, layer.width, layer.height);
+  drawStrokes(brush, coverage, strokes, progress);
+  brush.save();
+  brush.globalCompositeOperation = 'source-atop';
+  brush.fillStyle = '#' + color.toString(16).padStart(6, '0');
+  brush.fillRect(0, 0, w, h);
+  const paper = scene.textures.get(paperKey).getSourceImage() as HTMLImageElement;
+  // Uniform paper scale keeps a wide button from stretching the grain into horizontal lines.
+  const scale = Math.min(1, paper.width / w, paper.height / h);
+  brush.globalAlpha = .68;
+  brush.drawImage(paper, (paper.width - w * scale) * paperOrigin.x, (paper.height - h * scale) * paperOrigin.y,
+    w * scale, h * scale, 0, 0, w, h);
+  brush.restore();
+  ctx.drawImage(layer, 0, 0);
 }

@@ -226,7 +226,7 @@ export class ExtraScene extends Phaser.Scene {
     tracks.slice(this.musicPage * MUSIC_PAGE_SIZE, (this.musicPage + 1) * MUSIC_PAGE_SIZE).forEach((id, index) => {
       const x = 248 + (index % MUSIC_COLUMNS) * 392;
       const y = 166 + Math.floor(index / MUSIC_COLUMNS) * MUSIC_ROW_SPACING;
-      const background = new CrayonPatch(this, x, y, 374, MUSIC_BUTTON_HEIGHT, 0x304254, 1, { staggeredEdges: true }).setInteractive({ useHandCursor: true });
+      const background = new CrayonPatch(this, x, y, 374, MUSIC_BUTTON_HEIGHT, 0x304254, 1, { surface: 'button' }).setInteractive({ useHandCursor: true });
       const name = this.add.text(x - 145, y, id, this.style(18, '#f0f5f8')).setOrigin(0, 0.5);
       name.setScale(Math.min(1, 310 / name.width));
       const indicator = this.add.graphics().setPosition(x - 170, y);
@@ -473,7 +473,7 @@ export class ExtraScene extends Phaser.Scene {
     const startY = 360 - gap * (count - 1) / 2;
     this.portraitGroups.forEach((group, index) => {
       const y = startY + index * gap;
-      const background = new CrayonPatch(this, 100, y, 154, height, 0x242d39, 1, { staggeredEdges: true });
+      const background = new CrayonPatch(this, 100, y, 154, height, 0x242d39, 1, { surface: 'button' });
       const text = this.add.text(100, y, this.categoryName(group.category), {
         ...this.style(Math.min(18, height * 0.46), '#aeb9c8'), align: 'center',
         wordWrap: { width: 140, useAdvancedWrap: true },
@@ -825,7 +825,7 @@ export class ExtraScene extends Phaser.Scene {
     enabled = true, danger = false, stamped = false, navigationGroup: string | false = 'buttons'): Phaser.GameObjects.Container {
     const root = this.add.container(x, y);
     const fill = stamped ? 0x302426 : enabled ? (danger ? 0x562d34 : CRAYON_COLORS.button) : 0x373d47;
-    const bg = new CrayonPatch(this, 0, 0, width, height, fill, 1, { staggeredEdges: true });
+    const bg = new CrayonPatch(this, 0, 0, width, height, fill, 1, { surface: 'button' });
     bg.setStrokeStyle(2, danger ? 0xc36b70 : 0x9ba8ba, stamped ? 0.8 : enabled ? 0.9 : 0.45);
     const text = menuButtonLabel(this, label, width, 17, stamped ? '#d98e93' : enabled ? '#f8fafc' : '#717985');
     if (enabled) {

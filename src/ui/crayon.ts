@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { crayonArtwork, drawCrayon, finishMenuPaper, paintCanvas } from './crayonMaterial';
+import { crayonArtwork, drawCrayon, finishMenuPaper, paintCanvas, type CrayonSurface } from './crayonMaterial';
 import { CRAYON_ANIMATION } from '../data/ui';
 
 // Colour choices are shared; every generated patch has its own random strokes.
@@ -15,7 +15,7 @@ export const CRAYON_COLORS = {
 
 interface CrayonPatchOptions {
   animateChanges?: boolean;
-  staggeredEdges?: boolean;
+  surface?: CrayonSurface;
 }
 
 type CrayonArtwork = ReturnType<typeof crayonArtwork>;
@@ -137,7 +137,7 @@ export class CrayonPatch extends Phaser.GameObjects.Image {
     }
     this.setDisplaySize(width, height);
     const ctx = this.canvasTexture.context;
-    const artwork = this.artwork = crayonArtwork(w, h, this.paintOptions.staggeredEdges);
+    const artwork = this.artwork = crayonArtwork(w, h, this.paintOptions.surface, oldArt?.paperOrigin);
     const color = this.targetColor = this.resolvedColor();
     const pigment = (base: number) => this.hoverColor === undefined ? base : this.resolvedColor(this.hoverColor);
     const finish = () => {
@@ -182,7 +182,7 @@ export class CachedCrayonPatch extends Phaser.GameObjects.Image {
   private hoverColor?: number;
   constructor(scene: Phaser.Scene, x: number, y: number, width: number, height: number,
     private paintColor: number, alpha = 1, options: CrayonPatchOptions & { menuPaper?: boolean } = {}) {
-    const variation = options.staggeredEdges ? ':button-' + (CachedCrayonPatch.nextButton++ % 6) : '';
+    const variation = options.surface ? ':' + options.surface + '-' + (CachedCrayonPatch.nextButton++ % 6) : '';
     const materialKey = `menu-crayon:${Math.ceil(width)}x${Math.ceil(height)}${variation}${options.menuPaper ? ':paper' : ''}`;
     super(scene, x, y, '__WHITE');
     let materials = CachedCrayonPatch.materials.get(scene.textures);
@@ -190,7 +190,7 @@ export class CachedCrayonPatch extends Phaser.GameObjects.Image {
       materials = new Map();
       CachedCrayonPatch.materials.set(scene.textures, materials);
     }
-    const artwork = materials.get(materialKey) ?? crayonArtwork(width, height, options.staggeredEdges);
+    const artwork = materials.get(materialKey) ?? crayonArtwork(width, height, options.surface);
     materials.set(materialKey, artwork);
     this.artwork = artwork;
     this.menuPaper = options.menuPaper === true;

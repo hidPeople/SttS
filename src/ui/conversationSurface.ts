@@ -92,7 +92,7 @@ export class ConversationSurface {
     this.toolbar.add([this.sliderLabel, rail, start, end, this.sliderKnob, this.sliderValue, track]);
     this.progress = scene.add.rectangle(-502, 55, 1004, 2, 0xe3bc8a).setOrigin(0, .5).setScale(0, 1);
     this.closeButton = scene.add.container(514, -73);
-    const closePaint = new CrayonPatch(scene, 0, 0, 35, 30, 0x26364a, .92, { animateChanges: false, staggeredEdges: true });
+    const closePaint = new CrayonPatch(scene, 0, 0, 35, 30, 0x26364a, .92, { animateChanges: false, surface: 'button' });
     const cross = scene.add.graphics().lineStyle(1.5, 0xf6ece0).lineBetween(-5, -5, 5, 5).lineBetween(5, -5, -5, 5);
     const closeHit = scene.add.rectangle(0, 0, 38, 34, 0, 0).setInteractive({ useHandCursor: true });
     onPrimaryClick(closeHit, (_p, _x, _y, event: Phaser.Types.Input.EventData) => { event?.stopPropagation(); if (this.dragging) { this.dragging = false; return; } if (host.enabled()) host.hide(); });
@@ -114,7 +114,7 @@ export class ConversationSurface {
   get design(): ConversationDesign { return this.prefs.design; }
 
   private button(x: number, y: number, width: number, text: string, id: string, action: () => void, triangles = 0): void {
-    const paint = new CrayonPatch(this.scene, x, y, width, 28, 0x344459, .9, { animateChanges: false, staggeredEdges: true });
+    const paint = new CrayonPatch(this.scene, x, y, width, 28, 0x344459, .9, { animateChanges: false, surface: 'button' });
     const label = this.scene.add.text(x + (triangles ? 9 : 0), y, text, { fontFamily: GAME_FONT, fontSize: 14, color: '#f4eee4' }).setOrigin(.5);
     const icon = this.scene.add.graphics().fillStyle(0xf4eee4);
     for (let i = 0; i < triangles; i++) { const left = x - width / 2 + 22 + i * 7; icon.fillTriangle(left, y - 5, left, y + 5, left + 6, y); }
@@ -133,7 +133,7 @@ export class ConversationSurface {
     const nameColor = design === 'paper' ? 0x805350 : 0x304360;
     if (this.namePaint) this.namePaint.setFillStyle(nameColor);
     else {
-      this.namePaint = new CrayonPatch(this.scene, 0, 0, 208, 34, nameColor, 1, { animateChanges: false, staggeredEdges: true });
+      this.namePaint = new CrayonPatch(this.scene, 0, 0, 208, 34, nameColor, 1, { animateChanges: false, surface: 'label' });
       this.namePlate.addAt(this.namePaint, 0);
     }
     this.name.setColor('#fff0e7').setStroke('#16202e', 2);

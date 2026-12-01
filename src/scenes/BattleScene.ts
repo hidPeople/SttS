@@ -1262,7 +1262,7 @@ export class BattleScene extends Phaser.Scene {
     const barY = layout?.barY ?? y + 116;
     const hudText = this.add.text(x - BAR_WIDTH / 2, hudY, displayName, this.hudStyle(15));
     hudText.setY(barY - BAR_HEIGHT / 2 - hudText.height - RIBBON_HUD.nameGap);
-    paintBehindLabel(hudText, CRAYON_COLORS.enemy, 18, 3, { staggeredEdges: true });
+    paintBehindLabel(hudText, CRAYON_COLORS.enemy, 18, 3, { surface: 'label' });
     const bars = this.createHudBars(x - BAR_WIDTH / 2, barY, 'enemy', enemy);
     // Bars remain on top for their Tips, but clicks also select their owner.
     for (const bar of [bars.hpBg, bars.epBg]) {
@@ -1531,7 +1531,7 @@ export class BattleScene extends Phaser.Scene {
     this.playerBars = this.createHudBars(28, 52, 'player');
     this.playerHud = this.add.text(28, 22, '', this.hudStyle(17));
     this.playerHud.setY(this.playerBars.hpY - BAR_HEIGHT / 2 - this.playerHud.height - RIBBON_HUD.nameGap);
-    paintBehindLabel(this.playerHud, CRAYON_COLORS.player, 18, 3, { staggeredEdges: true });
+    paintBehindLabel(this.playerHud, CRAYON_COLORS.player, 18, 3, { surface: 'label' });
     this.createEnergyHud();
     this.createStatusIconAreas();
     this.createRelicHud();
@@ -1644,11 +1644,11 @@ export class BattleScene extends Phaser.Scene {
   private createPileHud(): void {
     this.deckPileText = this.add.text(34, 658, '', this.hudStyle(17)).setDepth(35);
     this.handPileText = this.add.text(1055, 660, '', this.hudStyle(14)).setDepth(35);
-    paintBehindLabel(this.handPileText, CRAYON_COLORS.hpIntent, 14, 7, { staggeredEdges: true });
+    paintBehindLabel(this.handPileText, CRAYON_COLORS.hpIntent, 14, 7, { surface: 'label' });
     this.discardPileText = this.add.text(1150, 660, '', this.hudStyle(17)).setDepth(35);
     this.exhaustedPileText = this.add.text(1150, 692, '', this.hudStyle(17)).setDepth(35);
     const bind = (label: Phaser.GameObjects.Text, open: () => void) => {
-      const paint = paintBehindLabel(label, CRAYON_COLORS.button, 12, 8, { staggeredEdges: true });
+      const paint = paintBehindLabel(label, CRAYON_COLORS.button, 12, 8, { surface: 'button' });
       label.setInteractive({useHandCursor:true});
       label.on('pointerover', () => { label.setColor('#ffffff'); paint.setHoverColor(CRAYON_COLORS.hover); });
       label.on('pointerout', () => { label.setColor('#f1f5f9'); paint.setHoverColor(); });
@@ -3830,7 +3830,7 @@ export class BattleScene extends Phaser.Scene {
 
   private createSettingsButton(): void {
     const button = this.add.container(1220, 28);
-    const bg = new CrayonPatch(this, 0, 0, 100, 36, CRAYON_COLORS.button, 1, { staggeredEdges: true });
+    const bg = new CrayonPatch(this, 0, 0, 100, 36, CRAYON_COLORS.button, 1, { surface: 'button' });
     this.settingsButtonBg = bg;
     bg.setStrokeStyle(2, 0x7d8ba0, 0.85);
     const label = this.add.text(0, 0, this.uiText('Settings', '設定'), {
@@ -4065,7 +4065,7 @@ export class BattleScene extends Phaser.Scene {
     enabled = true,
   ): Phaser.GameObjects.Container {
     const button = this.add.container(x, y);
-    const bg = new CrayonPatch(this, 0, 0, width, height, enabled ? CRAYON_COLORS.button : 0x383e48, 1, { staggeredEdges: true });
+    const bg = new CrayonPatch(this, 0, 0, width, height, enabled ? CRAYON_COLORS.button : 0x383e48, 1, { surface: 'button' });
     bg.setStrokeStyle(2, 0x9ba8ba, enabled ? 0.9 : 0.4);
     const label = this.add.text(0, 0, labelText, {
       fontFamily: GAME_FONT,
@@ -8514,7 +8514,7 @@ export class BattleScene extends Phaser.Scene {
     if (bg) {
       bg.regenerate(backgroundWidth, backgroundHeight, backgroundColor);
     } else {
-      bg = new CrayonPatch(this, 0, 0, backgroundWidth, backgroundHeight, backgroundColor, 1, { staggeredEdges: true });
+      bg = new CrayonPatch(this, 0, 0, backgroundWidth, backgroundHeight, backgroundColor, 1, { surface: 'label' });
       bg.setName('intent-paint').setOrigin(0.5);
       container.add(bg);
     }

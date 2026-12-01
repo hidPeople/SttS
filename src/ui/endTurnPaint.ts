@@ -5,7 +5,8 @@ import { crayonArtwork, drawCrayon } from './crayonMaterial';
 
 const lastFrame = layout.frames - 1;
 let surfaceId = 0;
-const newShape = () => crayonArtwork(layout.width, layout.height, true);
+const newShape = (previous?: ReturnType<typeof crayonArtwork>) =>
+  crayonArtwork(layout.width, layout.height, 'button', previous?.paperOrigin);
 
 /** Keep the two stroke layouts so an interrupted repaint can reverse without generating another shape. */
 export class EndTurnPaint extends Phaser.GameObjects.Image {
@@ -47,7 +48,7 @@ export class EndTurnPaint extends Phaser.GameObjects.Image {
     if (!wasMoving) {
       this.fromShape = this.cursor.fraction === 1 ? this.toShape : this.fromShape;
       this.fromEnabled = this.enabled;
-      this.toShape = newShape();
+      this.toShape = newShape(this.fromShape);
       this.toEnabled = enabled;
       this.cursor.fraction = 0;
     }
