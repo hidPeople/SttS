@@ -432,6 +432,9 @@ export class BattleScene extends Phaser.Scene {
   private logBg!: Phaser.GameObjects.Rectangle;
   private logHitArea!: Phaser.GameObjects.Rectangle;
   private logTextObjects: Phaser.GameObjects.Text[] = [];
+  private readonly logLayout = { height: 348, topPadding: 10, bottomMargin: 14, entryGap: 4, lineHeight: 20 };
+  private logMeasureText!: Phaser.GameObjects.Text;
+  private readonly logMeasurements = new WeakMap<BattleLogEntry, { language: Language; height: number; blank: boolean }>();
   private logScrollbar!: Phaser.GameObjects.Rectangle;
   private battleLogs: BattleLogEntry[] = [];
   private nextBattleLogId = 1;
@@ -1579,10 +1582,8 @@ export class BattleScene extends Phaser.Scene {
     const x = 300;
     const y = 150;
     const width = 280;
-    const height = 348;
+    const { height } = this.logLayout;
     const maxLogLines = 16;
-    const lineHeight = 20;
-    const bottomMargin = 14;
     const scrollbarThumbHeight = 38;
     const scrollbarTop = 10;
     const scrollbarTravel = height - scrollbarTop * 2 - scrollbarThumbHeight;
@@ -1601,28 +1602,29 @@ export class BattleScene extends Phaser.Scene {
       this.renderBattleLog();
     });
 
-    this.logTextObjects = Array.from({ length: maxLogLines }, (_, index) => {
-      const textY = height - bottomMargin - maxLogLines * lineHeight + index * lineHeight;
-      const text = this.add.text(14, textY, '', {
+    const createLogText = () => {
+      const text = this.add.text(14, 0, '', {
         fontFamily: GAME_FONT,
         fontSize: '14px',
         color: '#dfe8f5',
       });
       setPunctuationAwareWordWrap(text, width - 39, 'character');
       return text;
-    });
+    };
+    this.logTextObjects = Array.from({ length: maxLogLines }, createLogText);
+    this.logMeasureText = createLogText().setVisible(false);
 
     this.logScrollbar = this.add.rectangle(width - 12, 10, 5, 38, 0x8fa4c2, 0.8);
     this.logScrollbar.setOrigin(0.5, 0);
     this.logScrollbar.setInteractive({ draggable: true });
     this.input.setDraggable(this.logScrollbar);
-    this.logScrollbar.on('drag', (pointer: Phaser.Input.Pointer) => {
+    this.logScrollbar.on('drag', (pointer: Phaser.Input.Pointer, _dragX: number, dragY: number) => {
       if (!pointer.leftButtonDown()) return;
       if (!this.logHistoryMode) {
         return;
       }
       const maxOffset = this.maxBattleLogScrollOffset();
-      const localY = Phaser.Math.Clamp(pointer.y - y, scrollbarTop, scrollbarTop + scrollbarTravel);
+      const localY = Phaser.Math.Clamp(dragY, scrollbarTop, scrollbarTop + scrollbarTravel);
       const ratio = (scrollbarTop + scrollbarTravel - localY) / scrollbarTravel;
       this.logScrollOffset = Phaser.Math.Clamp(Math.round(ratio * maxOffset), 0, maxOffset);
       this.renderBattleLog();
@@ -9053,12 +9055,34 @@ export class BattleScene extends Phaser.Scene {
       .split('{player}').join(this.combatantDisplayNameForLanguage(this.player, language));
   }
 
-  private visibleLogLineCount(): number {
-    return this.logTextObjects.length;
-  }
-
   private maxBattleLogScrollOffset(): number {
-    return Math.max(0, this.battleLogs.length - 1);
+    const { height, topPadding, bottomMargin, entryGap, lineHeight } = this.logLayout;
+    const available = height - topPadding - bottomMargin;
+    const language = SETTINGS_STATE.language;
+    let used = 0;
+    let texts = 0;
+    for (const [index, entry] of this.battleLogs.entries()) {
+      if (entry.spacing && entry.spacing > 0) {
+        if (texts > 0) used += lineHeight * entry.spacing;
+      } else {
+        let measure = this.logMeasurements.get(entry);
+        if (!measure || measure.language !== language) {
+          const value = this.formatBattleLogEntry(entry);
+          this.logMeasureText.setFontStyle(entry.kind === 'important' ? 'bold' : 'normal');
+          this.logMeasureText.setText(value);
+          measure = { language, height: this.logMeasureText.height, blank: !value.trim() };
+          this.logMeasurements.set(entry, measure);
+        }
+        if (!texts && measure.blank) continue;
+        used += measure.height + (texts ? entryGap : 0);
+        texts++;
+        if (texts === 1) continue; // Always include the first message, even if it alone fills the panel.
+      }
+      if (texts > this.logTextObjects.length || used > available) {
+        return this.battleLogs.length - index;
+      }
+    }
+    return 0;
   }
 
   private renderBattleLog(): void {
@@ -9066,12 +9090,8 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    const topPadding = 10;
-    const bottomMargin = 14;
-    const entryGap = 4;
-    const panelHeight = 348;
-    const lineHeight = 20;
-    const maxOffset = this.maxBattleLogScrollOffset();
+    const { topPadding, bottomMargin, entryGap, height: panelHeight, lineHeight } = this.logLayout;
+    const maxOffset = this.logHistoryMode ? this.maxBattleLogScrollOffset() : 0;
     this.logScrollOffset = Phaser.Math.Clamp(this.logScrollOffset, 0, maxOffset);
 
     this.logBg.setFillStyle(0x0d1218, this.logHistoryMode ? 0.86 : 0.5);
@@ -9119,8 +9139,13 @@ export class BattleScene extends Phaser.Scene {
       textIndex -= 1;
     }
 
+    const oldestVisible = maxOffset > 0 && this.logScrollOffset === maxOffset
+      ? renderedTexts.find(text => text.text.trim())
+      : undefined;
+    const shift = oldestVisible ? oldestVisible.y - topPadding : 0;
     renderedTexts.forEach((text, index) => {
-      text.setAlpha(this.logLineAlpha(text.y, topPadding, 20));
+      if (shift) text.setY(text.y - shift);
+      text.setAlpha(this.logLineAlpha(text.y, topPadding, lineHeight));
       text.setColor(this.logColor(renderedKinds[index]));
     });
 

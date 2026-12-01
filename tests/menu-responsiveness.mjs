@@ -65,23 +65,64 @@ const count = states.length; battle.handInputLocked = false; assert.equal(states
 battle.isGameOver = true; assert.equal(states.at(-1), false);
 
 // Releasing over the log after dragging can also dispatch the panel's click.
-const log = harness('src/scenes/BattleScene.ts', 'BattleScene', ['createBattleLogPanel','maxBattleLogScrollOffset','pushBattleLog','closeLogHistoryMode'], {
+const log = harness('src/scenes/BattleScene.ts', 'BattleScene', [
+  'logLayout', 'logMeasurements', 'logScrollOffset', 'createBattleLogPanel', 'renderBattleLog',
+  'maxBattleLogScrollOffset', 'pushBattleLog', 'closeLogHistoryMode',
+], {
   onPrimaryClick: (obj, fn) => obj.on('click', fn), setPunctuationAwareWordWrap() {}, GAME_FONT: '', RUN_STATE: {},
+  SETTINGS_STATE: { language: 'ja' },
   Phaser: { Math: { Clamp: (value, min, max) => Math.min(max, Math.max(min, value)) } },
 });
-const widget = () => Object.assign(new EventEmitter(), { setInteractive() {}, setOrigin() {}, setStrokeStyle() {}, setDepth() {} });
+const widget = () => Object.assign(new EventEmitter(), {
+  setInteractive() {}, setOrigin() {}, setStrokeStyle() {}, setDepth() {}, setFillStyle() {},
+  setVisible(value) { this.visible = value; return this; }, setY(y) { this.y = y; },
+  setText(value) { this.text = value; this.height = value.split('\n').length * 20; },
+  setFontStyle() {}, setScale() {}, setData() {}, setAlpha() {}, setColor() {},
+});
 Object.assign(log, { add: { rectangle: widget, text: widget, container: (x,y) => ({ x,y,setDepth() {} }) },
-  input: Object.assign(new EventEmitter(), { setDraggable() {} }), battleLogs: Array.from({ length: 40 }, (_, id) => ({ id })),
-  renderBattleLog() {}, nextBattleLogId: 40 });
+  input: Object.assign(new EventEmitter(), { setDraggable() {} }), battleLogs: Array.from({ length: 40 }, (_, id) => ({ id, text: String(id) })),
+  tweens: { killTweensOf() {} }, logColor() {}, logLineAlpha() {}, formatBattleLogEntry: entry => entry.text, nextBattleLogId: 40 });
 log.createBattleLogPanel();
 log.logHitArea.emit('click', {});
-log.logScrollbar.emit('drag', { y: 265, leftButtonDown: () => true });
-const offset = log.logScrollOffset;
-assert.ok(offset > 0);
+const offset = 18, maxOffset = log.maxBattleLogScrollOffset(), travel = 290;
+const thumbTop = 10 + travel * (1 - offset / maxOffset);
+log.logScrollOffset = offset;
+for (const grabY of [0, 19, 37]) {
+  const drag = dy => log.logScrollbar.emit('drag', { y: 150 + thumbTop + grabY + dy, leftButtonDown: () => true }, 0, thumbTop + dy);
+  drag(0); assert.equal(log.logScrollOffset, offset, 'grabbing anywhere on the thumb preserves its position');
+  drag(-travel / maxOffset); assert.equal(log.logScrollOffset, offset + 1);
+  drag(travel / maxOffset); assert.equal(log.logScrollOffset, offset - 1);
+  drag(0);
+}
 log.logHitArea.emit('click', {}); assert.equal(log.logScrollOffset, offset);
 log.pushBattleLog('system', 'new'); assert.equal(log.logScrollOffset, offset + 1);
 log.input.emit('pointerdown', { button: 0, x: 0, y: 0 });
 assert.equal(log.logScrollOffset, 0); assert.equal(log.logHistoryMode, false);
+
+// The oldest page starts at the first real line, accounting for multiline entries and spacers.
+const oldest = { text: 'first\nsecond' };
+log.battleLogs = [{ spacing: 2 }, { text: ' ' }, oldest, { spacing: 1 },
+  ...Array.from({ length: 25 }, (_, i) => ({ text: String(i) }))];
+log.logHitArea.emit('click', {});
+log.logScrollbar.emit('drag', { leftButtonDown: () => true }, 0, -100);
+assert.equal(log.logScrollOffset, 14); // 40px + 20px spacer + 11 × (20px + 4px) = 324px
+const assertOldestAtTop = () => {
+  const visible = log.logTextObjects.filter(text => text.visible && text.text.trim());
+  assert.equal(visible[0].text, oldest.text);
+  assert.equal(visible[0].y, log.logLayout.topPadding);
+};
+assertOldestAtTop();
+log.input.emit('wheel', {}, [], 0, -100);
+assert.equal(log.logScrollOffset, 14);
+assertOldestAtTop();
+log.battleLogs.splice(-14);
+log.renderBattleLog();
+assert.equal(log.logScrollbar.visible, false, 'an exactly fitting history cannot scroll');
+log.input.emit('wheel', {}, [], 0, -100);
+assert.equal(log.logScrollOffset, 0);
+log.battleLogs = [{ text: 'only' }];
+log.renderBattleLog();
+assert.equal(log.logScrollbar.visible, false);
 
 // Event pagination only reads current thumbnails, not the entire gallery.
 const gallery = Array.from({ length: 14 }, (_, i) => ({ conversationId: `event-${i}`, thumbnail: `thumb-${i}` }));
