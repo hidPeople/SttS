@@ -1024,7 +1024,13 @@ export class BattleScene extends Phaser.Scene {
         return this.isPlayerTurn && !this.isAnimating && !this.handInputLocked ? 'all' : 'aftershocksOnly';
       },
       part => this.enemyViews.find(({ enemy }) => !enemy.isDefeated && enemy.hasStatus(`Insert${part}`))?.idleMotionLayer,
-      () => this.player.statuses.get('Aftershocks') ?? 0);
+      () => this.player.statuses.get('Aftershocks') ?? 0,
+      (part, layer) => {
+        const view = this.enemyViews.find(view => view.idleMotionLayer === layer);
+        const icon = view && this.statusIconViews.get(view.statusIcons)?.get(`Insert${part}`);
+        // An activation already in progress may have battle logic waiting for its completion.
+        if (icon && !this.tweens.isTweening(icon)) void this.pulseIconContainer(icon);
+      });
     idleLayer.once('destroy', () => { this.syncIdleMotion = undefined; });
     this.portraitSigil = new PortraitSigil(this, this.playerBody, () => this.currentPortraitId);
     this.portraitOverlay = new PortraitOverlay(this.playerBody, () => this.currentPortraitId, point => overlayFallbackPoint(point, this.playerVisualY()));

@@ -19,16 +19,19 @@ function setup() {
   const events = new EventEmitter(), portrait = layer(), v = layer(), a = layer();
   portrait.scene = { events };
   const state = { mode: 'all', stacks: 1, enemies: { V: v, A: a } };
-  const sync = bindPortraitIdleMotion(portrait, () => state.mode, part => state.enemies[part], () => state.stacks);
-  return { portrait, v, a, state, sync, advance(ms) {
+  const pulses = [];
+  const sync = bindPortraitIdleMotion(portrait, () => state.mode, part => state.enemies[part], () => state.stacks,
+    (part, enemy) => pulses.push([part, enemy]));
+  return { portrait, v, a, state, sync, pulses, advance(ms) {
     for (let elapsed = 0; elapsed < ms; elapsed += 10) events.emit('update', 0, 10);
   } };
 }
 
 test('simultaneously due connections and aftershocks run in turn, with the connected enemy leading', () => {
-  const { portrait, v, a, advance } = setup();
+  const { portrait, v, a, pulses, advance } = setup();
   advance(2050);
   assert.ok(v.x < 0 && v.y < 0);
+  assert.deepEqual(pulses, [['V', v]]);
   assert.equal(a.x, 0); assert.ok(portrait.x === 0);
   advance(100);
   assert.ok(portrait.x < 0 && portrait.y < 0);
@@ -39,6 +42,7 @@ test('simultaneously due connections and aftershocks run in turn, with the conne
   assert.ok(portrait.x > 0 && portrait.y < 0);
   advance(300);
   assert.equal(a.x, 0); assert.equal(portrait.x, 0); assert.notEqual(portrait.y, 0);
+  assert.deepEqual(pulses, [['V', v], ['A', a]]);
 });
 
 test('disconnecting cancels queued movements and interruptions reset both actors without accumulating elapsed time', () => {
