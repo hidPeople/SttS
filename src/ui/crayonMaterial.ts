@@ -3,7 +3,9 @@ import dimensions from './assets/crayon-strokes.json';
 import strokesUrl from './assets/crayon-strokes.webp';
 
 const key = 'shared-crayon-strokes';
-const { width, height, variants, frames } = dimensions;
+const { width, height, frames, enabledVariants } = dimensions;
+// The artwork catalog numbers strokes from 01; texture rows start at zero.
+const variantRows = enabledVariants.map(number => number - 1);
 
 export function preloadCrayonMaterial(scene: Phaser.Scene): void {
   if (!scene.textures.exists(key)) scene.load.image(key, strokesUrl);
@@ -76,7 +78,8 @@ export function crayonArtwork(w: number, h: number, staggeredEdges = false) {
     for (let column = 0; column < columns; column++) {
       const x = left + column * (right - left - passWidth) / Math.max(1, columns - 1);
       const dy = row > 0 && row < rows - 1 ? (random() - .5) * brushHeight * .08 : 0;
-      strokes.push({ x, y: y + dy, w: passWidth, h: brushHeight, variant: Math.floor(random() * variants) });
+      const variant = variantRows[Math.floor(random() * variantRows.length)];
+      strokes.push({ x, y: y + dy, w: passWidth, h: brushHeight, variant });
     }
   }
   return { strokes, staggeredEdges };
