@@ -43,7 +43,7 @@ function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample',
       (scene.backgroundTransitions ??= []).push(record);return record;
     },
     NovelPlayback, selectConversationPages, setSceneFastForward: (scene, active) => { scene.fastForward = active; },
-    ConversationSurface: class { constructor(_scene,battle,host) { this.root=new Node();this.design='graphite';this.battle=battle;this.host=host; } setPage(...args){this.page=args;} setPlayback(mode,progress){this.mode=mode;this.progress=progress;} update(){} },
+    ConversationSurface: class { constructor(_scene,battle,host) { this.root=new Node();this.design='graphite';this.battle=battle;this.host=host; } setOpeningProgress(value){this.openingProgress=value;} setPage(...args){this.page=args;} setPlayback(mode,progress){this.mode=mode;this.progress=progress;} update(){} },
     GAME_FONT:'font', CONVERSATIONS: { ...CONVERSATIONS, sample: Array(4).fill({ speaker:'narration', text:{ en:'Test', ja:'テスト' }, background:'sample.png' }) },
     BGM: { state:{}, play(){} }, conversationBgm:()=>undefined,
     CONVERSATION_WINDOW, CrayonPatch:Node, CRAYON_COLORS:{},

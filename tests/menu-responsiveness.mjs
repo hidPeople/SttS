@@ -103,13 +103,17 @@ prefs.opacity = 1; surface.scrollOpacity({ x: 284, y: 0 }, -100); assert.equal(p
 const crayonAst = source('src/ui/crayon.ts');
 const patchClass = crayonAst.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'CachedCrayonPatch');
 let generations = 0, textureCreations = 0;
+const paints = [];
 class Image {
   constructor(scene, _x, _y, key) { this.scene = scene; this.key = key; this.data = new Map(); }
   setData(k, v) { this.data.set(k, v); return this; } getData(k) { return this.data.get(k); }
+  setSize(width, height) { this.width = width; this.height = height; return this; }
   setDisplaySize() { return this; } setAlpha() { return this; } setTexture(k) { this.key = k; return this; }
 }
 const Patch = compile(patchClass.getText(crayonAst).replace('export ', '') + ';return CachedCrayonPatch;', {
-  Phaser: { GameObjects: { Image } }, crayonArtwork: (width, height) => { generations++; return { canvas: { width, height } }; },
+  Phaser: { GameObjects: { Image } },
+  crayonArtwork: (width, height) => { generations++; return { width, height }; },
+  drawCrayon(_scene, _context, layout, pigment) { paints.push({ layout, pigment }); },
 });
 const textures = new Map();
 const patchScene = { add: { existing() {} }, textures: {
@@ -132,4 +136,14 @@ const afterHover = textureCreations;
 hovering.setHoverColor(0x526b86).setHoverColor();
 assert.equal(textureCreations, afterHover);
 assert.equal(generations, 1);
+assert.equal(paints.length, textureCreations);
+assert.deepEqual(paints[0], { layout: { width: 230, height: 242 }, pigment: 0x26303e });
+assert.ok(paints.every(paint => paint.layout === paints[0].layout), 'hover and accent must retain the same brush shapes');
+const buttonMaterialKeys = () => Array.from({ length: 6 }, () =>
+  new Patch(patchScene, 0, 0, 160, 44, 0x26303e, 1, { surface: 'button' }).key);
+const buttonKeys = buttonMaterialKeys();
+assert.equal(new Set(buttonKeys).size, 6);
+const afterButtons = textureCreations;
+assert.deepEqual(buttonMaterialKeys(), buttonKeys);
+assert.equal(textureCreations, afterButtons);
 console.log('Menu responsiveness: deferred previews, page-only loads, event-driven Save, wheel routing, shared crayon textures passed.');

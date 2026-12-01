@@ -41,6 +41,8 @@ import { TUTORIAL_TIPS } from '../data/tutorialTips';
 import { TutorialTips } from '../ui/tutorialTips';
 import type { TutorialEnemyState } from '../data/tutorialTips';
 import { CrayonPatch, CRAYON_COLORS, paintBehindLabel } from '../ui/crayon';
+import { EndTurnPaint } from '../ui/endTurnPaint';
+import { preloadCrayonMaterial } from '../ui/crayonMaterial';
 import { addPlayerPortrait, PortraitTransition, bringPlayerPortraitForward } from '../ui/playerPortrait';
 import { PortraitOverlay } from '../ui/portraitOverlay';
 import { overlayRules, type ActionOverlayHits } from '../models/portraitOverlay';
@@ -406,7 +408,7 @@ export class BattleScene extends Phaser.Scene {
   private energyText!: Phaser.GameObjects.Text;
   private energyMaxText!: Phaser.GameObjects.Text;
   private endTurnButton!: Phaser.GameObjects.Container;
-  private endTurnButtonBg!: CrayonPatch;
+  private endTurnButtonBg!: EndTurnPaint;
   private endTurnButtonLabel!: Phaser.GameObjects.Text;
   private turnOverlay!: Phaser.GameObjects.Image;
   private deckPileText!: Phaser.GameObjects.Text;
@@ -509,6 +511,7 @@ export class BattleScene extends Phaser.Scene {
   private preparedEnemies: Enemy[] = [];
 
   preload(): void {
+    preloadCrayonMaterial(this);
     preloadEpEffects(this);
     let encounterThreat = currentEncounterThreat();
     // DEBUG_MODE_START
@@ -1259,7 +1262,7 @@ export class BattleScene extends Phaser.Scene {
     const barY = layout?.barY ?? y + 116;
     const hudText = this.add.text(x - BAR_WIDTH / 2, hudY, displayName, this.hudStyle(15));
     hudText.setY(barY - BAR_HEIGHT / 2 - hudText.height - RIBBON_HUD.nameGap);
-    paintBehindLabel(hudText, CRAYON_COLORS.enemy, 10, 3);
+    paintBehindLabel(hudText, CRAYON_COLORS.enemy, 18, 3, { surface: 'label' });
     const bars = this.createHudBars(x - BAR_WIDTH / 2, barY, 'enemy', enemy);
     // Bars remain on top for their Tips, but clicks also select their owner.
     for (const bar of [bars.hpBg, bars.epBg]) {
@@ -1528,7 +1531,7 @@ export class BattleScene extends Phaser.Scene {
     this.playerBars = this.createHudBars(28, 52, 'player');
     this.playerHud = this.add.text(28, 22, '', this.hudStyle(17));
     this.playerHud.setY(this.playerBars.hpY - BAR_HEIGHT / 2 - this.playerHud.height - RIBBON_HUD.nameGap);
-    paintBehindLabel(this.playerHud, CRAYON_COLORS.player, 10, 3);
+    paintBehindLabel(this.playerHud, CRAYON_COLORS.player, 18, 3, { surface: 'label' });
     this.createEnergyHud();
     this.createStatusIconAreas();
     this.createRelicHud();
@@ -1641,11 +1644,11 @@ export class BattleScene extends Phaser.Scene {
   private createPileHud(): void {
     this.deckPileText = this.add.text(34, 658, '', this.hudStyle(17)).setDepth(35);
     this.handPileText = this.add.text(1055, 660, '', this.hudStyle(14)).setDepth(35);
-    paintBehindLabel(this.handPileText, CRAYON_COLORS.hpIntent, 9, 7);
+    paintBehindLabel(this.handPileText, CRAYON_COLORS.hpIntent, 14, 7, { surface: 'label' });
     this.discardPileText = this.add.text(1150, 660, '', this.hudStyle(17)).setDepth(35);
     this.exhaustedPileText = this.add.text(1150, 692, '', this.hudStyle(17)).setDepth(35);
     const bind = (label: Phaser.GameObjects.Text, open: () => void) => {
-      const paint = paintBehindLabel(label, CRAYON_COLORS.button, 12, 8);
+      const paint = paintBehindLabel(label, CRAYON_COLORS.button, 12, 8, { surface: 'button' });
       label.setInteractive({useHandCursor:true});
       label.on('pointerover', () => { label.setColor('#ffffff'); paint.setHoverColor(CRAYON_COLORS.hover); });
       label.on('pointerout', () => { label.setColor('#f1f5f9'); paint.setHoverColor(); });
@@ -3827,7 +3830,7 @@ export class BattleScene extends Phaser.Scene {
 
   private createSettingsButton(): void {
     const button = this.add.container(1220, 28);
-    const bg = new CrayonPatch(this, 0, 0, 100, 36, CRAYON_COLORS.button, 1);
+    const bg = new CrayonPatch(this, 0, 0, 100, 36, CRAYON_COLORS.button, 1, { surface: 'button' });
     this.settingsButtonBg = bg;
     bg.setStrokeStyle(2, 0x7d8ba0, 0.85);
     const label = this.add.text(0, 0, this.uiText('Settings', '設定'), {
@@ -4062,7 +4065,7 @@ export class BattleScene extends Phaser.Scene {
     enabled = true,
   ): Phaser.GameObjects.Container {
     const button = this.add.container(x, y);
-    const bg = new CrayonPatch(this, 0, 0, width, height, enabled ? CRAYON_COLORS.button : 0x383e48, 1);
+    const bg = new CrayonPatch(this, 0, 0, width, height, enabled ? CRAYON_COLORS.button : 0x383e48, 1, { surface: 'button' });
     bg.setStrokeStyle(2, 0x9ba8ba, enabled ? 0.9 : 0.4);
     const label = this.add.text(0, 0, labelText, {
       fontFamily: GAME_FONT,
@@ -4351,8 +4354,7 @@ export class BattleScene extends Phaser.Scene {
 
   private createEndTurnButton(): void {
     this.endTurnButton = this.add.container(1110, 622);
-    this.endTurnButtonBg = new CrayonPatch(this, 0, 0, 150, 52, 0xd08b3e, 1);
-    this.endTurnButtonBg.setStrokeStyle(3, 0xffd48a, 0.8);
+    this.endTurnButtonBg = new EndTurnPaint(this);
     this.endTurnButtonLabel = this.add.text(0, 0, 'End Turn', {
       fontFamily: GAME_FONT,
       fontSize: '21px',
@@ -4367,13 +4369,11 @@ export class BattleScene extends Phaser.Scene {
     this.endTurnButtonBg.on('pointerover', () => {
       endTurnHovered = true;
       this.endTurnButtonBg.clearTint();
-      if (this.canEndTurn) {
-        this.endTurnButtonBg.setHoverColor(0xf0a54e);
-      }
+      this.endTurnButtonBg.setHovered(true);
     });
     this.endTurnButtonBg.on('pointerout', () => {
       endTurnHovered = false;
-      this.endTurnButtonBg.setHoverColor();
+      this.endTurnButtonBg.setHovered(false);
     });
     onPrimaryClick(this.endTurnButtonBg, () => this.endTurn());
     KeyboardNavigation.for(this).register(this.endTurnButtonBg, { group: 'end-turn', enabled: () => this.canEndTurn && !this.isAnimating && !this.handInputLocked });
@@ -4472,9 +4472,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    if (!this.canEndTurn) this.endTurnButtonBg.setHoverColor();
-    this.endTurnButtonBg.setFillStyle(this.canEndTurn ? 0xd08b3e : 0x5b6472);
-    this.endTurnButtonBg.setStrokeStyle(3, this.canEndTurn ? 0xffd48a : 0x8b94a3, this.canEndTurn ? 0.8 : 0.55);
+    this.endTurnButtonBg.setEnabled(this.canEndTurn);
     this.endTurnButtonLabel.setColor(this.canEndTurn ? '#1b1510' : '#d4dae3');
     this.endTurnButton.setAlpha(this.canEndTurn ? 1 : 0.72);
   }
@@ -8512,10 +8510,11 @@ export class BattleScene extends Phaser.Scene {
     container.setScale(scale);
     container.setX(Phaser.Math.Clamp(view.baseX, halfWidth, SCREEN_WIDTH - halfWidth));
     const backgroundHeight = Math.max(38, ...textObjects.map(text => text.height + 12));
+    const backgroundWidth = totalWidth + 48; // Keep both ends of the lettering on the staggered strokes.
     if (bg) {
-      bg.regenerate(totalWidth + 24, backgroundHeight, backgroundColor);
+      bg.regenerate(backgroundWidth, backgroundHeight, backgroundColor);
     } else {
-      bg = new CrayonPatch(this, 0, 0, totalWidth + 24, backgroundHeight, backgroundColor);
+      bg = new CrayonPatch(this, 0, 0, backgroundWidth, backgroundHeight, backgroundColor, 1, { surface: 'label' });
       bg.setName('intent-paint').setOrigin(0.5);
       container.add(bg);
     }

@@ -26,7 +26,9 @@ export class ConversationSurface {
   readonly body: Phaser.GameObjects.Text;
   private name: Phaser.GameObjects.Text;
   private namePlate: Phaser.GameObjects.Container;
+  private namePaint!: CrayonPatch;
   private paint: Phaser.GameObjects.Container;
+  private revealPaint?: (fraction: number) => void;
   private decorations: Phaser.GameObjects.Container;
   private paperRules?: Phaser.GameObjects.Graphics;
   private toolbar: Phaser.GameObjects.Container;
@@ -90,7 +92,7 @@ export class ConversationSurface {
     this.toolbar.add([this.sliderLabel, rail, start, end, this.sliderKnob, this.sliderValue, track]);
     this.progress = scene.add.rectangle(-502, 55, 1004, 2, 0xe3bc8a).setOrigin(0, .5).setScale(0, 1);
     this.closeButton = scene.add.container(514, -73);
-    const closePaint = new CrayonPatch(scene, 0, 0, 35, 30, 0x26364a, .92, { animateChanges: false });
+    const closePaint = new CrayonPatch(scene, 0, 0, 35, 30, 0x26364a, .92, { animateChanges: false, surface: 'button' });
     const cross = scene.add.graphics().lineStyle(1.5, 0xf6ece0).lineBetween(-5, -5, 5, 5).lineBetween(5, -5, -5, 5);
     const closeHit = scene.add.rectangle(0, 0, 38, 34, 0, 0).setInteractive({ useHandCursor: true });
     onPrimaryClick(closeHit, (_p, _x, _y, event: Phaser.Types.Input.EventData) => { event?.stopPropagation(); if (this.dragging) { this.dragging = false; return; } if (host.enabled()) host.hide(); });
@@ -112,7 +114,7 @@ export class ConversationSurface {
   get design(): ConversationDesign { return this.prefs.design; }
 
   private button(x: number, y: number, width: number, text: string, id: string, action: () => void, triangles = 0): void {
-    const paint = new CrayonPatch(this.scene, x, y, width, 28, 0x344459, .9, { animateChanges: false });
+    const paint = new CrayonPatch(this.scene, x, y, width, 28, 0x344459, .9, { animateChanges: false, surface: 'button' });
     const label = this.scene.add.text(x + (triangles ? 9 : 0), y, text, { fontFamily: GAME_FONT, fontSize: 14, color: '#f4eee4' }).setOrigin(.5);
     const icon = this.scene.add.graphics().fillStyle(0xf4eee4);
     for (let i = 0; i < triangles; i++) { const left = x - width / 2 + 22 + i * 7; icon.fillTriangle(left, y - 5, left, y + 5, left + 6, y); }
@@ -127,16 +129,32 @@ export class ConversationSurface {
     this.paint.removeAll(true); this.decorations.removeAll(true);
     this.paperRules = undefined;
     const { design } = this.prefs, theme = CONVERSATION_THEMES[design];
-    const patch = (x: number, y: number, w: number, h: number, color: number, alpha = 1) => new CrayonPatch(this.scene, x, y, w, h, color, alpha, { animateChanges: false });
-    paintConversationPanel(this.scene, design, 1100, 192, this.paint, this.decorations);
-    const old = this.namePlate.list.filter(child => child !== this.name);
-    old.forEach(child => this.namePlate.remove(child, true));
-    this.namePlate.addAt(patch(0, 0, 208, 34, design === 'paper' ? 0x805350 : 0x304360), 0);
+    this.revealPaint = paintConversationPanel(this.scene, design, 1100, 192, this.paint, this.decorations);
+    const nameColor = design === 'paper' ? 0x805350 : 0x304360;
+    if (this.namePaint) this.namePaint.setFillStyle(nameColor);
+    else {
+      this.namePaint = new CrayonPatch(this.scene, 0, 0, 208, 34, nameColor, 1, { animateChanges: false, surface: 'label' });
+      this.namePlate.addAt(this.namePaint, 0);
+    }
     this.name.setColor('#fff0e7').setStroke('#16202e', 2);
     this.body.setColor(theme.ink[this.speaker]).setStroke(theme.outline, 2);
     this.progress.setFillStyle(theme.progressColor);
     this.refreshPaperRules();
     this.syncOpacity(); this.updateButtons();
+  }
+
+  setOpeningProgress(fraction: number): void {
+    if (!this.revealPaint) {
+      this.root.setScale(Math.max(.001, Math.sin(fraction * Math.PI / 2)));
+      return;
+    }
+    this.root.setScale(1);
+    this.revealPaint(fraction);
+    const ink = Math.min(1, Math.max(0, (fraction - .55) / .45));
+    this.body.setAlpha(ink);
+    this.namePlate.setAlpha(ink);
+    this.toolbar.setAlpha(ink);
+    this.closeButton.setAlpha(ink);
   }
 
   /** Dialogue only: follow the final font metrics, including long-page font shrinking. */
@@ -171,7 +189,7 @@ export class ConversationSurface {
   private syncOpacity(): void {
     this.paint.setAlpha(this.prefs.opacity); this.decorations.setAlpha(this.prefs.opacity);
     // Keep the speaker readable even against a completely transparent panel.
-    for (const child of this.namePlate.list) if (child !== this.name && 'setAlpha' in child) (child as CrayonPatch).setAlpha(this.prefs.opacity);
+    this.namePaint.setAlpha(this.prefs.opacity);
     const transparency = 1 - this.prefs.opacity;
     this.sliderKnob.x = OPACITY_SLIDER.left + transparency * OPACITY_SLIDER.width;
     this.sliderValue.setText(Math.round(transparency * 100) + '%');
@@ -195,6 +213,7 @@ export class ConversationSurface {
   private pointerUp(pointer: Phaser.Input.Pointer): void { if (this.dragging) markPointerActionHandled(pointer); this.dragging = false; }
 
   setPage(text: string, name: string, speaker: ConversationPage['speaker'], index: number, count: number): void {
+    if (speaker !== 'narration' && (speaker !== this.speaker || name !== this.name.text)) this.namePaint.regenerate();
     this.speaker = speaker;
     this.buttons.get('log')?.label.setText(localize(l('LOG', 'ログ')));
     this.buttons.get('auto')?.label.setText(localize(l('AUTO', 'オート')));

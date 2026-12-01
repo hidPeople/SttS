@@ -1,3 +1,4 @@
+import { crayonArtwork, drawCrayon } from './crayonMaterial';
 import Phaser from 'phaser';
 import { relatedTip, tipSpans, type TipContext, type TipSpan } from '../models/tipTerms';
 import { CARD_SYSTEM_TERMS } from '../data/cardText';
@@ -9,38 +10,6 @@ const SLOPE = 1.42;
 const resolution = 2;
 const inset = TOOLTIP_LAYOUT.screenMargin;
 const revealDuration = { normal: 120, tutorial: 200 };
-
-function paintPaper(ctx: CanvasRenderingContext2D, w: number, h: number, light: boolean) {
-  let seed = 48271;
-  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  const corners = [[3, 3], [w - 3, 3], [w - 3, h - 3], [3, h - 3]];
-  const path = new Path2D();
-  corners.forEach(([x, y], side) => {
-    const [endX, endY] = corners[(side + 1) % 4];
-    const steps = Math.ceil(Math.hypot(endX - x, endY - y) / 9);
-    for (let i = 0; i < steps; i++) {
-      const wobble = (random() - .5) * 3.2;
-      const px = x + (endX - x) * i / steps + (side % 2 ? wobble : 0);
-      const py = y + (endY - y) * i / steps + (side % 2 ? 0 : wobble);
-      if (!side && !i) path.moveTo(px, py); else path.lineTo(px, py);
-    }
-  });
-  path.closePath();
-  ctx.save();
-  ctx.clip(path);
-  ctx.fillStyle = light ? '#faf6ee' : '#302934';
-  ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = light ? 'rgba(107,88,99,.09)' : 'rgba(197,166,193,.105)';
-  for (let x = -h * SLOPE; x < w; x += 3 + random() * 2.4) {
-    ctx.lineWidth = .6 + random() * 1.1;
-    ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(x + h * SLOPE, 0); ctx.stroke();
-  }
-  ctx.fillStyle = light ? 'rgba(104,84,86,.13)' : 'rgba(232,208,221,.14)';
-  for (let i = 0; i < w * h / 18; i++) ctx.fillRect(random() * w, random() * h, .5 + random(), .7);
-  ctx.restore();
-  ctx.strokeStyle = light ? '#d1bfbc' : '#957e92';
-  ctx.lineWidth = 1.7; ctx.lineJoin = 'round'; ctx.stroke(path);
-}
 
 /** One local texture for the paper, glyphs and reveal. Works in nested containers and both renderers. */
 export class TipPanel extends Phaser.GameObjects.Container {
@@ -143,7 +112,14 @@ export class TipPanel extends Phaser.GameObjects.Container {
     this.setSize(w, h);
     this.paper.width = w * resolution; this.paper.height = h * resolution;
     ctx.scale(resolution, resolution);
-    paintPaper(ctx, w, h, this.light);
+    const strokes = crayonArtwork(w, h);
+    // The existing contrasting rim follows the same brush silhouette as the paper.
+    drawCrayon(this.scene, ctx, strokes, this.light ? 0xd1bfbc : 0x957e92);
+    ctx.save();
+    ctx.translate(1.5, 1.5);
+    ctx.scale((w - 3) / w, (h - 3) / h);
+    drawCrayon(this.scene, ctx, strokes, this.light ? 0xfaf6ee : 0x302934);
+    ctx.restore();
     ctx.textBaseline = 'middle';
     this.links = [];
     lines.forEach((line, index) => {

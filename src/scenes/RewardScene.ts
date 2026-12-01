@@ -525,7 +525,7 @@ export class RewardScene extends Phaser.Scene {
   private createSettingsButton(): void {
     const button = this.add.container(1220, 28);
     button.setDepth(6000);
-    const bg = new CrayonPatch(this, 0, 0, 100, 36, CRAYON_COLORS.button, 1);
+    const bg = new CrayonPatch(this, 0, 0, 100, 36, CRAYON_COLORS.button, 1, { surface: 'button' });
     bg.setStrokeStyle(2, 0x7d8ba0, 0.85);
     const label = this.add.text(0, 0, this.uiText('Settings', '設定'), this.centerTextStyle(16, '#f8fafc'));
     label.setOrigin(0.5);
@@ -631,7 +631,7 @@ export class RewardScene extends Phaser.Scene {
     enabled = true,
   ): Phaser.GameObjects.Container {
     const button = this.add.container(x, y);
-    const bg = new CrayonPatch(this, 0, 0, width, height, CRAYON_COLORS.button, 1);
+    const bg = new CrayonPatch(this, 0, 0, width, height, CRAYON_COLORS.button, 1, { surface: 'button' });
     bg.setStrokeStyle(2, 0x9ba8ba, enabled ? 0.9 : 0.4);
     const getLabelText = typeof labelText === 'function' ? labelText : () => labelText;
     const label = this.add.text(0, 0, getLabelText(), this.centerTextStyle(17, '#f8fafc'));

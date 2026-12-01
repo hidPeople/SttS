@@ -122,7 +122,7 @@ export class SaveLoadScene extends Phaser.Scene {
     const root = this.add.container(x, y);
     const isAuto = slotIndex === 0;
     const selectable = eligible && !(this.mode === 'save' && isAuto);
-    const bg = new CrayonPatch(this, 0, 0, 230, 242, isAuto ? 0x173b2d : slot ? 0x26303e : 0x1b2029, selectable ? 1 : 0.62);
+    const bg = new CrayonPatch(this, 0, 0, 230, 242, isAuto ? 0x173b2d : slot ? 0x26303e : 0x1b2029, selectable ? 1 : 0.62, { menuPaper: true });
     bg.setStrokeStyle(2, isAuto ? 0x63c98e : slot ? 0x7d93ad : 0x4b5665, 0.9);
     const number = this.add.text(-104, -111, isAuto ? '0  AUTO SAVE' : `${slotIndex}`, this.textStyle(14, isAuto ? '#79e4a7' : '#91a4bd'));
     root.add([bg, number]);
@@ -293,7 +293,7 @@ export class SaveLoadScene extends Phaser.Scene {
     this.dialog?.destroy(true);
     const root = this.add.container(0, 0).setDepth(5000);
     const shade = this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.7).setInteractive();
-    const panel = new CrayonPatch(this, 640, 360, 620, 250, 0x242a33, 1); panel.setStrokeStyle(3, 0xb27676, 0.95);
+    const panel = new CrayonPatch(this, 640, 360, 620, 250, 0x242a33, 1, { menuPaper: true }); panel.setStrokeStyle(3, 0xb27676, 0.95);
     const text = this.add.text(640, 320, message, { ...this.textStyle(19, '#f8fafc'), align: 'center', wordWrap: { width: 540, useAdvancedWrap: true } }).setOrigin(0.5);
     root.add([shade, panel, text, this.createButton(545, 420, 160, 42, yesLabel, () => { if (this.busy) return; this.dialog?.destroy(true); this.dialog = undefined; yesAction(); }), this.createButton(735, 420, 160, 42, this.ui('Cancel', 'キャンセル'), () => { root.destroy(true); this.dialog = undefined; })]);
     this.dialog = root;
@@ -332,7 +332,7 @@ export class SaveLoadScene extends Phaser.Scene {
 
   private createButton(x: number, y: number, width: number, height: number, label: MenuButtonLabel, action: () => void, enabled = true, danger = false): Phaser.GameObjects.Container {
     const root = this.add.container(x, y);
-    const bg = new CrayonPatch(this, 0, 0, width, height, enabled ? (danger ? 0x562d34 : CRAYON_COLORS.button) : 0x353b45, 1);
+    const bg = new CrayonPatch(this, 0, 0, width, height, enabled ? (danger ? 0x562d34 : CRAYON_COLORS.button) : 0x353b45, 1, { surface: 'button' });
     bg.setStrokeStyle(2, danger ? 0xc36b70 : 0x91a0b2, enabled ? 0.9 : 0.45);
     const text = menuButtonLabel(this, label, width, 16, enabled ? '#f8fafc' : '#737b86');
     if (enabled) {

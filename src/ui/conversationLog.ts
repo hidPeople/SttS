@@ -31,10 +31,10 @@ export class ConversationLog {
     paintConversationPanel(scene, design, 1100, 610, paint, decorations);
     const heading = scene.add.container(255, 57);
     const headingText = scene.add.text(0, 0, title, { fontFamily: GAME_FONT, fontSize: 24, fontStyle: 'bold', color: '#fff0e7', stroke: '#16202e', strokeThickness: 2 }).setOrigin(.5);
-    const headingPaint = new CrayonPatch(scene, 0, 0, Math.max(248, headingText.width + 48), 42, design === 'paper' ? 0x805350 : 0x304360, 1, { animateChanges: false });
+    const headingPaint = new CrayonPatch(scene, 0, 0, Math.max(248, headingText.width + 48), 42, design === 'paper' ? 0x805350 : 0x304360, 1, { animateChanges: false, surface: 'label' });
     heading.add([headingPaint, headingText]);
     const close = scene.add.container(1146, 98);
-    const closePaint = new CrayonPatch(scene, 0, 0, 35, 30, 0x26364a, .92, { animateChanges: false });
+    const closePaint = new CrayonPatch(scene, 0, 0, 35, 30, 0x26364a, .92, { animateChanges: false, surface: 'button' });
     const cross = scene.add.graphics().lineStyle(1.5, 0xf6ece0).lineBetween(-5, -5, 5, 5).lineBetween(5, -5, -5, 5);
     const closeHit = scene.add.rectangle(0, 0, 38, 34, 0, 0).setInteractive({ useHandCursor: true });
     const closeLog = (pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {

@@ -19,7 +19,7 @@ export function createMenuSettings(scene: Phaser.Scene, refreshScene: () => void
     fontFamily: GAME_FONT, fontSize: `${size}px`, color: '#f8fafc', fontStyle: 'bold',
   }).setOrigin(0.5);
   const button = (y: number, caption: string, action: () => void, x = 640, width = 330, danger = false) => {
-    const bg = new CachedCrayonPatch(scene, x, y, width, 44, danger ? 0x713943 : CRAYON_COLORS.button).setInteractive({ useHandCursor: true });
+    const bg = new CachedCrayonPatch(scene, x, y, width, 44, danger ? 0x713943 : CRAYON_COLORS.button, 1, { surface: 'button' }).setInteractive({ useHandCursor: true });
     bindMenuHover(bg, undefined, danger ? CRAYON_COLORS.dangerHover : CRAYON_COLORS.hover);
     onPrimaryClick(bg, action);
     KeyboardNavigation.for(scene).register(bg, { group: 'settings', activate: action });
@@ -34,7 +34,7 @@ export function createMenuSettings(scene: Phaser.Scene, refreshScene: () => void
     inSubmenu = false;
     const shade = scene.add.rectangle(640, 360, 1280, 720, 0x050607, 0.7).setInteractive();
     onPrimaryClick(shade, close);
-    const panel = new CachedCrayonPatch(scene, 640, 360, 500, 330, 0x242a33).setInteractive();
+    const panel = new CachedCrayonPatch(scene, 640, 360, 500, 330, 0x242a33, 1, { menuPaper: true }).setInteractive();
     root.add([shade, panel, label(250, ui('Settings', '設定'), 30)]);
     button(325, ui('Language: English', 'Language / 言語：日本語'), () => {
       toggleLanguage();

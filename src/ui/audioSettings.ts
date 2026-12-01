@@ -15,11 +15,11 @@ export function createAudioSettings(
   const root = scene.add.container(0, 0).setDepth(7000);
   const ui = (en: string, ja: string) => SETTINGS_STATE.language === 'ja' ? ja : en;
   const label = (x: number, y: number, value: string, size = 22) => scene.add.text(x, y, value, { fontFamily: GAME_FONT, fontSize: `${size}px`, color: '#f8fafc' }).setOrigin(0.5);
-  const panel = new CachedCrayonPatch(scene, 640, 360, 700, 460, 0x242a33, 1).setInteractive();
+  const panel = new CachedCrayonPatch(scene, 640, 360, 700, 460, 0x242a33, 1, { menuPaper: true }).setInteractive();
   root.add([shade, panel, label(640, 175, ui('Audio', '音量設定'), 30)]);
   const nav = KeyboardNavigation.for(scene);
   const button = (x: number, y: number, width: number, value: string, action: () => void) => {
-    const bg = new CachedCrayonPatch(scene, x, y, width, 42, CRAYON_COLORS.button, 1).setInteractive({ useHandCursor: true });
+    const bg = new CachedCrayonPatch(scene, x, y, width, 42, CRAYON_COLORS.button, 1, { surface: 'button' }).setInteractive({ useHandCursor: true });
     bg.on('pointerover', () => bg.setHoverColor(CRAYON_COLORS.hover)); bg.on('pointerout', () => bg.setHoverColor());
     onPrimaryClick(bg, action); nav.register(bg, { group: 'audio', activate: action }); root.add([bg, label(x, y, value)]);
   };
