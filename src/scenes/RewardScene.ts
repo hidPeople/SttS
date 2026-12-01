@@ -9,6 +9,7 @@ import { createDataIcon } from '../ui/dataIcon';
 import { CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
 import { addPlayerPortrait } from '../ui/playerPortrait';
+import { PortraitOverlay } from '../ui/portraitOverlay';
 import { preloadSprites } from '../ui/sprites';
 import { characterPortraitAssets } from '../models/portraitAssets';
 import { RELIC_HUD_LAYOUT, ICON_APPEARANCE, ICON_HUD_LAYOUT } from '../data/ui';
@@ -33,7 +34,7 @@ import { snapshotRunState, restoreRunState } from '../models/RunState';
 import { retryableBattleAutoSave, RUN_SAVES } from '../models/runSaves';
 import { openSaveLoad } from './SaveLoadScene';
 import type { CardDefinition, Rarity, RelicDefinition } from '../models/types';
-import { BattleScene, PLAYER_VISUAL_SCALE, PLAYER_VISUAL_X, PLAYER_VISUAL_Y } from './BattleScene';
+import { BattleScene, overlayFallbackPoint, PLAYER_VISUAL_SCALE, PLAYER_VISUAL_X, PLAYER_VISUAL_Y } from './BattleScene';
 import { PLAYER_DEFINITION } from '../data/player';
 
 
@@ -398,7 +399,11 @@ export class RewardScene extends Phaser.Scene {
     const player = this.add.container(PLAYER_VISUAL_X, PLAYER_VISUAL_Y);
     player.setScale(PLAYER_VISUAL_SCALE);
     player.setDepth(280);
-    player.add(addPlayerPortrait(this, 0, 0, this.portraitId));
+    const body = addPlayerPortrait(this, 0, 0, this.portraitId);
+    player.add(body);
+    if (RUN_STATE.portraitMarks.length) {
+      new PortraitOverlay(body, () => this.portraitId, overlayFallbackPoint).restore(RUN_STATE.portraitMarks);
+    }
   }
 
   private cardColor(card: CardDefinition): number {

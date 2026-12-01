@@ -1,6 +1,7 @@
 import { PLAYER_DEFINITION } from '../data/player';
 import { EVENT_BATTLES } from '../data/eventBattles';
 import type { LocalizedText } from './localization';
+import type { PortraitMark } from './portraitOverlay';
 import { EP_DAMAGE_PARTS, type BattleLogKind, type EpDamagePart, type StatusEffect } from './types';
 
 export type SavedStatus = {
@@ -31,6 +32,7 @@ export type RunState = {
   playerOrgasmByPart: EpPartRecord;
   playerRecentOrgasmByPart: EpPartRecord;
   playerStatuses: SavedStatus[];
+  portraitMarks: PortraitMark[];
   playerStatusActiveTurns: Partial<Record<StatusEffect, number>>;
   battleLogs: SavedBattleLogEntry[];
   nextBattleLogId: number;
@@ -67,6 +69,7 @@ export function createInitialRunState(): RunState { return {
   playerOrgasmByPart: createEpPartRecord('orgasmCount'),
   playerRecentOrgasmByPart: createEpPartRecord(),
   playerStatuses: [],
+  portraitMarks: [],
   playerStatusActiveTurns: {},
   battleLogs: [],
   nextBattleLogId: 1,
@@ -89,6 +92,7 @@ export function resetRunState(): void {
   RUN_STATE.playerOrgasmByPart = createEpPartRecord('orgasmCount');
   RUN_STATE.playerRecentOrgasmByPart = createEpPartRecord();
   RUN_STATE.playerStatuses = [];
+  RUN_STATE.portraitMarks = [];
   RUN_STATE.playerStatusActiveTurns = {};
   RUN_STATE.battleLogs = [];
   RUN_STATE.nextBattleLogId = 1;
@@ -114,6 +118,7 @@ export function restoreRunState(snapshot: RunStateSnapshot): void {
   RUN_STATE.playerOrgasmByPart = cloneEpPartRecord(snapshot.playerOrgasmByPart);
   RUN_STATE.playerRecentOrgasmByPart = cloneEpPartRecord(snapshot.playerRecentOrgasmByPart);
   RUN_STATE.playerStatuses = snapshot.playerStatuses.map(status => ({ ...status }));
+  RUN_STATE.portraitMarks = (snapshot.portraitMarks ?? []).map(mark => ({ ...mark }));
   RUN_STATE.playerStatusActiveTurns = { ...snapshot.playerStatusActiveTurns };
   RUN_STATE.battleLogs = snapshot.battleLogs.map(entry => ({
     ...entry,

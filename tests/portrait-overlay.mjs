@@ -60,6 +60,25 @@ test('a missing group skips placement, a single variant remains usable, and expi
   assert.deepEqual(chooseOverlayFiles(['a','b'], ['M'], new Map(), () => 0), ['a']);
 });
 
+test('normal slimes draw all permitted numbers and keep simultaneous parts distinct', () => {
+  const parts = ['M','B','C','V','A'];
+  for (const id of ['slime','slimeColony','aphrodisiacSlime']) {
+    const rule = overlayRules('enemyHit', { id })[0];
+    const files = Array.from({ length: 9 }, (_, i) => rule.material + '_' + (i + 1) + '.png');
+    for (const part of parts) {
+      const draws = new Set();
+      for (let i = 0; i < 90; i++) draws.add(chooseOverlayFiles(files,[part],new Map(),() => i / 90,rule.excludeByPart)[0]);
+      const excluded = part === 'M' ? [6,7,8] : part === 'B' ? [] : [6,7];
+      assert.deepEqual(draws, new Set(files.filter((_, i) => !excluded.includes(i + 1))));
+    }
+    const previous = new Map(parts.map(part => [part, files[0]]));
+    const drawn = chooseOverlayFiles(files, parts, previous, () => .25, rule.excludeByPart);
+    assert.equal(new Set(drawn).size, parts.length);
+    assert.ok(drawn.every(file => file && file !== files[0]));
+    assert.deepEqual(chooseOverlayFiles([files[5]], ['M','B'], previous, () => 0, rule.excludeByPart), [undefined,files[5]]);
+  }
+});
+
 test('old saves and expired or invalid marks load safely; valid stamps preserve their variant and jitter', () => {
   const m = { material: 'slime_blue', file: 'slime_blue_2.png', part: 'B', dx: .2, dy: .9, blend: .4, size: .6, age: 4 };
   assert.deepEqual(savedPortraitMarks(undefined), []);

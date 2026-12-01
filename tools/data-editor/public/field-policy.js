@@ -37,6 +37,7 @@ export function numericPolicy(key, context = {}) {
         if (['size', 'burstRadius'].includes(key)) return { step: 1, min: 0, exclusiveMin: key === 'size' };
     }
     if (context.declaration === 'PORTRAIT_OVERLAY_RULES' && key === 'heightRatio') return { step: 0.01, min: 0, exclusiveMin: true };
+    if (context.declaration === 'PORTRAIT_OVERLAY_RULES' && key === 'anchorY') return { step: 0.01, min: 0, max: 1 };
     if (context.declaration === 'PORTRAIT_OVERLAY_RULES' && key === 'unconnectedMOffsetRatio') return { step: 0.005, min: 0 };
     if (context.declaration === 'PORTRAIT_OVERLAY_STYLE') {
         if (['M','B','C','V','A'].includes(key)) return { step: 0.05, min: 0, exclusiveMin: true };

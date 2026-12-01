@@ -108,6 +108,26 @@ const result = () => ({ messages: [], causedPlayerOrgasm: false, damagedEnemies:
 const context = (s, extra = {}) => s.battleEventContext(extra);
 const hit = (s, target, amount) => s.applyEffectEpDamage(makeEffect('epDamage', target === s.player ? 'player' : 'selectedEnemy', amount), target, amount, context(s), result());
 
+test('only a peak caused by infestation stamps its color and damage part', async () => {
+  for (const [family, material] of [['Slime','slime_blue_tare'],['AphrodisiacSlime','slime_pink_tare']]) {
+    for (const part of ['A','V']) {
+      const s = fresh(), marks = [];
+      s.portraitOverlay.add = batch => marks.push(...batch);
+      s.playerBars.ribbon = { epEntryX: 0 };
+      const status = 'Infested' + part + '_' + family;
+      const cause = context(s, { source: 'status', status });
+      s.player.ep = s.player.maxEp - 2;
+      await s.applyPlayerEpDamage(1, [part], cause, 1);
+      assert.deepEqual(marks, []);
+      await s.applyPlayerEpDamage(1, [part], cause, 1);
+      assert.deepEqual(marks.map(m => [m.rule.material, m.rule.anchorY, m.part]), [[material, .1, part]]);
+      s.player.ep = s.player.maxEp - 1;
+      await s.applyPlayerEpDamage(1, [part], { ...cause, source: 'system' }, 1);
+      assert.equal(marks.length, 1);
+    }
+  }
+});
+
 test('per-turn status growth changes actual EP damage; sensitivity copying replaces it temporarily', () => {
   const s = fresh(), enemy = s.enemy;
   enemy.addStatus('SuccubusFluid', 2);

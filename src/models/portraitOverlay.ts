@@ -1,5 +1,5 @@
 import { PORTRAIT_OVERLAY_RULES, PORTRAIT_OVERLAY_STYLE, type PortraitOverlayRule } from '../data/epPresentation';
-import { EP_DAMAGE_PARTS, type EnemyDefinition, type EpDamagePart } from './types';
+import { EP_DAMAGE_PARTS, type EnemyDefinition, type EpDamagePart, type StatusEffect } from './types';
 
 export interface PortraitMark {
   material: string;
@@ -13,10 +13,14 @@ export interface PortraitMark {
   besideM?: true; // 部位も接続もなかったときの付着。dxで選んだ左右を保存する。
 }
 
-export function overlayRules(trigger: PortraitOverlayRule['trigger'], enemy: EnemyDefinition): PortraitOverlayRule[] {
+export function overlayRules(trigger: 'enemyHit' | 'enemyOrgasm', enemy: EnemyDefinition): PortraitOverlayRule[] {
   return PORTRAIT_OVERLAY_RULES.filter(rule => rule.trigger === trigger
     && (!rule.enemyIds || rule.enemyIds.includes(enemy.id))
     && (!rule.trait || enemy.traits?.includes(rule.trait)));
+}
+
+export function statusDamageOrgasmRules(status: StatusEffect): PortraitOverlayRule[] {
+  return PORTRAIT_OVERLAY_RULES.filter(rule => rule.trigger === 'statusDamageOrgasm' && rule.statuses?.includes(status));
 }
 
 /** The first player turn after application stays at full strength. */
@@ -42,43 +46,41 @@ export interface OverlayPlacement {
 
 /** Plan all simultaneous placements of one material before committing any of them. */
 export function chooseOverlayFiles(files: readonly string[], parts: readonly EpDamagePart[],
-  previous: ReadonlyMap<EpDamagePart, string>, random = Math.random): string[] {
+  previous: ReadonlyMap<EpDamagePart, string>, random = Math.random,
+  excludeByPart?: PortraitOverlayRule['excludeByPart']): (string | undefined)[] {
   if (!files.length) return [];
   const last = new Map(previous);
-  const chosen: string[] = [];
-  const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
+  const chosen: (string | undefined)[] = [];
   for (let start = 0; start < parts.length; start += files.length) {
-    const available = new Set(files);
-    const seen = new Set<EpDamagePart>();
-    const exclusions: (string | undefined)[] = [];
     const round = parts.slice(start, start + files.length);
-    for (const part of round) {
-      // Within a round all files are distinct, so only its first stamp on a part needs the old exclusion.
-      const excluded = seen.has(part) ? undefined : last.get(part);
-      const options = [...available].filter(file => file !== excluded);
-      let file: string;
-      if (options.length) {
-        file = pick(options);
-      } else {
-        // The sole unused file is forbidden here. Exchange an earlier draw if it can use that file.
-        const spare = excluded!;
-        const swaps = exclusions.flatMap((prior, i) => prior !== spare ? [start + i] : []);
-        if (swaps.length) {
-          const index = pick(swaps);
-          file = chosen[index];
-          chosen[index] = spare;
-          available.delete(spare);
-        } else {
-          // All parts exclude the same remaining file. Prefer avoiding a repeat on the same part.
-          file = files.length === 1 ? files[0] : pick(files.filter(f => f !== spare));
-        }
+    const options = round.map((part, index) => {
+      const excluded = excludeByPart?.[part];
+      const allowed = files.filter(file => !excluded?.includes(Number(file.match(/_(\d+)\.png$/i)?.[1])));
+      const pool = allowed.length > 1 && round.indexOf(part) === index
+        ? allowed.filter(file => file !== last.get(part)) : allowed;
+      const first = Math.floor(random() * pool.length);
+      return [...pool.slice(first), ...pool.slice(0, first)];
+    });
+    // Reassign an earlier stamp if a more restricted part needs its variant.
+    const owner = new Map<string, number>();
+    const assign = (index: number, visited: Set<string>): boolean => {
+      for (const file of options[index]) {
+        if (visited.has(file)) continue;
+        visited.add(file);
+        const other = owner.get(file);
+        if (other !== undefined && !assign(other, visited)) continue;
+        owner.set(file, index);
+        return true;
       }
-      available.delete(file);
+      return false;
+    };
+    round.forEach((_, index) => assign(index, new Set()));
+    const distinct = new Map([...owner].map(([file, index]) => [index, file]));
+    round.forEach((part, index) => {
+      const file = distinct.get(index) ?? options[index].find(f => f !== last.get(part)) ?? options[index][0];
       chosen.push(file);
-      exclusions.push(excluded);
-      seen.add(part);
-    }
-    round.forEach((part, index) => last.set(part, chosen[start + index]));
+      if (file) last.set(part, file);
+    });
   }
   return chosen;
 }

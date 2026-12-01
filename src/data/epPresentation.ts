@@ -1,19 +1,26 @@
-import type { EnemyTrait } from '../models/types';
+import type { EnemyTrait, EpDamagePart, StatusEffect } from '../models/types';
 
 export interface PortraitOverlayRule {
   material: string; // image/overlay/<material>_<連番>.png
-  trigger: 'enemyHit' | 'enemyOrgasm';
+  trigger: 'enemyHit' | 'enemyOrgasm' | 'statusDamageOrgasm';
   enemyIds?: string[];
   trait?: EnemyTrait;
+  statuses?: StatusEffect[]; // statusDamageOrgasmの原因になった状態異常。
+  excludeByPart?: Partial<Record<EpDamagePart, number[]>>; // 部位ごとに抽選から外す素材の連番。
+  anchorY?: number; // 素材内の部位基準位置。上端0～下端1。
   heightRatio: number; // 立ち絵表示高に対する付着画像の高さ。
   fade: 'topDown' | 'centerOut';
   unconnectedMOffsetRatio?: number; // 攻撃部位も接続もないenemyOrgasm時、Mから左右にずらす距離（立ち絵表示高比）。省略で付着なし。
 }
 
+const SLIME_OVERLAY_EXCLUSIONS = { M: [6, 7, 8], C: [6, 7], V: [6, 7], A: [6, 7] };
+
 export const PORTRAIT_OVERLAY_RULES: PortraitOverlayRule[] = [
-  { material: 'slime_blue', trigger: 'enemyHit', enemyIds: ['slime', 'slimeColony'], heightRatio: 0.17, fade: 'topDown' },
-  { material: 'slime_pink', trigger: 'enemyHit', enemyIds: ['aphrodisiacSlime'], heightRatio: 0.17, fade: 'topDown' },
-  { material: 'milk', trigger: 'enemyOrgasm', trait: 'male', heightRatio: 0.13, fade: 'topDown', unconnectedMOffsetRatio: 0.015 },
+  { material: 'slime_blue', trigger: 'enemyHit', enemyIds: ['slime', 'slimeColony'], excludeByPart: SLIME_OVERLAY_EXCLUSIONS, heightRatio: 0.17, fade: 'topDown' },
+  { material: 'slime_pink', trigger: 'enemyHit', enemyIds: ['aphrodisiacSlime'], excludeByPart: SLIME_OVERLAY_EXCLUSIONS, heightRatio: 0.17, fade: 'topDown' },
+  { material: 'slime_blue_tare', trigger: 'statusDamageOrgasm', statuses: ['InfestedA_Slime', 'InfestedV_Slime'], anchorY: 0.1, heightRatio: 0.17, fade: 'topDown' },
+  { material: 'slime_pink_tare', trigger: 'statusDamageOrgasm', statuses: ['InfestedA_AphrodisiacSlime', 'InfestedV_AphrodisiacSlime'], anchorY: 0.1, heightRatio: 0.17, fade: 'topDown' },
+  { material: 'milk', trigger: 'enemyOrgasm', trait: 'male', heightRatio: 0.13, fade: 'topDown', unconnectedMOffsetRatio: 0.032 },
 ];
 
 export const PORTRAIT_OVERLAY_STYLE = {

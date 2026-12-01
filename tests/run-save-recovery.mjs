@@ -118,6 +118,15 @@ try {
   assert.equal(retryableBattleAutoSave(prologue, 'battle'), undefined);
 
   const withRemoved = JSON.parse(JSON.stringify(saved));
+  const mark = { material: 'slime_blue_tare', file: 'slime_blue_tare_2.png', part: 'V', age: 2, blend: .2, dx: .3, dy: .4, size: .5 };
+  const rewardWithMarks = normalizeSave({ ...saved, scene: 'reward', run: { ...run, portraitMarks: [mark] }, sceneState: { cardIds: [], relicIds: [] } }).save;
+  m.restoreRunState(rewardWithMarks.run);
+  m.advanceRunBattle();
+  assert.deepEqual(m.RUN_STATE.portraitMarks, [mark], 'advancing past rewards leaves aging to the first turn');
+  m.RUN_STATE.portraitMarks[0].age++;
+  assert.equal(rewardWithMarks.run.portraitMarks[0].age, 2);
+  m.restoreBodyProgress(rewardWithMarks.run);
+  assert.deepEqual(m.RUN_STATE.portraitMarks, []);
   withRemoved.sceneState.deck.exhaustedPile = [{uid:'adapt-9999',cardId:'adapt',generated:false}];
   const removedSave = normalizeSave(withRemoved).save;
   assert.equal(removedSave.sceneState.deck.exhaustedPile[0].cardId, 'adapt');

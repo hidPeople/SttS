@@ -52,8 +52,8 @@ export class PortraitOverlay {
     }
     const selected = new Map<OverlayPlacement, string>();
     for (const [material, group] of byMaterial) {
-      const files = chooseOverlayFiles(families.get(material) ?? [], group.map(p => p.part), previous);
-      files.forEach((file, i) => selected.set(group[i], file));
+      const files = chooseOverlayFiles(families.get(material) ?? [], group.map(p => p.part), previous, Math.random, group[0].rule.excludeByPart);
+      files.forEach((file, i) => { if (file) selected.set(group[i], file); });
     }
     for (const placement of placements) {
       const file = selected.get(placement);
@@ -132,12 +132,17 @@ export class PortraitOverlay {
       : this.fallback(DEFAULT_PORTRAIT_EP_POINTS[mark.part]);
     const a = anchor(mark.part === 'B' ? points?.B1 ?? points?.B : points?.[mark.part]);
     const b = mark.part === 'B' ? anchor(points?.B2 ?? points?.B) : a;
-    const stampH = Math.max(1, height * rule.heightRatio * style.partScale[mark.part] * (0.8 + 0.4 * mark.size));
+    const scale = mark.besideM ? 1 : style.partScale[mark.part];
+    const stampH = Math.max(1, height * rule.heightRatio * scale * (0.8 + 0.4 * mark.size));
     const stampW = stampH * art.naturalWidth / art.naturalHeight;
     const spread = mark.part === 'M' ? 0 : height * style.spreadRatio;
-    const sideOffset = mark.besideM === true ? height * (rule.unconnectedMOffsetRatio ?? 0) * (mark.dx < 0.5 ? -1 : 1) : 0;
-    const x = a.x + (b.x - a.x) * mark.blend + (2 * mark.dx - 1) * spread + sideOffset - stampW / 2;
-    const y = a.y + (b.y - a.y) * mark.blend + (2 * mark.dy - 1) * spread - stampH * (mark.part === 'B' ? style.bAnchorY : style.anchorY);
+    const radius = mark.besideM ? height * (rule.unconnectedMOffsetRatio ?? 0) : 0;
+    const angle = mark.dy * Math.PI / 4;
+    const sideX = radius * Math.cos(angle) * (mark.dx < 0.5 ? -1 : 1);
+    const sideY = -radius * Math.sin(angle);
+    const anchorY = rule.anchorY ?? (mark.part === 'B' ? style.bAnchorY : style.anchorY);
+    const x = a.x + (b.x - a.x) * mark.blend + (2 * mark.dx - 1) * spread + sideX - stampW / 2;
+    const y = a.y + (b.y - a.y) * mark.blend + (2 * mark.dy - 1) * spread + sideY - stampH * anchorY;
 
     // Limit uploads to the visible detail level, even for unusually large portrait definitions.
     const rasterScale = Math.min(1, 192 / Math.max(stampW, stampH));

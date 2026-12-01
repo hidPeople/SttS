@@ -69,6 +69,7 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
     eventBattleId: r.eventBattleId === undefined ? undefined : known(EVENT_BATTLES, r.eventBattleId) ? r.eventBattleId : bad(undefined),
     deckIds: ids(r.deckIds, CARD_DEFINITIONS, d.deckIds), relicIds: ids(r.relicIds, RELIC_DEFINITIONS, d.relicIds),
     encounterEnemyIds: ids(r.encounterEnemyIds, ENEMY_DEFINITIONS).slice(0, MAX_ENCOUNTER_ENEMIES),
+    portraitMarks: savedPortraitMarks(r.portraitMarks),
     playerHp: num(r.playerHp, d.playerHp), playerEp: num(r.playerEp), playerOrgasmCount: int(r.playerOrgasmCount),
     playerEpReserveValue: num(r.playerEpReserveValue), playerEpDamageByPart: partRecord(r.playerEpDamageByPart, d.playerEpDamageByPart),
     playerOrgasmByPart: partRecord(r.playerOrgasmByPart, d.playerOrgasmByPart), playerRecentOrgasmByPart: partRecord(r.playerRecentOrgasmByPart),

@@ -22,6 +22,10 @@ export function validateSpriteModels(models) {
                     if (!rule?.material?.trim() || !(rule.heightRatio > 0)) add(model, item, '素材名と正のheightRatioを指定してください。');
                     if (rule?.unconnectedMOffsetRatio !== undefined && !(rule.unconnectedMOffsetRatio >= 0))
                         add(model, item, 'unconnectedMOffsetRatioは0以上です。');
+                    if (rule?.anchorY !== undefined && !(rule.anchorY >= 0 && rule.anchorY <= 1))
+                        add(model, item, 'anchorYは0～1です。');
+                    if (rule?.trigger === 'statusDamageOrgasm' && !rule.statuses?.length)
+                        add(model, item, 'statusDamageOrgasmには原因となるstatusesを指定してください。');
                 }
             }
             if (decl.name === 'DEFAULT_PORTRAIT_EP_POINTS') {

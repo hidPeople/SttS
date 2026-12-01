@@ -45,7 +45,7 @@ import { EndTurnPaint } from '../ui/endTurnPaint';
 import { preloadCrayonMaterial } from '../ui/crayonMaterial';
 import { addPlayerPortrait, PortraitTransition, bringPlayerPortraitForward } from '../ui/playerPortrait';
 import { PortraitOverlay } from '../ui/portraitOverlay';
-import { overlayRules, type ActionOverlayHits } from '../models/portraitOverlay';
+import { overlayRules, statusDamageOrgasmRules, type ActionOverlayHits } from '../models/portraitOverlay';
 import { PortraitFlash } from '../ui/portraitFlash';
 import { ConversationWindow, preloadConversationAssets } from '../ui/conversation';
 import { battleLogColor } from '../ui/battleLogStyle';
@@ -298,6 +298,13 @@ export const PLAYER_VISUAL_X = 145;
 export const PLAYER_VISUAL_Y = PLAYER_STATUS_HUD_LAYOUT.y + PLAYER_STATUS_HUD_LAYOUT.iconSize / 2;
 export const PLAYER_VISUAL_SCALE = PLAYER_PORTRAIT.battleScale;
 const PORTRAIT_SCREEN_REGION = { x: 0, y: PLAYER_VISUAL_Y, width: PLAYER_VISUAL_X * 2, height: SCREEN_HEIGHT - PLAYER_VISUAL_Y };
+
+export function overlayFallbackPoint(point: { x: number; y: number }, visualY = PLAYER_VISUAL_Y) {
+  return {
+    x: (point.x - 0.5) * PORTRAIT_SCREEN_REGION.width / PLAYER_VISUAL_SCALE,
+    y: (PLAYER_VISUAL_Y + point.y * PORTRAIT_SCREEN_REGION.height - visualY) / PLAYER_VISUAL_SCALE,
+  };
+}
 // Screen-space anchor from the original placeholder; independent of portrait placement and pose.
 export const PLAYER_EFFECT_X = 145;
 export const PLAYER_EFFECT_Y = 456;
@@ -770,7 +777,6 @@ export class BattleScene extends Phaser.Scene {
       lastEpDamageParts: [...this.player.lastEpDamageParts],
     };
     const sceneState: BattleSceneSaveState = {
-      portraitMarks: this.portraitOverlay.snapshot(),
       rngState: this.rngState,
       statusRuntime: this.statusRuntime.snapshot([this.player, ...this.enemies]),
       turnEpEffects: this.turnEpEffects.snapshot(this.enemies),
@@ -798,6 +804,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   persistRunVitals(): void {
+    RUN_STATE.portraitMarks = this.portraitOverlay.snapshot();
     saveRunVitals(
       this.player.hp,
       this.player.ep,
@@ -1002,11 +1009,8 @@ export class BattleScene extends Phaser.Scene {
       () => this.player.statuses.get('Aftershocks') ?? 0);
     idleLayer.once('destroy', () => { this.syncIdleMotion = undefined; });
     this.portraitSigil = new PortraitSigil(this, this.playerBody, () => this.currentPortraitId);
-    this.portraitOverlay = new PortraitOverlay(this.playerBody, () => this.currentPortraitId, point => ({
-      x: (point.x - 0.5) * PLAYER_VISUAL_X * 2 / PLAYER_VISUAL_SCALE,
-      y: (PLAYER_VISUAL_Y + point.y * (SCREEN_HEIGHT - PLAYER_VISUAL_Y) - this.playerVisualY()) / PLAYER_VISUAL_SCALE,
-    }));
-    this.portraitOverlay.restore(this.resumeState?.portraitMarks);
+    this.portraitOverlay = new PortraitOverlay(this.playerBody, () => this.currentPortraitId, point => overlayFallbackPoint(point, this.playerVisualY()));
+    this.portraitOverlay.restore(this.resumeState?.portraitMarks ?? RUN_STATE.portraitMarks);
     this.playerPortraitTransition = new PortraitTransition(this.playerBody, this.portraitOverlay);
     this.portraitLoading = new PortraitLoading(
       id => this.textures.exists(characterPortraitAssets[id].textureKey),
@@ -5802,6 +5806,11 @@ export class BattleScene extends Phaser.Scene {
         }
 
         orgasmed = true;
+        if (context?.source === 'status' && context.status) {
+          for (const rule of statusDamageOrgasmRules(context.status)) {
+            this.portraitOverlay.add(hitParts.map(part => ({ rule, part })));
+          }
+        }
         if (flashCount <= 1 && oneFlashOrgasmsInDamage >= ORGASM_CONTINUOUS_ONE_FLASH_THRESHOLD) {
           if (continuousOrgasmCount === 0) {
             this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.ContinuousOrgasms, {
