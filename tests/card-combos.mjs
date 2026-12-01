@@ -10,7 +10,7 @@ finally { await server.close(); }
 const { Deck, ComboRelics, TurnEpEffects, Player, Enemy, CARD_DEFINITIONS: cards, RELIC_DEFINITIONS: relics, PLAYER_DEFINITION, ENEMY_DEFINITIONS } = m;
 const source = ts.createSourceFile('battle.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),99,true);
 const cls = source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
-const names = ['applyStatusToCombatant','canApplyEnemyBodyPartStatus','enemyHasBodyPartStatus','bodyPartStatusForKind','enemyBodyPartStatus','drawCards','executeEffect','executeEffects','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardPlayBlockReason','cardPrimaryTargetEnemy','selectEnemy','cardTargetOccupancyMessage','rejectCardPlay','playCard','resolveFlavorLines','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','queueComboEvent','flushComboActions','applyCardEffect','applyExclusiveStatus','highestStatusInGroup','nextStatusForGroup','maxStatusGroupRank','statusForGroupRank'];
+const names = ['applyStatusToCombatant','canApplyEnemyBodyPartStatus','enemyHasBodyPartStatus','bodyPartStatusForKind','enemyBodyPartStatus','drawCards','executeEffect','executeEffects','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardPlayBlockReason','cardPrimaryTargetEnemy','selectEnemy','cardTargetOccupancyMessage','rejectCardPlay','playCard','resolveFlavorLines','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','queueComboEvent','flushComboActions','presentDefeatedEnemies','applyCardEffect','applyExclusiveStatus','highestStatusInGroup','nextStatusForGroup','maxStatusGroupRank','statusForGroupRank'];
 const js = ts.transpileModule('class Harness {'+names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 const deps = {...m, makeEffect:m.effect, MAX_HAND_SIZE:10, localize:m.localize, l:m.text};
 const Harness = new Function(...Object.keys(deps),js+';return Harness;')(...Object.values(deps));
@@ -32,7 +32,7 @@ function fresh(ids=[]) {
  h.applyEffectHpDamage=async(_e,target,amount,_c,r)=>{h.events.push(['hp',amount]);target.takeHpDamage(amount);r.damagedEnemies.set(target,amount);};
  h.applyEffectEpDamage=async(e,target,amount,c,r)=>{r.onApplied?.(c);h.events.push(['ep',target===h.player?'player':'enemy',amount,target===h.player?h.resolvePlayerEpDamageParts(e,c):[]]);if(h.cardEpTotals&&(c.damageOrigin??c.source)!=='relic')h.cardEpTotals[target===h.player?'player':'enemy']+=amount;};
  h.applyEffectStatus=async(e,target,amount)=>{h.events.push(['status',e.status]);target.addStatus(e.status,amount);};
- h.applyEffectEnergyGain=amount=>{h.player.energy+=amount;};h.renderHand=async()=>{};h.defeatEnemy=async()=>{};
+ h.applyEffectEnergyGain=amount=>{h.player.energy+=amount;};h.renderHand=async()=>{};h.defeatedEnemyPresented=new Set();h.defeatEnemy=async()=>{};
  h.setPlayerEpReserveValue=value=>{h.playerEpReserveValue=value;};h.setPlayerEpByEffect=async value=>{h.player.ep=value;};
  return h;
 }

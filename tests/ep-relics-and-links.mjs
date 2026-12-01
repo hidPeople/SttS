@@ -12,7 +12,7 @@ try {
 const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, CARD_DEFINITIONS, STATUS_DESCRIPTIONS, EFFECT_TIMINGS, FLAVOR_EVENTS, TurnEpEffects, StatusRuntime, effect: makeEffect } = m;
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
-const names = ['effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'roundModifiedPlayerEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'runContinuousPlayerOrgasmFinalHooks', 'applyContinuousPlayerOrgasmHpDamage', 'continuousPlayerOrgasmHpDamagePerOrgasm', 'applyEffectHpDamage'];
+const names = ['presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'roundModifiedPlayerEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'runContinuousPlayerOrgasmFinalHooks', 'applyContinuousPlayerOrgasmHpDamage', 'continuousPlayerOrgasmHpDamagePerOrgasm', 'applyEffectHpDamage'];
 const methods = names.map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const motionServer = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
@@ -70,6 +70,7 @@ test('relic effects proceed without waiting for icon animations in batch and dir
 
 function fresh(relics = []) {
   const s = new Harness();
+  s.overlayStatusesThisTurn = new Set();
   s.battleRandom = () => Math.random();
   s.portraitOverlay = { advanceTurn() {}, add() {}, actionHits: () => new m.ActionOverlayHits(() => {}) };
   s.deck = new m.Deck([]); s.flushComboActions = async () => {};
@@ -122,8 +123,23 @@ test('only a peak caused by infestation stamps its color and damage part', async
       await s.applyPlayerEpDamage(1, [part], cause, 1);
       assert.deepEqual(marks.map(m => [m.rule.material, m.rule.anchorY, m.part]), [[material, .1, part]]);
       s.player.ep = s.player.maxEp - 1;
+      await s.applyPlayerEpDamage(1, [part], cause, 1);
+      assert.equal(marks.length, 1);
+      s.player.ep = s.player.maxEp - 1;
       await s.applyPlayerEpDamage(1, [part], { ...cause, source: 'system' }, 1);
       assert.equal(marks.length, 1);
+      const otherStatus = 'Infested' + part + '_' + (family === 'Slime' ? 'AphrodisiacSlime' : 'Slime');
+      s.player.ep = s.player.maxEp - 1;
+      await s.applyPlayerEpDamage(1, [part], { ...cause, status: otherStatus }, 1);
+      assert.equal(marks.length, 2);
+      const otherPart = part === 'V' ? 'A' : 'V';
+      s.player.ep = s.player.maxEp - 1;
+      await s.applyPlayerEpDamage(1, [otherPart], { ...cause, status: 'Infested' + otherPart + '_' + family }, 1);
+      assert.equal(marks.length, 3, 'same color at a different part has its own status ID');
+      await s.startTurnCounters();
+      s.player.ep = s.player.maxEp - 1;
+      await s.applyPlayerEpDamage(1, [part], cause, s.player.maxEp + 1);
+      assert.equal(marks.length, 4, 'two peaks within a single hit leave one new mark');
     }
   }
 });
@@ -284,6 +300,42 @@ test('yoga observes absolute 10-orgasm boundaries, including several skipped int
   await s.runPlayerOrgasmHooks(25, 9); assert.equal(s.player.hp, 30); assert.equal(s.player.energy, 7);
   s.isPlayerTurn = false;
   await s.runPlayerOrgasmHooks(1, 39); assert.equal(s.player.hp, 35); assert.equal(s.player.energy, 7);
+});
+
+test('start-of-action infestation resolves a lethal nested drain before the next status or player input', async () => {
+  for (const lastEnemy of [false, true]) {
+    const s = fresh(['succubusBlood', 'neverSkipPussyDay', 'provocateur']);
+    const a = s.enemy, b = s.enemies[1], order = [];
+    if (lastEnemy) s.enemies = [a];
+    a.addStatus('InsertV'); a.addStatus('Aphrodisiac'); a.hp = 1; a.ep = a.maxEp - 1;
+    s.player.ep = s.player.maxEp - 1;
+    const statuses = ['InfestedV_Slime', 'InfestedA_AphrodisiacSlime'];
+    s.statusTriggersForTiming = () => statuses.map(status => ({ owner: s.player, status }));
+    s.applyStatusTriggerEffects = async ({ status }) => {
+      order.push(status);
+      await s.applyPlayerEpDamage(1, ['V'], context(s, { source: 'status', status }), 1);
+    };
+    s.resolveRegularPlayerOrgasm = async () => {
+      s.player.recoverFromOrgasm(0);
+      s.queuePlayerOrgasmRelicDamage();
+      await s.withOrgasmRelicDamage(async () => {});
+    };
+    s.resolveEnemyOrgasm = async enemy => {
+      await s.applyRelicTriggerBatch(s.relicTriggersForTiming(EFFECT_TIMINGS.EnemyOrgasm), { triggerEnemy: enemy });
+      enemy.resetEpAfterOrgasm();
+    };
+    s.hpDrainEffect = async () => {};
+    for (const name of ['showHpDamageBarChip','queueComboEvent','recordEnemyDefeatCauseIfNeeded','addHpDrainBattleLog']) s[name] = () => {};
+    s.defeatedEnemyPresented = new Set();
+    s.defeatEnemy = async enemy => {
+      assert.equal(enemy, a); assert.equal(enemy.hp, 0);
+      order.push('defeat A'); s.defeatedEnemyPresented.add(enemy);
+    };
+    await s.runPlayerActionStartHooks();
+    assert.deepEqual(order, lastEnemy ? [statuses[0], 'defeat A'] : [statuses[0], 'defeat A', statuses[1]]);
+    assert.equal(await s.presentDefeatedEnemies(), lastEnemy);
+    assert.equal(b.ep, 0, 'infestation does not activate the card-only provocateur relic');
+  }
 });
 
 test('marathon consumes extra Aftershocks per energy including the final partial batch', async () => {

@@ -19,8 +19,8 @@ export function overlayRules(trigger: 'enemyHit' | 'enemyOrgasm', enemy: EnemyDe
     && (!rule.trait || enemy.traits?.includes(rule.trait)));
 }
 
-export function statusDamageOrgasmRules(status: StatusEffect): PortraitOverlayRule[] {
-  return PORTRAIT_OVERLAY_RULES.filter(rule => rule.trigger === 'statusDamageOrgasm' && rule.statuses?.includes(status));
+export function statusDamageOrgasmRule(status: StatusEffect): PortraitOverlayRule | undefined {
+  return PORTRAIT_OVERLAY_RULES.find(rule => rule.trigger === 'statusDamageOrgasm' && rule.statuses?.includes(status));
 }
 
 /** The first player turn after application stays at full strength. */

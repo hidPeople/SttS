@@ -61,6 +61,7 @@ export interface BattleSceneSaveState {
   playerOrgasmsThisCycle: number;
   playerEpReserveValue: number;
   completedTurnEvents: [number, number][];
+  overlayStatusesThisTurn?: StatusEffect[];
   touchCounts: { dormantSigil: number; arousedSigil: number; body: number; head: number };
   player: PlayerBattleSnapshot;
   enemies: EnemySnapshot[];

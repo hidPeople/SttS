@@ -15,7 +15,7 @@ const { RELIC_DEFINITIONS } = await server.ssrLoadModule('/src/data/relics.ts');
 await server.close();
 const source=ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),ts.ScriptTarget.Latest,true);
 const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
-const names=['applyCardEffect','executeEffects','executeEffect','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','enemyWithStatus','uniqueEnemies'];
+const names=['presentDefeatedEnemies','applyCardEffect','executeEffects','executeEffect','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','enemyWithStatus','uniqueEnemies'];
 const code=ts.transpileModule(`class Harness {${names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n')}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 const Harness=new Function('connectedTargets','connectedParts','canCopyCard','RELIC_DEFINITIONS','Enemy','FLAVOR_EVENTS','EP_DAMAGE_PARTS','evaluateConditions','localize',code+';return Harness;')(connectedTargets,connectedParts,canCopyCard,RELIC_DEFINITIONS,Enemy,FLAVOR_EVENTS,EP_DAMAGE_PARTS,evaluateConditions,x=>x);
 function setup(statuses){
@@ -30,7 +30,7 @@ function setup(statuses){
   if(target instanceof Enemy){target.hp=0;result.damagedEnemies.set(target,amount);h.events.push('enemy defeated');}
   else {h.events.push({amount,parts:h.resolvePlayerEpDamageParts(effect,context)});}
  };
- h.defeatEnemy=async()=>{h.events.push('victory check');};
+ h.defeatedEnemyPresented=new Set();h.defeatEnemy=async()=>{h.events.push('victory check');};
  return h;
 }
 test('fixed EP self damage executes after the last enemy dies, before victory handling',async()=>{

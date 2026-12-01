@@ -64,6 +64,25 @@ battle.handInputLocked = false; assert.equal(states.at(-1), true);
 const count = states.length; battle.handInputLocked = false; assert.equal(states.length, count);
 battle.isGameOver = true; assert.equal(states.at(-1), false);
 
+// Releasing over the log after dragging can also dispatch the panel's click.
+const log = harness('src/scenes/BattleScene.ts', 'BattleScene', ['createBattleLogPanel','maxBattleLogScrollOffset','pushBattleLog','closeLogHistoryMode'], {
+  onPrimaryClick: (obj, fn) => obj.on('click', fn), setPunctuationAwareWordWrap() {}, GAME_FONT: '', RUN_STATE: {},
+  Phaser: { Math: { Clamp: (value, min, max) => Math.min(max, Math.max(min, value)) } },
+});
+const widget = () => Object.assign(new EventEmitter(), { setInteractive() {}, setOrigin() {}, setStrokeStyle() {}, setDepth() {} });
+Object.assign(log, { add: { rectangle: widget, text: widget, container: (x,y) => ({ x,y,setDepth() {} }) },
+  input: Object.assign(new EventEmitter(), { setDraggable() {} }), battleLogs: Array.from({ length: 40 }, (_, id) => ({ id })),
+  renderBattleLog() {}, nextBattleLogId: 40 });
+log.createBattleLogPanel();
+log.logHitArea.emit('click', {});
+log.logScrollbar.emit('drag', { y: 265, leftButtonDown: () => true });
+const offset = log.logScrollOffset;
+assert.ok(offset > 0);
+log.logHitArea.emit('click', {}); assert.equal(log.logScrollOffset, offset);
+log.pushBattleLog('system', 'new'); assert.equal(log.logScrollOffset, offset + 1);
+log.input.emit('pointerdown', { button: 0, x: 0, y: 0 });
+assert.equal(log.logScrollOffset, 0); assert.equal(log.logHistoryMode, false);
+
 // Event pagination only reads current thumbnails, not the entire gallery.
 const gallery = Array.from({ length: 14 }, (_, i) => ({ conversationId: `event-${i}`, thumbnail: `thumb-${i}` }));
 const extra = harness('src/scenes/ExtraScene.ts', 'ExtraScene', ['currentEventPage', 'loadEventThumbnails'], {

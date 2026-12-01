@@ -36,6 +36,7 @@ try {
       comboCounters: { burusera: 2 },
       rngState: 123, turn: clock.turn, orgasmHistory: clock.snapshot().orgasmHistory, isPlayerTurn: true, canEndTurn: true, selectedEnemyIndex: 1,
       cardsPlayedThisTurn: 2, playerOrgasmsThisCycle: 1, playerEpReserveValue: 0, completedTurnEvents: [[1, 1]],
+      overlayStatusesThisTurn: ['InfestedA_Slime', 'InfestedV_AphrodisiacSlime'],
       touchCounts: { dormantSigil: 1, arousedSigil: 0, body: 0, head: 0 },
       player: { hp: player.hp, ep: player.ep, block: 2, energy: 4, statuses: [...player.statuses],
         orgasmCount: 0, orgasmsThisBattle: 1, epDamageByPart: player.epDamageByPart, orgasmByPart: player.orgasmByPart,
@@ -197,6 +198,7 @@ try {
   h.create(); running = true; h.events.emit('create');
   assert.deepEqual(h.displayedHand, state.deck.hand.map(card => card.uid));
   assert.equal(h.canEndTurn, true);
+  assert.deepEqual([...h.overlayStatusesThisTurn], ['InfestedA_Slime', 'InfestedV_AphrodisiacSlime']);
   assert.equal(h.enemyLinkedCards.get(h.deck.hand[1].definition), nextEnemies[1]);
   assert.equal(h.deck.hand[1].definition.purgeStatus, 'InsertA'); assert.equal(h.resumeState, undefined);
   const restoredCopy=h.deck.hand.find(card=>card.uid===copiedCard.uid);

@@ -1055,14 +1055,17 @@
 
 定義: [src/data/epPresentation.ts](../../src/data/epPresentation.ts) ／ [使い方](assets.md)
 
-関連する型: [EnemyTrait](reference-types.md#enemytrait)
+関連する型: [EnemyTrait](reference-types.md#enemytrait) / [StatusEffect](reference-types.md#statuseffect) / [StatusApplication](reference-types.md#statusapplication) / [EpDamagePart](reference-types.md#epdamagepart)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
 | <code>material</code> | 必須 | <code>string</code> | image/overlay/&lt;material&gt;_&lt;連番&gt;.png |
-| <code>trigger</code> | 必須 | <code>'enemyHit' &#124; 'enemyOrgasm'</code> |  |
+| <code>trigger</code> | 必須 | <code>'enemyHit' &#124; 'enemyOrgasm' &#124; 'statusDamageOrgasm'</code> |  |
 | <code>enemyIds</code> | 任意 | <code>string[]</code> | enemies.ts / ENEMY_DEFINITIONSのキー |
 | <code>trait</code> | 任意 | <code>EnemyTrait</code> |  |
+| <code>statuses</code> | 任意 | <code>StatusEffect[]</code> | StatusEffect。所有者別の初期状態はStatusApplication。statusDamageOrgasmの原因になった状態異常。 |
+| <code>excludeByPart</code> | 任意 | <code>Partial&lt;Record&lt;EpDamagePart, number[]&gt;&gt;</code> | 部位ごとに抽選から外す素材の連番。 |
+| <code>anchorY</code> | 任意 | <code>number</code> | 素材内の部位基準位置。上端0～下端1。 |
 | <code>heightRatio</code> | 必須 | <code>number</code> | 立ち絵表示高に対する付着画像の高さ。 |
 | <code>fade</code> | 必須 | <code>'topDown' &#124; 'centerOut'</code> |  |
 | <code>unconnectedMOffsetRatio</code> | 任意 | <code>number</code> | 攻撃部位も接続もないenemyOrgasm時、Mから左右にずらす距離（立ち絵表示高比）。省略で付着なし。 |

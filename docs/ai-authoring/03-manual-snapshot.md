@@ -1083,7 +1083,7 @@ hover切り替え中は切り替え前と後の画像の当たり判定を保持
 | `PORTRAIT_OVERLAY_RULES[].material` | 必須。連番と拡張子を除いた素材名 |
 | `trigger` | 必須。`enemyHit` は敵の攻撃でプレイヤーがEPダメージを受けた部位。`enemyOrgasm` は絶頂の原因となった行動が狙った部位（最終ダメージ0を含む）。部位がなければその敵の接続部位を使う。`statusDamageOrgasm` は指定した状態異常のEPダメージでプレイヤーが絶頂した部位 |
 | `enemyIds`、`trait` | 任意。敵IDのリストと敵属性。両方を指定すると両条件に合う敵に適用 |
-| `statuses` | `statusDamageOrgasm` では必須。原因になる状態異常IDの配列 |
+| `statuses` | `statusDamageOrgasm` では必須。原因になる状態異常IDの配列。付着は各IDにつき1ターンに1枚まで。同じIDで複数のルールが一致した場合は先頭を使用 |
 | `excludeByPart` | 任意。部位ごとに抽選から外す画像の連番。通常スライム2色は `SLIME_OVERLAY_EXCLUSIONS` を共有する。部位を省略すると全画像が候補 |
 | `anchorY` | 任意。素材の上端を0、下端を1として部位に重ねる高さを指定。省略時は部位別の共通値 |
 | `unconnectedMOffsetRatio` | 任意。`enemyOrgasm` で攻撃部位も接続部位もないとき、Mからの距離（立ち絵表示高比）。左右の水平から斜め上45度までの範囲に、通常サイズで付着。省略するとこの場合は付着しない |

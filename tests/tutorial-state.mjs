@@ -185,7 +185,7 @@ test('energy gains can exceed the baseline, costs preserve overflow, and turn st
 test('battle-start dialogue follows status announcements/hooks and gates the first turn', async()=>{
  const source=ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),ts.ScriptTarget.Latest,true);
  const battle=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
- const methods=['startInitialTurn','runBattleConversation','canContinueAfterPlayerEffects','finishPlayerTurnStart'].map(name=>battle.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
+ const methods=['startInitialTurn','runBattleConversation','canContinueAfterPlayerEffects','presentDefeatedEnemies','finishPlayerTurnStart'].map(name=>battle.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
  const code=ts.transpileModule('class Harness {'+methods+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
  startEventBattle('prologue');
  try {
@@ -196,7 +196,7 @@ test('battle-start dialogue follows status announcements/hooks and gates the fir
    const opening=new Promise(resolve=>opened=resolve);
    class Dialogue{constructor(_scene,id){assert.equal(id,'prologueTurn1');calls.push('conversation');this.finished=new Promise(resolve=>close=resolve);opened();}}
    const Harness=new Function('RUN_STATE','EVENT_BATTLES','ConversationWindow','playBattleEntrance','FLAVOR_EVENTS','blocksTurnStartEpRecovery','turnStartDrawAllowed','USER_SETTINGS','TURN_START_DRAW_COUNT',code+';return Harness;')(RUN_STATE,EVENT_BATTLES,Dialogue,async()=>true,{Battle:{PlayerTurnStart:'turn'}},()=>false,()=>true,{markConversationSeen(){}},TURN_START_DRAW_COUNT);
-   const h=new Harness();Object.assign(h,{player:{statuses:new Map([['Starvation',1],['ExtremeFatigue',1]]),startTurn(){calls.push('recovery');}},reticle:{active:true,setVisible(){}},sys:{isActive:()=>true},modalOverlay:{visible:false},statusRuntime:{turn:0},refreshSaveMenuAvailability(){}});
+   const h=new Harness();Object.assign(h,{enemies:[],player:{statuses:new Map([['Starvation',1],['ExtremeFatigue',1]]),startTurn(){calls.push('recovery');}},reticle:{active:true,setVisible(){}},sys:{isActive:()=>true},modalOverlay:{visible:false},statusRuntime:{turn:0},refreshSaveMenuAvailability(){}});
    for(const name of ['updateHud','setTurnOverlayColor','setEndTurnEnabled','addBattleLogSpacing','addGlobalFlavorEvent','resetRecentOrgasmsIfNoAftershocksAtTurnStart','showEnergyRecoveryBlocked','syncPlayerEpReserveAfterTurnRecovery','clearPlayerBlockAfterTurnStartHooks','addBindingIntentWarnings','addPlayerActionReadySpacing','hideStatusTooltip','setHandInputLocked'])h[name]=()=>{};
    for(const name of ['runBattleStartHooks','startTurnCounters','runTurnStartHooks','drawCards','runPlayerActionStartHooks'])h[name]=async()=>{calls.push(name);};
    h.runBeforeDrawEvents=async()=>{calls.push('beforeDraw');return true;};

@@ -45,7 +45,7 @@ import { EndTurnPaint } from '../ui/endTurnPaint';
 import { preloadCrayonMaterial } from '../ui/crayonMaterial';
 import { addPlayerPortrait, PortraitTransition, bringPlayerPortraitForward } from '../ui/playerPortrait';
 import { PortraitOverlay } from '../ui/portraitOverlay';
-import { overlayRules, statusDamageOrgasmRules, type ActionOverlayHits } from '../models/portraitOverlay';
+import { overlayRules, statusDamageOrgasmRule, type ActionOverlayHits } from '../models/portraitOverlay';
 import { PortraitFlash } from '../ui/portraitFlash';
 import { ConversationWindow, preloadConversationAssets } from '../ui/conversation';
 import { battleLogColor } from '../ui/battleLogStyle';
@@ -319,6 +319,7 @@ export class BattleScene extends Phaser.Scene {
   private conversation?: ConversationWindow;
   private tutorialTips?: TutorialTips;
   private completedTurnEvents = new Map<number, number>();
+  private overlayStatusesThisTurn = new Set<StatusEffect>();
   private turnEpEffects = new TurnEpEffects();
   private defeatedEnemyPresented = new Set<Enemy>();
   private comboRelics = new ComboRelics();
@@ -588,6 +589,7 @@ export class BattleScene extends Phaser.Scene {
     this.conversation = undefined;
     this.tutorialTips = undefined;
     this.completedTurnEvents.clear();
+    this.overlayStatusesThisTurn.clear();
     this.transferredHoverUid = undefined;
     this.input.on('pointermove', this.releaseTransferredHover, this);
     this.input.on('gameout', this.releaseTransferredHover, this);
@@ -746,6 +748,7 @@ export class BattleScene extends Phaser.Scene {
     this.comboRelics.restore(saved.comboCounters);
     this.tutorialTips?.restoreShown(saved.shownTutorialTips ?? []);
     this.completedTurnEvents = new Map(saved.completedTurnEvents);
+    this.overlayStatusesThisTurn = new Set(saved.overlayStatusesThisTurn);
     this.cardsPlayedThisTurn = saved.cardsPlayedThisTurn;
     this.playerOrgasmsThisCycle = saved.playerOrgasmsThisCycle;
     this.playerEpReserveValue = saved.playerEpReserveValue;
@@ -756,7 +759,12 @@ export class BattleScene extends Phaser.Scene {
     this.isPlayerTurn = saved.isPlayerTurn;
     this.isAnimating = false;
     this.setTurnOverlayColor(saved.isPlayerTurn ? 'player' : 'enemy');
-    this.enemyViews.forEach(view => { if (view.enemy.isDefeated) view.area.setVisible(false); });
+    this.enemyViews.forEach(view => {
+      if (view.enemy.isDefeated) {
+        view.area.setVisible(false);
+        this.defeatedEnemyPresented.add(view.enemy);
+      }
+    });
     this.selectEnemy(Math.min(saved.selectedEnemyIndex, Math.max(0, this.enemies.length - 1)));
     this.updateHud();
     this.resumeState = undefined;
@@ -786,6 +794,7 @@ export class BattleScene extends Phaser.Scene {
       selectedEnemyIndex: this.selectedEnemyIndex, cardsPlayedThisTurn: this.cardsPlayedThisTurn,
       playerOrgasmsThisCycle: this.playerOrgasmsThisCycle, playerEpReserveValue: this.playerEpReserveValue,
       completedTurnEvents: [...this.completedTurnEvents],
+      overlayStatusesThisTurn: [...this.overlayStatusesThisTurn],
       touchCounts: { dormantSigil: this.dormantSigilTouchCount, arousedSigil: this.arousedSigilTouchCount, body: this.bodyTouchCount, head: this.headTouchCount },
       player, enemies: this.enemies.map(enemy => enemy.snapshot()), deck: this.deck.snapshot(definition => {
         const enemy = this.counterCardTargetEnemy(definition);
@@ -899,6 +908,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private async startTurnCounters(): Promise<void> {
+    this.overlayStatusesThisTurn = new Set();
     this.turnEpEffects.clear();
     this.lastPortraitCardId = undefined;
     this.refreshPlayerPortrait();
@@ -1054,6 +1064,7 @@ export class BattleScene extends Phaser.Scene {
       else if (hit.target === 'head') await this.touchPortraitHead();
       else await this.touchPortraitBody(hit.target, hit.bOrigin);
       if (this.player.isDefeated) this.defeatPlayer();
+      else await this.presentDefeatedEnemies();
     } finally {
       this.portraitTouchBusy = false;
       if (!this.isGameOver) this.isAnimating = false;
@@ -1584,6 +1595,7 @@ export class BattleScene extends Phaser.Scene {
     this.logHitArea.setInteractive({ useHandCursor: true });
     onPrimaryClick(this.logHitArea, (pointer: Phaser.Input.Pointer) => {
       pointer.event?.stopPropagation();
+      if (this.logHistoryMode) return;
       this.logHistoryMode = true;
       this.logScrollOffset = 0;
       this.renderBattleLog();
@@ -3558,7 +3570,7 @@ export class BattleScene extends Phaser.Scene {
         void this.renderHand().then(async () => {
           const result: EffectExecutionResult = { messages: [], causedPlayerOrgasm: false, damagedEnemies: new Map() };
           await this.flushComboActions(result);
-          if (!this.isResolvingCardEffects && !this.epDamageDepth) for (const enemy of result.damagedEnemies.keys()) if (enemy.isDefeated) await this.defeatEnemy(enemy);
+          if (!this.isResolvingCardEffects && !this.epDamageDepth && !this.player.isDefeated) await this.presentDefeatedEnemies();
           resolve();
         });
       };
@@ -4499,7 +4511,7 @@ export class BattleScene extends Phaser.Scene {
       const result: EffectExecutionResult = { messages: [], causedPlayerOrgasm: false, damagedEnemies: new Map() };
       await this.flushComboActions(result);
       if (this.player.isDefeated) this.defeatPlayer();
-      else for (const enemy of result.damagedEnemies.keys()) if (enemy.isDefeated) await this.defeatEnemy(enemy);
+      else await this.presentDefeatedEnemies();
     }
     return drawn;
   }
@@ -5322,10 +5334,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    const defeatedEnemies = this.enemies.filter(enemy => enemy.isDefeated);
-    for (const defeatedEnemy of defeatedEnemies) {
-      await this.defeatEnemy(defeatedEnemy);
-    }
+    await this.presentDefeatedEnemies();
   }
 
   private counterCardTargetEnemy(definition: CardDefinition): Enemy | undefined {
@@ -5806,9 +5815,11 @@ export class BattleScene extends Phaser.Scene {
         }
 
         orgasmed = true;
-        if (context?.source === 'status' && context.status) {
-          for (const rule of statusDamageOrgasmRules(context.status)) {
-            this.portraitOverlay.add(hitParts.map(part => ({ rule, part })));
+        if (context?.source === 'status' && context.status && !this.overlayStatusesThisTurn.has(context.status)) {
+          const rule = statusDamageOrgasmRule(context.status);
+          if (rule) {
+            this.overlayStatusesThisTurn.add(context.status);
+            this.portraitOverlay.add([{ rule, part: hitParts[0] }]);
           }
         }
         if (flashCount <= 1 && oneFlashOrgasmsInDamage >= ORGASM_CONTINUOUS_ONE_FLASH_THRESHOLD) {
@@ -6726,6 +6737,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     for (const [index, view] of actingViews.entries()) {
+      if (view.enemy.isDefeated) continue;
       if (index > 0) {
         this.addBattleLogSpacing(0.5);
       }
@@ -6786,18 +6798,8 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
 
-      if (actingEnemyDefeated) {
-        const victory = await this.defeatEnemy(view.enemy);
-        if (victory) {
-          return;
-        }
-        continue;
-      }
-
-      if (this.enemies.every((enemy) => enemy.isDefeated)) {
-        await this.defeatEnemy(this.enemy);
-        return;
-      }
+      if (await this.presentDefeatedEnemies()) return;
+      if (actingEnemyDefeated) continue;
 
       await this.wait(220);
     }
@@ -6833,14 +6835,14 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private async finishPlayerTurnStart(): Promise<void> {
-    if (!this.canContinueAfterPlayerEffects()) return;
+    if (!this.canContinueAfterPlayerEffects() || await this.presentDefeatedEnemies()) return;
     this.clearPlayerBlockAfterTurnStartHooks();
     this.addBindingIntentWarnings();
     if (!await this.runBeforeDrawEvents()) return;
     if (turnStartDrawAllowed(this.player)) await this.drawCards(TURN_START_DRAW_COUNT, true);
-    if (!this.canContinueAfterPlayerEffects()) return;
+    if (!this.canContinueAfterPlayerEffects() || await this.presentDefeatedEnemies()) return;
     await this.runPlayerActionStartHooks();
-    if (!this.canContinueAfterPlayerEffects()) return;
+    if (!this.canContinueAfterPlayerEffects() || await this.presentDefeatedEnemies()) return;
     this.setHandInputLocked(false);
     this.isAnimating = false;
     this.setEndTurnEnabled(true);
@@ -7580,7 +7582,12 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private async runPlayerActionStartHooks(): Promise<void> {
-    await this.runStatusTriggersForTiming(EFFECT_TIMINGS.PlayerActionStart, { player: this.player });
+    const context = { player: this.player };
+    for (const entry of this.statusTriggersForTiming(EFFECT_TIMINGS.PlayerActionStart, context)) {
+      if (entry.owner !== this.player && entry.owner.isDefeated) continue;
+      await this.applyStatusTriggerEffects(entry, context);
+      if (!this.player.isDefeated && await this.presentDefeatedEnemies()) break;
+    }
     this.updateHud();
   }
 
@@ -8105,15 +8112,20 @@ export class BattleScene extends Phaser.Scene {
     await Promise.all([...animations, this.notifyAutomaticStatusChanges(this.player, beforeStatuses)]);
   }
 
-  private async defeatEnemy(enemy = this.enemy): Promise<boolean> {
-    if (this.defeatedEnemyPresented.has(enemy)) return this.enemies.every(candidate => candidate.isDefeated);
+  /** Nested effects (e.g. drain on an enemy's EP peak) can kill outside the outer effect's damage list. */
+  private async presentDefeatedEnemies(): Promise<boolean> {
+    for (const enemy of this.enemies) {
+      if (enemy.isDefeated && !this.defeatedEnemyPresented.has(enemy)) await this.defeatEnemy(enemy);
+    }
+    return this.enemies.length > 0 && this.enemies.every(enemy => enemy.isDefeated);
+  }
+
+  private async defeatEnemy(enemy: Enemy): Promise<void> {
     this.defeatedEnemyPresented.add(enemy);
     await this.cleanupDefeatedEnemyLinks(enemy);
     this.updateReticlePosition();
     const defeatedView = this.enemyViewFor(enemy);
-    if (!defeatedView) {
-      return Promise.resolve(this.enemies.every((candidate) => candidate.isDefeated));
-    }
+    if (!defeatedView) return;
 
     this.renderStatusIcons(defeatedView.statusIcons, enemy.statuses, true);
     this.tooltipHover.cancelWithin(defeatedView.area);
@@ -8130,10 +8142,10 @@ export class BattleScene extends Phaser.Scene {
         onComplete: () => {
           defeatedView.area.setVisible(false);
           this.addEnemyDeathNarration(enemy);
-          const victory = this.enemies.every((candidate) => candidate.isDefeated);
+          const victory = !this.isGameOver && this.enemies.every(candidate => candidate.isDefeated && this.defeatedEnemyPresented.has(candidate));
           if (victory) {
+            this.isGameOver = true;
             this.time.delayedCall(1000, () => {
-              this.isGameOver = true;
               this.isAnimating = true;
               this.setEndTurnEnabled(false);
               this.reticle.setVisible(false);
@@ -8164,15 +8176,14 @@ export class BattleScene extends Phaser.Scene {
                   this.scene.launch('RewardScene');
                 }
               });
-              resolve(true);
+              resolve();
             });
             return;
           }
 
           this.selectNextAliveEnemy();
-          this.isAnimating = false;
           this.updateHud();
-          resolve(false);
+          resolve();
         }
       });
     });
@@ -8653,7 +8664,8 @@ export class BattleScene extends Phaser.Scene {
       this.battleLogs.splice(0, this.battleLogs.length - 160);
     }
     RUN_STATE.nextBattleLogId = this.nextBattleLogId;
-    this.logScrollOffset = 0;
+    // Offsets count entries from the newest end. Keep the entry being read anchored.
+    if (this.logHistoryMode && this.logScrollOffset > 0) this.logScrollOffset++;
     this.renderBattleLog();
     if (kind === 'important') {
       this.pulseBattleLogEntry(entryId);

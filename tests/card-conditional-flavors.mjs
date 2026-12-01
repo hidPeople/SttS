@@ -16,7 +16,7 @@ const {EpHeartBudget}=await server.ssrLoadModule('/src/models/epHeartMotion.ts')
 await server.close();
 const source=ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),ts.ScriptTarget.Latest,true);
 const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
-const methods=['resolveFlavorLines','applyCardEffect','cardPlayerEpDamagePreview','cardWillCausePlayerOrgasm','cardWillCauseEnemyOrgasm','addEnemyOrgasmLog','applyEnemyEpDamage','resolveEnemyOrgasm'].map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
+const methods=['resolveFlavorLines','presentDefeatedEnemies','applyCardEffect','cardPlayerEpDamagePreview','cardWillCausePlayerOrgasm','cardWillCauseEnemyOrgasm','addEnemyOrgasmLog','applyEnemyEpDamage','resolveEnemyOrgasm'].map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
 const code=ts.transpileModule(`class Harness {${methods}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 const Harness=new Function('evaluateConditions','FLAVOR_EVENTS','receivedEpDamage','localize','EpHeartBudget',`${code};return Harness;`)(evaluateConditions,FLAVOR_EVENTS,receivedEpDamage,x=>x,EpHeartBudget);
 const ids=['handjob','blowjob','titjob','cowgirlRiding'];
@@ -194,7 +194,7 @@ test('card completion waits for effects, purge and combos and measures only resu
   h.executeEffects=async()=>{await pending;await orgasmAt('effects');if(causedOrgasm){player.orgasmsThisBattle++;h.playerOrgasmsThisCycle++;player.addStatus('MultipleOrgasms');}return {};};
   h.mergeEffectExecutionResult=()=>{};h.applyPurgeEffect=async()=>{await orgasmAt('purge');events.push('purge');};
   h.flushComboActions=async()=>{enteredCombo();await pendingCombo;await orgasmAt('combo');events.push('combo');};
-  h.defeatEnemy=async()=>{};
+  h.defeatedEnemyPresented=new Set();h.defeatEnemy=async()=>{};
   h.updateHud=()=>{};h.addFlavorEvent=(f,event,c)=>events.push({event,context:c});
   const task=h.applyCardEffect({definition},enemy);
   await Promise.resolve();await Promise.resolve();
