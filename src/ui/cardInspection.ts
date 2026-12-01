@@ -17,6 +17,7 @@ export class CardInspection {
     pointer: Phaser.Input.Pointer;
     started: number;
     enabled: () => boolean;
+    canInspect: () => boolean;
     preview: () => Phaser.GameObjects.Container;
   };
   private openingRelease?: Phaser.Input.Pointer;
@@ -35,11 +36,11 @@ export class CardInspection {
   }
 
   bind(object: Phaser.GameObjects.GameObject, enabled: () => boolean,
-    use: () => void, preview: () => Phaser.GameObjects.Container): void {
+    use: () => void, preview: () => Phaser.GameObjects.Container, canInspect: () => boolean = enabled): void {
     object.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       this.cancelPress();
       if (pointer.button !== 0 || this.active || !enabled()) return;
-      this.press = { object, pointer, started: performance.now(), enabled, preview };
+      this.press = { object, pointer, started: performance.now(), enabled, preview, canInspect };
     });
     object.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       if (pointer.button !== 0 || this.active) return;
@@ -50,7 +51,7 @@ export class CardInspection {
       if (!press || press.object !== object || press.pointer !== pointer || !enabled()) return;
       const elapsed = performance.now() - press.started;
       if (elapsed < CARD_INSPECTION.progressStartMs) use();
-      else if (elapsed >= CARD_INSPECTION.openMs) this.open(preview);
+      else if (elapsed >= CARD_INSPECTION.openMs && canInspect()) this.open(preview);
     });
     object.on('pointerout', () => { if (this.press?.object === object) this.cancelPress(); });
     object.once('destroy', () => { if (this.press?.object === object) this.cancelPress(); });
@@ -68,6 +69,7 @@ export class CardInspection {
       this.cancelPress(); return;
     }
     const elapsed = performance.now() - press.started;
+    if (!press.canInspect()) { this.progress.clear().setVisible(false); return; }
     if (elapsed >= CARD_INSPECTION.openMs) {
       this.openingRelease = press.pointer;
       this.open(press.preview);

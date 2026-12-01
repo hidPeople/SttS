@@ -133,6 +133,7 @@ const STATUS_REMOVAL_TRANSITIONS: Partial<Record<StatusEffect, StatusEffect>> = 
 };
 
 type CardView = {
+  queueBadge?: Phaser.GameObjects.Text;
   selectionGlow: CardSelectionGlow;
   card: CardInstance;
   container: Phaser.GameObjects.Container;
@@ -485,6 +486,8 @@ export class BattleScene extends Phaser.Scene {
     this._isPlayerTurn = value; this.refreshSaveMenuAvailability();
   }
   private canEndTurn = false;
+  private queuedCards: { uid: string; definition: CardDefinition; selected: Enemy; target?: Enemy }[] = [];
+  private endTurnQueued = false;
   private hasPlayableHandCard = true;
   private playerOrgasmBarOverride = false;
   private enemyOrgasmBarOverride = false;
@@ -620,6 +623,8 @@ export class BattleScene extends Phaser.Scene {
     this.isGameOver = false;
     this.isPlayerTurn = true;
     this.canEndTurn = false;
+    this.queuedCards = [];
+    this.endTurnQueued = false;
     this.playerOrgasmBarOverride = false;
     this.enemyOrgasmBarOverride = false;
     this.playerEpFillProtectionCount = 0;
@@ -1276,7 +1281,8 @@ export class BattleScene extends Phaser.Scene {
     onPrimaryClick(hitArea, () => this.selectEnemyByEnemy(enemy, true));
     onPrimaryClick(clickArea, () => this.selectEnemyByEnemy(enemy, true));
     clickArea.on('pointerover', () => hitArea.emit('pointerover'));
-    KeyboardNavigation.for(this).register(hitArea, { group: 'enemies', enabled: () => !enemy.isDefeated && !this.isGameOver && !this.isAnimating && !this.handInputLocked, keyboardFocus: () => this.selectEnemyByEnemy(enemy, true) });
+    KeyboardNavigation.for(this).register(hitArea, { group: 'enemies', enabled: () => !enemy.isDefeated && !this.isGameOver
+      && ((!this.isAnimating && !this.handInputLocked) || this.canRequestBattleAction()), keyboardFocus: () => this.selectEnemyByEnemy(enemy, true) });
     const idleMotionLayer = this.add.container(0, 0, head ? [body, head] : [body]);
     area.add([shadow, idleMotionLayer, hitArea]);
     area.setScale(visual ? 1 : 0.5);
@@ -2372,6 +2378,8 @@ export class BattleScene extends Phaser.Scene {
         await Promise.all(candidates.map(async card => {
           const old = this.cardViews.get(card.uid);
           if (old) {
+            old.ready = false;
+            this.refreshHandCardUsability(old);
             this.tweens.killTweensOf(old.container);
             if (!await animateCardTransformation(this, old.container, 0.04, 0.35,
               CARD_TACTICS_UI.transformOutDuration, 'Sine.easeIn')) return;
@@ -2381,6 +2389,7 @@ export class BattleScene extends Phaser.Scene {
           old?.container.destroy(); this.cardViews.delete(card.uid);
           this.deck.transform(card, definition); // Also drops the old enemy-specific definition/link.
           const next = this.createCardView(card, x, y); this.cardViews.set(card.uid, next);
+          next.ready = false;
           this.refreshHandCardUsability(next);
           next.container.setScale(0.04, 1).setAlpha(0.35);
           cardBurst(this, x, y, this.cardColor(definition), 100);
@@ -4133,6 +4142,7 @@ export class BattleScene extends Phaser.Scene {
   private canCaptureBattleSave(): boolean {
     return this.isPlayerTurn && !this.isAnimating && !this.isGameOver && !this.handInputLocked
       && !this.conversation && !this.tutorialTips?.active && !this.cardTactics
+      && !this.endTurnQueued && this.queuedCards.length === 0
       && !this.flushingComboActions && this.comboActions.length === 0;
   }
 
@@ -4400,10 +4410,10 @@ export class BattleScene extends Phaser.Scene {
       endTurnHovered = false;
       this.endTurnButtonBg.setHovered(false);
     });
-    onPrimaryClick(this.endTurnButtonBg, () => this.endTurn());
-    KeyboardNavigation.for(this).register(this.endTurnButtonBg, { group: 'end-turn', enabled: () => this.canEndTurn && !this.isAnimating && !this.handInputLocked });
+    onPrimaryClick(this.endTurnButtonBg, () => this.requestEndTurn());
+    KeyboardNavigation.for(this).register(this.endTurnButtonBg, { group: 'end-turn', enabled: () => this.canRequestBattleAction() });
     installEndTurnPrompt(this, this.endTurnButtonBg, () =>
-      this.canEndTurn && !this.isGameOver && !this.isAnimating && !this.handInputLocked
+      this.canEndTurn && !this.endTurnQueued && !this.isGameOver && !this.isAnimating && !this.handInputLocked
       && !this.isModalOpen() && !this.conversation && !this.tutorialTips?.active
       && !endTurnHovered && !this.hasPlayableHandCard);
     this.setEndTurnEnabled(false);
@@ -4491,15 +4501,16 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private setEndTurnEnabled(enabled: boolean): void {
-    this.canEndTurn = enabled && !this.isGameOver;
+  private setEndTurnEnabled(available: boolean): void {
+    this.canEndTurn = available && !this.isGameOver;
     if (!this.endTurnButtonBg) {
       return;
     }
 
-    this.endTurnButtonBg.setEnabled(this.canEndTurn);
-    this.endTurnButtonLabel.setColor(this.canEndTurn ? '#1b1510' : '#d4dae3');
-    this.endTurnButton.setAlpha(this.canEndTurn ? 1 : 0.72);
+    const enabled = this.canEndTurn && !this.endTurnQueued;
+    this.endTurnButtonBg.setEnabled(enabled);
+    this.endTurnButtonLabel.setColor(enabled ? '#1b1510' : '#d4dae3');
+    this.endTurnButton.setAlpha(enabled ? 1 : 0.72);
   }
 
   private async drawCards(count: number, animate: boolean): Promise<CardInstance[]> {
@@ -4714,7 +4725,7 @@ export class BattleScene extends Phaser.Scene {
     return this.cardPlayBlockReason(definition, instance) === undefined;
   }
 
-  private cardPlayBlockReason(definition: CardDefinition, instance?: CardInstance): 'bound' | 'craving' | 'condition' | undefined {
+  private cardPlayBlockReason(definition: CardDefinition, instance?: CardInstance, selectedEnemy = this.enemy): 'bound' | 'craving' | 'condition' | undefined {
     if (this.player.hasStatus('Bound') && !canPlayCardWhileBound(definition.categories)) {
       return 'bound';
     }
@@ -4723,19 +4734,20 @@ export class BattleScene extends Phaser.Scene {
       return 'craving';
     }
 
-    if (targetOccupancyFailure(definition, this.enemy, this.enemies)) return 'condition';
+    if (targetOccupancyFailure(definition, selectedEnemy, this.enemies)) return 'condition';
     if (definition.connection && !definition.connection.fallbackPart && !connectedTargets(definition, this.enemies).length) return 'condition';
     const rule = definition.availability;
     if (rule && ((rule.reserveRoomRatio !== undefined && this.playerEpReserveValue + this.playerEffectiveMaxEp() * rule.reserveRoomRatio > Math.floor(this.playerEffectiveMaxEp() * 0.9) + 1e-8)
       || (rule.drawPileNotEmpty && this.deck.drawPile.length === 0)
       || (rule.generatedHandCard && !transformCandidates(this.deck.hand.filter(card => !this.exitingCardUids.has(card.uid)), definition.effects.find(e => e.kind === 'transformGeneratedCards')?.cardId).some(card => card !== (instance ?? this.deck.hand.find(item => item.definition === definition))))
-      || !evaluateConditions(rule.conditions, this.battleEventContext({ source: 'card', actor: this.player, card: definition })))) return 'condition';
+      || !evaluateConditions(rule.conditions, this.battleEventContext({ source: 'card', actor: this.player, card: definition, selectedEnemy })))) return 'condition';
 
     if (!evaluateConditions(definition.conditions, this.battleEventContext({
       source: 'card',
       sourceName: localize(definition.name),
       sourceId: definition.id,
       actor: this.player,
+      selectedEnemy,
       card: definition,
     }))) {
       return 'condition';
@@ -4750,7 +4762,7 @@ export class BattleScene extends Phaser.Scene {
 
 
   private refreshHandCardUsability(view: CardView): void {
-    if (this.handInputLocked || !view.ready || this.exitingCardUids.has(view.card.uid)) {
+    if ((this.handInputLocked && !(this.canEndTurn && this.isAnimating)) || !view.ready || this.exitingCardUids.has(view.card.uid)) {
       view.selectionGlow.set(false);
       view.hitArea.disableInteractive();
       return;
@@ -4946,7 +4958,9 @@ export class BattleScene extends Phaser.Scene {
       const count = this.deck.hand.filter(card => !this.exitingCardUids.has(card.uid)).length;
       this.moveHoveredCard(view, count, CARD_HOVER.resizeDuration, true);
     });
-    KeyboardNavigation.for(this).register(bg, { group: 'hand', hideOutline: true, enabled: () => this.isHandCardReady(view) && !this.isGameOver && (!this.isAnimating || Boolean(this.handSelection)) && this.isPlayerTurn && (!this.handSelectionEligible || this.handSelectionEligible(card)) });
+    KeyboardNavigation.for(this).register(bg, { group: 'hand', hideOutline: true, enabled: () => this.handSelection
+      ? this.isHandCardReady(view) && (!this.handSelectionEligible || this.handSelectionEligible(card))
+      : this.canRequestCard(view) });
     bg.on('pointerover', () => {
       if (this.isGameOver || (this.isModalOpen() && !this.handSelection) || !this.isHandCardReady(view)) return;
       this.setHoveredCard(card.uid);
@@ -4963,8 +4977,8 @@ export class BattleScene extends Phaser.Scene {
       }
     });
     this.cardInspection!.bind(bg,
-      () => !this.isModalOpen() && !this.isAnimating && !this.isGameOver && this.isPlayerTurn && this.isHandCardReady(view),
-      () => this.playCard(card, container, bg),
+      () => this.canRequestCard(view),
+      () => this.requestCard(view),
       () => {
         const { container: preview } = createCardShell(this, card.definition, this.localizeDisplayText(this.cardDisplayName(card.definition)));
         const text = this.add.container(0, 0);
@@ -4972,7 +4986,7 @@ export class BattleScene extends Phaser.Scene {
         preview.add(text);
         this.bindInspectedCardTermTooltip(preview, text);
         return preview;
-      });
+      }, () => !this.isAnimating && !this.handInputLocked);
     return view;
   }
 
@@ -5073,8 +5087,8 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private cardTargetOccupancyMessage(definition: CardDefinition): LocalizedText | undefined {
-    const failure = targetOccupancyFailure(definition, this.enemy, this.enemies);
+  private cardTargetOccupancyMessage(definition: CardDefinition, selectedEnemy = this.enemy): LocalizedText | undefined {
+    const failure = targetOccupancyFailure(definition, selectedEnemy, this.enemies);
     if (!failure) return undefined;
     if (failure.kind === 'full') {
       const parts = failure.parts.map(part => `{default${part}}`);
@@ -5095,7 +5109,7 @@ export class BattleScene extends Phaser.Scene {
     ), { selectedEnemy: failure.enemy, triggerEnemy: failure.enemy });
   }
 
-  private rejectCardPlay(container: Phaser.GameObjects.Container, reason: 'energy' | 'bound' | 'craving' | 'condition', definition?: CardDefinition): void {
+  private rejectCardPlay(container: Phaser.GameObjects.Container, reason: 'energy' | 'bound' | 'craving' | 'condition', definition?: CardDefinition, selectedEnemy = this.enemy): void {
     const event = reason === 'energy'
       ? FLAVOR_EVENTS.Card.RejectEnergy
       : reason === 'bound'
@@ -5103,7 +5117,7 @@ export class BattleScene extends Phaser.Scene {
         : reason === 'craving'
           ? FLAVOR_EVENTS.Card.RejectCraving
           : FLAVOR_EVENTS.Card.RejectCondition;
-    const occupancyMessage = reason === 'condition' && definition ? this.cardTargetOccupancyMessage(definition) : undefined;
+    const occupancyMessage = reason === 'condition' && definition ? this.cardTargetOccupancyMessage(definition, selectedEnemy) : undefined;
     if (occupancyMessage) this.addBattleLog('system', occupancyMessage);
     else if (reason === 'condition' && definition?.availability) this.addBattleLog('system', definition.availability.message);
     else this.addGlobalFlavorEvent(event, { source: 'card', actor: this.player });
@@ -5116,39 +5130,114 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
+  private canRequestBattleAction(): boolean {
+    return this.canEndTurn && this.isPlayerTurn && !this.isGameOver && !this.conversation && !this.isModalOpen();
+  }
+
+  private canRequestCard(view: CardView): boolean {
+    return this.canRequestBattleAction() && !this.endTurnQueued && view.ready
+      && !this.exitingCardUids.has(view.card.uid) && this.deck.hand.includes(view.card);
+  }
+
+  private requestCard(view: CardView): void {
+    if (!this.canRequestCard(view) || this.queuedCards.some(entry => entry.uid === view.card.uid)) return;
+    if ((!this.enemy || this.enemy.isDefeated) && !this.selectNextAliveEnemy()) return;
+    const { card } = view;
+    if (!this.isAnimating && !this.handInputLocked && !this.queuedCards.length) {
+      this.playCard(card, view.container, view.hitArea);
+      return;
+    }
+    const reason = this.cardPlayBlockReason(card.definition, card)
+      ?? (this.player.energy < card.definition.cost ? 'energy' : undefined);
+    if (reason) {
+      this.rejectCardPlay(view.container, reason, card.definition);
+      return;
+    }
+    const needsTarget = card.definition.connection || card.definition.purgeStatus
+      || card.definition.effects.some(effect => effect.target === 'selectedEnemy' || effect.target === 'triggerEnemy');
+    const target = needsTarget
+      ? this.cardPrimaryTargetEnemy(card.definition, this.enemy) : undefined;
+    this.queuedCards.push({ uid: card.uid, definition: card.definition, selected: this.enemy, target });
+    this.refreshQueuedCardBadges();
+    this.refreshSaveMenuAvailability();
+  }
+
+  private refreshQueuedCardBadges(): void {
+    for (const view of this.cardViews.values()) {
+      const index = this.queuedCards.findIndex(entry => entry.uid === view.card.uid);
+      if (index < 0) {
+        view.queueBadge?.setVisible(false);
+        continue;
+      }
+      if (!view.queueBadge) {
+        view.queueBadge = this.add.text(-CARD_WIDTH / 2 + 5, -CARD_HEIGHT / 2, '', {
+          fontFamily: GAME_FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffffff',
+          backgroundColor: '#26394f', padding: { x: 5, y: 1 },
+        }).setOrigin(0, 1);
+        view.container.add(view.queueBadge);
+      }
+      view.queueBadge.setText(String(index + 1)).setVisible(true);
+    }
+  }
+
+  private requestEndTurn(): void {
+    if (!this.canRequestBattleAction()) return;
+    this.endTurnQueued = !this.endTurnQueued;
+    this.setEndTurnEnabled(this.canEndTurn);
+    this.refreshSaveMenuAvailability();
+    if (this.endTurnQueued) this.processRequestedActions();
+  }
+
+  update(): void {
+    if (!this.endTurnQueued && !this.queuedCards.length) return;
+    this.processRequestedActions();
+  }
+
+  private processRequestedActions(): void {
+    if (!this.isGameOver && this.isPlayerTurn && this.canEndTurn) {
+      if (this.isAnimating || this.handInputLocked || this.conversation || this.isModalOpen()) return;
+      const next = this.queuedCards.shift();
+      if (!next) {
+        this.endTurnQueued = false;
+        void this.endTurn();
+        return;
+      }
+      this.refreshQueuedCardBadges();
+      const view = this.cardViews.get(next.uid);
+      if (view?.card.definition === next.definition && this.isHandCardReady(view)
+        && (!next.target || (!next.target.isDefeated && this.enemies.includes(next.target)
+          && this.cardPrimaryTargetEnemy(next.definition, next.selected) === next.target))
+        && this.playCard(view.card, view.container, view.hitArea, next.selected)) return;
+    }
+    this.queuedCards.length = 0;
+    this.endTurnQueued = false;
+    this.refreshQueuedCardBadges();
+    this.setEndTurnEnabled(this.canEndTurn);
+    this.refreshSaveMenuAvailability();
+  }
+
   private playCard(
     card: CardInstance,
     container: Phaser.GameObjects.Container,
     hitArea: Phaser.GameObjects.Rectangle,
-  ): void {
-    if (this.isModalOpen()) {
-      return;
-    }
+    selectedEnemy = this.enemy,
+  ): boolean {
+    if (this.isModalOpen() || this.isAnimating || this.isGameOver) return false;
 
     const view = this.cardViews.get(card.uid);
-    if (this.isAnimating || this.isGameOver || !this.enemy || this.enemy.isDefeated) {
-      if (!this.selectNextAliveEnemy()) {
-        return;
-      }
-    }
-
-    if (this.isAnimating || this.isGameOver || this.enemy.isDefeated) {
-      return;
-    }
-
     if (!view || !this.isHandCardReady(view)) {
-      return;
+      return false;
     }
 
-    const blockReason = this.cardPlayBlockReason(card.definition, card);
+    const blockReason = this.cardPlayBlockReason(card.definition, card, selectedEnemy);
     if (blockReason) {
-      this.rejectCardPlay(container, blockReason, card.definition);
-      return;
+      this.rejectCardPlay(container, blockReason, card.definition, selectedEnemy);
+      return false;
     }
 
     if (this.player.energy < card.definition.cost) {
       this.rejectCardPlay(container, 'energy');
-      return;
+      return false;
     }
 
     this.isAnimating = true;
@@ -5163,7 +5252,7 @@ export class BattleScene extends Phaser.Scene {
       this.deferCardPreviewUpdates = false;
       this.isAnimating = false;
       this.updateHud();
-      return;
+      return false;
     }
     // Track every successful use, including cards with no registered portrait.
     this.lastPortraitCardId = card.definition.id;
@@ -5179,7 +5268,7 @@ export class BattleScene extends Phaser.Scene {
     container.setDepth(2000);
 
     const targetsEnemy = this.targetsEnemy(card.definition);
-    const targetEnemy = targetsEnemy ? this.cardPrimaryTargetEnemy(card.definition, this.enemy) : undefined;
+    const targetEnemy = targetsEnemy ? this.cardPrimaryTargetEnemy(card.definition, selectedEnemy) : selectedEnemy;
     // Keep the card below the battle log and clear of the enemy during long effects.
     const rest = { x: 640, y: 610, scale: 0.86, angle: 0 };
     const resolveEffect = () => {
@@ -5228,6 +5317,7 @@ export class BattleScene extends Phaser.Scene {
         resolveEffect();
       }});
     }
+    return true;
   }
 
   private targetsEnemy(definition: CardDefinition): boolean {

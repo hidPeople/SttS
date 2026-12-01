@@ -114,6 +114,7 @@ export function portraitPreviewConfig(program, root) {
     const call=(name,expression)=>find(method(name),n=>ts.isCallExpression(n)&&n.expression.getText(scene)===expression);
     const args=(node,start=0,end=node.arguments.length)=>[...node.arguments].slice(start,end).map(n=>value(n,bindings));
     const log=variables(method('createBattleLogPanel'),bindings);
+    const logLayout=value(find(scene,n=>ts.isPropertyDeclaration(n)&&n.name.getText(scene)==='logLayout').initializer,bindings);
     const overlay=variables(method('ensureTurnOverlayTexture'),bindings);
     const [energyX,energyY,energyWidth,energyHeight]=args(find(method('createEnergyHud'),n=>ts.isNewExpression(n)&&n.expression.getText(scene)==='CrayonPatch'),1,5);
     const [hpX,hpY]=args(call('createHud','this.createHudBars'),0,2);
@@ -126,7 +127,7 @@ export function portraitPreviewConfig(program, root) {
         width:bindings.SCREEN_WIDTH,height:bindings.SCREEN_HEIGHT,
         player:{x:bindings.PLAYER_VISUAL_X,y:bindings.PLAYER_VISUAL_Y,scale:bindings.PLAYER_VISUAL_SCALE,faintOffset},
         backgrounds:bindings.BATTLE_BACKGROUNDS,
-        log:{x:log.x,y:log.y,width:log.width,height:log.height},
+        log:{x:log.x,y:log.y,width:log.width,height:logLayout.height},
         overlay:{top:overlay.fadeTop,solidTop:overlay.solidTop},
         energy:{x:energyX-energyWidth/2,y:energyY-energyHeight/2,width:energyWidth,height:energyHeight},
         hp:{x:hpX,y:hpY,width:bindings.BAR_WIDTH,height:bindings.BAR_HEIGHT},

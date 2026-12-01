@@ -55,7 +55,7 @@ assert.equal(queued.length, 20, 'completed previews cannot loop/reload');
 // finish while settings is already open. Disabled buttons are not recreated.
 const battle = harness('src/scenes/BattleScene.ts', 'BattleScene', [
   '_isAnimating', 'isAnimating', '_handInputLocked', 'handInputLocked', '_isPlayerTurn', 'isPlayerTurn', '_isGameOver', 'isGameOver',
-  'comboActions', 'refreshSaveMenuAvailability', 'canCaptureBattleSave',
+  'comboActions', 'queuedCards', 'refreshSaveMenuAvailability', 'canCaptureBattleSave',
 ]);
 const states = []; battle.saveMenuButtons = [{ active: true, getData: () => enabled => states.push(enabled) }];
 battle.isPlayerTurn = true; battle.isAnimating = true; battle.handInputLocked = true;
@@ -63,6 +63,61 @@ battle.isAnimating = false; assert.equal(states.at(-1), false);
 battle.handInputLocked = false; assert.equal(states.at(-1), true);
 const count = states.length; battle.handInputLocked = false; assert.equal(states.length, count);
 battle.isGameOver = true; assert.equal(states.at(-1), false);
+
+// Buffer real hand instances and their original targets, including across modal choices.
+const inputQueue = harness('src/scenes/BattleScene.ts', 'BattleScene', [
+  'queuedCards', 'canRequestBattleAction', 'canRequestCard', 'requestCard', 'requestEndTurn',
+  'processRequestedActions', 'update', 'refreshQueuedCardBadges',
+]);
+const enemies = [{}, {}], played = [];
+const hand = ['first', 'second'].map(uid => ({ uid, definition: { cost: 1, effects: [{ target: 'selectedEnemy' }] } }));
+const views = hand.map(card => ({ card, ready: true, queueBadge: {
+  setText(text) { this.text = text; return this; }, setVisible(value) { this.visible = value; },
+} }));
+Object.assign(inputQueue, { isPlayerTurn: true, canEndTurn: true, isAnimating: true,
+  cardViews: new Map(views.map(view => [view.card.uid, view])), deck: { hand }, exitingCardUids: new Set(),
+  player: { energy: 2 }, enemies, enemy: enemies[0], isModalOpen() { return this.modal; },
+  cardPlayBlockReason() {}, isHandCardReady: view => view.ready, targetsEnemy: () => true,
+  cardPrimaryTargetEnemy: (_definition, selected) => selected, refreshSaveMenuAvailability() {},
+  setEndTurnEnabled() {}, endTurn() { played.push('end'); },
+  playCard(card, _container, _hit, selected) { played.push([card.uid, selected]); this.isAnimating = true; return true; },
+});
+inputQueue.requestCard(views[0]);
+inputQueue.requestCard(views[0]);
+inputQueue.enemy = enemies[1]; inputQueue.requestCard(views[1]);
+assert.deepEqual(views.map(view => view.queueBadge.text), ['1','2']);
+inputQueue.requestEndTurn(); assert.equal(inputQueue.endTurnQueued, true);
+inputQueue.requestEndTurn(); assert.equal(inputQueue.endTurnQueued, false);
+inputQueue.requestEndTurn(); inputQueue.update(); assert.deepEqual(played, []);
+inputQueue.modal = true; inputQueue.isAnimating = false; inputQueue.update(); assert.deepEqual(played, []);
+inputQueue.modal = false; inputQueue.update(); assert.deepEqual(played, [['first', enemies[0]]]);
+assert.equal(views[1].queueBadge.text, '1');
+inputQueue.isAnimating = false; inputQueue.update();
+inputQueue.isAnimating = false; inputQueue.update();
+assert.deepEqual(played, [['first', enemies[0]], ['second', enemies[1]], 'end']);
+inputQueue.isAnimating = true;
+inputQueue.requestCard(views[0]); inputQueue.requestCard(views[1]); inputQueue.requestEndTurn();
+enemies[1].isDefeated = true; inputQueue.isAnimating = false; inputQueue.update();
+assert.equal(inputQueue.queuedCards.length, 0); assert.equal(inputQueue.endTurnQueued, false);
+assert.ok(views.every(view => !view.queueBadge.visible)); assert.equal(played.length, 3);
+// Use the actual execution guards after a reservation. Energy or occupancy can change
+// before the card gets to the front of the queue.
+const executeCard = harness('src/scenes/BattleScene.ts', 'BattleScene', ['playCard']).playCard;
+inputQueue.playCard = executeCard;
+const rejections = [];
+inputQueue.rejectCardPlay = (_container, reason) => rejections.push(reason);
+enemies[1].isDefeated = false;
+for (const reason of ['energy', 'condition']) {
+  inputQueue.isAnimating = true; inputQueue.enemy = enemies[0]; inputQueue.player.energy = 2;
+  inputQueue.cardPlayBlockReason = () => undefined;
+  inputQueue.requestCard(views[0]); inputQueue.requestCard(views[1]); inputQueue.requestEndTurn();
+  inputQueue.enemy = enemies[1];
+  if (reason === 'energy') inputQueue.player.energy = 0;
+  else inputQueue.cardPlayBlockReason = (_definition, _card, selected) => selected === enemies[0] ? 'condition' : undefined;
+  inputQueue.isAnimating = false; inputQueue.update();
+  assert.equal(rejections.at(-1), reason); assert.equal(inputQueue.queuedCards.length, 0);
+  assert.equal(inputQueue.endTurnQueued, false); assert.equal(played.length, 3);
+}
 
 // Releasing over the log after dragging can also dispatch the panel's click.
 const log = harness('src/scenes/BattleScene.ts', 'BattleScene', [
