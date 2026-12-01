@@ -21,11 +21,13 @@ export function returnStrokes(canvas, Path2D, w, h, seed, worn, surface = 'panel
     hull.closePath();
     c.fillStyle = `rgb(${gray}, ${gray}, ${gray})`;
     c.fill(hull);
-    // Loose crumbs stay on the rim. Facet marks add pigment over the solid core.
+    // The end caps keep their granular pigment. Long-edge wear uses the finished silhouette.
     for (let k = 0; k < 155; k++) {
       const a = rng() * Math.PI * 2, d = .89 + rng() * .23;
+      const width = .6 + rng() * 2.2, height = .5 + rng() * 1.7;
+      if (Math.abs(Math.cos(a)) < .74) continue;
       c.fillStyle = k % 3 ? 'rgba(147,147,147,.56)' : 'rgba(99,99,99,.4)';
-      c.fillRect(32 + 29 * d * Math.cos(a), 32 + 28 * d * Math.sin(a), .6 + rng() * 2.2, .5 + rng() * 1.7);
+      c.fillRect(32 + 29 * d * Math.cos(a), 32 + 28 * d * Math.sin(a), width, height);
     }
     c.save();
     c.clip(hull);
@@ -110,26 +112,6 @@ export function returnStrokes(canvas, Path2D, w, h, seed, worn, surface = 'panel
       ctx.resetTransform();
       const data = ctx.getImageData(0, 0, rw, rh).data;
       const alpha = (i, j) => data[(j * rw + i) * 4 + 3];
-      const chip = (cx, cy, width, height, opacity) => {
-        g.globalAlpha = opacity;
-        g.fillRect(cx - width / 2, cy - height / 2, width, height);
-      };
-      // Use the live nib silhouette so the grain follows pressure, bends and uneven caps.
-      for (let col = 0; col < rw; col++) {
-        let hi = 0, lo = rh - 1;
-        while (hi <= lo && alpha(col, hi) < 52)
-          hi++;
-        while (lo >= hi && alpha(col, lo) < 52)
-          lo--;
-        if (hi > lo)
-          continue;
-        for (const side of [-1, 1]) {
-          if (grain() > .55)
-            continue;
-          const inset = grain() * (large ? 2.6 : 1.55);
-          chip(col + .5, side < 0 ? hi + inset : lo - inset, .65 + grain() * 2.1, .45 + grain(), .28 + grain() * .44);
-        }
-      }
       for (let row = 0; row < rh; row++) {
         let l = 0, r = rw - 1;
         while (l <= r && alpha(l, row) < 52)
@@ -142,9 +124,11 @@ export function returnStrokes(canvas, Path2D, w, h, seed, worn, surface = 'panel
         for (const side of [-1, 1]) {
           for (let i = 0; i < reach * 1.2; i++) {
             const inset = grain() * reach;
-            if (grain() > (1 - inset / reach) ** 1.5)
-              continue;
-            chip(side < 0 ? l + inset : r - inset, row + grain(), .7 + grain() * 1.95, .45 + grain(), .30 + grain() * .49);
+            if (grain() > (1 - inset / reach) ** 1.5) continue;
+            const cx = side < 0 ? l + inset : r - inset, cy = row + grain();
+            const width = .7 + grain() * 1.95, height = .45 + grain();
+            g.globalAlpha = .30 + grain() * .49;
+            g.fillRect(cx - width / 2, cy - height / 2, width, height);
           }
         }
       }
@@ -154,6 +138,35 @@ export function returnStrokes(canvas, Path2D, w, h, seed, worn, surface = 'panel
         Object.assign(run, { x, y, tile, wear });
       fullCtx.drawImage(tile, x, y);
     }
+    // Trim from outside the assembled silhouette. A mask on each pass would also wear
+    // the seams between rows and the return stroke, leaving cuts inside the fill.
+    const outlineMask = canvas(w, h), outline = outlineMask.getContext('2d');
+    const pixels = fullCtx.getImageData(0, 0, w, h).data;
+    for (const side of [-1, 1]) {
+      const outer = side < 0 ? 0 : h - 1;
+      let left = marginX + Math.floor(grain() * 5);
+      while (left < w - marginX) {
+        const length = Math.round((large ? 24 : 13) * (1 + grain()));
+        const depth = .65 + grain() * .65;
+        for (let dx = 0; dx < length && left + dx < w - marginX; dx++) {
+          const col = left + dx;
+          let row = outer;
+          while (row >= 0 && row < h && pixels[(row * w + col) * 4 + 3] < 32) row -= side;
+          if (row < 0 || row >= h) continue;
+          const trim = depth * Math.sin(Math.PI * dx / length) ** 2;
+          if (side < 0) outline.fillRect(col, 0, 1, row + trim);
+          else outline.fillRect(col, row + 1 - trim, 1, h - row - 1 + trim);
+        }
+        left += length + 2 + Math.floor(grain() * 5);
+      }
+    }
+    function trimOutline(context) {
+      context.save();
+      context.globalCompositeOperation = 'destination-out';
+      context.drawImage(outlineMask, 0, 0);
+      context.restore();
+    }
+    trimOutline(fullCtx);
     if (!animate)
       return { canvas: full };
     const trail = canvas(w, h), c = trail.getContext('2d'), settled = canvas(w, h), done = settled.getContext('2d');
@@ -184,6 +197,7 @@ export function returnStrokes(canvas, Path2D, w, h, seed, worn, surface = 'panel
           active.globalCompositeOperation = 'source-over';
           c.drawImage(scratch, r.x, r.y);
         }
+        trimOutline(c);
         return trail;
       } };
   }
