@@ -16,7 +16,7 @@ import { EP_HEART_EFFECT, PORTRAIT_SIGIL_EFFECT } from '../data/epPresentation';
 import { RIBBON_HUD } from '../data/ui';
 import { BlockEffects } from '../ui/blockEffects';
 import { createDataIcon } from '../ui/dataIcon';
-import { attachStatusIcon, dismissStatusIcon } from '../ui/statusIconMotion';
+import { attachStatusIcon, StatusIconLayout } from '../ui/statusIconMotion';
 import { playRelicActivation } from '../ui/relicActivation';
 import { CardSelectionGlow, EnemySelectionGlow } from '../ui/selectionGlow';
 import { blockImpact } from '../models/blockImpact';
@@ -4289,25 +4289,30 @@ export class BattleScene extends Phaser.Scene {
     if (hidden) {
       this.tooltipHover.cancelWithin(container);
       container.removeAll(true);
+      container.setData('statusIconLayout', undefined);
       this.statusIconViews.delete(container);
       return;
     }
 
     this.statusIconViews.set(container, iconMap);
+    const iconSize = container === this.playerStatusIcons ? PLAYER_STATUS_HUD_LAYOUT.iconSize : ICON_HUD_LAYOUT.enemyStatusSize;
+    let layout = container.getData('statusIconLayout') as StatusIconLayout | undefined;
+    if (!layout) {
+      layout = new StatusIconLayout(Math.max(1, Math.floor(ICON_HUD_LAYOUT.statusColumns)),
+        iconSize + ICON_HUD_LAYOUT.gap, iconSize + ICON_HUD_LAYOUT.statusRowGap,
+        (previous, next) => this.statusIconFamily(previous) === this.statusIconFamily(next));
+      container.setData('statusIconLayout', layout);
+    }
     // Keep hit targets alive across turn/HUD updates so pointerover is not lost.
     for (const [status, group] of iconMap) {
       if (!displayedStatuses.has(status)) {
         this.tooltipHover.cancelWithin(group);
         iconMap.delete(status);
-        dismissStatusIcon(this, group);
+        layout.dismiss(this, group);
       }
     }
 
-    entries.forEach(([status, stacks], index) => {
-      const iconSize = container === this.playerStatusIcons ? PLAYER_STATUS_HUD_LAYOUT.iconSize : ICON_HUD_LAYOUT.enemyStatusSize;
-      const columns = Math.max(1, Math.floor(ICON_HUD_LAYOUT.statusColumns));
-      const x = (index % columns) * (iconSize + ICON_HUD_LAYOUT.gap);
-      const y = Math.floor(index / columns) * (iconSize + ICON_HUD_LAYOUT.statusRowGap);
+    layout.update(entries.map(([status, stacks]) => {
       let iconGroup = iconMap.get(status);
       if (!iconGroup) {
         const visual = this.createStatusIconVisual(status, stacks, iconSize);
@@ -4322,10 +4327,27 @@ export class BattleScene extends Phaser.Scene {
         iconMap.set(status, group);
         attachStatusIcon(this, container, group);
       }
-      iconGroup.parentContainer.setPosition(x, y);
       iconGroup.setData('stacks', stacks);
       iconGroup.getData('updateStacks')(stacks);
-    });
+      return { status, slot: iconGroup.parentContainer };
+    }));
+  }
+
+  private statusIconFamily(status: StatusEffect): string {
+    const definition = STATUS_DESCRIPTIONS[status];
+    if (definition.exclusiveGroup) return definition.exclusiveGroup;
+    const sensitivity = status.match(/^([ABCMV]Sensitivity)Lv\d+$/);
+    if (sensitivity) return sensitivity[1];
+    // Use the last stage as the family key, including multi-stage jumps.
+    let stage = status;
+    const seen = new Set<StatusEffect>();
+    while (!seen.has(stage)) {
+      seen.add(stage);
+      const next = STATUS_REMOVAL_TRANSITIONS[stage] ?? STATUS_DESCRIPTIONS[stage].hpDrainProgress?.nextStatus;
+      if (!next) break;
+      stage = next;
+    }
+    return stage;
   }
 
   private createStatusIconVisual(status: StatusEffect, stacks: number, size: number) {

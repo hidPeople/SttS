@@ -13,7 +13,7 @@ const hoverCode = ts.transpileModule(fs.readFileSync('src/ui/hoverTooltip.ts', '
 const HoverTooltip = new Function('Phaser', `${hoverCode};return HoverTooltip;`)(Phaser);
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync('src/scenes/BattleScene.ts', 'utf8'), ts.ScriptTarget.Latest, true);
 const sceneClass = source.statements.find(node => ts.isClassDeclaration(node) && node.name.text === 'BattleScene');
-const methods = ['setHandInputLocked', 'markCardExiting', 'renderStatusIcons', 'orderedStatusEntries',
+const methods = ['setHandInputLocked', 'markCardExiting', 'renderStatusIcons', 'orderedStatusEntries', 'statusIconFamily',
   'pointerOnHandCardTip', 'finishHandHoverExit', 'releaseTransferredHover'].map(name => sceneClass.members.find(node => node.name?.getText(source) === name).getText(source)).join('\n');
 const transitions = source.statements.find(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(source) === 'STATUS_REMOVAL_TRANSITIONS')).getText(source);
 const code = ts.transpileModule(`${transitions}\nclass Harness { ${methods} }`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
@@ -21,8 +21,9 @@ const motionCode = ts.transpileModule(fs.readFileSync('src/ui/statusIconMotion.t
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText;
 const motion = new Function('exports', motionCode + ';return exports;')({});
-const Harness = new Function('attachStatusIcon', 'dismissStatusIcon', 'KeyboardNavigation', 'PLAYER_STATUS_HUD_LAYOUT', 'ICON_HUD_LAYOUT', `${code};return Harness;`)(
-  motion.attachStatusIcon, motion.dismissStatusIcon,
+const Harness = new Function('attachStatusIcon', 'StatusIconLayout', 'STATUS_DESCRIPTIONS', 'KeyboardNavigation', 'PLAYER_STATUS_HUD_LAYOUT', 'ICON_HUD_LAYOUT', `${code};return Harness;`)(
+  motion.attachStatusIcon, motion.StatusIconLayout,
+  new Proxy({ Horny: { exclusiveGroup: 'arousal' }, InHeat: { exclusiveGroup: 'arousal' } }, { get: (defs, id) => defs[id] ?? {} }),
   { for: () => ({ register() {}, isKeyboardSelected: () => false }) }, { iconSize: 34 }, { enemyStatusSize: 30, statusColumns: 8, gap: 2, statusRowGap: 4 });
 
 class ObjectNode extends EventEmitter {
@@ -132,6 +133,37 @@ test('hidden status owners and destroyed hover targets cancel both timers and vi
     const node = h.bind(); node.destroy(); h.advance(400);
     assert.equal(h.s.tooltipHover.source, undefined); assert.equal(h.counts().shows, shows);
   }
+});
+
+test('ordinary removals hold the grid across refreshes and compact after the last overlapping exit', () => {
+  const h = setup(), area = h.s.playerStatusIcons;
+  const statuses = new Map(Array.from('ABCDEFGHI', id => [id, 1]));
+  const refresh = () => h.s.renderStatusIcons(area, statuses);
+  refresh();
+  const icons = h.s.statusIconViews.get(area);
+  const slot = id => icons.get(id).parentContainer;
+  statuses.delete('A'); refresh(); h.advance(90);
+  statuses.delete('C'); statuses.set('J', 1); refresh(); h.advance(90);
+  refresh();
+  assert.deepEqual([slot('B').x, slot('I').x, slot('I').y], [36, 0, 38]);
+  assert.equal(slot('J').x, 36);
+  h.advance(90);
+  assert.deepEqual([slot('B').x, slot('I').x, slot('I').y], [0, 216, 0]);
+});
+
+test('a new arousal level uses the outgoing cell even across separate HUD refreshes', () => {
+  const h = setup(), area = h.s.playerStatusIcons, statuses = new Map([['Horny', 1], ['Focused', 1]]);
+  h.s.statusDefinitionOrder = id => id === 'Focused' ? 1 : 0;
+  h.s.renderStatusIcons(area, statuses);
+  const icons = h.s.statusIconViews.get(area), lower = icons.get('Horny');
+  statuses.delete('Horny'); h.s.renderStatusIcons(area, statuses);
+  h.advance(60); statuses.set('InHeat', 1); h.s.renderStatusIcons(area, statuses);
+  assert.equal(lower.active, true);
+  assert.equal(icons.get('InHeat').parentContainer.x, lower.parentContainer.x);
+  assert.equal(icons.get('Focused').parentContainer.x, 36);
+  h.advance(120);
+  assert.equal(lower.active, false);
+  assert.equal(icons.get('InHeat').parentContainer.x, 0);
 });
 
 test('upgrade icons replace the lower stage before its delayed removal without mutating battle state', () => {
