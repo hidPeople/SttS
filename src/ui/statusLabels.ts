@@ -10,21 +10,28 @@ const COLORS = { pink: '#ce3986', red: '#bf3039', blue: '#397ab6' };
 const ENTER_MS = 420, HOLD_MS = 300, EXIT_MS = 320;
 const CONNECTION_REVEAL_OFFSET_X = 32;
 const CONNECTION_OVERSHOOT = 0.045;
+const CONNECTION_TIMING = { approach: 105, resistance: 250, breakthrough: 110, rebound: 180 };
+const CONNECTION_ENTER_MS = Object.values(CONNECTION_TIMING).reduce((sum, ms) => sum + ms, 0);
 type Anchor = { x: number; y: number; direction?: -1 | 1; left?: number; right?: number };
 
+function smoothStep(p: number): number {
+  return p * p * (3 - 2 * p);
+}
+
 function connectionRevealEase(t: number): number {
-  // The leading third enters freely, then resistance slows the text almost to a stop.
-  if (t < 0.25) return (t / 0.25) / 3;
-  if (t < 0.58) {
-    const p = (t - 0.25) / 0.33;
-    return 1 / 3 + (0.44 - 1 / 3) * p * (2 - p);
+  const { approach, resistance, breakthrough, rebound } = CONNECTION_TIMING;
+  let ms = t * CONNECTION_ENTER_MS;
+  if (ms < approach) return ms / approach / 3;
+  ms -= approach;
+  if (ms < resistance) {
+    const p = ms / resistance;
+    // Keep creeping forward; add one short push in the middle before slowing again.
+    const push = smoothStep(Math.max(0, Math.min(1, (p - 0.34) / 0.32)));
+    return 1 / 3 + (0.42 - 1 / 3) * p * (2 - p) + 0.08 * push;
   }
-  if (t < 0.84) {
-    const p = (t - 0.58) / 0.26;
-    return 0.44 + (1 + CONNECTION_OVERSHOOT - 0.44) * p * p * (3 - 2 * p);
-  }
-  const remaining = (1 - t) / 0.16;
-  return 1 + CONNECTION_OVERSHOOT * remaining * remaining;
+  ms -= resistance;
+  if (ms < breakthrough) return 0.5 + (0.5 + CONNECTION_OVERSHOOT) * smoothStep(ms / breakthrough);
+  return 1 + CONNECTION_OVERSHOOT * (1 - smoothStep((ms - breakthrough) / rebound));
 }
 
 export function statusLabelAnchor(region: { x: number; y: number; width: number; height: number }): Anchor {
@@ -65,13 +72,14 @@ export class StatusLabels<T> {
       const point = this.anchor(owner, id);
       const tone = statusLabelTone(id);
       if (!point || !tone) continue;
-      this.show(localizeGameText(STATUS_DESCRIPTIONS[id].name), COLORS[tone], point);
-      this.spacing = this.scene.time.delayedCall(ENTER_MS + HOLD_MS + EXIT_MS, () => this.next());
+      const enterMs = point.direction ? CONNECTION_ENTER_MS : ENTER_MS;
+      this.show(localizeGameText(STATUS_DESCRIPTIONS[id].name), COLORS[tone], point, enterMs);
+      this.spacing = this.scene.time.delayedCall(enterMs + HOLD_MS + EXIT_MS, () => this.next());
       break;
     }
   }
 
-  private show(name: string, color: string, point: Anchor): void {
+  private show(name: string, color: string, point: Anchor, enterMs: number): void {
     const scene = this.scene;
     const text = scene.add.text(point.x, point.y, name, {
       fontFamily: GAME_FONT, fontSize: 41, fontStyle: 'bold', color, stroke: '#fff6fa', strokeThickness: 5,
@@ -103,7 +111,7 @@ export class StatusLabels<T> {
       endY -= 28;
     }
     scene.tweens.chain({ targets: text, tweens: [
-      { x: endX, y: endY, alpha: 1, duration: ENTER_MS, ease: point.direction ? connectionRevealEase : 'Sine.easeOut' },
+      { x: endX, y: endY, alpha: 1, duration: enterMs, ease: point.direction ? connectionRevealEase : 'Sine.easeOut' },
       { y: endY - 42, alpha: 0, delay: HOLD_MS, duration: EXIT_MS, ease: 'Sine.easeIn' },
     ], onComplete: () => text.destroy() });
   }

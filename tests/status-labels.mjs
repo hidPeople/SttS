@@ -86,13 +86,16 @@ test('simultaneous notices are sorted by ID and spaced, with distinct portrait r
   assert.deepEqual(labels, ['誘惑', '挿入A', '挿入V']);
   assert.deepEqual(masks, [[168, 118], [4, 228]]);
   for (const [i, startX, edge] of [[1, 168, 286], [2, 232, 4]]) {
-    const { x, ease } = chains[i].tweens[0];
-    assert.equal(ease(0), 0);
-    assert.equal(ease(0.25), 1 / 3);
-    assert.ok(ease(0.55) - ease(0.45) < ease(0.35) - ease(0.25));
-    assert.ok(ease(0.78) - ease(0.68) > 0.25);
-    assert.ok(ease(0.84) > ease(0.92) && ease(0.92) > 1);
-    assert.ok(Math.abs(startX + (x - startX) * ease(0.84) - edge) < 0.001);
+    const { x, ease, duration } = chains[i].tweens[0];
+    const at = ms => ease(ms / duration);
+    assert.equal(at(0), 0);
+    assert.equal(at(105), 1 / 3);
+    const push = at(250) - at(210);
+    assert.ok(push > at(185) - at(145) && push > at(315) - at(275));
+    assert.ok(at(355) > at(315) && at(355) <= 0.5);
+    assert.ok(at(435) - at(375) > 0.3);
+    assert.ok(at(465) > at(555) && at(555) > at(605) && at(605) > 1);
+    assert.ok(Math.abs(startX + (x - startX) * at(465) - edge) < 0.001);
     assert.equal(ease(1), 1);
   }
   assert.ok(chains.every(c => c.tweens[1].delay > 0 && c.tweens[1].alpha === 0));
