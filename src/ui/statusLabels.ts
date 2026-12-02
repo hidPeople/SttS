@@ -8,6 +8,7 @@ import { ignorePortraitHoverOcclusion } from './portraitHover';
 
 const COLORS = { pink: '#ce3986', red: '#bf3039', blue: '#397ab6' };
 const ENTER_MS = 420, HOLD_MS = 300, EXIT_MS = 320;
+const CONNECTION_REVEAL_OFFSET_X = 32;
 type Anchor = { x: number; y: number; direction?: -1 | 1; left?: number; right?: number };
 
 export function statusLabelAnchor(region: { x: number; y: number; width: number; height: number }): Anchor {
@@ -66,9 +67,9 @@ export class StatusLabels<T> {
     const y = Phaser.Math.Clamp(point.y, 68, height - 24);
     let endX = point.x, endY = y;
     if (point.direction) {
-      // Leading edge crosses the configured body point first; the opposite half-plane stays clipped.
+      // Offset the reveal against the travel direction to keep the resting name closer to the body point.
       const left = point.direction < 0;
-      const x = Phaser.Math.Clamp(point.x, minX + 1, maxX - 1);
+      const x = Phaser.Math.Clamp(point.x - point.direction * CONNECTION_REVEAL_OFFSET_X, minX + 1, maxX - 1);
       text.setOrigin(left ? 0 : 1, 0.5).setPosition(x, y);
       const visibleWidth = left ? x - minX : maxX - x;
       text.setScale(Math.min(1, visibleWidth / Math.max(1, text.width)));

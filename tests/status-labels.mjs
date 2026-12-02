@@ -84,7 +84,7 @@ test('simultaneous notices are sorted by ID and spaced, with distinct portrait r
   assert.deepEqual(labels, ['誘惑', '挿入A']);
   timers.shift()();
   assert.deepEqual(labels, ['誘惑', '挿入A', '挿入V']);
-  assert.deepEqual(masks, [[200, 86], [4, 196]]);
+  assert.deepEqual(masks, [[184, 102], [4, 212]]);
   assert.deepEqual(chains.slice(1).map(c => Math.round(c.tweens[0].x)), [286, 4]);
   assert.ok(chains.every(c => c.tweens[1].delay > 0 && c.tweens[1].alpha === 0));
   notices.add({}, 'Hunger');
