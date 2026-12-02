@@ -29,7 +29,7 @@ const Harness = new Function('attachStatusIcon', 'StatusIconLayout', 'STATUS_DES
 class ObjectNode extends EventEmitter {
   active = true; visible = true; list = []; data = new Map(); x = 0; y = 0;
   setScale() { return this; }
-  setAlpha() { return this; }
+  setAlpha(value) { this.alpha = value; return this; }
   getAt(i) { return this.list[i]; }
   disableInteractive() { this.disabled = true; }
   bringToTop(child) { this.list = this.list.filter(other => other !== child).concat(child); }
@@ -46,17 +46,34 @@ class ObjectNode extends EventEmitter {
 }
 function setup() {
   const s = new Harness(), timers = []; let now = 0, hides = 0, shows = 0, value;
+  const counters = new Set();
   s.add = { container(_x, _y, children) {
-    const slot = new ObjectNode(); children.forEach(child => slot.add(child)); return slot;
+    const slot = new ObjectNode(); slot.scene = s; children.forEach(child => slot.add(child)); return slot;
   } };
-  s.tweens = { add: () => ({ stop() {} }), killTweensOf() {}, chain(config) {
+  s.tweens = { add: () => ({ stop() {} }), killTweensOf() {}, addCounter(config) {
+    const start = now;
+    let value = config.from;
+    const tween = { getValue: () => value, stop() { counters.delete(tween); config.onStop(); },
+      tick() {
+        const t = Math.min(1, (now - start) / config.duration);
+        value = config.from + (config.to - config.from) * (1 - Math.cos(Math.PI * t)) / 2;
+        config.onUpdate(tween);
+        if (t === 1) { counters.delete(tween); config.onComplete(); }
+      } };
+    counters.add(tween);
+    return tween;
+  }, chain(config) {
     const duration = config.tweens.reduce((sum, tween) => sum + tween.duration, 0);
     const timer = s.time.delayedCall(duration, config.onComplete);
     return { stop() { timer.remove(); } };
   } };
   s.input = new EventEmitter(); s.events = new EventEmitter(); s.cameras = { main: {} };
   s.time = { delayedCall(delay, callback) { const timer = { at: now + delay, callback, remove() { this.removed = true; } }; timers.push(timer); return timer; } };
-  const advance = ms => { now += ms; for (const timer of timers) if (!timer.removed && timer.at <= now) { timer.removed = true; timer.callback(); } };
+  const advance = ms => {
+    now += ms;
+    for (const tween of counters) tween.tick();
+    for (const timer of timers) if (!timer.removed && timer.at <= now) { timer.removed = true; timer.callback(); }
+  };
   s.tooltipHover = new HoverTooltip(s, () => hides++);
   s.cardViews = new Map(); s.exitingCardUids = new Set(); s.refreshHandCardUsabilities = () => {};
   s.statusIconViews = new WeakMap(); s.playerStatusIcons = new ObjectNode();
@@ -148,7 +165,16 @@ test('ordinary removals hold the grid across refreshes and compact after the las
   assert.deepEqual([slot('B').x, slot('I').x, slot('I').y], [36, 0, 38]);
   assert.equal(slot('J').x, 36);
   h.advance(90);
+  assert.deepEqual([slot('B').x, slot('I').x, slot('I').y], [36, 0, 38]);
+  h.advance(32);
+  assert.ok(slot('B').x > 0 && slot('B').x < 36);
+  assert.ok(slot('I').x < 0 && slot('I').y === 38 && icons.get('I').alpha < 1);
+  refresh();
+  h.advance(32);
+  assert.ok(slot('I').x > 252 && slot('I').y === 0 && icons.get('I').alpha < 1);
+  h.advance(96);
   assert.deepEqual([slot('B').x, slot('I').x, slot('I').y], [0, 216, 0]);
+  assert.equal(icons.get('I').alpha, 1);
 });
 
 test('a new arousal level uses the outgoing cell even across separate HUD refreshes', () => {

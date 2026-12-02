@@ -2,17 +2,21 @@ import type Phaser from 'phaser';
 import type { StatusEffect } from '../models/types';
 
 type IconSlot = { status: StatusEffect; slot: Phaser.GameObjects.Container };
+const COMPACT_SLIDE_MS = 160;
 
 /** Keep the previous grid cells occupied until the last overlapping exit finishes. */
 export class StatusIconLayout {
   private cells: StatusEffect[] = [];
   private items: IconSlot[] = [];
   private exits = 0;
+  private destinations = new WeakMap<Phaser.GameObjects.Container, number>();
+  private slides = new WeakMap<Phaser.GameObjects.Container, Phaser.Tweens.Tween>();
 
   constructor(private columns: number, private stepX: number, private stepY: number,
     private sameFamily: (previous: StatusEffect, next: StatusEffect) => boolean) {}
 
   dismiss(scene: Phaser.Scene, group: Phaser.GameObjects.Container) {
+    this.slides.get(group.parentContainer)?.stop();
     if (!group.visible) {
       group.parentContainer.destroy();
       return;
@@ -38,8 +42,38 @@ export class StatusIconLayout {
     }
     items.forEach(({ status, slot }, order) => {
       const index = this.exits ? this.cells.indexOf(status) : order;
-      slot.setPosition(index % this.columns * this.stepX, Math.floor(index / this.columns) * this.stepY);
+      const previous = this.destinations.get(slot);
+      if (index === previous) return;
+      this.destinations.set(slot, index);
+      const slide = this.slides.get(slot);
+      const from = slide?.getValue() ?? previous;
+      slide?.stop();
+      if (!this.exits && from !== undefined && from > index) this.slideLeft(slot, from, index);
+      else this.positionAt(slot, index);
     });
+  }
+
+  private slideLeft(slot: Phaser.GameObjects.Container, from: number, to: number) {
+    const release = () => {
+      slot.off('destroy', tween.stop, tween);
+      this.slides.delete(slot);
+    };
+    const tween = slot.scene.tweens.addCounter({
+      from, to, duration: COMPACT_SLIDE_MS, ease: 'Sine.easeInOut',
+      onUpdate: current => this.positionAt(slot, current.getValue() ?? to),
+      onComplete: release, onStop: release,
+    });
+    this.slides.set(slot, tween);
+    slot.once('destroy', tween.stop, tween);
+  }
+
+  private positionAt(slot: Phaser.GameObjects.Container, cell: number) {
+    // Cross the row boundary halfway between cells, when the icon is invisible.
+    const row = Math.floor((cell + 0.5) / this.columns);
+    const column = cell - row * this.columns;
+    const beyondEdge = Math.max(0, -column, column - (this.columns - 1));
+    slot.setPosition(column * this.stepX, row * this.stepY);
+    slot.getAt<Phaser.GameObjects.Container>(0).setAlpha(Math.max(0, 1 - 2 * beyondEdge));
   }
 }
 
