@@ -430,7 +430,10 @@ export interface StatusTriggerDefinition {
 
 export interface StatusDefinition {
   epGrowthPerTurn?: number; // 所持中、プレイヤーのターン開始ごとに被EP倍率へこの値^スタック数を乗算。省略時なし、1以上。
-  visuals?: { applied?: { effect: AttackAttribute; count: number | 'addedStacks' | 'groupRank'; owners?: StatusOwner[] } }; // 実際の付与・昇格時のSprite演出。countは個数/追加スタック数/昇格先groupRank。owners省略は両者。
+  visuals?: {
+    applied?: { effect: AttackAttribute; count: number | 'addedStacks' | 'groupRank'; owners?: StatusOwner[] };
+    appliedLabel?: 'pink' | 'red' | 'blue' | 'connection' | 'hidden'; // 省略時は効果から色を自動判定。connectionはepDamagePartsの部位から濃いピンクで表示。
+  }; // 実際の付与・昇格時の演出。applied.countは個数/追加スタック数/昇格先groupRank。owners省略は両者。
   preventEnergyRecovery?: boolean; // 正のエナジー回復を全て阻止する。
   turnStartEnergy?: number; // ターン開始時の回復先エナジーの上限。
   preventTurnStartDraw?: boolean; // ターン開始時の通常ドローのみ阻止（カード追加・効果ドローは対象外）。

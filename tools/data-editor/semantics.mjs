@@ -185,6 +185,11 @@ export function inspectModel(model) {
         }
       }
       if (s.name === 'StatusDefinition') {
+        const label = unwrap(fieldsOf(map.visuals).appliedLabel);
+        const parts = unwrap(map.epDamageParts);
+        if (label?.value === 'connection' && (!parts || (parts.kind === 'array' && !['M', 'V', 'A'].includes(unwrap(parts.items[0])?.value)))) {
+          issue(label, path + '.visuals.appliedLabel', 'connectionの表示にはepDamagePartsの先頭にM・V・Aのいずれかを指定してください。');
+        }
         const growth = unwrap(map.epGrowthPerTurn);
         if (growth && (typeof growth.value !== 'number' || !Number.isFinite(growth.value) || growth.value < 1)) issue(growth, path + '.epGrowthPerTurn', '毎ターン倍率は1以上です。');
         for (const key of ['turnStartEnergy', 'receivedEpDamage']) {

@@ -49,6 +49,7 @@ function defineSensitivityStatuses(): Record<SensitivityStatusEffect, StatusDefi
       const sensitivityLevel = level as SensitivityLevel;
 // ===================================================================
       definitions[sensitivityStatusId(part, sensitivityLevel)] = defineStatus({
+        visuals: { appliedLabel: PART_SENSITIVITY_LEVELS[sensitivityLevel].epDamageMultiplier > 1 ? 'pink' : 'blue' },
         name: l(`${localize(BODY_PART_MENU_NAMES[part], 'en')} Sensitivity Lv.${sensitivityLevel}`, `${localize(BODY_PART_MENU_NAMES[part], 'ja')}の感度 Lv.${sensitivityLevel}`),
 // ===================================================================
         description: l(
@@ -235,7 +236,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   ...defineSensitivityStatuses(),
 // ===================================================================
   Charm: defineStatus({
-    visuals: { applied: { effect: 'love', count: 'addedStacks', owners: ['enemy'] } },
+    visuals: { appliedLabel: 'pink', applied: { effect: 'love', count: 'addedStacks', owners: ['enemy'] } },
     name: l('Charm', '誘惑'),
 // ===================================================================
     description: l('The enemy switches to a Charm action. Each such action consumes {value:consumeEachTurn} stack.', '敵の次の行動が誘惑された時の行動に変わる。その行動を終えると{value:consumeEachTurn}スタック消費する。'),
@@ -254,6 +255,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   Aftershocks: defineStatus({
+    visuals: { appliedLabel: 'hidden' },
     name: l('Orgasm Aftershocks', '絶頂余韻'),
 // ===================================================================
     description: l('It’s hard to move until the aftershocks subside.\nAt turn start, clear {aftershocksInitialFreeStacks} stack for free. Then, while you have energy and stacks left, spend {value:effect.energyGain.amount|absolute} energy to clear up to {aftershocksStacksPerEnergy} stacks at a time.', '絶頂の余韻が収まるまでうまく動けない。\nターン開始時、まず{aftershocksInitialFreeStacks}スタックを消費する。その後、余韻とエナジーが残っている間はエナジーを{value:effect.energyGain.amount|absolute}ずつ失い、そのたびに最大{aftershocksStacksPerEnergy}スタックを消費する。'),
@@ -552,6 +554,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   IntrudedA: defineStatus({
+    visuals: { appliedLabel: 'connection' },
     name: l('IntrudedA', '侵入A'),
 // ===================================================================
     description: l('The enemy has entered your {defaultA}.\nAt turn start, add {value:effect.addCardToHand.amount} Purge card to your hand. Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultA}に侵入された状態。\nターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加える。排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
@@ -598,6 +601,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   IntrudedV: defineStatus({
+    visuals: { appliedLabel: 'connection' },
     name: l('IntrudedV', '侵入V'),
 // ===================================================================
     description: l('The enemy has entered your {defaultV}.\nAt turn start, add {value:effect.addCardToHand.amount} Purge card to your hand. Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultV}に侵入された状態。\nターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加える。排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
@@ -644,6 +648,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   IntrudedM: defineStatus({
+    visuals: { appliedLabel: 'connection' },
     name: l('IntrudedM', '侵入M'),
 // ===================================================================
     description: l('The enemy has entered your {defaultM}.\nAt turn start, add {value:effect.addCardToHand.amount} Purge card to your hand and take {value:effect.hpDamage.amount} HP damage. Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultM}に侵入された状態。\nターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加え、HPに{value:effect.hpDamage.amount}ダメージを受ける。排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
@@ -700,6 +705,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   InsertA: defineStatus({
+    visuals: { appliedLabel: 'connection' },
     name: l('InsertA', '挿入A'),
 // ===================================================================
     description: l('The enemy has penetrated your {defaultA}.\nAt turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand. Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultA}に挿入された状態。\nターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
@@ -746,6 +752,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   InsertV: defineStatus({
+    visuals: { appliedLabel: 'connection' },
     name: l('InsertV', '挿入V'),
 // ===================================================================
     description: l('The enemy has penetrated your {defaultV}.\nAt turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand. Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultV}に挿入された状態。\nターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
@@ -792,6 +799,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   InsertM: defineStatus({
+    visuals: { appliedLabel: 'connection' },
     name: l('InsertM', '挿入M'),
 // ===================================================================
     description: l('The enemy has penetrated your {defaultM}.\nAt turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand. Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultM}に挿入された状態。\nターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
@@ -1154,6 +1162,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   Bound: defineStatus({
+    visuals: { appliedLabel: 'pink' },
     name: l('Bound', '拘束'),
 // ===================================================================
     description: l('Limbs and body are restrained. You cannot play a card unless it has the Motionless category.', '手足と体が拘束され動かせない。属性：不動のカード以外は使用できない。'),
@@ -1167,6 +1176,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   Escaping: defineStatus({
+    visuals: { appliedLabel: 'pink' },
     name: l('Escaping', '脱出中'),
 // ===================================================================
     description: l('Escape at turn start unless you have Frustrated or Desperate to Cum. Each orgasm has a {value:trigger.playerOrgasm.effect.removeStatus.chance|percent}% chance to interrupt the attempt.', 'ターン開始時、快楽焦燥・快楽渇望でなければ拘束が解ける。脱出中に絶頂すると、{value:trigger.playerOrgasm.effect.removeStatus.chance|percent}%の確率で脱出に失敗する。'),
@@ -1273,6 +1283,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   Binding: defineStatus({
+    visuals: { appliedLabel: 'pink' },
     name: l('Binding', '拘束中'),
 // ===================================================================
     description: l('This enemy is restraining you. At turn start, add {value:effect.addCardToHand.amount} Wriggle Free card to your hand.', 'この敵がプレイヤーを拘束している。ターン開始時、拘束抵抗を{value:effect.addCardToHand.amount}枚手札に加える。'),

@@ -7,24 +7,44 @@ import { createServer } from 'vite';
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const deps = {};
 try {
-  for (const module of ['data/statuses', 'data/relics', 'data/player', 'models/Combatants', 'models/types', 'models/userSettings']) {
+  for (const module of ['data/statuses', 'data/relics', 'data/player', 'models/Combatants', 'models/types', 'models/userSettings', 'ui/pointerActions']) {
     Object.assign(deps, await server.ssrLoadModule(`/src/${module}.ts`));
   }
 } finally { await server.close(); }
 const source = ts.createSourceFile('debugMode.ts', fs.readFileSync('src/debug/debugMode.ts', 'utf8'), ts.ScriptTarget.Latest, true);
 const names = ['selectDebugStat', 'setSensitivityLevelForDebug', 'sensitivityLevelForDebug', 'setMutableNumber',
-  'applyStrongDebugPreset', 'applySensitivityDebugPreset', 'addAllRelicsForDebug', 'refreshBattleScene', 'refreshRelicsForDebug'];
+  'applyStrongDebugPreset', 'applySensitivityDebugPreset', 'addAllRelicsForDebug', 'refreshBattleScene', 'refreshRelicsForDebug', 'createDebugPanel'];
 const declarations = source.statements.filter(node => names.includes(node.name?.text)
   || (ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(source) === 'DEBUG_PRESETS')));
 const code = ts.transpileModule(declarations.map(node => node.getText(source)).join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 let enabled = true;
 const run = { relicIds: [] };
-Object.assign(deps, { isDebugMode: () => enabled, RUN_STATE: run });
+Object.assign(deps, { isDebugMode: () => enabled, RUN_STATE: run, GAME_FONT: 'test', showSettingsMenuFromDebug: scene => scene.showSettingsMenu() });
 const api = new Function(...Object.keys(deps), `${code}; return { ${names.join(',')} };`)(...Object.values(deps));
 const player = () => new deps.Player(deps.PLAYER_DEFINITION);
 const scene = () => ({ player: player() });
 const selection = () => ({ selectedIds: new Set(), entries: new Map(['a', 'b', 'c', 'd', 'e', 'f'].map(id => [id, { setSelected() {} }])) });
 const selected = state => [...state.selectedIds].sort();
+
+test('debug panel back action and primary backdrop click both go up exactly one menu level', () => {
+  const visits = [];
+  const scene = {
+    showSettingsMenu: () => visits.push('settings'),
+    createMenuShade: () => ({ on(event, handler) { assert.equal(event, 'pointerup'); this.release = handler; } }),
+    add: { rectangle: () => ({ setStrokeStyle() {}, setInteractive() {} }), text: () => ({ setOrigin() {} }) },
+  };
+  for (const [parent, destination] of [[undefined, 'settings'], [() => visits.push('enemy'), 'enemy']]) {
+    visits.length = 0;
+    const { shade, back } = api.createDebugPanel(scene, '', 600, 400, parent);
+    assert.equal(scene.modalBack, back);
+    shade.release({ button: 2 }); // The scene handles the right click once.
+    shade.release({ button: 1 });
+    assert.deepEqual(visits, []);
+    scene.modalBack();
+    shade.release({ button: 0 });
+    assert.deepEqual(visits, [destination, destination]);
+  }
+});
 
 test('debug history deletion is scoped, survives reload, and permits another first-ending glow', async () => {
   const store = new deps.UserSettingsStore();

@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'vite';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
+import EventEmitter from 'eventemitter3';
+
+const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
+const { statusLabelTone } = await vite.ssrLoadModule('/src/models/statusLabel.ts');
+const { STATUS_DESCRIPTIONS: defs, sensitivityStatusId } = await vite.ssrLoadModule('/src/data/statuses.ts');
+await vite.close();
+
+test('every current status uses its gameplay colour or an explicit presentation exception', () => {
+  const expected = {
+    pink: ['Starvation', 'Charm', 'TurnedOn', 'Aphrodisiac', 'Horny', 'InHeat', 'Frustrated', 'DesperateToCum',
+      'IntrudedA', 'IntrudedM', 'IntrudedV', 'InsertA', 'InsertM', 'InsertV', 'InfestedA_Slime', 'InfestedV_Slime',
+      'InfestedA_AphrodisiacSlime', 'InfestedV_AphrodisiacSlime', 'MultipleOrgasms', 'OrgasmsHell',
+      'MultipleOrgasmsTorture', 'Bound', 'Escaping', 'Binding', 'SuccubusFluid'],
+    red: ['ExtremeFatigue', 'Hunger', 'Fainted'],
+    blue: ['Focused'],
+  };
+  for (const part of ['M','B','C','V','A']) for (let i = 1; i <= 5; i++) expected.pink.push(sensitivityStatusId(part, i));
+  for (const [tone, ids] of Object.entries(expected)) for (const id of ids) assert.equal(statusLabelTone(id), tone, id);
+  assert.equal(statusLabelTone('Aftershocks'), undefined);
+  for (const id of expected.pink.filter(id => /^(Insert|Intruded)/.test(id))) {
+    assert.equal(defs[id].visuals.appliedLabel, 'connection');
+    assert.deepEqual(defs[id].epDamageParts, [id.at(-1)]);
+  }
+});
+
+test('new definitions choose active effects before removal and follow nested status grants safely', () => {
+  const trigger = (...effects) => ({ timing: 'turnStart', effects });
+  const definitions = {
+    mixed: { triggers: [trigger({ kind: 'removeStatus', status: 'mixed' }, { kind: 'epDamage' }), trigger({ kind: 'hpHeal' })] },
+    harm: { triggers: [trigger({ kind: 'hpDamage' }, { kind: 'epDamage' })] },
+    grant: { triggers: [trigger({ kind: 'status', status: 'harm' })] },
+    loop: { triggers: [trigger({ kind: 'status', status: 'loop' })] },
+  };
+  assert.equal(statusLabelTone('mixed', definitions), 'blue');
+  assert.equal(statusLabelTone('grant', definitions), 'pink');
+  assert.equal(statusLabelTone('loop', definitions), 'blue');
+});
+
+test('simultaneous notices are sorted by ID and spaced, with distinct portrait reveal directions', () => {
+  const source = ts.transpileModule(readFileSync('src/ui/statusLabels.ts', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const modules = {
+    phaser: { default: { Math: { Clamp: (n, min, max) => Math.max(min, Math.min(max, n)) } } },
+    '../data/statuses': { STATUS_DESCRIPTIONS: defs }, '../models/statusLabel': { statusLabelTone },
+    '../models/gameText': { localizeGameText: value => value.ja }, './fonts': { GAME_FONT: 'test' },
+    './portraitHover': { ignorePortraitHoverOcclusion() {} },
+  };
+  const { StatusLabels } = new Function('require', 'exports', source + ';return exports;')(id => modules[id], {});
+  const labels = [], timers = [], masks = [], chains = [];
+  const scene = {
+    events: new EventEmitter(), scale: { width: 1280, height: 720 },
+    time: { delayedCall(ms, fn) { timers.push(fn); assert.ok(ms > 0); return {}; } },
+    tweens: { chain(config) { chains.push(config); } },
+    add: {
+      text(x, y, name) {
+        labels.push(name);
+        return { width: 70, displayWidth: 70, setDepth() { return this; }, setOrigin() { return this; },
+          setPosition() { return this; }, setAlpha() { return this; }, setScale() {}, setMask() {}, once() {} };
+      },
+      graphics() { return { setVisible() { return this; }, fillStyle() { return this; },
+        fillRect(x, y, w) { masks.push([x, w]); return this; }, createGeometryMask() { return {}; } }; },
+    },
+  };
+  const notices = new StatusLabels(scene, (_, id) => ({ x: 200, y: 300, direction: { InsertA: 1, InsertV: -1 }[id] }));
+  for (const id of ['InsertV', 'Aftershocks', 'InsertA', 'Charm']) notices.add({}, id);
+  scene.events.emit('postupdate');
+  assert.deepEqual(labels, ['誘惑']);
+  assert.equal(chains[0].tweens[0].y, 272);
+  timers.shift()();
+  assert.deepEqual(labels, ['誘惑', '挿入A']);
+  timers.shift()();
+  assert.deepEqual(labels, ['誘惑', '挿入A', '挿入V']);
+  assert.deepEqual(masks, [[200, 1080], [0, 200]]);
+  assert.deepEqual(chains.slice(1).map(c => c.tweens[0].x), [270, 130]);
+  assert.ok(chains.every(c => c.tweens[1].delay > 0 && c.tweens[1].alpha === 0));
+  notices.add({}, 'Hunger');
+  scene.events.emit('shutdown');
+  scene.events.emit('postupdate');
+  timers.shift()();
+  assert.equal(labels.length, 3);
+});

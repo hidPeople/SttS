@@ -423,11 +423,12 @@
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
 | <code>epGrowthPerTurn</code> | 任意 | <code>number</code> | 所持中、プレイヤーのターン開始ごとに被EP倍率へこの値^スタック数を乗算。省略時なし、1以上。 |
-| <code>visuals</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | types.ts / StatusVisualKey。実際の付与・昇格時のSprite演出。countは個数/追加スタック数/昇格先groupRank。owners省略は両者。 |
+| <code>visuals</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | types.ts / StatusVisualKey。実際の付与・昇格時の演出。applied.countは個数/追加スタック数/昇格先groupRank。owners省略は両者。 |
 | <code>visuals.applied</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>visuals.applied.effect</code> | 親を設定時必須 | <code>AttackAttribute</code> |  |
 | <code>visuals.applied.count</code> | 親を設定時必須 | <code>number &#124; 'addedStacks' &#124; 'groupRank'</code> |  |
 | <code>visuals.applied.owners</code> | 任意 | <code>StatusOwner[]</code> |  |
+| <code>visuals.appliedLabel</code> | 任意 | <code>'pink' &#124; 'red' &#124; 'blue' &#124; 'connection' &#124; 'hidden'</code> | 省略時は効果から色を自動判定。connectionはepDamagePartsの部位から濃いピンクで表示。 |
 | <code>preventEnergyRecovery</code> | 任意 | <code>boolean</code> | 正のエナジー回復を全て阻止する。 |
 | <code>turnStartEnergy</code> | 任意 | <code>number</code> | ターン開始時の回復先エナジーの上限。 |
 | <code>preventTurnStartDraw</code> | 任意 | <code>boolean</code> | ターン開始時の通常ドローのみ阻止（カード追加・効果ドローは対象外）。 |

@@ -26,6 +26,7 @@ import { bindPortraitTouch } from '../ui/portraitTouch';
 import type { PortraitTouchBOrigin, PortraitTouchHit } from '../models/portraitTouch';
 import { PORTRAIT_TOUCH } from '../data/portraitTouch';
 import { GAME_FONT } from '../ui/fonts';
+import { StatusLabels } from '../ui/statusLabels';
 import { enemySpriteAssets, commonBattleSprites } from '../models/sceneAssets';
 import { characterPortraitAssets, portraitGalleryId } from '../models/portraitAssets';
 import { PortraitLoading } from '../models/portraitLoading';
@@ -448,6 +449,7 @@ export class BattleScene extends Phaser.Scene {
   private resultOverlay!: Phaser.GameObjects.Container;
   private modalOverlay!: Phaser.GameObjects.Container;
   private modalBack?: () => void;
+  private statusLabels?: StatusLabels<Player | Enemy>;
   private settingsButtonBg?: CrayonPatch;
   private cardTactics?: CardTacticsOverlay;
   private handSelection?: (uid: string) => void;
@@ -685,6 +687,28 @@ export class BattleScene extends Phaser.Scene {
     this.createSettingsButton();
     this.createEndTurnButton();
     this.createTutorialTips();
+    this.statusLabels = new StatusLabels(this, (owner, id) => {
+      const definition = STATUS_DESCRIPTIONS[id];
+      if (definition.visuals?.appliedLabel === 'connection') {
+        const part = definition.epDamageParts?.[0];
+        if (part === 'V' || part === 'M' || part === 'A') {
+          const origin = portraitEpOrigin(this.playerBody, this.currentPortraitId, part, PORTRAIT_SCREEN_REGION);
+          return { ...origin, direction: part === 'A' ? 1 : -1 };
+        }
+      }
+      if (owner instanceof Enemy) {
+        const view = this.enemyViewFor(owner);
+        if (!view || owner.isDefeated) return undefined;
+        const bounds = view.hitArea.getBounds();
+        return { x: bounds.centerX, y: bounds.top + bounds.height * 0.4 };
+      }
+      const bounds = this.playerBody.getBounds();
+      const left = Phaser.Math.Clamp(bounds.left, 0, PORTRAIT_SCREEN_REGION.width);
+      const right = Phaser.Math.Clamp(bounds.right, left, PORTRAIT_SCREEN_REGION.width);
+      const top = Phaser.Math.Clamp(bounds.top, PORTRAIT_SCREEN_REGION.y, SCREEN_HEIGHT);
+      const bottom = Phaser.Math.Clamp(bounds.bottom, top, SCREEN_HEIGHT);
+      return { x: (left + right) / 2, y: top + (bottom - top) * 0.4 };
+    });
     this.setPlayerEpReserveValue(this.playerEpReserveValue, this.playerEffectiveMaxEp(), false);
 
     const releaseSaveCapture = RUN_SAVES.setCaptureProvider(() => this.captureRunSave());
@@ -6187,6 +6211,7 @@ export class BattleScene extends Phaser.Scene {
 
       this.setPlayerSensitivityLevel(part, nextLevel);
       if (nextLevel > currentLevel) {
+        this.statusLabels?.add(this.player, sensitivityStatusId(part, nextLevel as SensitivityLevel));
         this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.SensitivityLevelUp, {
           source: 'system',
           actor: this.player,
@@ -6534,6 +6559,7 @@ export class BattleScene extends Phaser.Scene {
     const applied = this.applyStatusToCombatant(target, status, stacks, context);
     this.refreshPlayerPortrait();
     const appliedStatus = applied.appliedStatus ?? applied.upgradeTo ?? status;
+    if (applied.changed) this.statusLabels?.add(target, appliedStatus);
     if (target instanceof Enemy && applied.changed && appliedStatus === 'Charm') {
       target.clearOrgasmAftershocksIntent();
     }
@@ -6612,6 +6638,7 @@ export class BattleScene extends Phaser.Scene {
   private async notifyAutomaticStatusChanges(target: Player | Enemy, before: ReadonlyMap<StatusEffect, number>): Promise<void> {
     const changes = statusChanges(before, target.statuses);
     if (changes.length === 0) return;
+    for (const { to } of changes) if (to) this.statusLabels?.add(target, to);
     this.updateHud();
     this.syncPlayerFaintedPose(true);
     this.refreshHandCardUsabilities();

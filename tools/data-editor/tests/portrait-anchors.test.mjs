@@ -148,7 +148,9 @@ test('point limits and effect references agree with the form',()=>{
  test('status application visuals expose required effect/count and optional owner filtering',()=>{
    const m=analyze(programFor(root),root,'src/data/statuses.ts');
    const input=m.declarations.find(d=>d.name==='STATUS_DESCRIPTIONS').node.entries.find(e=>e.key==='Charm').node.args[0];
-   const applied=input.entries.find(e=>e.key==='visuals').node.entries[0].node;
+   const visuals=input.entries.find(e=>e.key==='visuals').node.entries;
+   assert.equal(visuals.find(e=>e.key==='appliedLabel').node.value,'pink');
+   const applied=visuals.find(e=>e.key==='applied').node;
    const schema=m.schemas[applied.schema];
    const objects=s=>s.properties?[s]:(s.variants??[]).flatMap(id=>objects(m.schemas[id]));
    const props=objects(schema).flatMap(s=>s.properties);

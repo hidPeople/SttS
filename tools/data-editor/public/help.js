@@ -2,6 +2,7 @@ export const labels = { bgm: 'BGM・音量・場面割当', cardTacticsUi: 'カ�
 labels.cardAppearance = 'カード画像・レアリティ縁';
 labels.epPresentation = 'EPハート・立ち絵淫紋演出';
 export const help = {
+    appliedLabel: '付与時の状態名。省略で付与中の効果を優先して自動配色。pink/red/blueで色指定、hiddenで非表示。connectionはepDamagePartsの先頭（M/V/A）から濃いピンクで表示します。',
     BGM_TRACKS: 'bgm直下の音源名（拡張子なし）をキーにループ開始・終了秒を設定。未登録の音源は全体ループ。曲を選ぶと試聴・境目確認ができます。',
     BGM_BINDINGS: 'タイトル、戦闘脅威度、ステージ別戦闘・道中、イベント戦闘、会話IDごとの曲。nullは停止。会話ページbgmが最優先。同じIDなら継続します。',
     bgm: 'bgm直下の音源名（拡張子なし）。省略は直前の曲を継続、nullは停止。同じIDは継続。',

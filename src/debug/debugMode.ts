@@ -1,4 +1,5 @@
 import { GAME_FONT } from '../ui/fonts';
+import { onPrimaryClick } from '../ui/pointerActions';
 import Phaser from 'phaser';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { ENEMY_DEFINITIONS } from '../data/enemies';
@@ -64,7 +65,7 @@ const DEBUG_MAX_HAND_SIZE = 10;
 const DEBUG_COMPACT_ROW_HEIGHT = 42;
 const DEBUG_PRESETS = {
   strong: { hp: 1000, energy: 20 },
-  sensitivity: { level: 5, orgasms: 1200, status: 'DesperateToCum' as StatusEffect },
+  sensitivity: { level: 5 as const, orgasms: 1200, status: 'DesperateToCum' as StatusEffect },
 };
 
 const DEBUG_SEQUENCE = [
@@ -157,7 +158,7 @@ function showDebugActivated(scene: Phaser.Scene): void {
 
 function showDeckDebugPanel(scene: DebugScene, mode: DebugCardPileMode = 'hand'): void {
   const overlay = resetOverlay(scene);
-  const { shade, panel, title } = createDebugPanel(scene, 'DEBUG: デッキ操作', 900, 600);
+  const { shade, panel, title, back } = createDebugPanel(scene, 'DEBUG: デッキ操作', 900, 600);
   overlay.add([shade, panel, title]);
   overlay.add([
     createDebugCardPileTab(scene, 420, 116, 'デッキ操作', mode === 'deck', () => showDeckDebugPanel(scene, 'deck')),
@@ -194,13 +195,13 @@ function showDeckDebugPanel(scene: DebugScene, mode: DebugCardPileMode = 'hand')
   });
 
   scrollArea.setContentBottom(188 + Math.ceil(cards.length / 3) * 58 + 24);
-  overlay.add(createDebugButton(scene, 640, 630, 180, 48, '戻る', () => showSettingsMenuFromDebug(scene)));
+  overlay.add(createDebugButton(scene, 640, 630, 180, 48, '戻る', back));
   overlay.setVisible(true);
 }
 
 function showStatsDebugPanel(scene: DebugScene): void {
   const overlay = resetOverlay(scene);
-  const { shade, panel, title } = createDebugPanel(scene, 'DEBUG: 能力値操作', 940, 650);
+  const { shade, panel, title, back } = createDebugPanel(scene, 'DEBUG: 能力値操作', 940, 650);
   overlay.add([shade, panel, title]);
   const scrollArea = createDebugScrollArea(scene, overlay, 250, 128, 780, 497);
   overlay.add(scene.add.text(285, 105, 'Ctrl: 複数選択　Shift: 範囲選択　Ctrl+Shift: 範囲追加', debugTextStyle(14)));
@@ -261,13 +262,13 @@ function showStatsDebugPanel(scene: DebugScene): void {
   });
 
   scrollArea.setContentBottom(143 + rows.length * 34 + 24);
-  overlay.add(createDebugButton(scene, 640, 668, 180, 42, '戻る', () => showSettingsMenuFromDebug(scene)));
+  overlay.add(createDebugButton(scene, 640, 668, 180, 42, '戻る', back));
   overlay.setVisible(true);
 }
 
 function showStatusDebugPanel(scene: DebugScene, targetId = 'player'): void {
   const overlay = resetOverlay(scene);
-  const { shade, panel, title } = createDebugPanel(scene, 'DEBUG: 状態異常操作', 980, 620);
+  const { shade, panel, title, back } = createDebugPanel(scene, 'DEBUG: 状態異常操作', 980, 620);
   overlay.add([shade, panel, title]);
   const targets = debugTargets(scene);
   const target = targets.find((item) => item.id === targetId && !item.disabled) ?? targets.find((item) => !item.disabled) ?? targets[0];
@@ -291,6 +292,7 @@ function showStatusDebugPanel(scene: DebugScene, targetId = 'player'): void {
       for (let nextLevel = 0; nextLevel <= 5; nextLevel += 1) {
         scrollArea.content.add(createDebugButton(scene, 330 + nextLevel * 48, y + 10, 48, 40, String(nextLevel), () => {
           setSensitivityLevelForDebug(target.value, part, nextLevel);
+          if (nextLevel > 0) scene.statusLabels?.add(target.value, sensitivityStatusId(part, nextLevel as SensitivityLevel));
           refreshBattleScene(scene);
           showStatusDebugPanel(scene, target.id);
         }, { disabled: level === nextLevel }));
@@ -311,6 +313,7 @@ function showStatusDebugPanel(scene: DebugScene, targetId = 'player'): void {
     scrollArea.content.add(scene.add.text(x, y, `${localize(statusDefinition.name)} (${stacks})`, debugTextStyle(15, disabled)));
     scrollArea.content.add(createDebugButton(scene, x + 190, y + 10, 50, 40, '+', () => {
       target.value.addStatus(status, 1);
+      scene.statusLabels?.add(target.value, status);
       refreshBattleScene(scene);
       showStatusDebugPanel(scene, target.id);
     }, { disabled }));
@@ -322,13 +325,13 @@ function showStatusDebugPanel(scene: DebugScene, targetId = 'player'): void {
   });
 
   scrollArea.setContentBottom(startY + Math.ceil(statuses.length / 3) * DEBUG_COMPACT_ROW_HEIGHT + 12);
-  overlay.add(createDebugButton(scene, 640, 655, 180, 48, '戻る', () => showSettingsMenuFromDebug(scene)));
+  overlay.add(createDebugButton(scene, 640, 655, 180, 48, '戻る', back));
   overlay.setVisible(true);
 }
 
 function showRelicDebugPanel(scene: DebugScene): void {
   const overlay = resetOverlay(scene);
-  const { shade, panel, title } = createDebugPanel(scene, 'DEBUG: レリック操作', 900, 560);
+  const { shade, panel, title, back } = createDebugPanel(scene, 'DEBUG: レリック操作', 900, 560);
   overlay.add([shade, panel, title]);
   const scrollArea = createDebugScrollArea(scene, overlay, 210, 112, 860, 492, persistedDebugScroll('relic'));
   const relics = Object.values(RELIC_DEFINITIONS);
@@ -349,13 +352,13 @@ function showRelicDebugPanel(scene: DebugScene): void {
   });
 
   scrollArea.setContentBottom(145 + Math.ceil(relics.length / 2) * DEBUG_COMPACT_ROW_HEIGHT + 12);
-  overlay.add(createDebugButton(scene, 640, 630, 180, 48, '戻る', () => showSettingsMenuFromDebug(scene)));
+  overlay.add(createDebugButton(scene, 640, 630, 180, 48, '戻る', back));
   overlay.setVisible(true);
 }
 
 function showThreatDebugPanel(scene: DebugScene): void {
   const overlay = resetOverlay(scene);
-  const { shade, panel, title } = createDebugPanel(scene, 'DEBUG: ステージ脅威度操作', 680, 360);
+  const { shade, panel, title, back } = createDebugPanel(scene, 'DEBUG: ステージ脅威度操作', 680, 360);
   overlay.add([shade, panel, title]);
   const scrollArea = createDebugScrollArea(scene, overlay, 420, 245, 440, 210);
   const defaultThreat = Math.min(3, RUN_STATE.battleIndex + 1);
@@ -377,13 +380,13 @@ function showThreatDebugPanel(scene: DebugScene): void {
     }),
   ]);
   scrollArea.setContentBottom(410);
-  overlay.add(createDebugButton(scene, 640, 500, 180, 48, '戻る', () => showSettingsMenuFromDebug(scene)));
+  overlay.add(createDebugButton(scene, 640, 500, 180, 48, '戻る', back));
   overlay.setVisible(true);
 }
 
 function showEnemyDebugPanel(scene: DebugScene): void {
   const overlay = resetOverlay(scene);
-  const { shade, panel, title } = createDebugPanel(scene, 'DEBUG: 敵操作', 960, 590);
+  const { shade, panel, title, back } = createDebugPanel(scene, 'DEBUG: 敵操作', 960, 590);
   overlay.add([shade, panel, title]);
   const scrollArea = createDebugScrollArea(scene, overlay, 180, 105, 920, 505, persistedDebugScroll('enemy'));
   const enemies = Object.values(ENEMY_DEFINITIONS);
@@ -435,7 +438,7 @@ function showEnemyDebugPanel(scene: DebugScene): void {
       if (enemyLoadsInProgress.has(scene)) return;
       enemyLoadsInProgress.add(scene);
       try {
-        if (!await ensureSprites(scene, enemySpriteAssets([definition]))) return;
+        if (!await ensureSprites(scene, enemySpriteAssets([definition])) || !panel.active) return;
       } finally { enemyLoadsInProgress.delete(scene); }
       if (definition.isGiant) {
         scene.enemies.splice(0, scene.enemies.length, new Enemy(definition));
@@ -453,13 +456,13 @@ function showEnemyDebugPanel(scene: DebugScene): void {
   });
 
   scrollArea.setContentBottom(Math.max(currentEnemyBottom, 155 + enemies.length * 44) + 24);
-  overlay.add(createDebugButton(scene, 640, 640, 180, 48, '戻る', () => showSettingsMenuFromDebug(scene)));
+  overlay.add(createDebugButton(scene, 640, 640, 180, 48, '戻る', back));
   overlay.setVisible(true);
 }
 
 function showDebugVictoryConfirmPanel(scene: DebugScene, enemy: Enemy): void {
   const overlay = resetOverlay(scene);
-  const { shade, panel, title } = createDebugPanel(scene, 'DEBUG: 戦闘勝利確認', 620, 280);
+  const { shade, panel, title, back } = createDebugPanel(scene, 'DEBUG: 戦闘勝利確認', 620, 280, showEnemyDebugPanel);
   overlay.add([
     shade,
     panel,
@@ -471,7 +474,7 @@ function showDebugVictoryConfirmPanel(scene: DebugScene, enemy: Enemy): void {
     createDebugButton(scene, 555, 405, 170, 48, 'はい', () => {
       void forceDebugVictory(scene, enemy);
     }),
-    createDebugButton(scene, 725, 405, 170, 48, 'いいえ', () => showEnemyDebugPanel(scene)),
+    createDebugButton(scene, 725, 405, 170, 48, 'いいえ', back),
   ]);
   overlay.setVisible(true);
 }
@@ -498,7 +501,7 @@ function createDebugCardPileTab(
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerover', () => bg.setFillStyle(0x475569));
     bg.on('pointerout', () => bg.setFillStyle(0x334155));
-    bg.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+    onPrimaryClick(bg, (pointer: Phaser.Input.Pointer) => {
       pointer.event?.stopPropagation();
       onClick();
     });
@@ -530,12 +533,16 @@ function showDebugButtonDenied(scene: DebugScene, button: Phaser.GameObjects.Con
   });
 }
 
-function createDebugPanel(scene: DebugScene, label: string, width: number, height: number): {
+function createDebugPanel(scene: DebugScene, label: string, width: number, height: number, parent = showSettingsMenuFromDebug): {
   shade: Phaser.GameObjects.Rectangle;
   panel: Phaser.GameObjects.Rectangle;
   title: Phaser.GameObjects.Text;
+  back: () => void;
 } {
   const shade = scene.createMenuShade(0.62);
+  const back = () => parent(scene);
+  scene.modalBack = back;
+  onPrimaryClick(shade, back);
   const panel = scene.add.rectangle(640, 360, width, height, 0x1d2633, 0.98);
   panel.setStrokeStyle(3, 0xfacc15, 0.95);
   panel.setInteractive();
@@ -546,7 +553,7 @@ function createDebugPanel(scene: DebugScene, label: string, width: number, heigh
     color: '#facc15',
   });
   title.setOrigin(0.5);
-  return { shade, panel, title };
+  return { shade, panel, title, back };
 }
 
 function createDebugScrollArea(
@@ -681,7 +688,7 @@ function createDebugNumberInput(
     if (selectionState.anchorId === id) selectionState.anchorId = undefined;
   });
 
-  bg.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+  onPrimaryClick(bg, (pointer: Phaser.Input.Pointer) => {
     const event = pointer.event as MouseEvent | undefined;
     selectDebugStat(selectionState, id, Boolean(event?.ctrlKey || event?.metaKey), Boolean(event?.shiftKey));
   });
@@ -856,7 +863,7 @@ function createDebugButton(
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerover', () => bg.setFillStyle(0x6b5d2c));
     bg.on('pointerout', () => bg.setFillStyle(0x514826));
-    bg.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+    onPrimaryClick(bg, (pointer: Phaser.Input.Pointer) => {
       pointer.event?.stopPropagation();
       onClick();
     });
@@ -1056,12 +1063,17 @@ function applyStrongDebugPreset(scene: DebugScene): void {
 function applySensitivityDebugPreset(scene: DebugScene): void {
   if (!isDebugMode()) return;
   const preset = DEBUG_PRESETS.sensitivity;
-  for (const part of EP_DAMAGE_PARTS) setSensitivityLevelForDebug(scene.player, part, preset.level);
+  for (const part of EP_DAMAGE_PARTS) {
+    const status = sensitivityStatusId(part, preset.level);
+    if (!scene.player.hasStatus(status)) scene.statusLabels?.add(scene.player, status);
+    setSensitivityLevelForDebug(scene.player, part, preset.level);
+  }
   const group = STATUS_DESCRIPTIONS[preset.status].exclusiveGroup;
   for (const status of scene.player.statuses.keys() as Iterable<StatusEffect>) {
     if (group && STATUS_DESCRIPTIONS[status]?.exclusiveGroup === group) scene.player.statuses.delete(status);
   }
   scene.player.addStatus(preset.status, 1);
+  scene.statusLabels?.add(scene.player, preset.status);
   scene.player.orgasmCount = preset.orgasms;
   refreshBattleScene(scene);
 }

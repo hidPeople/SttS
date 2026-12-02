@@ -1,0 +1,86 @@
+import Phaser from 'phaser';
+import { STATUS_DESCRIPTIONS } from '../data/statuses';
+import type { StatusEffect } from '../models/types';
+import { localizeGameText } from '../models/gameText';
+import { statusLabelTone } from '../models/statusLabel';
+import { GAME_FONT } from './fonts';
+import { ignorePortraitHoverOcclusion } from './portraitHover';
+
+const COLORS = { pink: '#c51b73', red: '#bf3039', blue: '#2269ac' };
+const ENTER_MS = 240, HOLD_MS = 300, EXIT_MS = 320;
+type Anchor = { x: number; y: number; direction?: -1 | 1 };
+
+/** Collect one frame of simultaneous applications before sorting; later batches stay in arrival order. */
+export class StatusLabels<T> {
+  private batch: { owner: T; id: StatusEffect }[] = [];
+  private queue: { owner: T; id: StatusEffect }[] = [];
+  private spacing?: Phaser.Time.TimerEvent;
+
+  constructor(private scene: Phaser.Scene, private anchor: (owner: T, id: StatusEffect) => Anchor | undefined) {
+    scene.events.once('shutdown', () => {
+      scene.events.off('postupdate', this.flush, this);
+      this.batch = [];
+      this.queue = [];
+    });
+  }
+
+  add(owner: T, id: StatusEffect): void {
+    if (STATUS_DESCRIPTIONS[id].visuals?.appliedLabel === 'hidden') return;
+    if (!this.batch.length) this.scene.events.once('postupdate', this.flush, this);
+    this.batch.push({ owner, id });
+  }
+
+  private flush(): void {
+    this.batch.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    this.queue.push(...this.batch);
+    this.batch.length = 0;
+    if (!this.spacing) this.next();
+  }
+
+  private next(): void {
+    this.spacing = undefined;
+    while (this.queue.length) {
+      const { owner, id } = this.queue.shift()!;
+      const point = this.anchor(owner, id);
+      const tone = statusLabelTone(id);
+      if (!point || !tone) continue;
+      this.show(localizeGameText(STATUS_DESCRIPTIONS[id].name), COLORS[tone], point);
+      this.spacing = this.scene.time.delayedCall(ENTER_MS + HOLD_MS + 90, () => this.next());
+      break;
+    }
+  }
+
+  private show(name: string, color: string, point: Anchor): void {
+    const scene = this.scene;
+    const text = scene.add.text(point.x, point.y, name, {
+      fontFamily: GAME_FONT, fontSize: 23, fontStyle: 'bold', color, stroke: '#fff6fa', strokeThickness: 4,
+    }).setDepth(2601);
+    ignorePortraitHoverOcclusion(text);
+    const { width, height } = scene.scale;
+    const y = Phaser.Math.Clamp(point.y, 68, height - 24);
+    let endX = point.x, endY = y;
+    if (point.direction) {
+      // Leading edge crosses the configured body point first; the opposite half-plane stays clipped.
+      const left = point.direction < 0;
+      const x = Phaser.Math.Clamp(point.x, 1, width - 1);
+      text.setOrigin(left ? 0 : 1, 0.5).setPosition(x, y);
+      const visibleWidth = left ? x : width - x;
+      text.setScale(Math.min(1, visibleWidth / Math.max(1, text.width)));
+      endX = x + point.direction * text.displayWidth;
+      const clip = scene.add.graphics().setVisible(false).fillStyle(0xffffff)
+        .fillRect(left ? 0 : x, 0, visibleWidth, height);
+      const mask = clip.createGeometryMask();
+      text.setMask(mask);
+      text.once('destroy', () => { mask.destroy(); clip.destroy(); });
+    } else {
+      const half = text.width / 2;
+      endX = Phaser.Math.Clamp(point.x, half + 4, width - half - 4);
+      text.setOrigin(0.5).setPosition(endX, y).setAlpha(0);
+      endY -= 28;
+    }
+    scene.tweens.chain({ targets: text, tweens: [
+      { x: endX, y: endY, alpha: 1, duration: ENTER_MS, ease: 'Sine.easeOut' },
+      { y: endY - 42, alpha: 0, delay: HOLD_MS, duration: EXIT_MS, ease: 'Sine.easeIn' },
+    ], onComplete: () => text.destroy() });
+  }
+}
