@@ -66,24 +66,26 @@ test('simultaneous notices are sorted by ID and spaced, with distinct portrait r
     add: {
       text(x, y, name) {
         labels.push(name);
-        return { width: 70, displayWidth: 70, setDepth() { return this; }, setOrigin() { return this; },
-          setPosition() { return this; }, setAlpha() { return this; }, setScale() {}, setMask() {}, once() {} };
+        return { width: 700, displayWidth: 700, setDepth() { return this; }, setOrigin() { return this; },
+          setPosition() { return this; }, setAlpha() { return this; }, setScale(s) { this.displayWidth = this.width * s; }, setMask() {}, once() {} };
       },
       graphics() { return { setVisible() { return this; }, fillStyle() { return this; },
         fillRect(x, y, w) { masks.push([x, w]); return this; }, createGeometryMask() { return {}; } }; },
     },
   };
-  const notices = new StatusLabels(scene, (_, id) => ({ x: 200, y: 300, direction: { InsertA: 1, InsertV: -1 }[id] }));
+  const notices = new StatusLabels(scene, (_, id) => ({ x: 200, y: 300, right: 290, direction: { InsertA: 1, InsertV: -1 }[id] }));
   for (const id of ['InsertV', 'Aftershocks', 'InsertA', 'Charm']) notices.add({}, id);
   scene.events.emit('postupdate');
   assert.deepEqual(labels, ['誘惑']);
   assert.equal(chains[0].tweens[0].y, 272);
+  assert.equal(chains[0].targets.displayWidth, 282);
+  assert.equal(chains[0].tweens[0].x, 145);
   timers.shift()();
   assert.deepEqual(labels, ['誘惑', '挿入A']);
   timers.shift()();
   assert.deepEqual(labels, ['誘惑', '挿入A', '挿入V']);
-  assert.deepEqual(masks, [[200, 1080], [0, 200]]);
-  assert.deepEqual(chains.slice(1).map(c => c.tweens[0].x), [270, 130]);
+  assert.deepEqual(masks, [[200, 86], [4, 196]]);
+  assert.deepEqual(chains.slice(1).map(c => Math.round(c.tweens[0].x)), [286, 4]);
   assert.ok(chains.every(c => c.tweens[1].delay > 0 && c.tweens[1].alpha === 0));
   notices.add({}, 'Hunger');
   scene.events.emit('shutdown');

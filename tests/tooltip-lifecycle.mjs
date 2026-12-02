@@ -17,11 +17,21 @@ const methods = ['setHandInputLocked', 'markCardExiting', 'renderStatusIcons', '
   'pointerOnHandCardTip', 'finishHandHoverExit', 'releaseTransferredHover'].map(name => sceneClass.members.find(node => node.name?.getText(source) === name).getText(source)).join('\n');
 const transitions = source.statements.find(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(source) === 'STATUS_REMOVAL_TRANSITIONS')).getText(source);
 const code = ts.transpileModule(`${transitions}\nclass Harness { ${methods} }`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-const Harness = new Function('KeyboardNavigation', 'PLAYER_STATUS_HUD_LAYOUT', 'ICON_HUD_LAYOUT', `${code};return Harness;`)(
+const motionCode = ts.transpileModule(fs.readFileSync('src/ui/statusIconMotion.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+}).outputText;
+const motion = new Function('exports', motionCode + ';return exports;')({});
+const Harness = new Function('attachStatusIcon', 'dismissStatusIcon', 'KeyboardNavigation', 'PLAYER_STATUS_HUD_LAYOUT', 'ICON_HUD_LAYOUT', `${code};return Harness;`)(
+  motion.attachStatusIcon, motion.dismissStatusIcon,
   { for: () => ({ register() {}, isKeyboardSelected: () => false }) }, { iconSize: 34 }, { enemyStatusSize: 30, statusColumns: 8, gap: 2, statusRowGap: 4 });
 
 class ObjectNode extends EventEmitter {
-  active = true; list = []; data = new Map(); x = 0; y = 0;
+  active = true; visible = true; list = []; data = new Map(); x = 0; y = 0;
+  setScale() { return this; }
+  setAlpha() { return this; }
+  getAt(i) { return this.list[i]; }
+  disableInteractive() { this.disabled = true; }
+  bringToTop(child) { this.list = this.list.filter(other => other !== child).concat(child); }
   willRender() { return this.active; }
   setPosition(x, y) { this.x = x; this.y = y; return this; }
   setData(key, value) { this.data.set(key, value); return this; }
@@ -35,6 +45,14 @@ class ObjectNode extends EventEmitter {
 }
 function setup() {
   const s = new Harness(), timers = []; let now = 0, hides = 0, shows = 0, value;
+  s.add = { container(_x, _y, children) {
+    const slot = new ObjectNode(); children.forEach(child => slot.add(child)); return slot;
+  } };
+  s.tweens = { add: () => ({ stop() {} }), killTweensOf() {}, chain(config) {
+    const duration = config.tweens.reduce((sum, tween) => sum + tween.duration, 0);
+    const timer = s.time.delayedCall(duration, config.onComplete);
+    return { stop() { timer.remove(); } };
+  } };
   s.input = new EventEmitter(); s.events = new EventEmitter(); s.cameras = { main: {} };
   s.time = { delayedCall(delay, callback) { const timer = { at: now + delay, callback, remove() { this.removed = true; } }; timers.push(timer); return timer; } };
   const advance = ms => { now += ms; for (const timer of timers) if (!timer.removed && timer.at <= now) { timer.removed = true; timer.callback(); } };
@@ -99,13 +117,14 @@ test('status HUD refresh reuses targets and updates stacks while preserving visi
   statuses.delete('B'); h.s.renderStatusIcons(area, statuses);
   assert.equal(h.s.tooltipHover.source, icon, 'removing an unrelated status preserves the tip');
   statuses.delete('A'); h.s.renderStatusIcons(area, statuses);
-  assert.equal(h.s.tooltipHover.source, undefined); assert.equal(icon.active, false);
+  assert.equal(h.s.tooltipHover.source, undefined); assert.equal(icon.disabled, true);
+  h.advance(180); assert.equal(icon.active, false);
 });
 
 test('hidden status owners and destroyed hover targets cancel both timers and visible tips', () => {
   for (const visible of [false, true]) {
     const h = setup(), area = h.s.playerStatusIcons, statuses = new Map([['A', 1]]);
-    h.s.renderStatusIcons(area, statuses); area.list[0].list[0].emit('pointerover');
+    h.s.renderStatusIcons(area, statuses); h.s.statusIconViews.get(area).get('A').list[0].emit('pointerover');
     if (visible) h.advance(300);
     h.s.renderStatusIcons(area, statuses, true);
     assert.equal(h.s.tooltipHover.source, undefined);
@@ -126,7 +145,8 @@ test('upgrade icons replace the lower stage before its delayed removal without m
     assert.deepEqual([...statuses], before, 'display filtering must not change effect state or timing');
     const icons = h.s.statusIconViews.get(area), replacement = icons.get(to);
     assert.equal(icons.has(from), false); assert.ok(replacement); assert.equal(icons.size, 2);
-    assert.equal(lower.active, false); assert.equal(h.s.tooltipHover.source, undefined);
+    assert.equal(lower.list[0].disabled, true); assert.equal(h.s.tooltipHover.source, undefined);
+    h.advance(180); assert.equal(lower.active, false);
     assert.equal(icons.get('Focused'), unrelated);
     statuses.delete(from); h.s.renderStatusIcons(area, statuses);
     assert.equal(icons.get(to), replacement, 'later effect removal must not recreate the upper icon');

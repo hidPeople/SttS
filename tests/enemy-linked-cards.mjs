@@ -104,7 +104,11 @@ test('HP defeat releases Bound and Escaping, preserves the death snapshot and aw
   h.player.statuses = new Map([['Bound', 1], ['Escaping', 1], ['Horny', 2]]);
   view(await add(dead, 'wriggleFree', 'wriggleFreeForStatusOwner'));
   dead.hp = 0;
+  const falling = [];
+  h.enemyViewFor = enemy => ({ enemy });
+  h.playEnemyDefeatMotion = view => falling.push(view.enemy);
   h.recordEnemyDefeatCauseIfNeeded(dead, 10, 'hpDrain', {});
+  assert.deepEqual(falling, [dead]);
   assert.deepEqual([...h.player.statuses], [['Horny', 2]]);
   assert.equal(dead.hasStatus('Binding'), false);
   assert.deepEqual(h.enemyDefeatCauses.get(dead).statuses, ['Binding']);

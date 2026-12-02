@@ -113,7 +113,7 @@ test('loading deduplicates requests and preserves fallback on broken images or d
 
 function iconScene() {
   const loaded = new Set(), drawnImages = [];
-  const node = (text = '') => ({ active: true, visible: true, text, width: 42, height: 42,
+  const node = (text = '') => ({ active: true, visible: true, text, width: 42, height: 42, emit() {},
     setOrigin() { return this; }, setStroke() { return this; }, setStrokeStyle() { return this; },
     setInteractive() { return this; }, setFillStyle(color, alpha) { this.fillAlpha = alpha; return this; },
     setVisible(v) { this.visible = v; return this; }, setText(v) { this.text = v; return this; },

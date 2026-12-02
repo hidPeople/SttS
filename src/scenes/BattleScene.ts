@@ -15,7 +15,8 @@ import { epHeartCountsByOrigin, flyEpHearts, portraitEpOrigin, portraitEpOriginK
 import { EP_HEART_EFFECT, PORTRAIT_SIGIL_EFFECT } from '../data/epPresentation';
 import { RIBBON_HUD } from '../data/ui';
 import { BlockEffects } from '../ui/blockEffects';
-import { createDataIcon, setRelicIconGlowPulse } from '../ui/dataIcon';
+import { createDataIcon } from '../ui/dataIcon';
+import { attachStatusIcon, dismissStatusIcon } from '../ui/statusIconMotion';
 import { playRelicActivation } from '../ui/relicActivation';
 import { CardSelectionGlow, EnemySelectionGlow } from '../ui/selectionGlow';
 import { blockImpact } from '../models/blockImpact';
@@ -258,6 +259,7 @@ const ENEMY_BASELINE_Y = 395;
 const GIANT_ENEMY_BASELINE_Y = 446;
 
 type EnemyView = {
+  defeatMotion?: Promise<void>;
   enemy: Enemy;
   displayName: string;
   visual?: EnemySpriteDefinition;
@@ -689,19 +691,21 @@ export class BattleScene extends Phaser.Scene {
     this.createTutorialTips();
     this.statusLabels = new StatusLabels(this, (owner, id) => {
       const definition = STATUS_DESCRIPTIONS[id];
+      const log = this.logBg.getBounds();
+      const portraitRight = Math.min(log.left, PORTRAIT_SCREEN_REGION.x + PORTRAIT_SCREEN_REGION.width);
       if (definition.visuals?.appliedLabel === 'connection') {
         const part = definition.epDamageParts?.[0];
         if (part === 'V' || part === 'M' || part === 'A') {
           const origin = portraitEpOrigin(this.playerBody, this.currentPortraitId, part, PORTRAIT_SCREEN_REGION);
-          return { ...origin, direction: part === 'A' ? 1 : -1 };
+          return { ...origin, direction: part === 'A' ? 1 : -1, left: PORTRAIT_SCREEN_REGION.x, right: portraitRight };
         }
       }
       if (owner instanceof Enemy) {
         const view = this.enemyViewFor(owner);
         if (!view || owner.isDefeated) return undefined;
-        return statusLabelAnchor(view.hitArea.getBounds());
+        return { ...statusLabelAnchor(view.hitArea.getBounds()), left: log.right };
       }
-      return statusLabelAnchor(PORTRAIT_SCREEN_REGION);
+      return { ...statusLabelAnchor(PORTRAIT_SCREEN_REGION), left: PORTRAIT_SCREEN_REGION.x, right: portraitRight };
     });
     this.setPlayerEpReserveValue(this.playerEpReserveValue, this.playerEffectiveMaxEp(), false);
 
@@ -3384,6 +3388,8 @@ export class BattleScene extends Phaser.Scene {
       intent: context.intent,
     });
     // HP attacks, drains and counters all release links at the actual defeat.
+    const view = this.enemyViewFor(enemy);
+    if (view) void this.playEnemyDefeatMotion(view);
     void this.cleanupDefeatedEnemyLinks(enemy);
   }
 
@@ -4292,8 +4298,8 @@ export class BattleScene extends Phaser.Scene {
     for (const [status, group] of iconMap) {
       if (!displayedStatuses.has(status)) {
         this.tooltipHover.cancelWithin(group);
-        group.destroy();
         iconMap.delete(status);
+        dismissStatusIcon(this, group);
       }
     }
 
@@ -4309,13 +4315,15 @@ export class BattleScene extends Phaser.Scene {
         const group = iconGroup;
         group.setData('updateStacks', visual.updateStacks);
         this.tooltipHover.bind(visual.icon, () => {
-          this.showStatusTooltip(status, group.getData('stacks'), container.x + group.x - iconSize / 2, container.y + group.y + iconSize / 2 + 8, container);
+          const slot = group.parentContainer;
+          this.showStatusTooltip(status, group.getData('stacks'), container.x + slot.x - iconSize / 2, container.y + slot.y + iconSize / 2 + 8, container);
         });
         KeyboardNavigation.for(this).register(visual.icon, { group: container === this.playerStatusIcons ? 'player-status' : 'enemy-status' });
         iconMap.set(status, group);
-        container.add(group);
+        attachStatusIcon(this, container, group);
       }
-      iconGroup.setPosition(x, y).setData('stacks', stacks);
+      iconGroup.parentContainer.setPosition(x, y);
+      iconGroup.setData('stacks', stacks);
       iconGroup.getData('updateStacks')(stacks);
     });
   }
@@ -4376,8 +4384,11 @@ export class BattleScene extends Phaser.Scene {
     const enemies = this.enemyViews.flatMap(view => group('enemies').filter(item => item.object === view.hitArea));
     const target = enemies.find(item => item.object === this.enemyViews[this.selectedEnemyIndex]?.hitArea) ?? enemies[0];
     const statusItems = (container: Phaser.GameObjects.Container) => items
-      .filter(item => item.object.parentContainer?.parentContainer === container)
-      .sort((a, b) => a.object.parentContainer.y - b.object.parentContainer.y || a.object.parentContainer.x - b.object.parentContainer.x);
+      .filter(item => item.object.parentContainer?.parentContainer?.parentContainer === container)
+      .sort((a, b) => {
+        const first = a.object.parentContainer.parentContainer, second = b.object.parentContainer.parentContainer;
+        return first.y - second.y || first.x - second.x;
+      });
     const info = [...statusItems(this.playerStatusIcons), ...group('relics'), ...this.enemyViews.flatMap(view => statusItems(view.statusIcons))];
     const piles = group('piles'), end = group('end-turn')[0];
     const cycle = (list: NavigationItem[]) => list[(list.indexOf(current!) + (direction === 'left' ? -1 : 1) + list.length) % list.length];
@@ -8025,26 +8036,26 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private pulseIconContainer(icon: Phaser.GameObjects.Container): Promise<void> {
-    this.tweens.killTweensOf(icon);
-    icon.setScale(1);
-    setRelicIconGlowPulse(icon, 0);
-    const peakScale = 1.22;
-
-    return new Promise((resolve) => {
-      this.tweens.add({
+    const activePulse = icon.getData('activePulse') as Promise<void> | undefined;
+    if (activePulse) return activePulse;
+    const pulse = new Promise<void>(resolve => {
+      const tween = this.tweens.add({
         targets: icon,
-        scale: peakScale,
+        scale: 1.22,
         duration: 120,
         ease: 'Sine.easeInOut',
         yoyo: true,
-        onUpdate: () => setRelicIconGlowPulse(icon, (icon.scaleX - 1) / (peakScale - 1)),
         onComplete: () => {
-          icon.setScale(1);
-          setRelicIconGlowPulse(icon, 0);
+          icon.off('destroy', cancel);
+          icon.setScale(1).setData('activePulse', undefined);
           resolve();
         },
       });
+      const cancel = () => { tween.stop(); resolve(); };
+      icon.once('destroy', cancel);
     });
+    icon.setData('activePulse', pulse);
+    return pulse;
   }
 
   private syncPlayerFaintedPose(animate: boolean): Promise<void> {
@@ -8253,73 +8264,83 @@ export class BattleScene extends Phaser.Scene {
     return this.enemies.length > 0 && this.enemies.every(enemy => enemy.isDefeated);
   }
 
-  private async defeatEnemy(enemy: Enemy): Promise<void> {
-    this.defeatedEnemyPresented.add(enemy);
-    await this.cleanupDefeatedEnemyLinks(enemy);
+  private playEnemyDefeatMotion(view: EnemyView): Promise<void> {
+    if (view.defeatMotion) return view.defeatMotion;
+    view.hudText.setVisible(false);
+    view.intentText.setVisible(false);
+    view.clickArea.setVisible(false);
+    view.hitArea.disableInteractive();
+    this.setBarsVisible(view.bars, false);
+    this.renderStatusIcons(view.statusIcons, view.enemy.statuses, true);
     this.updateReticlePosition();
-    const defeatedView = this.enemyViewFor(enemy);
-    if (!defeatedView) return;
-
-    this.renderStatusIcons(defeatedView.statusIcons, enemy.statuses, true);
-    this.tooltipHover.cancelWithin(defeatedView.area);
-    this.setEnemyBodyHitColor(defeatedView.body);
-
-    return new Promise((resolve) => {
-      this.tweens.add({
-        targets: defeatedView.area,
-        alpha: 0,
-        y: defeatedView.baseY + 70,
-        angle: 9,
-        duration: 650,
-        ease: 'Sine.easeIn',
+    this.tooltipHover.cancelWithin(view.area);
+    this.setEnemyBodyHitColor(view.body);
+    const startY = view.area.y;
+    // A hit or EP sway may cancel tweens on the area. Give the fall its own timeline.
+    view.defeatMotion = new Promise<void>(resolve => {
+      this.tweens.addCounter({
+        from: 0, to: 1, duration: 650, ease: 'Sine.easeIn',
+        onUpdate: tween => {
+          const t = tween.getValue() ?? 0;
+          view.area.setAlpha(1 - t).setAngle(9 * t).setY(startY + 70 * t);
+        },
         onComplete: () => {
-          defeatedView.area.setVisible(false);
-          this.addEnemyDeathNarration(enemy);
-          const victory = !this.isGameOver && this.enemies.every(candidate => candidate.isDefeated && this.defeatedEnemyPresented.has(candidate));
-          if (victory) {
-            this.isGameOver = true;
-            this.time.delayedCall(1000, () => {
-              this.isAnimating = true;
-              this.setEndTurnEnabled(false);
-              this.reticle.setVisible(false);
-              this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.Won, {
-                source: 'system',
-                actor: this.player,
-              });
-              this.addBattleLog('system', l(' ', ' '));
-              this.showResult('VICTORY', 0x1f8f5f);
-              this.time.delayedCall(700, () => {
-                this.resultOverlay.removeAll(true);
-                this.resultOverlay.setVisible(false);
-                const eventBattle = RUN_STATE.eventBattleId && EVENT_BATTLES[RUN_STATE.eventBattleId];
-                if (eventBattle) {
-                  if (eventBattle.victoryConversationId) {
-                    this.scene.start('DefeatEventScene', {
-                      conversationId: eventBattle.victoryConversationId, eventBattleId: RUN_STATE.eventBattleId, completion: eventBattle.victory,
-                      conversationContext: { battleTurn: this.statusRuntime.turn },
-                    });
-                  } else {
-                    resetRunState();
-                    if (eventBattle.victory === 'title') this.scene.start('TitleScene');
-                    else this.scene.restart({ freshRun: false });
-                  }
-                  return;
-                }
-                if (!this.scene.isActive('RewardScene')) {
-                  this.scene.launch('RewardScene');
-                }
-              });
-              resolve();
-            });
-            return;
-          }
-
-          this.selectNextAliveEnemy();
-          this.updateHud();
+          view.area.setVisible(false);
           resolve();
-        }
+        },
       });
     });
+    return view.defeatMotion;
+  }
+
+  private async defeatEnemy(enemy: Enemy): Promise<void> {
+    this.defeatedEnemyPresented.add(enemy);
+    const view = this.enemyViewFor(enemy);
+    const cleanup = this.cleanupDefeatedEnemyLinks(enemy);
+    if (!view) { await cleanup; return; }
+    this.updateReticlePosition();
+    await Promise.all([this.playEnemyDefeatMotion(view), cleanup]);
+    this.addEnemyDeathNarration(enemy);
+    const victory = !this.isGameOver && this.enemies.every(candidate => candidate.isDefeated && this.defeatedEnemyPresented.has(candidate));
+    if (victory) {
+      this.isGameOver = true;
+      await new Promise<void>(resolve => this.time.delayedCall(1000, () => {
+        this.isAnimating = true;
+        this.setEndTurnEnabled(false);
+        this.reticle.setVisible(false);
+        this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.Won, {
+          source: 'system',
+          actor: this.player,
+        });
+        this.addBattleLog('system', l(' ', ' '));
+        this.showResult('VICTORY', 0x1f8f5f);
+        this.time.delayedCall(700, () => {
+          this.resultOverlay.removeAll(true);
+          this.resultOverlay.setVisible(false);
+          const eventBattle = RUN_STATE.eventBattleId && EVENT_BATTLES[RUN_STATE.eventBattleId];
+          if (eventBattle) {
+            if (eventBattle.victoryConversationId) {
+              this.scene.start('DefeatEventScene', {
+                conversationId: eventBattle.victoryConversationId, eventBattleId: RUN_STATE.eventBattleId, completion: eventBattle.victory,
+                conversationContext: { battleTurn: this.statusRuntime.turn },
+              });
+            } else {
+              resetRunState();
+              if (eventBattle.victory === 'title') this.scene.start('TitleScene');
+              else this.scene.restart({ freshRun: false });
+            }
+            return;
+          }
+          if (!this.scene.isActive('RewardScene')) {
+            this.scene.launch('RewardScene');
+          }
+        });
+        resolve();
+      }));
+      return;
+    }
+    this.selectNextAliveEnemy();
+    this.updateHud();
   }
 
   private addEnemyDeathNarration(enemy: Enemy): void {
@@ -8532,6 +8553,7 @@ export class BattleScene extends Phaser.Scene {
       view.hudText.setVisible(!view.enemy.isDefeated);
       this.updateBars(view.bars, view.enemy.hp, view.enemy.maxHp, view.enemy.block, view.enemy.ep, view.enemy.maxEp, animateBars);
       this.setBarsVisible(view.bars, !view.enemy.isDefeated);
+      if (view.enemy.isDefeated && view.area.visible && !this.resumeState) void this.playEnemyDefeatMotion(view);
       this.renderStatusIcons(view.statusIcons, view.enemy.statuses, view.enemy.isDefeated);
 
       if (!this.deferEnemyIntentPreviewUpdates) {

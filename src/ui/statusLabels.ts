@@ -6,9 +6,9 @@ import { statusLabelTone } from '../models/statusLabel';
 import { GAME_FONT } from './fonts';
 import { ignorePortraitHoverOcclusion } from './portraitHover';
 
-const COLORS = { pink: '#c51b73', red: '#bf3039', blue: '#2269ac' };
+const COLORS = { pink: '#ce3986', red: '#bf3039', blue: '#397ab6' };
 const ENTER_MS = 420, HOLD_MS = 300, EXIT_MS = 320;
-type Anchor = { x: number; y: number; direction?: -1 | 1 };
+type Anchor = { x: number; y: number; direction?: -1 | 1; left?: number; right?: number };
 
 export function statusLabelAnchor(region: { x: number; y: number; width: number; height: number }): Anchor {
   return { x: region.x + region.width / 2, y: region.y + region.height / 3 };
@@ -57,28 +57,31 @@ export class StatusLabels<T> {
   private show(name: string, color: string, point: Anchor): void {
     const scene = this.scene;
     const text = scene.add.text(point.x, point.y, name, {
-      fontFamily: GAME_FONT, fontSize: 46, fontStyle: 'bold', color, stroke: '#fff6fa', strokeThickness: 6,
+      fontFamily: GAME_FONT, fontSize: 41, fontStyle: 'bold', color, stroke: '#fff6fa', strokeThickness: 5,
     }).setDepth(2601);
     ignorePortraitHoverOcclusion(text);
     const { width, height } = scene.scale;
+    const minX = Math.max(0, point.left ?? 0) + 4;
+    const maxX = Math.min(width, point.right ?? width) - 4;
     const y = Phaser.Math.Clamp(point.y, 68, height - 24);
     let endX = point.x, endY = y;
     if (point.direction) {
       // Leading edge crosses the configured body point first; the opposite half-plane stays clipped.
       const left = point.direction < 0;
-      const x = Phaser.Math.Clamp(point.x, 1, width - 1);
+      const x = Phaser.Math.Clamp(point.x, minX + 1, maxX - 1);
       text.setOrigin(left ? 0 : 1, 0.5).setPosition(x, y);
-      const visibleWidth = left ? x : width - x;
+      const visibleWidth = left ? x - minX : maxX - x;
       text.setScale(Math.min(1, visibleWidth / Math.max(1, text.width)));
       endX = x + point.direction * text.displayWidth;
       const clip = scene.add.graphics().setVisible(false).fillStyle(0xffffff)
-        .fillRect(left ? 0 : x, 0, visibleWidth, height);
+        .fillRect(left ? minX : x, 0, visibleWidth, height);
       const mask = clip.createGeometryMask();
       text.setMask(mask);
       text.once('destroy', () => { mask.destroy(); clip.destroy(); });
     } else {
-      const half = text.width / 2;
-      endX = Phaser.Math.Clamp(point.x, half + 4, width - half - 4);
+      text.setScale(Math.min(1, (maxX - minX) / Math.max(1, text.width)));
+      const half = text.displayWidth / 2;
+      endX = Phaser.Math.Clamp(point.x, minX + half, maxX - half);
       text.setOrigin(0.5).setPosition(endX, y).setAlpha(0);
       endY -= 28;
     }

@@ -133,6 +133,7 @@ export function createDataIcon(
     display = imageShown ? 'image' : 'fallback';
     label.setText(getLabelText());
     group.setVisible(true);
+    group.emit('iconready');
   });
   const updateStacks = (value: number) => {
     label.setText(getLabelText());
