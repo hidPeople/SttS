@@ -51,11 +51,17 @@ test('simultaneous notices are sorted by ID and spaced, with distinct portrait r
     '../models/gameText': { localizeGameText: value => value.ja }, './fonts': { GAME_FONT: 'test' },
     './portraitHover': { ignorePortraitHoverOcclusion() {} },
   };
-  const { StatusLabels } = new Function('require', 'exports', source + ';return exports;')(id => modules[id], {});
+  const { StatusLabels, statusLabelAnchor } = new Function('require', 'exports', source + ';return exports;')(id => modules[id], {});
+  assert.deepEqual(statusLabelAnchor({ x: 30, y: 60, width: 340, height: 720 }), { x: 200, y: 300 });
   const labels = [], timers = [], masks = [], chains = [];
   const scene = {
     events: new EventEmitter(), scale: { width: 1280, height: 720 },
-    time: { delayedCall(ms, fn) { timers.push(fn); assert.ok(ms > 0); return {}; } },
+    time: { delayedCall(ms, fn) {
+      const [enter, exit] = chains.at(-1).tweens;
+      assert.ok(ms >= enter.duration + exit.delay + exit.duration);
+      timers.push(fn);
+      return {};
+    } },
     tweens: { chain(config) { chains.push(config); } },
     add: {
       text(x, y, name) {

@@ -26,7 +26,7 @@ import { bindPortraitTouch } from '../ui/portraitTouch';
 import type { PortraitTouchBOrigin, PortraitTouchHit } from '../models/portraitTouch';
 import { PORTRAIT_TOUCH } from '../data/portraitTouch';
 import { GAME_FONT } from '../ui/fonts';
-import { StatusLabels } from '../ui/statusLabels';
+import { StatusLabels, statusLabelAnchor } from '../ui/statusLabels';
 import { enemySpriteAssets, commonBattleSprites } from '../models/sceneAssets';
 import { characterPortraitAssets, portraitGalleryId } from '../models/portraitAssets';
 import { PortraitLoading } from '../models/portraitLoading';
@@ -699,15 +699,9 @@ export class BattleScene extends Phaser.Scene {
       if (owner instanceof Enemy) {
         const view = this.enemyViewFor(owner);
         if (!view || owner.isDefeated) return undefined;
-        const bounds = view.hitArea.getBounds();
-        return { x: bounds.centerX, y: bounds.top + bounds.height * 0.4 };
+        return statusLabelAnchor(view.hitArea.getBounds());
       }
-      const bounds = this.playerBody.getBounds();
-      const left = Phaser.Math.Clamp(bounds.left, 0, PORTRAIT_SCREEN_REGION.width);
-      const right = Phaser.Math.Clamp(bounds.right, left, PORTRAIT_SCREEN_REGION.width);
-      const top = Phaser.Math.Clamp(bounds.top, PORTRAIT_SCREEN_REGION.y, SCREEN_HEIGHT);
-      const bottom = Phaser.Math.Clamp(bounds.bottom, top, SCREEN_HEIGHT);
-      return { x: (left + right) / 2, y: top + (bottom - top) * 0.4 };
+      return statusLabelAnchor(PORTRAIT_SCREEN_REGION);
     });
     this.setPlayerEpReserveValue(this.playerEpReserveValue, this.playerEffectiveMaxEp(), false);
 

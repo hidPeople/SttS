@@ -7,8 +7,12 @@ import { GAME_FONT } from './fonts';
 import { ignorePortraitHoverOcclusion } from './portraitHover';
 
 const COLORS = { pink: '#c51b73', red: '#bf3039', blue: '#2269ac' };
-const ENTER_MS = 240, HOLD_MS = 300, EXIT_MS = 320;
+const ENTER_MS = 420, HOLD_MS = 300, EXIT_MS = 320;
 type Anchor = { x: number; y: number; direction?: -1 | 1 };
+
+export function statusLabelAnchor(region: { x: number; y: number; width: number; height: number }): Anchor {
+  return { x: region.x + region.width / 2, y: region.y + region.height / 3 };
+}
 
 /** Collect one frame of simultaneous applications before sorting; later batches stay in arrival order. */
 export class StatusLabels<T> {
@@ -45,7 +49,7 @@ export class StatusLabels<T> {
       const tone = statusLabelTone(id);
       if (!point || !tone) continue;
       this.show(localizeGameText(STATUS_DESCRIPTIONS[id].name), COLORS[tone], point);
-      this.spacing = this.scene.time.delayedCall(ENTER_MS + HOLD_MS + 90, () => this.next());
+      this.spacing = this.scene.time.delayedCall(ENTER_MS + HOLD_MS + EXIT_MS, () => this.next());
       break;
     }
   }
@@ -53,7 +57,7 @@ export class StatusLabels<T> {
   private show(name: string, color: string, point: Anchor): void {
     const scene = this.scene;
     const text = scene.add.text(point.x, point.y, name, {
-      fontFamily: GAME_FONT, fontSize: 23, fontStyle: 'bold', color, stroke: '#fff6fa', strokeThickness: 4,
+      fontFamily: GAME_FONT, fontSize: 46, fontStyle: 'bold', color, stroke: '#fff6fa', strokeThickness: 6,
     }).setDepth(2601);
     ignorePortraitHoverOcclusion(text);
     const { width, height } = scene.scale;
