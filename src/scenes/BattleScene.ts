@@ -26,7 +26,7 @@ import { bindPortraitHover, ignorePortraitHoverOcclusion } from '../ui/portraitH
 import { bindPortraitTouch } from '../ui/portraitTouch';
 import type { PortraitTouchBOrigin, PortraitTouchHit } from '../models/portraitTouch';
 import { PORTRAIT_TOUCH } from '../data/portraitTouch';
-import { GAME_FONT } from '../ui/fonts';
+import { BATTLE_EFFECT_FONT, GAME_FONT } from '../ui/fonts';
 import { StatusLabels, statusLabelAnchor } from '../ui/statusLabels';
 import { enemySpriteAssets, commonBattleSprites } from '../models/sceneAssets';
 import { characterPortraitAssets, portraitGalleryId } from '../models/portraitAssets';
@@ -7337,7 +7337,7 @@ export class BattleScene extends Phaser.Scene {
       const x = PLAYER_EFFECT_X + Phaser.Math.Between(-85, 85);
       const y = this.playerEffectY() + Phaser.Math.Between(-70, 90);
       const cross = this.add.text(x, y, '+', {
-        fontFamily: GAME_FONT,
+        fontFamily: BATTLE_EFFECT_FONT,
         fontSize: `${Phaser.Math.Between(80, 120)}px`,
         fontStyle: 'bold',
         color: '#6df090',
@@ -8155,7 +8155,7 @@ export class BattleScene extends Phaser.Scene {
     const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
     const distance = Phaser.Math.Between(34, 64);
     const text = this.add.text(x, y, String(amount), {
-      fontFamily: GAME_FONT,
+      fontFamily: BATTLE_EFFECT_FONT,
       fontSize: '44px',
       fontStyle: 'bold',
       color: colorByType[type],
@@ -8189,7 +8189,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const text = this.add.text(x, y, String(amount), {
-      fontFamily: GAME_FONT,
+      fontFamily: BATTLE_EFFECT_FONT,
       fontSize: '44px',
       fontStyle: 'bold',
       color: '#42e66f',
@@ -8217,7 +8217,7 @@ export class BattleScene extends Phaser.Scene {
 
   private showMissEffect(x: number, y: number): void {
     const text = this.add.text(x, y, 'MISS', {
-      fontFamily: GAME_FONT,
+      fontFamily: BATTLE_EFFECT_FONT,
       fontSize: '34px',
       fontStyle: 'bold',
       color: '#cbd5e1',

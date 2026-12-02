@@ -3,7 +3,7 @@ import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import type { StatusEffect } from '../models/types';
 import { localizeGameText } from '../models/gameText';
 import { statusLabelTone } from '../models/statusLabel';
-import { GAME_FONT } from './fonts';
+import { BATTLE_EFFECT_FONT } from './fonts';
 import { ignorePortraitHoverOcclusion } from './portraitHover';
 
 const COLORS = { pink: '#ce3986', red: '#bf3039', blue: '#397ab6' };
@@ -82,7 +82,7 @@ export class StatusLabels<T> {
   private show(name: string, color: string, point: Anchor, enterMs: number): void {
     const scene = this.scene;
     const text = scene.add.text(point.x, point.y, name, {
-      fontFamily: GAME_FONT, fontSize: 41, fontStyle: 'bold', color, stroke: '#fff6fa', strokeThickness: 5,
+      fontFamily: BATTLE_EFFECT_FONT, fontSize: 41, fontStyle: 'bold', color, stroke: '#fff6fa', strokeThickness: 5,
     }).setDepth(2601);
     ignorePortraitHoverOcclusion(text);
     const { width, height } = scene.scale;

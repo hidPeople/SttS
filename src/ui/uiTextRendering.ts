@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_FONT, uiTextResolution } from './fonts';
+import { BATTLE_EFFECT_FONT, GAME_FONT, uiTextResolution } from './fonts';
 
 class UiText extends Phaser.GameObjects.Text {
   private explicitResolution?: boolean;
@@ -58,7 +58,9 @@ export class UiTextRendering extends Phaser.Plugins.ScenePlugin {
     const factory = scene.add;
     const originalText = factory.text.bind(factory);
     factory.text = (x, y, text, style) => {
-      if (style?.fontFamily !== GAME_FONT || style.resolution) return originalText(x, y, text, style);
+      if (style?.resolution || (style?.fontFamily !== GAME_FONT && style?.fontFamily !== BATTLE_EFFECT_FONT)) {
+        return originalText(x, y, text, style);
+      }
       return factory.existing(new UiText(scene, x, y, text, style));
     };
   }

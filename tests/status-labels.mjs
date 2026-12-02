@@ -48,7 +48,7 @@ test('simultaneous notices are sorted by ID and spaced, with distinct portrait r
   const modules = {
     phaser: { default: { Math: { Clamp: (n, min, max) => Math.max(min, Math.min(max, n)) } } },
     '../data/statuses': { STATUS_DESCRIPTIONS: defs }, '../models/statusLabel': { statusLabelTone },
-    '../models/gameText': { localizeGameText: value => value.ja }, './fonts': { GAME_FONT: 'test' },
+    '../models/gameText': { localizeGameText: value => value.ja }, './fonts': { BATTLE_EFFECT_FONT: 'icon font' },
     './portraitHover': { ignorePortraitHoverOcclusion() {} },
   };
   const { StatusLabels, statusLabelAnchor } = new Function('require', 'exports', source + ';return exports;')(id => modules[id], {});
@@ -64,7 +64,8 @@ test('simultaneous notices are sorted by ID and spaced, with distinct portrait r
     } },
     tweens: { chain(config) { chains.push(config); } },
     add: {
-      text(x, y, name) {
+      text(x, y, name, style) {
+        assert.equal(style.fontFamily, 'icon font');
         labels.push(name);
         return { width: 700, displayWidth: 700, setDepth() { return this; }, setOrigin() { return this; },
           setPosition() { return this; }, setAlpha() { return this; }, setScale(s) { this.displayWidth = this.width * s; }, setMask() {}, once() {} };
