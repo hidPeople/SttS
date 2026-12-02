@@ -9,7 +9,23 @@ import { ignorePortraitHoverOcclusion } from './portraitHover';
 const COLORS = { pink: '#ce3986', red: '#bf3039', blue: '#397ab6' };
 const ENTER_MS = 420, HOLD_MS = 300, EXIT_MS = 320;
 const CONNECTION_REVEAL_OFFSET_X = 32;
+const CONNECTION_OVERSHOOT = 0.045;
 type Anchor = { x: number; y: number; direction?: -1 | 1; left?: number; right?: number };
+
+function connectionRevealEase(t: number): number {
+  // The leading third enters freely, then resistance slows the text almost to a stop.
+  if (t < 0.25) return (t / 0.25) / 3;
+  if (t < 0.58) {
+    const p = (t - 0.25) / 0.33;
+    return 1 / 3 + (0.44 - 1 / 3) * p * (2 - p);
+  }
+  if (t < 0.84) {
+    const p = (t - 0.58) / 0.26;
+    return 0.44 + (1 + CONNECTION_OVERSHOOT - 0.44) * p * p * (3 - 2 * p);
+  }
+  const remaining = (1 - t) / 0.16;
+  return 1 + CONNECTION_OVERSHOOT * remaining * remaining;
+}
 
 export function statusLabelAnchor(region: { x: number; y: number; width: number; height: number }): Anchor {
   return { x: region.x + region.width / 2, y: region.y + region.height / 3 };
@@ -72,7 +88,7 @@ export class StatusLabels<T> {
       const x = Phaser.Math.Clamp(point.x - point.direction * CONNECTION_REVEAL_OFFSET_X, minX + 1, maxX - 1);
       text.setOrigin(left ? 0 : 1, 0.5).setPosition(x, y);
       const visibleWidth = left ? x - minX : maxX - x;
-      text.setScale(Math.min(1, visibleWidth / Math.max(1, text.width)));
+      text.setScale(Math.min(1, visibleWidth / (Math.max(1, text.width) * (1 + CONNECTION_OVERSHOOT))));
       endX = x + point.direction * text.displayWidth;
       const clip = scene.add.graphics().setVisible(false).fillStyle(0xffffff)
         .fillRect(left ? minX : x, 0, visibleWidth, height);
@@ -87,7 +103,7 @@ export class StatusLabels<T> {
       endY -= 28;
     }
     scene.tweens.chain({ targets: text, tweens: [
-      { x: endX, y: endY, alpha: 1, duration: ENTER_MS, ease: 'Sine.easeOut' },
+      { x: endX, y: endY, alpha: 1, duration: ENTER_MS, ease: point.direction ? connectionRevealEase : 'Sine.easeOut' },
       { y: endY - 42, alpha: 0, delay: HOLD_MS, duration: EXIT_MS, ease: 'Sine.easeIn' },
     ], onComplete: () => text.destroy() });
   }
