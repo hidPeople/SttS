@@ -3,6 +3,7 @@ import { PresentationDelay } from '../models/presentationDelay';
 import { ignorePortraitHoverOcclusion } from './portraitHover';
 import { RIBBON_HUD as STYLE } from '../data/ui';
 import { GAME_FONT } from './fonts';
+import { paintCanvasText } from './canvasUiText';
 import { clamp, mix, createPlayerOverflow, enemyRelease, type Outlet } from './ribbonMotion';
 import { ribbon, ribbonPath, reserve, reserveMarker, shield, gradient, playerDrain, enemyEjection } from './ribbonDrawing';
 
@@ -190,7 +191,7 @@ export class RibbonHud {
   private paintLabel(ctx: CanvasRenderingContext2D,text: string,color: string): void {
     ctx.save();ctx.font=`500 10px ${GAME_FONT}`;ctx.textAlign='right';ctx.textBaseline='middle';
     ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='rgba(16,14,25,.8)';ctx.fillStyle=color;
-    ctx.strokeText(text,-12,this.height/2);ctx.fillText(text,-12,this.height/2);ctx.restore();
+    paintCanvasText(ctx,text,-12,this.height/2,10,false,this.resolution,true);ctx.restore();
   }
   private paintBlock(ctx: CanvasRenderingContext2D): void {
     const hit=this.blockHit,breaking=Boolean(hit?.broken),fracture=breaking?clamp((hit!.elapsed-STYLE.blockDuration)/Math.max(1,STYLE.blockBreakDuration)):0;
@@ -214,7 +215,7 @@ export class RibbonHud {
     }else shield(ctx,sx,sy,colors);
     ctx.save();ctx.globalAlpha=1-fracture;ctx.font=`bold 12px ${GAME_FONT}, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.strokeStyle='#eef8ff';ctx.fillStyle=this.retained?STYLE.retainedBlockTextColor:STYLE.blockTextColor;ctx.lineWidth=2.5;ctx.lineJoin='round';
-    const text=String(Math.round(this.block));ctx.strokeText(text,sx,sy);ctx.fillText(text,sx,sy);ctx.restore();
+    const text=String(Math.round(this.block));paintCanvasText(ctx,text,sx,sy,12,true,this.resolution,true);ctx.restore();
   }
   destroy(): void {
     if(this.dead)return;this.dead=true;

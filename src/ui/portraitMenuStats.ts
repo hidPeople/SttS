@@ -134,7 +134,7 @@ export function createPortraitMenuStats(
       const slot = slots[i];
       const p = unit((elapsed - i * STAGGER_MS) / REVEAL_MS);
       const fade = unit((p - 0.56) / 0.44);
-      row.label.setAlpha(fade).setPosition(slot.x + (slot.left ? 1 : -1) * (1 - fade) * 8, slot.y);
+      row.label.setAlpha(fade).setPosition(Math.round(slot.x) + (slot.left ? 1 : -1) * (1 - fade) * 8, Math.round(slot.y));
       if (!p) return;
       const [start, bend, end] = leaderPoints(row.origin, slot, width);
       const diagonal = unit((p - 0.12) / 0.56);

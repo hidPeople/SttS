@@ -4,6 +4,7 @@ import { SCREEN_WIDTH, SCREEN_HEIGHT } from './ui/layout';
 import Phaser from 'phaser';
 import './styles.css';
 import { loadGameFont } from './ui/fonts';
+import { UiTextRendering } from './ui/uiTextRendering';
 import { installGameSpeed } from './ui/gameSpeed';
 import { SELECTION_GLOW } from './data/ui';
 import { BattleScene } from './scenes/BattleScene';
@@ -21,6 +22,7 @@ const config: Phaser.Types.Core.GameConfig & { fx: { glow: { quality: number; di
   type: Phaser.AUTO,
   callbacks: { postBoot: game => { installGameSpeed(game); installStorageNotifications(game); installBgm(game); } },
   parent: 'app',
+  plugins: { scene: [{ key: 'UiTextRendering', plugin: UiTextRendering }] },
   width: SCREEN_WIDTH,
   height: SCREEN_HEIGHT,
   backgroundColor: '#171a1f',

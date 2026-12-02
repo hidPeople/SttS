@@ -56,13 +56,18 @@ export function createCardShell(scene: Phaser.Scene, definition: CardDefinition,
   const costRing = scene.add.circle(-64, -101, 15, 0x141c29).setStrokeStyle(2, accent);
   const costText = scene.add.text(-64, -101, String(definition.cost), {
     fontFamily: CARD_FONT, fontSize: '19px', fontStyle: 'bold', color: '#fff5df',
-  }).setOrigin(0.5).setResolution(cardTextResolution(1));
+    resolution: cardTextResolution(1),
+  }).setOrigin(0.5);
   const nameText = scene.add.text(5, -94, name, {
     fontFamily: CARD_FONT, fontSize: CARD_NAME_FONT_SIZE, fontStyle: 'bold', color: '#202938',
     align: 'center', wordWrap: { width: CARD_NAME_WIDTH, useAdvancedWrap: true },
-  }).setOrigin(0.5).setResolution(cardTextResolution(1));
+    resolution: cardTextResolution(1),
+  }).setOrigin(0.5);
   fitCardName(nameText);
-  const category = scene.add.text(0, 105, '', { fontFamily: CARD_FONT, fontSize: '9px', color: '#d6c9ae', stroke: '#151923', strokeThickness: 2 }).setOrigin(0.5).setResolution(cardTextResolution(1));
+  const category = scene.add.text(0, 105, '', {
+    fontFamily: CARD_FONT, fontSize: '9px', color: '#d6c9ae', stroke: '#151923', strokeThickness: 2,
+    resolution: cardTextResolution(1),
+  }).setOrigin(0.5);
   const refreshCategory = () => {
     category.setText(definition.categories.map(id => localize(CARD_CATEGORY_NAMES[id]).toUpperCase()).join(' / '));
     category.setScale(Math.min(1, title.width / Math.max(1, category.width)));

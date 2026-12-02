@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { relatedTip, tipSpans, type TipContext, type TipSpan } from '../models/tipTerms';
 import { CARD_SYSTEM_TERMS } from '../data/cardText';
 import { GAME_FONT } from './fonts';
+import { paintCanvasText } from './canvasUiText';
 import { TOOLTIP_LAYOUT, tooltipPosition, wrapTextSegments } from './textLayout';
 
 let nextTexture = 0;
@@ -128,7 +129,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
       for (const span of line) {
         const width = measure(span);
         ctx.fillStyle = this.light ? '#242026' : span.term ? (span.term in CARD_SYSTEM_TERMS ? '#99d6ff' : '#ffaace') : span.secondary ? '#f4c5d9' : '#fff9fc';
-        ctx.fillText(span.text, x, y + (font + 7) / 2);
+        paintCanvasText(ctx, span.text, x, y + (font + 7) / 2, font + (span.heading ? 2 : 0), !!span.heading, resolution);
         if (span.term) this.links.push({ id: span.term, box: new Phaser.Geom.Rectangle(x, y, width, font + 7) });
         x += width;
       }
@@ -186,7 +187,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
         overlap += Math.max(0, w) * Math.max(0, h);
       }
       if (overlap < leastOverlap) {
-        child.setPosition(pos.x - world.tx, pos.y - world.ty);
+        child.setPosition(Math.round(pos.x) - world.tx, Math.round(pos.y) - world.ty);
         leastOverlap = overlap;
       }
       if (!overlap) break;

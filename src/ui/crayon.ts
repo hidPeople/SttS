@@ -228,7 +228,7 @@ export class CachedCrayonPatch extends Phaser.GameObjects.Image {
 /** Root HUD labels keep their original coordinates, bounds, hit areas and lifetime. */
 export function paintBehindLabel(text: Phaser.GameObjects.Text, color: number, paddingX = 10, paddingY = 4, options: CrayonPatchOptions = {}): CrayonPatch {
   const scene = text.scene;
-  text.setStroke('#141a25', 2).setResolution(2);
+  text.setStroke('#141a25', 2);
   const patch = new CrayonPatch(scene, text.x, text.y,
     Math.max(8, text.width + paddingX * 2), Math.max(8, text.height + paddingY * 2), color, 1, options);
   scene.children.moveBelow(patch, text);
