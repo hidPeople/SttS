@@ -976,7 +976,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   MultipleOrgasms: defineStatus({
     name: l('Multiple orgasms', '連続絶頂'),
 // ===================================================================
-    description: l('At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand. Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.', 'ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。'),
+    description: l('Orgasms keep coming in waves, and it starts to hurt. At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand. Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.', '絶頂が続いて苦しくなってきた。ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。'),
     remain: 0,
     consumeEachTurn: 1,
     allowedOwners: ['player'],
@@ -1041,7 +1041,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   OrgasmsHell: defineStatus({
     name: l('Orgasms Hell', 'イキ地獄'),
 // ===================================================================
-    description: l('At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand. Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.', 'ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。'),
+    description: l('The orgasms won\'t stop, and breathing becomes painful. At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand. Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.', '絶頂から逃げられず、呼吸が苦しい。ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。'),
     remain: 0,
     consumeEachTurn: 1,
     allowedOwners: ['player'],
@@ -1102,7 +1102,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   MultipleOrgasmsTorture: defineStatus({
     name: l('Multiple orgasms torture', '連続アクメ拷問'),
 // ===================================================================
-    description: l('At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand. Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.', 'ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。'),
+    description: l('Too many orgasms have pushed body and mind to the limit. At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand. Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.', 'イき過ぎて、精神と肉体が限界だ。ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。'),
     remain: 0,
     consumeEachTurn: 1,
     allowedOwners: ['player'],
