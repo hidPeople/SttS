@@ -3,6 +3,15 @@ import type { JsonStorage } from './hostedJsonStorage';
 import { USER_SETTINGS } from '../models/userSettings';
 import { RUN_SAVES } from '../models/runSaves';
 
+/** Request the normal window close so the close handler can finish pending writes. */
+export function desktopQuitAction(): (() => Promise<void>) | undefined {
+  if (!isTauri()) return undefined;
+  return async () => {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    await getCurrentWindow().close();
+  };
+}
+
 export async function installDesktopCloseHandler(): Promise<void> {
   if (!isTauri()) return;
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
