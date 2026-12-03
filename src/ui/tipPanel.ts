@@ -87,13 +87,17 @@ export class TipPanel extends Phaser.GameObjects.Container {
     for (const span of heading ? tipSpans(heading[1], excluded) : []) if (span.term) excluded.add(span.term);
     this.branchTerms = excluded;
     const body = text.slice(heading?.[0].length ?? 0);
-    const spans = this.context ? tipSpans(body, excluded) : [{ text: body }];
     const paragraphs: TipSpan[][] = [];
     if (heading) {
       const [title, variant] = heading[1].split(' ｜ ');
       paragraphs.push([{ text: title, heading: true }, ...(variant ? [{ text: '  │  ' + variant, secondary: true }] : [])]);
     }
-    paragraphs.push(spans);
+    // Named Tips place the introductory prose before the effect list. Keep the
+    // separate blank line before live values and any authored line breaks intact.
+    const flavorEnd = heading && !/^[・•]/u.test(body) ? body.search(/\n\n(?=[・•])/u) : -1;
+    const spansFor = (section: string) => this.context ? tipSpans(section, excluded) : [{ text: section }];
+    if (flavorEnd >= 0) paragraphs.push(spansFor(body.slice(0, flavorEnd)));
+    const effects = spansFor(flavorEnd >= 0 ? body.slice(flavorEnd + 2) : body);
     const maxWidth = Math.min(TOOLTIP_LAYOUT.maxWidth, this.scene.scale.width - inset * 2);
     let font = TOOLTIP_LAYOUT.fontSize;
     const measure = (s: TipSpan) => {
@@ -102,14 +106,21 @@ export class TipPanel extends Phaser.GameObjects.Container {
     };
     const extraPadding = () => font * TOOLTIP_LAYOUT.edgePaddingRatio * (this.light ? 2 : 1);
     const padding = () => ({ x: TOOLTIP_LAYOUT.paddingX + extraPadding(), y: TOOLTIP_LAYOUT.paddingY + extraPadding() });
-    const layout = () => wrapTextSegments(paragraphs, maxWidth - 2 * padding().x, measure);
-    let lines = layout();
-    while (font > 1 && lines.length * (font + 7) + 2 * padding().y > this.scene.scale.height - inset * 2) {
-      font--; lines = layout();
+    const layout = () => {
+      const width = maxWidth - 2 * padding().x;
+      const intro = wrapTextSegments(paragraphs, width, measure);
+      const lines = intro.concat(wrapTextSegments([effects], width, measure));
+      const gap = flavorEnd >= 0 ? (font + 7) / 2 : 0;
+      return { lines, effectStart: intro.length, gap, height: lines.length * (font + 7) + gap };
+    };
+    let fitted = layout();
+    while (font > 1 && fitted.height + 2 * padding().y > this.scene.scale.height - inset * 2) {
+      font--; fitted = layout();
     }
+    const { lines, effectStart, gap, height } = fitted;
     const pad = padding();
     const w = Math.ceil(2 * pad.x + Math.max(...lines.map(line => line.reduce((total, s) => total + measure(s), 0))));
-    const h = Math.ceil(2 * pad.y + lines.length * (font + 7));
+    const h = Math.ceil(2 * pad.y + height);
     this.setSize(w, h);
     this.paper.width = w * resolution; this.paper.height = h * resolution;
     ctx.scale(resolution, resolution);
@@ -125,7 +136,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
     this.links = [];
     lines.forEach((line, index) => {
       let x = pad.x;
-      const y = pad.y + index * (font + 7);
+      const y = pad.y + index * (font + 7) + (index >= effectStart ? gap : 0);
       for (const span of line) {
         const width = measure(span);
         ctx.fillStyle = this.light ? '#242026' : span.term ? (span.term in CARD_SYSTEM_TERMS ? '#99d6ff' : '#ffaace') : span.secondary ? '#f4c5d9' : '#fff9fc';
