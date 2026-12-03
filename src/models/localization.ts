@@ -29,8 +29,9 @@ export function englishText(value: LocalizedText): string {
 }
 
 /** Descriptions contain only body text; the displayed heading always comes from name. */
-export function formatNamedDescription(name: string, description: string, language: Language): string {
-  return `${name}${language === 'ja' ? '：' : ':'}\n${description}`;
+export function formatNamedDescription(name: string, description: string, language: Language, sections?: { flavor?: string; values?: string }): string {
+  const body = [sections?.flavor, description, sections?.values].filter(Boolean).join('\n\n');
+  return `${name}${language === 'ja' ? '：' : ':'}\n${body}`;
 }
 
 export function toggleLanguage(): Language {

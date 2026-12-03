@@ -17,7 +17,7 @@ function defineStatus(input: StatusDefinition): StatusDefinition {
   const descriptionsByOwner = input.descriptionsByOwner && Object.fromEntries(
     Object.entries(input.descriptionsByOwner).map(([owner, body]) => [owner, descriptionValues(body, input)]),
   );
-  return { ...input, description: descriptionValues(input.description, input), descriptionsByOwner };
+  return { ...input, description: descriptionValues(input.description, input), tipFlavor: input.tipFlavor && descriptionValues(input.tipFlavor, input), descriptionsByOwner };
 }
 
 export type SensitivityLevel = 1 | 2 | 3 | 4 | 5;
@@ -126,9 +126,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   Starvation: defineStatus({
     name: l('Starvation', '飢餓'),
 // ===================================================================
+    tipFlavor: l('Severe hunger and thirst leave you unable to move.', '強烈な飢えと渇きで身体が動かない。'),
     description: l(
-      'Severe hunger and thirst leave you unable to move.\n• You cannot recover energy, even at turn start.\n• Incoming EP damage becomes {value:receivedEpDamage}.\n• Take {value:effect.hpDamage.amount} HP damage on orgasm.\n• After {value:hpDrainProgress.count} HP drains, becomes Hunger.',
-      '強烈な飢えと渇きで身体が動かない。\n・ターン開始時を含めエナジーが回復しない。\n・受けるEPダメージが{value:receivedEpDamage}になる。\n・絶頂時HPに{value:effect.hpDamage.amount}ダメージ。\n・HPドレインを{value:hpDrainProgress.count}回行うと空腹に変化。',
+      '• You cannot recover energy, even at turn start.\n• Incoming EP damage becomes {value:receivedEpDamage}.\n• Take {value:effect.hpDamage.amount} HP damage on orgasm.\n• After {value:hpDrainProgress.count} HP drains, becomes Hunger.',
+      '・ターン開始時を含めエナジーが回復しない。\n・受けるEPダメージが{value:receivedEpDamage}になる。\n・絶頂時HPに{value:effect.hpDamage.amount}ダメージ。\n・HPドレインを{value:hpDrainProgress.count}回行うと空腹に変化。',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -184,9 +185,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   Hunger: defineStatus({
     name: l('Hunger', '空腹'),
 // ===================================================================
+    tipFlavor: l('Too hungry to regain strength.', 'お腹が空いて力が出ない。'),
     description: l(
-      'Too hungry to regain strength.\n• Start each turn with {value:turnStartEnergy} energy.\n• Removed after {value:hpDrainProgress.count} HP drains.',
-      'お腹が空いて力が出ない。\n・ターン開始時のエナジー回復量が{value:turnStartEnergy}になる。\n・HPドレインを{value:hpDrainProgress.count}回行うと解除。',
+      '• Start each turn with {value:turnStartEnergy} energy.\n• Removed after {value:hpDrainProgress.count} HP drains.',
+      '・ターン開始時のエナジー回復量が{value:turnStartEnergy}になる。\n・HPドレインを{value:hpDrainProgress.count}回行うと解除。',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -220,9 +222,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   ExtremeFatigue: defineStatus({
     name: l('Extreme Fatigue', '極限疲労'),
 // ===================================================================
+    tipFlavor: l('Too exhausted to move.', '体力が限界を迎えて身体が動かない。'),
     description: l(
-      'Too exhausted to move.\n• Cannot draw at turn start.\n• Incoming EP damage becomes {value:receivedEpDamage}.\n• Removed when HP exceeds {value:removeAboveHpRatio|percent}% of maximum HP.',
-      '体力が限界を迎えて身体が動かない。\n・ターン開始時にドローできない。\n・受けるEPダメージが{value:receivedEpDamage}になる。\n・HPが最大値の{value:removeAboveHpRatio|percent}%を超えると解除。',
+      '• Cannot draw at turn start.\n• Incoming EP damage becomes {value:receivedEpDamage}.\n• Removed when HP exceeds {value:removeAboveHpRatio|percent}% of maximum HP.',
+      '・ターン開始時にドローできない。\n・受けるEPダメージが{value:receivedEpDamage}になる。\n・HPが最大値の{value:removeAboveHpRatio|percent}%を超えると解除。',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -270,9 +273,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'hidden' },
     name: l('Orgasm Aftershocks', '絶頂余韻'),
 // ===================================================================
+    tipFlavor: l('It’s hard to move until the aftershocks subside.', '絶頂の余韻が治まるまでうまく動けない。'),
     description: l(
-      'It’s hard to move until the aftershocks subside.\n• At turn start, clear {aftershocksInitialFreeStacks} stack for free. Then, while you have energy and stacks left, spend {value:effect.energyGain.amount|absolute} energy to clear up to {aftershocksStacksPerEnergy} stacks at a time.',
-      '絶頂の余韻が治まるまでうまく動けない。\n・ターン開始時、まず{aftershocksInitialFreeStacks}スタックを消費する。その後、余韻とエナジーが残っている間はエナジーを{value:effect.energyGain.amount|absolute}ずつ失い、そのたびに最大{aftershocksStacksPerEnergy}スタックを消費する。',
+      '• At turn start, clear {aftershocksInitialFreeStacks} stack for free. Then, while you have energy and stacks left, spend {value:effect.energyGain.amount|absolute} energy to clear up to {aftershocksStacksPerEnergy} stacks at a time.',
+      '・ターン開始時、まず{aftershocksInitialFreeStacks}スタックを消費する。その後、余韻とエナジーが残っている間はエナジーを{value:effect.energyGain.amount|absolute}ずつ失い、そのたびに最大{aftershocksStacksPerEnergy}スタックを消費する。',
     ),
     remain: 0,
     consumeEachTurn: 1,
@@ -593,9 +597,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'connection' },
     name: l('IntrudedA', '侵入A'),
 // ===================================================================
+    tipFlavor: l('The enemy has entered your {defaultA}.', '{defaultA}に侵入された状態。'),
     description: l(
-      'The enemy has entered your {defaultA}.\n• At turn start, add {value:effect.addCardToHand.amount} Purge card to your hand.\n• Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
-      '{defaultA}に侵入された状態。\n・ターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加える。\n・排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
+      '• At turn start, add {value:effect.addCardToHand.amount} Purge card to your hand.\n• Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
+      '・ターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加える。\n・排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -643,9 +648,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'connection' },
     name: l('IntrudedV', '侵入V'),
 // ===================================================================
+    tipFlavor: l('The enemy has entered your {defaultV}.', '{defaultV}に侵入された状態。'),
     description: l(
-      'The enemy has entered your {defaultV}.\n• At turn start, add {value:effect.addCardToHand.amount} Purge card to your hand.\n• Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
-      '{defaultV}に侵入された状態。\n・ターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加える。\n・排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
+      '• At turn start, add {value:effect.addCardToHand.amount} Purge card to your hand.\n• Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
+      '・ターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加える。\n・排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -693,9 +699,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'connection' },
     name: l('IntrudedM', '侵入M'),
 // ===================================================================
+    tipFlavor: l('The enemy has entered your {defaultM}.', '{defaultM}に侵入された状態。'),
     description: l(
-      'The enemy has entered your {defaultM}.\n• At turn start, add {value:effect.addCardToHand.amount} Purge card to your hand and take {value:effect.hpDamage.amount} HP damage.\n• Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
-      '{defaultM}に侵入された状態。\n・ターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加え、HPに{value:effect.hpDamage.amount}ダメージを受ける。\n・排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
+      '• At turn start, add {value:effect.addCardToHand.amount} Purge card to your hand and take {value:effect.hpDamage.amount} HP damage.\n• Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
+      '・ターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加え、HPに{value:effect.hpDamage.amount}ダメージを受ける。\n・排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -753,9 +760,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'connection' },
     name: l('InsertA', '挿入A'),
 // ===================================================================
+    tipFlavor: l('The enemy has penetrated your {defaultA}.', '{defaultA}に挿入された状態。'),
     description: l(
-      'The enemy has penetrated your {defaultA}.\n• At turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand.\n• Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
-      '{defaultA}に挿入された状態。\n・ターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。\n・引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
+      '• At turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand.\n• Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
+      '・ターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。\n・引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -803,9 +811,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'connection' },
     name: l('InsertV', '挿入V'),
 // ===================================================================
+    tipFlavor: l('The enemy has penetrated your {defaultV}.', '{defaultV}に挿入された状態。'),
     description: l(
-      'The enemy has penetrated your {defaultV}.\n• At turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand.\n• Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
-      '{defaultV}に挿入された状態。\n・ターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。\n・引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
+      '• At turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand.\n• Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
+      '・ターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。\n・引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -853,9 +862,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'connection' },
     name: l('InsertM', '挿入M'),
 // ===================================================================
+    tipFlavor: l('The enemy has penetrated your {defaultM}.', '{defaultM}に挿入された状態。'),
     description: l(
-      'The enemy has penetrated your {defaultM}.\n• At turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand.\n• Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
-      '{defaultM}に挿入された状態。\n・ターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。\n・引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
+      '• At turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand.\n• Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
+      '・ターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。\n・引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -1042,9 +1052,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   MultipleOrgasms: defineStatus({
     name: l('Multiple orgasms', '連続絶頂'),
 // ===================================================================
+    tipFlavor: l('Orgasms keep coming in waves, and it starts to hurt.', '絶頂が続いて苦しくなってきた。'),
     description: l(
-      'Orgasms keep coming in waves, and it starts to hurt.\n• Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.\n• At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand.',
-      '絶頂が続いて苦しくなってきた。\n・イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。\n・ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。',
+      '• Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.\n• At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand.',
+      '・イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。\n・ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。',
     ),
     remain: 0,
     consumeEachTurn: 1,
@@ -1110,9 +1121,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   OrgasmsHell: defineStatus({
     name: l('Orgasms Hell', 'イキ地獄'),
 // ===================================================================
+    tipFlavor: l('The orgasms won\'t stop, and breathing becomes painful.', '絶頂から逃げられず、呼吸が苦しい。'),
     description: l(
-      'The orgasms won\'t stop, and breathing becomes painful.\n• Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.\n• At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand.',
-      '絶頂から逃げられず、呼吸が苦しい。\n・イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。\n・ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。',
+      '• Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.\n• At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand.',
+      '・イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。\n・ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。',
     ),
     remain: 0,
     consumeEachTurn: 1,
@@ -1174,9 +1186,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   MultipleOrgasmsTorture: defineStatus({
     name: l('Multiple orgasms torture', '連続アクメ拷問'),
 // ===================================================================
+    tipFlavor: l('Too many orgasms have pushed body and mind to the limit.', 'イき過ぎて、精神と肉体が限界だ。'),
     description: l(
-      'Too many orgasms have pushed body and mind to the limit.\n• Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.\n• At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand.',
-      'イき過ぎて、精神と肉体が限界だ。\n・イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。\n・ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。',
+      '• Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.\n• At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand.',
+      '・イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。\n・ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。',
     ),
     remain: 0,
     consumeEachTurn: 1,
@@ -1240,9 +1253,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'pink' },
     name: l('Bound', '拘束'),
 // ===================================================================
+    tipFlavor: l('Limbs and body are restrained.', '手足と体が拘束され動かせない。'),
     description: l(
-      'Limbs and body are restrained.\n• You cannot play a card unless it has the Motionless category.',
-      '手足と体が拘束され動かせない。\n・属性：不動のカード以外は使用できない。',
+      '• You cannot play a card unless it has the Motionless category.',
+      '・属性：不動のカード以外は使用できない。',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -1367,9 +1381,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'pink' },
     name: l('Binding', '拘束中'),
 // ===================================================================
+    tipFlavor: l('This enemy is restraining you.', 'この敵がプレイヤーを拘束している。'),
     description: l(
-      'This enemy is restraining you.\n• At turn start, add {value:effect.addCardToHand.amount} Wriggle Free card to your hand.',
-      'この敵がプレイヤーを拘束している。\n・ターン開始時、拘束抵抗を{value:effect.addCardToHand.amount}枚手札に加える。',
+      '• At turn start, add {value:effect.addCardToHand.amount} Wriggle Free card to your hand.',
+      '・ターン開始時、拘束抵抗を{value:effect.addCardToHand.amount}枚手札に加える。',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -1392,9 +1407,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   SuccubusFluid: defineStatus({
     name: l('Succubus Fluid', '淫魔の体液'),
 // ===================================================================
+    tipFlavor: l('Special saliva matured within a succubus\'s body.', 'サキュバスの体内で熟成された特殊な唾液。'),
     description: l(
-      'Special saliva matured within a succubus\'s body.\n• At the start of each player turn, multiply EP damage taken by {value:epGrowthPerTurn} per stack. Growth lasts for this battle.',
-      'サキュバスの体内で熟成された特殊な唾液。\n・プレイヤーのターン開始時、1スタックにつき被EPダメージ倍率が{value:epGrowthPerTurn}倍になる。成長は戦闘中継続する。',
+      '• At the start of each player turn, multiply EP damage taken by {value:epGrowthPerTurn} per stack. Growth lasts for this battle.',
+      '・プレイヤーのターン開始時、1スタックにつき被EPダメージ倍率が{value:epGrowthPerTurn}倍になる。成長は戦闘中継続する。',
     ),
     remain: 0,
     consumeEachTurn: 0,

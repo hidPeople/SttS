@@ -8,14 +8,13 @@ const server = await createServer({ resolve: { preserveSymlinks: true }, optimiz
 const { STATUS_DESCRIPTIONS: statuses } = await server.ssrLoadModule('/src/data/statuses.ts');
 const { RELIC_DEFINITIONS: relics } = await server.ssrLoadModule('/src/data/relics.ts');
 const { CARD_SYSTEM_TERMS: terms, CARD_BLOCK_CARRY_DESCRIPTION: carry } = await server.ssrLoadModule('/src/data/cardText.ts');
-const { cardTermDescription, cardDescriptionLines, statusTipHeading } = await server.ssrLoadModule('/src/models/cardDescription.ts');
+const { cardTermDescription, cardDescriptionLines, statusTipHeading, statusTipDescription } = await server.ssrLoadModule('/src/models/cardDescription.ts');
 const { CARD_DEFINITIONS: cards } = await server.ssrLoadModule('/src/data/cards.ts');
 const { TUTORIAL_TIPS } = await server.ssrLoadModule('/src/data/tutorialTips.ts');
 const { formatNamedDescription, localize, SETTINGS_STATE, text: l } = await server.ssrLoadModule('/src/models/localization.ts');
 const { localizeGameText } = await server.ssrLoadModule('/src/models/gameText.ts');
-const { relicTextReplacements } = await server.ssrLoadModule('/src/models/relicRules.ts');
 const { BODY_PART_NAMES, bodyPartDefaultName } = await server.ssrLoadModule('/src/data/bodyParts.ts');
-const { tipSpans, relatedTip } = await server.ssrLoadModule('/src/models/tipTerms.ts');
+const { tipSpans, relatedTip, relicTipDescription } = await server.ssrLoadModule('/src/models/tipTerms.ts');
 const { descriptionValues } = await server.ssrLoadModule('/src/models/descriptionValues.ts');
 await server.close();
 
@@ -27,7 +26,7 @@ test('all player-facing Tips resolve references in both languages and keep imple
     };
     for (const [id, card] of Object.entries(cards)) check(id, cardDescriptionLines(card, lang).flat().map(segment => segment.text).join(''));
     for (const id of Object.keys({ ...statuses, ...terms })) for (const owner of ['player', 'enemy']) check(id, cardTermDescription(id, false, lang, owner));
-    for (const relic of Object.values(relics)) check(relic.id, localizeGameText(relic.description, lang, () => relicTextReplacements(relic, 12)));
+    for (const relic of Object.values(relics)) check(relic.id, relicTipDescription(relic, 12, lang));
     for (const tip of TUTORIAL_TIPS) for (const page of tip.pages) check(tip.id, localizeGameText(page.text, lang, { player: 'Player' }));
 
     const temporary = localize(terms.temporary.description, lang), vanish = localize(terms.vanish.description, lang);
@@ -94,13 +93,12 @@ test('card term tips follow renamed definitions in both languages, including ret
       }
     } finally { definition.name = saved; }
   }
-  assert.match(cardTermDescription('SuccubusFluid', false, 'ja'), /^淫魔の体液：\nサキュバスの体内で熟成された特殊な唾液。\n・プレイヤー/);
+  assert.match(cardTermDescription('SuccubusFluid', false, 'ja'), /^淫魔の体液：\nサキュバスの体内で熟成された特殊な唾液。\n\n・プレイヤー/);
 });
 
 test('relic descriptions retain dynamic replacements beneath their current name', () => {
   for (const relic of Object.values(relics)) for (const lang of ['ja', 'en']) {
-    const body = localizeGameText(relic.description, lang, () => relicTextReplacements(relic, 12));
-    const rendered = formatNamedDescription(localizeGameText(relic.name, lang), body, lang);
+    const rendered = relicTipDescription(relic, 12, lang);
     assert.ok(!/\{[^}]+\}/.test(rendered), relic.id);
     assert.equal(rendered.split(localize(relic.name, lang)).length, 2, relic.id);
   }
@@ -111,7 +109,7 @@ test('status icon tips keep name, owner-specific body, growth and stacks togethe
   const cls = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
   const method = cls.members.find(n => n.name?.getText(source) === 'showStatusTooltip').getText(source);
   const code = ts.transpileModule(`class Harness { ${method} }`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-  const Harness = new Function('statusTipHeading', 'STATUS_DESCRIPTIONS', 'formatNamedDescription', 'SETTINGS_STATE', 'localize', 'l', code + ';return Harness;')(statusTipHeading, statuses, formatNamedDescription, SETTINGS_STATE, localize, l);
+  const Harness = new Function('statusTipDescription', 'STATUS_DESCRIPTIONS', 'SETTINGS_STATE', 'localize', 'l', code + ';return Harness;')(statusTipDescription, statuses, SETTINGS_STATE, localize, l);
   const h = new Harness(); h.playerStatusIcons = {}; const enemyIcons = {};
   h.player = {}; h.enemyViews = [{ statusIcons: enemyIcons, enemy: {} }];
   h.localizeDisplayText = value => localizeGameText(value);

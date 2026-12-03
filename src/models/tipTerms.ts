@@ -3,9 +3,9 @@ import { RELIC_DEFINITIONS } from '../data/relics';
 import { CARD_SYSTEM_TERMS } from '../data/cardText';
 import { cardTermDescription, type CardTerm } from './cardDescription';
 import { localizeGameText } from './gameText';
-import { formatNamedDescription, SETTINGS_STATE, type Language } from './localization';
+import { formatNamedDescription, SETTINGS_STATE, type Language, type LocalizedText } from './localization';
 import { relicTextReplacements } from './relicRules';
-import type { StatusOwner } from './types';
+import type { RelicDefinition, StatusOwner } from './types';
 
 const dictionaries = new Map<Language, { names: Map<string, string>; pattern: RegExp }>();
 export type TipSpan = { text: string; term?: string; heading?: boolean; secondary?: boolean };
@@ -36,10 +36,18 @@ export function tipSpans(body: string, excluded: ReadonlySet<string>, language =
 }
 
 export type TipContext = { orgasms: number; carryBlock: boolean; owner?: StatusOwner; aftershocksBonus?: () => number };
+export function relicTipDescription(relic: RelicDefinition, orgasms: number, language = SETTINGS_STATE.language,
+  resolve: (text: LocalizedText) => string = text => localizeGameText(text, language, () => relicTextReplacements(relic, orgasms)),
+): string {
+  return formatNamedDescription(resolve(relic.name), resolve(relic.description), language, {
+    flavor: relic.tipFlavor && resolve(relic.tipFlavor),
+    values: relic.tipValue && resolve(relic.tipValue),
+  });
+}
+
 export function relatedTip(id: string, context: TipContext): string {
   const language = SETTINGS_STATE.language;
   const relic = RELIC_DEFINITIONS[id];
-  if (relic) return formatNamedDescription(localizeGameText(relic.name), localizeGameText(relic.description, language,
-    () => relicTextReplacements(relic, context.orgasms)), language);
+  if (relic) return relicTipDescription(relic, context.orgasms, language);
   return cardTermDescription(id as CardTerm, context.carryBlock, language, context.owner, context.aftershocksBonus);
 }

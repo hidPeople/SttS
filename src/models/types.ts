@@ -442,6 +442,7 @@ export interface StatusDefinition {
   hpDrainProgress?: { count: number; nextStatus?: StatusEffect }; // 正のHPドレインの実行回数で変化・解除。回復量が0でも吸収成功なら数える。
   name: LocalizedText;
   description: LocalizedText;
+  tipFlavor?: LocalizedText; // Tipsで効果説明の前に表示する導入文。
   descriptionsByOwner?: Partial<Record<StatusOwner, LocalizedText>>; // 所有者別のTips本文。player/enemyを指定し、省略側はdescriptionを使用。
   remain: 0 | 1;
   consumeEachTurn: 0 | 1;
@@ -548,6 +549,8 @@ export interface RelicDefinition {
   name: LocalizedText;
   rarity: Rarity;
   description: LocalizedText;
+  tipFlavor?: LocalizedText; // Tipsで効果説明の前に表示する導入文。
+  tipValue?: LocalizedText; // Tips末尾の現在値。表示時にランの値を埋め込む。
   triggers: RelicTriggerDefinition[];
   statusConsumptionBonus?: Partial<Record<StatusEffect, number>>; // allWhileEnergyの1エナジー当たり追加消費。状態別の非負整数。
   epDamageTakenMultiplierPerOrgasm?: number; // ラン累計のプレイヤー絶頂回数を指数にする被EP倍率。省略時1。

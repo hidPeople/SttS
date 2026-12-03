@@ -460,7 +460,8 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingはbefo
 
 | 項目 | 必須 | 意味・省略時 |
 | --- | --- | --- |
-| name / description | 必須 | 名称と説明本文。Tipsはnameを見出しにし、改行して本文を表示する。descriptionに名称を含めない。効果文自体は自動生成しない |
+| name / description | 必須 | Tipsの見出しと効果説明。異なる効果は改行して箇条書きにする |
+| tipFlavor | 任意 | 日英の導入文。見出しの次に表示し、効果説明との間に一行空ける。省略すると見出しの直後に効果説明が続く |
 | remain | 必須 | 0=戦闘後解除、1=引継ぎ |
 | consumeEachTurn | 必須 | 0=通常のターン消費なし、1=通常のターン消費あり |
 | allowedOwners | 必須 | player / enemyの許可配列 |
@@ -523,7 +524,7 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 
 ## レリックと報酬
 
-レリックのdescriptionも名称を含まない本文だけを書きます。戦闘中・報酬画面のTipsと報酬候補の説明は、nameを見出しとし、次の行から本文を表示します。動的な数値置換や本文中の改行は維持します。
+レリックには `description` に効果説明、任意の `tipFlavor` に導入文、任意の `tipValue` に現在値の表示を書きます。いずれも日英のテキストです。戦闘・報酬・関連Tipsでは「名称 → 導入文 → 効果説明 → 現在値」の順に表示し、省略した欄の余白も詰めます。契約の淫紋は `tipValue` で `{relicEpDamageMultiplier}` を参照します。
 
 [relics.ts](../../src/data/relics.ts) のRELIC_DEFINITIONSでdefineRelicを使います。登録キーが一意なレリックIDになり、defineRelic内へidを重ねて書く必要はありません。name・rarity・description・triggersが必須。counter・flavors・epDamageTakenMultiplierPerOrgasm・idleOrgasmsRuleは任意。counterはアイコンに出す数値で、省略時は表示しません。自動的に回数を数える機能ではありません。triggerはtiming・effects必須、conditions・chance・flavors任意です。敵文脈が必要な効果は、対応するイベントで使います。
 
@@ -1365,7 +1366,7 @@ APIのない静的Web配信では従来どおりブラウザ内保存です。�
 
 ## 起動と編集
 
-状態・レリック・カード用語のnameは名称、descriptionとdescriptionsByOwnerは名称を含まない本文として編集します。ゲームは必ず「名称（改行）本文」の順に組み立てます。数値・改行・所有者別の本文はそのまま利用できます。カテゴリの訳語は `cardCategories.ts` の `CARD_CATEGORY_NAMES` で編集できます。説明文の数値参照とチュートリアルからの参照例は [状態・レリック](../manual/combatants.md) にあります。カード本文プレビューは従来どおり効果文が対象で、状態・レリックTips自体の画面プレビューはありません。
+状態・レリック・カード用語の `name` は名称、`description` は効果説明です。状態の所有者別の説明は `descriptionsByOwner`、状態・レリックのTipsの導入文は `tipFlavor`、レリックの末尾に出す現在値は `tipValue` で編集します。導入文と現在値は任意です。カテゴリの訳語は `cardCategories.ts` の `CARD_CATEGORY_NAMES` で編集できます。説明文の数値参照とチュートリアルからの参照例は [状態・レリック](../manual/combatants.md) にあります。カード本文プレビューは従来どおり効果文が対象で、状態・レリックTips自体の画面プレビューはありません。
 
 1. リポジトリ直下で npm install を済ませます。
 2. tools/data-editor/start.cmd を実行するか、tools/data-editor で npm start を実行します。

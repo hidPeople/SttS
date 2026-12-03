@@ -30,16 +30,22 @@ export function statusTipHeading(status: StatusEffect, language: Language): stri
   const level = definition.groupRank === 4 ? 'MAX' : definition.groupRank;
   return `${language === 'ja' ? '欲情' : 'Arousal'} Lv.${level} ｜ ${name}`;
 }
+export function statusTipDescription(status: StatusEffect, language: Language, resolve: (text: LocalizedText) => string, owner?: StatusOwner, values?: string): string {
+  const definition = STATUS_DESCRIPTIONS[status];
+  return formatNamedDescription(statusTipHeading(status, language),
+    resolve((owner && definition.descriptionsByOwner?.[owner]) ?? definition.description), language,
+    { flavor: definition.tipFlavor && resolve(definition.tipFlavor), values });
+}
 export function cardTermDescription(term: CardTerm, carryBlock = false, language: Language = SETTINGS_STATE.language, owner?: StatusOwner, aftershocksBonus?: () => number): string {
-  const definition = isCardSystemTerm(term) ? CARD_SYSTEM_TERMS[term] : STATUS_DESCRIPTIONS[term];
-  const description = term === 'block' && carryBlock ? CARD_BLOCK_CARRY_DESCRIPTION
-    : owner && !isCardSystemTerm(term) ? STATUS_DESCRIPTIONS[term].descriptionsByOwner?.[owner] ?? definition.description : definition.description;
+  if (!isCardSystemTerm(term)) return statusTipDescription(term, language, text => localizeGameText(text, language, undefined, aftershocksBonus), owner);
+  const definition = CARD_SYSTEM_TERMS[term];
+  const description = term === 'block' && carryBlock ? CARD_BLOCK_CARRY_DESCRIPTION : definition.description;
   const spread = term === 'mucosalContact' ? STATUS_DESCRIPTIONS.Aphrodisiac.spreadRule : undefined;
   const replacements = spread && {
     contactStatuses: (spread.appliedStatuses ?? []).map(id => localizeGameText(STATUS_DESCRIPTIONS[id].name, language)).join(language === 'ja' ? '・' : ', '),
     contactParts: (spread.cardSelfEpDamageParts ?? []).map(part => localizeGameText(bodyPartDefaultName(part), language)).join(language === 'ja' ? '、' : ' or '),
   };
-  return formatNamedDescription(isCardSystemTerm(term) ? localizeGameText(definition.name, language) : statusTipHeading(term, language), localizeGameText(description, language, replacements, aftershocksBonus), language);
+  return formatNamedDescription(localizeGameText(definition.name, language), localizeGameText(description, language, replacements, aftershocksBonus), language);
 }
 const formatNumber = (value: number) => String(Number(value.toFixed(4)));
 const segments = (text: string, bold = false): CardTextSegment[] => text ? [{ text, ...(bold ? { bold } : {}) }] : [];

@@ -7,13 +7,13 @@ import { createServer } from 'vite';
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const modules = {};
 try {
-  for (const path of ['models/Combatants', 'models/RunState', 'models/statusRuntime', 'models/relicRules', 'models/types', 'models/localization', 'models/gameText', 'data/player', 'data/enemies', 'data/relics', 'data/statuses', 'data/effectBuilders']) {
+  for (const path of ['models/Combatants', 'models/RunState', 'models/statusRuntime', 'models/relicRules', 'models/tipTerms', 'models/types', 'models/localization', 'models/gameText', 'data/player', 'data/enemies', 'data/relics', 'data/statuses', 'data/effectBuilders']) {
     Object.assign(modules, await server.ssrLoadModule('/src/' + path + '.ts'));
   }
 } finally { await server.close(); }
 const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, STATUS_DESCRIPTIONS, StatusRuntime, statusTargetAllowed,
   EFFECT_TIMINGS, RUN_STATE, resetRunState, startEventBattle, saveRunVitals, advanceRunBattle, currentEncounterThreat,
-  relicEpDamageTakenMultiplier, relicTextReplacements, localizeGameText, idleOrgasmRelicApplications, statusTriggersForTiming, formatNamedDescription, localize, effect: makeEffect } = modules;
+  relicEpDamageTakenMultiplier, relicTipDescription, idleOrgasmRelicApplications, statusTriggersForTiming, localize, effect: makeEffect } = modules;
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['runTurnStartHooks', 'applyStatusToCombatant', 'removeStatusByEffect', 'remainingPlayerStatuses', 'playerNonArousalEpDamageMultiplier'];
@@ -137,12 +137,13 @@ test('persistent statuses and encounter threat carry into the next battle', () =
 
 test('relic description shows its name before the current multiplier without rounding actual damage', () => {
   const relic = RELIC_DEFINITIONS.contractSigil;
-  const describe = (count, language) => formatNamedDescription(localizeGameText(relic.name, language), localizeGameText(relic.description, language, () => relicTextReplacements(relic, count)), language);
+  const describe = (count, language) => relicTipDescription(relic, count, language);
   assert.equal(describe(0, 'ja').split('\n')[0], '契約の淫紋：');
   assert.equal(describe(0, 'en').split('\n')[0], 'Contract Sigil:');
   for (const language of ['ja', 'en']) {
     const lines = describe(0, language).split('\n');
-    assert.equal(lines.length, 4);
+    assert.equal(lines.length, 5);
+    assert.equal(lines[3], '');
     assert.ok(lines.slice(1, 3).every(line => line.startsWith(language === 'ja' ? '・' : '• ')));
   }
   assert.equal(describe(0, 'ja').split('\n').at(-1), '感度：1倍');

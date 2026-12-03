@@ -65,7 +65,7 @@ import { KeyboardNavigation, type Direction, type NavigationItem } from '../ui/k
 import { TurnEpEffects } from '../models/turnEpEffects';
 import { statusInitialFreeStacks, statusStacksPerEnergy } from '../models/statusConsumption';
 import Phaser from 'phaser';
-import { cardDescriptionLines, cardTermDescription, statusTipHeading, type CardTerm, type CardEffectPreview } from '../models/cardDescription';
+import { cardDescriptionLines, cardTermDescription, statusTipDescription, type CardTerm, type CardEffectPreview } from '../models/cardDescription';
 import { bindCardTermHover } from '../ui/cardTermHover';
 import { renderCardText } from '../ui/cardText';
 import { CARD_WIDTH, CARD_HEIGHT, createCardShell, fitCardName } from '../ui/cardPresentation';
@@ -87,6 +87,7 @@ import { globalFlavorEntries } from '../data/flavorCatalog';
 import { PLAYER_DEFINITION, PLAYER_PORTRAIT, TURN_START_DRAW_COUNT, TURN_START_EP_RECOVERY } from '../data/player';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, relicTextReplacements, orgasmIntervalActivations, relicStatusConsumptionBonus } from '../models/relicRules';
+import { relicTipDescription } from '../models/tipTerms';
 import { PART_SENSITIVITY_LEVELS, STATUS_DESCRIPTIONS, sensitivityStatusId, statusTriggersForTiming, type SensitivityLevel } from '../data/statuses';
 import { Enemy, Player } from '../models/Combatants';
 import { evaluateConditions } from '../models/conditions';
@@ -94,7 +95,7 @@ import { normalDefeatConversation } from '../models/defeatConversation';
 import { Deck } from '../models/Deck';
 import { resolveEnemySpriteKey } from '../models/enemySprites';
 import { localizeGameText as localize } from '../models/gameText';
-import { SETTINGS_STATE, text as l, toggleLanguage, formatNamedDescription, type Language, type LocalizedText } from '../models/localization';
+import { SETTINGS_STATE, text as l, toggleLanguage, type Language, type LocalizedText } from '../models/localization';
 import { RUN_STATE, MAX_ENCOUNTER_ENEMIES, currentEncounterThreat, resetRunState, saveRunVitals, setCurrentEncounterEnemyIds, type SavedBattleLogEntry } from '../models/RunState';
 import { snapshotRunState, restoreRunState } from '../models/RunState';
 import { retryableBattleAutoSave, RUN_SAVES } from '../models/runSaves';
@@ -1799,7 +1800,8 @@ export class BattleScene extends Phaser.Scene {
       this.tooltipHover.bind(icon, () => {
         this.clearStatusTooltipSource();
         this.showStatusTooltipText(
-          formatNamedDescription(this.localizeDisplayText(relic.name), this.localizeDisplayText(relic.description, { relic, flavorValues: relicTextReplacements(relic, this.player.orgasmCount) }), SETTINGS_STATE.language),
+          relicTipDescription(relic, this.player.orgasmCount, SETTINGS_STATE.language,
+            text => this.localizeDisplayText(text, { relic, flavorValues: relicTextReplacements(relic, this.player.orgasmCount) })),
           this.relicIcons.x + x - 8,
           this.relicIcons.y + 28,
         );
@@ -4086,7 +4088,7 @@ export class BattleScene extends Phaser.Scene {
             '敵EP：最大値に達するとイかせることができる。',
             'バフ/デバフ：同じ状態はスタック可能。発動時に1スタック消費されるものがある。',
             cardTermDescription('Charm', false, 'ja'),
-            formatNamedDescription(this.localizeDisplayText(STATUS_DESCRIPTIONS.Aftershocks.name, undefined, 'ja'), this.localizeDisplayText(STATUS_DESCRIPTIONS.Aftershocks.description, undefined, 'ja'), 'ja'),
+            cardTermDescription('Aftershocks', false, 'ja', undefined, () => relicStatusConsumptionBonus(this.player, 'Aftershocks')),
             '',
             `山札：通常はターン開始時に${TURN_START_DRAW_COUNT}枚引く。山札が空になると、捨て札をシャッフルして山札に戻す。`,
           ]
@@ -4100,7 +4102,7 @@ export class BattleScene extends Phaser.Scene {
             'Enemy EP: Enemy ecstasy point. If it reaches max, orgasm effects trigger.',
             'Buffs/Debuffs: The same status can stack. One stack may be consumed when that status takes effect.',
             cardTermDescription('Charm', false, 'en'),
-            formatNamedDescription(this.localizeDisplayText(STATUS_DESCRIPTIONS.Aftershocks.name, undefined, 'en'), this.localizeDisplayText(STATUS_DESCRIPTIONS.Aftershocks.description, undefined, 'en'), 'en'),
+            cardTermDescription('Aftershocks', false, 'en', undefined, () => relicStatusConsumptionBonus(this.player, 'Aftershocks')),
             '',
             `Draw pile: Normally, you draw ${TURN_START_DRAW_COUNT} cards at turn start. When the draw pile runs out, shuffle the discard pile back in.`,
           ],
@@ -4208,16 +4210,16 @@ export class BattleScene extends Phaser.Scene {
     this.statusTooltipOwner = owner;
     const definition = STATUS_DESCRIPTIONS[status];
     const ownerType = owner === this.playerStatusIcons ? 'player' : 'enemy';
-    const description = formatNamedDescription(
-      statusTipHeading(status, SETTINGS_STATE.language),
-      this.localizeDisplayText(definition?.descriptionsByOwner?.[ownerType] ?? definition?.description ?? l('No description.', '説明なし。')),
-      SETTINGS_STATE.language,
-    );
     const combatant = owner === this.playerStatusIcons ? this.player : this.enemyViews.find(view => view.statusIcons === owner)?.enemy;
-    const growthText = definition?.epGrowthPerTurn && combatant
-      ? `\n${localize(l('Current multiplier', '現在の倍率'))}: ×${Number(this.statusRuntime.growthMultiplier(combatant, status).toFixed(3))}` : '';
-    const stackText = growthText + (stacks > 1 ? `\n${localize(definition.durationTurns ? l('Turns', '残りターン') : l('Stacks', 'スタック数'))}: ${stacks}` : '');
-    this.showStatusTooltipText(`${description}${stackText}`, x, y);
+    const values: string[] = [];
+    if (definition.epGrowthPerTurn && combatant) {
+      values.push(`${localize(l('Current multiplier', '現在の倍率'))}: ×${Number(this.statusRuntime.growthMultiplier(combatant, status).toFixed(3))}`);
+    }
+    if (stacks > 1) {
+      values.push(`${localize(definition.durationTurns ? l('Turns', '残りターン') : l('Stacks', 'スタック数'))}: ${stacks}`);
+    }
+    this.showStatusTooltipText(statusTipDescription(status, SETTINGS_STATE.language,
+      text => this.localizeDisplayText(text), ownerType, values.join('\n')), x, y);
   }
 
   private cardTermDescription(term: CardTerm): string {

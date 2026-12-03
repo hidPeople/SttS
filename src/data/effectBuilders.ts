@@ -66,6 +66,8 @@ type RelicDefinitionInput = {
   name: RelicDefinition['name'];
   rarity: RelicDefinition['rarity'];
   description: RelicDefinition['description'];
+  tipFlavor?: RelicDefinition['tipFlavor'];
+  tipValue?: RelicDefinition['tipValue'];
   triggers: RelicTriggerDefinition[];
   statusConsumptionBonus?: RelicDefinition['statusConsumptionBonus'];
   epDamageTakenMultiplierPerOrgasm?: RelicDefinition['epDamageTakenMultiplierPerOrgasm'];
@@ -203,6 +205,8 @@ export function defineRelic(input: RelicDefinitionInput): RelicDefinition {
     name: input.name,
     rarity: input.rarity,
     description: descriptionValues(input.description, input),
+    tipFlavor: input.tipFlavor && descriptionValues(input.tipFlavor, input),
+    tipValue: input.tipValue && descriptionValues(input.tipValue, input),
     triggers: input.triggers,
     statusConsumptionBonus: input.statusConsumptionBonus,
     epDamageTakenMultiplierPerOrgasm: input.epDamageTakenMultiplierPerOrgasm,

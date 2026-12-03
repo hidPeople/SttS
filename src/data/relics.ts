@@ -31,9 +31,10 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     iconText: l('Co', '淫紋'),
     iconColor: 0x6f4f2d,
     description: l(
-      '• Each orgasm permanently increases EP damage taken by {value:epDamageTakenMultiplierPerOrgasm|increasePercent}%, compounding across battles.\n• After {value:idleOrgasmsRule.turns} turns without an orgasm, gain Turned on.\nSensitivity: {relicEpDamageMultiplier}×',
-      '・イく度に受けるEPダメージが永続で{value:epDamageTakenMultiplierPerOrgasm|increasePercent}%ずつ増加する。\n・{value:idleOrgasmsRule.turns}ターンの間イかずにいると、発情状態を付与する。\n感度：{relicEpDamageMultiplier}倍',
+      '• Each orgasm permanently increases EP damage taken by {value:epDamageTakenMultiplierPerOrgasm|increasePercent}%, compounding across battles.\n• After {value:idleOrgasmsRule.turns} turns without an orgasm, gain Turned on.',
+      '・イく度に受けるEPダメージが永続で{value:epDamageTakenMultiplierPerOrgasm|increasePercent}%ずつ増加する。\n・{value:idleOrgasmsRule.turns}ターンの間イかずにいると、発情状態を付与する。',
     ),
+    tipValue: l('Sensitivity: {relicEpDamageMultiplier}×', '感度：{relicEpDamageMultiplier}倍'),
     epDamageTakenMultiplierPerOrgasm: 1.001,
     idleOrgasmsRule: { turns: 3, status: 'TurnedOn', stacks: 1 },
     triggers: [],

@@ -4,7 +4,7 @@
 
 ## 起動と編集
 
-状態・レリック・カード用語のnameは名称、descriptionとdescriptionsByOwnerは名称を含まない本文として編集します。ゲームは必ず「名称（改行）本文」の順に組み立てます。数値・改行・所有者別の本文はそのまま利用できます。カテゴリの訳語は `cardCategories.ts` の `CARD_CATEGORY_NAMES` で編集できます。説明文の数値参照とチュートリアルからの参照例は [状態・レリック](combatants.md) にあります。カード本文プレビューは従来どおり効果文が対象で、状態・レリックTips自体の画面プレビューはありません。
+状態・レリック・カード用語の `name` は名称、`description` は効果説明です。状態の所有者別の説明は `descriptionsByOwner`、状態・レリックのTipsの導入文は `tipFlavor`、レリックの末尾に出す現在値は `tipValue` で編集します。導入文と現在値は任意です。カテゴリの訳語は `cardCategories.ts` の `CARD_CATEGORY_NAMES` で編集できます。説明文の数値参照とチュートリアルからの参照例は [状態・レリック](combatants.md) にあります。カード本文プレビューは従来どおり効果文が対象で、状態・レリックTips自体の画面プレビューはありません。
 
 1. リポジトリ直下で npm install を済ませます。
 2. tools/data-editor/start.cmd を実行するか、tools/data-editor で npm start を実行します。

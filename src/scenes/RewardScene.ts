@@ -25,10 +25,11 @@ import { setPunctuationAwareWordWrap, TOOLTIP_LAYOUT } from '../ui/textLayout';
 import { cardCategoryColor } from '../data/cardCategories';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { RELIC_DEFINITIONS } from '../data/relics';
-import { relicStatusConsumptionBonus, relicTextReplacements } from '../models/relicRules';
+import { relicStatusConsumptionBonus } from '../models/relicRules';
+import { relicTipDescription } from '../models/tipTerms';
 import { REWARD_RARITY_DROP_RATES } from '../data/rarities';
 import { localizeGameText as localize } from '../models/gameText';
-import { SETTINGS_STATE, text as l, toggleLanguage, formatNamedDescription, type LocalizedText } from '../models/localization';
+import { SETTINGS_STATE, text as l, toggleLanguage, type LocalizedText } from '../models/localization';
 import { currentEncounterThreat, addCardToRun, addRelicToRun, advanceRunBattle, resetRunState, RUN_STATE } from '../models/RunState';
 import { snapshotRunState, restoreRunState } from '../models/RunState';
 import { retryableBattleAutoSave, RUN_SAVES } from '../models/runSaves';
@@ -275,7 +276,7 @@ export class RewardScene extends Phaser.Scene {
       { interactive: false, fontSize: ICON_APPEARANCE.relicRewardFontSize, counter: relic.counter });
     iconGroup.setPosition(-96, 0);
     this.bindLocalizedText(iconText, getLabelText);
-    const describe = () => formatNamedDescription(localize(relic.name), localize(relic.description, SETTINGS_STATE.language, () => relicTextReplacements(relic, RUN_STATE.playerOrgasmCount)), SETTINGS_STATE.language);
+    const describe = () => relicTipDescription(relic, RUN_STATE.playerOrgasmCount);
     const description = this.createFittedText(-62, -36, describe(), {
       fontFamily: GAME_FONT,
       fontSize: '13px',
@@ -522,7 +523,7 @@ export class RewardScene extends Phaser.Scene {
       const { group, icon, label, getLabelText } = createDataIcon(this, 'Relic', relic.id, relic, RELIC_HUD_LAYOUT.iconSize, { counter: relic.counter });
       group.setPosition(x, 0);
       this.bindLocalizedText(label, getLabelText);
-      this.tooltipHover.bind(icon, () => this.showTooltip(formatNamedDescription(localize(relic.name), localize(relic.description, SETTINGS_STATE.language, () => relicTextReplacements(relic, RUN_STATE.playerOrgasmCount)), SETTINGS_STATE.language), this.relicIcons.x + x - 8, this.relicIcons.y + 28));
+      this.tooltipHover.bind(icon, () => this.showTooltip(relicTipDescription(relic, RUN_STATE.playerOrgasmCount), this.relicIcons.x + x - 8, this.relicIcons.y + 28));
       this.relicIcons.add(group);
     });
   }

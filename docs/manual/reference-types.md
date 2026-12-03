@@ -439,6 +439,7 @@
 | <code>hpDrainProgress.nextStatus</code> | 任意 | <code>StatusEffect</code> | statuses.ts / STATUS_DESCRIPTIONS |
 | <code>name</code> | 必須 | <code>LocalizedText</code> | LocalizedText（l(en, ja)） |
 | <code>description</code> | 必須 | <code>LocalizedText</code> | LocalizedText（l(en, ja)） |
+| <code>tipFlavor</code> | 任意 | <code>LocalizedText</code> | Tipsで効果説明の前に表示する導入文。 |
 | <code>descriptionsByOwner</code> | 任意 | <code>Partial&lt;Record&lt;StatusOwner, LocalizedText&gt;&gt;</code> | 所有者別のTips本文。player/enemyを指定し、省略側はdescriptionを使用。 |
 | <code>remain</code> | 必須 | <code>0 &#124; 1</code> |  |
 | <code>consumeEachTurn</code> | 必須 | <code>0 &#124; 1</code> |  |
@@ -1045,6 +1046,8 @@
 | <code>name</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> | LocalizedText（l(en, ja)） |
 | <code>rarity</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/types").Rarity</code> | types.ts / Rarity |
 | <code>description</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> | LocalizedText（l(en, ja)） |
+| <code>tipFlavor</code> | 任意 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText &#124; undefined</code> |  |
+| <code>tipValue</code> | 任意 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText &#124; undefined</code> |  |
 | <code>triggers</code> | 必須 | <code>RelicTriggerDefinition[]</code> |  |
 | <code>statusConsumptionBonus</code> | 任意 | <code>Partial&lt;Record&lt;StatusEffect, number&gt;&gt; &#124; undefined</code> |  |
 | <code>epDamageTakenMultiplierPerOrgasm</code> | 任意 | <code>number &#124; undefined</code> |  |
