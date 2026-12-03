@@ -1,7 +1,12 @@
 import { crayonArtwork, drawCrayon } from './crayonMaterial';
 import Phaser from 'phaser';
-import { relatedTip, tipSpans, type TipContext, type TipSpan } from '../models/tipTerms';
+import { relatedTip, statusTipCards, tipSpans, type TipContext, type TipSpan } from '../models/tipTerms';
 import { CARD_SYSTEM_TERMS } from '../data/cardText';
+import { CARD_DEFINITIONS } from '../data/cards';
+import { cardDescriptionLines } from '../models/cardDescription';
+import { localizeGameText } from '../models/gameText';
+import { CARD_WIDTH, CARD_HEIGHT, createCardShell } from './cardPresentation';
+import { renderCardText } from './cardText';
 import { GAME_FONT } from './fonts';
 import { paintCanvasText } from './canvasUiText';
 import { TOOLTIP_LAYOUT, tooltipPosition, wrapTextSegments } from './textLayout';
@@ -47,12 +52,12 @@ export class TipPanel extends Phaser.GameObjects.Container {
     });
   }
 
-  show(text: string): void {
+  show(text: string, preferredCards: readonly string[] = []): void {
     const opening = !this.visible;
     const changed = text !== this.content;
     if (!opening && !changed) return;
     if (changed) {
-      this.compose(text);
+      this.compose(text, preferredCards);
       this.content = text;
       if (this.child && !this.links.some(link => link.id === this.childId)) this.clearChild();
     }
@@ -73,18 +78,23 @@ export class TipPanel extends Phaser.GameObjects.Container {
     this.clearChild();
   }
 
-  private clearChild(): void {
+  clearChild(): void {
     this.child?.destroy();
     this.child = undefined;
     this.childId = undefined;
     this.childLink = undefined;
   }
 
-  private compose(text: string): void {
+  private compose(text: string, preferredCards: readonly string[]): void {
     const ctx = this.paper.getContext('2d')!;
     const heading = this.light ? null : text.match(/^([^\n]+?)[：:]\n/);
     const excluded = new Set(this.excluded);
-    for (const span of heading ? tipSpans(heading[1], excluded) : []) if (span.term) excluded.add(span.term);
+    const cardIds = [...preferredCards];
+    for (const span of heading ? tipSpans(heading[1], new Set()) : []) {
+      if (!span.term) continue;
+      excluded.add(span.term);
+      cardIds.push(...statusTipCards(span.term));
+    }
     this.branchTerms = excluded;
     const body = text.slice(heading?.[0].length ?? 0);
     const paragraphs: TipSpan[][] = [];
@@ -95,7 +105,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
     // Named Tips place the introductory prose before the effect list. Keep the
     // separate blank line before live values and any authored line breaks intact.
     const flavorEnd = heading && !/^[・•]/u.test(body) ? body.search(/\n\n(?=[・•])/u) : -1;
-    const spansFor = (section: string) => this.context ? tipSpans(section, excluded) : [{ text: section }];
+    const spansFor = (section: string) => this.context ? tipSpans(section, excluded, undefined, cardIds) : [{ text: section }];
     if (flavorEnd >= 0) paragraphs.push(spansFor(body.slice(0, flavorEnd)));
     const effects = spansFor(flavorEnd >= 0 ? body.slice(flavorEnd + 2) : body);
     const maxWidth = Math.min(TOOLTIP_LAYOUT.maxWidth, this.scene.scale.width - inset * 2);
@@ -139,14 +149,41 @@ export class TipPanel extends Phaser.GameObjects.Container {
       const y = pad.y + index * (font + 7) + (index >= effectStart ? gap : 0);
       for (const span of line) {
         const width = measure(span);
-        ctx.fillStyle = this.light ? '#242026' : span.term ? (span.term in CARD_SYSTEM_TERMS ? '#99d6ff' : '#ffaace') : span.secondary ? '#f4c5d9' : '#fff9fc';
+        const cardLink = span.term?.startsWith('card:');
+        if (cardLink) ctx.fillStyle = this.light ? '#78579c' : '#dbc2ff';
+        else if (this.light) ctx.fillStyle = '#242026';
+        else if (span.term) ctx.fillStyle = span.term in CARD_SYSTEM_TERMS ? '#99d6ff' : '#ffaace';
+        else ctx.fillStyle = span.secondary ? '#f4c5d9' : '#fff9fc';
         paintCanvasText(ctx, span.text, x, y + (font + 7) / 2, font + (span.heading ? 2 : 0), !!span.heading, resolution);
-        if (span.term) this.links.push({ id: span.term, box: new Phaser.Geom.Rectangle(x, y, width, font + 7) });
+        if (span.term && (!this.light || cardLink)) this.links.push({ id: span.term, box: new Phaser.Geom.Rectangle(x, y, width, font + 7) });
         x += width;
       }
     });
     this.texture.setSize(this.paper.width, this.paper.height);
     this.surface.setSizeToFrame();
+  }
+
+  private showCard(id: string): void {
+    const card = CARD_DEFINITIONS[id];
+    const { container } = createCardShell(this.scene, card, localizeGameText(card.name));
+    container.setPosition(CARD_WIDTH / 2, CARD_HEIGHT / 2);
+    const description = this.scene.add.container(0, 0);
+    renderCardText(this.scene, description, cardDescriptionLines(card));
+    container.add(description);
+    this.branchTerms = new Set(this.excluded);
+    // Measure the final wrapped/scaled glyphs before parenting the shell.
+    // Their current world bounds are the card panel's local coordinates.
+    for (const line of description.list as Phaser.GameObjects.Container[]) {
+      for (const glyph of line.list) {
+        if (!(glyph instanceof Phaser.GameObjects.Text)) continue;
+        const term = glyph.getData('cardTerm');
+        if (term && !this.excluded.has(term)) this.links.push({ id: term, box: glyph.getBounds() });
+      }
+    }
+    this.setSize(CARD_WIDTH, CARD_HEIGHT);
+    this.surface.setDisplaySize(CARD_WIDTH, CARD_HEIGHT);
+    this.add(container);
+    this.setVisible(true);
   }
 
   private draw(progress: number): void {
@@ -218,7 +255,8 @@ export class TipPanel extends Phaser.GameObjects.Container {
       this.childLink = link.box;
       this.child = new TipPanel(this.scene, this.context, false, [...this.branchTerms, link.id]);
       this.add(this.child);
-      this.child.show(relatedTip(link.id, this.context()));
+      if (link.id.startsWith('card:')) this.child.showCard(link.id.slice(5));
+      else this.child.show(relatedTip(link.id, this.context()));
       this.placeChild(this.child, link.box.y);
     }
     return true;

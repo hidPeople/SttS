@@ -14,7 +14,7 @@ const { TUTORIAL_TIPS } = await server.ssrLoadModule('/src/data/tutorialTips.ts'
 const { formatNamedDescription, localize, SETTINGS_STATE, text: l } = await server.ssrLoadModule('/src/models/localization.ts');
 const { localizeGameText } = await server.ssrLoadModule('/src/models/gameText.ts');
 const { BODY_PART_NAMES, bodyPartDefaultName } = await server.ssrLoadModule('/src/data/bodyParts.ts');
-const { tipSpans, relatedTip, relicTipDescription } = await server.ssrLoadModule('/src/models/tipTerms.ts');
+const { tipSpans, statusTipCards, relatedTip, relicTipDescription } = await server.ssrLoadModule('/src/models/tipTerms.ts');
 const { descriptionValues } = await server.ssrLoadModule('/src/models/descriptionValues.ts');
 await server.close();
 
@@ -136,7 +136,7 @@ test('related terms use localized names, link through multiple levels and exclud
   const previous = SETTINGS_STATE.language;
   try {
     SETTINGS_STATE.language = 'ja';
-    const termsIn = (id, ancestors) => tipSpans(relatedTip(id, context).split('\n').slice(1).join('\n'), new Set(ancestors)).flatMap(span => span.term ?? []);
+    const termsIn = (id, ancestors) => tipSpans(relatedTip(id, context).split('\n').slice(1).join('\n'), new Set(ancestors), SETTINGS_STATE.language, statusTipCards(id)).flatMap(span => span.term ?? []);
     assert.deepEqual(termsIn('contractSigil', ['contractSigil']), ['TurnedOn']);
     for (const language of ['ja', 'en']) {
       SETTINGS_STATE.language = language;
@@ -162,7 +162,7 @@ test('related terms use localized names, link through multiple levels and exclud
       const stages = ['Horny', 'InHeat', 'Frustrated', 'DesperateToCum'];
       assert.deepEqual(termsIn('arousalLevel', path), stages);
       for (const [i, status] of stages.slice(0, -1).entries()) {
-        assert.deepEqual(termsIn(status, [...path, status]), [stages[i + 1]]);
+        assert.deepEqual(termsIn(status, [...path, status]), ['card:rubOne', stages[i + 1]]);
       }
       assert.ok(!termsIn('TurnedOn', path).includes('arousalLevel'));
     }
@@ -171,6 +171,20 @@ test('related terms use localized names, link through multiple levels and exclud
     assert.match(relatedTip('CSensitivityLv1', context), /^クリの感度 Lv\.1：\n/);
     assert.deepEqual(termsIn('pheromones', ['pheromones']), ['Charm']);
   } finally { SETTINGS_STATE.language = previous; }
+});
+test('card links distinguish a granted card from a status or another card with the same name', () => {
+  for (const lang of ['ja', 'en']) {
+    for (const [status, card] of [['Horny', 'rubOne'], ['MultipleOrgasms', 'faint'], ['Binding', 'wriggleFree'], ['InsertA', 'pullout'], ['IntrudedM', 'purge']]) {
+      const body = localizeGameText(statuses[status].description, lang);
+      const links = tipSpans(body, new Set([status]), lang, statusTipCards(status));
+      assert.ok(links.some(span => span.term === 'card:' + card), status);
+      assert.equal(links.map(span => span.text).join(''), body);
+    }
+    assert.ok(cardDescriptionLines(cards.faint, lang).flat().some(segment => segment.term === 'Fainted'));
+  }
+  assert.equal(tipSpans('誘惑', new Set(), 'ja')[0].term, 'Charm');
+  assert.equal(tipSpans('「誘惑」カード', new Set(), 'ja').find(span => span.term)?.term, 'card:seduction');
+  assert.equal(tipSpans('誘惑', new Set(), 'ja', ['seduction'])[0].term, 'card:seduction');
 });
 test('description references read effect amounts, modifier factors, and percentages from the edited definition', () => {
   const def = { triggers: [{ effects: [{ kind: 'status', amount: 2, chance: .35 }], modifiers: [{kind: 'epDamageTakenMultiplier', amount: 1.75}] }] };

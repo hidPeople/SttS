@@ -6,11 +6,13 @@ import type Phaser from 'phaser';
 import type { TutorialTipDefinition, TutorialTipPage, TutorialTipEvent } from '../data/tutorialTips';
 import { TutorialTipRuntime, type TutorialTipMatch, type TutorialTipSnapshot } from '../models/tutorialTips';
 import { TipPanel } from './tipPanel';
+import type { TipContext } from '../models/tipTerms';
 import { KeyboardNavigation } from './keyboardNavigation';
 import { isControlKeyHeld } from './gameSpeed';
 
 type FocusObject = Phaser.GameObjects.Container | Phaser.GameObjects.Rectangle | Phaser.GameObjects.Text | Phaser.GameObjects.Graphics | Phaser.GameObjects.Image;
 type TipHost = {
+  tipContext?: () => TipContext;
   snapshot: () => TutorialTipSnapshot;
   text: (page: TutorialTipPage) => string;
   anchor: (match: TutorialTipMatch) => { x: number; y: number; centered: boolean } | undefined;
@@ -229,9 +231,17 @@ export class TutorialTips {
     this.host.decoratePage?.(this.match, this.pageOverlay);
     // Rebuild only the text panel; keep shade, input shield, shared highlights and paused sprites.
     this.panel?.destroy(true);
-    this.panel = new TipPanel(this.scene, undefined, true);
+    const panel = new TipPanel(this.scene, this.host.tipContext, true);
+    this.panel = panel;
+    if (this.host.tipContext) {
+      const visit = (pointer: Phaser.Input.Pointer) => {
+        if (!panel.visit(pointer.x, pointer.y) && !panel.onPathToChild(pointer.x, pointer.y)) panel.clearChild();
+      };
+      this.scene.input.on('pointermove', visit);
+      panel.once('destroy', () => this.scene.input.off('pointermove', visit));
+    }
     onPrimaryClick(this.panel.surface, () => this.advance());
-    this.panel.show(this.host.text(page));
+    this.panel.show(this.host.text(page), page.highlightCardId ? [page.highlightCardId] : []);
     this.width = this.panel.width;
     this.height = this.panel.height;
     this.root.add(this.panel);

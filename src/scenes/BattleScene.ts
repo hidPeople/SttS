@@ -4495,6 +4495,10 @@ export class BattleScene extends Phaser.Scene {
       return view && this.isHandCardReady(view) ? [view] : [];
     });
     this.tutorialTips = new TutorialTips(this, definitions, {
+      tipContext: () => ({
+        orgasms: this.player.orgasmCount, carryBlock: this.player.relicIds.includes('livingClothes'),
+        aftershocksBonus: () => relicStatusConsumptionBonus(this.player, 'Aftershocks'),
+      }),
       snapshot: () => ({
         battleId, turn: this.statusRuntime.turn,
         eventReady: !this.isGameOver && !this.isModalOpen() && !this.conversation,
