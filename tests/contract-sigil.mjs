@@ -140,10 +140,15 @@ test('relic description shows its name before the current multiplier without rou
   const describe = (count, language) => formatNamedDescription(localizeGameText(relic.name, language), localizeGameText(relic.description, language, () => relicTextReplacements(relic, count)), language);
   assert.equal(describe(0, 'ja').split('\n')[0], '契約の淫紋：');
   assert.equal(describe(0, 'en').split('\n')[0], 'Contract Sigil:');
-  assert.equal(describe(0, 'ja').split('\n')[1], '感度：1倍');
-  assert.equal(describe(1, 'ja').split('\n')[1], '感度：1.001倍');
-  assert.equal(describe(1000, 'ja').split('\n')[1], '感度：2.717倍');
-  assert.equal(describe(1000, 'en').split('\n')[1], 'Sensitivity: 2.717×');
+  for (const language of ['ja', 'en']) {
+    const lines = describe(0, language).split('\n');
+    assert.equal(lines.length, 4);
+    assert.ok(lines.slice(1, 3).every(line => line.startsWith(language === 'ja' ? '・' : '• ')));
+  }
+  assert.equal(describe(0, 'ja').split('\n').at(-1), '感度：1倍');
+  assert.equal(describe(1, 'ja').split('\n').at(-1), '感度：1.001倍');
+  assert.equal(describe(1000, 'ja').split('\n').at(-1), '感度：2.717倍');
+  assert.equal(describe(1000, 'en').split('\n').at(-1), 'Sensitivity: 2.717×');
   assert.ok(!describe(1000, 'ja').includes('{relicEpDamageMultiplier}'));
   const player = new Player(PLAYER_DEFINITION);
   for (const part of Object.keys(player.orgasmByPart)) player.orgasmByPart[part] = 1000;

@@ -94,7 +94,7 @@ test('card term tips follow renamed definitions in both languages, including ret
       }
     } finally { definition.name = saved; }
   }
-  assert.match(cardTermDescription('SuccubusFluid', false, 'ja'), /^淫魔の体液：\nサキュバスの体内で熟成された特殊な唾液。\nプレイヤー/);
+  assert.match(cardTermDescription('SuccubusFluid', false, 'ja'), /^淫魔の体液：\nサキュバスの体内で熟成された特殊な唾液。\n・プレイヤー/);
 });
 
 test('relic descriptions retain dynamic replacements beneath their current name', () => {

@@ -53,8 +53,8 @@ function defineSensitivityStatuses(): Record<SensitivityStatusEffect, StatusDefi
         name: l(`${localize(BODY_PART_MENU_NAMES[part], 'en')} Sensitivity Lv.${sensitivityLevel}`, `${localize(BODY_PART_MENU_NAMES[part], 'ja')}の感度 Lv.${sensitivityLevel}`),
 // ===================================================================
         description: l(
-          `EP damage to this part is multiplied by ${PART_SENSITIVITY_LEVELS[sensitivityLevel].epDamageMultiplier}.`,
-          `この部位に受けるEPダメージが${PART_SENSITIVITY_LEVELS[sensitivityLevel].epDamageMultiplier}倍になる。`,
+          `• EP damage to this part is multiplied by ${PART_SENSITIVITY_LEVELS[sensitivityLevel].epDamageMultiplier}.`,
+          `・この部位に受けるEPダメージが${PART_SENSITIVITY_LEVELS[sensitivityLevel].epDamageMultiplier}倍になる。`,
         ),
         remain: 1,
         consumeEachTurn: 0,
@@ -126,7 +126,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   Starvation: defineStatus({
     name: l('Starvation', '飢餓'),
 // ===================================================================
-    description: l('Severe hunger and thirst prevent energy recovery. Incoming EP damage becomes {value:receivedEpDamage}. Take {value:effect.hpDamage.amount} HP damage on orgasm. After {value:hpDrainProgress.count} HP drains, becomes Hunger.', '強烈な飢えと渇きで身体が動かない。ターン開始時を含めエナジーが回復しない。受けるEPダメージが{value:receivedEpDamage}になる。絶頂時HPに{value:effect.hpDamage.amount}ダメージ。HPドレインを{value:hpDrainProgress.count}回行うと空腹に変化。'),
+    description: l(
+      'Severe hunger and thirst leave you unable to move.\n• You cannot recover energy, even at turn start.\n• Incoming EP damage becomes {value:receivedEpDamage}.\n• Take {value:effect.hpDamage.amount} HP damage on orgasm.\n• After {value:hpDrainProgress.count} HP drains, becomes Hunger.',
+      '強烈な飢えと渇きで身体が動かない。\n・ターン開始時を含めエナジーが回復しない。\n・受けるEPダメージが{value:receivedEpDamage}になる。\n・絶頂時HPに{value:effect.hpDamage.amount}ダメージ。\n・HPドレインを{value:hpDrainProgress.count}回行うと空腹に変化。',
+    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -181,7 +184,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   Hunger: defineStatus({
     name: l('Hunger', '空腹'),
 // ===================================================================
-    description: l('Too hungry to regain strength. Start each turn with {value:turnStartEnergy} energy. Removed after {value:hpDrainProgress.count} HP drains.', 'お腹が空いて力が出ない。ターン開始時のエナジー回復量が{value:turnStartEnergy}になる。HPドレインを{value:hpDrainProgress.count}回行うと解除。'),
+    description: l(
+      'Too hungry to regain strength.\n• Start each turn with {value:turnStartEnergy} energy.\n• Removed after {value:hpDrainProgress.count} HP drains.',
+      'お腹が空いて力が出ない。\n・ターン開始時のエナジー回復量が{value:turnStartEnergy}になる。\n・HPドレインを{value:hpDrainProgress.count}回行うと解除。',
+    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -214,7 +220,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   ExtremeFatigue: defineStatus({
     name: l('Extreme Fatigue', '極限疲労'),
 // ===================================================================
-    description: l('Too exhausted to move. Cannot draw at turn start. Incoming EP damage becomes {value:receivedEpDamage}. Removed when HP exceeds {value:removeAboveHpRatio|percent}% of maximum HP.', '体力が限界を迎えて身体が動かない。ターン開始時にドローできない。受けるEPダメージが{value:receivedEpDamage}になる。HPが最大値の{value:removeAboveHpRatio|percent}%を超えると解除。'),
+    description: l(
+      'Too exhausted to move.\n• Cannot draw at turn start.\n• Incoming EP damage becomes {value:receivedEpDamage}.\n• Removed when HP exceeds {value:removeAboveHpRatio|percent}% of maximum HP.',
+      '体力が限界を迎えて身体が動かない。\n・ターン開始時にドローできない。\n・受けるEPダメージが{value:receivedEpDamage}になる。\n・HPが最大値の{value:removeAboveHpRatio|percent}%を超えると解除。',
+    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -239,7 +248,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'pink', applied: { effect: 'love', count: 'addedStacks', owners: ['enemy'] } },
     name: l('Charm', '誘惑'),
 // ===================================================================
-    description: l('The enemy switches to a Charm action. Each such action consumes {value:consumeEachTurn} stack.', '敵の次の行動が誘惑された時の行動に変わる。その行動を終えると{value:consumeEachTurn}スタック消費する。'),
+    description: l(
+      '• The enemy switches to a Charm action. Each such action consumes {value:consumeEachTurn} stack.',
+      '・敵の次の行動が誘惑された時の行動に変わる。その行動を終えると{value:consumeEachTurn}スタック消費する。',
+    ),
     remain: 0,
     consumeEachTurn: 1,
     allowedOwners: ['enemy'],
@@ -258,7 +270,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'hidden' },
     name: l('Orgasm Aftershocks', '絶頂余韻'),
 // ===================================================================
-    description: l('It’s hard to move until the aftershocks subside.\nAt turn start, clear {aftershocksInitialFreeStacks} stack for free. Then, while you have energy and stacks left, spend {value:effect.energyGain.amount|absolute} energy to clear up to {aftershocksStacksPerEnergy} stacks at a time.', '絶頂の余韻が収まるまでうまく動けない。\nターン開始時、まず{aftershocksInitialFreeStacks}スタックを消費する。その後、余韻とエナジーが残っている間はエナジーを{value:effect.energyGain.amount|absolute}ずつ失い、そのたびに最大{aftershocksStacksPerEnergy}スタックを消費する。'),
+    description: l(
+      'It’s hard to move until the aftershocks subside.\n• At turn start, clear {aftershocksInitialFreeStacks} stack for free. Then, while you have energy and stacks left, spend {value:effect.energyGain.amount|absolute} energy to clear up to {aftershocksStacksPerEnergy} stacks at a time.',
+      '絶頂の余韻が治まるまでうまく動けない。\n・ターン開始時、まず{aftershocksInitialFreeStacks}スタックを消費する。その後、余韻とエナジーが残っている間はエナジーを{value:effect.energyGain.amount|absolute}ずつ失い、そのたびに最大{aftershocksStacksPerEnergy}スタックを消費する。',
+    ),
     remain: 0,
     consumeEachTurn: 1,
     allowedOwners: ['player'],
@@ -286,7 +301,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 1, owners: ['player'] } },
     name: l('Turned on', '発情状態'),
 // ===================================================================
-    description: l('At the start of each turn, your Arousal Level rises by {status:Horny.groupRank}. This status clears when you reach orgasm.', '毎ターン開始時、欲情Lvが{status:Horny.groupRank}段階上がる。自身が絶頂すると発情は収まる。'),
+    description: l(
+      '• At the start of each turn, your Arousal Level rises by {status:Horny.groupRank}.\n• This status clears when you reach orgasm.',
+      '・毎ターン開始時、欲情Lvが{status:Horny.groupRank}段階上がる。\n・自身が絶頂すると発情は収まる。',
+    ),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -304,9 +322,15 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     name: l('Aphrodisiac', '媚薬状態'),
 // ===================================================================
     descriptionsByOwner: {
-      enemy: l('Take {value:modifier.epDamageTakenMultiplier.amount}× EP damage for {value:durationTurns} turns. Reapplication refreshes the duration without stacking.', '{value:durationTurns}ターン、受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍になる。再付与で持続時間を更新し、重ね掛けでは効果量が増えない。'),
+      enemy: l(
+        '• Take {value:modifier.epDamageTakenMultiplier.amount}× EP damage for {value:durationTurns} turns. Reapplication refreshes the duration without stacking.',
+        '・{value:durationTurns}ターン、受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍になる。再付与で持続時間を更新し、重ね掛けでは効果量が増えない。',
+      ),
     },
-    description: l('Take {value:modifier.epDamageTakenMultiplier.amount}× EP damage for {value:durationTurns} turns. Duration refreshes on reapplication. Player: prevents turn-start EP recovery and enables status transfer(Mucosal contact). At turn start, if you went the last {value:idleOrgasmsRule.turns} turns without an orgasm, your Arousal Level rises by {status:Horny.groupRank}.', '{value:durationTurns}ターン、被EPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。再付与で持続時間を更新。プレイヤーはターン開始時のEP自然回復を停止し、粘膜接触した相手も媚薬状態にする。ターン開始時、直前の{value:idleOrgasmsRule.turns}ターンに一度も絶頂していなければ、欲情Lvが{status:Horny.groupRank}段階上がる。'),
+    description: l(
+      '• Take {value:modifier.epDamageTakenMultiplier.amount}× EP damage for {value:durationTurns} turns. Duration refreshes on reapplication.\n• You do not recover EP at turn start.\n• Mucosal contact spreads Aphrodisiac to your partner.\n• At turn start, if you went the last {value:idleOrgasmsRule.turns} turns without an orgasm, your Arousal Level rises by {status:Horny.groupRank}.',
+      '・{value:durationTurns}ターン、被EPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。再付与で持続時間を更新。\n・プレイヤーはターン開始時のEP自然回復を停止する。\n・粘膜接触した相手も媚薬状態にする。\n・ターン開始時、直前の{value:idleOrgasmsRule.turns}ターンに一度も絶頂していなければ、欲情Lvが{status:Horny.groupRank}段階上がる。',
+    ),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player', 'enemy'],
@@ -364,7 +388,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
     name: l('Horny', 'ムラムラ'),
 // ===================================================================
-    description: l('EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}. At turn start, add {value:effect.addCardToHand.amount} RubOneOut card to your hand. Clears at orgasm. On your turn, also gain {value:effect.energyGain.amount} energy. When your Arousal Level rises, this changes to In Heat.', '受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。絶頂時に解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。欲情Lvが上がると、火照りに変化する。'),
+    description: l(
+      '• EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}.\n• Clears at orgasm. On your turn, also gain {value:effect.energyGain.amount} energy.\n• At turn start, add {value:effect.addCardToHand.amount} RubOneOut card to your hand.\n• When your Arousal Level rises, this changes to In Heat.',
+      '・受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。\n・絶頂時に解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。\n・ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。\n・欲情Lvが上がると、火照りに変化する。',
+    ),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -407,7 +434,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
     name: l('In Heat', '火照り'),
 // ===================================================================
-    description: l('EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}. At turn start, add {value:effect.addCardToHand.amount} RubOneOut cards to your hand. Clears at orgasm. On your turn, also gain {value:effect.energyGain.amount} energy. When your Arousal Level rises, this changes to Frustrated.', '受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。絶頂時に解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。欲情Lvが上がると、快楽焦燥に変化する。'),
+    description: l(
+      '• EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}.\n• Clears at orgasm. On your turn, also gain {value:effect.energyGain.amount} energy.\n• At turn start, add {value:effect.addCardToHand.amount} RubOneOut cards to your hand.\n• When your Arousal Level rises, this changes to Frustrated.',
+      '・受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。\n・絶頂時に解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。\n・ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。\n・欲情Lvが上がると、快楽焦燥に変化する。',
+    ),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -449,7 +479,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
     name: l('Frustrated', '快楽焦燥'),
 // ===================================================================
-    description: l('EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}. At turn start, add {value:effect.addCardToHand.amount} RubOneOut cards to your hand. Clears at orgasm. On your turn, also gain {value:effect.energyGain.amount} energy. When your Arousal Level rises, this changes to Desperate to Cum.', '受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。絶頂時に解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。欲情Lvが上がると、快楽渇望に変化する。'),
+    description: l(
+      '• EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}.\n• Clears at orgasm. On your turn, also gain {value:effect.energyGain.amount} energy.\n• At turn start, add {value:effect.addCardToHand.amount} RubOneOut cards to your hand.\n• When your Arousal Level rises, this changes to Desperate to Cum.',
+      '・受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。\n・絶頂時に解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。\n・ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。\n・欲情Lvが上がると、快楽渇望に変化する。',
+    ),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -496,7 +529,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
     name: l('Desperate to Cum', '快楽渇望'),
 // ===================================================================
-    description: l('EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}. At turn start, add {value:effect.addCardToHand.amount} RubOneOut. You cannot play a card unless it has the {cravingCategories} category. At orgasm, has a {value:trigger.playerOrgasm.effect.removeStatus.chance|percent}% chance to clear. On your turn, also gain {value:effect.energyGain.amount} energy.', '受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。属性：{cravingCategories}のカード以外は使用できない。絶頂時、{value:trigger.playerOrgasm.effect.removeStatus.chance|percent}%の確率で解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。'),
+    description: l(
+      '• EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}.\n• You cannot play a card unless it has the {cravingCategories} category.\n• At orgasm, has a {value:trigger.playerOrgasm.effect.removeStatus.chance|percent}% chance to clear. On your turn, also gain {value:effect.energyGain.amount} energy.\n• At turn start, add {value:effect.addCardToHand.amount} RubOneOut.',
+      '・受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。\n・属性：{cravingCategories}のカード以外は使用できない。\n・絶頂時、{value:trigger.playerOrgasm.effect.removeStatus.chance|percent}%の確率で解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。\n・ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。',
+    ),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -557,7 +593,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'connection' },
     name: l('IntrudedA', '侵入A'),
 // ===================================================================
-    description: l('The enemy has entered your {defaultA}.\nAt turn start, add {value:effect.addCardToHand.amount} Purge card to your hand. Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultA}に侵入された状態。\nターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加える。排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
+    description: l(
+      'The enemy has entered your {defaultA}.\n• At turn start, add {value:effect.addCardToHand.amount} Purge card to your hand.\n• Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
+      '{defaultA}に侵入された状態。\n・ターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加える。\n・排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
+    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -604,7 +643,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'connection' },
     name: l('IntrudedV', '侵入V'),
 // ===================================================================
-    description: l('The enemy has entered your {defaultV}.\nAt turn start, add {value:effect.addCardToHand.amount} Purge card to your hand. Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultV}に侵入された状態。\nターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加える。排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
+    description: l(
+      'The enemy has entered your {defaultV}.\n• At turn start, add {value:effect.addCardToHand.amount} Purge card to your hand.\n• Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
+      '{defaultV}に侵入された状態。\n・ターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加える。\n・排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
+    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -651,7 +693,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'connection' },
     name: l('IntrudedM', '侵入M'),
 // ===================================================================
-    description: l('The enemy has entered your {defaultM}.\nAt turn start, add {value:effect.addCardToHand.amount} Purge card to your hand and take {value:effect.hpDamage.amount} HP damage. Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultM}に侵入された状態。\nターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加え、HPに{value:effect.hpDamage.amount}ダメージを受ける。排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
+    description: l(
+      'The enemy has entered your {defaultM}.\n• At turn start, add {value:effect.addCardToHand.amount} Purge card to your hand and take {value:effect.hpDamage.amount} HP damage.\n• Purge removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
+      '{defaultM}に侵入された状態。\n・ターン開始時、排出を{value:effect.addCardToHand.amount}枚手札に加え、HPに{value:effect.hpDamage.amount}ダメージを受ける。\n・排出時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
+    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -708,7 +753,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'connection' },
     name: l('InsertA', '挿入A'),
 // ===================================================================
-    description: l('The enemy has penetrated your {defaultA}.\nAt turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand. Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultA}に挿入された状態。\nターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
+    description: l(
+      'The enemy has penetrated your {defaultA}.\n• At turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand.\n• Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
+      '{defaultA}に挿入された状態。\n・ターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。\n・引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
+    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -755,7 +803,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'connection' },
     name: l('InsertV', '挿入V'),
 // ===================================================================
-    description: l('The enemy has penetrated your {defaultV}.\nAt turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand. Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultV}に挿入された状態。\nターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
+    description: l(
+      'The enemy has penetrated your {defaultV}.\n• At turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand.\n• Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
+      '{defaultV}に挿入された状態。\n・ターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。\n・引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
+    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -802,7 +853,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'connection' },
     name: l('InsertM', '挿入M'),
 // ===================================================================
-    description: l('The enemy has penetrated your {defaultM}.\nAt turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand. Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.', '{defaultM}に挿入された状態。\nターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。'),
+    description: l(
+      'The enemy has penetrated your {defaultM}.\n• At turn start, add {value:effect.addCardToHand.amount} Pullout card to your hand.\n• Pullout removes this if it does not cause orgasm, then you take {value:effect.epDamage.amount} EP damage.',
+      '{defaultM}に挿入された状態。\n・ターン開始時、引き抜くを{value:effect.addCardToHand.amount}枚手札に加える。\n・引き抜く時に絶頂しなければ解除され、その後{value:effect.epDamage.amount}EPダメージを受ける。',
+    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -848,7 +902,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   InfestedA_Slime: defineStatus({
     name: l('InfestedA (Slime)', '寄生A (スライム)'),
 // ===================================================================
-    description: l('At player action start, take {value:effect.epDamage.amount} EP damage per stack.', 'プレイヤー行動開始時、1スタックにつき{value:effect.epDamage.amount}EPダメージを受ける。'),
+    description: l(
+      '• At player action start, take {value:effect.epDamage.amount} EP damage per stack.',
+      '・プレイヤー行動開始時、1スタックにつき{value:effect.epDamage.amount}EPダメージを受ける。',
+    ),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -878,7 +935,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   InfestedV_Slime: defineStatus({
     name: l('InfestedV (Slime)', '寄生V (スライム)'),
 // ===================================================================
-    description: l('At player action start, take {value:effect.epDamage.amount} EP damage per stack.', 'プレイヤー行動開始時、1スタックにつき{value:effect.epDamage.amount}EPダメージを受ける。'),
+    description: l(
+      '• At player action start, take {value:effect.epDamage.amount} EP damage per stack.',
+      '・プレイヤー行動開始時、1スタックにつき{value:effect.epDamage.amount}EPダメージを受ける。',
+    ),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -908,7 +968,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   InfestedA_AphrodisiacSlime: defineStatus({
     name: l('InfestedA (Aphrodisiac Slime)', '寄生A (媚毒スライム)'),
 // ===================================================================
-    description: l('At player action start: {value:effect.epDamage.amount} EP damage per stack to A. Each stack independently has a {value:effect.status.chance|percent}% chance to apply Aphrodisiac; any success applies it once.', 'プレイヤー行動開始時、スタックごとにAへ{value:effect.epDamage.amount}EPダメージ。各スタックが独立して{value:effect.status.chance|percent}%で抽選し、1回以上成功すると媚薬状態を付与。'),
+    description: l(
+      '• At player action start: {value:effect.epDamage.amount} EP damage per stack to A.\n• Each stack independently has a {value:effect.status.chance|percent}% chance to apply Aphrodisiac; any success applies it once.',
+      '・プレイヤー行動開始時、スタックごとにAへ{value:effect.epDamage.amount}EPダメージ。\n・各スタックが独立して{value:effect.status.chance|percent}%で抽選し、1回以上成功すると媚薬状態を付与。',
+    ),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -942,7 +1005,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   InfestedV_AphrodisiacSlime: defineStatus({
     name: l('InfestedV (Aphrodisiac Slime)', '寄生V (媚毒スライム)'),
 // ===================================================================
-    description: l('At player action start: {value:effect.epDamage.amount} EP damage per stack to V. Each stack independently has a {value:effect.status.chance|percent}% chance to apply Aphrodisiac; any success applies it once.', 'プレイヤー行動開始時、スタックごとにVへ{value:effect.epDamage.amount}EPダメージ。各スタックが独立して{value:effect.status.chance|percent}%で抽選し、1回以上成功すると媚薬状態を付与。'),
+    description: l(
+      '• At player action start: {value:effect.epDamage.amount} EP damage per stack to V.\n• Each stack independently has a {value:effect.status.chance|percent}% chance to apply Aphrodisiac; any success applies it once.',
+      '・プレイヤー行動開始時、スタックごとにVへ{value:effect.epDamage.amount}EPダメージ。\n・各スタックが独立して{value:effect.status.chance|percent}%で抽選し、1回以上成功すると媚薬状態を付与。',
+    ),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -976,7 +1042,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   MultipleOrgasms: defineStatus({
     name: l('Multiple orgasms', '連続絶頂'),
 // ===================================================================
-    description: l('Orgasms keep coming in waves, and it starts to hurt. At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand. Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.', '絶頂が続いて苦しくなってきた。ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。'),
+    description: l(
+      'Orgasms keep coming in waves, and it starts to hurt.\n• Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.\n• At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand.',
+      '絶頂が続いて苦しくなってきた。\n・イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。\n・ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。',
+    ),
     remain: 0,
     consumeEachTurn: 1,
     allowedOwners: ['player'],
@@ -1041,7 +1110,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   OrgasmsHell: defineStatus({
     name: l('Orgasms Hell', 'イキ地獄'),
 // ===================================================================
-    description: l('The orgasms won\'t stop, and breathing becomes painful. At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand. Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.', '絶頂から逃げられず、呼吸が苦しい。ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。'),
+    description: l(
+      'The orgasms won\'t stop, and breathing becomes painful.\n• Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.\n• At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand.',
+      '絶頂から逃げられず、呼吸が苦しい。\n・イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。\n・ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。',
+    ),
     remain: 0,
     consumeEachTurn: 1,
     allowedOwners: ['player'],
@@ -1102,7 +1174,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   MultipleOrgasmsTorture: defineStatus({
     name: l('Multiple orgasms torture', '連続アクメ拷問'),
 // ===================================================================
-    description: l('Too many orgasms have pushed body and mind to the limit. At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand. Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.', 'イき過ぎて、精神と肉体が限界だ。ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。'),
+    description: l(
+      'Too many orgasms have pushed body and mind to the limit.\n• Each orgasm deals {value:effect.hpDamage.amount} HP damage and lowers EP reset floor by {value:effect.epReserveHeal.amount}.\n• At turn start, add {value:effect.addCardToHand.amount} Faint card to your hand.',
+      'イき過ぎて、精神と肉体が限界だ。\n・イくごとに{value:effect.hpDamage.amount}HPダメージを受け、EPリセット下限を{value:effect.epReserveHeal.amount}下げる。\n・ターン開始時、失神を{value:effect.addCardToHand.amount}枚手札に加える。',
+    ),
     remain: 0,
     consumeEachTurn: 1,
     allowedOwners: ['player'],
@@ -1165,7 +1240,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'pink' },
     name: l('Bound', '拘束'),
 // ===================================================================
-    description: l('Limbs and body are restrained. You cannot play a card unless it has the Motionless category.', '手足と体が拘束され動かせない。属性：不動のカード以外は使用できない。'),
+    description: l(
+      'Limbs and body are restrained.\n• You cannot play a card unless it has the Motionless category.',
+      '手足と体が拘束され動かせない。\n・属性：不動のカード以外は使用できない。',
+    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -1179,7 +1257,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'pink' },
     name: l('Escaping', '脱出中'),
 // ===================================================================
-    description: l('Escape at turn start unless you have Frustrated or Desperate to Cum. Each orgasm has a {value:trigger.playerOrgasm.effect.removeStatus.chance|percent}% chance to interrupt the attempt.', 'ターン開始時、快楽焦燥・快楽渇望でなければ拘束が解ける。脱出中に絶頂すると、{value:trigger.playerOrgasm.effect.removeStatus.chance|percent}%の確率で脱出に失敗する。'),
+    description: l(
+      '• Escape at turn start unless you have Frustrated or Desperate to Cum.\n• Each orgasm has a {value:trigger.playerOrgasm.effect.removeStatus.chance|percent}% chance to interrupt the attempt.',
+      '・ターン開始時、快楽焦燥・快楽渇望でなければ拘束が解ける。\n・脱出中に絶頂すると、{value:trigger.playerOrgasm.effect.removeStatus.chance|percent}%の確率で脱出に失敗する。',
+    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -1286,7 +1367,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'pink' },
     name: l('Binding', '拘束中'),
 // ===================================================================
-    description: l('This enemy is restraining you. At turn start, add {value:effect.addCardToHand.amount} Wriggle Free card to your hand.', 'この敵がプレイヤーを拘束している。ターン開始時、拘束抵抗を{value:effect.addCardToHand.amount}枚手札に加える。'),
+    description: l(
+      'This enemy is restraining you.\n• At turn start, add {value:effect.addCardToHand.amount} Wriggle Free card to your hand.',
+      'この敵がプレイヤーを拘束している。\n・ターン開始時、拘束抵抗を{value:effect.addCardToHand.amount}枚手札に加える。',
+    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -1308,7 +1392,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   SuccubusFluid: defineStatus({
     name: l('Succubus Fluid', '淫魔の体液'),
 // ===================================================================
-    description: l('Special saliva matured within a succubus\'s body.\nAt the start of each player turn, multiply EP damage taken by {value:epGrowthPerTurn} per stack. Growth lasts for this battle.', 'サキュバスの体内で熟成された特殊な唾液。\nプレイヤーのターン開始時、1スタックにつき被EPダメージ倍率が{value:epGrowthPerTurn}倍になる。成長は戦闘中継続する。'),
+    description: l(
+      'Special saliva matured within a succubus\'s body.\n• At the start of each player turn, multiply EP damage taken by {value:epGrowthPerTurn} per stack. Growth lasts for this battle.',
+      'サキュバスの体内で熟成された特殊な唾液。\n・プレイヤーのターン開始時、1スタックにつき被EPダメージ倍率が{value:epGrowthPerTurn}倍になる。成長は戦闘中継続する。',
+    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -1323,7 +1410,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   Fainted: defineStatus({
     name: l('Fainted', '失神'),
 // ===================================================================
-    description: l('Discard all cards when applied and while active at player action start. Enemy HP attacks deal {value:modifier.hpDamageTakenMultiplier.amount}× damage.', '付与時と有効中のプレイヤー行動開始時、手札を全て捨てる。敵のHP攻撃が{value:modifier.hpDamageTakenMultiplier.amount}倍になる。'),
+    description: l(
+      '• Discard all cards when applied and while active at player action start.\n• Enemy HP attacks deal {value:modifier.hpDamageTakenMultiplier.amount}× damage.',
+      '・付与時と有効中のプレイヤー行動開始時、手札を全て捨てる。\n・敵のHP攻撃が{value:modifier.hpDamageTakenMultiplier.amount}倍になる。',
+    ),
     remain: 0,
     consumeEachTurn: 1,
     allowedOwners: ['player'],
@@ -1373,7 +1463,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   Focused: defineStatus({
     name: l('Focused', '集中'),
 // ===================================================================
-    description: l('Max EP is multiplied by {value:modifier.epMaxMultiplier.amount}. Take {value:modifier.epDamageTakenMultiplier.amount}× EP damage. After EP returns from orgasm, there is a {value:trigger.playerOrgasmRecovered.chance|percent}% chance it fades and causes EP damage equal to {value:effect.epDamage.amount|percent}% of your base maximum EP.', '最大EPが{value:modifier.epMaxMultiplier.amount}倍になり、受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍になる。イってしまうと{value:trigger.playerOrgasmRecovered.chance|percent}%の確率で解除され、基本最大EPの{value:effect.epDamage.amount|percent}%にあたるEPダメージを受ける。'),
+    description: l(
+      '• Max EP is multiplied by {value:modifier.epMaxMultiplier.amount}.\n• Take {value:modifier.epDamageTakenMultiplier.amount}× EP damage.\n• After EP returns from orgasm, there is a {value:trigger.playerOrgasmRecovered.chance|percent}% chance it fades and causes EP damage equal to {value:effect.epDamage.amount|percent}% of your base maximum EP.',
+      '・最大EPが{value:modifier.epMaxMultiplier.amount}倍になる。\n・受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍になる。\n・イってしまうと{value:trigger.playerOrgasmRecovered.chance|percent}%の確率で解除され、基本最大EPの{value:effect.epDamage.amount|percent}%にあたるEPダメージを受ける。',
+    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
