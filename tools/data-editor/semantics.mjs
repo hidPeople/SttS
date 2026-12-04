@@ -185,9 +185,6 @@ export function inspectModel(model) {
         if (label?.value === 'connection' && (!parts || (parts.kind === 'array' && !['M', 'V', 'A'].includes(unwrap(parts.items[0])?.value)))) {
           issue(label, path + '.visuals.appliedLabel', 'connectionの表示にはepDamagePartsの先頭にM・V・Aのいずれかを指定してください。');
         }
-        if (unwrap(map.stackTurns)?.value && (map.durationTurns || unwrap(map.consumeEachTurn)?.value === 1 || unwrap(map.singleStack)?.value)) {
-          issue(n, path + '.stackTurns', '加算式の残りターンに固定期間・単一スタック・別の毎ターン消費は併用できません。');
-        }
         const growth = unwrap(map.epGrowthPerTurn);
         if (growth && (typeof growth.value !== 'number' || !Number.isFinite(growth.value) || growth.value < 1)) issue(growth, path + '.epGrowthPerTurn', '毎ターン倍率は1以上です。');
         for (const key of ['turnStartEnergy', 'receivedEpDamage']) {
@@ -202,7 +199,8 @@ export function inspectModel(model) {
       if (s.name === 'StatusDefinition' && map.durationTurns) {
         const duration = unwrap(map.durationTurns);
         if (duration.kind === 'number' && (!Number.isInteger(duration.value) || duration.value < 1)) issue(duration, `${path}.durationTurns`, '持続ターン数は1以上の整数にしてください。');
-        if (unwrap(map.consumeEachTurn)?.value === 1) issue(n, path, '固定持続時間を使う場合、consumeEachTurnは0にしてください。');
+        if (duration.value === 'stacks' && unwrap(map.singleStack)?.value) issue(duration, path + '.durationTurns', 'ターンを加算する場合、singleStackは併用できません。');
+        if (unwrap(map.consumeEachTurn)?.value === 1) issue(n, path, 'durationTurnsでターンを管理する場合、consumeEachTurnは0にしてください。');
       }
       if (map.epDamageTakenMultiplierPerOrgasm) {
         const factor = unwrap(map.epDamageTakenMultiplierPerOrgasm);

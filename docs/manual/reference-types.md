@@ -423,7 +423,6 @@
 | --- | --- | --- | --- |
 | <code>sharesReceivedEp</code> | 任意 | <code>boolean</code> | 同じ状態の全員で実被EP量を共有。プレイヤーの残り数は生存する敵の最大値。 |
 | <code>copyPlayerSensitivity</code> | 任意 | <code>EpDamagePart</code> | 敵の被EP倍率をプレイヤーの指定部位の現在倍率で置き換える。 |
-| <code>stackTurns</code> | 任意 | <code>boolean</code> | 1スタック＝1ターン。加算でき、プレイヤーのターン開始ごとに1減る。 |
 | <code>epGrowthPerTurn</code> | 任意 | <code>number</code> | 所持中、プレイヤーのターン開始ごとに被EP倍率へこの値^スタック数を乗算。省略時なし、1以上。 |
 | <code>visuals</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | types.ts / StatusVisualKey。実際の付与・昇格時の演出。applied.countは個数/追加スタック数/昇格先groupRank。owners省略は両者。 |
 | <code>visuals.applied</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
@@ -455,7 +454,7 @@
 | <code>exclusiveGroup</code> | 任意 | <code>string</code> |  |
 | <code>groupRank</code> | 任意 | <code>number</code> |  |
 | <code>singleStack</code> | 任意 | <code>boolean</code> |  |
-| <code>durationTurns</code> | 任意 | <code>number</code> | 固定持続ターン数（1以上）。再付与で残り時間を更新し、重複加算しない。 |
+| <code>durationTurns</code> | 任意 | <code>number &#124; 'stacks'</code> | 正の整数＝指定ターン数に更新。stacks＝付与スタック数だけ残りターンを延長。 |
 | <code>requiresEp</code> | 任意 | <code>boolean</code> | trueなら最大EPが0以下の対象に付与不可。 |
 | <code>blockedEnemyTraits</code> | 任意 | <code>EnemyTrait[]</code> | EnemyTrait。いずれかの性質を持つ敵には付与不可。プレイヤーには適用しない。 |
 | <code>preventTurnStartEpRecovery</code> | 任意 | <code>boolean</code> | プレイヤーのターン開始時のEP自然減少を止める。 |

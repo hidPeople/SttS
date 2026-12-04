@@ -581,7 +581,15 @@ function field(n, key, context = {}, property, depth = 0) {
         const options = s.kind === 'enum' ? s.values : refs(key);
         const notes = warning(n, key, context);
         let input;
-        if (options.length) {
+        if (key === 'durationTurns' && (n.kind === 'number' || n.kind === 'string')) {
+            const toggle = button(n.kind === 'number' ? '付与スタック数の加算に切替' : '固定ターン数に切替',
+                () => replace(n, n.kind === 'number' ? q('stacks') : '1'), 'small');
+            controls.append(toggle);
+        }
+        if (key === 'durationTurns' && n.value === 'stacks') {
+            input = element('span', '付与スタック数を加算');
+            controls.prepend(input);
+        } else if (options.length) {
             const select = element('select');
             select.setAttribute('aria-label', key);
             const match = options.findIndex(v => String(v) === String(n.value ?? n.source));

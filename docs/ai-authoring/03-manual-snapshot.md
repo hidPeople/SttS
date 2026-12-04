@@ -407,7 +407,7 @@ Ctrlを押し直して保持すると、現在のTipsの全ページを順にス
 
 - `sharesReceivedEp: true` は、同じ状態の所持者の誰かが受けた実EPダメージを、残りの所持者全員に同じ値で1回ずつ与えます。プレイヤーにも自動付与され、残りターンは生存する共有先の最大値に揃います。`allowedOwners` には両者を指定します。
 - `copyPlayerSensitivity` に部位IDを指定すると、敵はその部位のプレイヤーの被EP倍率を使います。ダメージのたびに再計算します。
-- `stackTurns: true` は1スタックを1ターンとして加算し、次のプレイヤーターン開始ごとに1減らします。`consumeEachTurn: 0` を使い、`durationTurns` は省略します。`requiresEp: true` でEPゲージのある対象に限定できます。
+- `durationTurns: 'stacks'` は1スタックを1ターンとして加算し、次のプレイヤーターン開始ごとに1減らします。`consumeEachTurn: 0` を使います。`requiresEp: true` でEPゲージのある対象に限定できます。
 
 ## プレイヤー
 
@@ -479,11 +479,11 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingはbefo
 | iconImage | 任意 | 画像を共有するStatusEffectのID（拡張子不要）。省略時は自身のID.png。詳しくは[状態異常アイコン](../manual/assets.md#状態異常アイコン) |
 | iconText / iconColor | 任意 | 画像未配置・読込失敗時のアイコン文字／数値色。未指定時はUIの代替表示 |
 | exclusiveGroup / groupRank | 任意 | 同系列の排他・段階管理。高いrankへの強化に利用 |
-| singleStack / durationTurns | 任意 | 単一化／固定持続ターン。durationTurnsは正の整数、再付与は時間更新 |
+| singleStack / durationTurns | 任意 | 単一化／残りターン。正の整数は再付与で指定値に更新。敵ターン中に付与した場合、次のプレイヤーターン開始時は残りターンを維持する。`'stacks'` は付与数を加算し、次のプレイヤーターン開始時から1ずつ減らす |
 | noticeLevel | 任意 | normal / important。省略normal。付与・変化・解除の通知種類 |
 | blockedFlavorKinds / flavors | 任意 | 抑制するログ種類／この状態の文章 |
 
-単一状態、固定持続、排他段階、通常スタックは別の概念です。durationTurnsがある状態の数量は残りターンとして扱います。triggerで消費する状態にconsumeEachTurnも設定すると追加の消費が起こり得るため、目的に応じて選びます。
+単一状態、ターン制、排他段階、通常スタックは別の概念です。durationTurnsがある状態の数量は残りターンとして扱います。triggerで消費する状態にconsumeEachTurnも設定すると追加の消費が起こり得るため、目的に応じて選びます。
 
 ### 制限・解除・伝播（全て任意）
 
@@ -903,7 +903,7 @@ exampleCard: {
 
 ## 状態異常アイコン
 
-画像は`image/icon/Status/状態異常ID.png`に置きます。IDは[statuses.ts](../../src/data/statuses.ts)の`STATUS_DESCRIPTIONS`のキー（大文字小文字も一致）です。パスの登録は不要で、プレイヤー・敵・チュートリアルTipsの強調表示に共通で使います。画像は必要時に読み込み、縦横比を保って従来のアイコン枠内へ収めます。個数は画像の有無にかかわらず右端をアイコン右端に揃え、上方向にだけ半分はみ出して表示します。スタック数は2以上で「×個数」、残りターンは1から「T個数」です。durationTurnsを持つ状態、またはconsumeEachTurnが1でallWhileEnergy消費を持たない状態をターン制と判定します。数値上限はmaxDisplayedStacks、Tips・選択範囲は従来通りです。
+画像は`image/icon/Status/状態異常ID.png`に置きます。IDは[statuses.ts](../../src/data/statuses.ts)の`STATUS_DESCRIPTIONS`のキー（大文字小文字も一致）です。パスの登録は不要で、プレイヤー・敵・チュートリアルTipsの強調表示に共通で使います。画像は必要時に読み込み、縦横比を保って従来のアイコン枠内へ収めます。個数は画像の有無にかかわらず右端をアイコン右端に揃え、上方向にだけ半分はみ出して表示します。スタック数は2以上で「×個数」、残りターンは1から「T個数」です。durationTurnsが数値または `'stacks'` の状態、またはconsumeEachTurnが1でallWhileEnergy消費を持たない状態をターン制と判定します。数値上限はmaxDisplayedStacks、Tips・選択範囲は従来通りです。
 
 各定義の`iconText`直前にある`アイコン画像: … / デザイン案: （ここに記入）`コメントを、画像制作の指示欄として編集できます。感度の開発レベルは`defineSensitivityStatuses`で生成されるため、その`iconText`直前に全画像名の記入欄があります。IDは`ASensitivityLv1`〜`ASensitivityLv5`のように部位（A/B/C/V/M）とLv（1〜5）の組合せで、`SensitivityLevel`自体は画像IDではありません。
 
@@ -1471,6 +1471,8 @@ TS欄の入力はブラウザに保存するだけで、自動解析しません
 カードの`availability`、選択効果の`choices/takeCount/growthUses/connectionParts`、状態の`epGrowthPerTurn`は汎用フォームから編集します。effectのkind選択時に必要なオプションを自動追加し、空の必須値・選択肢不足・不適切な対象・閲覧枚数・成長回数を整合チェックで通知します。cardIdと状態IDは既存の参照候補・定義移動を使います。カード説明プレビューは選択効果も日英の初期値で表示し、個体の成長・選択画面・変換アニメーションは本体で確認します。「カード選択・変換UI」タブのCARD_TACTICS_UIは汎用フォームで編集し、専用の動作プレビューはありません。
 
 `node tools/data-editor/check-contracts.mjs`は本体と対応済み定義の差分を表示する読み取り専用コマンドです。差分ありは終了コード1、差分なしは0です。フォーム・ヘルプ・参照・入力制約・保存形式・関連プレビューを確認し、必要な修正後に確認した項目だけ`schema-baseline.json`へ反映します。単位や意味だけの変更は定義差分では検出できないため、別途確認します。作業手順はリポジトリの`AGENT.md`に定めています。
+
+状態異常の `durationTurns` では、固定ターン数と「付与スタック数を加算」を切り替えられます。固定に切り替えた直後は1ターンで、数値欄から変更できます。
 
 状態異常の`visuals.applied`（スプライト演出）と`visuals.appliedLabel`（付与名の自動配色の上書き・部位表示・非表示）は汎用フォームから編集できます。静止ハート画像の配列・表示幅・放射距離・移動時間は「EPハート・立ち絵淫紋演出」タブで編集します。移動時間はEP表示の遅延にも適用されます。状態付与のLoveスプライトの再生設定は「エフェクト・UIスプライト」タブにあります。EPハートの吸収と状態付与演出の組み合わせは本体で確認してください。
 

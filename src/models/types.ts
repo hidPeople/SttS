@@ -430,7 +430,6 @@ export interface StatusTriggerDefinition {
 export interface StatusDefinition {
   sharesReceivedEp?: boolean; // 同じ状態の全員で実被EP量を共有。プレイヤーの残り数は生存する敵の最大値。
   copyPlayerSensitivity?: EpDamagePart; // 敵の被EP倍率をプレイヤーの指定部位の現在倍率で置き換える。
-  stackTurns?: boolean; // 1スタック＝1ターン。加算でき、プレイヤーのターン開始ごとに1減る。
   epGrowthPerTurn?: number; // 所持中、プレイヤーのターン開始ごとに被EP倍率へこの値^スタック数を乗算。省略時なし、1以上。
   visuals?: {
     applied?: { effect: AttackAttribute; count: number | 'addedStacks' | 'groupRank'; owners?: StatusOwner[] };
@@ -458,7 +457,7 @@ export interface StatusDefinition {
   exclusiveGroup?: string;
   groupRank?: number;
   singleStack?: boolean;
-  durationTurns?: number; // 固定持続ターン数（1以上）。再付与で残り時間を更新し、重複加算しない。
+  durationTurns?: number | 'stacks'; // 正の整数＝指定ターン数に更新。stacks＝付与スタック数だけ残りターンを延長。
   requiresEp?: boolean; // trueなら最大EPが0以下の対象に付与不可。
   blockedEnemyTraits?: EnemyTrait[]; // いずれかの性質を持つ敵には付与不可。プレイヤーには適用しない。
   preventTurnStartEpRecovery?: boolean; // プレイヤーのターン開始時のEP自然減少を止める。

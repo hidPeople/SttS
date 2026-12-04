@@ -61,6 +61,29 @@ try {
     assert.equal(restored.statusActiveTurns[status], 4);
     resetRunState(); assert.deepEqual(RUN_STATE.playerStatusActiveTurns, {});
   }
+  {
+    const { player, clock } = fresh(), enemy = new Enemy(ENEMY_DEFINITIONS.grunt);
+    const additive = 'SensitivityTransfer';
+    clock.applyDuration(enemy, additive, true, 2);
+    clock.applyDuration(enemy, additive, false);
+    clock.applyDuration(enemy, status, false);
+    // Earlier saves stored expiry only for the fixed-duration effect.
+    const snapshot = clock.snapshot([player, enemy]);
+    snapshot.expiries[1] = snapshot.expiries[1].filter(([id]) => id !== additive);
+    const loaded = new StatusRuntime();
+    loaded.restore(snapshot, [player, enemy]);
+    loaded.advance(player, [enemy], 0);
+    assert.equal(enemy.statuses.get(additive), 2);
+    assert.equal(enemy.statuses.get(status), 3);
+    loaded.advance(player, [enemy], 0);
+    assert.equal(enemy.statuses.get(additive), 1);
+    assert.equal(enemy.statuses.get(status), 2);
+    loaded.applyDuration(enemy, status, true, 2);
+    assert.equal(enemy.statuses.get(status), 3, 'fixed duration refresh ignores the stack amount');
+    loaded.advance(player, [enemy], 0);
+    assert.equal(enemy.hasStatus(additive), false);
+    assert.equal(enemy.statuses.get(status), 2);
+  }
   for (const [definition, allowed] of [
     [ENEMY_DEFINITIONS.grunt, true], [ENEMY_DEFINITIONS.slime, false], [ENEMY_DEFINITIONS.aphrodisiacSlime, false],
     [{ ...ENEMY_DEFINITIONS.grunt, maxEp: 0 }, false],

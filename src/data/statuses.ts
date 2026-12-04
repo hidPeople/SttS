@@ -1415,7 +1415,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     consumeEachTurn: 0,
     allowedOwners: ['player', 'enemy'],
     requiresEp: true,
-    stackTurns: true,
+    durationTurns: 'stacks',
     sharesReceivedEp: true,
     // アイコン画像: SharedSensation.png / 斜めにつながった2つの鎖の輪。
     iconText: '∞',
@@ -1434,7 +1434,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
     requiresEp: true,
-    stackTurns: true,
+    durationTurns: 'stacks',
     copyPlayerSensitivity: 'C',
     // アイコン画像: SensitivityTransfer.png / 契約の淫紋と同じ紋章。
     iconText: '紋',

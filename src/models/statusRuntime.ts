@@ -32,10 +32,11 @@ export function sharedEpRecipients(source: Player | Enemy, player: Player, enemi
     && groups.some(status => other.hasStatus(status)));
 }
 
-/** Fixed durations use the player-round clock, independent of trigger count. */
+/** Timed statuses use the player-round clock, independent of trigger count. */
 export class StatusRuntime {
   turn = 0;
-  private expiries = new WeakMap<Combatant, Map<StatusEffect, number>>();
+  // Only the first tick can be deferred. Remaining turns live on the combatant.
+  private firstTick = new WeakMap<Combatant, Map<StatusEffect, number>>();
   private counted = new Map<StatusEffect, number>();
   private orgasmHistory: number[] = [];
   private growth = new WeakMap<Combatant, Map<StatusEffect, number>>();
@@ -49,18 +50,19 @@ export class StatusRuntime {
     return Math.min(Number.MAX_SAFE_INTEGER, multiplier);
   }
 
-  applyDuration(owner: Combatant, status: StatusEffect, isPlayerTurn: boolean): void {
+  applyDuration(owner: Combatant, status: StatusEffect, isPlayerTurn: boolean, stacks = 1): void {
     const duration = STATUS_DESCRIPTIONS[status]?.durationTurns;
     if (!duration) return;
-    let entries = this.expiries.get(owner);
-    if (!entries) { entries = new Map(); this.expiries.set(owner, entries); }
-    entries.set(status, this.turn + duration + (isPlayerTurn ? 0 : 1));
-    owner.statuses.set(status, duration);
+    const additive = duration === 'stacks';
+    if (additive) owner.addStatus(status, stacks);
+    else owner.statuses.set(status, duration);
+    let entries = this.firstTick.get(owner);
+    if (!entries) { entries = new Map(); this.firstTick.set(owner, entries); }
+    entries.set(status, this.turn + (additive || isPlayerTurn ? 1 : 2));
   }
 
   advance(player: Player, enemies: Enemy[], previousOrgasms: number): void {
     if (this.turn > 0) this.orgasmHistory.push(previousOrgasms);
-    this.turn++;
     for (const owner of [player, ...enemies]) {
       let growth = this.growth.get(owner);
       if (!growth) { growth = new Map(); this.growth.set(owner, growth); }
@@ -70,21 +72,15 @@ export class StatusRuntime {
           growth.set(status, (growth.get(status) ?? 0) + stacks);
         }
       }
-      for (const [status, stacks] of owner.statuses) {
-        if (STATUS_DESCRIPTIONS[status]?.stackTurns) {
-          owner.consumeStatus(status, 1);
-          continue;
-        }
+      for (const status of owner.statuses.keys()) {
         if (!STATUS_DESCRIPTIONS[status]?.durationTurns) continue;
-        let entries = this.expiries.get(owner);
-        if (!entries) { entries = new Map(); this.expiries.set(owner, entries); }
-        // Saved statuses retain their remaining duration on entering a battle.
-        const expires = entries.get(status) ?? this.turn + stacks;
-        entries.set(status, expires);
-        if (expires <= this.turn) { owner.statuses.delete(status); entries.delete(status); }
-        else owner.statuses.set(status, expires - this.turn);
+        const remaining = this.remainingAtNextTurn(owner, status);
+        if (remaining > 0) owner.statuses.set(status, remaining);
+        else owner.statuses.delete(status);
       }
     }
+    this.turn++;
+    this.firstTick = new WeakMap();
     syncSharedStatuses(player, enemies);
     this.countActive(player);
   }
@@ -99,8 +95,11 @@ export class StatusRuntime {
   }
 
   remainingAtNextTurn(owner: Combatant, status: StatusEffect): number {
-    const expiry = this.expiries.get(owner)?.get(status);
-    return expiry === undefined ? owner.statuses.get(status) ?? 0 : Math.max(0, expiry - this.turn - 1);
+    const stacks = owner.statuses.get(status) ?? 0;
+    // A carried fixed duration already accounts for the battle boundary.
+    const carried = this.turn === 0 && typeof STATUS_DESCRIPTIONS[status]?.durationTurns === 'number';
+    const first = this.firstTick.get(owner)?.get(status) ?? (carried ? 2 : this.turn + 1);
+    return Math.max(0, stacks - (this.turn + 1 >= first ? 1 : 0));
   }
 
   hadNoOrgasms(turns: number): boolean {
@@ -110,20 +109,24 @@ export class StatusRuntime {
   snapshot(owners: Combatant[] = []): StatusRuntimeSnapshot {
     return { turn: this.turn, orgasmHistory: [...this.orgasmHistory],
       growth: owners.map(owner => [...(this.growth.get(owner) ?? [])]),
-      expiries: owners.map(owner => [...(this.expiries.get(owner) ?? [])]), counted: [...this.counted] };
+      expiries: owners.map(owner => [...owner.statuses.keys()]
+        .filter(status => STATUS_DESCRIPTIONS[status]?.durationTurns)
+        .map((status): [StatusEffect, number] => [status, this.turn + 1 + this.remainingAtNextTurn(owner, status)])), counted: [...this.counted] };
   }
   restore(snapshot: Partial<StatusRuntimeSnapshot> & { turn: number }, owners: Combatant[] = []): void {
     this.turn = Math.max(0, Math.floor(snapshot.turn));
     this.orgasmHistory = [...(snapshot.orgasmHistory ?? [])];
     this.counted = new Map(snapshot.counted ?? []);
-    this.expiries = new WeakMap();
+    this.firstTick = new WeakMap();
     this.growth = new WeakMap();
     owners.forEach((owner, index) => {
       this.growth.set(owner, new Map(snapshot.growth?.[index] ?? []));
-      const entries = snapshot.expiries?.[index] ?? [...owner.statuses]
-        .filter(([status]) => STATUS_DESCRIPTIONS[status]?.durationTurns)
-        .map(([status, remaining]): [StatusEffect, number] => [status, this.turn + remaining]);
-      this.expiries.set(owner, new Map(entries));
+      const entries = new Map<StatusEffect, number>();
+      for (const [status, expiry] of snapshot.expiries?.[index] ?? []) {
+        const remaining = owner.statuses.get(status);
+        if (remaining && expiry > this.turn + remaining) entries.set(status, this.turn + 2);
+      }
+      this.firstTick.set(owner, entries);
     });
   }
 }

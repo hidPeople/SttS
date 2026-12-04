@@ -16,7 +16,7 @@
 
 - `sharesReceivedEp: true` は、同じ状態の所持者の誰かが受けた実EPダメージを、残りの所持者全員に同じ値で1回ずつ与えます。プレイヤーにも自動付与され、残りターンは生存する共有先の最大値に揃います。`allowedOwners` には両者を指定します。
 - `copyPlayerSensitivity` に部位IDを指定すると、敵はその部位のプレイヤーの被EP倍率を使います。ダメージのたびに再計算します。
-- `stackTurns: true` は1スタックを1ターンとして加算し、次のプレイヤーターン開始ごとに1減らします。`consumeEachTurn: 0` を使い、`durationTurns` は省略します。`requiresEp: true` でEPゲージのある対象に限定できます。
+- `durationTurns: 'stacks'` は1スタックを1ターンとして加算し、次のプレイヤーターン開始ごとに1減らします。`consumeEachTurn: 0` を使います。`requiresEp: true` でEPゲージのある対象に限定できます。
 
 ## プレイヤー
 
@@ -88,11 +88,11 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingはbefo
 | iconImage | 任意 | 画像を共有するStatusEffectのID（拡張子不要）。省略時は自身のID.png。詳しくは[状態異常アイコン](assets.md#状態異常アイコン) |
 | iconText / iconColor | 任意 | 画像未配置・読込失敗時のアイコン文字／数値色。未指定時はUIの代替表示 |
 | exclusiveGroup / groupRank | 任意 | 同系列の排他・段階管理。高いrankへの強化に利用 |
-| singleStack / durationTurns | 任意 | 単一化／固定持続ターン。durationTurnsは正の整数、再付与は時間更新 |
+| singleStack / durationTurns | 任意 | 単一化／残りターン。正の整数は再付与で指定値に更新。敵ターン中に付与した場合、次のプレイヤーターン開始時は残りターンを維持する。`'stacks'` は付与数を加算し、次のプレイヤーターン開始時から1ずつ減らす |
 | noticeLevel | 任意 | normal / important。省略normal。付与・変化・解除の通知種類 |
 | blockedFlavorKinds / flavors | 任意 | 抑制するログ種類／この状態の文章 |
 
-単一状態、固定持続、排他段階、通常スタックは別の概念です。durationTurnsがある状態の数量は残りターンとして扱います。triggerで消費する状態にconsumeEachTurnも設定すると追加の消費が起こり得るため、目的に応じて選びます。
+単一状態、ターン制、排他段階、通常スタックは別の概念です。durationTurnsがある状態の数量は残りターンとして扱います。triggerで消費する状態にconsumeEachTurnも設定すると追加の消費が起こり得るため、目的に応じて選びます。
 
 ### 制限・解除・伝播（全て任意）
 

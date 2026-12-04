@@ -1255,7 +1255,7 @@ const STATUS_DESCRIPTIONS = {
         consumeEachTurn: 0,
         allowedOwners: ['player', 'enemy'],
         requiresEp: true,
-        stackTurns: true,
+        durationTurns: 'stacks',
         sharesReceivedEp: true,
         triggers: []
     }),
@@ -1265,7 +1265,7 @@ const STATUS_DESCRIPTIONS = {
         consumeEachTurn: 0,
         allowedOwners: ['enemy'],
         requiresEp: true,
-        stackTurns: true,
+        durationTurns: 'stacks',
         copyPlayerSensitivity: 'C',
         triggers: []
     }),
@@ -1919,17 +1919,17 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `509d38575796e239a90d3e9557459a3b6527fb352c6864a4c8b66b70e9ce7c86`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `ad242c3c44dc9cea880ba1042d824954af8fa323a3af6f35215a194aeabc241e`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
 | 参照元 | SHA256 |
 | --- | --- |
-| docs/manual/assets.md | ccd7a2bea03390be5fb35fe6da26e7b612efb57a0be1093dab5abc681af5dae7 |
+| docs/manual/assets.md | 6dd7b2db2de399f27c2ee9a3778250b2bafab37561d40b4d5f507484ee763372 |
 | docs/manual/audio.md | ecba84854e983f038034d66712773bd9351a5f99b916ce8460fa3b88b5fe7d0b |
 | docs/manual/cards.md | 4c89e26a6080cf7d5529795906b009f034de2305e381c40fa5e5e45c05684fe3 |
-| docs/manual/combatants.md | a9a95c7b92023e76f0375aa2b044fbb06bf9690c5197603f153a9b8f8aa94c58 |
-| docs/manual/editor.md | fe827b53900e0784b09abfbb0ea4a48af4ab8521620e08e55126ae206d54daee |
+| docs/manual/combatants.md | 7eb8d8731d1488eeb5f8f3d86277dbe636be3bac86778cc233f80eaa4f3d24c6 |
+| docs/manual/editor.md | dafba83f24a84301602e85df69d13a79d2ddb664db580a7247e8d10d0d5bca70 |
 | docs/manual/effects.md | 60293e130a7c8da00bae741c7c74886d72b03e1e65dd98523a962068625bb828 |
 | docs/manual/events.md | 6ee8be7118230bd6bc8f72a3b9234048a35965fb7624258eccb2b12b926ed877 |
 | docs/manual/presentation.md | 810fb6a76d6212497da9d4f0c15c628bc745b4b14ed893f9f567b5ed0ffb82e5 |
@@ -1945,7 +1945,7 @@ const BGM_BINDINGS = {
 | src/data/playerStates.ts | 9cfac7abdb86b15d404ac00578fe8011dd9262c7d44123a45a1a2c74a8981c2c |
 | src/data/portraitTouch.ts | 7cfb354296094b1c758dc7bae226d9b3c1028538a31a606c6d2f041a4043984b |
 | src/data/relics.ts | f27251a7ed194b07cc567bf2396c1897882d2861c2fcf8e833f11c48922ea36e |
-| src/data/statuses.ts | 71149d2b54f5c51c2ad37ef2d5fe4d49bd4c7df3e836556a63621a2b0eed3338 |
+| src/data/statuses.ts | 302cac4c06f22ce2550a42168601cb256325f0a4a202e4f6283dbcef09e994d3 |
 | src/models/bgm.ts | 7e3e0b326e13ac94158b4a0f6b86ff7675c2537b577f5734b44a9a0038b8b34a |
 | src/models/comboRules.ts | c7804360e27ea2af1d1731a83ec288654ce52930ed29a91fe836e4100423bdf5 |
 | src/models/conditions.ts | 95ca297ed36f46b373896ac48eb0e0f8266bab6d4a953e59ea4a7540ab654d3d |
@@ -1955,9 +1955,9 @@ const BGM_BINDINGS = {
 | src/models/saveCompatibility.ts | 9391474a8884ce2971d541183e25c078bf5622c3e49e8eb95bff658cba0cf597 |
 | src/models/statusChanges.ts | acdf1e9d3de2506cf3c198482bb14cf5029381490f342e248c3a38655ec3e483 |
 | src/models/statusRestrictions.ts | 4c1427ac6769e01c77cced8144987637490cfd0ef80749aef10b6b2fe2928ef5 |
-| src/models/statusRuntime.ts | c1b21fd5372ed33eb09fc2e0ee0f610221ffebf462a84506cd4ec897298c99c9 |
-| src/models/types.ts | b4456ba74e8d89e198b96a756aacd9235047cf1724dd0caa8b98c506c50d8c28 |
-| src/scenes/BattleScene.ts | 6aa3a52edcea0ad7e17f486e75023344e44cd87aa9463e63fdd4938f977215bf |
+| src/models/statusRuntime.ts | 744f52ca7fb42d9b20d69b8f0557bf52e6989eb307be2fd1c7cf361d07a89d64 |
+| src/models/types.ts | 64ec39bd1676b7e0aa5ef787b1d4fc890d79c514432e62432095e07186ca2a07 |
+| src/scenes/BattleScene.ts | 6eb7b1edf2c88efa26ca38175905c965f4e0e638d91da1eeeb423e4539b191d3 |
 | src/scenes/DefeatEventScene.ts | 985a85c2131be1d2bfe05abb424efe747b7c581a160e6c0263bb3ed5a4a8c69f |
 | src/ui/battleLogStyle.ts | ff5526c7c6a9d7b3a712f394076fd35949b1ffd68782d8df12f269177756d88c |
 | src/ui/conversation.ts | 500a2934d12c4875367d47030e30b5ebf13a15b8dc004eaeb59d2834569cc80e |

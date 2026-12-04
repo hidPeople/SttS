@@ -18,7 +18,7 @@ export function portraitEffectPreloadIds(selection: PortraitSelection, context: 
       } else {
         const definition = STATUS_DESCRIPTIONS[effect.status];
         let status: string = effect.status;
-        let stacks = definition.durationTurns ?? (definition.singleStack ? 1 : (projected.statusStacks.get(status) ?? 0) + (effect.stacks ?? effect.randomAmount?.max ?? effect.amount));
+        let stacks = typeof definition.durationTurns === 'number' ? definition.durationTurns : (definition.singleStack ? 1 : (projected.statusStacks.get(status) ?? 0) + (effect.stacks ?? effect.randomAmount?.max ?? effect.amount));
         if (definition.exclusiveGroup) {
           const group = Object.entries(STATUS_DESCRIPTIONS).filter(([, candidate]) => candidate.exclusiveGroup === definition.exclusiveGroup);
           const currentRank = Math.max(0, ...group.filter(([id]) => projected.statuses.has(id)).map(([, d]) => d.groupRank ?? 0));

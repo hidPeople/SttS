@@ -4208,7 +4208,7 @@ export class BattleScene extends Phaser.Scene {
       values.push(`${localize(l('Current multiplier', '現在の倍率'))}: ×${Number(this.statusRuntime.growthMultiplier(combatant, status).toFixed(3))}`);
     }
     if (stacks > 1) {
-      values.push(`${localize(definition.durationTurns || definition.stackTurns ? l('Turns', '残りターン') : l('Stacks', 'スタック数'))}: ${stacks}`);
+      values.push(`${localize(definition.durationTurns ? l('Turns', '残りターン') : l('Stacks', 'スタック数'))}: ${stacks}`);
     }
     this.showStatusTooltipText(statusTipDescription(status, SETTINGS_STATE.language,
       text => this.localizeDisplayText(text), ownerType, values.join('\n')), x, y);
@@ -6559,7 +6559,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (definition.durationTurns) {
-      this.statusRuntime.applyDuration(target, status, this.isPlayerTurn);
+      this.statusRuntime.applyDuration(target, status, this.isPlayerTurn, stacks);
       if (this.isPlayerTurn) this.statusRuntime.countActive(this.player);
       return { label: status, appliedStatus: status, changed: true };
     }
