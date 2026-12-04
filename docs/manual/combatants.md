@@ -14,6 +14,7 @@
 
 カード側は通常の `status` 効果で対象の敵に状態を付与します。以下は [statuses.ts](../../src/data/statuses.ts) の任意設定です。
 
+- `epRetaliation` はプレイヤー用です。敵の行動で実EPダメージを受けた時、1スタックにつき攻撃元へ `amount`、自身の被攻撃部位へ `selfAmount` のEP基本ダメージを与えます。両フィールドが必須です。
 - `sharesReceivedEp: true` は、同じ状態の所持者の誰かが受けた実EPダメージを、残りの所持者全員に同じ値で1回ずつ与えます。プレイヤーにも自動付与され、残りターンは生存する共有先の最大値に揃います。`allowedOwners` には両者を指定します。
 - `copyPlayerSensitivity` に部位IDを指定すると、敵はその部位のプレイヤーの被EP倍率を使います。ダメージのたびに再計算します。
 - `durationTurns: 'stacks'` は1スタックを1ターンとして加算し、次のプレイヤーターン開始ごとに1減らします。`consumeEachTurn: 0` を使います。`requiresEp: true` でEPゲージのある対象に限定できます。

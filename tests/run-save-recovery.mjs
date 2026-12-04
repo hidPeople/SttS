@@ -7,11 +7,11 @@ import ts from 'typescript';
 const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
 try {
-  for (const name of ['models/comboRules', 'models/runSaves', 'models/saveCompatibility', 'models/storageErrors', 'models/RunState', 'models/Deck', 'models/Combatants', 'models/statusRuntime', 'models/turnEpEffects', 'models/tutorialTips', 'data/player', 'data/enemies', 'data/cards', 'data/tutorialTips']) {
+  for (const name of ['models/comboRules', 'models/runSaves', 'models/saveCompatibility', 'models/storageErrors', 'models/RunState', 'models/Deck', 'models/Combatants', 'models/statusRuntime', 'models/tutorialTips', 'data/player', 'data/enemies', 'data/cards', 'data/tutorialTips']) {
     Object.assign(m, await server.ssrLoadModule(`/src/${name}.ts`));
   }
   const { RunSaveStore, RUN_SAVES, retryableBattleAutoSave, normalizeSave, SAVE_VERSION, createInitialRunState,
-    Deck, Player, Enemy, StatusRuntime, TurnEpEffects, TutorialTipRuntime, PLAYER_DEFINITION, ENEMY_DEFINITIONS, CARD_DEFINITIONS, TUTORIAL_TIPS } = m;
+    Deck, Player, Enemy, StatusRuntime, TutorialTipRuntime, PLAYER_DEFINITION, ENEMY_DEFINITIONS, CARD_DEFINITIONS, TUTORIAL_TIPS } = m;
   const memory = (raw = null) => ({ raw, fail: false, async read() { return this.raw; }, async write(v) {
     if (this.fail) throw { code: 'ENOSPC' }; this.raw = v;
   }, async remove() { if (this.fail) throw { code: 'EACCES' }; this.raw = null; } });
@@ -21,7 +21,7 @@ try {
   enemies[0].addStatus('SuccubusFluid', 2);
   clock.advance(player, enemies, 0);
   clock.applyDuration(player, 'Aphrodisiac', true); clock.applyDuration(enemies[1], 'Aphrodisiac', false); clock.countActive(player);
-  const links = new TurnEpEffects(); enemies[1].addStatus('SharedSensation', 2); player.addStatus('SharedSensation', 2); enemies[0].addStatus('SensitivityTransfer', 2); links.retaliate(enemies[0],4,2);
+  enemies[1].addStatus('SharedSensation', 2); player.addStatus('SharedSensation', 2); enemies[0].addStatus('SensitivityTransfer', 2); player.addStatus('PleasureReflection', 2);
   const deck = new Deck([CARD_DEFINITIONS.strike]); deck.draw(1);
   const generated = { ...CARD_DEFINITIONS.pullout, purgeStatus: 'InsertA' };
   deck.addToHand(generated);
@@ -43,7 +43,7 @@ try {
         recentOrgasmByPart: player.recentOrgasmByPart, statusActiveTurns: player.statusActiveTurns,
         statusDrainCounts: [], epDamageRecords: [], lastEpDamageParts: ['M'] },
       enemies: enemies.map(e => e.snapshot()), deck: savedDeck, statusRuntime: clock.snapshot([player, ...enemies]),
-      turnEpEffects: links.snapshot(enemies), shownTutorialTips: tips.snapshot(),
+      shownTutorialTips: tips.snapshot(),
     },
   };
   const storage = memory(), store = new RunSaveStore(); await store.initialize(storage);
@@ -78,8 +78,7 @@ try {
     assert.deepEqual([...nextPlayer.statuses], [...player.statuses]);
     assert.deepEqual([...nextEnemies[1].statuses], [...enemies[1].statuses]);
   }
-  const nextLinks = new TurnEpEffects(); nextLinks.restore(state.turnEpEffects, nextEnemies);
-  assert.deepEqual(nextLinks.retaliations(nextEnemies[0]),[{amount:4,selfAmount:2}]);
+  assert.equal(nextPlayer.statuses.get('PleasureReflection'), 2);
   assert.equal(state.comboCounters.burusera,2);
   const nextTips = new TutorialTipRuntime(TUTORIAL_TIPS); nextTips.restore(state.shownTutorialTips);
   assert.deepEqual(nextTips.snapshot(), tips.snapshot());
@@ -139,7 +138,7 @@ try {
   const broken = JSON.parse(JSON.stringify(saved));
   broken.run.deckIds.push('missing-card'); delete broken.run.playerOrgasmByPart;
   broken.sceneState.enemies[1].statuses = []; broken.sceneState.player.statuses = [];
-  broken.sceneState.enemies[0].statuses = []; broken.sceneState.turnEpEffects.sensitivity = [[0, 'C']];
+  broken.sceneState.enemies[0].statuses = []; broken.sceneState.turnEpEffects = { sensitivity: [[0, 'C']], retaliation: [[0,4,2], [1,4,2]] };
   broken.sceneState.turnEpEffects.shared = [1, 999]; broken.sceneState.player.statuses.push(['unknown-status', 5]);
   broken.sceneState.player.epDamageRecords.push({ amount: 'oops', parts: null });
   broken.sceneState.deck.hand[1].link.enemyIndex = 999;
@@ -147,7 +146,7 @@ try {
   assert.equal(fixed.save.sceneState.deck.hand.length, 3);
   assert.deepEqual(fixed.save.run.deckIds, run.deckIds);
   assert.deepEqual(fixed.save.sceneState.enemies[1].statuses, [['SharedSensation', 1]]);
-  assert.deepEqual(fixed.save.sceneState.player.statuses, [['SharedSensation', 1]]);
+  assert.deepEqual(fixed.save.sceneState.player.statuses, [['PleasureReflection', 2], ['SharedSensation', 1]]);
   assert.deepEqual(fixed.save.sceneState.enemies[0].statuses, [['SensitivityTransfer', 1]]);
   const missing = normalizeSave({ slot: 1, scene: 'battle', run: {}, preview: {} });
   assert.equal(missing.restartedBattle, true); assert.equal(missing.save.sceneState, undefined);
@@ -193,7 +192,7 @@ try {
   let running = false;
   const h = new Harness(); Object.assign(h, { resumeState: state, deck: new Deck([]), enemies: nextEnemies,
     events: new EventEmitter(), sys: { isActive: () => running }, player: nextPlayer,
-    enemyLinkedCards: new WeakMap(), comboRelics: new m.ComboRelics(), turnEpEffects: new TurnEpEffects(), tutorialTips: { restoreShown: ids => nextTips.restore(ids) },
+    enemyLinkedCards: new WeakMap(), comboRelics: new m.ComboRelics(), tutorialTips: { restoreShown: ids => nextTips.restore(ids) },
     enemyViews: [], createPulloutCardDefinitionForEnemy: (enemy, status) => ({ ...CARD_DEFINITIONS.pullout, purgeStatus: status }),
     setTurnOverlayColor() {}, selectEnemy() {}, updateHud() {},
     renderHand() { this.displayedHand = this.deck.hand.map(card => card.uid); },

@@ -3,6 +3,7 @@ import type { LocalizedText } from './localization';
 import type { PlayerState } from '../data/playerStates';
 
 export type StatusEffect =
+  | 'PleasureReflection'
   | 'SharedSensation'
   | 'SensitivityTransfer'
   | 'SuccubusFluid'
@@ -70,7 +71,6 @@ export type EffectKind =
   | 'repeatSequence' // hpCost/statusCostを各回の前に支払いsequenceを最大amount回。生存接続先・HP余力・スタック不足で停止。times/chance/percentOf/perStackは子効果側で設定。
   | 'blockToHpDamage' // playerのblock×amountを切上げて消費し、対象へ同量のHP攻撃。0<amount<=1。
   | 'epReserveGain' // player専用。amount×percentOf等の分だけEP下限を増加。上限は有効最大EP×リセット下限上限率。
-  | 'retaliation' // 対象敵のEP攻撃に反撃。amount=敵へのEP、selfAmount=自傷。次の自分のターン開始まで、重複可。
   | 'inspectDeck' // 山札上amount枚を閲覧。takeCount枚を手札へ、残りを任意に捨てる。player専用。
   | 'exhaustHandDraw' // 手札から任意枚数を戦闘中除外し、同枚数ドロー。player専用、amount=0。
   | 'removeGeneratedCards' // 手札・山札・捨て札の生成由来カードを全消去。player専用、amount=0。
@@ -320,7 +320,6 @@ export interface EffectDefinition {
   sequence?: EffectDefinition[]; // repeatSequenceの1巡分。記載順に実行。
   hpCost?: number; // repeatSequenceの各回に支払うHP。ブロックを無視し、支払後HP1以上を必要とする。
   statusCost?: { status: StatusEffect; amount: number }; // repeatSequenceの各回に消費する状態。
-  selfAmount?: number; // retaliationの追加自傷。部位は起点の敵攻撃を引き継ぐ。
   unlessPlayerOrgasm?: boolean; // 今回のカード使用で一度でも絶頂した場合は実行しない。
 
   takeCount?: number; // inspectDeck: 手札へ取る枚数（1以上）。候補不足なら存在枚数まで。
@@ -428,6 +427,7 @@ export interface StatusTriggerDefinition {
 }
 
 export interface StatusDefinition {
+  epRetaliation?: { amount: number; selfAmount: number }; // 敵の行動でプレイヤーが実EPダメージを受けるたび、スタックごとに攻撃元と自身へ与えるEP基本量。
   sharesReceivedEp?: boolean; // 同じ状態の全員で実被EP量を共有。プレイヤーの残り数は生存する敵の最大値。
   copyPlayerSensitivity?: EpDamagePart; // 敵の被EP倍率をプレイヤーの指定部位の現在倍率で置き換える。
   epGrowthPerTurn?: number; // 所持中、プレイヤーのターン開始ごとに被EP倍率へこの値^スタック数を乗算。省略時なし、1以上。

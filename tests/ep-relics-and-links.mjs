@@ -7,9 +7,9 @@ import { createServer } from 'vite';
 const server = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
 try {
-  for (const name of ['models/Deck', 'models/comboRules', 'models/portraitOverlay', 'models/Combatants', 'models/types', 'models/localization', 'models/gameText', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/statusConsumption', 'models/relicRules', 'models/turnEpEffects', 'models/cardDescription', 'data/cards', 'data/relics', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders', 'data/bodyParts']) Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
+  for (const name of ['models/Deck', 'models/comboRules', 'models/portraitOverlay', 'models/Combatants', 'models/types', 'models/localization', 'models/gameText', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/statusConsumption', 'models/relicRules', 'models/cardDescription', 'data/cards', 'data/relics', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders', 'data/bodyParts']) Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
 } finally { await server.close(); }
-const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, CARD_DEFINITIONS, STATUS_DESCRIPTIONS, EFFECT_TIMINGS, FLAVOR_EVENTS, TurnEpEffects, StatusRuntime, effect: makeEffect } = m;
+const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, CARD_DEFINITIONS, STATUS_DESCRIPTIONS, EFFECT_TIMINGS, FLAVOR_EVENTS, StatusRuntime, effect: makeEffect } = m;
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'roundModifiedPlayerEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'runContinuousPlayerOrgasmFinalHooks', 'applyContinuousPlayerOrgasmHpDamage', 'continuousPlayerOrgasmHpDamagePerOrgasm', 'applyEffectHpDamage'];
@@ -76,7 +76,7 @@ function fresh(relics = []) {
   s.deck = new m.Deck([]); s.flushComboActions = async () => {};
   s.player = new Player({ ...PLAYER_DEFINITION, relics, maxHp: 100, maxEp: 1000 });
   s.enemies = [new Enemy({ ...ENEMY_DEFINITIONS.grunt, maxHp: 100, maxEp: 1000 }), new Enemy({ ...ENEMY_DEFINITIONS.grunt, maxHp: 100, maxEp: 1000 })];
-  s.enemy = s.enemies[0]; s.turnEpEffects = new TurnEpEffects(); s.statusRuntime = new StatusRuntime();
+  s.enemy = s.enemies[0]; s.statusRuntime = new StatusRuntime();
   s.epDamageDepth = s.sharedEpDamageDepth = 0; s.pendingSharedEpDamage = []; s.pendingOrgasmRelicDamage = [];
   s.isPlayerTurn = true; s.playerOrgasmNextFlashCount = 5; s.playerOrgasmsThisCycle = 0; s.playerBars = {}; s.hits = []; s.misses = 0;
   s.sys = { isActive: () => true };
@@ -518,14 +518,22 @@ test('connection spread occurs before damage and counters can stop a defeated en
 
 
 test('retaliation responds per actual enemy hit, stacks without a cap, copies parts and cannot trigger itself', async () => {
-  const s=fresh(); s.turnEpEffects.retaliate(s.enemy,4,2); s.turnEpEffects.retaliate(s.enemy,4,2);
-  s.mergeEffectExecutionResult=(a,b)=>{for(const [e,n]of b.damagedEnemies)a.damagedEnemies.set(e,n);};
-  const c=context(s,{source:'enemyIntent',actor:s.enemy});
-  for(let i=0;i<4;i++)await s.applyEffectEpDamage(makeEffect('epDamage','player',1,{epDamageParts:['M']}),s.player,1,c,result());
-  assert.equal(s.enemy.ep,32);assert.equal(s.player.ep,20);
-  const before=s.enemy.ep;
-  await s.applyEffectEpDamage(makeEffect('epDamage','player',1),s.player,0,c,result());assert.equal(s.enemy.ep,before);
-  s.turnEpEffects.clear();assert.equal(s.turnEpEffects.retaliations(s.enemy).length,0);
+  const s = fresh(); enableConnectionStatusEffects(s);
+  const card = CARD_DEFINITIONS.reprisal;
+  for (let i = 0; i < 2; i++) await s.executeEffects(card.effects, context(s, { source: 'card', card }));
+  await s.startTurnCounters();
+  assert.equal(s.player.statuses.get('PleasureReflection'), 2);
+  s.mergeEffectExecutionResult = (a, b) => { for (const [e, n] of b.damagedEnemies) a.damagedEnemies.set(e, n); };
+  const effect = makeEffect('epDamage', 'player', 1, { epDamageParts: ['M'] });
+  for (const actor of s.enemies) {
+    const attack = context(s, { source: 'enemyIntent', actor });
+    await s.applyEffectEpDamage(effect, s.player, 1, attack, result());
+    await s.applyEffectEpDamage(effect, s.player, 0, attack, result());
+  }
+  assert.deepEqual(s.enemies.map(enemy => enemy.ep), [10, 10]);
+  assert.equal(s.player.ep, 10);
+  await s.applyEffectEpDamage(effect, s.player, 1, context(s, { source: 'card' }), result());
+  assert.deepEqual(s.enemies.map(enemy => enemy.ep), [10, 10]);
 });
 test('card EP totals include shared and retaliation damage but exclude relic-origin damage and its shared copies',async()=>{
   for(const source of ['card','relic']){

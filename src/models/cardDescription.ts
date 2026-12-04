@@ -139,7 +139,6 @@ export function cardDescriptionLines(card: CardDefinition, language: Language = 
       hpCost: segments(String(effect.hpCost ?? 0)),
       statusCost: segments(String(effect.statusCost?.amount ?? 0)),
       costStatus: effect.statusCost ? term(effect.statusCost.status) : [],
-      selfAmount: segments(String(effect.selfAmount ?? 0)),
       sequence: (effect.sequence ?? []).flatMap(child => cardDescriptionLines({ ...card, description: undefined, recallFromDiscard: undefined, connection: undefined, conditions: [], effects: [child], categories: [], vanish: false, temporary: false, textOrder: ['effects'] }, language, context))
         .filter(line => line.length > 0).flatMap((line, index) => [...segments(index ? '\n' : ''), ...line]),
       take: segments(String(effect.takeCount ?? 1)),

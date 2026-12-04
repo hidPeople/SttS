@@ -13,7 +13,7 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
 
-<code>'SharedSensation' &#124; 'SensitivityTransfer' &#124; 'SuccubusFluid' &#124; 'Starvation' &#124; 'Hunger' &#124; 'ExtremeFatigue' &#124; 'Charm' &#124; 'Aphrodisiac' &#124; 'TurnedOn' &#124; 'InfestedA_AphrodisiacSlime' &#124; 'InfestedV_AphrodisiacSlime' &#124; 'Aftershocks' &#124; 'Horny' &#124; 'InHeat' &#124; 'Frustrated' &#124; 'DesperateToCum' &#124; 'IntrudedA' &#124; 'IntrudedV' &#124; 'IntrudedM' &#124; 'InsertA' &#124; 'InsertV' &#124; 'InsertM' &#124; 'InfestedA_Slime' &#124; 'InfestedV_Slime' &#124; 'MultipleOrgasms' &#124; 'OrgasmsHell' &#124; 'MultipleOrgasmsTorture' &#124; 'Fainted' &#124; 'Focused' &#124; 'Bound' &#124; 'Escaping' &#124; 'Binding' &#124; 'ASensitivityLv1' &#124; 'ASensitivityLv2' &#124; 'ASensitivityLv3' &#124; 'ASensitivityLv4' &#124; 'ASensitivityLv5' &#124; 'BSensitivityLv1' &#124; 'BSensitivityLv2' &#124; 'BSensitivityLv3' &#124; 'BSensitivityLv4' &#124; 'BSensitivityLv5' &#124; 'CSensitivityLv1' &#124; 'CSensitivityLv2' &#124; 'CSensitivityLv3' &#124; 'CSensitivityLv4' &#124; 'CSensitivityLv5' &#124; 'VSensitivityLv1' &#124; 'VSensitivityLv2' &#124; 'VSensitivityLv3' &#124; 'VSensitivityLv4' &#124; 'VSensitivityLv5' &#124; 'MSensitivityLv1' &#124; 'MSensitivityLv2' &#124; 'MSensitivityLv3' &#124; 'MSensitivityLv4' &#124; 'MSensitivityLv5'</code>
+<code>'PleasureReflection' &#124; 'SharedSensation' &#124; 'SensitivityTransfer' &#124; 'SuccubusFluid' &#124; 'Starvation' &#124; 'Hunger' &#124; 'ExtremeFatigue' &#124; 'Charm' &#124; 'Aphrodisiac' &#124; 'TurnedOn' &#124; 'InfestedA_AphrodisiacSlime' &#124; 'InfestedV_AphrodisiacSlime' &#124; 'Aftershocks' &#124; 'Horny' &#124; 'InHeat' &#124; 'Frustrated' &#124; 'DesperateToCum' &#124; 'IntrudedA' &#124; 'IntrudedV' &#124; 'IntrudedM' &#124; 'InsertA' &#124; 'InsertV' &#124; 'InsertM' &#124; 'InfestedA_Slime' &#124; 'InfestedV_Slime' &#124; 'MultipleOrgasms' &#124; 'OrgasmsHell' &#124; 'MultipleOrgasmsTorture' &#124; 'Fainted' &#124; 'Focused' &#124; 'Bound' &#124; 'Escaping' &#124; 'Binding' &#124; 'ASensitivityLv1' &#124; 'ASensitivityLv2' &#124; 'ASensitivityLv3' &#124; 'ASensitivityLv4' &#124; 'ASensitivityLv5' &#124; 'BSensitivityLv1' &#124; 'BSensitivityLv2' &#124; 'BSensitivityLv3' &#124; 'BSensitivityLv4' &#124; 'BSensitivityLv5' &#124; 'CSensitivityLv1' &#124; 'CSensitivityLv2' &#124; 'CSensitivityLv3' &#124; 'CSensitivityLv4' &#124; 'CSensitivityLv5' &#124; 'VSensitivityLv1' &#124; 'VSensitivityLv2' &#124; 'VSensitivityLv3' &#124; 'VSensitivityLv4' &#124; 'VSensitivityLv5' &#124; 'MSensitivityLv1' &#124; 'MSensitivityLv2' &#124; 'MSensitivityLv3' &#124; 'MSensitivityLv4' &#124; 'MSensitivityLv5'</code>
 
 ## AttackAttribute
 
@@ -43,7 +43,7 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
 
-<code>'repeatSequence' &#124; 'blockToHpDamage' &#124; 'epReserveGain' &#124; 'retaliation' &#124; 'inspectDeck' &#124; 'exhaustHandDraw' &#124; 'removeGeneratedCards' &#124; 'transformGeneratedCards' &#124; 'chooseEffect' &#124; 'clearConnections' &#124; 'hpDamage' &#124; 'epDamage' &#124; 'hpHeal' &#124; 'epHeal' &#124; 'epReserveHeal' &#124; 'block' &#124; 'drawCards' &#124; 'addCardToHand' &#124; 'energyGain' &#124; 'status' &#124; 'removeStatus' &#124; 'discardHand' &#124; 'setEpReserve' &#124; 'setEpReserveRatio' &#124; 'setEp' &#124; 'setEpRatio' &#124; 'retainBlock' &#124; 'hpDrain'</code>
+<code>'repeatSequence' &#124; 'blockToHpDamage' &#124; 'epReserveGain' &#124; 'inspectDeck' &#124; 'exhaustHandDraw' &#124; 'removeGeneratedCards' &#124; 'transformGeneratedCards' &#124; 'chooseEffect' &#124; 'clearConnections' &#124; 'hpDamage' &#124; 'epDamage' &#124; 'hpHeal' &#124; 'epHeal' &#124; 'epReserveHeal' &#124; 'block' &#124; 'drawCards' &#124; 'addCardToHand' &#124; 'energyGain' &#124; 'status' &#124; 'removeStatus' &#124; 'discardHand' &#124; 'setEpReserve' &#124; 'setEpReserveRatio' &#124; 'setEp' &#124; 'setEpRatio' &#124; 'retainBlock' &#124; 'hpDrain'</code>
 
 ## StatusOwner
 
@@ -276,7 +276,6 @@
 | <code>statusCost</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | repeatSequenceの各回に消費する状態。 |
 | <code>statusCost.status</code> | 親を設定時必須 | <code>StatusEffect</code> | statuses.ts / STATUS_DESCRIPTIONS（StatusEffect） |
 | <code>statusCost.amount</code> | 親を設定時必須 | <code>number</code> |  |
-| <code>selfAmount</code> | 任意 | <code>number</code> | retaliationの追加自傷。部位は起点の敵攻撃を引き継ぐ。 |
 | <code>unlessPlayerOrgasm</code> | 任意 | <code>boolean</code> | 今回のカード使用で一度でも絶頂した場合は実行しない。 |
 | <code>takeCount</code> | 任意 | <code>number</code> | inspectDeck: 手札へ取る枚数（1以上）。候補不足なら存在枚数まで。 |
 | <code>choices</code> | 任意 | <code>EffectDefinition[]</code> | chooseEffect: 選択肢。textIdとgrowthUsesで個体別の成長を設定。 |
@@ -421,6 +420,9 @@
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
+| <code>epRetaliation</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | 敵の行動でプレイヤーが実EPダメージを受けるたび、スタックごとに攻撃元と自身へ与えるEP基本量。 |
+| <code>epRetaliation.amount</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epRetaliation.selfAmount</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>sharesReceivedEp</code> | 任意 | <code>boolean</code> | 同じ状態の全員で実被EP量を共有。プレイヤーの残り数は生存する敵の最大値。 |
 | <code>copyPlayerSensitivity</code> | 任意 | <code>EpDamagePart</code> | 敵の被EP倍率をプレイヤーの指定部位の現在倍率で置き換える。 |
 | <code>epGrowthPerTurn</code> | 任意 | <code>number</code> | 所持中、プレイヤーのターン開始ごとに被EP倍率へこの値^スタック数を乗算。省略時なし、1以上。 |

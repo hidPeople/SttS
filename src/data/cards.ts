@@ -2558,16 +2558,10 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     rarity: 'uncommon',
     categories: ['caress', 'lust', 'noMotion'],
     cost: 1,
-    effects: [effect('retaliation', 'selectedEnemy', 4, { selfAmount: 2 })],
+    description: l('Gain {player.status.status} for this battle.', 'この戦闘中、自身に{player.status.status}を付与する。'),
+    effects: [effect('status', 'player', 1, { status: 'PleasureReflection' })],
     flavors: {
       [FLAVOR_EVENTS.Card.Play]: [
-        {
-          conditions: [condition('hasEp', 'eq', { target: 'selectedEnemy', value: false })],
-          suppressKinds: ['quote'],
-          lines: [
-            { kind: 'narration', text: l('She cannot use pleasure to retaliate against this enemy.', 'この敵には、快感でやり返すことはできない。') },
-          ],
-        },
         {
           conditions: [condition('playerState', 'has', { playerState: 'Gagged' })],
           lines: [

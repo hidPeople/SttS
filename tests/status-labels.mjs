@@ -12,7 +12,7 @@ await vite.close();
 
 test('every current status uses its gameplay colour or an explicit presentation exception', () => {
   const expected = {
-    pink: ['Starvation', 'Charm', 'TurnedOn', 'Aphrodisiac', 'Horny', 'InHeat', 'Frustrated', 'DesperateToCum',
+    pink: ['PleasureReflection', 'Starvation', 'Charm', 'TurnedOn', 'Aphrodisiac', 'Horny', 'InHeat', 'Frustrated', 'DesperateToCum',
       'IntrudedA', 'IntrudedM', 'IntrudedV', 'InsertA', 'InsertM', 'InsertV', 'InfestedA_Slime', 'InfestedV_Slime',
       'InfestedA_AphrodisiacSlime', 'InfestedV_AphrodisiacSlime', 'MultipleOrgasms', 'OrgasmsHell',
       'MultipleOrgasmsTorture', 'Bound', 'Escaping', 'Binding', 'SuccubusFluid', 'SharedSensation', 'SensitivityTransfer'],

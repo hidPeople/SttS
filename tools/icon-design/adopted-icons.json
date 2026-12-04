@@ -520,6 +520,14 @@
       "source": "image/icon/candidates/burusera-revision/burusera-C.png",
       "target": "image/icon/Relic/burusera.png",
       "sha256": "1c1157ccb5d5e2d23f13078021cca532090287f87cd60b07344c08114530df87"
+    },
+    {
+      "kind": "Status",
+      "id": "PleasureReflection",
+      "variant": "C",
+      "source": "image/icon/candidates/pleasure-reflection/C.png",
+      "target": "image/icon/Status/PleasureReflection.png",
+      "sha256": "740c9dea99663264086b54f460dd936ec04b463b150810bb4cfca4251c0e9153"
     }
   ]
 }

@@ -28,7 +28,7 @@ function fresh() {
  h.deck={removeFromHand:()=>({})};h.targetsEnemy=()=>false;h.cardColor=()=>0;
  h.cardEffectsInExecutionOrder=()=>[];h.prefetchPlayerPortraitEffects=()=>{};
  for(const name of ['rejectCardPlay','hideStatusTooltip','markCardExiting','renderHand','updateHud','refreshHandCardUsabilities','setPlayerSensitivityLevel']) h[name]=()=>{};
- h.statusRuntime={advance:()=>{}};h.turnEpEffects={clear(){}};h.notifyAutomaticStatusChanges=async()=>{};
+ h.statusRuntime={advance:()=>{}};h.notifyAutomaticStatusChanges=async()=>{};
  return h;
 }
 function play(h,cardId,cost=0) {

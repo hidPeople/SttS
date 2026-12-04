@@ -1404,6 +1404,24 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     ],
   }),
 // ===================================================================
+  PleasureReflection: defineStatus({
+    name: l('Pleasure Reflection', '快感反射'),
+// ===================================================================
+    tipFlavor: l('Tease me and I’ll tease you right back!', '責められたら責め返す！'),
+    description: l(
+      '• Whenever an enemy deals EP damage to you, deal {value:epRetaliation.amount} EP damage to that enemy. You take {value:epRetaliation.selfAmount} additional EP damage from the recoil.',
+      '・相手からEPダメージを受けるたび、相手のEPに{value:epRetaliation.amount}ダメージ。反動で自身のEPに追加で{value:epRetaliation.selfAmount}ダメージ。',
+    ),
+    remain: 0,
+    consumeEachTurn: 0,
+    allowedOwners: ['player'],
+    epRetaliation: { amount: 5, selfAmount: 2 },
+    // アイコン画像: PleasureReflection.png / 上は左向き、下は右向きのピンクの矢印と小さなハート。
+    iconText: '⇄',
+    iconColor: 0xc15183,
+    triggers: [],
+  }),
+// ===================================================================
   SharedSensation: defineStatus({
     name: l('Shared Sensation', '感覚共有'),
 // ===================================================================

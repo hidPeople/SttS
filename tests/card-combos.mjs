@@ -5,9 +5,9 @@ import ts from 'typescript';
 import { createServer } from 'vite';
 const server = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
-try { for (const name of ['models/Deck','models/Combatants','models/comboRules','models/turnEpEffects','models/cardTactics','models/conditions','models/statusRuntime','models/types','models/localization','models/RunState','models/saveCompatibility','data/cards','data/relics','data/player','data/enemies','data/statuses','data/effectBuilders']) Object.assign(m, await server.ssrLoadModule('/src/'+name+'.ts')); }
+try { for (const name of ['models/Deck','models/Combatants','models/comboRules','models/cardTactics','models/conditions','models/statusRuntime','models/types','models/localization','models/RunState','models/saveCompatibility','data/cards','data/relics','data/player','data/enemies','data/statuses','data/effectBuilders']) Object.assign(m, await server.ssrLoadModule('/src/'+name+'.ts')); }
 finally { await server.close(); }
-const { Deck, ComboRelics, TurnEpEffects, Player, Enemy, CARD_DEFINITIONS: cards, RELIC_DEFINITIONS: relics, PLAYER_DEFINITION, ENEMY_DEFINITIONS } = m;
+const { Deck, ComboRelics, Player, Enemy, CARD_DEFINITIONS: cards, RELIC_DEFINITIONS: relics, PLAYER_DEFINITION, ENEMY_DEFINITIONS } = m;
 const source = ts.createSourceFile('battle.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),99,true);
 const cls = source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
 const names = ['applyStatusToCombatant','canApplyEnemyBodyPartStatus','enemyHasBodyPartStatus','bodyPartStatusForKind','enemyBodyPartStatus','drawCards','executeEffect','executeEffects','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardPlayBlockReason','cardPrimaryTargetEnemy','selectEnemy','cardTargetOccupancyMessage','rejectCardPlay','playCard','resolveFlavorLines','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','queueComboEvent','flushComboActions','presentDefeatedEnemies','applyCardEffect','applyExclusiveStatus','highestStatusInGroup','nextStatusForGroup','maxStatusGroupRank','statusForGroupRank'];
@@ -120,12 +120,6 @@ test('self-only card activation occurs once, excludes relic damage to both sides
   assert.equal(h.events.some(e=>e[0]==='pulse'&&e[1]==='provocateur'),expected);
  }
 });
-test('retaliation stacks independently, serializes enemy indices, and expires together at next turn',()=>{
- const h=fresh(),links=new TurnEpEffects();links.retaliate(h.enemy,4,2);links.retaliate(h.enemy,4,2);
- const restored=new TurnEpEffects();restored.restore(links.snapshot(h.enemies),h.enemies);assert.equal(restored.retaliations(h.enemy).length,2);restored.clear();assert.deepEqual(restored.retaliations(h.enemy),[]);
-});
-
-
 test('automatic draw overflow resolves discard relics even with a full hand and no card effect',async()=>{
  const h=fresh(['burusera']);h.deck.onDiscard=cards=>h.queueComboEvent({kind:'discard',count:cards.length});
  for(let i=0;i<10;i++)h.deck.addToHand(cards.strike);
@@ -136,12 +130,10 @@ test('automatic draw overflow resolves discard relics even with a full hand and 
  assert.equal(h.events.filter(e=>e[0]==='ep'&&e[1]==='enemy').length,1);
 });
 
-test('reprisal can be played against an EP-less enemy and uses the ordinary zero EP damage presentation',async()=>{
- const h=fresh();h.turnEpEffects=new TurnEpEffects();h.enemy=new Enemy(ENEMY_DEFINITIONS.slime);h.enemies=[h.enemy];
- assert.equal(h.cardPlayBlockReason(cards.reprisal),undefined);
- await h.executeEffects(cards.reprisal.effects,context(h,cards.reprisal));
- assert.deepEqual(h.turnEpEffects.retaliations(h.enemy),[]);
- assert.ok(h.events.some(e=>e[0]==='ep'&&e[1]==='enemy'&&e[2]===0));
+test('reprisal remains playable with only an EP-less enemy', () => {
+ const h = fresh(); h.enemy = new Enemy(ENEMY_DEFINITIONS.slime); h.enemies = [h.enemy];
+ assert.equal(h.cardPlayBlockReason(cards.reprisal), undefined);
+ assert.equal(cards.reprisal.effects[0].target, 'player');
 });
 
 test('combo flavor fires once per applied action, preserves random target and never runs without an application', async () => {

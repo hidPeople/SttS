@@ -164,8 +164,6 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
               sourceId: typeof e.sourceId === 'string' ? e.sourceId : undefined }]; }) },
         enemies, deck: { drawPile, hand, discardPile, exhaustedPile, nextUid },
         shownTutorialTips: arr(s.shownTutorialTips).filter(v => typeof v === 'string') as string[],
-        turnEpEffects: { retaliation: arr(effects.retaliation ?? []).flatMap(v => Array.isArray(v) && validIndex(v[0])
-          ? [[v[0], num(v[1]), num(v[2])]] as [number, number, number][] : bad([])) },
       };
       // Older saves recorded these one-turn card effects separately from statuses.
       const migrateLink = (index: unknown, status: StatusEffect) => {
@@ -175,6 +173,10 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
         if (!enemy.statuses.some(([id]) => id === status)) enemy.statuses.push([status, 1]);
         if (status === 'SharedSensation' && !result.player.statuses.some(([id]) => id === status)) result.player.statuses.push([status, 1]);
       };
+      if (Array.isArray(effects.retaliation) && !result.player.statuses.some(([id]) => id === 'PleasureReflection')) {
+        const stacks = effects.retaliation.filter(entry => Array.isArray(entry) && validIndex(entry[0])).length;
+        if (stacks) result.player.statuses.push(['PleasureReflection', stacks]);
+      }
       if (Array.isArray(effects.shared)) effects.shared.forEach(index => migrateLink(index, 'SharedSensation'));
       if (Array.isArray(effects.sensitivity)) for (const entry of effects.sensitivity) {
         if (Array.isArray(entry) && EP_DAMAGE_PARTS.includes(entry[1])) migrateLink(entry[0], 'SensitivityTransfer');

@@ -62,7 +62,6 @@ import { installEndTurnPrompt } from '../ui/endTurnPrompt';
 import { CardInspection } from '../ui/cardInspection';
 import { StatusRuntime, sharedEpRecipients, sharedStatusTurns, syncSharedStatuses, blocksTurnStartEpRecovery, statusTargetAllowed } from '../models/statusRuntime';
 import { KeyboardNavigation, type Direction, type NavigationItem } from '../ui/keyboardNavigation';
-import { TurnEpEffects } from '../models/turnEpEffects';
 import { statusInitialFreeStacks, statusStacksPerEnergy } from '../models/statusConsumption';
 import Phaser from 'phaser';
 import { cardDescriptionLines, cardTermDescription, statusTipDescription, type CardTerm, type CardEffectPreview } from '../models/cardDescription';
@@ -325,7 +324,6 @@ export class BattleScene extends Phaser.Scene {
   private tutorialTips?: TutorialTips;
   private completedTurnEvents = new Map<number, number>();
   private overlayStatusesThisTurn = new Set<StatusEffect>();
-  private turnEpEffects = new TurnEpEffects();
   private defeatedEnemyPresented = new Set<Enemy>();
   private comboRelics = new ComboRelics();
   private comboActions: ComboAction[] = [];
@@ -588,7 +586,6 @@ export class BattleScene extends Phaser.Scene {
     this.arousedSigilTouchCount = 0;
     this.bodyTouchCount = 0;
     this.headTouchCount = 0;
-    this.turnEpEffects.clear();
     this.comboRelics.restore(); this.comboActions = []; this.flushingComboActions = false; this.cardEpTotals = undefined; this.defeatedEnemyPresented.clear();
     this.epDamageDepth = this.sharedEpDamageDepth = 0;
     this.resolvingCardSelfEpDamage = this.defeatFromCardSelfDamage = false;
@@ -775,7 +772,6 @@ export class BattleScene extends Phaser.Scene {
       const link = savedCards.get(card.uid)?.link;
       if (link && this.enemies[link.enemyIndex]) this.enemyLinkedCards.set(card.definition, this.enemies[link.enemyIndex]);
     }
-    this.turnEpEffects.restore(saved.turnEpEffects, this.enemies);
     this.comboRelics.restore(saved.comboCounters);
     this.tutorialTips?.restoreShown(saved.shownTutorialTips ?? []);
     this.completedTurnEvents = new Map(saved.completedTurnEvents);
@@ -818,7 +814,6 @@ export class BattleScene extends Phaser.Scene {
     const sceneState: BattleSceneSaveState = {
       rngState: this.rngState,
       statusRuntime: this.statusRuntime.snapshot([this.player, ...this.enemies]),
-      turnEpEffects: this.turnEpEffects.snapshot(this.enemies),
       comboCounters: this.comboRelics.snapshot(),
       shownTutorialTips: this.tutorialTips?.snapshot() ?? [],
       turn: this.statusRuntime.turn, orgasmHistory: this.statusRuntime.snapshot().orgasmHistory, isPlayerTurn: this.isPlayerTurn, canEndTurn: this.canEndTurn,
@@ -940,7 +935,6 @@ export class BattleScene extends Phaser.Scene {
 
   private async startTurnCounters(): Promise<void> {
     this.overlayStatusesThisTurn = new Set();
-    this.turnEpEffects.clear();
     this.lastPortraitCardId = undefined;
     this.refreshPlayerPortrait();
     const snapshots = [this.player, ...this.enemies].map(owner => ({ owner, before: new Map(owner.statuses) }));
@@ -2248,12 +2242,7 @@ export class BattleScene extends Phaser.Scene {
           continue;
         }
 
-        if (effect.kind === 'retaliation') {
-          if (target instanceof Enemy) {
-            if (this.turnEpEffects.retaliate(target, rawAmount, effect.selfAmount ?? 0)) result.onApplied?.(repeatContext);
-            else if (!target.isDefeated) await this.applyEffectEpDamage({ ...effect, kind: 'epDamage' }, target, 0, repeatContext, result);
-          }
-        } else if (effect.kind === 'epReserveGain' && target === this.player) {
+        if (effect.kind === 'epReserveGain' && target === this.player) {
           const next = Math.min(Math.floor(this.playerEffectiveMaxEp() * 0.9), this.playerEpReserveValue + rawAmount);
           if (next > this.playerEpReserveValue) result.onApplied?.(repeatContext);
           this.setPlayerEpReserveValue(next, this.playerEffectiveMaxEp(), true);
@@ -3066,13 +3055,20 @@ export class BattleScene extends Phaser.Scene {
         await this.runEnemyReactionsForPlayerSelfEpDamage(effect, amount, epDamageParts, context, result, 'afterPlayerSelfEpDamage');
       }
       if (received.amount > 0 && context.source === 'enemyIntent' && context.actor instanceof Enemy && !this.player.isDefeated) {
-        for (const counter of this.turnEpEffects.retaliations(context.actor)) {
-          if (context.actor.isDefeated || this.player.isDefeated) break;
-          this.mergeEffectExecutionResult(result, await this.executeEffects([
-            makeEffect('epDamage', 'selectedEnemy', counter.amount, { attackAttribute: 'love' }),
-            makeEffect('epDamage', 'player', counter.selfAmount, { attackAttribute: 'love', epDamageParts }),
-          ], this.battleEventContext({ source: 'card', damageOrigin: context.damageOrigin ?? 'card', sourceName: context.sourceName,
-            actor: this.player, selectedEnemy: context.actor })));
+        for (const [status, stacks] of [...this.player.statuses]) {
+          const counter = STATUS_DESCRIPTIONS[status].epRetaliation;
+          if (!counter || context.actor.isDefeated || this.player.isDefeated) continue;
+          void this.pulseStatusIcon(this.player, status);
+          const counterContext = this.battleEventContext({
+            source: 'status', sourceName: this.statusDisplayName(status), actor: this.player, statusOwner: this.player,
+            status, selectedEnemy: context.actor, triggerEnemy: context.actor,
+          });
+          for (let i = 0; i < stacks && !context.actor.isDefeated && !this.player.isDefeated; i++) {
+            this.mergeEffectExecutionResult(result, await this.executeEffects([
+              makeEffect('epDamage', 'selectedEnemy', counter.amount, { attackAttribute: 'love' }),
+              makeEffect('epDamage', 'player', counter.selfAmount, { attackAttribute: 'love', epDamageParts }),
+            ], counterContext));
+          }
         }
       }
     } finally {
@@ -5396,7 +5392,6 @@ export class BattleScene extends Phaser.Scene {
       || effect.kind === 'status'
       || effect.kind === 'hpDrain'
       || effect.kind === 'blockToHpDamage'
-      || effect.kind === 'retaliation'
     ));
   }
 

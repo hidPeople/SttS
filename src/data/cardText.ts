@@ -25,7 +25,6 @@ export const CARD_EFFECT_TEXT: Record<EffectKind, LocalizedText> = {
   repeatSequence: l('Consume {hpCost} HP and {statusCost} {costStatus}.\n{sequence}\nRepeat the above up to {amount} times.', 'HPを{hpCost}、{costStatus}を{statusCost}消費する。\n{sequence}\n上記を最大{amount}回繰り返す。'),
   blockToHpDamage: l('Consume {ratio}% of your Block (rounded up); deal that much HP damage to {target}.', 'ブロックの{ratio}%（切り上げ）を消費し、{target}のHPに消費量と同じダメージ。'),
   epReserveGain: l('Raise EP reserve by {amount}.', 'EPリセット下限を{amount}増やす。'),
-  retaliation: l('Until your next turn, whenever {target} damages your EP, deal {amount} EP damage back and take {selfAmount} EP damage to the same part. Stacks.', '次の自分のターンまで、{target}からEPダメージを受けるたび、相手のEPに{amount}ダメージ、自身の同じ部位に{selfAmount}EPダメージ。重ね掛け可。'),
   inspectDeck: l('Inspect the top {amount} cards. Take {take} into your hand; discard any of the rest.', '山札上{amount}枚を見て{take}枚を手札へ、好きな枚数を捨て札へ送る。'),
   exhaustHandDraw: l('Remove any cards from your hand for this battle, then draw that many.', '手札から好きな枚数をこの戦闘中除外し、その枚数引く。'),
   removeGeneratedCards: l('Remove all cards generated during this battle from your hand, draw and discard piles.', '手札・山札・捨て札の戦闘中に生成されたカードを全て消滅させる。'),

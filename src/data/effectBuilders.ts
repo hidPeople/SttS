@@ -235,7 +235,6 @@ export function effect(
     sequence: options.sequence,
     hpCost: options.hpCost,
     statusCost: options.statusCost,
-    selfAmount: options.selfAmount,
     unlessPlayerOrgasm: options.unlessPlayerOrgasm,
     targetConditions: options.targetConditions,
     textId: options.textId,

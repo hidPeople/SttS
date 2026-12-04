@@ -203,13 +203,12 @@ Battle.EnemyOrgasmでも `condition('flavorValue', 'eq', { valueKey: 'playerWill
 | repeatSequence | player / 最大巡回数（正の整数） | sequence（EffectDefinition配列、1件以上） | hpCostは1巡ごとの直接HP消費、省略0。statusCostはstatus（STATUS_DESCRIPTIONSのID）とamount（個数）の両方が必須。カードのconnectionで生存対象が見つかり、HPを払った後1以上残り、状態個数が足りる間だけ続行。sequenceは記載順で最後まで解決してから次巡を判定。繰り返しの入れ子は編集ツールで拒否 |
 | blockToHpDamage | 敵 / 消費割合（0より大きく1以下） | なし | 自身の現在ブロック×割合を切り上げて一度消費。消費量を通常のHPダメージとして対象へ与える。敵のブロックは有効。attackAttributeで演出指定 |
 | epReserveGain | player / 加算量 | なし | percentOfを付けると割合加算。リセット下限の上限まで増加し、現在EPがそれ未満なら同値へ上げる。EPダメージとして扱わず絶頂を起こさない |
-| retaliation | 敵 / 反撃EP基本量 | selfAmount（反撃時の自身へのEP基本量） | 次の自分のターン開始まで、対象敵の行動によって実際にEPダメージを受けるたび反撃。同じ攻撃部位へ自傷。複数適用は独立に加算し、反撃自体では再発動しない。EPなしの敵には無効 |
 
 `unlessPlayerOrgasm`は任意の真偽値。trueにしたカードの効果は通常効果の後へ並び、使用開始からその時点までにプレイヤーが絶頂していなければ実行します。説明にも条件を追加します。敵行動や単独レリックに付ける設定ではありません。
 
 `repeatSequence.flavors[FLAVOR_EVENTS.Effect.Trigger]`は各巡の**コスト支払い前**に評価されます。HP条件は消費前のHPです。下位sequenceの効果にも通常どおりflavorsを設定できます。最大回数・途中終了条件を台詞で決める必要はありません。
 
-自動説明テンプレートには`hpCost`・`statusCost`・`costStatus`・`sequence`・`selfAmount`が追加されています。sequenceは下位効果の共通説明、costStatusは状態名です。
+自動説明テンプレートには`hpCost`・`statusCost`・`costStatus`・`sequence`が追加されています。sequenceは下位効果の共通説明、costStatusは状態名です。
 
 
 `repeatSequence`本体の`times/chance/percentOf/perStack/randomAmount/targetConditions`は使用しません。対応する通常の子効果に設定します。`blockToHpDamage`は固定の消費割合を使い、`times/chance/percentOf/perStack/randomAmount`を使用しません。
@@ -405,6 +404,7 @@ Ctrlを押し直して保持すると、現在のTipsの全ページを順にス
 
 カード側は通常の `status` 効果で対象の敵に状態を付与します。以下は [statuses.ts](../../src/data/statuses.ts) の任意設定です。
 
+- `epRetaliation` はプレイヤー用です。敵の行動で実EPダメージを受けた時、1スタックにつき攻撃元へ `amount`、自身の被攻撃部位へ `selfAmount` のEP基本ダメージを与えます。両フィールドが必須です。
 - `sharesReceivedEp: true` は、同じ状態の所持者の誰かが受けた実EPダメージを、残りの所持者全員に同じ値で1回ずつ与えます。プレイヤーにも自動付与され、残りターンは生存する共有先の最大値に揃います。`allowedOwners` には両者を指定します。
 - `copyPlayerSensitivity` に部位IDを指定すると、敵はその部位のプレイヤーの被EP倍率を使います。ダメージのたびに再計算します。
 - `durationTurns: 'stacks'` は1スタックを1ターンとして加算し、次のプレイヤーターン開始ごとに1減らします。`consumeEachTurn: 0` を使います。`requiresEp: true` でEPゲージのある対象に限定できます。
@@ -785,7 +785,7 @@ hpPercent／epPercent条件のvalueは百分率で指定します。たとえば
 
 `blockToHpDamage`の基本説明は`CARD_EFFECT_TEXT.blockToHpDamage`、手札の計算済み説明は`CARD_TEXT_PHRASES.blockToHpDamageAmount`で設定します。消費割合は効果の`amount`（0より大きく1以下）で指定し、手札では現在ブロックから切り上げ計算した消費量・HP攻撃量を同じ値で表示します。編集ツールのプレビューは戦闘状態を持たないため基本説明です。
 
-`retaliation`にEPゲージの有無による使用制限は自動では付きません。EPのない敵への適用は反撃を登録せず、通常のEP攻撃と同様に0ダメージを表示します。使用を制限したいカードだけ`conditions`へ条件を書きます。
+応酬は通常の `status` 効果で自身に快感反射を付与します。敵の選択やEPゲージの有無を使用条件にしません。
 
 長い説明は文字サイズごとに全文を折り返し直し、説明領域に入る最大の文字サイズを選びます。カード作者が改行数や短縮文を別管理する必要はありません。
 
@@ -1487,7 +1487,7 @@ EPハートの扇角度・曲線幅・放射終了時点のばらつきは「EP�
 
 `generatedExhaustDamage`のフレーバーは一度の除外処理につき1回です。この集約は本体の固定動作で、編集項目の追加はありません。
 
-カードの`connection`・`recallFromDiscard`・`availability.reserveRoomRatio`、効果の`sequence`・各消費量、レリックの`comboRules`は汎用フォームで編集できます。repeatSequence選択時はsequence、retaliation選択時はselfAmountを自動追加します。状態ID・部位・カテゴリは型から選択し、数値の範囲は警告と適用時の検証で確認します。日英のカード説明プレビューは共通生成器を使用します。連鎖の実ダメージ・残り手札・反撃の発動回数・保留画面の動作をツール内でシミュレートする機能はありません。本体のデバッグ戦闘で確認してください。
+カードの`connection`・`recallFromDiscard`・`availability.reserveRoomRatio`、効果の`sequence`・各消費量、レリックの`comboRules`は汎用フォームで編集できます。repeatSequence選択時はsequenceを自動追加します。状態ID・部位・カテゴリは型から選択し、数値の範囲は警告と適用時の検証で確認します。日英のカード説明プレビューは共通生成器を使用します。連鎖の実ダメージ・残り手札・反撃の発動回数・保留画面の動作をツール内でシミュレートする機能はありません。本体のデバッグ戦闘で確認してください。
 
 
 カード表示文の`CARD_BOOLEAN_CONDITIONS`は条件IDごとのyes/noを汎用日英フォームで編集できます。カードプレビューにも下書きを反映します。`CARD_TEXT_PHRASES.blockToHpDamageAmount`は手札での計算済み量の文です。ツールのカードプレビューには戦闘中のブロック値がないため、`CARD_EFFECT_TEXT.blockToHpDamage`の基本説明を表示します。
