@@ -33,9 +33,9 @@ export function iconFallbackText(kind: IconKind, id: string, definition: IconDef
 export function iconTextureKey(kind: IconKind, file: string): string { return `icon:${kind}:${file}`; }
 
 /** 固定期間・毎ターン1消費は残りターン。エナジーごとに消費する余韻等はスタック。 */
-export function statusIconCount(definition: Pick<StatusDefinition, 'durationTurns' | 'consumeEachTurn' | 'triggers'>, count: number): string {
+export function statusIconCount(definition: Pick<StatusDefinition, 'stackTurns' | 'durationTurns' | 'consumeEachTurn' | 'triggers'>, count: number): string {
   if (count <= 0) return '';
-  const turns = Boolean(definition.durationTurns) || (definition.consumeEachTurn === 1
+  const turns = Boolean(definition.stackTurns || definition.durationTurns) || (definition.consumeEachTurn === 1
     && !definition.triggers.some(trigger => trigger.consumeRule === 'allWhileEnergy'));
   if (!turns && count <= 1) return '';
   const style = ICON_APPEARANCE.statusCounter;

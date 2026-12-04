@@ -49,11 +49,10 @@ export const CARD_EFFECT_TEXT: Record<EffectKind, LocalizedText> = {
   setEpReserve: l('Set EP reserve to {amount}{repeat}.', 'EPリセット下限を{amount}{repeat}にする。'),
   setEpReserveRatio: l('Set EP reserve to {ratio}% of {base}{repeat}.', 'EPリセット下限を{base}の{ratio}%にする{repeat}。'),
   retainBlock: l('Carry {block} over to the next turn.', '{block}を次のターンへ持ち越す。'),
-  shareEpDamage: l('Until your next turn, you and {target} share the EP damage you receive.', '次の自分のターン開始まで、自身と{target}が受けるEPダメージを互いに与える。'),
-  copyEpSensitivity: l('Until your next turn, {target} uses your current EP damage multiplier ({part} sensitivity).', '次の自分のターン開始まで、{target}の被EPダメージ倍率を自身と同じにする（{part}感度を参照）。'),
   hpDrain: l('Drain {amount}{repeat} HP from {target}.', '{target}からHPを{amount}{repeat}吸収。'),
 };
 export const CARD_TEXT_PHRASES = {
+  sharedStatusTarget: l('yourself and {target}', '自身と{target}'),
   blockToHpDamageAmount: l('Consume {amount} Block and deal {amount} HP damage to {target}.', '{amount}ブロック消費し、{target}のHPに{amount}ダメージ。'),
   noPlayerOrgasm: l('If you did not reach orgasm during this use: ', 'このカードで自身が絶頂しなかった場合、'),
   arousalGain: l('Raise your {arousalLevel} by {levels}.', '自身の{arousalLevel}を{levels}段階上げる。'),

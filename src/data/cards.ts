@@ -1768,7 +1768,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     rarity: 'rare',
     categories: ['caress', 'lust', 'noMotion'],
     cost: 1,
-    effects: [effect('shareEpDamage', 'selectedEnemy', 0)],
+    effects: [effect('status', 'selectedEnemy', 1, { status: 'SharedSensation' })],
     flavors: {
       [FLAVOR_EVENTS.Card.Play]: [
         {
@@ -1853,7 +1853,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     rarity: 'rare',
     categories: ['caress', 'noMotion'],
     cost: 1,
-    effects: [effect('copyEpSensitivity', 'selectedEnemy', 0, { sensitivityPart: 'C' })],
+    effects: [effect('status', 'selectedEnemy', 1, { status: 'SensitivityTransfer' })],
     flavors: {
       [FLAVOR_EVENTS.Card.Play]: [
         {

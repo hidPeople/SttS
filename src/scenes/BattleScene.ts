@@ -60,7 +60,7 @@ import { USER_SETTINGS } from '../models/userSettings';
 import { cardHoverPose, nextCardHoverLevel } from '../models/cardHover';
 import { installEndTurnPrompt } from '../ui/endTurnPrompt';
 import { CardInspection } from '../ui/cardInspection';
-import { StatusRuntime, blocksTurnStartEpRecovery, statusTargetAllowed } from '../models/statusRuntime';
+import { StatusRuntime, sharedEpRecipients, sharedStatusTurns, syncSharedStatuses, blocksTurnStartEpRecovery, statusTargetAllowed } from '../models/statusRuntime';
 import { KeyboardNavigation, type Direction, type NavigationItem } from '../ui/keyboardNavigation';
 import { TurnEpEffects } from '../models/turnEpEffects';
 import { statusInitialFreeStacks, statusStacksPerEnergy } from '../models/statusConsumption';
@@ -2232,9 +2232,7 @@ export class BattleScene extends Phaser.Scene {
           result.overlayHits.hit(this.resolvePlayerEpDamageParts(effect, repeatContext));
         }
 
-        if (effect.kind !== 'shareEpDamage'
-          && effect.kind !== 'copyEpSensitivity'
-          && effect.kind !== 'status'
+        if (effect.kind !== 'status'
           && effect.kind !== 'removeStatus'
           && effect.kind !== 'discardHand'
           && effect.kind !== 'setEpReserveRatio'
@@ -2260,13 +2258,6 @@ export class BattleScene extends Phaser.Scene {
           if (next > this.playerEpReserveValue) result.onApplied?.(repeatContext);
           this.setPlayerEpReserveValue(next, this.playerEffectiveMaxEp(), true);
           if (this.player.ep < next) await this.setPlayerEpByEffect(next);
-        } else if (effect.kind === 'shareEpDamage' || effect.kind === 'copyEpSensitivity') {
-          const applied = target instanceof Enemy && (effect.kind === 'shareEpDamage'
-            ? this.turnEpEffects.share(target)
-            : Boolean(effect.sensitivityPart && this.turnEpEffects.copySensitivity(target, effect.sensitivityPart)));
-          if (applied) result.onApplied?.(repeatContext);
-          if (!applied) this.showMissEffect(this.enemyEffectX(target as Enemy), this.enemyEffectY(target as Enemy));
-          this.refreshHandCardUsabilities();
         } else if (effect.kind === 'energyGain') {
           this.applyEffectEnergyGain(rawAmount, repeatContext, result);
         } else if (effect.kind === 'status' && effect.status) {
@@ -2989,6 +2980,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.epDamageDepth === 0 && !this.epDamageResult) this.epDamageResult = result;
     this.epDamageDepth++;
     const received = { amount: 0 };
+    const recipients = amount > 0 && this.sharedEpDamageDepth === 0 ? sharedEpRecipients(target, this.player, this.enemies) : [];
     const releasePortrait = target === this.player && amount > 0 ? this.beginPlayerPortraitFactor('EPdamage') : () => {};
     try {
       const attribute = effect.attackAttribute ?? (context.intent?.attackAttribute ?? context.card?.attackAttribute ?? 'love');
@@ -3091,7 +3083,7 @@ export class BattleScene extends Phaser.Scene {
         else if (context.source === 'card' || context.source === 'system' && origin === 'card') this.cardEpTotals.player += received.amount;
       }
       if (received.amount > 0 && this.sharedEpDamageDepth === 0) {
-        for (const recipient of this.turnEpEffects.recipients(target, this.player)) {
+        for (const recipient of recipients) {
           this.pendingSharedEpDamage.push({ target: recipient, amount: received.amount, context, result });
         }
       }
@@ -4216,7 +4208,7 @@ export class BattleScene extends Phaser.Scene {
       values.push(`${localize(l('Current multiplier', '現在の倍率'))}: ×${Number(this.statusRuntime.growthMultiplier(combatant, status).toFixed(3))}`);
     }
     if (stacks > 1) {
-      values.push(`${localize(definition.durationTurns ? l('Turns', '残りターン') : l('Stacks', 'スタック数'))}: ${stacks}`);
+      values.push(`${localize(definition.durationTurns || definition.stackTurns ? l('Turns', '残りターン') : l('Stacks', 'スタック数'))}: ${stacks}`);
     }
     this.showStatusTooltipText(statusTipDescription(status, SETTINGS_STATE.language,
       text => this.localizeDisplayText(text), ownerType, values.join('\n')), x, y);
@@ -5403,8 +5395,6 @@ export class BattleScene extends Phaser.Scene {
       || effect.kind === 'epDamage'
       || effect.kind === 'status'
       || effect.kind === 'hpDrain'
-      || effect.kind === 'shareEpDamage'
-      || effect.kind === 'copyEpSensitivity'
       || effect.kind === 'blockToHpDamage'
       || effect.kind === 'retaliation'
     ));
@@ -6413,8 +6403,10 @@ export class BattleScene extends Phaser.Scene {
         .reduce((effectSum, effect) => effectSum + effect.amount, 0);
     }, 0);
     let multiplier = 1;
+    let copiedPart: EpDamagePart | undefined;
     for (const [status, stacks] of enemy.statuses) {
       if (stacks <= 0) continue;
+      copiedPart ??= STATUS_DESCRIPTIONS[status].copyPlayerSensitivity;
       for (const trigger of statusTriggersForTiming(status, EFFECT_TIMINGS.DamageCalculation)) {
         for (const modifier of trigger.modifiers ?? []) {
           if (modifier.kind === 'epDamageTakenMultiplier' && ['self', 'statusOwner'].includes(modifier.target)) multiplier *= modifier.amount;
@@ -6422,7 +6414,6 @@ export class BattleScene extends Phaser.Scene {
       }
     }
     multiplier *= this.statusRuntime.growthMultiplier(enemy);
-    const copiedPart = this.turnEpEffects.sensitivityPart(enemy);
     if (copiedPart) multiplier = this.playerEpDamageMultiplier([copiedPart]);
     const base = amount + (includeRelics ? passiveBonus : 0);
     return multiplier === 1 ? base : Math.ceil(base * multiplier);
@@ -6535,7 +6526,12 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private applyStatusToCombatant(target: Player | Enemy, status: StatusEffect, stacks: number, context?: Partial<BattleEventContext>): StatusApplicationResult {
+    const definition = STATUS_DESCRIPTIONS[status];
     if (stacks <= 0 || !statusTargetAllowed(target, status, target instanceof Enemy ? target : undefined)) {
+      if (target instanceof Enemy && target.maxEp <= 0 && (definition?.sharesReceivedEp || definition?.copyPlayerSensitivity)) {
+        this.showMissEffect(this.enemyEffectX(target), this.enemyEffectY(target));
+        return { label: status + ' miss', changed: false };
+      }
       return { label: `${status} blocked`, appliedStatus: status, changed: false };
     }
     if (target instanceof Enemy && status === 'Charm' && target.definition.intents_E.length === 0) {
@@ -6544,7 +6540,6 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const ownerType = target instanceof Enemy ? 'enemy' : 'player';
-    const definition = STATUS_DESCRIPTIONS[status];
     if (!definition?.allowedOwners.includes(ownerType)) {
       return { label: `${status} miss`, changed: false };
     }
@@ -6593,6 +6588,10 @@ export class BattleScene extends Phaser.Scene {
     this.refreshPlayerPortrait();
     const appliedStatus = applied.appliedStatus ?? applied.upgradeTo ?? status;
     if (applied.changed) this.statusLabels?.add(target, appliedStatus);
+    if (applied.changed && target instanceof Enemy && STATUS_DESCRIPTIONS[appliedStatus].sharesReceivedEp) {
+      const gain = sharedStatusTurns(this.enemies, appliedStatus) - (this.player.statuses.get(appliedStatus) ?? 0);
+      if (gain > 0) await this.applyStatusToCombatantWithTriggers(this.player, appliedStatus, gain, context);
+    }
     if (target instanceof Enemy && applied.changed && appliedStatus === 'Charm') {
       target.clearOrgasmAftershocksIntent();
     }
@@ -8535,6 +8534,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private updateHud(): void {
+    syncSharedStatuses(this.player, this.enemies);
     this.refreshPlayerPortrait();
     if (!this.playerHud || !this.enemyHud) {
       return;

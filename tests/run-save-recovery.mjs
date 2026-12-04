@@ -21,7 +21,7 @@ try {
   enemies[0].addStatus('SuccubusFluid', 2);
   clock.advance(player, enemies, 0);
   clock.applyDuration(player, 'Aphrodisiac', true); clock.applyDuration(enemies[1], 'Aphrodisiac', false); clock.countActive(player);
-  const links = new TurnEpEffects(); links.share(enemies[1]); links.copySensitivity(enemies[0], 'C'); links.retaliate(enemies[0],4,2);
+  const links = new TurnEpEffects(); enemies[1].addStatus('SharedSensation', 2); player.addStatus('SharedSensation', 2); enemies[0].addStatus('SensitivityTransfer', 2); links.retaliate(enemies[0],4,2);
   const deck = new Deck([CARD_DEFINITIONS.strike]); deck.draw(1);
   const generated = { ...CARD_DEFINITIONS.pullout, purgeStatus: 'InsertA' };
   deck.addToHand(generated);
@@ -70,17 +70,17 @@ try {
   const nextClock = new StatusRuntime(); nextClock.restore(state.statusRuntime, [nextPlayer, ...nextEnemies]);
   assert.equal(nextClock.growthMultiplier(nextEnemies[0]), clock.growthMultiplier(enemies[0]));
   nextClock.countActive(nextPlayer); assert.deepEqual(nextPlayer.statusActiveTurns, player.statusActiveTurns, 'no double counting on load');
+  assert.equal(nextPlayer.statuses.get('SharedSensation'), 2);
+  assert.deepEqual(m.sharedEpRecipients(nextPlayer, nextPlayer, nextEnemies), [nextEnemies[1]]);
+  assert.equal(nextEnemies[0].statuses.get('SensitivityTransfer'), 2);
   for (let i = 0; i < 4; i++) {
     clock.advance(player, enemies, 0); nextClock.advance(nextPlayer, nextEnemies, 0);
     assert.deepEqual([...nextPlayer.statuses], [...player.statuses]);
     assert.deepEqual([...nextEnemies[1].statuses], [...enemies[1].statuses]);
   }
   const nextLinks = new TurnEpEffects(); nextLinks.restore(state.turnEpEffects, nextEnemies);
-  assert.deepEqual(nextLinks.recipients(nextPlayer, nextPlayer), [nextEnemies[1]]);
-  assert.equal(nextLinks.sensitivityPart(nextEnemies[0]), 'C'); assert.equal(nextLinks.sensitivityPart(nextEnemies[1]), undefined);
   assert.deepEqual(nextLinks.retaliations(nextEnemies[0]),[{amount:4,selfAmount:2}]);
   assert.equal(state.comboCounters.burusera,2);
-  nextLinks.clear(); assert.deepEqual(nextLinks.recipients(nextPlayer, nextPlayer), []);
   const nextTips = new TutorialTipRuntime(TUTORIAL_TIPS); nextTips.restore(state.shownTutorialTips);
   assert.deepEqual(nextTips.snapshot(), tips.snapshot());
 
@@ -138,13 +138,17 @@ try {
   // Tolerant repair: default missing values, drop unknown references, keep valid neighbors.
   const broken = JSON.parse(JSON.stringify(saved));
   broken.run.deckIds.push('missing-card'); delete broken.run.playerOrgasmByPart;
-  broken.sceneState.turnEpEffects.shared.push(999); broken.sceneState.player.statuses.push(['unknown-status', 5]);
+  broken.sceneState.enemies[1].statuses = []; broken.sceneState.player.statuses = [];
+  broken.sceneState.enemies[0].statuses = []; broken.sceneState.turnEpEffects.sensitivity = [[0, 'C']];
+  broken.sceneState.turnEpEffects.shared = [1, 999]; broken.sceneState.player.statuses.push(['unknown-status', 5]);
   broken.sceneState.player.epDamageRecords.push({ amount: 'oops', parts: null });
   broken.sceneState.deck.hand[1].link.enemyIndex = 999;
   const fixed = normalizeSave(broken); assert.equal(fixed.repaired, true); assert.equal(fixed.restartedBattle, false);
   assert.equal(fixed.save.sceneState.deck.hand.length, 3);
   assert.deepEqual(fixed.save.run.deckIds, run.deckIds);
-  assert.deepEqual(fixed.save.sceneState.turnEpEffects.shared, [1]);
+  assert.deepEqual(fixed.save.sceneState.enemies[1].statuses, [['SharedSensation', 1]]);
+  assert.deepEqual(fixed.save.sceneState.player.statuses, [['SharedSensation', 1]]);
+  assert.deepEqual(fixed.save.sceneState.enemies[0].statuses, [['SensitivityTransfer', 1]]);
   const missing = normalizeSave({ slot: 1, scene: 'battle', run: {}, preview: {} });
   assert.equal(missing.restartedBattle, true); assert.equal(missing.save.sceneState, undefined);
   assert.deepEqual(missing.save.run.deckIds, createInitialRunState().deckIds);

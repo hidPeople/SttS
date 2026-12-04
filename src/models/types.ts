@@ -3,6 +3,8 @@ import type { LocalizedText } from './localization';
 import type { PlayerState } from '../data/playerStates';
 
 export type StatusEffect =
+  | 'SharedSensation'
+  | 'SensitivityTransfer'
   | 'SuccubusFluid'
   | 'Starvation'
   | 'Hunger'
@@ -77,8 +79,6 @@ export type EffectKind =
   | 'clearConnections' // 対象敵のconnectionPartsにある挿入・侵入を解除。amount=0。
   | 'hpDamage' // HP攻撃: target=対象, amount>=0; options: attackAttribute, percentOf, randomAmount, perStack。
   | 'epDamage' // EP攻撃: target=対象, amount>=0（プレイヤーには小数可）; options: epDamageParts/epDamagePartMode, attackAttribute, percentOf, randomAmount, perStack。
-  | 'shareEpDamage' // 次の自分のターン開始まで対象敵と実被EP量を相互共有。target=敵, amount=0。共有ダメージの再共有・補正なし。
-  | 'copyEpSensitivity' // 次の自分のターン開始まで対象敵の被EP倍率をプレイヤーから動的参照。target=敵, amount=0, sensitivityPart必須。
   | 'hpHeal' // HP回復: target=対象, amount>=0; options: percentOf, randomAmount, perStack。最大HPまで回復。
   | 'epHeal' // EP減少: target=対象, amount>=0; options: percentOf, randomAmount, perStack。下限0。プレイヤーEPがEPReserveを下回るとReserveも同値へ減少。
   | 'epReserveHeal' // EPReserve減少: target=player, amount>=0; options: percentOf, randomAmount, perStack。下限0。
@@ -328,7 +328,6 @@ export interface EffectDefinition {
   growthUses?: number; // chooseEffect: 成長が起こる使用回数。省略時0、非負整数。
   connectionParts?: ('M' | 'V' | 'A')[]; // clearConnections: 解除する部位。1件以上。
   targetConditions?: ConditionDefinition[]; // 対象ごとに判定する追加条件。selectedEnemyは現在解決する敵。
-  sensitivityPart?: EpDamagePart; // copyEpSensitivity用: プレイヤー倍率の参照部位。
   textId?: string; // 同一対象・効果が複数ある時の説明参照名。カード内で一意。{effect.名前.amount}等で使用。
   kind: EffectKind; // 必須: 効果の種類。専用オプション・例外はEffectKindの各行を参照。
   target: EffectTarget; // 必須: 効果対象。プレイヤー専用効果にはplayerを指定。
@@ -429,6 +428,9 @@ export interface StatusTriggerDefinition {
 }
 
 export interface StatusDefinition {
+  sharesReceivedEp?: boolean; // 同じ状態の全員で実被EP量を共有。プレイヤーの残り数は生存する敵の最大値。
+  copyPlayerSensitivity?: EpDamagePart; // 敵の被EP倍率をプレイヤーの指定部位の現在倍率で置き換える。
+  stackTurns?: boolean; // 1スタック＝1ターン。加算でき、プレイヤーのターン開始ごとに1減る。
   epGrowthPerTurn?: number; // 所持中、プレイヤーのターン開始ごとに被EP倍率へこの値^スタック数を乗算。省略時なし、1以上。
   visuals?: {
     applied?: { effect: AttackAttribute; count: number | 'addedStacks' | 'groupRank'; owners?: StatusOwner[] };

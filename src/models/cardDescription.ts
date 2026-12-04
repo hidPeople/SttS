@@ -150,7 +150,7 @@ export function cardDescriptionLines(card: CardDefinition, language: Language = 
           preview: item => ({ amounts: [item.amount], baseAmounts: [base?.amount ?? item.amount] }),
         }).flat()];
       }),
-      part: segments(effect.connectionParts?.join('・') ?? effect.sensitivityPart ?? ''),
+      part: segments(effect.connectionParts?.join('・') ?? ''),
       connections: ['M', 'V', 'A'].every(part => effect.connectionParts?.includes(part as 'M' | 'V' | 'A'))
         ? segments(local(CARD_TEXT_PHRASES.allConnections))
         : (effect.connectionParts ?? []).flatMap(part => [`Insert${part}`, `Intruded${part}`] as StatusEffect[])
@@ -174,6 +174,9 @@ export function cardDescriptionLines(card: CardDefinition, language: Language = 
     }
     if(effect.kind === 'status' && effect.status) {
       const definition = STATUS_DESCRIPTIONS[effect.status];
+      if (definition?.sharesReceivedEp && effect.target !== 'player' && effect.target !== 'self') {
+        values.target = fill(CARD_TEXT_PHRASES.sharedStatusTarget, { target: values.target });
+      }
       const raisesArousal = definition?.exclusiveGroup === 'arousal';
       if(raisesArousal) values.arousalLevel = term('arousalLevel');
       if(preview?.statusBlocked) template = raisesArousal ? CARD_TEXT_PHRASES.arousalBlocked : CARD_TEXT_PHRASES.blocked;

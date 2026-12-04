@@ -17,7 +17,7 @@ const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='Bat
 const names=['updateHud','cardPlayBlockReason','canPlayCardNow','refreshHandCardUsability','refreshHandCardUsabilities','setHandInputLocked'];
 const methods=names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
 const code=ts.transpileModule(`class Harness {${methods}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-const Harness=new Function('targetOccupancyFailure','canPlayCardDuringCraving','canPlayCardWhileBound','evaluateConditions','localize','MAX_HAND_SIZE','BAR_HEIGHT','RIBBON_HUD','CARD_TACTICS_UI',code+';return Harness;')(targetOccupancyFailure,canPlayCardDuringCraving,canPlayCardWhileBound,evaluateConditions,x=>x,10,20,{nameGap:3},CARD_TACTICS_UI);
+const Harness=new Function('syncSharedStatuses','targetOccupancyFailure','canPlayCardDuringCraving','canPlayCardWhileBound','evaluateConditions','localize','MAX_HAND_SIZE','BAR_HEIGHT','RIBBON_HUD','CARD_TACTICS_UI',code+';return Harness;')(()=>{},targetOccupancyFailure,canPlayCardDuringCraving,canPlayCardWhileBound,evaluateConditions,x=>x,10,20,{nameGap:3},CARD_TACTICS_UI);
 function setup(){
  const h=new Harness(),statuses=new Set(),text=()=>({x:0,y:0,width:0,height:0,setText(){},setPosition(){},setY(){}});
  h.tooltipHover={cancelWithin(){},refreshVisible(){}};

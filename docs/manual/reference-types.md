@@ -13,7 +13,7 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
 
-<code>'SuccubusFluid' &#124; 'Starvation' &#124; 'Hunger' &#124; 'ExtremeFatigue' &#124; 'Charm' &#124; 'Aphrodisiac' &#124; 'TurnedOn' &#124; 'InfestedA_AphrodisiacSlime' &#124; 'InfestedV_AphrodisiacSlime' &#124; 'Aftershocks' &#124; 'Horny' &#124; 'InHeat' &#124; 'Frustrated' &#124; 'DesperateToCum' &#124; 'IntrudedA' &#124; 'IntrudedV' &#124; 'IntrudedM' &#124; 'InsertA' &#124; 'InsertV' &#124; 'InsertM' &#124; 'InfestedA_Slime' &#124; 'InfestedV_Slime' &#124; 'MultipleOrgasms' &#124; 'OrgasmsHell' &#124; 'MultipleOrgasmsTorture' &#124; 'Fainted' &#124; 'Focused' &#124; 'Bound' &#124; 'Escaping' &#124; 'Binding' &#124; 'ASensitivityLv1' &#124; 'ASensitivityLv2' &#124; 'ASensitivityLv3' &#124; 'ASensitivityLv4' &#124; 'ASensitivityLv5' &#124; 'BSensitivityLv1' &#124; 'BSensitivityLv2' &#124; 'BSensitivityLv3' &#124; 'BSensitivityLv4' &#124; 'BSensitivityLv5' &#124; 'CSensitivityLv1' &#124; 'CSensitivityLv2' &#124; 'CSensitivityLv3' &#124; 'CSensitivityLv4' &#124; 'CSensitivityLv5' &#124; 'VSensitivityLv1' &#124; 'VSensitivityLv2' &#124; 'VSensitivityLv3' &#124; 'VSensitivityLv4' &#124; 'VSensitivityLv5' &#124; 'MSensitivityLv1' &#124; 'MSensitivityLv2' &#124; 'MSensitivityLv3' &#124; 'MSensitivityLv4' &#124; 'MSensitivityLv5'</code>
+<code>'SharedSensation' &#124; 'SensitivityTransfer' &#124; 'SuccubusFluid' &#124; 'Starvation' &#124; 'Hunger' &#124; 'ExtremeFatigue' &#124; 'Charm' &#124; 'Aphrodisiac' &#124; 'TurnedOn' &#124; 'InfestedA_AphrodisiacSlime' &#124; 'InfestedV_AphrodisiacSlime' &#124; 'Aftershocks' &#124; 'Horny' &#124; 'InHeat' &#124; 'Frustrated' &#124; 'DesperateToCum' &#124; 'IntrudedA' &#124; 'IntrudedV' &#124; 'IntrudedM' &#124; 'InsertA' &#124; 'InsertV' &#124; 'InsertM' &#124; 'InfestedA_Slime' &#124; 'InfestedV_Slime' &#124; 'MultipleOrgasms' &#124; 'OrgasmsHell' &#124; 'MultipleOrgasmsTorture' &#124; 'Fainted' &#124; 'Focused' &#124; 'Bound' &#124; 'Escaping' &#124; 'Binding' &#124; 'ASensitivityLv1' &#124; 'ASensitivityLv2' &#124; 'ASensitivityLv3' &#124; 'ASensitivityLv4' &#124; 'ASensitivityLv5' &#124; 'BSensitivityLv1' &#124; 'BSensitivityLv2' &#124; 'BSensitivityLv3' &#124; 'BSensitivityLv4' &#124; 'BSensitivityLv5' &#124; 'CSensitivityLv1' &#124; 'CSensitivityLv2' &#124; 'CSensitivityLv3' &#124; 'CSensitivityLv4' &#124; 'CSensitivityLv5' &#124; 'VSensitivityLv1' &#124; 'VSensitivityLv2' &#124; 'VSensitivityLv3' &#124; 'VSensitivityLv4' &#124; 'VSensitivityLv5' &#124; 'MSensitivityLv1' &#124; 'MSensitivityLv2' &#124; 'MSensitivityLv3' &#124; 'MSensitivityLv4' &#124; 'MSensitivityLv5'</code>
 
 ## AttackAttribute
 
@@ -43,7 +43,7 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
 
-<code>'repeatSequence' &#124; 'blockToHpDamage' &#124; 'epReserveGain' &#124; 'retaliation' &#124; 'inspectDeck' &#124; 'exhaustHandDraw' &#124; 'removeGeneratedCards' &#124; 'transformGeneratedCards' &#124; 'chooseEffect' &#124; 'clearConnections' &#124; 'hpDamage' &#124; 'epDamage' &#124; 'shareEpDamage' &#124; 'copyEpSensitivity' &#124; 'hpHeal' &#124; 'epHeal' &#124; 'epReserveHeal' &#124; 'block' &#124; 'drawCards' &#124; 'addCardToHand' &#124; 'energyGain' &#124; 'status' &#124; 'removeStatus' &#124; 'discardHand' &#124; 'setEpReserve' &#124; 'setEpReserveRatio' &#124; 'setEp' &#124; 'setEpRatio' &#124; 'retainBlock' &#124; 'hpDrain'</code>
+<code>'repeatSequence' &#124; 'blockToHpDamage' &#124; 'epReserveGain' &#124; 'retaliation' &#124; 'inspectDeck' &#124; 'exhaustHandDraw' &#124; 'removeGeneratedCards' &#124; 'transformGeneratedCards' &#124; 'chooseEffect' &#124; 'clearConnections' &#124; 'hpDamage' &#124; 'epDamage' &#124; 'hpHeal' &#124; 'epHeal' &#124; 'epReserveHeal' &#124; 'block' &#124; 'drawCards' &#124; 'addCardToHand' &#124; 'energyGain' &#124; 'status' &#124; 'removeStatus' &#124; 'discardHand' &#124; 'setEpReserve' &#124; 'setEpReserveRatio' &#124; 'setEp' &#124; 'setEpRatio' &#124; 'retainBlock' &#124; 'hpDrain'</code>
 
 ## StatusOwner
 
@@ -267,7 +267,7 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
 
-関連する型: [StatusEffect](reference-types.md#statuseffect) / [ConditionDefinition](reference-types.md#conditiondefinition) / [EpDamagePart](reference-types.md#epdamagepart) / [EffectKind](reference-types.md#effectkind) / [EffectTarget](reference-types.md#effecttarget) / [EffectPercentOf](reference-types.md#effectpercentof) / [EpRatioBase](reference-types.md#epratiobase) / [AttackAttribute](reference-types.md#attackattribute) / [EpDamagePartMode](reference-types.md#epdamagepartmode) / [CardAddVariant](reference-types.md#cardaddvariant) / [ConditionTarget](reference-types.md#conditiontarget) / [BattleFlavorSet](reference-types.md#battleflavorset)
+関連する型: [StatusEffect](reference-types.md#statuseffect) / [ConditionDefinition](reference-types.md#conditiondefinition) / [EffectKind](reference-types.md#effectkind) / [EffectTarget](reference-types.md#effecttarget) / [EffectPercentOf](reference-types.md#effectpercentof) / [EpRatioBase](reference-types.md#epratiobase) / [AttackAttribute](reference-types.md#attackattribute) / [EpDamagePart](reference-types.md#epdamagepart) / [EpDamagePartMode](reference-types.md#epdamagepartmode) / [CardAddVariant](reference-types.md#cardaddvariant) / [ConditionTarget](reference-types.md#conditiontarget) / [BattleFlavorSet](reference-types.md#battleflavorset)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
@@ -283,7 +283,6 @@
 | <code>growthUses</code> | 任意 | <code>number</code> | chooseEffect: 成長が起こる使用回数。省略時0、非負整数。 |
 | <code>connectionParts</code> | 任意 | <code>('M' &#124; 'V' &#124; 'A')[]</code> | clearConnections: 解除する部位。1件以上。 |
 | <code>targetConditions</code> | 任意 | <code>ConditionDefinition[]</code> | 対象ごとに判定する追加条件。selectedEnemyは現在解決する敵。 |
-| <code>sensitivityPart</code> | 任意 | <code>EpDamagePart</code> | copyEpSensitivity用: プレイヤー倍率の参照部位。 |
 | <code>textId</code> | 任意 | <code>string</code> | 同一対象・効果が複数ある時の説明参照名。カード内で一意。{effect.名前.amount}等で使用。 |
 | <code>kind</code> | 必須 | <code>EffectKind</code> | 必須: 効果の種類。専用オプション・例外はEffectKindの各行を参照。 |
 | <code>target</code> | 必須 | <code>EffectTarget</code> | 必須: 効果対象。プレイヤー専用効果にはplayerを指定。 |
@@ -418,10 +417,13 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](combatants.md)
 
-関連する型: [StatusVisualKey](reference-types.md#statusvisualkey) / [AttackAttribute](reference-types.md#attackattribute) / [StatusOwner](reference-types.md#statusowner) / [StatusEffect](reference-types.md#statuseffect) / [LocalizedText](reference-types.md#localizedtext) / [ConditionDefinition](reference-types.md#conditiondefinition) / [EpDamagePart](reference-types.md#epdamagepart) / [StatusTriggerDefinition](reference-types.md#statustriggerdefinition) / [EnemyTrait](reference-types.md#enemytrait) / [BattleLogKind](reference-types.md#battlelogkind) / [StatusNoticeLevel](reference-types.md#statusnoticelevel) / [BattleFlavorSet](reference-types.md#battleflavorset)
+関連する型: [EpDamagePart](reference-types.md#epdamagepart) / [StatusVisualKey](reference-types.md#statusvisualkey) / [AttackAttribute](reference-types.md#attackattribute) / [StatusOwner](reference-types.md#statusowner) / [StatusEffect](reference-types.md#statuseffect) / [LocalizedText](reference-types.md#localizedtext) / [ConditionDefinition](reference-types.md#conditiondefinition) / [StatusTriggerDefinition](reference-types.md#statustriggerdefinition) / [EnemyTrait](reference-types.md#enemytrait) / [BattleLogKind](reference-types.md#battlelogkind) / [StatusNoticeLevel](reference-types.md#statusnoticelevel) / [BattleFlavorSet](reference-types.md#battleflavorset)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
+| <code>sharesReceivedEp</code> | 任意 | <code>boolean</code> | 同じ状態の全員で実被EP量を共有。プレイヤーの残り数は生存する敵の最大値。 |
+| <code>copyPlayerSensitivity</code> | 任意 | <code>EpDamagePart</code> | 敵の被EP倍率をプレイヤーの指定部位の現在倍率で置き換える。 |
+| <code>stackTurns</code> | 任意 | <code>boolean</code> | 1スタック＝1ターン。加算でき、プレイヤーのターン開始ごとに1減る。 |
 | <code>epGrowthPerTurn</code> | 任意 | <code>number</code> | 所持中、プレイヤーのターン開始ごとに被EP倍率へこの値^スタック数を乗算。省略時なし、1以上。 |
 | <code>visuals</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | types.ts / StatusVisualKey。実際の付与・昇格時の演出。applied.countは個数/追加スタック数/昇格先groupRank。owners省略は両者。 |
 | <code>visuals.applied</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |

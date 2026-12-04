@@ -15,7 +15,7 @@ export function statusLabelTone(id: StatusEffect, defs: Definitions = STATUS_DES
   path.add(id);
   const active = new Set<Tone>();
   const removal = new Set<Tone>();
-  if (def.exclusiveGroup === 'arousal' || (def.epGrowthPerTurn ?? 1) > 1) active.add('pink');
+  if (def.sharesReceivedEp || def.copyPlayerSensitivity || def.exclusiveGroup === 'arousal' || (def.epGrowthPerTurn ?? 1) > 1) active.add('pink');
   if (def.preventEnergyRecovery || def.preventTurnStartDraw || def.turnStartEnergy !== undefined) active.add('red');
   if (def.receivedEpDamage !== undefined) active.add('blue');
   if (def.idleOrgasmsRule) active.add(statusLabelTone(def.idleOrgasmsRule.status, defs, path) ?? 'blue');

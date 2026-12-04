@@ -105,6 +105,10 @@ function fresh(relics = []) {
   s.consumeStatusWithNotice = async (owner, status, count) => owner.consumeStatus(status, count);
   return s;
 }
+function share(s, enemy) {
+  enemy.addStatus('SharedSensation');
+  m.syncSharedStatuses(s.player, s.enemies);
+}
 const result = () => ({ messages: [], causedPlayerOrgasm: false, damagedEnemies: new Map() });
 const context = (s, extra = {}) => s.battleEventContext(extra);
 const hit = (s, target, amount) => s.applyEffectEpDamage(makeEffect('epDamage', target === s.player ? 'player' : 'selectedEnemy', amount), target, amount, context(s), result());
@@ -150,9 +154,9 @@ test('per-turn status growth changes actual EP damage; sensitivity copying repla
   assert.equal(s.modifiedEnemyEpDamage(100, enemy), 100);
   s.statusRuntime.advance(s.player, s.enemies, 0);
   assert.equal(s.modifiedEnemyEpDamage(100, enemy), Math.ceil(100 * 1.1 ** 2));
-  s.turnEpEffects.copySensitivity(enemy, 'C');
+  enemy.addStatus('SensitivityTransfer');
   assert.equal(s.modifiedEnemyEpDamage(100, enemy), 100);
-  s.turnEpEffects.clear();
+  enemy.statuses.delete('SensitivityTransfer');
   assert.equal(s.modifiedEnemyEpDamage(100, enemy), Math.ceil(100 * 1.1 ** 2));
 });
 
@@ -202,25 +206,19 @@ test('passive EP bonus activates only on actual card damage, never during previe
   assert.deepEqual(pulses, ['manualOfBrothel']);
 });
 
-// Exercise real effect dispatch, not just the model's public flags.
-test('cards apply to EP enemies, refresh without stacking, persist through enemy turn, and expire at the next player turn', async () => {
-  const s = fresh();
-  for (const id of ['sharedSensation', 'sensitivityTransfer']) {
-    const card = CARD_DEFINITIONS[id];
-    await s.executeEffects(card.effects, context(s, { card, source: 'card', selectedEnemy: s.enemy }));
-    await s.executeEffects(card.effects, context(s, { card, source: 'card', selectedEnemy: s.enemy }));
-    assert.equal(s.targetsEnemy(card), true); assert.equal(card.cost, 1); assert.equal(card.rarity, 'rare');
-    for (const lang of ['ja', 'en']) assert.ok(m.cardDescriptionLines(card, lang).flat().every(segment => !segment.text.includes('{')));
-  }
-  assert.deepEqual(s.turnEpEffects.recipients(s.player, s.player), [s.enemy]);
-  assert.equal(s.turnEpEffects.sensitivityPart(s.enemy), 'C');
-  s.isPlayerTurn = false;
-  assert.equal(s.turnEpEffects.recipients(s.enemy, s.player).length, 1);
-  s.playerOrgasmsThisCycle = 3;
+test('linked statuses stack in turns, use the longest living link, and reject enemies without EP', async () => {
+  const s = fresh(); enableConnectionStatusEffects(s);
+  const apply = (id, enemy) => s.executeEffects(CARD_DEFINITIONS[id].effects, context(s, { card: CARD_DEFINITIONS[id], source: 'card', selectedEnemy: enemy }));
+  const turns = () => [s.player, ...s.enemies].map(owner => owner.statuses.get('SharedSensation') ?? 0);
+  for (const enemy of s.enemies) await apply('sharedSensation', enemy);
+  assert.deepEqual(turns(), [1, 1, 1]);
+  await apply('sharedSensation', s.enemy);
+  await apply('sensitivityTransfer', s.enemy); await apply('sensitivityTransfer', s.enemy);
+  assert.deepEqual(turns(), [2, 2, 1]); assert.equal(s.enemy.statuses.get('SensitivityTransfer'), 2);
   await s.startTurnCounters();
-  assert.equal(s.playerOrgasmsThisCycle, 0, 'card flavor turn history resets at the next player turn');
-  assert.equal(s.turnEpEffects.recipients(s.player, s.player).length, 0);
-  assert.equal(s.turnEpEffects.sensitivityPart(s.enemy), undefined);
+  assert.deepEqual(turns(), [1, 1, 0]); assert.equal(s.enemy.statuses.get('SensitivityTransfer'), 1);
+  await s.startTurnCounters();
+  assert.deepEqual(turns(), [0, 0, 0]); assert.equal(s.enemy.hasStatus('SensitivityTransfer'), false);
   const noEp = new Enemy({ ...ENEMY_DEFINITIONS.grunt, maxEp: 0 });
   for (const id of ['sharedSensation', 'sensitivityTransfer']) {
     const card = CARD_DEFINITIONS[id];
@@ -229,12 +227,27 @@ test('cards apply to EP enemies, refresh without stacking, persist through enemy
     assert.ok(!m.evaluateConditions(card.flavors[FLAVOR_EVENTS.Card.Play][1].conditions, context(s, { selectedEnemy: noEp })));
   }
   assert.equal(s.misses, 2);
+  assert.deepEqual(turns(), [0, 0, 0]);
+});
+
+test('three enemy links share once per recipient and losing the longest link updates the player', async () => {
+  const s = fresh();
+  s.enemies.push(new Enemy(s.enemy.definition));
+  for (const enemy of s.enemies) share(s, enemy);
+  share(s, s.enemy);
+  await hit(s, s.enemies[2], 4);
+  assert.deepEqual([s.player, ...s.enemies].map(owner => owner.ep), [4, 4, 4, 4]);
+  s.enemy.hp = 0;
+  m.syncSharedStatuses(s.player, s.enemies);
+  assert.equal(s.player.statuses.get('SharedSensation'), 1);
+  await s.startTurnCounters();
+  assert.equal(s.player.hasStatus('SharedSensation'), false);
 });
 
 test('shared damage bypasses all receiver multipliers and fixed-damage overrides, with no bounce or cross-link recursion', async () => {
   const s = fresh(['contractSigil']); s.player.orgasmCount = 200;
   s.player.addStatus('Horny'); s.player.addStatus('Aphrodisiac'); s.levels = { M: 5 };
-  for (const e of s.enemies) { e.addStatus('Aphrodisiac'); s.turnEpEffects.share(e); }
+  for (const e of s.enemies) { e.addStatus('Aphrodisiac'); share(s, e); }
   const expected = s.modifiedPlayerEpDamage(2, ['M']);
   await hit(s, s.player, 2);
   assert.equal(s.player.ep, expected);
@@ -243,12 +256,12 @@ test('shared damage bypasses all receiver multipliers and fixed-damage overrides
   await hit(s, s.enemy, 2); // enemy receives 3; player must receive exactly 3 despite Starvation
   assert.equal(s.enemy.ep, expected + 3);
   assert.equal(s.player.ep, expected + 3);
-  assert.equal(s.enemies[1].ep, expected, 'shared damage is not relayed to another link');
+  assert.equal(s.enemies[1].ep, expected + 3, 'another linked enemy takes the original hit exactly once');
   assert.equal(s.pendingSharedEpDamage.length, 0); assert.equal(s.epDamageDepth, 0);
 });
 
 test('shared damage includes overflow Orgasms and relays only the actually applied amount when an enemy dies', async () => {
-  const s = fresh(); s.player.ep = 999; s.turnEpEffects.share(s.enemy);
+  const s = fresh(); s.player.ep = 999; share(s, s.enemy);
   await hit(s, s.player, 3);
   assert.equal(s.player.ep, 2); assert.equal(s.enemy.ep, 3); assert.equal(s.player.orgasmCount, 1);
   s.player.ep = 0; s.enemy.ep = 999;
@@ -258,13 +271,13 @@ test('shared damage includes overflow Orgasms and relays only the actually appli
 });
 
 test('sensitivity transfer reads all player factors live using C, replacing the enemy multiplier', () => {
-  const s = fresh(['contractSigil']); s.turnEpEffects.copySensitivity(s.enemy, 'C');
+  const s = fresh(['contractSigil']); s.enemy.addStatus('SensitivityTransfer');
   s.enemy.addStatus('Aphrodisiac'); s.levels = { C: 2, M: 5 };
   s.player.addStatus('Horny'); s.player.addStatus('Aphrodisiac'); s.player.orgasmCount = 100;
   assert.equal(s.modifiedEnemyEpDamage(4, s.enemy, false), Math.ceil(4 * 1.5 * 1.5 * 1.5 * 1.001 ** 100));
   s.player.statuses.delete('Horny'); s.player.orgasmCount = 500; s.levels.C = 3;
   assert.equal(s.modifiedEnemyEpDamage(4, s.enemy, false), Math.ceil(4 * 2 * 1.5 * 1.001 ** 500));
-  s.turnEpEffects.clear(); assert.equal(s.modifiedEnemyEpDamage(4, s.enemy, false), 6);
+  s.enemy.statuses.delete('SensitivityTransfer'); assert.equal(s.modifiedEnemyEpDamage(4, s.enemy, false), 6);
 });
 
 test('leg-day damage targets only InsertV, sums rounded skipped hits, and starts at the player hit signal', async () => {
@@ -388,7 +401,7 @@ test('actual regular and continuous orgasm coordinators run leg-day at the HP hi
 
 test('shared damage cannot create a feedback loop through an orgasm-triggered relic', async () => {
   const s = fresh(['neverSkipPussyDay']); s.player.maxEp = 1; s.player.ep = 0;
-  s.enemy.addStatus('InsertV'); s.turnEpEffects.share(s.enemy);
+  s.enemy.addStatus('InsertV'); share(s, s.enemy);
   s.resolveRegularPlayerOrgasm = async () => {
     s.queuePlayerOrgasmRelicDamage(); await s.withOrgasmRelicDamage(async () => {});
     s.player.recoverFromOrgasm(0);
@@ -516,7 +529,7 @@ test('retaliation responds per actual enemy hit, stacks without a cap, copies pa
 });
 test('card EP totals include shared and retaliation damage but exclude relic-origin damage and its shared copies',async()=>{
   for(const source of ['card','relic']){
-    const s=fresh();s.cardEpTotals={player:0,enemy:0};s.turnEpEffects.share(s.enemy);
+    const s=fresh();s.cardEpTotals={player:0,enemy:0};share(s, s.enemy);
     await s.applyEffectEpDamage(makeEffect('epDamage','player',3),s.player,3,context(s,{source}),result());
     assert.deepEqual(s.cardEpTotals,source==='card'?{player:3,enemy:3}:{player:0,enemy:0});
   }

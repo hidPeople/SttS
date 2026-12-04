@@ -16,6 +16,8 @@ test('icon counts distinguish duration from resource stacks, including their las
   assert.equal(statusIconCount(STATUS_DESCRIPTIONS.Aphrodisiac, 3), 'T3');
   assert.equal(statusIconCount(STATUS_DESCRIPTIONS.Aphrodisiac, 1), 'T1');
   assert.equal(statusIconCount(STATUS_DESCRIPTIONS.Fainted, 2), 'T2');
+  assert.equal(statusIconCount(STATUS_DESCRIPTIONS.SharedSensation, 1), 'T1');
+  assert.equal(statusIconCount(STATUS_DESCRIPTIONS.SensitivityTransfer, 2), 'T2');
   assert.equal(statusIconCount(STATUS_DESCRIPTIONS.Charm, 1), 'T1');
   assert.equal(statusIconCount(STATUS_DESCRIPTIONS.Aftershocks, 3), '×3');
   assert.equal(statusIconCount(STATUS_DESCRIPTIONS.InfestedV_Slime, 3), '×3');

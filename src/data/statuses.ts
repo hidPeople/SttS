@@ -1404,6 +1404,44 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     ],
   }),
 // ===================================================================
+  SharedSensation: defineStatus({
+    name: l('Shared Sensation', '感覚共有'),
+// ===================================================================
+    description: l(
+      '• When anyone sharing this sensation takes EP damage, everyone else linked to them takes the same amount.',
+      '・感覚を共有している誰かがEPダメージを受けると、他の全員も同じ量のEPダメージを受ける。',
+    ),
+    remain: 0,
+    consumeEachTurn: 0,
+    allowedOwners: ['player', 'enemy'],
+    requiresEp: true,
+    stackTurns: true,
+    sharesReceivedEp: true,
+    // アイコン画像: SharedSensation.png / 斜めにつながった2つの鎖の輪。
+    iconText: '∞',
+    iconColor: 0x665787,
+    triggers: [],
+  }),
+// ===================================================================
+  SensitivityTransfer: defineStatus({
+    name: l('Sensitivity Transfer', '感度転写'),
+// ===================================================================
+    description: l(
+      '• EP damage taken uses the succubus’s current EP damage multiplier for {value:copyPlayerSensitivity}.',
+      '・受けるEPダメージ倍率がサキュバスと同じになる（{value:copyPlayerSensitivity}感度を参照）。',
+    ),
+    remain: 0,
+    consumeEachTurn: 0,
+    allowedOwners: ['enemy'],
+    requiresEp: true,
+    stackTurns: true,
+    copyPlayerSensitivity: 'C',
+    // アイコン画像: SensitivityTransfer.png / 契約の淫紋と同じ紋章。
+    iconText: '紋',
+    iconColor: 0xa64d84,
+    triggers: [],
+  }),
+// ===================================================================
   SuccubusFluid: defineStatus({
     name: l('Succubus Fluid', '淫魔の体液'),
 // ===================================================================

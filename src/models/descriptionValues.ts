@@ -30,6 +30,7 @@ export function expandDescriptionText(text: string, definition: DescriptionDefin
       return typeof value === 'string' && Object.prototype.hasOwnProperty.call(CARD_CATEGORY_NAMES, value)
         ? localize(CARD_CATEGORY_NAMES[value as keyof typeof CARD_CATEGORY_NAMES], language) : token;
     }
+    if (!format && typeof value === 'string') return value;
     if (typeof value !== 'number') return token;
     const number = format === 'increasePercent' ? (value - 1) * 100 : format === 'percent' ? value * 100 : format === 'absolute' ? Math.abs(value) : value;
     return String(Number(number.toFixed(6)));

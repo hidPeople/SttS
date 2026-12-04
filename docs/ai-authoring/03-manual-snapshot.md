@@ -20,8 +20,6 @@
 | --- | --- | --- |
 | hpDamage | 非負の基本量 | HP攻撃。ブロックと補正を適用 |
 | epDamage | 非負の基本量。部位指定はepDamageParts等 | EPを増やす。プレイヤーは最終値1未満を実ダメージにしない |
-| shareEpDamage | 0、敵対象 | 次の自分のターン開始まで実被EP量を相互共有。再共有・受け手側の倍率や固定被EP量の補正なし。EPなしには無効 |
-| copyEpSensitivity | 0、敵対象、sensitivityPart必須 | 次の自分のターン開始まで、敵の被EP倍率を指定部位のプレイヤー倍率で置換。攻撃の直前に再計算し、敵自身の倍率とは重複乗算しない |
 | hpHeal | 非負の基本量 | HPを最大値まで回復 |
 | epHeal | 非負の基本量 | EPを減らす。プレイヤーが下限を割ると下限も下げる |
 | epReserveHeal | 非負の基本量、player | EPリセット下限を減らす |
@@ -52,7 +50,6 @@ EP直接設定は絶頂を発生させません。現在EPを下限より下へ�
 | options内の項目（全て型上任意） | 意味・省略時・参照先 |
 | --- | --- |
 | targetConditions | 対象ごとのConditionDefinition配列（AND）。省略時制限なし。selectedEnemyは解決対象の敵 |
-| sensitivityPart | copyEpSensitivityで参照するEP_DAMAGE_PARTSの単一部位 |
 | textId | カード内一意の説明用ID。[カード説明](../manual/cards.md)で参照 |
 | times | 繰り返し回数、1以上の整数。省略1。ただしstatus／ドロー／手札追加では使用しない |
 | percentOf | amountを倍率として基準値×amountを切上げ。EffectPercentOfから選択 |
@@ -403,6 +400,14 @@ Ctrlを押し直して保持すると、現在のTipsの全ページを順にス
 敵専用でEPゲージが必要なら`allowedOwners: ['enemy']`、`requiresEp: true`を併記します。維持する状態は`consumeEachTurn: 0`とし、`remain: 0`なら戦闘後に持ち越しません。状態が消えると倍率は無効になり、再付与は1倍からです。倍率は戦闘セーブに保存します。説明内の`{value:epGrowthPerTurn}`には設定値が入ります。状態アイコンのTipsには現在倍率も表示します。
 
 通常の被EP倍率と乗算しますが、感度転写による倍率置換中はプレイヤー側の倍率を優先します。置換中も状態の成長は継続します。
+
+## EPダメージを共有・転写する状態
+
+カード側は通常の `status` 効果で対象の敵に状態を付与します。以下は [statuses.ts](../../src/data/statuses.ts) の任意設定です。
+
+- `sharesReceivedEp: true` は、同じ状態の所持者の誰かが受けた実EPダメージを、残りの所持者全員に同じ値で1回ずつ与えます。プレイヤーにも自動付与され、残りターンは生存する共有先の最大値に揃います。`allowedOwners` には両者を指定します。
+- `copyPlayerSensitivity` に部位IDを指定すると、敵はその部位のプレイヤーの被EP倍率を使います。ダメージのたびに再計算します。
+- `stackTurns: true` は1スタックを1ターンとして加算し、次のプレイヤーターン開始ごとに1減らします。`consumeEachTurn: 0` を使い、`durationTurns` は省略します。`requiresEp: true` でEPゲージのある対象に限定できます。
 
 ## プレイヤー
 

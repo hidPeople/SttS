@@ -10,6 +10,28 @@ export interface StatusRuntimeSnapshot {
   growth?: [StatusEffect, number][][];
 }
 
+const sharedStatuses = (Object.keys(STATUS_DESCRIPTIONS) as StatusEffect[]).filter(id => STATUS_DESCRIPTIONS[id].sharesReceivedEp);
+
+export function sharedStatusTurns(enemies: Enemy[], status: StatusEffect): number {
+  return enemies.reduce((max, enemy) => enemy.isDefeated ? max : Math.max(max, enemy.statuses.get(status) ?? 0), 0);
+}
+
+export function syncSharedStatuses(player: Player, enemies: Enemy[]): void {
+  for (const status of sharedStatuses) {
+    const turns = sharedStatusTurns(enemies, status);
+    if (turns === (player.statuses.get(status) ?? 0)) continue;
+    if (turns) player.statuses.set(status, turns);
+    else player.statuses.delete(status);
+  }
+}
+
+export function sharedEpRecipients(source: Player | Enemy, player: Player, enemies: Enemy[]): (Player | Enemy)[] {
+  const groups = sharedStatuses.filter(status => source.hasStatus(status));
+  if (!groups.length) return [];
+  return [player, ...enemies].filter(other => other !== source && !other.isDefeated && other.maxEp > 0
+    && groups.some(status => other.hasStatus(status)));
+}
+
 /** Fixed durations use the player-round clock, independent of trigger count. */
 export class StatusRuntime {
   turn = 0;
@@ -49,6 +71,10 @@ export class StatusRuntime {
         }
       }
       for (const [status, stacks] of owner.statuses) {
+        if (STATUS_DESCRIPTIONS[status]?.stackTurns) {
+          owner.consumeStatus(status, 1);
+          continue;
+        }
         if (!STATUS_DESCRIPTIONS[status]?.durationTurns) continue;
         let entries = this.expiries.get(owner);
         if (!entries) { entries = new Map(); this.expiries.set(owner, entries); }
@@ -59,6 +85,7 @@ export class StatusRuntime {
         else owner.statuses.set(status, expires - this.turn);
       }
     }
+    syncSharedStatuses(player, enemies);
     this.countActive(player);
   }
 

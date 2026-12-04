@@ -23,7 +23,6 @@ export function requirements(node, schemas, context = {}) {
     if (value('kind') === 'repeatSequence') required.push('sequence');
     if (value('kind') === 'retaliation') required.push('selfAmount');
     if (value('kind') === 'status') required.push('status');
-    if (value('kind') === 'copyEpSensitivity') required.push('sensitivityPart');
     if (['addCardToHand', 'transformGeneratedCards'].includes(value('kind'))) required.push('cardId');
     if (value('kind') === 'inspectDeck') required.push('takeCount');
     if (value('kind') === 'chooseEffect') required.push('choices', 'textId');
@@ -100,10 +99,6 @@ export function inspectModel(model) {
         if (children.some(child => unwrap(fieldsOf(child).kind)?.value === 'repeatSequence')) issue(n, path + '.sequence', '繰り返し処理は入れ子にできません。');
       }
       for (const key of ['hpCost', 'selfAmount']) if (rule.fields[key] && (!Number.isFinite(val(key)) || val(key) < 0)) issue(n, path + '.' + key, '0以上を指定してください。');
-    }
-    if (rule.effect && ['shareEpDamage', 'copyEpSensitivity'].includes(val('kind'))) {
-      if (!['selectedEnemy', 'triggerEnemy', 'allEnemies'].includes(val('target'))) issue(n, path, '敵を対象に指定してください。');
-      if (val('amount') !== 0) issue(n, path + '.amount', '量を指定しない効果です。amountは0にしてください。');
     }
     if (rule.effect && ['inspectDeck', 'exhaustHandDraw', 'removeGeneratedCards', 'transformGeneratedCards', 'chooseEffect', 'clearConnections'].includes(val('kind'))) {
       if (val('kind') === 'inspectDeck') {
@@ -189,6 +184,9 @@ export function inspectModel(model) {
         const parts = unwrap(map.epDamageParts);
         if (label?.value === 'connection' && (!parts || (parts.kind === 'array' && !['M', 'V', 'A'].includes(unwrap(parts.items[0])?.value)))) {
           issue(label, path + '.visuals.appliedLabel', 'connectionの表示にはepDamagePartsの先頭にM・V・Aのいずれかを指定してください。');
+        }
+        if (unwrap(map.stackTurns)?.value && (map.durationTurns || unwrap(map.consumeEachTurn)?.value === 1 || unwrap(map.singleStack)?.value)) {
+          issue(n, path + '.stackTurns', '加算式の残りターンに固定期間・単一スタック・別の毎ターン消費は併用できません。');
         }
         const growth = unwrap(map.epGrowthPerTurn);
         if (growth && (typeof growth.value !== 'number' || !Number.isFinite(growth.value) || growth.value < 1)) issue(growth, path + '.epGrowthPerTurn', '毎ターン倍率は1以上です。');
@@ -328,7 +326,7 @@ export function ensureRequirements(model, start) {
   const missing = required.filter(k => !fields[k]);
   // A previous kind may have activated an unselected enum. Retain meaningful
   // values, but do not leave an invalid empty selector for an inactive kind.
-  const obsolete = (rule.effect || rule.condition) ? ['status', 'cardId', 'relicId', 'valueKey', 'enemyTrait', 'playerState', 'sensitivityPart'].filter(key =>
+  const obsolete = (rule.effect || rule.condition) ? ['status', 'cardId', 'relicId', 'valueKey', 'enemyTrait', 'playerState'].filter(key =>
     !required.includes(key) && unwrap(fields[key])?.kind === 'string' && unwrap(fields[key]).value === '') : [];
   const booleanCondition = ['isPlayerTurn', 'purgeCausedOrgasm', 'purgeWillCauseOrgasm', 'enemyHasBindingAction', 'enemyHasEIntents', 'enemyOrgasmAftershocks', 'hasEp'].includes(fields.kind?.value);
   const entries = missing.map(key => `${key}: ${key === 'parts' ? '[]' : key === 'value' ? booleanCondition ? 'false' : '0' : key === 'chance' ? '1' : key === 'chanceBonusPerStack' ? '0' : "''"}`);

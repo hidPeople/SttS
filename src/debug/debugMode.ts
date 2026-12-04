@@ -308,7 +308,8 @@ function showStatusDebugPanel(scene: DebugScene, targetId = 'player'): void {
     const x = 210 + (index % 3) * 305;
     const y = startY + Math.floor(index / 3) * DEBUG_COMPACT_ROW_HEIGHT;
     const statusDefinition = STATUS_DESCRIPTIONS[status];
-    const disabled = target.disabled || !statusDefinition.allowedOwners.includes(target.owner);
+    const derivedPlayerStatus = target.owner === 'player' && statusDefinition.sharesReceivedEp;
+    const disabled = target.disabled || !statusDefinition.allowedOwners.includes(target.owner) || Boolean(derivedPlayerStatus);
     const stacks = target.value.statuses.get(status) ?? 0;
     scrollArea.content.add(scene.add.text(x, y, `${localize(statusDefinition.name)} (${stacks})`, debugTextStyle(15, disabled)));
     scrollArea.content.add(createDebugButton(scene, x + 190, y + 10, 50, 40, '+', () => {
@@ -316,7 +317,7 @@ function showStatusDebugPanel(scene: DebugScene, targetId = 'player'): void {
       scene.statusLabels?.add(target.value, status);
       refreshBattleScene(scene);
       showStatusDebugPanel(scene, target.id);
-    }, { disabled }));
+    }, { disabled: disabled || Boolean(statusDefinition.requiresEp && target.value.maxEp <= 0) }));
     scrollArea.content.add(createDebugButton(scene, x + 240, y + 10, 50, 40, '消', () => {
       target.value.statuses.delete(status);
       refreshBattleScene(scene);

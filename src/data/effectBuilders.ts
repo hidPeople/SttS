@@ -238,7 +238,6 @@ export function effect(
     selfAmount: options.selfAmount,
     unlessPlayerOrgasm: options.unlessPlayerOrgasm,
     targetConditions: options.targetConditions,
-    sensitivityPart: options.sensitivityPart,
     textId: options.textId,
     takeCount: options.takeCount,
     choices: options.choices,
