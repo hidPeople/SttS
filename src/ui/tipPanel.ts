@@ -1,4 +1,4 @@
-import { crayonArtwork, drawCrayon, drawTutorialTipPaper } from './crayonMaterial';
+import { crayonArtwork, drawTipPaper } from './crayonMaterial';
 import Phaser from 'phaser';
 import { relatedTip, statusTipCards, tipSpans, type TipContext, type TipSpan } from '../models/tipTerms';
 import { CARD_SYSTEM_TERMS } from '../data/cardText';
@@ -134,17 +134,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
     this.setSize(w, h);
     this.paper.width = w * resolution; this.paper.height = h * resolution;
     ctx.scale(resolution, resolution);
-    const strokes = crayonArtwork(w, h);
-    if (this.light) {
-      drawTutorialTipPaper(this.scene, ctx, strokes);
-    } else {
-      drawCrayon(this.scene, ctx, strokes, 0x957e92);
-      ctx.save();
-      ctx.translate(1.5, 1.5);
-      ctx.scale((w - 3) / w, (h - 3) / h);
-      drawCrayon(this.scene, ctx, strokes, 0x302934);
-      ctx.restore();
-    }
+    drawTipPaper(this.scene, ctx, crayonArtwork(w, h), this.light);
     ctx.textBaseline = 'middle';
     this.links = [];
     lines.forEach((line, index) => {
