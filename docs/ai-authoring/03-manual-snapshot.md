@@ -375,7 +375,7 @@ positionはanchor・x・y必須。anchor=cardの場合だけcardIdも必須で�
 
 敵基準の位置やhighlightEnemyBarsを使う場合は、enemyStateまたはeventで対象敵を指定してください。必要なカードがまだない場合は表示を待ちます。
 
-任意のhighlightCardIdは同じIDの手札を強調。highlightPlayerBars / highlightEnemyBarsはhp・epの配列でバーを強調。highlightEnemy=trueは対象敵のSpriteを強調します。**強調はページごとの指定**なので、次ページでも同じ箇所を残すなら各ページに記述します。
+任意の `relatedCardIds` は本文から開けるカードのID配列です。省略時は本文にカードリンクを作りません。`highlightCardId` は同じIDの手札を強調します。highlightPlayerBars / highlightEnemyBarsはhp・epの配列でバーを強調。highlightEnemy=trueは対象敵のSpriteを強調します。**強調はページごとの指定**なので、次ページでも同じ箇所を残すなら各ページに記述します。
 
 任意の`highlightPlayerStatuses`は、`statuses.ts`で定義された`StatusEffect`のID配列です（例：`['Starvation', 'ExtremeFatigue']`）。現在付与されている指定状態のアイコンを強調し、そのアイコン上で通常のホバーTipsを確認できます。省略時は状態アイコンを強調せず、他の操作も引き続き遮断します。ページ切替時にはホバーTipsを閉じます。
 
@@ -507,7 +507,7 @@ hpDrainProgressは正の吸収が実行された回数です。プレイヤーHP
 
 ### triggerの項目
 
-timingとeffectsは必須。modifiers、visuals、portraitEvent、consumeRule、stacksPerEnergy、initialFreeStacks、initialVisuals、conditions、chance、order、flavorsは任意です。
+timingとeffectsは必須。modifiers、visuals、portraitEvent、consumeRule、stacksPerEnergy、initialFreeStacks、initialVisuals、conditions、chance、guaranteedWhen、order、flavorsは任意です。
 
 - modifiers：kind・amount・target必須。epDamageTakenMultiplier、hpDamageTakenMultiplier、epMaxMultiplierの倍率。所有者を指すにはstatusOwner。主にpassive／damageCalculationで参照します。
 - visuals：StatusVisualKeyの演出キー。新しい文字列を追加するだけでは演出は作られません。
@@ -515,7 +515,10 @@ timingとeffectsは必須。modifiers、visuals、portraitEvent、consumeRule、
 - consumeRule：none消費なし、oneは1、allWhileEnergyはエナジーがある間反復。省略は消費なし。stacksPerEnergyはallWhileEnergyの1回消費数、正の整数、省略1。残数が満たなくても全残数を消費して1回実行。
 - initialFreeStacks：allWhileEnergyの反復前に、1回だけ無料で消費する数。非負整数、省略0。エナジーが0でも実行し、残数まで消費します。effectsは実行せず、statusConsumptionBonusも加算しません。
 - initialVisuals：無料消費が実際に行われた場合だけ再生するStatusVisualKey配列。省略時なし。playerTrembleはHP被弾と同じ横振動のみで、点滅・HPdamage立ち絵への変更・ダメージはありません。breathAndEnergyPulseは従来の上下動とエナジー欄の演出です。
+- `guaranteedWhen` は `chance` を指定した状態トリガー用の条件配列です。1件以上あり全条件が成立した場合、その回は抽選を省いて成功とし、同じトリガーの効果すべてに適用します。各効果の自分のターン限定などの条件は個別に判定します。
 - conditions：全て成立時のみ。chance：0～1、省略は追加確率なし。order：小さい順の処理順（省略時100）。
+
+快楽焦燥から快楽渇望へ昇格させたカードで、そのまま絶頂した場合は、昇格前の快楽焦燥の絶頂時効果を実行します。そのカードで絶頂せず、後の行動で絶頂した場合は快楽渇望の効果を使います。
 
 Aftershocksの無料消費数は該当turnStart triggerのinitialFreeStacks、その後の1エナジー当たりの消費数はstacksPerEnergyです。説明には {aftershocksInitialFreeStacks} と {aftershocksStacksPerEnergy} を使えば設定変更に追従します。無料消費だけで全スタックがなくなった場合もinitialVisualsを最後まで再生します。立ち絵のAftershockBreathと消費前のAftershocks条件は、無料消費開始から通常消費演出の終了まで維持します。
 
@@ -601,7 +604,7 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 
 カード上の用語Tips（状態・ブロック・不動・一時カード・消滅）は各定義のnameと説明本文から「名称（改行）本文」を組み立てます。cardText.tsのCARD_SYSTEM_TERMSのdescriptionとCARD_BLOCK_CARRY_DESCRIPTIONには名称を含めません。ブロック持ち越し時もnameはCARD_SYSTEM_TERMS.block.nameを使用します。カード自体の説明生成・textOrderとは別の規則です。
 
-Tips本文のカード名は紫で表示され、ホバーすると通常の手札サイズでカードを確認できます。プレビュー内の状態異常などにもカーソルを合わせられます。状態異常が配るカードは効果に指定したカードIDを参照します。同名の状態異常とカードを書き分ける場合は、カードを「誘惑」カードのように記載します。
+Tips本文のカード名は紫で表示され、ホバーすると通常の手札サイズでカードを確認できます。プレビュー内の状態異常などにもカーソルを合わせられます。状態異常・レリックのTipsでは、その効果が参照する `cardId` に対応する名前だけがカードリンクになります。同名のカードがある場合もIDで区別します。
 
 編集先は [cards.ts](../../src/data/cards.ts) の CARD_DEFINITIONS。登録キーがカードIDになり、値は defineCard({...}) で作ります。defineCard内へidを重ねて書く必要はありません。
 
@@ -1485,6 +1488,8 @@ TS欄の入力はブラウザに保存するだけで、自動解析しません
 - 選択時発光：UI演出の`SELECTION_GLOW`を開くと、下書き値でカードの脈動と敵の一度きりの発光を確認できます。敵は仮の輪郭による概略表示です。ゲーム内のWebGL描画の確認は実機で行ってください。
 - 立ち絵の待機モーションは「UI演出」の `PORTRAIT_IDLE_MOTION` で調整します。配置プレビューは静止しているため、呼吸のテンポや各方向への動きは戦闘画面で確認してください。
   余韻の振動頻度は、最大倍率を `aftershockMaxRate`、その倍率に到達するスタック数を `aftershockMaxRateStacks` で指定します。
+
+チュートリアルTipsで本文からカードを開く場合は、ページの `relatedCardIds` でカードIDを選択します。`highlightCardId` は手札の強調に使います。状態異常やレリックのTipsでは効果の `cardId` が自動で参照されます。
 
 チュートリアルTipsの`pages[].highlightPlayerStatuses`は状態異常IDを選択する配列です。「定義へ移動」で説明元へ移動できます。Tips全画面のプレビューはなく、強調・ホバー説明の動作はゲーム内で確認してください。`BattleEventContext.cardSelfEpDamagePlan`などの実行時情報は手入力する設定ではありません。
 

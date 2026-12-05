@@ -37,7 +37,7 @@ function setup(definition, finishOpening=true, heldBeforeShow=false){
  win.addEventListener('keyup',event=>globalHeld.delete(event.code));
  win.addEventListener('blur',()=>globalHeld.clear());doc.addEventListener('visibilitychange',()=>globalHeld.clear());
  const key=(type,code='ControlLeft',repeat=false)=>{const event=new Event(type,{cancelable:true});Object.assign(event,{code,repeat});win.dispatchEvent(event);};
- const Controller=new Function('TutorialTipRuntime','GAME_FONT','KeyboardNavigation','TipPanel','TUTORIAL_TIP_PRESENTATION','TOOLTIP_LAYOUT','onPrimaryClick','NOVEL_CONTROLS','window','document','isControlKeyHeld',`${code};return TutorialTips;`)(TutorialTipRuntime,'font',{for:()=>navigation},class extends Node { surface=new Node(); show(){this.width=120;this.height=60;} },TUTORIAL_TIP_PRESENTATION,TOOLTIP_LAYOUT,onPrimaryClick,NOVEL_CONTROLS,win,doc,codes=>codes.some(code=>globalHeld.has(code)));
+ const Controller=new Function('TutorialTipRuntime','GAME_FONT','KeyboardNavigation','TipPanel','TUTORIAL_TIP_PRESENTATION','TOOLTIP_LAYOUT','onPrimaryClick','NOVEL_CONTROLS','window','document','isControlKeyHeld',`${code};return TutorialTips;`)(TutorialTipRuntime,'font',{for:()=>navigation},class extends Node { surface=new Node(); show(_text, relatedCards = []){this.relatedCards=relatedCards;this.width=120;this.height=60;} },TUTORIAL_TIP_PRESENTATION,TOOLTIP_LAYOUT,onPrimaryClick,NOVEL_CONTROLS,win,doc,codes=>codes.some(code=>globalHeld.has(code)));
  const scene={events:new EventEmitter(),time:{now:0},scale:{width:1280,height:720},add:{rectangle:(x,y)=>new Node(x,y),text:(x,y,text,style)=>new Node(x,y,style),container:(x,y,children=[])=>new Node(x,y).add(children)}};
  const tweens=[];
  scene.game={loop:{now:0},scene:{getScenes:()=>[scene]}};
@@ -54,6 +54,14 @@ function setup(definition, finishOpening=true, heldBeforeShow=false){
  return {c,scene,card,other,texts,tweens,key,win,doc,confirm:()=>registration.activate(),counts:()=>({registered,before,paused,resumed})};
 }
 const faint=TUTORIAL_TIPS.find(t=>t.id==='firstFaint');
+
+test('highlighting a tutorial card leaves action prose unlinked unless the page declares a card reference',()=>{
+ const pages=faint.pages.map((page,index)=>({...page,highlightCardId:'faint',relatedCardIds:index===1?['faint']:undefined}));
+ const h=setup({...faint,pages});
+ assert.deepEqual(h.c.panel.relatedCards,[]);
+ h.confirm();
+ assert.deepEqual(h.c.panel.relatedCards,['faint']);
+});
 
 test('held Ctrl skips pages and successive Tips without a fresh press',()=>{
  const h=setup(faint,true,true),root=h.c.root;

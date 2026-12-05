@@ -86,7 +86,7 @@ import { globalFlavorEntries } from '../data/flavorCatalog';
 import { PLAYER_DEFINITION, PLAYER_PORTRAIT, TURN_START_DRAW_COUNT, TURN_START_EP_RECOVERY } from '../data/player';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, relicTextReplacements, orgasmIntervalActivations, relicStatusConsumptionBonus } from '../models/relicRules';
-import { relicTipDescription } from '../models/tipTerms';
+import { relatedTipCards, relicTipDescription } from '../models/tipTerms';
 import { PART_SENSITIVITY_LEVELS, STATUS_DESCRIPTIONS, sensitivityStatusId, statusTriggersForTiming, type SensitivityLevel } from '../data/statuses';
 import { Enemy, Player } from '../models/Combatants';
 import { evaluateConditions } from '../models/conditions';
@@ -1744,10 +1744,10 @@ export class BattleScene extends Phaser.Scene {
             && Boolean(hit.input?.enabled) && hit.getBounds().contains(this.input.activePointer.x, this.input.activePointer.y),
           describe: (term) => this.cardTermDescription(term),
           visible: () => this.statusTooltip.visible && this.statusTooltipOwner === view,
-          show: (text, bounds) => {
+          show: (text, bounds, term) => {
             this.clearStatusTooltipSource();
             this.statusTooltipOwner = view;
-            this.showStatusTooltipText(text, bounds.centerX - TOOLTIP_LAYOUT.maxWidth / 2, bounds.top - 4, true);
+            this.showStatusTooltipText(text, bounds.centerX - TOOLTIP_LAYOUT.maxWidth / 2, bounds.top - 4, true, term);
           },
         });
       },
@@ -1797,7 +1797,7 @@ export class BattleScene extends Phaser.Scene {
           relicTipDescription(relic, this.player.orgasmCount, SETTINGS_STATE.language,
             text => this.localizeDisplayText(text, { relic, flavorValues: relicTextReplacements(relic, this.player.orgasmCount) })),
           this.relicIcons.x + x - 8,
-          this.relicIcons.y + 28,
+          this.relicIcons.y + 28, false, relic.id,
         );
       });
 
@@ -3429,6 +3429,21 @@ export class BattleScene extends Phaser.Scene {
       triggerEnemy: context.triggerEnemy ?? context.selectedEnemy ?? (entry.owner instanceof Enemy ? entry.owner : undefined) ?? this.bindingEnemyForContext({ ...context, status: entry.status }),
     });
 
+    const stacks = entry.owner.statuses.get(entry.status) ?? 0;
+    if (stacks <= 0) {
+      return messages;
+    }
+
+    if (entry.trigger.chance !== undefined) {
+      const guaranteed = entry.trigger.guaranteedWhen;
+      const chancePassed = (Boolean(guaranteed?.length) && evaluateConditions(guaranteed, triggerContext))
+        || this.battleRandom() < entry.trigger.chance;
+      this.addFlavorEvent(entry.trigger.flavors, chancePassed ? FLAVOR_EVENTS.Effect.ChanceSuccess : FLAVOR_EVENTS.Effect.ChanceFailure, triggerContext);
+      if (!chancePassed) {
+        return messages;
+      }
+    }
+
     if (entry.trigger.consumeRule === 'allWhileEnergy') {
       let consumedStacks = 0;
       const freeStacks = Math.min(statusInitialFreeStacks(entry.trigger), entry.owner.statuses.get(entry.status) ?? 0);
@@ -3472,19 +3487,6 @@ export class BattleScene extends Phaser.Scene {
         this.addAftershocksAfterConsumptionFlavor(entry.owner.statuses.get(entry.status) ?? 0);
       }
       return messages;
-    }
-
-    const stacks = entry.owner.statuses.get(entry.status) ?? 0;
-    if (stacks <= 0) {
-      return messages;
-    }
-
-    if (entry.trigger.chance !== undefined) {
-      const chancePassed = this.battleRandom() < entry.trigger.chance;
-      this.addFlavorEvent(entry.trigger.flavors, chancePassed ? FLAVOR_EVENTS.Effect.ChanceSuccess : FLAVOR_EVENTS.Effect.ChanceFailure, triggerContext);
-      if (!chancePassed) {
-        return messages;
-      }
     }
 
     const runnableEffects = this.statusTriggerEffectsForRun(entry.trigger, options);
@@ -4207,7 +4209,7 @@ export class BattleScene extends Phaser.Scene {
       values.push(`${localize(definition.durationTurns ? l('Turns', '残りターン') : l('Stacks', 'スタック数'))}: ${stacks}`);
     }
     this.showStatusTooltipText(statusTipDescription(status, SETTINGS_STATE.language,
-      text => this.localizeDisplayText(text), ownerType, values.join('\n')), x, y);
+      text => this.localizeDisplayText(text), ownerType, values.join('\n')), x, y, false, status);
   }
 
   private cardTermDescription(term: CardTerm): string {
@@ -4220,10 +4222,10 @@ export class BattleScene extends Phaser.Scene {
       enabled: () => this.hoveredCardUid === view.card.uid && this.isHandCardReady(view) && !this.isGameOver && !this.isModalOpen(),
       describe: (term) => this.cardTermDescription(term),
       visible: () => this.statusTooltipOwner === view.container && this.statusTooltip.visible,
-      show: (text, bounds) => {
+      show: (text, bounds, term) => {
         this.clearStatusTooltipSource();
         this.statusTooltipOwner = view.container;
-        this.showStatusTooltipText(text, bounds.centerX - TOOLTIP_LAYOUT.maxWidth / 2, bounds.top - 4, true);
+        this.showStatusTooltipText(text, bounds.centerX - TOOLTIP_LAYOUT.maxWidth / 2, bounds.top - 4, true, term);
       },
     });
   }
@@ -4236,10 +4238,10 @@ export class BattleScene extends Phaser.Scene {
       enabled: () => Boolean(this.cardInspection?.active && preview.active && preview.visible),
       describe: (term) => this.cardTermDescription(term),
       visible: () => this.statusTooltipOwner === preview && this.statusTooltip.visible,
-      show: (text, bounds) => {
+      show: (text, bounds, term) => {
         this.clearStatusTooltipSource();
         this.statusTooltipOwner = preview;
-        this.showStatusTooltipText(text, bounds.centerX - TOOLTIP_LAYOUT.maxWidth / 2, bounds.top - 4, true);
+        this.showStatusTooltipText(text, bounds.centerX - TOOLTIP_LAYOUT.maxWidth / 2, bounds.top - 4, true, term);
       },
     });
   }
@@ -4249,14 +4251,14 @@ export class BattleScene extends Phaser.Scene {
     this.statusTooltipOwner = undefined;
   }
 
-  private showStatusTooltipText(text: string, x: number, y: number, above = false): void {
+  private showStatusTooltipText(text: string, x: number, y: number, above = false, term?: string): void {
     const duringTutorial = Boolean(this.tutorialTips?.active);
     if (duringTutorial && !(this.statusTooltipOwner === this.playerStatusIcons && this.statusTooltipStatus
       && this.tutorialTips?.allowsPlayerStatusTooltip(this.statusTooltipStatus))) return;
     this.statusTooltip.setDepth(duringTutorial ? 10003 : this.cardInspection?.active ? 9600 : 6500);
-    this.statusTooltip.show(text);
+    this.statusTooltip.show(text, relatedTipCards(term));
     this.statusTooltip.place(x, y, above);
-    this.game.events.emit('battle-tooltip-show', { text, x: this.statusTooltip.x, y: this.statusTooltip.y });
+    this.game.events.emit('battle-tooltip-show', { text, x: this.statusTooltip.x, y: this.statusTooltip.y, term });
   }
 
   private hideStatusTooltip(): void {

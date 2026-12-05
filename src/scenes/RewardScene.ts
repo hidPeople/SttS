@@ -26,7 +26,7 @@ import { cardCategoryColor } from '../data/cardCategories';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { relicStatusConsumptionBonus } from '../models/relicRules';
-import { relicTipDescription } from '../models/tipTerms';
+import { relatedTipCards, relicTipDescription } from '../models/tipTerms';
 import { REWARD_RARITY_DROP_RATES } from '../data/rarities';
 import { localizeGameText as localize } from '../models/gameText';
 import { SETTINGS_STATE, text as l, toggleLanguage, type LocalizedText } from '../models/localization';
@@ -263,7 +263,7 @@ export class RewardScene extends Phaser.Scene {
       describe: (term) => cardTermDescription(term, RUN_STATE.relicIds.includes('livingClothes'), SETTINGS_STATE.language, undefined,
         () => relicStatusConsumptionBonus(RUN_STATE, 'Aftershocks')),
       visible: () => this.tooltip.visible,
-      show: (text, bounds) => this.showTooltip(text, bounds.centerX - TOOLTIP_LAYOUT.maxWidth / 2, bounds.top - 4, true),
+      show: (text, bounds, term) => this.showTooltip(text, bounds.centerX - TOOLTIP_LAYOUT.maxWidth / 2, bounds.top - 4, true, term),
     });
   }
 
@@ -523,7 +523,7 @@ export class RewardScene extends Phaser.Scene {
       const { group, icon, label, getLabelText } = createDataIcon(this, 'Relic', relic.id, relic, RELIC_HUD_LAYOUT.iconSize, { counter: relic.counter });
       group.setPosition(x, 0);
       this.bindLocalizedText(label, getLabelText);
-      this.tooltipHover.bind(icon, () => this.showTooltip(relicTipDescription(relic, RUN_STATE.playerOrgasmCount), this.relicIcons.x + x - 8, this.relicIcons.y + 28));
+      this.tooltipHover.bind(icon, () => this.showTooltip(relicTipDescription(relic, RUN_STATE.playerOrgasmCount), this.relicIcons.x + x - 8, this.relicIcons.y + 28, false, relic.id));
       this.relicIcons.add(group);
     });
   }
@@ -735,15 +735,15 @@ export class RewardScene extends Phaser.Scene {
     this.tooltip.setVisible(false);
   }
 
-  private showTooltip(text: string, x: number, y: number, above = false): void {
+  private showTooltip(text: string, x: number, y: number, above = false, term?: string): void {
     this.relayedTooltip = false;
-    this.tooltip.show(text);
+    this.tooltip.show(text, relatedTipCards(term));
     this.tooltip.place(x, y, above);
   }
 
-  private showBattleTooltip(payload: { text: string; x: number; y: number }): void {
+  private showBattleTooltip(payload: { text: string; x: number; y: number; term?: string }): void {
     // BattleScene already applied the hover delay before relaying this Tips.
-    this.showTooltip(payload.text, payload.x, payload.y);
+    this.showTooltip(payload.text, payload.x, payload.y, false, payload.term);
     this.relayedTooltip = true;
   }
 

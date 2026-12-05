@@ -103,17 +103,17 @@ test('inspected card terms keep Tips enabled and render above the inspection ove
   .map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
  const code=ts.transpileModule(`class Harness {${methods}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
  let options,emitted;
- const Harness=new Function('bindCardTermHover','TOOLTIP_LAYOUT',`${code};return Harness;`)(
-  (_scene,_description,_hover,value)=>{options=value;},{maxWidth:260,screenMargin:8});
+ const Harness=new Function('bindCardTermHover','TOOLTIP_LAYOUT','relatedTipCards',`${code};return Harness;`)(
+  (_scene,_description,_hover,value)=>{options=value;},{maxWidth:260,screenMargin:8},()=>[]);
  const h=new Harness(),preview={active:true,visible:true},description={};
  Object.assign(h,{cardInspection:{active:true},tooltipHover:{},cardTermDescription:term=>`Tips:${term}`,
   statusTooltip:{visible:false,show(){this.visible=true;},place(x,y){Object.assign(this,{x,y});},setDepth(value){this.depth=value;return this;},setPosition(x,y){Object.assign(this,{x,y});return this;},setVisible(value){this.visible=value;return this;}},
   game:{events:{emit:(...args)=>{emitted=args;}}}});
  h.bindInspectedCardTermTooltip(preview,description);
  assert.equal(options.enabled(),true);assert.equal(options.describe('Block'),'Tips:Block');
- options.show('description',{centerX:400,top:300});
+ options.show('description',{centerX:400,top:300},'block');
  assert.equal(h.statusTooltipOwner,preview);assert.equal(h.statusTooltip.depth,9600);assert.equal(options.visible(),true);
- assert.deepEqual(emitted,['battle-tooltip-show',{text:'description',x:270,y:296}]);
+ assert.deepEqual(emitted,['battle-tooltip-show',{text:'description',x:270,y:296,term:'block'}]);
  h.cardInspection.active=false;assert.equal(options.enabled(),false);
  h.showStatusTooltipText('normal',10,20);assert.equal(h.statusTooltip.depth,6500);
 });

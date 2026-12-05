@@ -7,7 +7,7 @@ export function bindCardTermHover(scene: Phaser.Scene, description: Phaser.GameO
   enabled: () => boolean;
   describe: (term: CardTerm) => string;
   visible: () => boolean;
-  show: (text: string, bounds: Phaser.Geom.Rectangle) => void;
+  show: (text: string, bounds: Phaser.Geom.Rectangle, term: CardTerm) => void;
 }): void {
   let active: Phaser.GameObjects.Text | undefined;
   let lastText = '', lastX = 0, lastY = 0;
@@ -28,7 +28,8 @@ export function bindCardTermHover(scene: Phaser.Scene, description: Phaser.GameO
   const update = () => {
     const text = findTerm();
     if (!text) { clear(); return; }
-    const content = options.describe(text.getData('cardTerm'));
+    const term = text.getData('cardTerm') as CardTerm;
+    const content = options.describe(term);
     const bounds = text.getBounds();
     if (active === text && content === lastText && bounds.centerX === lastX && bounds.top === lastY && options.visible()) return;
     active = text;
@@ -36,7 +37,7 @@ export function bindCardTermHover(scene: Phaser.Scene, description: Phaser.GameO
     hover.request(text, () => {
       // Scrolling can hide a term before the scene's next UPDATE callback.
       if (findTerm() !== text) { hover.leaveSource(text); return; }
-      options.show(content, text.getBounds());
+      options.show(content, text.getBounds(), term);
     });
   };
   scene.events.on(Phaser.Scenes.Events.UPDATE, update);

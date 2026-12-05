@@ -14,7 +14,7 @@ const { TUTORIAL_TIPS } = await server.ssrLoadModule('/src/data/tutorialTips.ts'
 const { formatNamedDescription, localize, SETTINGS_STATE, text: l } = await server.ssrLoadModule('/src/models/localization.ts');
 const { localizeGameText } = await server.ssrLoadModule('/src/models/gameText.ts');
 const { BODY_PART_NAMES, bodyPartDefaultName } = await server.ssrLoadModule('/src/data/bodyParts.ts');
-const { tipSpans, statusTipCards, relatedTip, relicTipDescription } = await server.ssrLoadModule('/src/models/tipTerms.ts');
+const { tipSpans, relatedTipCards, relatedTip, relicTipDescription } = await server.ssrLoadModule('/src/models/tipTerms.ts');
 const { descriptionValues } = await server.ssrLoadModule('/src/models/descriptionValues.ts');
 await server.close();
 
@@ -136,7 +136,7 @@ test('related terms use localized names, link through multiple levels and exclud
   const previous = SETTINGS_STATE.language;
   try {
     SETTINGS_STATE.language = 'ja';
-    const termsIn = (id, ancestors) => tipSpans(relatedTip(id, context).split('\n').slice(1).join('\n'), new Set(ancestors), SETTINGS_STATE.language, statusTipCards(id)).flatMap(span => span.term ?? []);
+    const termsIn = (id, ancestors) => tipSpans(relatedTip(id, context).split('\n').slice(1).join('\n'), new Set(ancestors), SETTINGS_STATE.language, relatedTipCards(id)).flatMap(span => span.term ?? []);
     assert.deepEqual(termsIn('contractSigil', ['contractSigil']), ['TurnedOn']);
     for (const language of ['ja', 'en']) {
       SETTINGS_STATE.language = language;
@@ -176,14 +176,21 @@ test('card links distinguish a granted card from a status or another card with t
   for (const lang of ['ja', 'en']) {
     for (const [status, card] of [['Horny', 'rubOne'], ['MultipleOrgasms', 'faint'], ['Binding', 'wriggleFree'], ['InsertA', 'pullout'], ['IntrudedM', 'purge']]) {
       const body = localizeGameText(statuses[status].description, lang);
-      const links = tipSpans(body, new Set([status]), lang, statusTipCards(status));
+      const links = tipSpans(body, new Set([status]), lang, relatedTipCards(status));
       assert.ok(links.some(span => span.term === 'card:' + card), status);
       assert.equal(links.map(span => span.text).join(''), body);
     }
     assert.ok(cardDescriptionLines(cards.faint, lang).flat().some(segment => segment.term === 'Fainted'));
   }
   assert.equal(tipSpans('誘惑', new Set(), 'ja')[0].term, 'Charm');
-  assert.equal(tipSpans('「誘惑」カード', new Set(), 'ja').find(span => span.term)?.term, 'card:seduction');
+  const page = TUTORIAL_TIPS.find(tip => tip.id === 'pullout').pages[0];
+  assert.equal(page.highlightCardId, 'pullout');
+  for (const lang of ['ja', 'en']) {
+    const text = localizeGameText(page.text, lang);
+    assert.ok(!tipSpans(text, new Set(), lang, page.relatedCardIds).some(span => span.term?.startsWith('card:')));
+    const name = localizeGameText(cards.pullout.name, lang);
+    assert.equal(tipSpans(name, new Set(), lang, ['pullout'])[0].term, 'card:pullout');
+  }
   assert.equal(tipSpans('誘惑', new Set(), 'ja', ['seduction'])[0].term, 'card:seduction');
 });
 test('description references read effect amounts, modifier factors, and percentages from the edited definition', () => {

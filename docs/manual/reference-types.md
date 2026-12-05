@@ -409,6 +409,7 @@
 | <code>initialVisuals</code> | 任意 | <code>StatusVisualKey[]</code> | initialFreeStacksを実際に消費した時だけ再生する演出。省略時なし。 |
 | <code>conditions</code> | 任意 | <code>ConditionDefinition[]</code> | ConditionDefinition[]（AND）。全条件が成立した場合のみ実行（AND）。省略/空配列は無条件。 |
 | <code>chance</code> | 任意 | <code>number</code> |  |
+| <code>guaranteedWhen</code> | 任意 | <code>ConditionDefinition[]</code> | chanceの抽選を省き成功にする条件（全条件成立時）。省略・空配列は通常抽選。 |
 | <code>order</code> | 任意 | <code>number</code> |  |
 | <code>flavors</code> | 任意 | <code>BattleFlavorSet</code> | types.ts / FLAVOR_EVENTS → BattleFlavorSet |
 
@@ -1214,6 +1215,7 @@
 | <code>position.cardId</code> | 任意 | <code>string</code> | cards.ts / CARD_DEFINITIONSのキー。card時に必須。手札内の同IDカードを基準にする。 |
 | <code>position.x</code> | 親を設定時必須 | <code>number</code> | screen時は画面座標。それ以外は基準位置からの補正px。 |
 | <code>position.y</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>relatedCardIds</code> | 任意 | <code>string[]</code> | cards.ts / CARD_DEFINITIONSのキー配列。本文で名前にホバーするとカードを表示する。省略時はカードリンクなし。 |
 | <code>highlightCardId</code> | 任意 | <code>string</code> | cards.ts / CARD_DEFINITIONSのキー。同IDの手札カードをすべて暗転から除外。 |
 | <code>highlightPlayerBars</code> | 任意 | <code>('hp' &#124; 'ep')[]</code> | プレイヤーの指定バーを数値・下限・ブロック表示ごと強調。 |
 | <code>highlightPlayerStatuses</code> | 任意 | <code>StatusEffect[]</code> | 指定の状態アイコンを強調し、Tips表示中もホバー説明を確認可能にする。 |

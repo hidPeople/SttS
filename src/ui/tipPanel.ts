@@ -1,6 +1,6 @@
 import { crayonArtwork, drawTipPaper } from './crayonMaterial';
 import Phaser from 'phaser';
-import { relatedTip, statusTipCards, tipSpans, type TipContext, type TipSpan } from '../models/tipTerms';
+import { relatedTip, relatedTipCards, tipSpans, type TipContext, type TipSpan } from '../models/tipTerms';
 import { CARD_SYSTEM_TERMS } from '../data/cardText';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { cardDescriptionLines } from '../models/cardDescription';
@@ -24,6 +24,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
   readonly surface: Phaser.GameObjects.Image;
   private motion?: Phaser.Tweens.Tween;
   private content?: string;
+  private cardLinks: readonly string[] = [];
   private links: { id: string; box: Phaser.Geom.Rectangle }[] = [];
   private child?: TipPanel;
   private childId?: string;
@@ -52,13 +53,15 @@ export class TipPanel extends Phaser.GameObjects.Container {
     });
   }
 
-  show(text: string, preferredCards: readonly string[] = []): void {
+  show(text: string, relatedCards: readonly string[] = []): void {
     const opening = !this.visible;
-    const changed = text !== this.content;
+    const changed = text !== this.content || relatedCards.length !== this.cardLinks.length
+      || relatedCards.some((id, index) => id !== this.cardLinks[index]);
     if (!opening && !changed) return;
     if (changed) {
-      this.compose(text, preferredCards);
+      this.compose(text, relatedCards);
       this.content = text;
+      this.cardLinks = [...relatedCards];
       if (this.child && !this.links.some(link => link.id === this.childId)) this.clearChild();
     }
     this.setVisible(true);
@@ -85,15 +88,13 @@ export class TipPanel extends Phaser.GameObjects.Container {
     this.childLink = undefined;
   }
 
-  private compose(text: string, preferredCards: readonly string[]): void {
+  private compose(text: string, relatedCards: readonly string[]): void {
     const ctx = this.paper.getContext('2d')!;
     const heading = this.light ? null : text.match(/^([^\n]+?)[：:]\n/);
     const excluded = new Set(this.excluded);
-    const cardIds = [...preferredCards];
     for (const span of heading ? tipSpans(heading[1], new Set()) : []) {
       if (!span.term) continue;
       excluded.add(span.term);
-      cardIds.push(...statusTipCards(span.term));
     }
     this.branchTerms = excluded;
     const body = text.slice(heading?.[0].length ?? 0);
@@ -105,7 +106,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
     // Named Tips place the introductory prose before the effect list. Keep the
     // separate blank line before live values and any authored line breaks intact.
     const flavorEnd = heading && !/^[・•]/u.test(body) ? body.search(/\n\n(?=[・•])/u) : -1;
-    const spansFor = (section: string) => this.context ? tipSpans(section, excluded, undefined, cardIds) : [{ text: section }];
+    const spansFor = (section: string) => this.context ? tipSpans(section, excluded, undefined, relatedCards) : [{ text: section }];
     if (flavorEnd >= 0) paragraphs.push(spansFor(body.slice(0, flavorEnd)));
     const effects = spansFor(flavorEnd >= 0 ? body.slice(flavorEnd + 2) : body);
     const maxWidth = Math.min(TOOLTIP_LAYOUT.maxWidth, this.scene.scale.width - inset * 2);
@@ -249,7 +250,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
       this.child = new TipPanel(this.scene, this.context, false, [...this.branchTerms, link.id]);
       this.add(this.child);
       if (link.id.startsWith('card:')) this.child.showCard(link.id.slice(5));
-      else this.child.show(relatedTip(link.id, this.context()));
+      else this.child.show(relatedTip(link.id, this.context()), relatedTipCards(link.id));
       this.placeChild(this.child, link.box.y);
     }
     return true;

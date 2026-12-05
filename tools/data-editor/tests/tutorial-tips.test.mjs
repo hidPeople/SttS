@@ -33,6 +33,7 @@ test('normal battle IDs are editable and offered alongside event definitions',as
  for(const event of options.eventBattles) assert.ok(options.battles.some(option=>option.key===event.key&&option.definition===event.definition));
  assert.ok(!options.battles.some(option=>option.key==='nonexistent'));
  const {REFERENCE_FIELDS}=await import('../public/reference-fields.js');
+ assert.deepEqual(REFERENCE_FIELDS.relatedCardIds,['cards','key']);
  assert.deepEqual(REFERENCE_FIELDS.highlightPlayerStatuses,['statuses','key']);
  for(const key of ['Starvation','ExtremeFatigue']) {
   const status=options.statuses.find(option=>option.key===key);

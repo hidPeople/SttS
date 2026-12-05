@@ -18,6 +18,7 @@ export function requirements(node, schemas, context = {}) {
   const effect = node.callee === 'effect' || name === 'EffectDefinition';
   const condition = node.callee === 'condition' || name === 'ConditionDefinition';
   const required = [];
+  if (f.guaranteedWhen) required.push('chance');
   if (effect) {
     if (value('chancePerStack') === true) required.push('chance');
     if (value('kind') === 'repeatSequence') required.push('sequence');

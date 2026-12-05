@@ -12,6 +12,7 @@ export interface TutorialTipPage {
     x: number; // screen時は画面座標。それ以外は基準位置からの補正px。
     y: number;
   };
+  relatedCardIds?: string[]; // 本文で名前にホバーするとカードを表示する。省略時はカードリンクなし。
   highlightCardId?: string; // 同IDの手札カードをすべて暗転から除外。
   highlightPlayerBars?: ('hp' | 'ep')[]; // プレイヤーの指定バーを数値・下限・ブロック表示ごと強調。
   highlightPlayerStatuses?: StatusEffect[]; // 指定の状態アイコンを強調し、Tips表示中もホバー説明を確認可能にする。

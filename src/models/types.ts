@@ -422,6 +422,7 @@ export interface StatusTriggerDefinition {
   initialVisuals?: StatusVisualKey[]; // initialFreeStacksを実際に消費した時だけ再生する演出。省略時なし。
   conditions?: ConditionDefinition[]; // 全条件が成立した場合のみ実行（AND）。省略/空配列は無条件。
   chance?: number;
+  guaranteedWhen?: ConditionDefinition[]; // chanceの抽選を省き成功にする条件（全条件成立時）。省略・空配列は通常抽選。
   order?: number;
   flavors?: BattleFlavorSet;
 }

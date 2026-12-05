@@ -180,6 +180,8 @@ export const help = {
     anchor: 'endTurnは終了ボタン上、cardはcardIdの手札右上、enemyIntentは条件に合う敵の行動予告上、playerEpはプレイヤーEPバーの右端・下端をTips左下の基準にします。x/yで位置補正。screenはTips左下の画面座標。画面外にはみ出す時は内側に補正します。',
     highlightCardId: 'このページで明るく残す手札カードID。複数枚なら全て対象。省略時はカードの強調なし。同じ指定が続くページでは強調を維持します。',
     highlightPlayerBars: 'このページで明るく残すプレイヤーのバー。hp/epを選択。数値・下限・ブロックも含めて強調します。',
+    relatedCardIds: 'チュートリアルTipsの本文でカードにリンクするID。手札の強調とは別に指定します。省略時はカードリンクなし。',
+    guaranteedWhen: '状態トリガーのchance抽選を成功扱いにする条件。すべて成立すれば確定、空または省略なら通常の抽選。',
     highlightPlayerStatuses: 'このページで明るく残すプレイヤー状態異常のID配列。付与中のアイコンのみ表示し、通常のホバーTipsを確認できます。省略時は強調なし。定義へ移動で状態の説明を編集できます。',
     highlightEnemyBars: 'このページで明るく残す対象敵のバー。hp/epを選択。enemyStateまたはeventで対象を指定します。',
     highlightEnemy: 'このページでenemyState条件に合った敵のSpriteを明るく残します。省略・falseなら敵の強調なし。',

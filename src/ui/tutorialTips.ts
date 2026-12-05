@@ -241,7 +241,7 @@ export class TutorialTips {
       panel.once('destroy', () => this.scene.input.off('pointermove', visit));
     }
     onPrimaryClick(this.panel.surface, () => this.advance());
-    this.panel.show(this.host.text(page), page.highlightCardId ? [page.highlightCardId] : []);
+    this.panel.show(this.host.text(page), page.relatedCardIds);
     this.width = this.panel.width;
     this.height = this.panel.height;
     this.root.add(this.panel);

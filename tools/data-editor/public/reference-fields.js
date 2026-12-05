@@ -4,6 +4,7 @@ export const REFERENCE_FIELDS = {
   iconImage: ['statuses', 'key'],
   highlightPlayerStatuses: ['statuses', 'key'],
   highlightCardId: ['cards', 'key'],
+  relatedCardIds: ['cards', 'key'],
   battleId: ['battles', 'key'],
   cards: ['cards', 'key'],
   cardId: ['cards', 'key'],

@@ -534,8 +534,8 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     name: l('Desperate to Cum', '快楽渇望'),
 // ===================================================================
     description: l(
-      '• EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}.\n• You cannot play a card unless it has the {cravingCategories} category.\n• At orgasm, has a {value:trigger.playerOrgasm.effect.removeStatus.chance|percent}% chance to clear. On your turn, also gain {value:effect.energyGain.amount} energy.\n• At turn start, add {value:effect.addCardToHand.amount} RubOneOut.',
-      '・受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。\n・属性：{cravingCategories}のカード以外は使用できない。\n・絶頂時、{value:trigger.playerOrgasm.effect.removeStatus.chance|percent}%の確率で解除され、自分のターンならエナジーを{value:effect.energyGain.amount}得る。\n・ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。',
+      '• EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}.\n• You cannot play a card unless it has the {cravingCategories} category.\n• At orgasm, this has a {value:trigger.playerOrgasm.chance|percent}% chance to clear. During a multiple-orgasm state it always clears. If it clears on your turn, gain {value:effect.energyGain.amount} energy.\n• At turn start, add {value:effect.addCardToHand.amount} RubOneOut.',
+      '・受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。\n・属性：{cravingCategories}のカード以外は使用できない。\n・絶頂時、{value:trigger.playerOrgasm.chance|percent}%の確率で解除される。連続絶頂系の状態なら必ず解除される。自分のターンに解除されるとエナジーを{value:effect.energyGain.amount}得る。\n・ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。',
     ),
     remain: 1,
     consumeEachTurn: 0,
@@ -547,13 +547,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     exclusiveGroup: 'arousal',
     groupRank: 4,
     triggers: [
-      {
-        timing: EFFECT_TIMINGS.StatusApplied,
-        conditions: [condition('status', 'has', { target: 'player', statuses: ['MultipleOrgasms', 'OrgasmsHell', 'MultipleOrgasmsTorture'] })],
-        effects: [
-          effect('removeStatus', 'player', 0, { status: 'DesperateToCum' }),
-        ],
-      },
       {
         timing: EFFECT_TIMINGS.TurnStart,
         order: 30,
@@ -574,21 +567,20 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
       },
       {
         timing: EFFECT_TIMINGS.PlayerOrgasm,
+        chance: 0.1,
+        guaranteedWhen: [condition('status', 'has', { target: 'player', statuses: ['MultipleOrgasms', 'OrgasmsHell', 'MultipleOrgasmsTorture'] })],
         effects: [
+          effect('removeStatus', 'player', 0, { status: 'DesperateToCum' }),
           effect('energyGain', 'player', 1, { onlyDuringPlayerTurn: true }),
-          effect('removeStatus', 'player', 1, {
-            status: 'DesperateToCum',
-            chance: 0.1,
-            flavors: {
-              [FLAVOR_EVENTS.Effect.ChanceSuccess]: [
-                { kind: 'narration', text: l('The desire is satisfied.', '欲求が満たされ満足した。') },
-              ],
-              [FLAVOR_EVENTS.Effect.ChanceFailure]: [
-                { kind: 'narration', text: l('The craving for orgasms is not satisfied.', '絶頂への渇望は満たされない。') },
-              ],
-            },
-          }),
         ],
+        flavors: {
+          [FLAVOR_EVENTS.Effect.ChanceSuccess]: [
+            { kind: 'narration', text: l('The desire is satisfied.', '欲求が満たされ満足した。') },
+          ],
+          [FLAVOR_EVENTS.Effect.ChanceFailure]: [
+            { kind: 'narration', text: l('The craving for orgasms is not satisfied.', '絶頂への渇望は満たされない。') },
+          ],
+        },
       },
     ],
   }),
@@ -1067,9 +1059,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     triggers: [
       {
         timing: EFFECT_TIMINGS.StatusApplied,
-        effects: [
-          effect('removeStatus', 'player', 0, { status: 'DesperateToCum' }),
-        ],
+        effects: [],
         flavors: {
           [FLAVOR_EVENTS.Status.Trigger]: [
             {
@@ -1139,7 +1129,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
         timing: EFFECT_TIMINGS.StatusApplied,
         effects: [
           effect('removeStatus', 'player', 0, { status: 'MultipleOrgasms' }),
-          effect('removeStatus', 'player', 0, { status: 'DesperateToCum' }),
         ],
         flavors: {
           [FLAVOR_EVENTS.Status.Trigger]: [
@@ -1205,7 +1194,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
         effects: [
           effect('removeStatus', 'player', 0, { status: 'OrgasmsHell' }),
           effect('removeStatus', 'player', 0, { status: 'MultipleOrgasms' }),
-          effect('removeStatus', 'player', 0, { status: 'DesperateToCum' }),
         ],
         flavors: {
           [FLAVOR_EVENTS.Status.Trigger]: [
