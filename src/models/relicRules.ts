@@ -29,10 +29,9 @@ export function idleOrgasmRelicApplications(player: Player, runtime: StatusRunti
   });
 }
 
-/** Number of interval boundaries crossed, including batched Orgasms. */
-export function orgasmIntervalActivations(before: number, count: number, interval?: number): number {
-  if (interval === undefined) return count > 0 ? 1 : 0;
-  return Math.floor((before + count) / interval) - Math.floor(before / interval);
+/** Called before the current orgasm is added to the run counter. */
+export function isOrgasmIntervalDue(before: number, interval?: number): boolean {
+  return interval === undefined || (before + 1) % interval === 0;
 }
 
 export function relicStatusConsumptionBonus(player: Pick<Player, 'relicIds'>, status: import('./types').StatusEffect): number {

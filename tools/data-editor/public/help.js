@@ -290,7 +290,7 @@ export const help = {
     excludedRelicIds: 'イベント戦闘中に初期所持から除外するレリック。通常初期状態への遷移で初期所持が復元されます。',
     hasEp: '最大EPが正かをeq/notEqと真偽値で判定します。targetで対象を指定。',
     targetConditions: '効果の対象ごとの追加条件。selectedEnemyはその時に解決する敵です。空配列・省略時は全対象。',
-    orgasmInterval: 'playerOrgasm用。ラン累計絶頂がこの回数の倍数を通過するたび発動。連続絶頂の通過数はまとめてamountへ乗算します。',
+    orgasmInterval: 'playerOrgasm用。ラン累計絶頂がこの回数の倍数を通過するたび発動。未指定なら毎回発動し、連続絶頂中も各回で効果を判定します。',
     orgasmPhase: 'damageなら自分の絶頂時HPダメージ演出と同時に敵EP攻撃。省略時は従来の通常フック。連続省略時は各回の補正後の量を合計します。',
     statusConsumptionBonus: '状態IDごとの非負整数。allWhileEnergyの1エナジー当たり消費スタックに加算します。残りが不足しても全残数を消費して1回実行。',
     idleOrgasmsRule: '直前の指定ターン数で絶頂がなかった場合、ターン開始時に指定した状態を付与します。履歴が指定ターン数未満なら発動しません。',

@@ -86,7 +86,8 @@ import { preloadSprites, ensureSprites, createSpriteAnimations, playSpriteEffect
 import { globalFlavorEntries } from '../data/flavorCatalog';
 import { PLAYER_DEFINITION, PLAYER_PORTRAIT, TURN_START_DRAW_COUNT, TURN_START_EP_RECOVERY } from '../data/player';
 import { RELIC_DEFINITIONS } from '../data/relics';
-import { idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, relicTextReplacements, orgasmIntervalActivations, relicStatusConsumptionBonus } from '../models/relicRules';
+import { OrgasmPresentation } from '../models/orgasmPresentation';
+import { idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, relicTextReplacements, isOrgasmIntervalDue, relicStatusConsumptionBonus } from '../models/relicRules';
 import { relatedTipCards, relicTipDescription } from '../models/tipTerms';
 import { PART_SENSITIVITY_LEVELS, STATUS_DESCRIPTIONS, sensitivityStatusId, statusTriggersForTiming, type SensitivityLevel } from '../data/statuses';
 import { Enemy, Player } from '../models/Combatants';
@@ -175,6 +176,8 @@ type StatusTriggerRunOptions = {
 };
 
 type BattleEventContextInput = Partial<BattleEventContext> & Pick<BattleEventContext, 'source'>;
+
+type OrgasmRelicHit = { enemy: Enemy; effect: EffectDefinition; amount: number; context: BattleEventContext };
 
 type EffectExecutionResult = {
   overlayHits?: ActionOverlayHits;
@@ -293,6 +296,7 @@ const BAR_HEIGHT = 16;
 const ORGASM_FLASH_STEP_DURATION = 80;
 const ORGASM_FLASH_CYCLE_DURATION = ORGASM_FLASH_STEP_DURATION * 2;
 const ORGASM_BASE_FLASH_COUNT = 5;
+const ORGASM_CONTINUOUS_PLAYER_HP_DAMAGE_LIMIT = 10;
 const ORGASM_CONTINUOUS_ONE_FLASH_THRESHOLD = 5;
 const ORGASM_CONTINUOUS_STEP_DURATION = 200;
 const ORGASM_CONTINUOUS_SPEED_MULTIPLIER = 1.1;
@@ -367,7 +371,8 @@ export class BattleScene extends Phaser.Scene {
   private epDamageResult?: EffectExecutionResult;
   private sharedEpDamageDepth = 0;
   private pendingSharedEpDamage: { target: Player | Enemy; amount: number; context: BattleEventContext; result: EffectExecutionResult }[] = [];
-  private pendingOrgasmRelicDamage: { enemy: Enemy; effect: EffectDefinition; amount: number; context: BattleEventContext }[] = [];
+  private orgasmPresentation?: OrgasmPresentation;
+  private afterEpReset?: (() => Promise<void>)[];
   private startOrgasmRelicDamage?: () => void;
   private statusRuntime = new StatusRuntime();
   private player!: Player;
@@ -592,7 +597,8 @@ export class BattleScene extends Phaser.Scene {
     this.resolvingCardSelfEpDamage = this.defeatFromCardSelfDamage = false;
     this.epDamageResult = undefined;
     this.pendingSharedEpDamage = [];
-    this.pendingOrgasmRelicDamage = [];
+    this.orgasmPresentation = undefined;
+    this.afterEpReset = undefined;
     this.startOrgasmRelicDamage = undefined;
     this.blockEffects = new BlockEffects(this);
     this.conversation = undefined;
@@ -2302,7 +2308,7 @@ export class BattleScene extends Phaser.Scene {
           if (this.playerEpReserveValue > 0) result.onApplied?.(repeatContext);
           const animate = repeatContext.source !== 'status';
           this.setPlayerEpReserveValue(Math.max(0, this.playerEpReserveValue - rawAmount), this.playerEffectiveMaxEp(), animate);
-          this.addGlobalFlavorEvent(FLAVOR_EVENTS.Effect.EpReserveHeal, repeatContext);
+          if (!this.afterEpReset) this.addGlobalFlavorEvent(FLAVOR_EVENTS.Effect.EpReserveHeal, repeatContext);
           result.messages.push(`${repeatContext.sourceName}: recover EP reserve`);
         } else if (effect.kind === 'hpHeal') {
           const before = new Map(target.statuses);
@@ -2314,6 +2320,7 @@ export class BattleScene extends Phaser.Scene {
           result.onApplied?.(repeatContext);
           this.applyEffectBlock(target, rawAmount, repeatContext, result);
         } else if (effect.kind === 'hpDamage') {
+          if (target === this.player && this.orgasmPresentation && this.orgasmPresentation.ordinal > ORGASM_CONTINUOUS_PLAYER_HP_DAMAGE_LIMIT) continue;
           result.onApplied?.(repeatContext);
           await this.applyEffectHpDamage(effect, target, rawAmount, repeatContext, result);
         } else if (effect.kind === 'epDamage') {
@@ -2652,10 +2659,11 @@ export class BattleScene extends Phaser.Scene {
     const changed = this.player.energy - beforeEnergy;
     if (changed !== 0) {
       result.onApplied?.(context);
-      this.addGlobalFlavorEvent(FLAVOR_EVENTS.Effect.EnergyChange, {
-        ...context,
-        flavorValues: { signedAmount: `${changed > 0 ? '+' : ''}${changed}` },
+      const show = (total: number) => this.addGlobalFlavorEvent(FLAVOR_EVENTS.Effect.EnergyChange, {
+        ...context, flavorValues: { signedAmount: `${total > 0 ? '+' : ''}${total}` },
       });
+      if (this.orgasmPresentation) this.orgasmPresentation.sum(this.player, 'energy', changed, show);
+      else show(changed);
       result.messages.push(`${context.sourceName}: ${changed > 0 ? '+' : ''}${changed} energy`);
       this.refreshHandCardUsabilities();
     }
@@ -2789,17 +2797,19 @@ export class BattleScene extends Phaser.Scene {
     }
     result.onApplied?.(context);
 
-    if (target === this.player) {
-      this.healingEffect();
-      this.showHealNumber(healed, PLAYER_EFFECT_X, this.playerEffectY());
-    } else {
-      this.showHealNumber(healed, this.enemyEffectX(target as Enemy), this.enemyEffectY(target as Enemy));
-    }
-    this.addGlobalFlavorEvent(FLAVOR_EVENTS.Effect.HpHeal, {
-      ...context,
-      target,
-      flavorValues: { target: this.combatantDisplayNames(target), amount: healed },
-    });
+    const show = (amountHealed: number) => {
+      if (target === this.player) {
+        this.healingEffect();
+        this.showHealNumber(amountHealed, PLAYER_EFFECT_X, this.playerEffectY());
+      } else {
+        this.showHealNumber(amountHealed, this.enemyEffectX(target as Enemy), this.enemyEffectY(target as Enemy));
+      }
+      this.addGlobalFlavorEvent(FLAVOR_EVENTS.Effect.HpHeal, {
+        ...context, target, flavorValues: { target: this.combatantDisplayNames(target), amount: amountHealed },
+      });
+    };
+    if (this.orgasmPresentation) this.orgasmPresentation.sum(target, 'heal', healed, show);
+    else show(healed);
     result.messages.push(`${context.sourceName}: heal ${healed} HP`);
   }
 
@@ -2867,7 +2877,8 @@ export class BattleScene extends Phaser.Scene {
     context: BattleEventContext,
     result: EffectExecutionResult,
   ): Promise<void> {
-    const releasePortrait = target === this.player && amount > 0 ? this.beginPlayerPortraitFactor('HPdamage') : () => {};
+    const burst = this.orgasmPresentation;
+    const releasePortrait = !burst && target === this.player && amount > 0 ? this.beginPlayerPortraitFactor('HPdamage') : () => {};
     try {
       const attribute = effect.attackAttribute ?? (context.intent?.attackAttribute ?? context.card?.attackAttribute ?? 'strike');
 
@@ -2881,17 +2892,22 @@ export class BattleScene extends Phaser.Scene {
         const beforeBlock = target.block;
         const useBlock = (context.source === 'card' || context.source === 'enemyIntent') && target !== context.actor;
         const damage = useBlock ? target.takeHpDamage(amount) : (target.takeDirectHpDamage(amount), amount);
-        await this.showBlockResultEffect(target, amount, beforeBlock, damage, useBlock);
-        if (!this.sys.isActive()) return;
-        this.showHpDamageBarChip(view.bars, beforeHp, target.hp, target.maxHp);
-        this.playDamageEffect(attribute, this.enemyEffectX(target), this.enemyEffectY(target), damage > 0 ? damage : amount);
-        this.showDamageNumber(damage > 0 ? damage : amount, this.enemyEffectX(target), this.enemyEffectY(target), damage > 0 ? 'hp' : 'block');
-        if (damage > 0) {
-          this.flashEnemy(target);
+        const show = (total: number) => {
+          this.showHpDamageBarChip(view.bars, beforeHp, target.hp, target.maxHp);
+          this.playDamageEffect(attribute, this.enemyEffectX(target), this.enemyEffectY(target), total);
+          const dealt = burst ? total : damage;
+          this.showDamageNumber(total, this.enemyEffectX(target), this.enemyEffectY(target), dealt > 0 ? 'hp' : 'block');
+          if (dealt > 0) this.flashEnemy(target);
+          this.addHpDamageBattleLog(target, burst ? total : damage, burst ? total : amount);
+        };
+        if (burst && !useBlock) burst.sum(target, 'hp:' + attribute, damage, show);
+        else {
+          await this.showBlockResultEffect(target, amount, beforeBlock, damage, useBlock);
+          if (!this.sys.isActive()) return;
+          show(damage > 0 ? damage : amount);
         }
         this.addEnemyDamage(result, target, damage);
         this.runEnemyDamagedHooks({ triggerEnemy: target, card: context.card, amount: damage });
-        this.addHpDamageBattleLog(target, damage, amount);
         this.recordEnemyDefeatCauseIfNeeded(
           target,
           beforeHp,
@@ -2915,16 +2931,21 @@ export class BattleScene extends Phaser.Scene {
           || (this.resolvingCardSelfEpDamage && (context.source === 'status' || context.source === 'system'));
       }
       this.refreshPlayerPortrait();
-      await this.showBlockResultEffect(this.player, hpDamage, beforeBlock, damage, useBlock);
-      if (!this.sys.isActive()) return;
-      this.showHpDamageBarChip(this.playerBars, beforeHp, this.player.hp, this.player.maxHp);
-      this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), damage > 0 ? damage : hpDamage);
-      this.startOrgasmRelicDamage?.();
-      this.showDamageNumber(damage > 0 ? damage : hpDamage, PLAYER_EFFECT_X, this.playerEffectY(), damage > 0 ? 'hp' : 'block');
-      if (damage > 0) {
-        this.flashPlayer();
+      const show = (total: number) => {
+        this.showHpDamageBarChip(this.playerBars, beforeHp, this.player.hp, this.player.maxHp);
+        this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), total);
+        this.startOrgasmRelicDamage?.();
+        const dealt = burst ? total : damage;
+        this.showDamageNumber(total, PLAYER_EFFECT_X, this.playerEffectY(), dealt > 0 ? 'hp' : 'block');
+        if (dealt > 0) this.flashPlayer();
+        this.addHpDamageBattleLog(target, burst ? total : damage, burst ? total : hpDamage);
+      };
+      if (burst && !useBlock) burst.sum(target, 'hp:' + attribute, damage, show);
+      else {
+        await this.showBlockResultEffect(this.player, hpDamage, beforeBlock, damage, useBlock);
+        if (!this.sys.isActive()) return;
+        show(damage > 0 ? damage : hpDamage);
       }
-      this.addHpDamageBattleLog(target, damage, hpDamage);
       result.messages.push(`${context.sourceName}: ${damage} HP damage`);
     } finally { releasePortrait(); }
   }
@@ -2963,6 +2984,15 @@ export class BattleScene extends Phaser.Scene {
     result: EffectExecutionResult,
     exactAmount?: number,
   ): Promise<void> {
+    if (this.afterEpReset && target === this.player) {
+      // A hit on a still-full meter would re-enter the same orgasm. Snapshot it now and deliver after reset.
+      const parts = this.resolvePlayerEpDamageParts(effect, context);
+      const override = receivedEpDamage(this.player, amount);
+      const resolved = exactAmount ?? (override.cause ? override.amount : this.modifiedPlayerEpDamage(amount, parts));
+      const hit = { ...effect, epDamageParts: parts, epDamagePartRules: undefined, epDamagePartMode: undefined };
+      this.afterEpReset.push(() => this.applyEffectEpDamage(hit, target, amount, context, result, resolved));
+      return;
+    }
     if (this.epDamageDepth === 0 && !this.epDamageResult) this.epDamageResult = result;
     this.epDamageDepth++;
     const received = { amount: 0 };
@@ -2980,12 +3010,16 @@ export class BattleScene extends Phaser.Scene {
               .filter(entry => entry.trigger.effects.some(e => e.kind === 'epDamage' && e.target === 'selectedEnemy' && e.amount !== 0))
               .map(entry => entry.relic.id));
           }
-          if (attribute !== 'love') this.playDamageEffect(attribute, this.enemyEffectX(target), this.enemyEffectY(target), modifiedAmount);
-          this.showDamageNumber(modifiedAmount, this.enemyEffectX(target), this.enemyEffectY(target), 'ep');
-          this.addEpDamageBattleLog(target, modifiedAmount);
+          const show = (total: number) => {
+            if (attribute !== 'love') this.playDamageEffect(attribute, this.enemyEffectX(target), this.enemyEffectY(target), total);
+            this.showDamageNumber(total, this.enemyEffectX(target), this.enemyEffectY(target), 'ep');
+            this.addEpDamageBattleLog(target, total);
+          };
+          if (this.orgasmPresentation) this.orgasmPresentation.sum(target, 'ep:' + attribute, modifiedAmount, show);
+          else show(modifiedAmount);
         }
         const orgasmed = await this.applyEnemyEpDamage(modifiedAmount, target, context, received, result.overlayHits);
-        if (modifiedAmount > 0 && !orgasmed) {
+        if (modifiedAmount > 0 && !orgasmed && !this.orgasmPresentation) {
           this.enemyEpDamageMotion(target, context);
         }
         this.addEnemyDamage(result, target, modifiedAmount);
@@ -3034,13 +3068,17 @@ export class BattleScene extends Phaser.Scene {
             this.portraitOverlay.add(epDamageParts.map(part => ({ rule, part })));
           }
         }
-        if (attribute !== 'love') this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), modifiedAmount);
-        this.showDamageNumber(modifiedAmount, PLAYER_EFFECT_X, this.playerEffectY(), 'ep');
-        this.addPlayerEpDamageQuote(modifiedAmount, context);
-        this.addEpDamageBattleLog(target, modifiedAmount);
+        const show = (total: number) => {
+          if (attribute !== 'love') this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), total);
+          this.showDamageNumber(total, PLAYER_EFFECT_X, this.playerEffectY(), 'ep');
+          this.addPlayerEpDamageQuote(total, context);
+          this.addEpDamageBattleLog(target, total);
+        };
+        if (this.orgasmPresentation) this.orgasmPresentation.sum(target, 'ep:' + attribute, modifiedAmount, show);
+        else show(modifiedAmount);
         const orgasmed = await this.applyPlayerEpDamage(amount, epDamageParts, context, modifiedAmount, received);
         result.causedPlayerOrgasm = result.causedPlayerOrgasm || orgasmed;
-        if (!orgasmed) {
+        if (!orgasmed && !this.orgasmPresentation) {
           this.playerEpDamageMotion(context);
         }
         result.messages.push(orgasmed ? `${context.sourceName}: Player EP orgasm` : `${context.sourceName}: ${modifiedAmount} EP damage`);
@@ -3105,9 +3143,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Snapshot each skipped hit separately: target state, random rolls and rounding can change between Orgasms. */
-  private queuePlayerOrgasmRelicDamage(): void {
+  private queuePlayerOrgasmRelicDamage(hits: OrgasmRelicHit[]): void {
     for (const { relic, trigger } of this.relicTriggersForTiming(EFFECT_TIMINGS.PlayerOrgasm)) {
-      if (trigger.orgasmPhase !== 'damage' || orgasmIntervalActivations(this.player.orgasmCount, 1, trigger.orgasmInterval) <= 0) continue;
+      if (trigger.orgasmPhase !== 'damage' || !isOrgasmIntervalDue(this.player.orgasmCount, trigger.orgasmInterval)) continue;
       const context = this.battleEventContext({ source: 'relic', sourceName: localize(relic.name), actor: this.player, relic });
       if (!evaluateConditions(trigger.conditions, context) || (trigger.chance !== undefined && this.battleRandom() >= trigger.chance)) continue;
       for (const effect of trigger.effects) {
@@ -3118,24 +3156,26 @@ export class BattleScene extends Phaser.Scene {
           for (let repeat = 0; repeat < this.effectRepeatCount(effect, targetContext); repeat++) {
             if (effect.chance !== undefined && this.battleRandom() >= this.effectChance(effect, targetContext)) continue;
             const amount = this.modifiedEnemyEpDamage(this.effectAmountForContext(effect, target, targetContext), target, false);
-            if (amount > 0) this.pendingOrgasmRelicDamage.push({ enemy: target, effect, amount, context: targetContext });
+            if (amount > 0) hits.push({ enemy: target, effect, amount, context: targetContext });
           }
         }
       }
     }
   }
 
-  private async withOrgasmRelicDamage(playerDamage: () => Promise<unknown>): Promise<void> {
-    const batch: typeof this.pendingOrgasmRelicDamage = [];
-    for (const hit of this.pendingOrgasmRelicDamage.splice(0)) {
+  private async withOrgasmRelicDamage(playerDamage: () => Promise<unknown>, hitsToCombine: OrgasmRelicHit[]): Promise<void> {
+    const batch: OrgasmRelicHit[] = [];
+    for (const hit of hitsToCombine.splice(0)) {
       const accumulated = batch.find(entry => entry.enemy === hit.enemy && entry.effect === hit.effect);
       if (accumulated) accumulated.amount += hit.amount;
       else batch.push({ ...hit });
     }
     const previousStart = this.startOrgasmRelicDamage;
     let pending: Promise<unknown> | undefined;
+    let started = false;
     const start = () => {
-      if (pending) return;
+      if (started) return;
+      started = true;
       const hits = batch.filter(hit => !hit.enemy.isDefeated && hit.amount > 0);
       // Skipped orgasms queue damage only; animate the relic at the actual combined impact.
       this.pulseRelicIcons([...new Set(hits.flatMap(hit => hit.context.relic ? [hit.context.relic.id] : []))]);
@@ -3304,18 +3344,26 @@ export class BattleScene extends Phaser.Scene {
     this.refreshPlayerPortrait();
     const healed = this.player.hp - beforePlayerHp;
     if (healed > 0) {
-      this.healingEffect();
-      this.showHealNumber(healed, PLAYER_EFFECT_X, this.playerEffectY());
+      const showHeal = (total: number) => {
+        this.healingEffect();
+        this.showHealNumber(total, PLAYER_EFFECT_X, this.playerEffectY());
+      };
+      if (this.orgasmPresentation) this.orgasmPresentation.sum(this.player, 'drainHeal', healed, showHeal);
+      else showHeal(healed);
     }
-    const animation = this.hpDrainEffect(this.enemyEffectX(enemy), this.enemyEffectY(enemy), PLAYER_EFFECT_X, this.playerEffectY());
-    if (amount > 0 && beforeEnemyHp > 0) this.enemyOrgasmDrains?.push({ enemy, animation });
     enemy.takeDirectHpDamage(amount);
     if (amount > 0 && beforeEnemyHp > 0) recordHpDrain(this.player);
-    this.showHpDamageBarChip(view.bars, beforeEnemyHp, enemy.hp, enemy.maxHp);
-    this.showDamageNumber(amount, this.enemyEffectX(enemy), this.enemyEffectY(enemy), 'hp');
+    const showDrain = (total: number) => {
+      const animation = this.hpDrainEffect(this.enemyEffectX(enemy), this.enemyEffectY(enemy), PLAYER_EFFECT_X, this.playerEffectY());
+      if (total > 0 && beforeEnemyHp > 0) this.enemyOrgasmDrains?.push({ enemy, animation });
+      this.showHpDamageBarChip(view.bars, beforeEnemyHp, enemy.hp, enemy.maxHp);
+      this.showDamageNumber(total, this.enemyEffectX(enemy), this.enemyEffectY(enemy), 'hp');
+      this.addHpDrainBattleLog(enemy, total);
+    };
+    if (this.orgasmPresentation && !this.enemyOrgasmDrains) this.orgasmPresentation.sum(enemy, 'drain', amount, showDrain);
+    else showDrain(amount);
     this.addEnemyDamage(result, enemy, amount);
     this.runEnemyDamagedHooks({ triggerEnemy: enemy, card: context.card, amount });
-    this.addHpDrainBattleLog(enemy, amount);
     this.recordEnemyDefeatCauseIfNeeded(enemy, beforeEnemyHp, 'hpDrain', context);
     result.messages.push(`${context.sourceName}: drain ${amount} HP`);
   }
@@ -3517,7 +3565,9 @@ export class BattleScene extends Phaser.Scene {
       this.refreshHandCardUsabilities();
     }
 
-    await this.runStatusTriggerVisuals(entry.trigger);
+    if (!this.orgasmPresentation || this.orgasmPresentation.first(entry.owner, entry.trigger)) {
+      await this.runStatusTriggerVisuals(entry.trigger);
+    }
     this.updateHud();
     return messages;
   }
@@ -5766,17 +5816,9 @@ export class BattleScene extends Phaser.Scene {
     return messages;
   }
 
-  private async runPlayerOrgasmHooks(count = 1, before = this.player.orgasmCount): Promise<string[]> {
-    const entries: IndexedRelicTrigger[] = [];
-
-    for (const entry of this.relicTriggersForTiming(EFFECT_TIMINGS.PlayerOrgasm)) {
-      if (entry.trigger.orgasmPhase === 'damage') continue;
-      const activations = orgasmIntervalActivations(before, count, entry.trigger.orgasmInterval);
-      if (activations <= 0) continue;
-      const batched = { ...entry, trigger: { ...entry.trigger, effects: entry.trigger.effects.map(effect => ({ ...effect, amount: effect.amount * activations })) } };
-      entries.push(batched);
-    }
-
+  private async runPlayerOrgasmHooks(): Promise<string[]> {
+    const entries = this.relicTriggersForTiming(EFFECT_TIMINGS.PlayerOrgasm).filter(({ trigger }) =>
+      trigger.orgasmPhase !== 'damage' && isOrgasmIntervalDue(this.player.orgasmCount, trigger.orgasmInterval));
     const messages = await this.applyRelicTriggerBatch(entries);
     if (!this.player.isDefeated) {
       const recalled = this.deck.recallFromDiscard(MAX_HAND_SIZE);
@@ -5904,17 +5946,9 @@ export class BattleScene extends Phaser.Scene {
     let continuousOrgasmCount = 0;
     let continuousOrgasmSpeed = 1;
     let pendingContinuousStepDuration: number | undefined;
-    let continuousHooksRun = false;
+    let burst: OrgasmPresentation | undefined;
+    const relicHits: OrgasmRelicHit[] = [];
     let stopContinuousFlash: (() => void) | undefined;
-    const runContinuousHooksIfNeeded = async () => {
-      if (continuousHooksRun || continuousOrgasmCount <= 0) {
-        return;
-      }
-
-      continuousHooksRun = true;
-      await this.runContinuousPlayerOrgasmFinalHooks(continuousOrgasmCount);
-    };
-
     try {
       while (remaining > 0) {
         const maxEp = this.playerEffectiveMaxEp();
@@ -5951,8 +5985,10 @@ export class BattleScene extends Phaser.Scene {
               ? [heartCountPerPart]
               : epHeartCountsByOrigin(hitParts, heartCountPerPart, heartLimit, bHeartsEmitted);
             if (hitParts.includes('B') && !touchBOrigin) bHeartsEmitted += heartCountPerPart;
+            const originKeys = portraitEpOriginKeys(hitParts, touchBOrigin);
             await this.animateEpFillTo(this.playerBars, this.player.ep, maxEp, 'player', pendingContinuousStepDuration ?? 320, Boolean(stopContinuousFlash), {
-              origins: portraitEpOriginKeys(hitParts, touchBOrigin).map(part => portraitEpOrigin(this.playerBody, this.currentPortraitId, part, PORTRAIT_SCREEN_REGION)),
+              originKeys,
+              origins: originKeys.map(part => portraitEpOrigin(this.playerBody, this.currentPortraitId, part, PORTRAIT_SCREEN_REGION)),
               countPerOrigin: 0,
               countsPerOrigin,
               partCount: hitParts.length,
@@ -5962,8 +5998,7 @@ export class BattleScene extends Phaser.Scene {
         }
 
         if (this.player.ep < this.playerEffectiveMaxEp()) {
-          await runContinuousHooksIfNeeded();
-          return orgasmed;
+          break;
         }
 
         orgasmed = true;
@@ -5990,7 +6025,9 @@ export class BattleScene extends Phaser.Scene {
           });
           const continuousStepDuration = pendingContinuousStepDuration ?? this.continuousOrgasmStepDuration(continuousOrgasmSpeed);
           pendingContinuousStepDuration = undefined;
-          await this.resolveContinuousPlayerOrgasm(continuousStepDuration);
+          burst ??= new OrgasmPresentation();
+          burst.ordinal = continuousOrgasmCount;
+          await this.resolveContinuousPlayerOrgasm(continuousStepDuration, burst, relicHits);
           continuousOrgasmSpeed *= ORGASM_CONTINUOUS_SPEED_MULTIPLIER;
           this.playerOrgasmNextFlashCount = 1;
           if (remaining > 0) {
@@ -6020,7 +6057,12 @@ export class BattleScene extends Phaser.Scene {
         }
       }
 
-      await runContinuousHooksIfNeeded();
+      if (burst) {
+        const presentation = burst;
+        await this.withOrgasmRelicDamage(async () => {
+          presentation.flush();
+        }, relicHits);
+      }
     } finally {
       stopContinuousFlash?.();
     }
@@ -6063,22 +6105,9 @@ export class BattleScene extends Phaser.Scene {
         this.addPlayerOrgasmRepeatQuote(flashCount);
       }
 
-      this.prepareArousalStatusForPlayerOrgasm();
-      this.queuePlayerOrgasmRelicDamage();
-      await this.withOrgasmRelicDamage(() => this.runStatusTriggersForTiming(EFFECT_TIMINGS.PlayerOrgasm, { player: this.player }, {
-        skipEffectKinds: new Set<EffectDefinition['kind']>(['epReserveHeal']),
-      }));
-      await this.runPlayerOrgasmHooks();
-      this.playerOrgasmBarOverride = true;
-      this.player.recoverFromOrgasm(recoveryEp, this.playerEffectiveMaxEp());
-      this.pulseRelicIcons(this.player.relicIds.filter(id => {
-        const multiplier = RELIC_DEFINITIONS[id]?.epDamageTakenMultiplierPerOrgasm ?? 1;
-        return multiplier > 0 && multiplier !== 1;
-      }));
-      this.updateHud();
-      this.setEpFillImmediate(this.playerBars, this.player.ep, this.playerEffectiveMaxEp(), Boolean(stopContinuousFlash));
-      this.playerOrgasmBarOverride = false;
-      await this.runStatusTriggersForTiming(EFFECT_TIMINGS.PlayerOrgasmRecovered, { player: this.player });
+      await this.resolvePlayerOrgasmEffects(baseRecoveryEp, [], async () => {
+        this.setEpFillImmediate(this.playerBars, this.player.ep, this.playerEffectiveMaxEp(), Boolean(stopContinuousFlash));
+      });
     } finally { releasePortrait(); }
   }
 
@@ -6112,82 +6141,62 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private async resolveContinuousPlayerOrgasm(stepDuration: number): Promise<void> {
-    this.queuePlayerOrgasmRelicDamage();
+  private async resolveContinuousPlayerOrgasm(stepDuration: number, burst: OrgasmPresentation, relicHits: OrgasmRelicHit[]): Promise<void> {
     const releasePortrait = this.beginPlayerPortraitFactor('orgasm');
     try {
       const portraitPulse = this.playerPortraitFlash.orgasm(1, stepDuration);
       await this.registerPlayerOrgasmInCycle();
       const baseRecoveryEp = this.nextPlayerEpRecoveryValue();
-      const recoveryEp = this.playerOrgasmRecoveryValueAfterReserveEffects(baseRecoveryEp);
       await Promise.all([
         portraitPulse,
-        this.animatePlayerEpReserveTo(recoveryEp, this.playerEffectiveMaxEp(), stepDuration),
+        this.animatePlayerEpReserveTo(this.playerOrgasmRecoveryValueAfterReserveEffects(baseRecoveryEp), this.playerEffectiveMaxEp(), stepDuration),
       ]);
-      this.playerOrgasmBarOverride = true;
-      this.player.recoverFromOrgasm(recoveryEp, this.playerEffectiveMaxEp());
-      this.pulseRelicIcons(this.player.relicIds.filter(id => {
-        const multiplier = RELIC_DEFINITIONS[id]?.epDamageTakenMultiplierPerOrgasm ?? 1;
-        return multiplier > 0 && multiplier !== 1;
-      }));
-      this.updateHud();
-      this.playerOrgasmBarOverride = false;
-      await this.animateEpFillTo(this.playerBars, this.player.ep, this.playerEffectiveMaxEp(), 'player', stepDuration, true);
+      await this.resolvePlayerOrgasmEffects(baseRecoveryEp, relicHits, async () => {
+        await this.animateEpFillTo(this.playerBars, this.player.ep, this.playerEffectiveMaxEp(), 'player', stepDuration, true);
+      }, burst);
     } finally { releasePortrait(); }
   }
 
-  private async runContinuousPlayerOrgasmFinalHooks(continuousOrgasmCount: number): Promise<void> {
-    this.prepareArousalStatusForPlayerOrgasm();
-    await this.withOrgasmRelicDamage(() => this.applyContinuousPlayerOrgasmHpDamage(continuousOrgasmCount));
-    await this.runStatusTriggersForTiming(EFFECT_TIMINGS.PlayerOrgasm, { player: this.player }, {
-      skipEffectKinds: new Set<EffectDefinition['kind']>(['hpDamage', 'epReserveHeal']),
-    });
-    await this.runPlayerOrgasmHooks(continuousOrgasmCount, this.player.orgasmCount - continuousOrgasmCount);
-    await this.runStatusTriggersForTiming(EFFECT_TIMINGS.PlayerOrgasmRecovered, { player: this.player });
-  }
-
-  private async applyContinuousPlayerOrgasmHpDamage(continuousOrgasmCount: number): Promise<void> {
-    const perOrgasmDamage = this.continuousPlayerOrgasmHpDamagePerOrgasm();
-    if (perOrgasmDamage <= 0 || continuousOrgasmCount <= 0) {
-      return;
+  private async resolvePlayerOrgasmEffects(baseReserve: number, relicHits: OrgasmRelicHit[],
+    showReset: () => Promise<void>, burst?: OrgasmPresentation): Promise<void> {
+    const previousPresentation = this.orgasmPresentation;
+    const previousQueue = this.afterEpReset;
+    const previousSharedDamage = this.pendingSharedEpDamage;
+    // Keep shares created by this step with its effects, without draining the enclosing EP attack.
+    if (burst) this.pendingSharedEpDamage = [];
+    const queued: (() => Promise<void>)[] = [];
+    this.orgasmPresentation = burst;
+    this.afterEpReset = queued;
+    try {
+      // The animated floor is a preview. Resolve the real effects (including rolls) once.
+      this.playerEpReserveValue = baseReserve;
+      this.prepareArousalStatusForPlayerOrgasm();
+      this.queuePlayerOrgasmRelicDamage(relicHits);
+      const triggerStatuses = () => this.runStatusTriggersForTiming(EFFECT_TIMINGS.PlayerOrgasm, { player: this.player });
+      if (burst) await triggerStatuses();
+      else await this.withOrgasmRelicDamage(triggerStatuses, relicHits);
+      await this.runPlayerOrgasmHooks();
+      this.playerOrgasmBarOverride = true;
+      this.player.recoverFromOrgasm(this.playerEpReserveValue, this.playerEffectiveMaxEp());
+      // The sigil follows the actual counter on every step, including the continuous animation.
+      this.pulseRelicIcons(this.player.relicIds.filter(id => {
+        const multiplier = RELIC_DEFINITIONS[id]?.epDamageTakenMultiplierPerOrgasm ?? 1;
+        return multiplier > 0 && multiplier !== 1;
+      }), null);
+      this.updateHud();
+      await showReset();
+      this.playerOrgasmBarOverride = false;
+      this.afterEpReset = undefined;
+      for (const apply of queued) await apply();
+      await this.runStatusTriggersForTiming(EFFECT_TIMINGS.PlayerOrgasmRecovered, { player: this.player });
+      await this.applyRelicTriggerBatch(this.relicTriggersForTiming(EFFECT_TIMINGS.PlayerOrgasmRecovered));
+      if (burst && this.pendingSharedEpDamage.length) await this.flushSharedEpDamage();
+    } finally {
+      this.pendingSharedEpDamage = previousSharedDamage;
+      this.playerOrgasmBarOverride = false;
+      this.afterEpReset = previousQueue;
+      this.orgasmPresentation = previousPresentation;
     }
-
-    const damage = Math.min(perOrgasmDamage * continuousOrgasmCount, perOrgasmDamage * 10);
-    const result: EffectExecutionResult = {
-      messages: [],
-      causedPlayerOrgasm: false,
-      damagedEnemies: new Map(),
-    };
-    await this.applyEffectHpDamage({
-      kind: 'hpDamage',
-      target: 'player',
-      amount: damage,
-      times: 1,
-      attackAttribute: 'blackLove',
-    }, this.player, damage, this.battleEventContext({
-      source: 'system',
-      sourceName: 'ContinuousOrgasms',
-      actor: this.player,
-    }), result);
-  }
-
-  private continuousPlayerOrgasmHpDamagePerOrgasm(): number {
-    return this.statusTriggersForTiming(EFFECT_TIMINGS.PlayerOrgasm, { player: this.player }).reduce((sum, entry) => {
-      const stacks = entry.owner.statuses.get(entry.status) ?? 0;
-      if (stacks <= 0) {
-        return sum;
-      }
-
-      return sum + entry.trigger.effects.reduce((effectSum, effect) => {
-        if (effect.kind !== 'hpDamage' || effect.target !== 'player') {
-          return effectSum;
-        }
-        if (effect.onlyDuringPlayerTurn && !this.isPlayerTurn) {
-          return effectSum;
-        }
-        return effectSum + this.statusEffectAmount(effect, entry.owner, stacks);
-      }, 0);
-    }, 0);
   }
 
   private async recordPlayerEpDamage(
@@ -6302,7 +6311,9 @@ export class BattleScene extends Phaser.Scene {
         continue;
       }
 
+      if (entry.trigger.chance !== undefined) continue;
       for (const effect of entry.trigger.effects) {
+        if (effect.chance !== undefined || effect.randomAmount || effect.targetConditions?.length) continue;
         if (effect.kind !== 'epReserveHeal' || effect.target !== 'player') {
           continue;
         }
@@ -6580,7 +6591,8 @@ export class BattleScene extends Phaser.Scene {
     const applied = this.applyStatusToCombatant(target, status, stacks, context);
     this.refreshPlayerPortrait();
     const appliedStatus = applied.appliedStatus ?? applied.upgradeTo ?? status;
-    if (applied.changed) this.statusLabels?.add(target, appliedStatus);
+    const showApplication = applied.changed && (!this.orgasmPresentation || this.orgasmPresentation.first(target, 'apply:' + appliedStatus));
+    if (showApplication) this.statusLabels?.add(target, appliedStatus);
     if (applied.changed && target instanceof Enemy && STATUS_DESCRIPTIONS[appliedStatus].sharesReceivedEp) {
       const gain = sharedStatusTurns(this.enemies, appliedStatus) - (this.player.statuses.get(appliedStatus) ?? 0);
       if (gain > 0) await this.applyStatusToCombatantWithTriggers(this.player, appliedStatus, gain, context);
@@ -6621,8 +6633,10 @@ export class BattleScene extends Phaser.Scene {
         }
       }
     }
-    await this.addStatusApplicationLog(context, target, status, applied, beforeStatuses);
-    this.playStatusAppliedMotion(target, appliedStatus, context, afterStacks - beforeStacks);
+    if (showApplication) {
+      await this.addStatusApplicationLog(context, target, status, applied, beforeStatuses);
+      this.playStatusAppliedMotion(target, appliedStatus, context, afterStacks - beforeStacks);
+    }
     this.syncPlayerFaintedPose(true);
     return applied;
   }
@@ -7633,8 +7647,23 @@ export class BattleScene extends Phaser.Scene {
     owner: 'player' | 'enemy',
     duration: number,
     preserveFlash = false,
-    hearts?: EpHeartFlight,
+    hearts?: EpHeartFlight & { originKeys?: readonly string[] },
   ): Promise<void> {
+    const burst = this.orgasmPresentation;
+    if (burst && hearts) {
+      const limit = (hearts.partCount ?? 1) > 1 ? EP_HEART_EFFECT.multiPartMaxCount : EP_HEART_EFFECT.singlePartMaxCount;
+      hearts.origins.forEach((origin, i) => {
+        const count = hearts.countsPerOrigin?.[i] ?? hearts.countPerOrigin;
+        const key = hearts.originKeys?.[i] ?? 'enemy';
+        const splitBreast = (key === 'B1' || key === 'B2') && hearts.originKeys?.includes(key === 'B1' ? 'B2' : 'B1');
+        const maximum = splitBreast ? Math.ceil(limit / 2) : limit;
+        if (count > 0) burst.sum(bars, 'hearts:' + key, count, total => {
+          void flyEpHearts(this, { origins: [origin], countPerOrigin: Math.min(total, maximum), destination: hearts.destination });
+        });
+      });
+      this.setEpFillImmediate(bars, ep, maxEp, true);
+      return Promise.resolve();
+    }
     if (owner === 'enemy') bars.ribbon.cancelEnemyRelease();
     if (owner === 'player') {
       this.playerOrgasmBarOverride = true;
@@ -8024,7 +8053,8 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private pulseRelicIcons(relicIds: string[]): void {
+  private pulseRelicIcons(relicIds: string[], burst: OrgasmPresentation | null | undefined = this.orgasmPresentation): void {
+    if (burst) relicIds = relicIds.filter(id => burst.first(this.player, 'relic:' + id));
     playRelicActivation(this, relicIds.flatMap(id => {
       const icon = this.relicIconViews.get(id);
       return icon ? [icon] : [];
@@ -8032,6 +8062,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private async pulseStatusIcon(owner: Player | Enemy, status: StatusEffect): Promise<void> {
+    if (this.orgasmPresentation && !this.orgasmPresentation.first(owner, 'pulse:' + status)) return;
     let iconContainer: Phaser.GameObjects.Container | undefined;
     if (owner instanceof Enemy) {
       const view = this.enemyViewFor(owner);
@@ -8871,9 +8902,11 @@ export class BattleScene extends Phaser.Scene {
     }, new Map<BattleLogKind, BattleFlavorLine[]>());
 
     for (const [kind, group] of linesByKind.entries()) {
+      addedKinds.add(kind);
+      const owner = context?.target ?? context?.selectedEnemy ?? context?.actor ?? this.player;
+      if (this.orgasmPresentation && !this.orgasmPresentation.first(owner, group[0], context?.status ?? context?.relic?.id ?? context?.sourceName)) continue;
       const line = group[Math.floor(this.battleRandom() * group.length)];
       this.addBattleLog(line.kind, this.interpolateFlavorText(line.text, context));
-      addedKinds.add(kind);
     }
     return addedKinds;
   }

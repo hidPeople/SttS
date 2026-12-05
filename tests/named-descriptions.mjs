@@ -15,6 +15,7 @@ const { formatNamedDescription, localize, SETTINGS_STATE, text: l } = await serv
 const { localizeGameText } = await server.ssrLoadModule('/src/models/gameText.ts');
 const { BODY_PART_NAMES, bodyPartDefaultName } = await server.ssrLoadModule('/src/data/bodyParts.ts');
 const { tipSpans, relatedTipCards, relatedTip, relicTipDescription } = await server.ssrLoadModule('/src/models/tipTerms.ts');
+const { statusTipCount } = await server.ssrLoadModule('/src/models/iconImage.ts');
 const { descriptionValues } = await server.ssrLoadModule('/src/models/descriptionValues.ts');
 await server.close();
 
@@ -109,7 +110,7 @@ test('status icon tips keep name, owner-specific body, growth and stacks togethe
   const cls = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
   const method = cls.members.find(n => n.name?.getText(source) === 'showStatusTooltip').getText(source);
   const code = ts.transpileModule(`class Harness { ${method} }`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-  const Harness = new Function('statusTipDescription', 'STATUS_DESCRIPTIONS', 'SETTINGS_STATE', 'localize', 'l', code + ';return Harness;')(statusTipDescription, statuses, SETTINGS_STATE, localize, l);
+  const Harness = new Function('statusTipDescription', 'statusTipCount', 'STATUS_DESCRIPTIONS', 'SETTINGS_STATE', 'localize', 'l', code + ';return Harness;')(statusTipDescription, statusTipCount, statuses, SETTINGS_STATE, localize, l);
   const h = new Harness(); h.playerStatusIcons = {}; const enemyIcons = {};
   h.player = {}; h.enemyViews = [{ statusIcons: enemyIcons, enemy: {} }];
   h.localizeDisplayText = value => localizeGameText(value);
@@ -122,7 +123,8 @@ test('status icon tips keep name, owner-specific body, growth and stacks togethe
       for (const owner of [h.playerStatusIcons, enemyIcons]) {
         h.showStatusTooltip('Aphrodisiac', 1, 0, 0, owner);
         const expectedBody = owner === enemyIcons ? statuses.Aphrodisiac.descriptionsByOwner.enemy : statuses.Aphrodisiac.description;
-        assert.equal(h.result, formatNamedDescription(localize(statuses.Aphrodisiac.name), localizeGameText(expectedBody), lang));
+        const turns = lang === 'ja' ? '残りターン: 1' : 'Turns: 1';
+        assert.equal(h.result, formatNamedDescription(localize(statuses.Aphrodisiac.name), localizeGameText(expectedBody), lang, { values: turns }));
       }
       h.showStatusTooltip('SuccubusFluid', 2, 0, 0, enemyIcons);
       assert.ok(h.result.startsWith(localize(statuses.SuccubusFluid.name) + (lang === 'ja' ? '：\n' : ':\n')));
