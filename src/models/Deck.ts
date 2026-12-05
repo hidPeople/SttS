@@ -28,8 +28,7 @@ export class Deck {
       }
 
       if (this.hand.length >= maxHandSize) {
-        this.discardPile.push(card);
-        this.onDiscard?.([card]);
+        this.discardUnplayed([card]);
       } else {
         this.hand.push(card);
         drawn.push(card);
@@ -44,8 +43,7 @@ export class Deck {
     if (!card) {
       return undefined;
     }
-    this.discardPile.push(card);
-    this.onDiscard?.([card]);
+    this.discardUnplayed([card]);
     return card;
   }
 
@@ -73,12 +71,17 @@ export class Deck {
     this.discardPile.push(card);
   }
 
+  private discardUnplayed(cards: CardInstance[]): void {
+    if (!cards.length) return;
+    this.discardPile.push(...cards);
+    this.onDiscard?.(cards);
+  }
+
   discardHand(keep: ReadonlySet<string> = new Set()): void {
     const discarded = this.hand.filter(card => !keep.has(card.uid) && !card.definition.temporary);
-    this.discardPile.push(...discarded);
     this.hand.filter(card => card.definition.temporary).forEach(card => this.addToExhausted(card));
     this.hand = this.hand.filter(card => keep.has(card.uid) && !card.definition.temporary);
-    if (discarded.length) this.onDiscard?.(discarded);
+    this.discardUnplayed(discarded);
   }
 
   recallFromDiscard(maxHandSize: number): CardInstance[] {
@@ -102,7 +105,7 @@ export class Deck {
     const card = this.createCard(definition);
     card.generated = true;
     if (this.hand.length >= maxHandSize) {
-      this.discardPile.push(card);
+      this.discardUnplayed([card]);
     } else {
       this.hand.push(card);
     }
@@ -142,7 +145,7 @@ export class Deck {
     const drawn: CardInstance[] = [];
     for (const card of moving) {
       if (hand.has(card.uid) && this.hand.length < maxHandSize) { this.hand.push(card); drawn.push(card); }
-      else if (!card.definition.temporary || hand.has(card.uid)) { this.discardPile.push(card); this.onDiscard?.([card]); }
+      else if (!card.definition.temporary || hand.has(card.uid)) this.discardUnplayed([card]);
       else this.addToExhausted(card);
     }
     return drawn;

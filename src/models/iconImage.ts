@@ -32,12 +32,27 @@ export function iconFallbackText(kind: IconKind, id: string, definition: IconDef
 
 export function iconTextureKey(kind: IconKind, file: string): string { return `icon:${kind}:${file}`; }
 
-/** 固定期間・毎ターン1消費は残りターン。エナジーごとに消費する余韻等はスタック。 */
-export function statusIconCount(definition: Pick<StatusDefinition, 'durationTurns' | 'consumeEachTurn' | 'triggers'>, count: number): string {
-  if (count <= 0) return '';
+type StatusCounterDefinition = Pick<StatusDefinition, 'durationTurns' | 'consumeEachTurn' | 'triggers'>;
+
+/** アイコンとTipsで共通。エナジーに応じて消費する余韻などはスタックとして数える。 */
+function visibleStatusCountUnit(definition: StatusCounterDefinition, count: number): 'turns' | 'stacks' | undefined {
+  if (count <= 0) return;
   const turns = Boolean(definition.durationTurns) || (definition.consumeEachTurn === 1
     && !definition.triggers.some(trigger => trigger.consumeRule === 'allWhileEnergy'));
-  if (!turns && count <= 1) return '';
+  if (turns) return 'turns';
+  if (count > 1) return 'stacks';
+}
+
+export function statusIconCount(definition: StatusCounterDefinition, count: number): string {
+  const unit = visibleStatusCountUnit(definition, count);
+  if (!unit) return '';
   const style = ICON_APPEARANCE.statusCounter;
-  return `${turns ? style.turnPrefix : style.stackPrefix}${Math.min(count, ICON_APPEARANCE.maxDisplayedStacks)}`;
+  return `${unit === 'turns' ? style.turnPrefix : style.stackPrefix}${Math.min(count, ICON_APPEARANCE.maxDisplayedStacks)}`;
+}
+
+export function statusTipCount(definition: StatusCounterDefinition, count: number, language: Language): string {
+  const unit = visibleStatusCountUnit(definition, count);
+  if (!unit) return '';
+  const label = unit === 'turns' ? { en: 'Turns', ja: '残りターン' } : { en: 'Stacks', ja: 'スタック数' };
+  return `${localize(label, language)}: ${count}`;
 }

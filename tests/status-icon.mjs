@@ -7,7 +7,7 @@ const { STATUS_DESCRIPTIONS } = await server.ssrLoadModule('/src/data/statuses.t
 const { RELIC_DEFINITIONS } = await server.ssrLoadModule('/src/data/relics.ts');
 const { defineRelic, defineRelicRegistry } = await server.ssrLoadModule('/src/data/effectBuilders.ts');
 const { localize } = await server.ssrLoadModule('/src/models/localization.ts');
-const { resolveIconFile, iconTextureKey, iconFallbackText, statusIconCount } = await server.ssrLoadModule('/src/models/iconImage.ts');
+const { resolveIconFile, iconTextureKey, iconFallbackText, statusIconCount, statusTipCount } = await server.ssrLoadModule('/src/models/iconImage.ts');
 const { resolveStatusIconFile } = await server.ssrLoadModule('/src/models/statusIcon.ts');
 const { loadIconTexture, addIconImage, createDataIcon } = await server.ssrLoadModule('/src/ui/dataIcon.ts');
 await server.close();
@@ -25,6 +25,23 @@ test('icon counts distinguish duration from resource stacks, including their las
   assert.equal(statusIconCount(STATUS_DESCRIPTIONS.ASensitivityLv1, 1), '');
   assert.equal(statusIconCount(STATUS_DESCRIPTIONS.Aphrodisiac, 0), '');
   assert.equal(statusIconCount(STATUS_DESCRIPTIONS.Aftershocks, 200), '×99');
+});
+
+test('Tips use the icon unit and visibility threshold, with the full remaining count', () => {
+  for (const [id, count, icon, ja, en] of [
+    ['Charm', 2, 'T2', '残りターン: 2', 'Turns: 2'],
+    ['Charm', 1, 'T1', '残りターン: 1', 'Turns: 1'],
+    ['Aphrodisiac', 1, 'T1', '残りターン: 1', 'Turns: 1'],
+    ['Aftershocks', 2, '×2', 'スタック数: 2', 'Stacks: 2'],
+    ['Aftershocks', 1, '', '', ''],
+    ['Charm', 0, '', '', ''],
+    ['Aftershocks', 200, '×99', 'スタック数: 200', 'Stacks: 200'],
+  ]) {
+    const definition = STATUS_DESCRIPTIONS[id];
+    assert.equal(statusIconCount(definition, count), icon);
+    assert.equal(statusTipCount(definition, count, 'ja'), ja);
+    assert.equal(statusTipCount(definition, count, 'en'), en);
+  }
 });
 
 test('every current status, including generated levels, has a documented automatic image ID', () => {

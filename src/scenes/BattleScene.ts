@@ -17,6 +17,7 @@ import { RIBBON_HUD } from '../data/ui';
 import { BlockEffects } from '../ui/blockEffects';
 import { createDataIcon } from '../ui/dataIcon';
 import { attachStatusIcon, StatusIconLayout } from '../ui/statusIconMotion';
+import { statusTipCount } from '../models/iconImage';
 import { playRelicActivation } from '../ui/relicActivation';
 import { CardSelectionGlow, EnemySelectionGlow } from '../ui/selectionGlow';
 import { blockImpact } from '../models/blockImpact';
@@ -1915,10 +1916,6 @@ export class BattleScene extends Phaser.Scene {
 
   private statusDisplayNameForLanguage(status: StatusEffect, language: Language): string {
     return localize(STATUS_DESCRIPTIONS[status]?.name ?? status, language);
-  }
-
-  private statusConsumesEachTurn(status: StatusEffect): boolean {
-    return STATUS_DESCRIPTIONS[status]?.consumeEachTurn === 1;
   }
 
   private addStatusRemovalFlavorEvent(context: BattleEventContext, effect: EffectDefinition, removedStatus: StatusEffect): void {
@@ -4205,9 +4202,8 @@ export class BattleScene extends Phaser.Scene {
     if (definition.epGrowthPerTurn && combatant) {
       values.push(`${localize(l('Current multiplier', '現在の倍率'))}: ×${Number(this.statusRuntime.growthMultiplier(combatant, status).toFixed(3))}`);
     }
-    if (stacks > 1) {
-      values.push(`${localize(definition.durationTurns ? l('Turns', '残りターン') : l('Stacks', 'スタック数'))}: ${stacks}`);
-    }
+    const countText = statusTipCount(definition, stacks, SETTINGS_STATE.language);
+    if (countText) values.push(countText);
     this.showStatusTooltipText(statusTipDescription(status, SETTINGS_STATE.language,
       text => this.localizeDisplayText(text), ownerType, values.join('\n')), x, y, false, status);
   }
@@ -6949,14 +6945,16 @@ export class BattleScene extends Phaser.Scene {
         });
       }
 
-      if (intent.causedByStatus && this.enemy.hasStatus(intent.causedByStatus) && this.statusConsumesEachTurn(intent.causedByStatus)) {
-        await this.consumeStatusWithNotice(this.enemy, intent.causedByStatus);
+      for (const status of actingEnemy.statuses.keys()) {
+        if (STATUS_DESCRIPTIONS[status].consumeEachTurn) {
+          await this.consumeStatusWithNotice(actingEnemy, status);
+        }
       }
-      this.enemy.clearCharmIntent();
+      actingEnemy.clearCharmIntent();
 
-      const actingEnemyDefeated = this.enemy.isDefeated;
+      const actingEnemyDefeated = actingEnemy.isDefeated;
       if (!actingEnemyDefeated) {
-        this.enemy.advanceIntent(intent, this.player, this.enemies);
+        actingEnemy.advanceIntent(intent, this.player, this.enemies);
       }
       this.deferEnemyIntentPreviewUpdates = false;
       this.updateHud();

@@ -5,12 +5,12 @@ import ts from 'typescript';
 import { createServer } from 'vite';
 const server = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
-try { for (const name of ['models/Deck','models/Combatants','models/comboRules','models/cardTactics','models/conditions','models/statusRuntime','models/types','models/localization','models/RunState','models/saveCompatibility','data/cards','data/relics','data/player','data/enemies','data/statuses','data/effectBuilders']) Object.assign(m, await server.ssrLoadModule('/src/'+name+'.ts')); }
+try { for (const name of ['models/Deck','models/Combatants','models/comboRules','models/cardTactics','models/conditions','models/statusRuntime','models/statusChanges','models/types','models/localization','models/RunState','models/saveCompatibility','data/cards','data/relics','data/player','data/enemies','data/statuses','data/effectBuilders']) Object.assign(m, await server.ssrLoadModule('/src/'+name+'.ts')); }
 finally { await server.close(); }
 const { Deck, ComboRelics, Player, Enemy, CARD_DEFINITIONS: cards, RELIC_DEFINITIONS: relics, PLAYER_DEFINITION, ENEMY_DEFINITIONS } = m;
 const source = ts.createSourceFile('battle.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),99,true);
 const cls = source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
-const names = ['applyStatusToCombatant','canApplyEnemyBodyPartStatus','enemyHasBodyPartStatus','bodyPartStatusForKind','enemyBodyPartStatus','drawCards','executeEffect','executeEffects','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardPlayBlockReason','cardPrimaryTargetEnemy','selectEnemy','cardTargetOccupancyMessage','rejectCardPlay','playCard','resolveFlavorLines','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','queueComboEvent','flushComboActions','presentDefeatedEnemies','applyCardEffect','applyExclusiveStatus','highestStatusInGroup','nextStatusForGroup','maxStatusGroupRank','statusForGroupRank'];
+const names = ['enemyAction','enemyIntentEffectsInExecutionOrder','consumeStatusWithNotice','addEffectCardsToHand','applyStatusToCombatant','canApplyEnemyBodyPartStatus','enemyHasBodyPartStatus','bodyPartStatusForKind','enemyBodyPartStatus','drawCards','executeEffect','executeEffects','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardPlayBlockReason','cardPrimaryTargetEnemy','selectEnemy','cardTargetOccupancyMessage','rejectCardPlay','playCard','resolveFlavorLines','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','queueComboEvent','flushComboActions','presentDefeatedEnemies','applyCardEffect','applyExclusiveStatus','highestStatusInGroup','nextStatusForGroup','maxStatusGroupRank','statusForGroupRank'];
 const js = ts.transpileModule('class Harness {'+names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 const deps = {...m, makeEffect:m.effect, MAX_HAND_SIZE:10, localize:m.localize, l:m.text};
 const Harness = new Function(...Object.keys(deps),js+';return Harness;')(...Object.values(deps));
@@ -104,6 +104,43 @@ test('discard counters include inspection and normal end turn, exclude played/te
  h.deck.discardHand();assert.equal(h.comboActions.length,0);const snap=h.comboRelics.snapshot();
  const restored=new ComboRelics();restored.restore(snap);assert.equal(restored.dispatch({kind:'discard',count:1},[relics.burusera]).length,1);
 });
+test('generated cards overflowing the hand count immediately toward Clothing Sale', async () => {
+ const h = fresh(['burusera']);
+ for (let i = 0; i < 9; i++) h.deck.addToHand(cards.strike);
+ h.comboRelics.restore({ burusera: 2 });
+ const generate = m.effect('addCardToHand', 'player', 3, { cardId: 'rubOne' });
+ await h.executeEffects([generate], h.battleEventContext({ source: 'status' }));
+ assert.equal(h.deck.hand.length, 10);
+ assert.equal(h.deck.hand.at(-1).definition.id, 'rubOne');
+ assert.deepEqual(h.deck.discardPile.map(card => card.definition.id), ['rubOne', 'rubOne']);
+ assert.equal(h.comboRelics.snapshot().burusera, 1);
+ assert.deepEqual(h.events.filter(event => event[0] === 'ep'), [['ep', 'enemy', 4, []]]);
+});
+
+test('Charm ticks once per acting enemy even when a binding action takes priority or fails', async () => {
+ const h = fresh();
+ const colony = new Enemy(ENEMY_DEFINITIONS.slimeColony, () => 0);
+ const grunt = h.enemies[0];
+ h.enemies = [colony, grunt];
+ h.enemyViews = h.enemies.map(enemy => ({ enemy }));
+ colony.addStatus('Binding');
+ colony.addStatus('Charm', 2);
+ grunt.addStatus('Charm');
+ const causes = [];
+ h.selectEnemyByEnemy = enemy => { h.enemy = enemy; };
+ h.enemyIntentChancePassed = intent => { causes.push(intent.causedByStatus); return intent.causedByStatus !== 'Binding'; };
+ h.executeEffects = async () => { h.enemy = colony; }; // The selected target may change during an action.
+ h.addFlavorEvent = () => new Set(['narration']);
+ h.combatantDisplayName = enemy => enemy.name;
+ h.time = { delayedCall() {} };
+ for (const method of ['prefetchPlayerPortraitEffects', 'updateEnemySprite', 'updateEnemyClickArea', 'addBattleLogSpacing', 'selectNextAliveEnemy', 'wait']) h[method] = () => {};
+ await h.enemyAction();
+ assert.deepEqual(causes, ['Binding', 'Charm']);
+ assert.equal(colony.statuses.get('Charm'), 1);
+ assert.equal(colony.statuses.get('Binding'), 1);
+ assert.equal(grunt.hasStatus('Charm'), false);
+});
+
 test('combo rules round per event and exclude first/same status application by group transition',async()=>{
  const runtime=new ComboRelics();assert.equal(runtime.dispatch({kind:'overheal',amount:1},[relics.reciprocity])[0].effect.amount,1);
  assert.equal(runtime.dispatch({kind:'overheal',amount:0},[relics.reciprocity]).length,0);

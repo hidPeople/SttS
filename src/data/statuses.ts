@@ -252,8 +252,8 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     name: l('Charm', '誘惑'),
 // ===================================================================
     description: l(
-      '• The enemy switches to a Charm action. Each such action consumes {value:consumeEachTurn} stack.',
-      '・敵の次の行動が誘惑された時の行動に変わる。その行動を終えると{value:consumeEachTurn}スタック消費する。',
+      '• The enemy switches to its Charm actions.',
+      '・敵の行動が誘惑時の行動に変わる。',
     ),
     remain: 0,
     consumeEachTurn: 1,
