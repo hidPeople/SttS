@@ -935,6 +935,34 @@ exampleCard: {
 
 ## スプライトシート
 
+### 敵の待機スプライトの補正
+
+下級兵やマシンのように、動くたびに同じ布・金属の色がちらつく素材に使います。スライム・媚毒スライム・スライム群生体は元画像を採用しています。半透明のコアや液体を描き込んだ素材は、画像上のアルファ値が高くても、色を均すと内部の立体感が崩れるためです。
+
+リポジトリ直下から [stabilize-enemy-sprite.mjs](../../tools/artwork/stabilize-enemy-sprite.mjs) に未補正PNG・新しい出力先・補正方法を渡します。対象は1コマ200×200、横4×縦4の16コマです。生成済みのPNGは別名で保管し、再調整するときも未補正の原画を入力にします。
+
+~~~powershell
+node tools/artwork/stabilize-enemy-sprite.mjs .codex-work/original/Sprite/grunt_charm.png .codex-work/review/grunt_charm.png grunt-sword
+~~~
+
+| 補正方法 | 採用素材 | 処理 |
+| --- | --- | --- |
+| `color`（省略時） | 通常の下級兵 | 4×4ピクセルごとに他のコマの前後左右3px以内で似た絵柄を探し、色と輪郭の近い画素を使ってRGBを均す。全コマを通して変化の小さい面は共通色へ寄せる。透明度は保持する。 |
+| `grunt-sword` | 誘惑時の下級兵 | 色補正後、足と離れた剣を各コマの不透明画素から抽出する。全コマで剣が占めた範囲に縁の1pxを加え、先頭コマの絵と透明部分を丸ごと写す。隣のコマから頭上に混入した剣の欠片も除く。 |
+| `machine-base` | 鬼イかせマシン | 色補正後、土台は先頭コマに固定する。中央の可動軸を避け、軸と台座の継ぎ目だけを段階的に混ぜる。 |
+
+採用時の3枚の原画はGitの `3dcb695` にあります。再現用に取り出すには次を実行し、上の例のファイル名と補正方法を表に合わせて変更します。新しい敵では、床に落ちた独立した物体には剣の方式、動く部品と接する固定物には土台の方式を参考に、その原画に合わせてマスクを定義します。
+
+~~~powershell
+New-Item -ItemType Directory -Force .codex-work/original | Out-Null
+git archive -o .codex-work/original/enemies.zip 3dcb695 -- Sprite/grunt_idle.png Sprite/grunt_charm.png Sprite/orgasm_machine_idle.png
+Expand-Archive .codex-work/original/enemies.zip .codex-work/original -Force
+~~~
+
+採用前には、元と補正後を同じコマ・同じ速度（現行は1コマ120ms）で比較します。固定した箇所は全16コマでRGBAが一致し、隣り合う手足・可動軸の動きは残ることを確認します。採用したPNGを `Sprite/` に入れ、全コマでアルファ値が8を超える範囲を再測定して、変化があれば `opaqueBounds` も更新します。
+
+### シートの登録
+
 敵は [enemySprites.ts](../../src/data/enemySprites.ts) のENEMY_SPRITES、演出は [sprites.ts](../../src/data/sprites.ts) のEFFECT_SPRITES、UI素材はUI_SPRITESです。共通のSpriteDefinitionを使います。
 
 | 項目 | 必須 | 意味・単位 |

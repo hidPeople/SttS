@@ -1928,13 +1928,13 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `42d62c0e43caad5653ab32d2ce15d43599e463f40f039531ce03e6e1155bdce7`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `ced67c99949d4bc1dc6368f0f3bb9b3024f2c38ff3b2fc68b05acc92b24ed902`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
 | 参照元 | SHA256 |
 | --- | --- |
-| docs/manual/assets.md | 6dd7b2db2de399f27c2ee9a3778250b2bafab37561d40b4d5f507484ee763372 |
+| docs/manual/assets.md | d029cda2bcb6294fa13f8c0ff8227e9f362da76b36cdc9d35c98497fdeed787e |
 | docs/manual/audio.md | ecba84854e983f038034d66712773bd9351a5f99b916ce8460fa3b88b5fe7d0b |
 | docs/manual/cards.md | 1877f4c141be40dd185dad397674ea89662619f63784bc0efee6357129cd9ca5 |
 | docs/manual/combatants.md | 64983821f0c426512a9f0bd3c6517334590066dc3c34d8c1e3c0c65f76b1aa0e |
