@@ -6,6 +6,9 @@ import type { CardTextSegment } from '../models/cardDescription';
 import { cardTextResolution } from '../models/cardTextResolution';
 
 export function renderCardText(scene: Phaser.Scene, container: Phaser.GameObjects.Container, resolvedLines: CardTextSegment[][], statusColor = '#e74b86'): void {
+  const content = JSON.stringify([resolvedLines, statusColor]);
+  if (container.getData('cardTextContent') === content) return;
+  container.setData('cardTextContent', content);
   container.removeAll(true);
 
   container.setScale(1);

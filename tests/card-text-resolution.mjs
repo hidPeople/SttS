@@ -6,7 +6,49 @@ import { numericPolicy, numericWarnings } from '../tools/data-editor/public/fiel
 const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
 const {cardTextResolution}=await server.ssrLoadModule('/src/models/cardTextResolution.ts');
 const {bindCardTextResolution}=await server.ssrLoadModule('/src/ui/cardTextResolution.ts');
+const {bindCardSurface}=await server.ssrLoadModule('/src/ui/cardSurface.ts');
 await server.close();
+
+test('fading cards retain their logical size across hover resolutions, cache changes and parent fades', () => {
+ const root = Object.assign(new EventEmitter(), { visible: true, alpha: 1, width: 160, height: 232,
+   add() {}, addAt() {}, getIndex: () => 0 });
+ const face = { setVisible(v) { this.visible = v; return this; }, setScale(x, y=x) { this.scaleX=x; this.scaleY=y; return this; } };
+ let draws = 0;
+ const captures = [];
+ const events = new EventEmitter();
+ const art = { list: [] };
+ const description = { getData: () => 'body' };
+ const nameText = { style: { resolution: 1.4 }, text: 'card' };
+ const scene = { events, add: {
+   renderTexture(_x, _y, width, height) {
+     const snapshot = { ...face, width, height, setOrigin() { return this; }, clear() { return this; },
+       setDisplaySize(w, h) { this.displayWidth=w; this.displayHeight=h; },
+       draw(source, x, y) {
+         assert.equal(source, face); assert.equal(source.visible, true);
+         assert.equal(x, width / 2); assert.equal(y, height / 2);
+         assert.ok(Math.abs(root.width * face.scaleX * this.displayWidth / width - 160) < 1e-6);
+         assert.ok(Math.abs(root.height * face.scaleY * this.displayHeight / height - 232) < 1e-6);
+         draws++; return this;
+       }, destroy() { this.destroyed=true; }
+     };
+     captures.push(snapshot); return snapshot;
+   },
+ } };
+ bindCardSurface(scene, { container: root, face, description, art, nameText, category: { text: 'attack' }, costText: { text: '1', style: { color: '#fff' } } });
+ const render = () => events.emit('prerender');
+ render(); assert.equal(draws, 0);
+ root.alpha = .45; render(); render();
+ assert.equal(draws, 1); assert.equal(face.visible, false); assert.equal(captures[0].visible, true);
+ art.list.push({ visible: true, texture: { key: 'loaded' } }); render();
+ nameText.style.resolution = 3; render();
+ description.getData = () => 'changed damage'; render();
+ assert.equal(draws, 4); assert.equal(captures.length, 2); assert.equal(captures[0].destroyed, true);
+ root.alpha = 1; render(); assert.equal(face.visible, true); assert.equal(captures[1].visible, false);
+ root.parentContainer = { alpha: 0.35, visible: true }; render();
+ assert.equal(face.visible, false); assert.equal(captures[1].visible, true); assert.equal(draws, 4);
+ nameText.style.resolution = 1.4; render(); assert.equal(captures[1].destroyed, true);
+ root.emit('destroy'); assert.equal(events.listenerCount('prerender'), 0);
+});
 
 test('size selection preserves all four calibrated values and uses nearest endpoints elsewhere',()=>{
  for(const [scale,resolution] of [[0.74,1],[1,1.4],[1.12,1.5],[1.48,3],[0.2,1],[0.98,1.4],[1.04,1.4],[1.11,1.5],[2,3],[-1.12,1.5]])assert.equal(cardTextResolution(scale),resolution);

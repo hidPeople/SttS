@@ -5,6 +5,7 @@ import { localize } from '../models/localization';
 import type { CardDefinition } from '../models/types';
 import { cardTextResolution } from '../models/cardTextResolution';
 import { bindCardTextResolution } from './cardTextResolution';
+import { bindCardSurface } from './cardSurface';
 import { CARD_FRAME } from '../data/cardAppearance';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import { RUN_STATE } from '../models/RunState';
@@ -73,9 +74,13 @@ export function createCardShell(scene: Phaser.Scene, definition: CardDefinition,
     category.setScale(Math.min(1, title.width / Math.max(1, category.width)));
   };
   refreshCategory();
-  container.add([shadow, bg, surface, art, frame, costRing, costText, nameText, category]);
+  const description = scene.add.container(0, 0).setName('card-description');
+  const face = scene.add.container(0, 0, [shadow, surface, art, frame, costRing, costText, nameText, category, description]);
+  container.add([bg, face]);
   const selectionGlow = new CardSelectionGlow(scene, container, CARD_WIDTH, CARD_HEIGHT);
   container.setData('refreshCardLabels', refreshCategory);
+  container.setData('cardDescription', description);
   bindCardTextResolution(scene, container);
-  return { container, bg, costText, nameText, selectionGlow };
+  bindCardSurface(scene, { container, face, description, art, category, nameText, costText });
+  return { container, bg, costText, nameText, selectionGlow, description };
 }

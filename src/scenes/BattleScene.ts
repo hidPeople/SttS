@@ -1746,7 +1746,7 @@ export class BattleScene extends Phaser.Scene {
       close: () => this.hidePileOverlay(),
       preview: (card, x, y, scale) => this.createCardPreview(cardInstanceDefinition(card), x, y, scale),
       bindTips: (view, hit, pointerInView) => {
-        bindCardTermHover(this, view.getByName('card-description') as Phaser.GameObjects.Container, this.tooltipHover, {
+        bindCardTermHover(this, view.getData('cardDescription'), this.tooltipHover, {
           enabled: () => this.pileOverlay.visible && !this.modalOverlay.visible && pointerInView()
             && Boolean(hit.input?.enabled) && hit.getBounds().contains(this.input.activePointer.x, this.input.activePointer.y),
           describe: (term) => this.cardTermDescription(term),
@@ -1769,11 +1769,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createCardPreview(definition: CardDefinition, x: number, y: number, scale: number): Phaser.GameObjects.Container {
-    const {container} = createCardShell(this, definition, this.localizeDisplayText(definition.name));
+    const { container, description } = createCardShell(this, definition, this.localizeDisplayText(definition.name));
     container.setPosition(x, y).setScale(scale);
-    const text = this.add.container(0, 0).setName('card-description');
-    this.renderCardEffectText(text, cardDescriptionLines(definition));
-    container.add(text);
+    this.renderCardEffectText(description, cardDescriptionLines(definition));
     return container;
   }
 
@@ -5040,11 +5038,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createCardView(card: CardInstance, x: number, y: number): CardView {
-    const {container,bg,costText,nameText,selectionGlow} = createCardShell(this,card.definition,this.localizeDisplayText(this.cardDisplayName(card.definition)));
+    const { container, bg, costText, nameText, selectionGlow, description: effectText } = createCardShell(this, card.definition, this.localizeDisplayText(this.cardDisplayName(card.definition)));
     container.setPosition(x,y).setDepth(30);
-    const effectText = this.add.container(0, 0);
     this.renderCardEffectText(effectText, this.cardEffectDisplay(cardInstanceDefinition(card)).lines);
-    container.add(effectText);
     bg.setInteractive({useHandCursor:true});
     const view: CardView = {card,container,hitArea:bg,costText,nameText,effectText,selectionGlow,baseX:x,baseY:y,ready:true};
     this.bindCardTermTooltip(view);
@@ -5081,10 +5077,8 @@ export class BattleScene extends Phaser.Scene {
       () => this.canRequestCard(view),
       () => this.requestCard(view),
       () => {
-        const { container: preview } = createCardShell(this, card.definition, this.localizeDisplayText(this.cardDisplayName(card.definition)));
-        const text = this.add.container(0, 0);
+        const { container: preview, description: text } = createCardShell(this, card.definition, this.localizeDisplayText(this.cardDisplayName(card.definition)));
         this.renderCardEffectText(text, this.cardEffectDisplay(cardInstanceDefinition(card)).lines);
-        preview.add(text);
         this.bindInspectedCardTermTooltip(preview, text);
         return preview;
       }, () => !this.isAnimating && !this.handInputLocked);

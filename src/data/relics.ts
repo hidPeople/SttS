@@ -185,8 +185,13 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
           chance: 0.2,
           flavors: {
             [FLAVOR_EVENTS.Effect.ChanceSuccess]: [
-              { kind: 'narration', text: l('{enemy} is captivated by {player}\'s alluring orgasm.', '艶めかしい絶頂に{enemy}は釘付けになっている。') },
-              { kind: 'narration', text: l('{player}\'s orgasm steals {enemy}\'s gaze.', '{player}の絶頂姿が{enemy}の視線を奪う。') },
+              {
+                conditions: [condition('enemyHasEIntents', 'eq', { target: 'triggerEnemy', value: true })],
+                lines: [
+                  { kind: 'narration', text: l('{enemy} is captivated by {player}\'s alluring orgasm.', '艶めかしい絶頂に{enemy}は釘付けになっている。') },
+                  { kind: 'narration', text: l('{player}\'s orgasm steals {enemy}\'s gaze.', '{player}の絶頂姿が{enemy}の視線を奪う。') },
+                ],
+              },
             ],
           },
         })],

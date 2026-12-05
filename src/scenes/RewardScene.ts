@@ -227,16 +227,15 @@ export class RewardScene extends Phaser.Scene {
   }
 
   private createCardReward(card: CardDefinition, x: number, y: number): void {
-    const {container,bg,nameText:name,selectionGlow} = createCardShell(this, card, localize(card.name));
+    const {container,bg,nameText:name,selectionGlow,description} = createCardShell(this, card, localize(card.name));
     container.setPosition(x,y);
     bg.setInteractive({useHandCursor:true});
     this.bindLocalizedText(name, () => localize(card.name), {initialFontSize:CARD_NAME_FONT_SIZE,maxHeight:CARD_NAME_HEIGHT,minFontSize:10});
-    const description = this.add.container(0, 0).setName('card-description');
     const refreshDescription = () => renderCardText(this, description, cardDescriptionLines(card));
     refreshDescription();
     this.bindCardTermTips(description, bg);
     const added = this.add.text(0, 131, '', this.centerTextStyle(14, '#97dbb8')).setOrigin(0.5);
-    container.add([description,added]);
+    container.add(added);
     this.cardRewardViews.push({ id: card.id, container, hitArea: bg, statusText: added, refreshDescription, selectionGlow });
 
     KeyboardNavigation.for(this).register(bg, { group: 'rewards', hideOutline: true });

@@ -159,11 +159,9 @@ export class TipPanel extends Phaser.GameObjects.Container {
 
   private showCard(id: string): void {
     const card = CARD_DEFINITIONS[id];
-    const { container } = createCardShell(this.scene, card, localizeGameText(card.name));
+    const { container, description } = createCardShell(this.scene, card, localizeGameText(card.name));
     container.setPosition(CARD_WIDTH / 2, CARD_HEIGHT / 2);
-    const description = this.scene.add.container(0, 0);
     renderCardText(this.scene, description, cardDescriptionLines(card));
-    container.add(description);
     this.branchTerms = new Set(this.excluded);
     // Measure the final wrapped/scaled glyphs before parenting the shell.
     // Their current world bounds are the card panel's local coordinates.

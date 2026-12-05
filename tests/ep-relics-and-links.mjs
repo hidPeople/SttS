@@ -13,7 +13,7 @@ const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, 
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'prepareArousalStatusForPlayerOrgasm', 'applyExclusiveStatus', 'highestStatusInGroup', 'nextStatusForGroup', 'maxStatusGroupRank', 'statusForGroupRank', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'roundModifiedPlayerEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
-const methods = names.map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
+const methods = [...names, 'resolveFlavorLines'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const motionServer = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const { EpHeartBudget } = await motionServer.ssrLoadModule('/src/models/epHeartMotion.ts');
@@ -237,6 +237,23 @@ test('effect-level chance rolls per target and only an applied status activates 
     assert.equal(count, 2); assert.equal(pulses.length, expected);
     assert.equal(applied, immune ? 0 : rolls.filter(r => r < .2).length);
   }
+});
+
+test('alluring body narrates only the affected enemy in a mixed encounter even when both rolls succeed', async () => {
+  const s = fresh(['alluringBody']);
+  enableConnectionStatusEffects(s);
+  const machine = new Enemy(ENEMY_DEFINITIONS.ForcedOrgasmMachine);
+  s.enemies = [machine, s.enemy];
+  const narrated = [];
+  s.battleRandom = () => 0;
+  s.addFlavorEvent = (flavors, event, context) => {
+    if (event === FLAVOR_EVENTS.Effect.ChanceSuccess && s.resolveFlavorLines(flavors?.[event], context).length) narrated.push(context.target);
+  };
+  await s.runPlayerOrgasmHooks();
+  assert.deepEqual(narrated, [s.enemy]);
+  assert.equal(machine.hasStatus('Charm'), false);
+  assert.equal(s.misses, 1);
+  assert.equal(s.enemy.hasStatus('Charm'), true);
 });
 
 test('target and turn restrictions, empty healing, and successful hand additions gate relic activation', async () => {
