@@ -48,7 +48,7 @@ PLAYER_PORTRAIT.battleScaleは画像全体の共通倍率です。[立ち絵設�
 | sprite / spriteRules | 任意 | ENEMY_SPRITESキー／条件差し替え。詳細は素材章 |
 | traits | 任意 | EnemyTrait配列。反応や状態付与制限に利用 |
 | intrusionPart | 任意 | 原因部位のLocalizedText。共通変数参照も可 |
-| statusTriggers | 任意 | 状態ID→この敵で使うStatusTriggerDefinition配列 |
+| statusTriggers | 任意 | 状態ID→この敵で追加実行するStatusTriggerDefinition配列。戦闘中、この敵の状態アイコンのTipsに、各triggerのtimingとeffectsから追加効果の説明を表示。共通Tipsのdescriptionへの転記は不要 |
 | reactionRules | 任意 | プレイヤーEP自傷に反応するルール |
 | deathNarrations | 任意 | causeとtextが必須。requiredStatuses・intentIdsで限定可能 |
 
@@ -186,7 +186,7 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 | copyCategory | CardCategoryから1つ。該当カード使用後、0コストの一時コピーを追加。手札満杯なら追加なし。同じレリックで作ったコピーは再コピー不可 |
 | selfOnlyEpDamage | 自分のターンにカードで自身のEPだけが実際に増加した時、敵全体へ与えるEP基本量。各カード解決後1回。両者のレリック由来ダメージとその共有分を判定から除外。敵の反応行動だけで受けたEPは自傷として数えない。共有や反撃等カード由来で敵にも入れば対象外 |
 | discardAttack | every（正の整数枚数）とdamage（EP基本量）が必須。使用せずに捨て札へ送った枚数ごとに生存・EP所持敵からランダムに1体選択。手札破棄、閲覧時の山札→捨て札、手札が満杯で直接捨て札に入ったドロー・生成カードを含む。使用後の捨て札、除外、一時消滅は含まない。余りは戦闘中保持 |
-| promotionEnergy | group（STATUS_DESCRIPTIONSで定義されたexclusiveGroup）とamount（回復エナジー）が必須。プレイヤーの既存状態が上位へ昇格した時のみ。初回付与・同段階の再適用は除外 |
+| promotionEnergy | group（STATUS_DESCRIPTIONSで定義されたexclusiveGroup）とamount（回復エナジー）が必須。プレイヤーの段階が上がった時に1回発動。初回付与は段階0からの上昇として扱う。同段階の再適用では発動しない |
 | overhealBlockRatio | HPドレイン余剰回復量に掛ける割合（0～1）。各回切り上げてブロック付与。通常の回復では発動しない |
 | generatedExhaustDamage | カード効果で除外した生成カード1枚につき、ランダムな生存・EP所持敵へのEP基本量。カード変換、使用消滅、ターン末の一時消滅、接続解除による自動清掃は対象外 |
 | retainAtTurnEnd | ターン終了時に任意で保留できる非一時カードの最大枚数。各所持レリックの値を合計。失神による手札破棄では開かず、次ターンのドロー枚数も減らさない |

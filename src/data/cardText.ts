@@ -1,8 +1,8 @@
 import { text as l, type LocalizedText } from '../models/localization';
-import type { EffectKind, EffectTarget, EffectPercentOf, EpRatioBase, ConditionKind, ConditionOperator } from '../models/types';
+import type { EffectKind, EffectTarget, EffectTiming, EffectPercentOf, EpRatioBase, ConditionKind, ConditionOperator } from '../models/types';
 
 export const CARD_SYSTEM_TERMS = {
-  mucosalContact: { name: l('Mucosal contact', '粘膜接触'), description: l('1. While the enemy has any of these statuses:\n{contactStatuses}.\n\n2. When you use your {contactParts} to deal EP damage to the enemy with a card.', '① 敵に次のいずれかが付与されている間。\n{contactStatuses}\n\n② {contactParts}のいずれかを使って、カードで敵にEPダメージを与えたとき。') },
+  mucosalContact: { name: l('Mucosal contact', '粘膜接触'), description: l('1. While the enemy has any of these statuses:\n{contactStatuses}.\n\n2. When a card damages an enemy and then deals EP damage to your {contactParts}.', '① 敵に次のいずれかが付与されている間。\n{contactStatuses}\n\n② カードで敵にダメージを与え、そのカードの反動で自身の{contactParts}のいずれかにEPダメージを受けるとき。') },
   cardCategory: { name: l('Category', '属性'), description: l('Categories are shown at the bottom of the card. Some cards have more than one.', 'カード下部に表示される分類。複数の属性を持つカードもある。') },
   arousalLevel: { name: l('Arousal Level', '欲情Lv'), description: l('Each increase advances you one stage.\nHorny → In Heat → Frustrated → Desperate to Cum', '欲情Lvが1段階上がるごとに、次の状態へ進む。\nムラムラ → 火照り → 快楽焦燥 → 快楽渇望') },
   block: { name: l('Block', 'ブロック'), description: l('Reinforces clothing to prevent HP damage by the indicated amount. Resets at the start of your turn.', '衣類を強化して、HPへの攻撃を数値の分だけ防ぐ。ターン開始時にリセットされる。') },
@@ -15,6 +15,28 @@ export const CARD_BLOCK_CARRY_DESCRIPTION = l('Reinforces clothing to prevent HP
 export const CARD_TEXT_TARGETS: Record<EffectTarget, LocalizedText> = {
   player: l('yourself', '自身'), self: l('yourself', '自身'), selectedEnemy: l('the target', '対象'), triggerEnemy: l('the triggering enemy', '発動元の敵'), allEnemies: l('all enemies', '敵全体'),
 };
+export const ENEMY_STATUS_TARGETS: Record<EffectTarget, LocalizedText> = {
+  player: l('the player', 'プレイヤー'), self: l('this enemy', 'この敵'),
+  selectedEnemy: l('the selected enemy', '対象の敵'), triggerEnemy: l('the triggering enemy', '発動元の敵'),
+  allEnemies: l('all enemies', '敵全体'),
+};
+
+export const ENEMY_STATUS_TIMINGS: Record<EffectTiming, LocalizedText> = {
+  battleStart: l('At battle start', '戦闘開始時'),
+  turnStart: l('At turn start', 'ターン開始時'),
+  playerActionStart: l('At the start of your action phase', 'プレイヤー行動開始時'),
+  statusApplied: l('When this status is applied', 'この状態の付与時'),
+  playerOrgasm: l('When you reach orgasm', 'プレイヤーの絶頂時'),
+  playerOrgasmRecovered: l('After you reach orgasm', 'プレイヤーの絶頂後'),
+  enemyOrgasm: l('When an enemy reaches orgasm', '敵の絶頂時'),
+  enemyDamaged: l('When an enemy takes damage', '敵がダメージを受けた時'),
+  purgePlayed: l('When you attempt removal', '解除を試みた時'),
+  cardDrawn: l('When a card is drawn', 'ドロー時'),
+  blockGained: l('When Block is gained', 'ブロック獲得時'),
+  passive: l('While active', 'この状態の間'),
+  damageCalculation: l('When damage is calculated', 'ダメージ計算時'),
+};
+
 export const CARD_VALUE_BASES: Record<EffectPercentOf | EpRatioBase, LocalizedText> = {
   playerMaxHp: l('your max HP', '自身の最大HP'), playerMaxEp: l('your max EP', '自身の最大EP'), playerBaseMaxEp: l('your base max EP', '自身の基本最大EP'),
   selfCurrentHp: l('the target’s current HP', '対象の現在HP'), selfMaxEp: l('the target’s max EP', '対象の最大EP'), targetMaxEp: l('the target’s max EP', '対象の最大EP'),

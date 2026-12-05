@@ -102,6 +102,7 @@ textOrderは description / conditions / effects / categories / vanish / temporar
 | --- | --- |
 | CARD_EFFECT_TEXT | EffectKindごとの自動文。既存の置換キーを維持 |
 | CARD_TEXT_TARGETS / CARD_VALUE_BASES | 対象・割合基準の表示名 |
+| ENEMY_STATUS_TARGETS / ENEMY_STATUS_TIMINGS | 敵固有の状態追加効果に使う対象名と発動タイミング。EffectTarget・EffectTimingの各キーに日英の文言を指定 |
 | CARD_TEXT_PHRASES | ランダム、回数、確率、条件、切り捨て等の補足 |
 | CARD_CONDITION_NAMES / CARD_CONDITION_OPERATORS | 条件説明の名称と比較語 |
 | CARD_SYSTEM_TERMS | mucosalContact / cardCategory / arousalLevel / block / noMotion / temporary / vanish のname・description |

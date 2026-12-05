@@ -187,8 +187,8 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
 // ===================================================================
     tipFlavor: l('Too hungry to regain strength.', 'お腹が空いて力が出ない。'),
     description: l(
-      '• Start each turn with {value:turnStartEnergy} energy.\n• Removed after {value:hpDrainProgress.count} HP drains.',
-      '・ターン開始時のエナジー回復量が{value:turnStartEnergy}になる。\n・HPドレインを{value:hpDrainProgress.count}回行うと解除。',
+      '• Recover at most {value:turnStartEnergy} energy at turn start.\n• Removed after {value:hpDrainProgress.count} HP drains.',
+      '・ターン開始時に回復するエナジーは最大{value:turnStartEnergy}。\n・HPドレインを{value:hpDrainProgress.count}回行うと解除。',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -1397,8 +1397,8 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
 // ===================================================================
     tipFlavor: l('Tease me and I’ll tease you right back!', '責められたら責め返す！'),
     description: l(
-      '• Whenever an enemy deals EP damage to you, deal {value:epRetaliation.amount} EP damage to that enemy. You take {value:epRetaliation.selfAmount} additional EP damage from the recoil.',
-      '・相手からEPダメージを受けるたび、相手のEPに{value:epRetaliation.amount}ダメージ。反動で自身のEPに追加で{value:epRetaliation.selfAmount}ダメージ。',
+      '• Whenever an enemy action deals EP damage to you, deal {value:epRetaliation.amount} EP damage to that enemy. You take {value:epRetaliation.selfAmount} additional EP damage from the recoil.',
+      '・敵の行動でEPダメージを受けるたび、その敵のEPに{value:epRetaliation.amount}ダメージ。反動で自身のEPに追加で{value:epRetaliation.selfAmount}ダメージ。',
     ),
     remain: 0,
     consumeEachTurn: 0,

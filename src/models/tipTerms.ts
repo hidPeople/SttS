@@ -6,12 +6,12 @@ import { cardTermDescription, type CardTerm } from './cardDescription';
 import { localizeGameText } from './gameText';
 import { formatNamedDescription, SETTINGS_STATE, type Language, type LocalizedText } from './localization';
 import { relicTextReplacements } from './relicRules';
-import type { EffectDefinition, RelicDefinition, StatusEffect, StatusOwner } from './types';
+import type { EffectDefinition, RelicDefinition, StatusEffect, StatusOwner, StatusTriggerDefinition } from './types';
 
 const dictionaries = new Map<string, { names: Map<string, string>; pattern: RegExp }>();
 export type TipSpan = { text: string; term?: string; heading?: boolean; secondary?: boolean };
 
-export function relatedTipCards(id?: string): string[] {
+export function relatedTipCards(id?: string, extraTriggers: readonly StatusTriggerDefinition[] = []): string[] {
   if (!id) return [];
   const definition = STATUS_DESCRIPTIONS[id as StatusEffect] ?? RELIC_DEFINITIONS[id];
   const cards = new Set<string>();
@@ -23,6 +23,7 @@ export function relatedTipCards(id?: string): string[] {
     }
   };
   for (const trigger of definition?.triggers ?? []) collect(trigger.effects);
+  for (const trigger of extraTriggers) collect(trigger.effects);
   return [...cards];
 }
 
@@ -58,7 +59,13 @@ export function tipSpans(body: string, excluded: ReadonlySet<string>, language =
   return result;
 }
 
-export type TipContext = { orgasms: number; carryBlock: boolean; owner?: StatusOwner; aftershocksBonus?: () => number };
+export type TipContext = { orgasms: number; carryBlock: boolean; owner?: StatusOwner; aftershocksBonus?: () => number; extraTriggers?: readonly StatusTriggerDefinition[] };
+/** An enemy's extra effect can link to a status that actually belongs to the player. */
+export function childTipContext(id: string, context: TipContext): TipContext {
+  if (!context.extraTriggers?.length) return context;
+  const application = context.extraTriggers.flatMap(trigger => trigger.effects).find(effect => effect.kind === 'status' && effect.status === id);
+  return { ...context, extraTriggers: undefined, owner: application ? (application.target === 'player' ? 'player' : 'enemy') : context.owner };
+}
 export function relicTipDescription(relic: RelicDefinition, orgasms: number, language = SETTINGS_STATE.language,
   resolve: (text: LocalizedText) => string = text => localizeGameText(text, language, () => relicTextReplacements(relic, orgasms)),
 ): string {

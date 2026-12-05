@@ -386,6 +386,34 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 値の詳細: [EffectTarget](reference-types.md#effecttarget) / [LocalizedText](reference-types.md#localizedtext)
 
+### ENEMY_STATUS_TARGETS
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>player</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>self</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>selectedEnemy</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>triggerEnemy</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>allEnemies</code> | 必須 | <code>LocalizedText</code> |  |
+
+### ENEMY_STATUS_TIMINGS
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>playerOrgasm</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>passive</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>battleStart</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>turnStart</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>enemyOrgasm</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>playerOrgasmRecovered</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>damageCalculation</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>enemyDamaged</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>cardDrawn</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>blockGained</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>purgePlayed</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>statusApplied</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>playerActionStart</code> | 必須 | <code>LocalizedText</code> |  |
+
 ### CARD_VALUE_BASES
 
 構造: <code>Record&lt;EffectPercentOf &#124; EpRatioBase, LocalizedText&gt;</code>

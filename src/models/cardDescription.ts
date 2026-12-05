@@ -2,10 +2,10 @@ import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { bodyPartDefaultName } from '../data/bodyParts';
 import { RELIC_DEFINITIONS } from '../data/relics';
-import { CARD_SYSTEM_TERMS, CARD_SYSTEM_TERM_COLOR, CARD_BLOCK_CARRY_DESCRIPTION, CARD_EFFECT_TEXT, CARD_TEXT_TARGETS, CARD_VALUE_BASES, CARD_TEXT_PHRASES, CARD_CONDITION_NAMES, CARD_CONDITION_OPERATORS, CARD_BOOLEAN_CONDITIONS } from '../data/cardText';
+import { ENEMY_STATUS_TIMINGS, ENEMY_STATUS_TARGETS, CARD_SYSTEM_TERMS, CARD_SYSTEM_TERM_COLOR, CARD_BLOCK_CARRY_DESCRIPTION, CARD_EFFECT_TEXT, CARD_TEXT_TARGETS, CARD_VALUE_BASES, CARD_TEXT_PHRASES, CARD_CONDITION_NAMES, CARD_CONDITION_OPERATORS, CARD_BOOLEAN_CONDITIONS } from '../data/cardText';
 import { localizeGameText } from './gameText';
 import { SETTINGS_STATE, formatNamedDescription, type Language, type LocalizedText } from './localization';
-import type { CardDefinition, StatusEffect, EffectDefinition, CardTextSection, ConditionDefinition, StatusOwner } from './types';
+import type { CardDefinition, StatusEffect, EffectDefinition, CardTextSection, ConditionDefinition, StatusOwner, StatusTriggerDefinition } from './types';
 
 export type CardTerm = StatusEffect | keyof typeof CARD_SYSTEM_TERMS;
 export type CardTextSegment = { text: string; term?: CardTerm; bold?: boolean; color?: string; noWrap?: boolean; };
@@ -30,10 +30,21 @@ export function statusTipHeading(status: StatusEffect, language: Language): stri
   const level = definition.groupRank === 4 ? 'MAX' : definition.groupRank;
   return `${language === 'ja' ? '欲情' : 'Arousal'} Lv.${level} ｜ ${name}`;
 }
-export function statusTipDescription(status: StatusEffect, language: Language, resolve: (text: LocalizedText) => string, owner?: StatusOwner, values?: string): string {
+export function statusTipDescription(status: StatusEffect, language: Language, resolve: (text: LocalizedText) => string, owner?: StatusOwner, values?: string, extraTriggers: readonly StatusTriggerDefinition[] = []): string {
   const definition = STATUS_DESCRIPTIONS[status];
-  return formatNamedDescription(statusTipHeading(status, language),
-    resolve((owner && definition.descriptionsByOwner?.[owner]) ?? definition.description), language,
+  const lines = [resolve((owner && definition.descriptionsByOwner?.[owner]) ?? definition.description)];
+  for (const trigger of extraTriggers) {
+    const timing = resolve(ENEMY_STATUS_TIMINGS[trigger.timing]);
+    const clauses = (trigger.conditions ?? []).map(condition => conditionText(condition, language, ENEMY_STATUS_TARGETS).map(segment => segment.text).join(''));
+    if (trigger.chance !== undefined) clauses.push(language === 'ja' ? `${formatNumber(trigger.chance * 100)}%の確率で` : `with a ${formatNumber(trigger.chance * 100)}% chance`);
+    for (const effect of trigger.effects) {
+      const parts = describeEffect(effect, language, {}).line;
+      const action = parts.map(segment => segment.text).join('');
+      const prefix = [timing, ...clauses].join(language === 'ja' ? '、' : ', ');
+      lines.push(language === 'ja' ? `・${prefix}、${action}` : `• ${prefix}, ${action.charAt(0).toLowerCase()}${action.slice(1)}`);
+    }
+  }
+  return formatNamedDescription(statusTipHeading(status, language), lines.join('\n'), language,
     { flavor: definition.tipFlavor && resolve(definition.tipFlavor), values });
 }
 export function cardTermDescription(term: CardTerm, carryBlock = false, language: Language = SETTINGS_STATE.language, owner?: StatusOwner, aftershocksBonus?: () => number): string {
@@ -112,93 +123,97 @@ export function cardTextIssues(card: CardDefinition): string[] {
   return [...new Set(issues)];
 }
 
+function describeEffect(effect: EffectDefinition, language: Language, context: CardTextContext, card?: CardDefinition): { values: Record<string, CardTextSegment[]>; line: CardTextSegment[] } {
+  const local = (text: LocalizedText) => localizeGameText(text, language);
+  const term = (id: CardTerm) => cardGlossarySegments(id, language);
+  const fill = (text: LocalizedText, values: Record<string, CardTextSegment[]>) => interpolate(local(text), values, language);
+  const preview = context.preview?.(effect);
+  const range = (values: number[], base?: number[]) => {
+    const min = Math.min(...values), max = Math.max(...values);
+    const bold = Boolean(base && (Math.min(...base) !== min || Math.max(...base) !== max));
+    return min === max ? segments(formatNumber(min), bold) : [...segments(formatNumber(min), bold), ...segments('～'), ...segments(formatNumber(max), bold)];
+  };
+  let amount = preview ? range(preview.amounts, preview.baseAmounts) : effect.randomAmount ? range([Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)]) : segments(formatNumber(effect.amount));
+  if(effect.randomAmount) amount = fill(CARD_TEXT_PHRASES.random, { value: amount });
+  else if(!preview && effect.percentOf) amount = fill(CARD_TEXT_PHRASES.percent, { value: segments(formatNumber(effect.amount * 100)), base: segments(local(CARD_VALUE_BASES[effect.percentOf])) });
+  const ignoresTimes = ['status', 'drawCards', 'addCardToHand'].includes(effect.kind);
+  const times = ignoresTimes ? 1 : preview?.times ?? effect.times;
+  const effectiveStatus = preview?.status ?? effect.status;
+  const status = effectiveStatus ? term(effectiveStatus) : effect.statusGroup
+    ? Object.entries(STATUS_DESCRIPTIONS).filter(([, value]) => value.exclusiveGroup === effect.statusGroup).flatMap(([id], i) => [...segments(i ? '／' : ''), ...term(id as StatusEffect)]) : [];
+  const stackAmounts = effect.stacks !== undefined ? [effect.stacks] : preview?.amounts ?? (effect.randomAmount ? [Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)] : [effect.amount]);
+  const stackValue = range(stackAmounts, effect.stacks !== undefined ? undefined : preview?.baseAmounts);
+  if(effect.kind === 'status' && effect.stacks !== undefined) amount = segments(formatNumber(effect.stacks));
+  const values: Record<string, CardTextSegment[]> = {
+    hpCost: segments(String(effect.hpCost ?? 0)),
+    statusCost: segments(String(effect.statusCost?.amount ?? 0)),
+    costStatus: effect.statusCost ? term(effect.statusCost.status) : [],
+    sequence: (effect.sequence ?? []).map(child => describeEffect(child, language, context, card).line)
+      .filter(line => line.length > 0).flatMap((line, index) => [...segments(index ? '\n' : ''), ...line]),
+    take: segments(String(effect.takeCount ?? 1)),
+    growth: segments(String(effect.growthUses ?? 0)),
+    choices: (effect.choices ?? []).flatMap((choice, i) => {
+      const base = card && CARD_DEFINITIONS[card.id]?.effects.find(item => item.kind === 'chooseEffect' && item.textId === effect.textId)?.choices?.[i];
+      return [...segments(i ? ' / ' : ''), ...describeEffect(choice, language, {
+        preview: item => ({ amounts: [item.amount], baseAmounts: [base?.amount ?? item.amount] }),
+      }, card).line];
+    }),
+    part: segments(effect.connectionParts?.join('・') ?? ''),
+    connections: ['M', 'V', 'A'].every(part => effect.connectionParts?.includes(part as 'M' | 'V' | 'A'))
+      ? segments(local(CARD_TEXT_PHRASES.allConnections))
+      : (effect.connectionParts ?? []).flatMap(part => [`Insert${part}`, `Intruded${part}`] as StatusEffect[])
+        .flatMap((id, i) => [...segments(i ? '・' : ''), ...term(id)]),
+    amount, target: segments(local((card ? CARD_TEXT_TARGETS : ENEMY_STATUS_TARGETS)[effect.target])), status,
+    each: (preview?.targetCount ?? 1) > 1 ? segments(local(CARD_TEXT_PHRASES.eachTarget)) : [],
+    from: preview?.fromStatus ? term(preview.fromStatus) : [],
+    stacks: stackValue,
+    stackSuffix: Math.max(...stackAmounts) !== 1 || Math.min(...stackAmounts) !== 1 ? [...segments('×'), ...(effect.randomAmount && effect.stacks === undefined ? fill(CARD_TEXT_PHRASES.random, { value: stackValue }) : stackValue)] : [],
+    times: segments(String(times), times !== (ignoresTimes ? 1 : effect.times)),
+    repeat: times > 1 ? fill(CARD_TEXT_PHRASES.repeat, { value: segments(String(times), times !== effect.times) }) : [],
+    ratio: segments(formatNumber(effect.amount * 100)),
+    base: segments(local(CARD_VALUE_BASES[effect.ratioBase ?? effect.percentOf ?? 'playerMaxEp'])),
+    chance: segments(formatNumber((preview?.chance ?? effect.chance ?? 1) * 100), preview?.chance !== undefined && preview.chance !== (effect.chance ?? 1)),
+    card: segments(effect.cardId ? local(CARD_DEFINITIONS[effect.cardId]?.name ?? effect.cardId) : ''), block: term('block'),
+  };
+  let template = effect.kind === 'blockToHpDamage' && preview ? CARD_TEXT_PHRASES.blockToHpDamageAmount : CARD_EFFECT_TEXT[effect.kind];
+  if(effect.kind === 'energyGain' && !effect.randomAmount) {
+    template = effect.amount < 0 ? CARD_TEXT_PHRASES.energyLoss : CARD_TEXT_PHRASES.energyGain;
+    if(effect.amount < 0) values.amount = preview ? range(preview.amounts.map(Math.abs), preview.baseAmounts.map(Math.abs)) : segments(formatNumber(Math.abs(effect.amount)));
+  }
+  if(effect.kind === 'status' && effect.status) {
+    const definition = STATUS_DESCRIPTIONS[effect.status];
+    if (definition?.sharesReceivedEp && effect.target !== 'player' && effect.target !== 'self') {
+      values.target = fill(CARD_TEXT_PHRASES.sharedStatusTarget, { target: values.target });
+    }
+    const raisesArousal = definition?.exclusiveGroup === 'arousal';
+    if(raisesArousal) values.arousalLevel = term('arousalLevel');
+    if(preview?.statusBlocked) template = raisesArousal ? CARD_TEXT_PHRASES.arousalBlocked : CARD_TEXT_PHRASES.blocked;
+    else if(raisesArousal && !preview?.status) {
+      template = CARD_TEXT_PHRASES.arousalGain;
+      values.levels = segments(String(definition.groupRank ?? 1));
+    } else if(preview?.fromStatus && preview.status) {
+      if(preview.fromStatus !== preview.status) template = CARD_TEXT_PHRASES.upgrade;
+      else template = raisesArousal ? CARD_TEXT_PHRASES.arousalAtMax : CARD_TEXT_PHRASES.unchanged;
+    }
+  }
+  const line = fill(template, values);
+  if(effect.unlessPlayerOrgasm) line.unshift(...fill(CARD_TEXT_PHRASES.noPlayerOrgasm, {}));
+  if(effect.onlyDuringPlayerTurn) line.unshift(...fill(CARD_TEXT_PHRASES.turnOnly, {}));
+  if(effect.chance !== undefined && !['drawCards', 'addCardToHand'].includes(effect.kind)) line.unshift(...fill(CARD_TEXT_PHRASES.chance, { value: values.chance }));
+  const selfEpDamage = effect.kind === 'epDamage' && (effect.target === 'player' || effect.target === 'self');
+  if (selfEpDamage && preview && preview.amounts.length > 0 && preview.amounts.every(value => value === 0)) {
+    line.length = 0;
+  } else if (selfEpDamage && !preview && !effect.percentOf && !effect.randomAmount && effect.amount > 0 && effect.amount < 1) {
+    line.push(...segments(local(CARD_TEXT_PHRASES.fractionalSelfEpDamage)));
+  }
+  return { values: { ...values, text: line }, line };
+}
+
 export function cardDescriptionLines(card: CardDefinition, language: Language = SETTINGS_STATE.language, context: CardTextContext = {}): CardTextSegment[][] {
   const local = (text: LocalizedText) => localizeGameText(text, language);
   const term = (id: CardTerm) => cardGlossarySegments(id, language);
   const fill = (text: LocalizedText, values: Record<string, CardTextSegment[]>) => interpolate(local(text), values, language);
-  const effectData = new Map<EffectDefinition, { values: Record<string, CardTextSegment[]>; line: CardTextSegment[]; }>();
-  for(const effect of card.effects) {
-    const preview = context.preview?.(effect);
-    const range = (values: number[], base?: number[]) => {
-      const min = Math.min(...values), max = Math.max(...values);
-      const bold = Boolean(base && (Math.min(...base) !== min || Math.max(...base) !== max));
-      return min === max ? segments(formatNumber(min), bold) : [...segments(formatNumber(min), bold), ...segments('～'), ...segments(formatNumber(max), bold)];
-    };
-    let amount = preview ? range(preview.amounts, preview.baseAmounts) : effect.randomAmount ? range([Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)]) : segments(formatNumber(effect.amount));
-    if(effect.randomAmount) amount = fill(CARD_TEXT_PHRASES.random, { value: amount });
-    else if(!preview && effect.percentOf) amount = fill(CARD_TEXT_PHRASES.percent, { value: segments(formatNumber(effect.amount * 100)), base: segments(local(CARD_VALUE_BASES[effect.percentOf])) });
-    const ignoresTimes = ['status', 'drawCards', 'addCardToHand'].includes(effect.kind);
-    const times = ignoresTimes ? 1 : preview?.times ?? effect.times;
-    const effectiveStatus = preview?.status ?? effect.status;
-    const status = effectiveStatus ? term(effectiveStatus) : effect.statusGroup
-      ? Object.entries(STATUS_DESCRIPTIONS).filter(([, value]) => value.exclusiveGroup === effect.statusGroup).flatMap(([id], i) => [...segments(i ? '／' : ''), ...term(id as StatusEffect)]) : [];
-    const stackAmounts = effect.stacks !== undefined ? [effect.stacks] : preview?.amounts ?? (effect.randomAmount ? [Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)] : [effect.amount]);
-    const stackValue = range(stackAmounts, effect.stacks !== undefined ? undefined : preview?.baseAmounts);
-    if(effect.kind === 'status' && effect.stacks !== undefined) amount = segments(formatNumber(effect.stacks));
-    const values: Record<string, CardTextSegment[]> = {
-      hpCost: segments(String(effect.hpCost ?? 0)),
-      statusCost: segments(String(effect.statusCost?.amount ?? 0)),
-      costStatus: effect.statusCost ? term(effect.statusCost.status) : [],
-      sequence: (effect.sequence ?? []).flatMap(child => cardDescriptionLines({ ...card, description: undefined, recallFromDiscard: undefined, connection: undefined, conditions: [], effects: [child], categories: [], vanish: false, temporary: false, textOrder: ['effects'] }, language, context))
-        .filter(line => line.length > 0).flatMap((line, index) => [...segments(index ? '\n' : ''), ...line]),
-      take: segments(String(effect.takeCount ?? 1)),
-      growth: segments(String(effect.growthUses ?? 0)),
-      choices: (effect.choices ?? []).flatMap((choice, i) => {
-        const base = CARD_DEFINITIONS[card.id]?.effects.find(item => item.kind === 'chooseEffect' && item.textId === effect.textId)?.choices?.[i];
-        return [...segments(i ? ' / ' : ''), ...cardDescriptionLines({ ...card, description: undefined, conditions: [], effects: [choice], categories: [], vanish: false, temporary: false, textOrder: ['effects'] }, language, {
-          preview: item => ({ amounts: [item.amount], baseAmounts: [base?.amount ?? item.amount] }),
-        }).flat()];
-      }),
-      part: segments(effect.connectionParts?.join('・') ?? ''),
-      connections: ['M', 'V', 'A'].every(part => effect.connectionParts?.includes(part as 'M' | 'V' | 'A'))
-        ? segments(local(CARD_TEXT_PHRASES.allConnections))
-        : (effect.connectionParts ?? []).flatMap(part => [`Insert${part}`, `Intruded${part}`] as StatusEffect[])
-          .flatMap((id, i) => [...segments(i ? '・' : ''), ...term(id)]),
-      amount, target: segments(local(CARD_TEXT_TARGETS[effect.target])), status,
-      each: (preview?.targetCount ?? 1) > 1 ? segments(local(CARD_TEXT_PHRASES.eachTarget)) : [],
-      from: preview?.fromStatus ? term(preview.fromStatus) : [],
-      stacks: stackValue,
-      stackSuffix: Math.max(...stackAmounts) !== 1 || Math.min(...stackAmounts) !== 1 ? [...segments('×'), ...(effect.randomAmount && effect.stacks === undefined ? fill(CARD_TEXT_PHRASES.random, { value: stackValue }) : stackValue)] : [],
-      times: segments(String(times), times !== (ignoresTimes ? 1 : effect.times)),
-      repeat: times > 1 ? fill(CARD_TEXT_PHRASES.repeat, { value: segments(String(times), times !== effect.times) }) : [],
-      ratio: segments(formatNumber(effect.amount * 100)),
-      base: segments(local(CARD_VALUE_BASES[effect.ratioBase ?? effect.percentOf ?? 'playerMaxEp'])),
-      chance: segments(formatNumber((preview?.chance ?? effect.chance ?? 1) * 100), preview?.chance !== undefined && preview.chance !== (effect.chance ?? 1)),
-      card: segments(effect.cardId ? local(CARD_DEFINITIONS[effect.cardId]?.name ?? effect.cardId) : ''), block: term('block'),
-    };
-    let template = effect.kind === 'blockToHpDamage' && preview ? CARD_TEXT_PHRASES.blockToHpDamageAmount : CARD_EFFECT_TEXT[effect.kind];
-    if(effect.kind === 'energyGain' && !effect.randomAmount) {
-      template = effect.amount < 0 ? CARD_TEXT_PHRASES.energyLoss : CARD_TEXT_PHRASES.energyGain;
-      if(effect.amount < 0) values.amount = preview ? range(preview.amounts.map(Math.abs), preview.baseAmounts.map(Math.abs)) : segments(formatNumber(Math.abs(effect.amount)));
-    }
-    if(effect.kind === 'status' && effect.status) {
-      const definition = STATUS_DESCRIPTIONS[effect.status];
-      if (definition?.sharesReceivedEp && effect.target !== 'player' && effect.target !== 'self') {
-        values.target = fill(CARD_TEXT_PHRASES.sharedStatusTarget, { target: values.target });
-      }
-      const raisesArousal = definition?.exclusiveGroup === 'arousal';
-      if(raisesArousal) values.arousalLevel = term('arousalLevel');
-      if(preview?.statusBlocked) template = raisesArousal ? CARD_TEXT_PHRASES.arousalBlocked : CARD_TEXT_PHRASES.blocked;
-      else if(raisesArousal && !preview?.status) {
-        template = CARD_TEXT_PHRASES.arousalGain;
-        values.levels = segments(String(definition.groupRank ?? 1));
-      } else if(preview?.fromStatus && preview.status) {
-        if(preview.fromStatus !== preview.status) template = CARD_TEXT_PHRASES.upgrade;
-        else template = raisesArousal ? CARD_TEXT_PHRASES.arousalAtMax : CARD_TEXT_PHRASES.unchanged;
-      }
-    }
-    const line = fill(template, values);
-    if(effect.unlessPlayerOrgasm) line.unshift(...fill(CARD_TEXT_PHRASES.noPlayerOrgasm, {}));
-    if(effect.onlyDuringPlayerTurn) line.unshift(...fill(CARD_TEXT_PHRASES.turnOnly, {}));
-    if(effect.chance !== undefined && !['drawCards', 'addCardToHand'].includes(effect.kind)) line.unshift(...fill(CARD_TEXT_PHRASES.chance, { value: values.chance }));
-    const selfEpDamage = effect.kind === 'epDamage' && (effect.target === 'player' || effect.target === 'self');
-    if (selfEpDamage && preview && preview.amounts.length > 0 && preview.amounts.every(value => value === 0)) {
-      line.length = 0;
-    } else if (selfEpDamage && !preview && !effect.percentOf && !effect.randomAmount && effect.amount > 0 && effect.amount < 1) {
-      line.push(...segments(local(CARD_TEXT_PHRASES.fractionalSelfEpDamage)));
-    }
-    effectData.set(effect, { values: { ...values, text: line }, line });
-  }
+  const effectData = new Map(card.effects.map(effect => [effect, describeEffect(effect, language, context, card)]));
   const used = new Map<EffectDefinition, Set<string>>();
   const customValues: Record<string, CardTextSegment[]> = {};
   const custom = card.description ? localizeGameText(card.description, language, {
@@ -256,10 +271,10 @@ export function cardDescriptionLines(card: CardDefinition, language: Language = 
   const visibleBody = body.filter(line => line.length > 0);
   return footer.length ? [...visibleBody, footer] : visibleBody;
 }
-function conditionText(condition: ConditionDefinition, language: Language): CardTextSegment[] {
+function conditionText(condition: ConditionDefinition, language: Language, targets = CARD_TEXT_TARGETS): CardTextSegment[] {
   const local = (v: LocalizedText) => localizeGameText(v, language);
   const target = condition.target ? String(condition.target) : 'player';
-  const name = target in CARD_TEXT_TARGETS ? local(CARD_TEXT_TARGETS[target as keyof typeof CARD_TEXT_TARGETS]) : target;
+  const name = target in targets ? local(targets[target as keyof typeof targets]) : target;
   if (language === 'ja' && condition.kind === 'block' && condition.operator === 'gte' && condition.value === 1) {
     return cardGlossarySegments(`${name}${local(CARD_CONDITION_NAMES.block)}${local(CARD_CONDITION_OPERATORS.has)}`, language);
   }

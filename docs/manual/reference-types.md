@@ -511,7 +511,7 @@
 | <code>discardAttack</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | 使用以外の捨て札送りを計数。端数は戦闘中保持。 |
 | <code>discardAttack.every</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>discardAttack.damage</code> | 親を設定時必須 | <code>number</code> |  |
-| <code>promotionEnergy</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | 既にある排他グループ状態の上位化でエナジー。 |
+| <code>promotionEnergy</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | 排他グループの段階上昇でエナジー。初回付与は段階0からの上昇。 |
 | <code>promotionEnergy.group</code> | 親を設定時必須 | <code>string</code> |  |
 | <code>promotionEnergy.amount</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>overhealBlockRatio</code> | 任意 | <code>number</code> | HPドレインの余剰回復×比率を毎回切上げてブロック化。 |

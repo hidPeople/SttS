@@ -1,6 +1,6 @@
 import { crayonArtwork, drawTipPaper } from './crayonMaterial';
 import Phaser from 'phaser';
-import { relatedTip, relatedTipCards, tipSpans, type TipContext, type TipSpan } from '../models/tipTerms';
+import { childTipContext, relatedTip, relatedTipCards, tipSpans, type TipContext, type TipSpan } from '../models/tipTerms';
 import { CARD_SYSTEM_TERMS } from '../data/cardText';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { cardDescriptionLines } from '../models/cardDescription';
@@ -245,10 +245,11 @@ export class TipPanel extends Phaser.GameObjects.Container {
       this.clearChild();
       this.childId = link.id;
       this.childLink = link.box;
-      this.child = new TipPanel(this.scene, this.context, false, [...this.branchTerms, link.id]);
+      const context = () => childTipContext(link.id, this.context!());
+      this.child = new TipPanel(this.scene, context, false, [...this.branchTerms, link.id]);
       this.add(this.child);
       if (link.id.startsWith('card:')) this.child.showCard(link.id.slice(5));
-      else this.child.show(relatedTip(link.id, this.context()), relatedTipCards(link.id));
+      else this.child.show(relatedTip(link.id, context()), relatedTipCards(link.id));
       this.placeChild(this.child, link.box.y);
     }
     return true;

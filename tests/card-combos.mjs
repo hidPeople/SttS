@@ -141,12 +141,12 @@ test('Charm ticks once per acting enemy even when a binding action takes priorit
  assert.equal(grunt.hasStatus('Charm'), false);
 });
 
-test('combo rules round per event and exclude first/same status application by group transition',async()=>{
+test('combo rules round per event and reward both initial application and subsequent rank increases',async()=>{
  const runtime=new ComboRelics();assert.equal(runtime.dispatch({kind:'overheal',amount:1},[relics.reciprocity])[0].effect.amount,1);
  assert.equal(runtime.dispatch({kind:'overheal',amount:0},[relics.reciprocity]).length,0);
  assert.equal(runtime.dispatch({kind:'exhaustGenerated',count:3},[relics.todaysTreat]).length,3);
- const h=fresh(['heroicAppetite']);h.applyExclusiveStatus(h.player,'Horny','arousal');assert.equal(h.comboActions.length,0);
- h.applyExclusiveStatus(h.player,'Horny','arousal');assert.equal(h.comboActions.length,1);
+ const h=fresh(['heroicAppetite']);h.applyExclusiveStatus(h.player,'Horny','arousal');assert.equal(h.comboActions.length,1);
+ h.applyExclusiveStatus(h.player,'Horny','arousal');assert.equal(h.comboActions.length,2);
  h.player.statuses.clear();h.player.addStatus('DesperateToCum');h.comboActions=[];h.applyExclusiveStatus(h.player,'Horny','arousal');assert.equal(h.comboActions.length,0);
 });
 test('self-only card activation occurs once, excludes relic damage to both sides, and excludes shared/card counter enemy damage',async()=>{

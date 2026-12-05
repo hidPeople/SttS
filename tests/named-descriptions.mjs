@@ -10,11 +10,12 @@ const { RELIC_DEFINITIONS: relics } = await server.ssrLoadModule('/src/data/reli
 const { CARD_SYSTEM_TERMS: terms, CARD_BLOCK_CARRY_DESCRIPTION: carry } = await server.ssrLoadModule('/src/data/cardText.ts');
 const { cardTermDescription, cardDescriptionLines, statusTipHeading, statusTipDescription } = await server.ssrLoadModule('/src/models/cardDescription.ts');
 const { CARD_DEFINITIONS: cards } = await server.ssrLoadModule('/src/data/cards.ts');
+const { ENEMY_DEFINITIONS: enemies } = await server.ssrLoadModule('/src/data/enemies.ts');
 const { TUTORIAL_TIPS } = await server.ssrLoadModule('/src/data/tutorialTips.ts');
 const { formatNamedDescription, localize, SETTINGS_STATE, text: l } = await server.ssrLoadModule('/src/models/localization.ts');
 const { localizeGameText } = await server.ssrLoadModule('/src/models/gameText.ts');
 const { BODY_PART_NAMES, bodyPartDefaultName } = await server.ssrLoadModule('/src/data/bodyParts.ts');
-const { tipSpans, relatedTipCards, relatedTip, relicTipDescription } = await server.ssrLoadModule('/src/models/tipTerms.ts');
+const { tipSpans, relatedTipCards, relatedTip, childTipContext, relicTipDescription } = await server.ssrLoadModule('/src/models/tipTerms.ts');
 const { statusTipCount } = await server.ssrLoadModule('/src/models/iconImage.ts');
 const { descriptionValues } = await server.ssrLoadModule('/src/models/descriptionValues.ts');
 await server.close();
@@ -112,7 +113,7 @@ test('status icon tips keep name, owner-specific body, growth and stacks togethe
   const code = ts.transpileModule(`class Harness { ${method} }`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
   const Harness = new Function('statusTipDescription', 'statusTipCount', 'STATUS_DESCRIPTIONS', 'SETTINGS_STATE', 'localize', 'l', code + ';return Harness;')(statusTipDescription, statusTipCount, statuses, SETTINGS_STATE, localize, l);
   const h = new Harness(); h.playerStatusIcons = {}; const enemyIcons = {};
-  h.player = {}; h.enemyViews = [{ statusIcons: enemyIcons, enemy: {} }];
+  h.player = {}; h.enemyViews = [{ statusIcons: enemyIcons, enemy: { definition: enemies.slime } }];
   h.localizeDisplayText = value => localizeGameText(value);
   h.statusRuntime = { growthMultiplier: () => 1.21 };
   h.showStatusTooltipText = text => { h.result = text; };
@@ -129,6 +130,20 @@ test('status icon tips keep name, owner-specific body, growth and stacks togethe
       h.showStatusTooltip('SuccubusFluid', 2, 0, 0, enemyIcons);
       assert.ok(h.result.startsWith(localize(statuses.SuccubusFluid.name) + (lang === 'ja' ? '：\n' : ':\n')));
       assert.match(h.result, (lang === 'ja' ? /×1\.21\nスタック数: 2$/ : /×1\.21\nStacks: 2$/));
+      for (const part of ['A', 'V', 'M']) {
+        const id = 'Intruded' + part;
+        h.enemyViews[0].enemy.definition = enemies.aphrodisiacSlime;
+        h.showStatusTooltip(id, 1, 0, 0, enemyIcons);
+        assert.match(h.result, lang === 'ja' ? /ターン開始時、プレイヤーに媚薬状態を付与。/ : /At turn start, apply Aphrodisiac to the player\./);
+        const child = childTipContext('Aphrodisiac', { owner: 'enemy', extraTriggers: enemies.aphrodisiacSlime.statusTriggers[id] });
+        assert.equal(child.owner, 'player');
+        h.enemyViews[0].enemy.definition = enemies.slime;
+        h.showStatusTooltip(id, 1, 0, 0, enemyIcons);
+        assert.doesNotMatch(h.result, /媚薬状態|Aphrodisiac/);
+      }
+      h.enemyViews[0].enemy.definition = enemies.slimeColony;
+      h.showStatusTooltip('Binding', 1, 0, 0, enemyIcons);
+      assert.match(h.result, lang === 'ja' ? /ターン開始時、プレイヤーのEPに4ダメージ。/ : /At turn start, deal 4 EP damage to the player\./);
     }
   } finally { SETTINGS_STATE.language = saved; }
 });

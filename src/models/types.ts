@@ -536,7 +536,7 @@ export interface RelicComboRules {
   copyCategory?: CardCategory; // 使用後に同じレリック由来でないカードを0コスト一時コピー。
   selfOnlyEpDamage?: number; // 自ターンのカード解決時、非レリック由来の実EPダメージが自分のみなら全敵へEP。
   discardAttack?: { every: number; damage: number }; // 使用以外の捨て札送りを計数。端数は戦闘中保持。
-  promotionEnergy?: { group: string; amount: number }; // 既にある排他グループ状態の上位化でエナジー。
+  promotionEnergy?: { group: string; amount: number }; // 排他グループの段階上昇でエナジー。初回付与は段階0からの上昇。
   overhealBlockRatio?: number; // HPドレインの余剰回復×比率を毎回切上げてブロック化。
   generatedExhaustDamage?: number; // カード効果による生成カード除外1枚毎のランダム敵EP攻撃。
   retainAtTurnEnd?: number; // ターン終了に選べる保留枚数。一時カードは選択不可。

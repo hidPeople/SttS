@@ -146,8 +146,8 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     iconText: l('Ph', 'フェ'),
     iconColor: 0x6f4f2d,
     description: l(
-      '• At battle start, apply {value:effect.status.stacks} stack of Charm to each susceptible enemy.',
-      '・戦闘開始時、誘惑が効く敵全員に{value:effect.status.stacks}スタック付与する。',
+      '• At battle start, apply a {value:effect.status.stacks}-turn Charm to each susceptible enemy.',
+      '・戦闘開始時、誘惑が効く敵全員に{value:effect.status.stacks}ターン付与する。',
     ),
     triggers: [
       {
@@ -173,8 +173,8 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     iconText: l('Al', '蠱惑'),
     iconColor: 0x6f4f2d,
     description: l(
-      '• When the player reaches orgasm, each enemy has a {value:effect.status.chance|percent}% chance to gain {value:effect.status.stacks} stack of Charm.',
-      '・プレイヤーがイった時、各敵に{value:effect.status.chance|percent}%の確率で誘惑を{value:effect.status.stacks}スタック付与する。',
+      '• When you reach orgasm, each susceptible enemy has a {value:effect.status.chance|percent}% chance to gain a {value:effect.status.stacks}-turn Charm.',
+      '・プレイヤーがイった時、誘惑が効く敵それぞれに{value:effect.status.chance|percent}%の確率で{value:effect.status.stacks}ターン付与する。',
     ),
     triggers: [
       {
@@ -285,8 +285,8 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     iconText: l('Cl', 'ブル'),
     iconColor: 0x765783,
     description: l(
-      '• For every {value:comboRules.discardAttack.every} cards discarded without being played, deal {value:comboRules.discardAttack.damage} EP damage to a random enemy.',
-      '・使用せずに捨て札へ送ったカード{value:comboRules.discardAttack.every}枚ごとに、ランダムな敵に{value:comboRules.discardAttack.damage}EPダメージ。',
+      '• For every {value:comboRules.discardAttack.every} cards discarded without being played, deal {value:comboRules.discardAttack.damage} EP damage to a random enemy with an EP gauge.',
+      '・使用せずに捨て札へ送ったカード{value:comboRules.discardAttack.every}枚ごとに、EPゲージを持つ敵からランダムに1体選び、{value:comboRules.discardAttack.damage}EPダメージ。',
     ),
     comboRules: { discardAttack: { every: 3, damage: 4 } },
     triggers: [],
@@ -309,8 +309,8 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     iconText: l('He', '英雄'),
     iconColor: 0x765783,
     description: l(
-      '• Gain {value:comboRules.promotionEnergy.amount} energy whenever your Arousal Level rises to Lv.2 or higher.',
-      '・欲情LvがLv.2以上に上がるたび、エナジーを{value:comboRules.promotionEnergy.amount}得る。',
+      '• Gain {value:comboRules.promotionEnergy.amount} energy whenever your Arousal Level rises.',
+      '・欲情Lvが上がるたび、エナジーを{value:comboRules.promotionEnergy.amount}得る。',
     ),
     comboRules: { promotionEnergy: { group: 'arousal', amount: 1 } },
     triggers: [],
@@ -341,8 +341,8 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     iconText: l('To', '今日'),
     iconColor: 0x765783,
     description: l(
-      '• Whenever a card effect removes a generated card from this battle, deal {value:comboRules.generatedExhaustDamage} EP damage to a random enemy.',
-      '・この戦闘で生成されたカードをカード効果で除外するたび、ランダムな敵に{value:comboRules.generatedExhaustDamage}EPダメージ。',
+      '• Whenever a card effect removes a generated card from this battle, deal {value:comboRules.generatedExhaustDamage} EP damage to a random enemy with an EP gauge.',
+      '・この戦闘で生成されたカードをカード効果で除外するたび、EPゲージを持つ敵からランダムに1体選び、{value:comboRules.generatedExhaustDamage}EPダメージ。',
     ),
     comboRules: { generatedExhaustDamage: 2 },
     triggers: [],

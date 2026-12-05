@@ -110,7 +110,7 @@
     "PortraitPoint": "export interface PortraitPoint { x: number; // 画像左端0、右端1。画像の実寸や表示倍率に依存しない座標。 y: number; // 画像上端0、下端1。 }",
     "PortraitEpPointKey": "export type PortraitEpPointKey = EpDamagePart | 'B1' | 'B2';",
     "CardConnectionRule": "export interface CardConnectionRule { parts: ('M' | 'V' | 'A')[]; // 優先順。該当Insert状態の生存敵全員を対象にし、接続部位へ自傷。 fallbackPart?: 'M' | 'V' | 'A'; // 未接続時の自傷部位。省略時は接続済みのみ。 }",
-    "RelicComboRules": "export interface RelicComboRules { copyCategory?: CardCategory; // 使用後に同じレリック由来でないカードを0コスト一時コピー。 selfOnlyEpDamage?: number; // 自ターンのカード解決時、非レリック由来の実EPダメージが自分のみなら全敵へEP。 discardAttack?: { every: number; damage: number }; // 使用以外の捨て札送りを計数。端数は戦闘中保持。 promotionEnergy?: { group: string; amount: number }; // 既にある排他グループ状態の上位化でエナジー。 overhealBlockRatio?: number; // HPドレインの余剰回復×比率を毎回切上げてブロック化。 generatedExhaustDamage?: number; // カード効果による生成カード除外1枚毎のランダム敵EP攻撃。 retainAtTurnEnd?: number; // ターン終了に選べる保留枚数。一時カードは選択不可。 }"
+    "RelicComboRules": "export interface RelicComboRules { copyCategory?: CardCategory; // 使用後に同じレリック由来でないカードを0コスト一時コピー。 selfOnlyEpDamage?: number; // 自ターンのカード解決時、非レリック由来の実EPダメージが自分のみなら全敵へEP。 discardAttack?: { every: number; damage: number }; // 使用以外の捨て札送りを計数。端数は戦闘中保持。 promotionEnergy?: { group: string; amount: number }; // 排他グループの段階上昇でエナジー。初回付与は段階0からの上昇。 overhealBlockRatio?: number; // HPドレインの余剰回復×比率を毎回切上げてブロック化。 generatedExhaustDamage?: number; // カード効果による生成カード除外1枚毎のランダム敵EP攻撃。 retainAtTurnEnd?: number; // ターン終了に選べる保留枚数。一時カードは選択不可。 }"
   },
   "src/data/effectBuilders.ts": {
     "ColoredCardCategory": "type ColoredCardCategory = Exclude<CardCategory, 'noMotion'>;",
@@ -263,7 +263,9 @@
     "const CARD_TEXT_PHRASES": "{ sharedStatusTarget: LocalizedText; blockToHpDamageAmount: LocalizedText; noPlayerOrgasm: LocalizedText; arousalGain: LocalizedText; arousalAtMax: LocalizedText; arousalBlocked: LocalizedText; recallFromDiscard: LocalizedText; connectionRequired: LocalizedText; connectionFallback: LocalizedText; allConnections: LocalizedText; eachTarget: LocalizedText; repeat: LocalizedText; fractionalSelfEpDamage: LocalizedText; keywordSeparator: LocalizedText; random: LocalizedText; percent: LocalizedText; chance: LocalizedText; turnOnly: LocalizedText; probability: LocalizedText; repetitions: LocalizedText; supplement: LocalizedText; upgrade: LocalizedText; unchanged: LocalizedText; blocked: LocalizedText; turnStart: LocalizedText; condition: LocalizedText; energyGain: LocalizedText; energyLoss: LocalizedText; }",
     "const CARD_CONDITION_NAMES": "Record<ConditionKind, LocalizedText>",
     "const CARD_CONDITION_OPERATORS": "Record<ConditionOperator, LocalizedText>",
-    "const CARD_BOOLEAN_CONDITIONS": "Partial<Record<ConditionKind, { yes: LocalizedText; no: LocalizedText }>>"
+    "const CARD_BOOLEAN_CONDITIONS": "Partial<Record<ConditionKind, { yes: LocalizedText; no: LocalizedText }>>",
+    "const ENEMY_STATUS_TARGETS": "Record<EffectTarget, LocalizedText>",
+    "const ENEMY_STATUS_TIMINGS": "Record<EffectTiming, LocalizedText>"
   },
   "src/data/cardCategories.ts": {
     "ColoredCardCategory": "export type ColoredCardCategory = Exclude<CardCategory, 'noMotion'>;",

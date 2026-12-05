@@ -3784,11 +3784,15 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createStatusTooltip(): void {
-    this.statusTooltip = new TipPanel(this, () => ({
-      orgasms: this.player.orgasmCount, carryBlock: this.player.relicIds.includes('livingClothes'),
-      aftershocksBonus: () => relicStatusConsumptionBonus(this.player, 'Aftershocks'),
-      owner: this.statusTooltipOwner === this.playerStatusIcons ? 'player' : this.enemyViews.some(view => view.statusIcons === this.statusTooltipOwner) ? 'enemy' : undefined,
-    }));
+    this.statusTooltip = new TipPanel(this, () => {
+      const enemy = this.enemyViews.find(view => view.statusIcons === this.statusTooltipOwner)?.enemy;
+      return {
+        orgasms: this.player.orgasmCount, carryBlock: this.player.relicIds.includes('livingClothes'),
+        aftershocksBonus: () => relicStatusConsumptionBonus(this.player, 'Aftershocks'),
+        owner: this.statusTooltipOwner === this.playerStatusIcons ? 'player' : enemy ? 'enemy' : undefined,
+        extraTriggers: this.statusTooltipStatus && enemy?.definition.statusTriggers?.[this.statusTooltipStatus],
+      };
+    });
     this.statusTooltip.setDepth(6500);
     this.statusTooltip.setVisible(false);
   }
@@ -4245,15 +4249,17 @@ export class BattleScene extends Phaser.Scene {
     this.statusTooltipOwner = owner;
     const definition = STATUS_DESCRIPTIONS[status];
     const ownerType = owner === this.playerStatusIcons ? 'player' : 'enemy';
-    const combatant = owner === this.playerStatusIcons ? this.player : this.enemyViews.find(view => view.statusIcons === owner)?.enemy;
+    const enemy = ownerType === 'enemy' ? this.enemyViews.find(view => view.statusIcons === owner)?.enemy : undefined;
+    const combatant = ownerType === 'player' ? this.player : enemy;
     const values: string[] = [];
     if (definition.epGrowthPerTurn && combatant) {
       values.push(`${localize(l('Current multiplier', '現在の倍率'))}: ×${Number(this.statusRuntime.growthMultiplier(combatant, status).toFixed(3))}`);
     }
     const countText = statusTipCount(definition, stacks, SETTINGS_STATE.language);
     if (countText) values.push(countText);
+    const extraTriggers = enemy?.definition.statusTriggers?.[status];
     this.showStatusTooltipText(statusTipDescription(status, SETTINGS_STATE.language,
-      text => this.localizeDisplayText(text), ownerType, values.join('\n')), x, y, false, status);
+      text => this.localizeDisplayText(text), ownerType, values.join('\n'), extraTriggers), x, y, false, status, extraTriggers);
   }
 
   private cardTermDescription(term: CardTerm): string {
@@ -4295,12 +4301,12 @@ export class BattleScene extends Phaser.Scene {
     this.statusTooltipOwner = undefined;
   }
 
-  private showStatusTooltipText(text: string, x: number, y: number, above = false, term?: string): void {
+  private showStatusTooltipText(text: string, x: number, y: number, above = false, term?: string, extraTriggers?: readonly StatusTriggerDefinition[]): void {
     const duringTutorial = Boolean(this.tutorialTips?.active);
     if (duringTutorial && !(this.statusTooltipOwner === this.playerStatusIcons && this.statusTooltipStatus
       && this.tutorialTips?.allowsPlayerStatusTooltip(this.statusTooltipStatus))) return;
     this.statusTooltip.setDepth(duringTutorial ? 10003 : this.cardInspection?.active ? 9600 : 6500);
-    this.statusTooltip.show(text, relatedTipCards(term));
+    this.statusTooltip.show(text, relatedTipCards(term, extraTriggers));
     this.statusTooltip.place(x, y, above);
     this.game.events.emit('battle-tooltip-show', { text, x: this.statusTooltip.x, y: this.statusTooltip.y, term });
   }
@@ -6801,7 +6807,10 @@ export class BattleScene extends Phaser.Scene {
       }
     }
     target.addStatus(nextStatus);
-    if (target === this.player && currentStatus && (STATUS_DESCRIPTIONS[nextStatus].groupRank ?? 0) > (STATUS_DESCRIPTIONS[currentStatus].groupRank ?? 0)) this.queueComboEvent({ kind: 'promotion', group });
+    const previousRank = currentStatus ? STATUS_DESCRIPTIONS[currentStatus].groupRank ?? 0 : 0;
+    if (target === this.player && (STATUS_DESCRIPTIONS[nextStatus].groupRank ?? 0) > previousRank) {
+      this.queueComboEvent({ kind: 'promotion', group });
+    }
     return {
       label: nextStatus,
       appliedStatus: nextStatus,
