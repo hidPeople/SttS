@@ -129,6 +129,30 @@ function drawStrokes(ctx: CanvasRenderingContext2D, sheet: CanvasImageSource, st
   }
 }
 
+/** Compose the light tutorial paper before its text and diagonal reveal. */
+export function drawTutorialTipPaper(scene: Phaser.Scene, ctx: CanvasRenderingContext2D,
+  { strokes, w, h }: ReturnType<typeof crayonArtwork>): void {
+  // One coverage mask supplies both the rim and the inset face at the Tips' text resolution.
+  const mask = paintCanvas(ctx.canvas.width, ctx.canvas.height);
+  const brush = mask.getContext('2d')!;
+  brush.scale(mask.width / w, mask.height / h);
+  drawStrokes(brush, scene.textures.get(coverageKey).getSourceImage() as HTMLImageElement, strokes, 1);
+  brush.globalCompositeOperation = 'source-in';
+  brush.fillStyle = '#d1bfbc';
+  brush.fillRect(0, 0, w, h);
+  ctx.drawImage(mask, 0, 0, w, h);
+  brush.fillStyle = '#faf6ee';
+  brush.fillRect(0, 0, w, h);
+  const inset = 1.5;
+  ctx.drawImage(mask, inset, inset, w - 2 * inset, h - 2 * inset);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.globalAlpha = .35;
+  drawPaperGrain(ctx, scene.textures.get(paperKey).getSourceImage() as HTMLImageElement, w, h);
+  ctx.restore();
+}
+
 const buttonLayers = new WeakMap<CanvasRenderingContext2D, HTMLCanvasElement>();
 
 export function drawCrayon(scene: Phaser.Scene, ctx: CanvasRenderingContext2D,
