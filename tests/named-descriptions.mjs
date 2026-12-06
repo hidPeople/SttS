@@ -158,6 +158,13 @@ test('related terms use localized names, link through multiple levels and exclud
     for (const language of ['ja', 'en']) {
       SETTINGS_STATE.language = language;
       const path = ['contractSigil', 'TurnedOn'];
+      const actionName = language === 'ja' ? '誘惑時の行動' : 'Charm actions';
+      for (const id of ['Fainted', 'Charm']) {
+        const body = relatedTip(id, context).split('\n').slice(1).join('\n');
+        const links = tipSpans(body, new Set([id]), language).filter(span => span.term);
+        assert.deepEqual(links.filter(span => span.text.includes(language === 'ja' ? '誘惑' : 'Charm')), [{ text: actionName, term: 'charmActions' }]);
+      }
+      assert.equal(tipSpans(language === 'ja' ? '誘惑' : 'Charm', new Set(), language)[0].term, 'Charm');
       assert.ok(termsIn('Aphrodisiac', ['Aphrodisiac']).includes('mucosalContact'));
       assert.deepEqual(termsIn('mucosalContact', ['Aphrodisiac', 'mucosalContact']), ['InsertV', 'InsertA', 'InsertM', 'IntrudedV', 'IntrudedA', 'IntrudedM']);
       const parts = ['M', 'V', 'A'].map(part => localize(bodyPartDefaultName(part), language));

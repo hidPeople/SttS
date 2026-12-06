@@ -350,6 +350,9 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>charmActions</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
+| <code>charmActions.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>charmActions.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>mucosalContact</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
 | <code>mucosalContact.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>mucosalContact.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |

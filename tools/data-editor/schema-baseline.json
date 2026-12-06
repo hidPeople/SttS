@@ -258,7 +258,7 @@
     "createDeckDefinitions()": "export function createDeckDefinitions(cardIds: string[]): CardDefinition[] "
   },
   "src/data/cardText.ts": {
-    "const CARD_SYSTEM_TERMS": "{ mucosalContact: { name: LocalizedText; description: LocalizedText; }; cardCategory: { name: LocalizedText; description: LocalizedText; }; arousalLevel: { name: LocalizedText; description: LocalizedText; }; block: { name: LocalizedText; description: LocalizedText; }; noMotion: { name: LocalizedText; description: LocalizedText; }; temporary: { name: LocalizedText; description: LocalizedText; }; vanish: { name: LocalizedText; description: LocalizedText; }; }",
+    "const CARD_SYSTEM_TERMS": "{ charmActions: { name: LocalizedText; description: LocalizedText; }; mucosalContact: { name: LocalizedText; description: LocalizedText; }; cardCategory: { name: LocalizedText; description: LocalizedText; }; arousalLevel: { name: LocalizedText; description: LocalizedText; }; block: { name: LocalizedText; description: LocalizedText; }; noMotion: { name: LocalizedText; description: LocalizedText; }; temporary: { name: LocalizedText; description: LocalizedText; }; vanish: { name: LocalizedText; description: LocalizedText; }; }",
     "const CARD_SYSTEM_TERM_COLOR": "\"#478dc7\"",
     "const CARD_BLOCK_CARRY_DESCRIPTION": "LocalizedText",
     "const CARD_TEXT_TARGETS": "Record<EffectTarget, LocalizedText>",

@@ -105,7 +105,7 @@ textOrderは description / conditions / effects / categories / vanish / temporar
 | ENEMY_STATUS_TARGETS / ENEMY_STATUS_TIMINGS | 敵固有の状態追加効果に使う対象名と発動タイミング。EffectTarget・EffectTimingの各キーに日英の文言を指定 |
 | CARD_TEXT_PHRASES | ランダム、回数、確率、条件、切り捨て等の補足 |
 | CARD_CONDITION_NAMES / CARD_CONDITION_OPERATORS | 条件説明の名称と比較語 |
-| CARD_SYSTEM_TERMS | mucosalContact / cardCategory / arousalLevel / block / noMotion / temporary / vanish のname・description |
+| CARD_SYSTEM_TERMS | 共通用語のname・description。同じ位置で複数の名称が一致すると長い方が優先され、「誘惑時の行動」と「誘惑」にはそれぞれの説明が表示されます。 |
 | CARD_SYSTEM_TERM_COLOR | システム用語色。状態異常用語色とは別 |
 | CARD_BLOCK_CARRY_DESCRIPTION | ブロック持越しが有効な時のTips |
 
