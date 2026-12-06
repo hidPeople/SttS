@@ -22,9 +22,15 @@ export function ruleDescription(template: LocalizedText | undefined, definition:
     const playerEffects = owner !== 'enemy' && (!definition.allowedOwners || definition.allowedOwners.includes('player'));
     if (playerEffects && definition.cardRestriction) line('{cardRule}', localize(restrictionText(definition.cardRestriction), language), tipPriority.restriction);
     if (definition.enemyIntentOverride) {
-      const pool = definition.enemyIntentOverride.pool;
+      const { pool, priority, tipExceptStatus } = definition.enemyIntentOverride;
       const name = localize(INTENT_POOL_NAMES[pool] ?? pool, language);
-      line('{intentRule}', ja ? '敵の行動が' + name + 'の行動に変わる。' : 'The enemy switches to its ' + name + ' actions.', tipPriority.restriction);
+      const exception = tipExceptStatus && catalog.statuses[tipExceptStatus];
+      const rule = exception?.enemyIntentOverride;
+      const exceptName = rule && rule.pool !== pool && rule.priority >= priority && exception.allowedOwners.includes('enemy')
+        ? localize(exception.name, language) : undefined;
+      const text = ja ? '敵の行動が' + name + 'の行動に変わる' + (exceptName ? '（' + exceptName + 'の敵を除く）' : '') + '。'
+        : 'The enemy switches to its ' + name + ' actions' + (exceptName ? ' unless it has ' + exceptName : '') + '.';
+      line('{intentRule}', text, tipPriority.restriction);
     }
     const bonus = definition.triggers.reduce((sum, trigger) => sum + passiveCardEpBonus(trigger), 0);
     if (playerEffects && bonus) line('{passiveEpBonus}', ja ? 'カードで敵に与えるEPダメージが' + bonus + '増える。' : 'Enemy EP damage dealt by cards is increased by ' + bonus + '.', tipPriority.passive);

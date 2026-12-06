@@ -415,8 +415,11 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
 
+関連する型: [StatusEffect](reference-types.md#statuseffect)
+
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
+| <code>tipExceptStatus</code> | 任意 | <code>StatusEffect</code> | Tipsに明示する、別の行動テーブルを優先させる敵側の状態。 |
 | <code>pool</code> | 必須 | <code>string</code> | e=誘惑、b=拘束。その他は敵のadditionalIntentPoolsのキー。 |
 | <code>priority</code> | 必須 | <code>number</code> | 大きいほど優先。同値なら敵の状態、プレイヤーの状態、レリックの順。 |
 | <code>requirePoolOnEnemy</code> | 任意 | <code>boolean</code> | 対象敵に候補がなければ状態付与がMISS。 |

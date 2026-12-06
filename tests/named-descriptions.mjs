@@ -166,6 +166,15 @@ test('related terms use localized names, link through multiple levels and exclud
         assert.deepEqual(links.filter(span => span.text.includes(language === 'ja' ? '誘惑' : 'Charm')), [{ text: actionName, term: 'charmActions' }]);
       }
       assert.equal(tipSpans(language === 'ja' ? '誘惑' : 'Charm', new Set(), language)[0].term, 'Charm');
+      const groupTerms = termsIn('DesperateToCum', ['DesperateToCum']);
+      assert.ok(groupTerms.includes('multipleOrgasmStates'));
+      assert.ok(!groupTerms.includes('MultipleOrgasms'));
+      assert.deepEqual(termsIn('multipleOrgasmStates', ['DesperateToCum', 'multipleOrgasmStates']),
+        ['MultipleOrgasms', 'OrgasmsHell', 'MultipleOrgasmsTorture']);
+      assert.ok(termsIn('Bound', ['Bound']).includes('Binding'));
+      assert.ok(termsIn('Binding', ['Bound', 'Binding']).includes('bindingActions'));
+      assert.ok(!termsIn('Charm', ['Charm']).includes('Binding'));
+      assert.match(relatedTip('Bound', context), language === 'ja' ? /（拘束中の敵を除く）/ : /unless it has Binding/);
       assert.ok(termsIn('Aphrodisiac', ['Aphrodisiac']).includes('mucosalContact'));
       assert.deepEqual(termsIn('mucosalContact', ['Aphrodisiac', 'mucosalContact']), ['InsertV', 'InsertA', 'InsertM', 'IntrudedV', 'IntrudedA', 'IntrudedM']);
       const parts = ['M', 'V', 'A'].map(part => localize(bodyPartDefaultName(part), language));

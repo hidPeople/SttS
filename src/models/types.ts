@@ -374,6 +374,7 @@ export interface StatusTriggerDefinition {
 }
 
 export interface EnemyIntentOverride {
+  tipExceptStatus?: StatusEffect; // Tipsに明示する、別の行動テーブルを優先させる敵側の状態。
   pool: string; // e=誘惑、b=拘束。その他は敵のadditionalIntentPoolsのキー。
   priority: number; // 大きいほど優先。同値なら敵の状態、プレイヤーの状態、レリックの順。
   requirePoolOnEnemy?: boolean; // 対象敵に候補がなければ状態付与がMISS。

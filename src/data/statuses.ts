@@ -1198,7 +1198,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   Bound: defineStatus({
-    enemyIntentOverride: { pool: 'e', priority: 10 },
+    enemyIntentOverride: { pool: 'e', priority: 10, tipExceptStatus: 'Binding' },
     cardRestriction: { mode: 'allowOnly', categories: ['noMotion'], priority: 1, rejectEvent: FLAVOR_EVENTS.Card.RejectBound },
     visuals: { appliedLabel: 'pink' },
     name: l('Bound', '拘束'),

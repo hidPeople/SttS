@@ -1,5 +1,5 @@
 import { PLAYER_STATE_CONDITIONS } from '../data/playerStates';
-import { CARD_BOOLEAN_CONDITIONS, CARD_CONDITION_NAMES, CARD_CONDITION_OPERATORS, CARD_EFFECT_TEXT, CARD_VALUE_BASES, ENEMY_STATUS_TARGETS, ENEMY_STATUS_TIMINGS } from '../data/cardText';
+import { CARD_BOOLEAN_CONDITIONS, CARD_CONDITION_NAMES, CARD_CONDITION_OPERATORS, CARD_EFFECT_TEXT, CARD_SYSTEM_TERMS, CARD_VALUE_BASES, ENEMY_STATUS_TARGETS, ENEMY_STATUS_TIMINGS } from '../data/cardText';
 import { expandDescriptionText } from './descriptionReferences';
 import { TIP_STATUS_GROUPS } from '../data/ruleTipText';
 import { localize, type Language, type LocalizedText } from './localization';
@@ -34,8 +34,13 @@ function conditionPhrase(c: ConditionDefinition, catalog: TipCatalog, lang: Lang
   if (c.kind === 'status' && (c.operator === 'has' || c.operator === 'notHas')) {
     const ids = c.statuses ?? (c.status ? [c.status] : []);
     const group = TIP_STATUS_GROUPS.find(g => ids.length === g.statuses.length && g.statuses.every(id => ids.includes(id)));
-    const names = group ? localize(group.name, lang) : ids.map(id => statusName(id, catalog, lang)).join(ja ? '・' : ' or ');
-    if (filterTarget) return ja ? names + (c.operator === 'has' ? '状態の敵' : '状態でない敵') : 'enemies ' + (c.operator === 'has' ? 'with ' : 'without ') + names;
+    const groupName = group && localize(CARD_SYSTEM_TERMS[group.term].name, lang);
+    const names = groupName ? (ja ? groupName + 'の状態' : 'a ' + groupName.toLowerCase())
+      : ids.map(id => statusName(id, catalog, lang)).join(ja ? '・' : ' or ');
+    if (filterTarget) {
+      if (!ja) return 'enemies ' + (c.operator === 'has' ? 'with ' : 'without ') + names;
+      return names + (groupName ? '' : '状態') + (c.operator === 'has' ? 'の敵' : 'でない敵');
+    }
     return ja ? (c.target && c.target !== 'player' ? who + 'が' : '') + names + (c.operator === 'has' ? 'なら' : 'でなければ') : (c.operator === 'has' ? 'if ' : 'unless ') + who + ' has ' + names;
   }
   if (c.kind === 'purgeCausedOrgasm' && c.operator === 'eq') return ja ? (c.value ? '絶頂した場合' : '絶頂しなければ') : (c.value ? 'if it causes orgasm' : 'if it does not cause orgasm');

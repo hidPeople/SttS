@@ -1,11 +1,12 @@
 import { text as l } from '../models/localization';
 import type { StatusEffect } from '../models/types';
+import type { CARD_SYSTEM_TERMS } from './cardText';
 
 // 条件が集合全体に一致したときだけ短い名称で表示する。
 export const TIP_STATUS_GROUPS = [{
   statuses: ['MultipleOrgasms', 'OrgasmsHell', 'MultipleOrgasmsTorture'],
-  name: l('a multiple-orgasm state', '連続絶頂系の状態'),
-}] satisfies { statuses: StatusEffect[]; name: ReturnType<typeof l> }[];
+  term: 'multipleOrgasmStates',
+}] satisfies { statuses: StatusEffect[]; term: keyof typeof CARD_SYSTEM_TERMS }[];
 
 // 専用ルールの値がある時に追加するTips。キーは効果定義からのパス。
 export const RULE_TIP_TEXT = {

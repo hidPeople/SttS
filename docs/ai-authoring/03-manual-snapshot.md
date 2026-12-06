@@ -464,6 +464,7 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingはbefo
 状態とレリックには共通の任意項目があります。
 
 - 敵行動は enemyIntentOverride で指定します。敵の状態はその敵だけ、プレイヤーの状態と所持レリックは各敵が対象です。pool は行動テーブルのキー、priority は数値が大きいほど優先です。空のテーブルは飛ばし、同値なら敵の状態、プレイヤーの状態、レリックの順に選びます。requirePoolOnEnemy を true にすると対応する敵にだけ状態を付与できます。cancelAftershocks は敵の余韻行動を取り消す場合に指定します。
+- プレイヤーの状態やレリックによる行動変更で、特定の敵側の状態を例外としてTipsに表示したい場合は、任意の `enemyIntentOverride.tipExceptStatus` にその状態IDを指定します。指定した状態が敵に付与でき、異なるテーブルを同じか高い優先度で選ぶ場合に、その状態名を表示します。
 - 怒り時行動を増やす例では、敵に additionalIntentPools.anger で行動配列を登録し、状態に enemyIntentOverride: { pool: 'anger', priority: 25 } を指定します。日英の行動名は src/data/intentPools.ts の INTENT_POOL_NAMES.anger に登録します。同じテーブルを使う別の状態には enemyIntentOverride だけを追加します。
 - 攻撃カードを封じる例は cardRestriction: { mode: 'forbid', categories: ['attack'] } です。複数属性のカードも攻撃を含めば禁止されます。allowOnly は指定属性のいずれかを含むカードだけを許可します。複数の制限がある時はすべて満たす必要があります。rejectEvent は拒否時に流す既存の口上を指定する任意項目です。複数の制限に該当する場合、拒否ログには priority が最も高い制限を使います（省略時0）。
 - Passive の epDamage / selectedEnemy は、正のカードEP攻撃の各ヒットに amount を加算します。被EP倍率より先に加算し、プレイヤーが所持する状態・レリックごとに1回適用します。

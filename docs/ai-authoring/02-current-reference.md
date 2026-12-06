@@ -1191,7 +1191,7 @@ const STATUS_DESCRIPTIONS = {
         ]
     }),
     Bound: defineStatus({
-        enemyIntentOverride: { pool: 'e', priority: 10 },
+        enemyIntentOverride: { pool: 'e', priority: 10, tipExceptStatus: 'Binding' },
         cardRestriction: { mode: 'allowOnly', categories: ['noMotion'], priority: 1, rejectEvent: FLAVOR_EVENTS.Card.RejectBound },
         name: l('Bound', '拘束'),
         tipFlavor: l('Limbs and body are restrained.', '手足と体が拘束され動かせない。'),
@@ -1909,7 +1909,7 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `5099fceeb49f370e6d9346a2029e858467e3e4c605f1d1e6fe9d9103bad255af`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `f6ad950fe03e67b849905fd7b1cceb63d636db86a3ca53dc73948274bff79181`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -1918,7 +1918,7 @@ const BGM_BINDINGS = {
 | docs/manual/assets.md | d029cda2bcb6294fa13f8c0ff8227e9f362da76b36cdc9d35c98497fdeed787e |
 | docs/manual/audio.md | ecba84854e983f038034d66712773bd9351a5f99b916ce8460fa3b88b5fe7d0b |
 | docs/manual/cards.md | 499d72827072b16d86ce42848c89f82adb9a9a5b87497e9bf7f8ba808dcfd6af |
-| docs/manual/combatants.md | abe71e8da65f23193ca2603cc6852a9b2fec58ead712f30f276a1f09c5710050 |
+| docs/manual/combatants.md | 1a3bcfd80b00a087697f9445a8666e78286ba252480463781e73d0e481e1e3f7 |
 | docs/manual/editor.md | d4f840f485dc64ad07fba3ee3b2d2be829ac1ec1a7123f9a643ed70f1ca8fdaf |
 | docs/manual/effects.md | 062381ef39fa079c5b0ad93e3b39acceb9b4e07f78a80e4f9b67ee8d312fcf8d |
 | docs/manual/events.md | 9c52eea8a343911475cdce3523ce7127668e1e1d5c7d50ce07f7c6c710688436 |
@@ -1935,7 +1935,7 @@ const BGM_BINDINGS = {
 | src/data/playerStates.ts | 9cfac7abdb86b15d404ac00578fe8011dd9262c7d44123a45a1a2c74a8981c2c |
 | src/data/portraitTouch.ts | 7cfb354296094b1c758dc7bae226d9b3c1028538a31a606c6d2f041a4043984b |
 | src/data/relics.ts | f4799ec835e5e6fb10d893888182033d406a5ecbcb0e5c5065878de5f47a2fb1 |
-| src/data/statuses.ts | 87ef646e0ee8c0054b9fcadc725ca93db60d5decfe7d51791ce22f1e21a5b0a4 |
+| src/data/statuses.ts | a392c9adfc34dc6bbb0942364b1416a5cb5045c43a1fa2597376fa83949cb52b |
 | src/models/bgm.ts | 7e3e0b326e13ac94158b4a0f6b86ff7675c2537b577f5734b44a9a0038b8b34a |
 | src/models/comboRules.ts | c7804360e27ea2af1d1731a83ec288654ce52930ed29a91fe836e4100423bdf5 |
 | src/models/conditions.ts | 502f1cf1c2f49e9056c49c96c792ceb26b5ae54308cc9faa1b5e721f6526bc60 |
@@ -1946,7 +1946,7 @@ const BGM_BINDINGS = {
 | src/models/statusChanges.ts | acdf1e9d3de2506cf3c198482bb14cf5029381490f342e248c3a38655ec3e483 |
 | src/models/statusRestrictions.ts | 2fb5dc9dce6090496f9222f0392472bd08e7ccc4a137026c419937b98fb4ae5c |
 | src/models/statusRuntime.ts | 891eb8733e620380dd3c37bd880cca4b4fef6777e02891344ef33bfa8a93b067 |
-| src/models/types.ts | b85fcdeb11f60973b9140ee02ad39e82951cb66fad4ea52a062971e0dbd86398 |
+| src/models/types.ts | 72ed1f029db9c0befac7d7330edb645f709186ec0a370fc5ee1bd907fe2a102a |
 | src/scenes/BattleScene.ts | da3bfcb8d93306633f2c6cf51d7661eb17b21a6b707e0be45e236da7b03ef0cd |
 | src/scenes/DefeatEventScene.ts | 985a85c2131be1d2bfe05abb424efe747b7c581a160e6c0263bb3ed5a4a8c69f |
 | src/ui/battleLogStyle.ts | ff5526c7c6a9d7b3a712f394076fd35949b1ffd68782d8df12f269177756d88c |

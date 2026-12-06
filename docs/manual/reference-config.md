@@ -353,6 +353,12 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>charmActions</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
 | <code>charmActions.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>charmActions.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>bindingActions</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
+| <code>bindingActions.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>bindingActions.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>multipleOrgasmStates</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
+| <code>multipleOrgasmStates.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>multipleOrgasmStates.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>mucosalContact</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
 | <code>mucosalContact.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>mucosalContact.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
@@ -887,7 +893,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 ### TIP_STATUS_GROUPS
 
-型: <code>{ statuses: ("MultipleOrgasms" &#124; "OrgasmsHell" &#124; "MultipleOrgasmsTorture")[]; name: import("C:/Git/repos/SttS/src/models/localization").LocalizedText; }[]</code>
+型: <code>{ statuses: ("MultipleOrgasms" &#124; "OrgasmsHell" &#124; "MultipleOrgasmsTorture")[]; term: "multipleOrgasmStates"; }[]</code>
 
 ### RULE_TIP_TEXT
 

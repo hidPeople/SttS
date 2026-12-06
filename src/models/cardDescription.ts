@@ -1,4 +1,5 @@
 import { triggerTipLines } from './triggerTips';
+import { TIP_STATUS_GROUPS } from '../data/ruleTipText';
 import { STATUS_DESCRIPTIONS, TIP_CATALOG } from '../data/statuses';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { bodyPartDefaultName } from '../data/bodyParts';
@@ -44,6 +45,12 @@ export function cardTermDescription(term: CardTerm, carryBlock = false, language
   if (!isCardSystemTerm(term)) return statusTipDescription(term, language, text => localizeGameText(text, language, undefined, consumptionBonus), owner);
   const definition = CARD_SYSTEM_TERMS[term];
   let description = term === 'block' && carryBlock ? CARD_BLOCK_CARRY_DESCRIPTION : definition.description;
+  const group = TIP_STATUS_GROUPS.find(group => group.term === term);
+  if (group) {
+    const bullet = language === 'ja' ? '・' : '• ';
+    const groupStatuses = group.statuses.map(id => bullet + localizeGameText(STATUS_DESCRIPTIONS[id].name, language)).join('\n');
+    description = localizeGameText(description, language, { groupStatuses });
+  }
   const spread = term === 'mucosalContact' ? (spreadStatus && STATUS_DESCRIPTIONS[spreadStatus]?.spreadRule || STATUS_DESCRIPTIONS.Aphrodisiac.spreadRule) : undefined;
   if (spread && (!spread.appliedStatuses?.length || !spread.cardSelfEpDamageParts?.length)) {
     description = localizeGameText(description, language).split('\n\n').filter(section =>
