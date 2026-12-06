@@ -219,41 +219,41 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
   prologueDefeat2: [
     { speaker: 'narration', text: l(
       'She finally managed to drain the soldiers who had only been using her.',
-      'されるがまだった兵士から、ようやく精気を搾れた。'), portrait: '', background: 'event/prologue_badend2.png' },
+      'されるがまだった兵士から、ようやく精気を搾れた。'), portrait: '', background: 'event/prologue_badend2_1.png' },
     { speaker: 'narration', text: l(
       'Escaping starvation left her off guard, and she got carried away.\nShe ended up seeking the pleasure she had only been enduring.',
-      '飢餓状態を脱したことで気が緩み、調子に乗ってしまった。\n耐えるだけだった快感を、自分から求めてしまったのだ。'), portrait: '', background: 'event/prologue_badend2.png' },
+      '飢餓状態を脱したことで気が緩み、調子に乗ってしまった。\n耐えるだけだった快感を、自分から求めてしまったのだ。'), portrait: '', background: 'event/prologue_badend2_1.png' },
     { speaker: 'quote', text: l(
       '"...Nn, it feels... good..."',
-      '「……んっ、気持ち、いい……」'), portrait: '', background: 'event/prologue_badend2.png' },
+      '「……んっ、気持ち、いい……」'), portrait: '', background: 'event/prologue_badend2_1.png' },
     { speaker: 'quote', text: l(
       '"This wasn\'t... how it was supposed to go..."',
-      '「こんなはずじゃ……なかったのに……」'), portrait: '', background: 'event/prologue_badend2.png' },
+      '「こんなはずじゃ……なかったのに……」'), portrait: '', background: 'event/prologue_badend2_1.png' },
     { speaker: 'narration', text: l(
       'In the end, she never escaped the cell.',
-      '結局、牢からは逃げられなかった。'), portrait: '', background: 'event/prologue_badend2.png' },
+      '結局、牢からは逃げられなかった。'), portrait: '', background: 'event/prologue_badend2_1.png' },
     { speaker: 'narration', text: l(
       'They learned that being drained once does not kill them.\nSince then, they rape her from time to time.',
-      '一度精を搾られたくらいでは、兵士は死なない。\nそれがバレてから、犯されることもたまにある。'), portrait: '', background: 'event/prologue_badend2.png' },
+      '一度精を搾られたくらいでは、兵士は死なない。\nそれがバレてから、犯されることもたまにある。'), portrait: '', background: 'event/prologue_badend2_1.png' },
     { speaker: 'narration', text: l(
       'Thanks to that, a little energy trickles in, and she barely survives.',
-      'そのおかげで細々と精気が入り、何とか生き延びている。'), portrait: '', background: 'event/prologue_badend2.png' },
+      'そのおかげで細々と精気が入り、何とか生き延びている。'), portrait: '', background: 'event/prologue_badend2_1.png' },
     { speaker: 'quote', text: l(
       '"...Nn... ah♡♡..."',
-      '「……んっ……ぁ♡♡……」'), portrait: '', background: 'event/prologue_badend2.png',
+      '「……んっ……ぁ♡♡……」'), portrait: '', background: 'event/prologue_badend2_2.png',
       backgroundTransition: { type: 'flash', duration: 800, showText: true } },
     { speaker: 'narration', text: l(
       'Slumped against the wall, she loses herself in masturbating, stirring the semen left in her vagina.\nA slack smile remains on her lips.',
-      '壁にもたれたまま、膣内に残った精液をかき混ぜるように、オナニーに夢中になっている。\n口元には、力の抜けた笑みが残っていた。'), portrait: '', background: 'event/prologue_badend2.png' },
+      '壁にもたれたまま、膣内に残った精液をかき混ぜるように、オナニーに夢中になっている。\n口元には、力の抜けた笑みが残っていた。'), portrait: '', background: 'event/prologue_badend2_2.png' },
     { speaker: 'narration', text: l(
       'At some point, the voice that had rung in her head can no longer be heard.',
-      'いつの間にか、頭の中に響いていた声は聴こえなくなっていた。'), portrait: '', background: 'event/prologue_badend2.png' },
+      'いつの間にか、頭の中に響いていた声は聴こえなくなっていた。'), portrait: '', background: 'event/prologue_badend2_2.png' },
     { speaker: 'narration', text: l(
       'She will probably never leave this place.',
-      'もう、ここから出ることはできないだろう。'), portrait: '', background: 'event/prologue_badend2.png' },
+      'もう、ここから出ることはできないだろう。'), portrait: '', background: 'event/prologue_badend2_2.png' },
     { speaker: 'quote', text: l(
       '"......"',
-      '「……」'), portrait: '', background: 'event/prologue_badend2.png', backgroundDim: 0.6 },
+      '「……」'), portrait: '', background: 'event/prologue_badend2_2.png', backgroundDim: 0.6 },
   ],
   defeatGrunt: [
     { speaker: 'narration', text: l(

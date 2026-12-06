@@ -130,7 +130,7 @@ test('prologue pages use specified backgrounds and defeat routing reads current 
   assert.deepEqual(pre.map(p=>p.background),[...Array(7).fill('event/prologue_pre1.png'),...Array(pre.length-7).fill('event/prologue_pre2.png')]);
   for (const [id, backgrounds] of [
     ['prologueDefeat1', ['event/prologue_badend1_1.png', 'event/prologue_badend1_2.png']],
-    ['prologueDefeat2', ['event/prologue_badend2.png']],
+    ['prologueDefeat2', ['event/prologue_badend2_1.png', 'event/prologue_badend2_2.png']],
   ]) {
     const pages = CONVERSATIONS[id];
     assert.deepEqual([...new Set(pages.map(page => page.background))], backgrounds);

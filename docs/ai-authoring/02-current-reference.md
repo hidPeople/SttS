@@ -1909,7 +1909,7 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `1c35fc1ea04f5f7f90b369cefd42158ed3ea9058523bd548de477eea73a50b4c`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `85323d94cb7220baddbd25602e806e1ca617ef005e13e0dfe6e7cc0cdade44ec`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -1927,7 +1927,7 @@ const BGM_BINDINGS = {
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
 | src/data/cards.ts | 58445cd353257bf26e5383d7f462f6525a504d074393faf3a6543ef8cf7ab8e7 |
 | src/data/conversationTransitions.ts | 667208a22271c04c8f7c6fab3bbd04f5ff117daba974a8e7bdadc50443ea9aae |
-| src/data/conversations.ts | 44daf6d01d0ffde1d163a83616cffff93321003ad032c67635786b87d737998d |
+| src/data/conversations.ts | ed6eaac545e47664a6c621699cbbf489881ab15138567ff3a89ea96206e2d67c |
 | src/data/effectBuilders.ts | a1477c8803209dfbe9977255d011ae6ab7be4cbe10c65c22330ab5c3e49da2ef |
 | src/data/enemies.ts | 3152252989ee177afe636c542e5a2467457608a494e50bf914ba6c9be02f2e4f |
 | src/data/eventBattles.ts | 42b1e741e7974ca1f7b7c99a008c3eed5eed609a5f98817736c40232735af07b |
