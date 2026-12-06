@@ -1606,6 +1606,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
   }),
 // ===================================================================
   purge: defineCard({
+    statusUseTiming: 'purgePlayed',
     name: l('Purge', '排出'),
 // ===================================================================
     rarity: 'event',
@@ -1617,6 +1618,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
   }),
 // ===================================================================
   pullout: defineCard({
+    statusUseTiming: 'purgePlayed',
     name: l('Pullout', '引き抜く'),
 // ===================================================================
     rarity: 'event',

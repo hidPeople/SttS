@@ -34,7 +34,7 @@ export function localizeGameText(
   value: LocalizedText,
   language: Language = SETTINGS_STATE.language,
   contextualReplacements?: GameTextReplacements | (() => GameTextReplacements),
-  aftershocksBonus?: () => number,
+  consumptionBonus?: (status: StatusEffect) => number,
 ): string {
   const localized = localize(value, language);
   if (!localized.includes('{')) {
@@ -45,7 +45,7 @@ export function localizeGameText(
   if (localized.includes('{aftershocks')) {
     const trigger = STATUS_DESCRIPTIONS.Aftershocks.triggers.find(t => t.timing === EFFECT_TIMINGS.TurnStart && t.consumeRule === 'allWhileEnergy');
     defaultBodyPartReplacements.aftershocksInitialFreeStacks = String(statusInitialFreeStacks(trigger));
-    defaultBodyPartReplacements.aftershocksStacksPerEnergy = String(statusStacksPerEnergy(trigger, aftershocksBonus?.()));
+    defaultBodyPartReplacements.aftershocksStacksPerEnergy = String(statusStacksPerEnergy(trigger, consumptionBonus?.('Aftershocks')));
   }
   for (const part of BODY_PART_TOKENS) {
     defaultBodyPartReplacements[`default${part}`] = localize(bodyPartDefaultName(part), language);
@@ -54,7 +54,14 @@ export function localizeGameText(
   const replacements = typeof contextualReplacements === 'function'
     ? contextualReplacements()
     : contextualReplacements;
-  const expanded = localized.replace(/\{(status|relic):(\w+)\.([\w.|]+)\}/g, (token, kind, id, path) => {
+  const consumption = localized.replace(/\{consumption:(\w+)\.(\d+)\.(free|batch|freeUnit)\}/g, (token, id: StatusEffect, index: string, field: string) => {
+    const trigger = STATUS_DESCRIPTIONS[id]?.triggers[Number(index)];
+    if (trigger?.consumeRule !== 'allWhileEnergy') return token;
+    if (field === 'batch') return String(statusStacksPerEnergy(trigger, consumptionBonus?.(id)));
+    const free = statusInitialFreeStacks(trigger);
+    return field === 'freeUnit' ? (free === 1 ? 'stack' : 'stacks') : String(free);
+  });
+  const expanded = consumption.replace(/\{(status|relic):(\w+)\.([\w.|]+)\}/g, (token, kind, id, path) => {
     const definition = kind === 'status' ? STATUS_DESCRIPTIONS[id as StatusEffect] : RELIC_DEFINITIONS[id];
     return definition ? expandDescriptionText('{value:' + path + '}', definition, language) : token;
   });

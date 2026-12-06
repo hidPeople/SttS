@@ -526,6 +526,8 @@ timingとeffectsは必須。modifiers、visuals、portraitEvent、consumeRule、
 - initialFreeStacks：allWhileEnergyの反復前に、1回だけ無料で消費する数。非負整数、省略0。エナジーが0でも実行し、残数まで消費します。effectsは実行せず、statusConsumptionBonusも加算しません。
 - initialVisuals：無料消費が実際に行われた場合だけ再生するStatusVisualKey配列。省略時なし。playerTrembleはHP被弾と同じ横振動のみで、点滅・HPdamage立ち絵への変更・ダメージはありません。breathAndEnergyPulseは従来の上下動とエナジー欄の演出です。
 - `guaranteedWhen` は `chance` を指定した状態トリガー用の条件配列です。1件以上あり全条件が成立した場合、その回は抽選を省いて成功とし、同じトリガーの効果すべてに適用します。各効果の自分のターン限定などの条件は個別に判定します。
+- Tipsは補正、使用制限・行動変更、発動効果、独立したターン開始時のカード補充、次の状態への変化の順で表示します。追加カードが同じ状態の使用時トリガーを呼ぶ場合は、カード補充の直後に使用時効果を表示します。同じ分類内では定義順を使います。
+- 効果・条件が同一の異なるタイミングはまとめて表示します。タイミングの意訳はトリガーの `tipTiming`、結果の意訳は効果またはトリガーの `tipAction` に日英で指定できます。効果単位の `tipAction: false` は説明から省きます。例えば、上位状態への切り替え時に下位状態を片付ける処理が該当します。
 - conditions：全て成立時のみ。chance：0～1、省略は追加確率なし。order：小さい順の処理順（省略時100）。
 
 快楽焦燥から快楽渇望へ昇格させたカードで、そのまま絶頂した場合は、昇格前の快楽焦燥の絶頂時効果を実行します。そのカードで絶頂せず、後の行動で絶頂した場合は快楽渇望の効果を使います。
@@ -542,7 +544,7 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 
 ## レリックと報酬
 
-レリックには `description` に効果説明、任意の `tipFlavor` に導入文、任意の `tipValue` に現在値の表示を書きます。いずれも日英のテキストです。戦闘・報酬・関連Tipsでは「名称 → 導入文 → 効果説明 → 現在値」の順に表示し、省略した欄の余白も詰めます。契約の淫紋は `tipValue` で `{relicEpDamageMultiplier}` を参照します。
+状態とレリックの効果説明は `triggers` の発動条件・効果と専用項目から日英で生成します。追加の説明は任意の `description`、任意の `tipFlavor` に導入文、任意の `tipValue` に現在値の表示を書きます。いずれも日英のテキストです。戦闘・報酬・関連Tipsでは「名称 → 導入文 → 効果説明 → 現在値」の順に表示し、省略した欄の余白も詰めます。契約の淫紋は `tipValue` で `{relicEpDamageMultiplier}` を参照します。
 
 [relics.ts](../../src/data/relics.ts) のRELIC_DEFINITIONSでdefineRelicを使います。登録キーが一意なレリックIDになり、defineRelic内へidを重ねて書く必要はありません。name・rarity・triggersが必須です。自動生成で表せる項目だけの場合、descriptionは省略できます。counter・flavors・epDamageTakenMultiplierPerOrgasm・idleOrgasmsRuleは任意。counterはアイコンに出す数値で、省略時は表示しません。自動的に回数を数える機能ではありません。triggerはtiming・effects必須、conditions・chance・flavors任意です。敵文脈が必要な効果は、対応するイベントで使います。
 
@@ -635,6 +637,7 @@ Tips本文のカード名は紫で表示され、ホバーすると通常の手�
 | displayNameRules | 任意 | conditionsとnameの組。条件一致による名称上書き |
 | flavors | 任意 | イベント別の文章。未指定なら個別追加なし |
 | relatedEnemyName / relatedIntrusionPart | 任意 | 原因敵・部位に応じて生成されるカードの表示情報 |
+| statusUseTiming | 任意 | 原因状態に結び付けて配るカードが使用時に発火するトリガー。現在は `purgePlayed`。状態Tipsは補充するカードからこの値を参照して、補充→使用時の効果の順に説明 |
 | purgeTargetName / purgeStatus | 任意 | 除去カードの対象名・原因状態ID。通常カードでは不要 |
 
 HP/EPダメージ、回数、自傷、回復、ブロック等の内部集計値はeffectsから生成されます。CardDefinitionに存在するからといって hpDamage や selfEpDamage を追記しません。
@@ -1415,7 +1418,7 @@ APIのない静的Web配信では従来どおりブラウザ内保存です。�
 
 ## 起動と編集
 
-状態・レリック・カード用語の `name` は名称、`description` は効果説明です。状態の所有者別の説明は `descriptionsByOwner`、状態・レリックのTipsの導入文は `tipFlavor`、レリックの末尾に出す現在値は `tipValue` で編集します。導入文と現在値は任意です。カテゴリの訳語は `cardCategories.ts` の `CARD_CATEGORY_NAMES` で編集できます。説明文の数値参照とチュートリアルからの参照例は [状態・レリック](../manual/combatants.md) にあります。カード本文プレビューは従来どおり効果文が対象で、状態・レリックTips自体の画面プレビューはありません。
+状態・レリックの本文はトリガーと専用項目から生成します。追加したい本文は `description`、効果の言い換えは `tipAction`、タイミングの言い換えは `tipTiming` に入力します。状態の所有者別の補足は `descriptionsByOwner`、状態・レリックのTipsの導入文は `tipFlavor`、レリックの末尾に出す現在値は `tipValue` で編集します。導入文と現在値は任意です。カテゴリの訳語は `cardCategories.ts` の `CARD_CATEGORY_NAMES` で編集できます。説明文の数値参照とチュートリアルからの参照例は [状態・レリック](../manual/combatants.md) にあります。カード本文プレビューは従来どおり効果文が対象で、状態・レリックTips自体の画面プレビューはありません。
 
 1. リポジトリ直下で npm install を済ませます。
 2. tools/data-editor/start.cmd を実行するか、tools/data-editor で npm start を実行します。

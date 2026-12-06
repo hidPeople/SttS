@@ -27,6 +27,7 @@ Tips本文のカード名は紫で表示され、ホバーすると通常の手�
 | displayNameRules | 任意 | conditionsとnameの組。条件一致による名称上書き |
 | flavors | 任意 | イベント別の文章。未指定なら個別追加なし |
 | relatedEnemyName / relatedIntrusionPart | 任意 | 原因敵・部位に応じて生成されるカードの表示情報 |
+| statusUseTiming | 任意 | 原因状態に結び付けて配るカードが使用時に発火するトリガー。現在は `purgePlayed`。状態Tipsは補充するカードからこの値を参照して、補充→使用時の効果の順に説明 |
 | purgeTargetName / purgeStatus | 任意 | 除去カードの対象名・原因状態ID。通常カードでは不要 |
 
 HP/EPダメージ、回数、自傷、回復、ブロック等の内部集計値はeffectsから生成されます。CardDefinitionに存在するからといって hpDamage や selfEpDamage を追記しません。

@@ -1,8 +1,9 @@
-import { STATUS_DESCRIPTIONS } from '../data/statuses';
+import { triggerTipLines } from './triggerTips';
+import { STATUS_DESCRIPTIONS, TIP_CATALOG } from '../data/statuses';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { bodyPartDefaultName } from '../data/bodyParts';
 import { RELIC_DEFINITIONS } from '../data/relics';
-import { ENEMY_STATUS_TIMINGS, ENEMY_STATUS_TARGETS, CARD_SYSTEM_TERMS, CARD_SYSTEM_TERM_COLOR, CARD_BLOCK_CARRY_DESCRIPTION, CARD_EFFECT_TEXT, CARD_TEXT_TARGETS, CARD_VALUE_BASES, CARD_TEXT_PHRASES, CARD_CONDITION_NAMES, CARD_CONDITION_OPERATORS, CARD_BOOLEAN_CONDITIONS } from '../data/cardText';
+import { ENEMY_STATUS_TARGETS, CARD_SYSTEM_TERMS, CARD_SYSTEM_TERM_COLOR, CARD_BLOCK_CARRY_DESCRIPTION, CARD_EFFECT_TEXT, CARD_TEXT_TARGETS, CARD_VALUE_BASES, CARD_TEXT_PHRASES, CARD_CONDITION_NAMES, CARD_CONDITION_OPERATORS, CARD_BOOLEAN_CONDITIONS } from '../data/cardText';
 import { localizeGameText } from './gameText';
 import { SETTINGS_STATE, formatNamedDescription, type Language, type LocalizedText } from './localization';
 import type { CardDefinition, StatusEffect, EffectDefinition, CardTextSection, ConditionDefinition, StatusOwner, StatusTriggerDefinition } from './types';
@@ -33,22 +34,14 @@ export function statusTipHeading(status: StatusEffect, language: Language): stri
 export function statusTipDescription(status: StatusEffect, language: Language, resolve: (text: LocalizedText) => string, owner?: StatusOwner, values?: string, extraTriggers: readonly StatusTriggerDefinition[] = []): string {
   const definition = STATUS_DESCRIPTIONS[status];
   const lines = [resolve((owner && definition.descriptionsByOwner?.[owner]) ?? definition.description)];
-  for (const trigger of extraTriggers) {
-    const timing = resolve(ENEMY_STATUS_TIMINGS[trigger.timing]);
-    const clauses = (trigger.conditions ?? []).map(condition => conditionText(condition, language, ENEMY_STATUS_TARGETS).map(segment => segment.text).join(''));
-    if (trigger.chance !== undefined) clauses.push(language === 'ja' ? `${formatNumber(trigger.chance * 100)}%の確率で` : `with a ${formatNumber(trigger.chance * 100)}% chance`);
-    for (const effect of trigger.effects) {
-      const parts = describeEffect(effect, language, {}).line;
-      const action = parts.map(segment => segment.text).join('');
-      const prefix = [timing, ...clauses].join(language === 'ja' ? '、' : ', ');
-      lines.push(language === 'ja' ? `・${prefix}、${action}` : `• ${prefix}, ${action.charAt(0).toLowerCase()}${action.slice(1)}`);
-    }
+  for (const line of triggerTipLines(extraTriggers, TIP_CATALOG, language, status)) {
+    lines.push((language === 'ja' ? '・' : '• ') + resolve(line.text));
   }
   return formatNamedDescription(statusTipHeading(status, language), lines.join('\n'), language,
     { flavor: definition.tipFlavor && resolve(definition.tipFlavor), values });
 }
-export function cardTermDescription(term: CardTerm, carryBlock = false, language: Language = SETTINGS_STATE.language, owner?: StatusOwner, aftershocksBonus?: () => number, spreadStatus?: StatusEffect): string {
-  if (!isCardSystemTerm(term)) return statusTipDescription(term, language, text => localizeGameText(text, language, undefined, aftershocksBonus), owner);
+export function cardTermDescription(term: CardTerm, carryBlock = false, language: Language = SETTINGS_STATE.language, owner?: StatusOwner, consumptionBonus?: (status: StatusEffect) => number, spreadStatus?: StatusEffect): string {
+  if (!isCardSystemTerm(term)) return statusTipDescription(term, language, text => localizeGameText(text, language, undefined, consumptionBonus), owner);
   const definition = CARD_SYSTEM_TERMS[term];
   let description = term === 'block' && carryBlock ? CARD_BLOCK_CARRY_DESCRIPTION : definition.description;
   const spread = term === 'mucosalContact' ? (spreadStatus && STATUS_DESCRIPTIONS[spreadStatus]?.spreadRule || STATUS_DESCRIPTIONS.Aphrodisiac.spreadRule) : undefined;
@@ -61,7 +54,7 @@ export function cardTermDescription(term: CardTerm, carryBlock = false, language
     contactStatuses: (spread.appliedStatuses ?? []).map(id => localizeGameText(STATUS_DESCRIPTIONS[id].name, language)).join(language === 'ja' ? '・' : ', '),
     contactParts: (spread.cardSelfEpDamageParts ?? []).map(part => localizeGameText(bodyPartDefaultName(part), language)).join(language === 'ja' ? '、' : ' or '),
   };
-  return formatNamedDescription(localizeGameText(definition.name, language), localizeGameText(description, language, replacements, aftershocksBonus), language);
+  return formatNamedDescription(localizeGameText(definition.name, language), localizeGameText(description, language, replacements, consumptionBonus), language);
 }
 const formatNumber = (value: number) => String(Number(value.toFixed(4)));
 const segments = (text: string, bold = false): CardTextSegment[] => text ? [{ text, ...(bold ? { bold } : {}) }] : [];

@@ -1,3 +1,4 @@
+import type { TipCatalog } from '../models/triggerTips';
 import { descriptionValues, ruleDescription } from '../models/descriptionValues';
 import type {
   AttackAttribute,
@@ -20,6 +21,7 @@ type CardCategories = readonly [ColoredCardCategory, ...CardCategory[]];
 type CardDefinitionInput = {
   connection?: CardDefinition['connection'];
   targetOccupancy?: CardDefinition['targetOccupancy'];
+  statusUseTiming?: CardDefinition['statusUseTiming'];
   recallFromDiscard?: CardDefinition['recallFromDiscard'];
   name: CardDefinition['name'];
   rarity: CardDefinition['rarity'];
@@ -58,7 +60,7 @@ type EnemyIntentInput = {
   flavors?: BattleFlavorSet;
 };
 
-type RelicDefinitionInput = {
+export type RelicDefinitionInput = {
   enemyIntentOverride?: RelicDefinition['enemyIntentOverride'];
   cardRestriction?: RelicDefinition['cardRestriction'];
   comboRules?: RelicDefinition['comboRules'];
@@ -110,6 +112,7 @@ export function defineCard(input: CardDefinitionInput): CardDefinition {
     categories: [...input.categories],
     connection: input.connection,
     targetOccupancy: input.targetOccupancy,
+    statusUseTiming: input.statusUseTiming,
     recallFromDiscard: input.recallFromDiscard,
     cost: input.cost,
     description: input.description,
@@ -197,7 +200,7 @@ export function defineEnemyIntent(input: EnemyIntentInput): EnemyIntent {
   };
 }
 
-export function defineRelic(input: RelicDefinitionInput): RelicDefinition {
+export function defineRelic(input: RelicDefinitionInput, catalog?: TipCatalog): RelicDefinition {
   return {
     id: '__fromRegistryKey__',
     comboRules: input.comboRules,
@@ -208,7 +211,7 @@ export function defineRelic(input: RelicDefinitionInput): RelicDefinition {
     iconColor: input.iconColor,
     name: input.name,
     rarity: input.rarity,
-    description: ruleDescription(input.description, input),
+    description: ruleDescription(input.description, input, undefined, catalog),
     tipFlavor: input.tipFlavor && descriptionValues(input.tipFlavor, input),
     tipValue: input.tipValue && descriptionValues(input.tipValue, input),
     triggers: input.triggers,
@@ -236,6 +239,7 @@ export function effect(
     target,
     amount,
     times: options.times ?? 1,
+    tipAction: options.tipAction,
     sequence: options.sequence,
     hpCost: options.hpCost,
     statusCost: options.statusCost,

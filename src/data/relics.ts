@@ -1,6 +1,11 @@
 import { EFFECT_TIMINGS, FLAVOR_EVENTS, type RelicDefinition } from '../models/types';
 import { text as l } from '../models/localization';
-import { condition, defineRelic, defineRelicRegistry, effect } from './effectBuilders';
+import { TIP_CATALOG } from './statuses';
+import { condition, defineRelic as buildRelic, type RelicDefinitionInput, defineRelicRegistry, effect } from './effectBuilders';
+
+function defineRelic(input: RelicDefinitionInput): RelicDefinition {
+  return buildRelic(input, TIP_CATALOG);
+}
 
 export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicRegistry({
 // ===================================================================
@@ -11,10 +16,6 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: succubusBlood.png / デザイン案: 赤いしずくの下に波紋が広がる様なエフェクト。
     iconText: l('Su', 'サ血'),
     iconColor: 0x6f4f2d,
-    description: l(
-      '• When an enemy reaches orgasm, drain HP equal to {value:effect.hpDrain.amount|percent}% of its maximum EP.',
-      '・敵をイかせた時、その敵の最大EPの{value:effect.hpDrain.amount|percent}%にあたるHPを吸収する。',
-    ),
     triggers: [
       {
         timing: EFFECT_TIMINGS.EnemyOrgasm,
@@ -30,10 +31,6 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: contractSigil.png / デザイン案: ピンクのハートの左右にピンクの悪魔の羽（コウモリの羽）のような形のデザイン。
     iconText: l('Co', '淫紋'),
     iconColor: 0x6f4f2d,
-    description: l(
-      '{epDamageTakenMultiplierPerOrgasm}\n{idleOrgasmsRule}',
-      '{epDamageTakenMultiplierPerOrgasm}\n{idleOrgasmsRule}',
-    ),
     tipValue: l('Sensitivity: {relicEpDamageMultiplier}×', '感度：{relicEpDamageMultiplier}倍'),
     epDamageTakenMultiplierPerOrgasm: 1.001,
     idleOrgasmsRule: { turns: 3, status: 'TurnedOn', stacks: 1 },
@@ -47,10 +44,6 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: neverSkipPussyDay.png / デザイン案: ダンベルのマークの左右にピンクの波打つエフェクト。
     iconText: l('Ne', '膣圧'),
     iconColor: 0x6f4f2d,
-    description: l(
-      '• On your orgasm, deal {value:effect.epDamage.amount} EP damage to enemies with InsertV.',
-      '・絶頂時、挿入V状態の敵に{value:effect.epDamage.amount}EPダメージ。',
-    ),
     triggers: [
       {
         timing: EFFECT_TIMINGS.PlayerOrgasm,
@@ -69,10 +62,6 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: extremeYoga.png / デザイン案: ヨガをやっている人のシルエットの様なデザイン。
     iconText: l('Ex', 'ヨガ'),
     iconColor: 0x6f4f2d,
-    description: l(
-      '• Every {value:trigger.playerOrgasm.orgasmInterval} orgasms, recover {value:effect.hpHeal.amount} HP. Also gain {value:effect.energyGain.amount} energy if it is your turn.',
-      '・絶頂{value:trigger.playerOrgasm.orgasmInterval}回ごとにHPが{value:effect.hpHeal.amount}回復。自分のターン中ならエナジーも{value:effect.energyGain.amount}回復。',
-    ),
     triggers: [
       {
         timing: EFFECT_TIMINGS.PlayerOrgasm,
@@ -103,10 +92,6 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: lilimBlood.png / デザイン案: 赤いしずくの下に波紋が広がる様なエフェクト。しずくの大きさはサキュバスの血より小さく、波紋の広がり方も小さい。
     iconText: l('Li', 'リ血'),
     iconColor: 0x6f4f2d,
-    description: l(
-      '• When an enemy reaches orgasm, drain {value:effect.hpDrain.amount} HP.',
-      '・敵をイかせた時、{value:effect.hpDrain.amount}HPをドレインする。',
-    ),
     triggers: [
       {
         timing: EFFECT_TIMINGS.EnemyOrgasm,
@@ -137,10 +122,6 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: pheromones.png / デザイン案: ピンクの霧の様なデザイン。
     iconText: l('Ph', 'フェ'),
     iconColor: 0x6f4f2d,
-    description: l(
-      '• At battle start, apply a {value:effect.status.stacks}-turn Charm to each susceptible enemy.',
-      '・戦闘開始時、誘惑が効く敵全員に{value:effect.status.stacks}ターン付与する。',
-    ),
     triggers: [
       {
         timing: EFFECT_TIMINGS.BattleStart,
@@ -164,10 +145,6 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: alluringBody.png / デザイン案: ピンクのハートの背景の上に、女性のシルエットが描かれているデザイン。
     iconText: l('Al', '蠱惑'),
     iconColor: 0x6f4f2d,
-    description: l(
-      '• When you reach orgasm, each susceptible enemy has a {value:effect.status.chance|percent}% chance to gain a {value:effect.status.stacks}-turn Charm.',
-      '・プレイヤーがイった時、誘惑が効く敵それぞれに{value:effect.status.chance|percent}%の確率で{value:effect.status.stacks}ターン付与する。',
-    ),
     triggers: [
       {
         timing: EFFECT_TIMINGS.PlayerOrgasm,
@@ -198,10 +175,6 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // アイコン画像: livingClothes.png / デザイン案: 濃いピンクの触手のデザイン。
     iconText: l('Li', '触服'),
     iconColor: 0x6f4f2d,
-    description: l(
-      '• At turn start, if you have Block, keep that Block and take {value:effect.epDamage.randomAmount.min}–{value:effect.epDamage.randomAmount.max} EP damage.',
-      '・ターン開始時にブロックがあるならブロックを維持し、{value:effect.epDamage.randomAmount.min}〜{value:effect.epDamage.randomAmount.max}EPダメージを受ける。',
-    ),
     triggers: [
       {
         timing: EFFECT_TIMINGS.TurnStart,

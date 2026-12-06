@@ -59,7 +59,7 @@ export function tipSpans(body: string, excluded: ReadonlySet<string>, language =
   return result;
 }
 
-export type TipContext = { orgasms: number; carryBlock: boolean; owner?: StatusOwner; aftershocksBonus?: () => number; extraTriggers?: readonly StatusTriggerDefinition[]; spreadStatus?: StatusEffect };
+export type TipContext = { orgasms: number; carryBlock: boolean; owner?: StatusOwner; consumptionBonus?: (status: StatusEffect) => number; extraTriggers?: readonly StatusTriggerDefinition[]; spreadStatus?: StatusEffect };
 /** An enemy's extra effect can link to a status that actually belongs to the player. */
 export function childTipContext(id: string, context: TipContext): TipContext {
   if (STATUS_DESCRIPTIONS[id as StatusEffect]?.spreadRule) context = { ...context, spreadStatus: id as StatusEffect };
@@ -80,5 +80,5 @@ export function relatedTip(id: string, context: TipContext): string {
   const language = SETTINGS_STATE.language;
   const relic = RELIC_DEFINITIONS[id];
   if (relic) return relicTipDescription(relic, context.orgasms, language);
-  return cardTermDescription(id as CardTerm, context.carryBlock, language, context.owner, context.aftershocksBonus, context.spreadStatus);
+  return cardTermDescription(id as CardTerm, context.carryBlock, language, context.owner, context.consumptionBonus, context.spreadStatus);
 }

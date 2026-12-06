@@ -258,6 +258,7 @@ export interface BattleEventContext {
 }
 
 export interface EffectDefinition {
+  tipAction?: LocalizedText | false; // 状態・レリックTipsでこの効果の動作部分を意訳。falseはこの効果だけ非表示。
   sequence?: EffectDefinition[]; // repeatSequenceの1巡分。記載順に実行。
   hpCost?: number; // repeatSequenceの各回に支払うHP。ブロックを無視し、支払後HP1以上を必要とする。
   statusCost?: { status: StatusEffect; amount: number }; // repeatSequenceの各回に消費する状態。
@@ -308,6 +309,8 @@ export interface PlayerEpDamageRecord {
 }
 
 export interface RelicTriggerDefinition {
+  tipTiming?: LocalizedText; // Tips内で発動タイミングの表現だけ差し替える。
+  tipAction?: LocalizedText; // 一組の効果を一つの動作として意訳。条件・確率は別途自動表示。
   orgasmInterval?: number; // playerOrgasm用。ラン累計絶頂回数がこの正整数の倍数を通過するごとに発動。
   orgasmPhase?: 'damage'; // playerOrgasmの敵EP攻撃用。自分の絶頂 HPダメージと同時、連続省略分は各回の補正後の量を合算。
   timing: EffectTiming;
@@ -352,6 +355,8 @@ export interface StatusModifierDefinition {
 }
 
 export interface StatusTriggerDefinition {
+  tipTiming?: LocalizedText; // Tips内で発動タイミングの表現だけ差し替える。
+  tipAction?: LocalizedText; // 一組の効果を一つの動作として意訳。条件・確率は別途自動表示。
   timing: EffectTiming;
   effects: EffectDefinition[];
   modifiers?: StatusModifierDefinition[];
@@ -482,6 +487,7 @@ export interface CardDefinition {
   enemyStatuses: StatusApplication[];
   relatedEnemyName?: LocalizedText;
   relatedIntrusionPart?: LocalizedText;
+  statusUseTiming?: Extract<EffectTiming, 'purgePlayed'>; // 所有者に結び付けて配られたカードが使用時に呼ぶ状態trigger。
   purgeTargetName?: string;
   purgeStatus?: StatusEffect;
   displayNameRules?: CardDisplayNameRule[];

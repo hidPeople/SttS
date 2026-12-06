@@ -3791,7 +3791,7 @@ export class BattleScene extends Phaser.Scene {
       const enemy = this.enemyViews.find(view => view.statusIcons === this.statusTooltipOwner)?.enemy;
       return {
         orgasms: this.player.orgasmCount, carryBlock: this.player.relicIds.includes('livingClothes'),
-        aftershocksBonus: () => relicStatusConsumptionBonus(this.player, 'Aftershocks'),
+        consumptionBonus: status => relicStatusConsumptionBonus(this.player, status),
         owner: this.statusTooltipOwner === this.playerStatusIcons ? 'player' : enemy ? 'enemy' : undefined,
         spreadStatus: this.statusTooltipStatus,
         extraTriggers: this.statusTooltipStatus && enemy?.definition.statusTriggers?.[this.statusTooltipStatus],
@@ -4131,7 +4131,7 @@ export class BattleScene extends Phaser.Scene {
             '敵EP：最大値に達するとイかせることができる。',
             'バフ/デバフ：同じ状態はスタック可能。発動時に1スタック消費されるものがある。',
             cardTermDescription('Charm', false, 'ja'),
-            cardTermDescription('Aftershocks', false, 'ja', undefined, () => relicStatusConsumptionBonus(this.player, 'Aftershocks')),
+            cardTermDescription('Aftershocks', false, 'ja', undefined, status => relicStatusConsumptionBonus(this.player, status)),
             '',
             `山札：通常はターン開始時に${TURN_START_DRAW_COUNT}枚引く。山札が空になると、捨て札をシャッフルして山札に戻す。`,
           ]
@@ -4145,7 +4145,7 @@ export class BattleScene extends Phaser.Scene {
             'Enemy EP: Enemy ecstasy point. If it reaches max, orgasm effects trigger.',
             'Buffs/Debuffs: The same status can stack. One stack may be consumed when that status takes effect.',
             cardTermDescription('Charm', false, 'en'),
-            cardTermDescription('Aftershocks', false, 'en', undefined, () => relicStatusConsumptionBonus(this.player, 'Aftershocks')),
+            cardTermDescription('Aftershocks', false, 'en', undefined, status => relicStatusConsumptionBonus(this.player, status)),
             '',
             `Draw pile: Normally, you draw ${TURN_START_DRAW_COUNT} cards at turn start. When the draw pile runs out, shuffle the discard pile back in.`,
           ],
@@ -4268,7 +4268,7 @@ export class BattleScene extends Phaser.Scene {
 
   private cardTermDescription(term: CardTerm): string {
     return cardTermDescription(term, this.player.relicIds.includes('livingClothes'), SETTINGS_STATE.language, undefined,
-      () => relicStatusConsumptionBonus(this.player, 'Aftershocks'));
+      status => relicStatusConsumptionBonus(this.player, status));
   }
 
   private bindCardTermTooltip(view: CardView): void {
@@ -4541,7 +4541,7 @@ export class BattleScene extends Phaser.Scene {
     this.tutorialTips = new TutorialTips(this, definitions, {
       tipContext: () => ({
         orgasms: this.player.orgasmCount, carryBlock: this.player.relicIds.includes('livingClothes'),
-        aftershocksBonus: () => relicStatusConsumptionBonus(this.player, 'Aftershocks'),
+        consumptionBonus: status => relicStatusConsumptionBonus(this.player, status),
       }),
       snapshot: () => ({
         battleId, turn: this.statusRuntime.turn,
@@ -5674,7 +5674,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private async applyPurgeEffect(definition: CardDefinition, selfEpCummed: boolean, messages: string[]): Promise<void> {
-    if (!definition.purgeTargetName || !definition.purgeStatus || !this.statusHasTiming(definition.purgeStatus, EFFECT_TIMINGS.PurgePlayed)) {
+    const timing = definition.statusUseTiming;
+    if (!timing || !definition.purgeTargetName || !definition.purgeStatus || !this.statusHasTiming(definition.purgeStatus, timing)) {
       return;
     }
 
@@ -5685,7 +5686,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (selfEpCummed) {
-      const statusMessages = await this.runStatusTriggersForTiming(EFFECT_TIMINGS.PurgePlayed, {
+      const statusMessages = await this.runStatusTriggersForTiming(timing, {
         triggerEnemy: targetView.enemy,
         statusOwner: targetView.enemy,
         status: definition.purgeStatus,
@@ -5706,7 +5707,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    const statusMessages = await this.runStatusTriggersForTiming(EFFECT_TIMINGS.PurgePlayed, {
+    const statusMessages = await this.runStatusTriggersForTiming(timing, {
       triggerEnemy: targetView.enemy,
       statusOwner: targetView.enemy,
       status: definition.purgeStatus,
@@ -9019,7 +9020,7 @@ export class BattleScene extends Phaser.Scene {
     language: Language = SETTINGS_STATE.language,
   ): string {
     return localize(text, language, () => this.flavorReplacements(context, language),
-      () => relicStatusConsumptionBonus(this.player, 'Aftershocks'));
+      status => relicStatusConsumptionBonus(this.player, status));
   }
 
   private flavorReplacements(context: Partial<BattleEventContext> | undefined, language: Language): Record<string, string> {

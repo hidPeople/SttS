@@ -17,7 +17,8 @@ const { localizeGameText } = await server.ssrLoadModule('/src/models/gameText.ts
 const { BODY_PART_NAMES, bodyPartDefaultName } = await server.ssrLoadModule('/src/data/bodyParts.ts');
 const { tipSpans, relatedTipCards, relatedTip, childTipContext, relicTipDescription } = await server.ssrLoadModule('/src/models/tipTerms.ts');
 const { statusTipCount } = await server.ssrLoadModule('/src/models/iconImage.ts');
-const { descriptionValues } = await server.ssrLoadModule('/src/models/descriptionValues.ts');
+const { triggerTipLines } = await server.ssrLoadModule('/src/models/triggerTips.ts');
+const { descriptionValues, ruleDescription } = await server.ssrLoadModule('/src/models/descriptionValues.ts');
 await server.close();
 
 test('all player-facing Tips resolve references in both languages and keep implementation terms out of Japanese', () => {
@@ -224,4 +225,60 @@ test('description references read effect amounts, modifier factors, and percenta
   for (const lang of ['en', 'ja']) for (const def of [...Object.values(statuses), ...Object.values(relics)]) {
     for (const body of [def.description, ...Object.values(def.descriptionsByOwner ?? {})]) assert.doesNotMatch(localize(body, lang), /\{value:/, def.id);
   }
+});
+
+test('card supply precedes its own use trigger in both languages, including a mixed supply trigger', () => {
+  const catalog = { cards: { renamed: { name: l('Counter', '対抗札'), statusUseTiming: 'purgePlayed' } }, statuses };
+  const use = { timing: 'purgePlayed', effects: [{ kind: 'removeStatus', target: 'self', status: 'IntrudedM', amount: 0 }] };
+  const add = { kind: 'addCardToHand', target: 'player', amount: 2, cardId: 'renamed', cardAddVariant: 'purgeForStatusOwner' };
+  const damage = { kind: 'hpDamage', target: 'player', amount: 7 };
+  for (const lang of ['ja', 'en']) {
+    for (const effects of [[add], [add, damage]]) {
+      const triggers = [use, { timing: 'turnStart', effects }];
+      const body = ruleDescription(undefined, { triggers }, 'enemy', catalog, 'IntrudedM')[lang].split('\n');
+      assert.equal(body.length, 2);
+      assert.match(body[0], lang === 'ja' ? /対抗札を2枚手札/ : /add 2 Counter cards/);
+      assert.match(body[1], lang === 'ja' ? /対抗札を使った時/ : /When you use Counter/);
+      if (effects.length > 1) assert.match(body[0], /7/);
+      assert.equal(triggers[0], use);
+    }
+    const ordinary = { timing: 'turnStart', effects: [{ ...add, cardAddVariant: 'default' }] };
+    const lines = triggerTipLines([use, ordinary], catalog, lang, 'IntrudedM');
+    assert.doesNotMatch(lines[0].text, /Counter|対抗札/);
+    for (const part of ['A', 'V', 'M']) for (const prefix of ['Insert', 'Intruded']) {
+      const lines = statuses[prefix + part].description[lang].split('\n');
+      assert.match(lines[0], lang === 'ja' ? /手札/ : /your hand/);
+      assert.match(lines[1], lang === 'ja' ? /使った時/ : /When you use/);
+    }
+  }
+});
+
+test('combines identical gameplay, preserves different conditions, rolls and outcomes', () => {
+  const catalog = { statuses, cards };
+  const hit = { kind: 'hpDamage', target: 'player', amount: 2 };
+  const first = { timing: 'statusApplied', effects: [hit] };
+  const second = { ...first, timing: 'playerActionStart' };
+  for (const lang of ['en', 'ja']) {
+    const render = t => triggerTipLines([first, t], catalog, lang);
+    assert.equal(render(second).length, 1);
+    for (const change of [{ chance: 0.5 }, { effects: [hit, hit] }, { effects: [{ ...hit, amount: 3 }] },
+      { effects: [{ ...hit, target: 'selectedEnemy' }] }, { conditions: [{ kind: 'block', target: 'player', operator: 'gt', value: 0 }] }]) {
+      assert.equal(render({ ...second, ...change }).length, 2);
+    }
+    assert.doesNotMatch(statuses.OrgasmsHell.description[lang], /remove|解除する/i);
+    assert.match(statuses.Escaping.description[lang], lang === 'ja' ? /拘束が解ける/ : /escape the restraint/);
+    assert.match(statuses.Focused.description[lang], lang === 'ja' ? /イってしまうと/ : /orgasm/);
+    assert.match(statuses.DesperateToCum.description[lang], lang === 'ja' ? /10%.*必ず解除.*自分のターン/ : /10%.*always clears.*on your turn/);
+  }
+});
+
+test('an editorial action reads the amount of its own effect and leaves unrelated effects visible', () => {
+  const wording = l('restore {value:effect.hpHeal.amount} points.', '体力が{value:effect.hpHeal.amount}回復する。');
+  const restore = amount => ({ kind: 'hpHeal', target: 'player', amount, tipAction: wording });
+  const rule = { triggers: [{ timing: 'turnStart', effects: [restore(2), restore(8),
+    { kind: 'hpDamage', amount: 9, target: 'player', tipAction: false }, { kind: 'energyGain', amount: 3, target: 'player' }] }] };
+  const result = ruleDescription(undefined, rule);
+  assert.match(result.en, /restore 2 points.*Restore 8 points.*3 energy/);
+  assert.match(result.ja, /体力が2回復.*体力が8回復.*エナジーを3得る/);
+  assert.doesNotMatch(result.en + result.ja, /9/);
 });

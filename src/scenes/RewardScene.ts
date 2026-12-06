@@ -260,7 +260,7 @@ export class RewardScene extends Phaser.Scene {
     bindCardTermHover(this, description, this.tooltipHover, {
       enabled: () => overCard && !this.modalOverlay?.visible && Boolean(hitArea.input?.enabled),
       describe: (term) => cardTermDescription(term, RUN_STATE.relicIds.includes('livingClothes'), SETTINGS_STATE.language, undefined,
-        () => relicStatusConsumptionBonus(RUN_STATE, 'Aftershocks')),
+        status => relicStatusConsumptionBonus(RUN_STATE, status)),
       visible: () => this.tooltip.visible,
       show: (text, bounds, term) => this.showTooltip(text, bounds.centerX - TOOLTIP_LAYOUT.maxWidth / 2, bounds.top - 4, true, term),
     });
@@ -728,7 +728,7 @@ export class RewardScene extends Phaser.Scene {
   private createTooltip(): void {
     this.tooltip = new TipPanel(this, () => ({
       orgasms: RUN_STATE.playerOrgasmCount, carryBlock: RUN_STATE.relicIds.includes('livingClothes'),
-      aftershocksBonus: () => relicStatusConsumptionBonus(RUN_STATE, 'Aftershocks'),
+      consumptionBonus: status => relicStatusConsumptionBonus(RUN_STATE, status),
     }));
     this.tooltip.setDepth(6500);
     this.tooltip.setVisible(false);

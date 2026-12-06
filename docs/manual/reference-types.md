@@ -260,10 +260,11 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
 
-関連する型: [StatusEffect](reference-types.md#statuseffect) / [ConditionDefinition](reference-types.md#conditiondefinition) / [EffectKind](reference-types.md#effectkind) / [EffectTarget](reference-types.md#effecttarget) / [EffectPercentOf](reference-types.md#effectpercentof) / [EpRatioBase](reference-types.md#epratiobase) / [AttackAttribute](reference-types.md#attackattribute) / [EpDamagePart](reference-types.md#epdamagepart) / [EpDamagePartMode](reference-types.md#epdamagepartmode) / [CardAddVariant](reference-types.md#cardaddvariant) / [ConditionTarget](reference-types.md#conditiontarget) / [BattleFlavorSet](reference-types.md#battleflavorset)
+関連する型: [LocalizedText](reference-types.md#localizedtext) / [StatusEffect](reference-types.md#statuseffect) / [ConditionDefinition](reference-types.md#conditiondefinition) / [EffectKind](reference-types.md#effectkind) / [EffectTarget](reference-types.md#effecttarget) / [EffectPercentOf](reference-types.md#effectpercentof) / [EpRatioBase](reference-types.md#epratiobase) / [AttackAttribute](reference-types.md#attackattribute) / [EpDamagePart](reference-types.md#epdamagepart) / [EpDamagePartMode](reference-types.md#epdamagepartmode) / [CardAddVariant](reference-types.md#cardaddvariant) / [ConditionTarget](reference-types.md#conditiontarget) / [BattleFlavorSet](reference-types.md#battleflavorset)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
+| <code>tipAction</code> | 任意 | <code>LocalizedText &#124; false</code> | 状態・レリックTipsでこの効果の動作部分を意訳。falseはこの効果だけ非表示。 |
 | <code>sequence</code> | 任意 | <code>EffectDefinition[]</code> | repeatSequenceの1巡分。記載順に実行。 |
 | <code>hpCost</code> | 任意 | <code>number</code> | repeatSequenceの各回に支払うHP。ブロックを無視し、支払後HP1以上を必要とする。 |
 | <code>statusCost</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | repeatSequenceの各回に消費する状態。 |
@@ -309,10 +310,12 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
 
-関連する型: [EffectTiming](reference-types.md#effecttiming) / [EffectDefinition](reference-types.md#effectdefinition) / [ConditionDefinition](reference-types.md#conditiondefinition) / [BattleFlavorSet](reference-types.md#battleflavorset)
+関連する型: [LocalizedText](reference-types.md#localizedtext) / [EffectTiming](reference-types.md#effecttiming) / [EffectDefinition](reference-types.md#effectdefinition) / [ConditionDefinition](reference-types.md#conditiondefinition) / [BattleFlavorSet](reference-types.md#battleflavorset)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
+| <code>tipTiming</code> | 任意 | <code>LocalizedText</code> | Tips内で発動タイミングの表現だけ差し替える。 |
+| <code>tipAction</code> | 任意 | <code>LocalizedText</code> | 一組の効果を一つの動作として意訳。条件・確率は別途自動表示。 |
 | <code>orgasmInterval</code> | 任意 | <code>number</code> | playerOrgasm用。ラン累計絶頂回数がこの正整数の倍数を通過するごとに発動。 |
 | <code>orgasmPhase</code> | 任意 | <code>'damage'</code> | playerOrgasmの敵EP攻撃用。自分の絶頂 HPダメージと同時、連続省略分は各回の補正後の量を合算。 |
 | <code>timing</code> | 必須 | <code>EffectTiming</code> | types.ts / EFFECT_TIMINGS（所有者別の対応は効果章） |
@@ -387,10 +390,12 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
 
-関連する型: [EffectTiming](reference-types.md#effecttiming) / [EffectDefinition](reference-types.md#effectdefinition) / [StatusModifierDefinition](reference-types.md#statusmodifierdefinition) / [StatusVisualKey](reference-types.md#statusvisualkey) / [PortraitEvent](reference-types.md#portraitevent) / [StatusConsumeRule](reference-types.md#statusconsumerule) / [ConditionDefinition](reference-types.md#conditiondefinition) / [BattleFlavorSet](reference-types.md#battleflavorset)
+関連する型: [LocalizedText](reference-types.md#localizedtext) / [EffectTiming](reference-types.md#effecttiming) / [EffectDefinition](reference-types.md#effectdefinition) / [StatusModifierDefinition](reference-types.md#statusmodifierdefinition) / [StatusVisualKey](reference-types.md#statusvisualkey) / [PortraitEvent](reference-types.md#portraitevent) / [StatusConsumeRule](reference-types.md#statusconsumerule) / [ConditionDefinition](reference-types.md#conditiondefinition) / [BattleFlavorSet](reference-types.md#battleflavorset)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
+| <code>tipTiming</code> | 任意 | <code>LocalizedText</code> | Tips内で発動タイミングの表現だけ差し替える。 |
+| <code>tipAction</code> | 任意 | <code>LocalizedText</code> | 一組の効果を一つの動作として意訳。条件・確率は別途自動表示。 |
 | <code>timing</code> | 必須 | <code>EffectTiming</code> | types.ts / EFFECT_TIMINGS（所有者別の対応は効果章） |
 | <code>effects</code> | 必須 | <code>EffectDefinition[]</code> |  |
 | <code>modifiers</code> | 任意 | <code>StatusModifierDefinition[]</code> |  |
@@ -1010,6 +1015,7 @@
 | --- | --- | --- | --- |
 | <code>connection</code> | 任意 | <code>import("C:/Git/repos/SttS/src/models/types").CardConnectionRule &#124; undefined</code> |  |
 | <code>targetOccupancy</code> | 任意 | <code>{ parts: ("M" &#124; "V" &#124; "A")[]; kinds: ("insert" &#124; "intruded")[]; requireFreePart?: boolean; allowOtherInsertedParts?: boolean; } &#124; undefined</code> |  |
+| <code>statusUseTiming</code> | 任意 | <code>"purgePlayed" &#124; undefined</code> |  |
 | <code>recallFromDiscard</code> | 任意 | <code>"playerOrgasm" &#124; undefined</code> |  |
 | <code>name</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> | LocalizedText（l(en, ja)） |
 | <code>rarity</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/types").Rarity</code> | types.ts / Rarity |

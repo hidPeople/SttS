@@ -1,5 +1,6 @@
 import { localize, type LocalizedText, type Language } from './localization';
 import { ICON_APPEARANCE } from '../data/ui';
+import { statusUsesTurns } from './statusCountUnit';
 import type { StatusDefinition } from './types';
 
 export type IconKind = 'Status' | 'Relic';
@@ -37,9 +38,7 @@ type StatusCounterDefinition = Pick<StatusDefinition, 'durationTurns' | 'consume
 /** アイコンとTipsで共通。エナジーに応じて消費する余韻などはスタックとして数える。 */
 function visibleStatusCountUnit(definition: StatusCounterDefinition, count: number): 'turns' | 'stacks' | undefined {
   if (count <= 0) return;
-  const turns = Boolean(definition.durationTurns) || (definition.consumeEachTurn === 1
-    && !definition.triggers.some(trigger => trigger.consumeRule === 'allWhileEnergy'));
-  if (turns) return 'turns';
+  if (statusUsesTurns(definition)) return 'turns';
   if (count > 1) return 'stacks';
 }
 

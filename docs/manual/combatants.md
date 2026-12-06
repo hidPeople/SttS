@@ -136,6 +136,8 @@ timingとeffectsは必須。modifiers、visuals、portraitEvent、consumeRule、
 - initialFreeStacks：allWhileEnergyの反復前に、1回だけ無料で消費する数。非負整数、省略0。エナジーが0でも実行し、残数まで消費します。effectsは実行せず、statusConsumptionBonusも加算しません。
 - initialVisuals：無料消費が実際に行われた場合だけ再生するStatusVisualKey配列。省略時なし。playerTrembleはHP被弾と同じ横振動のみで、点滅・HPdamage立ち絵への変更・ダメージはありません。breathAndEnergyPulseは従来の上下動とエナジー欄の演出です。
 - `guaranteedWhen` は `chance` を指定した状態トリガー用の条件配列です。1件以上あり全条件が成立した場合、その回は抽選を省いて成功とし、同じトリガーの効果すべてに適用します。各効果の自分のターン限定などの条件は個別に判定します。
+- Tipsは補正、使用制限・行動変更、発動効果、独立したターン開始時のカード補充、次の状態への変化の順で表示します。追加カードが同じ状態の使用時トリガーを呼ぶ場合は、カード補充の直後に使用時効果を表示します。同じ分類内では定義順を使います。
+- 効果・条件が同一の異なるタイミングはまとめて表示します。タイミングの意訳はトリガーの `tipTiming`、結果の意訳は効果またはトリガーの `tipAction` に日英で指定できます。効果単位の `tipAction: false` は説明から省きます。例えば、上位状態への切り替え時に下位状態を片付ける処理が該当します。
 - conditions：全て成立時のみ。chance：0～1、省略は追加確率なし。order：小さい順の処理順（省略時100）。
 
 快楽焦燥から快楽渇望へ昇格させたカードで、そのまま絶頂した場合は、昇格前の快楽焦燥の絶頂時効果を実行します。そのカードで絶頂せず、後の行動で絶頂した場合は快楽渇望の効果を使います。
@@ -152,7 +154,7 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 
 ## レリックと報酬
 
-レリックには `description` に効果説明、任意の `tipFlavor` に導入文、任意の `tipValue` に現在値の表示を書きます。いずれも日英のテキストです。戦闘・報酬・関連Tipsでは「名称 → 導入文 → 効果説明 → 現在値」の順に表示し、省略した欄の余白も詰めます。契約の淫紋は `tipValue` で `{relicEpDamageMultiplier}` を参照します。
+状態とレリックの効果説明は `triggers` の発動条件・効果と専用項目から日英で生成します。追加の説明は任意の `description`、任意の `tipFlavor` に導入文、任意の `tipValue` に現在値の表示を書きます。いずれも日英のテキストです。戦闘・報酬・関連Tipsでは「名称 → 導入文 → 効果説明 → 現在値」の順に表示し、省略した欄の余白も詰めます。契約の淫紋は `tipValue` で `{relicEpDamageMultiplier}` を参照します。
 
 [relics.ts](../../src/data/relics.ts) のRELIC_DEFINITIONSでdefineRelicを使います。登録キーが一意なレリックIDになり、defineRelic内へidを重ねて書く必要はありません。name・rarity・triggersが必須です。自動生成で表せる項目だけの場合、descriptionは省略できます。counter・flavors・epDamageTakenMultiplierPerOrgasm・idleOrgasmsRuleは任意。counterはアイコンに出す数値で、省略時は表示しません。自動的に回数を数える機能ではありません。triggerはtiming・effects必須、conditions・chance・flavors任意です。敵文脈が必要な効果は、対応するイベントで使います。
 

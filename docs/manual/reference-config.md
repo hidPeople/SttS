@@ -403,11 +403,11 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
-| <code>playerOrgasm</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>passive</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>battleStart</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>turnStart</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>enemyOrgasm</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>playerOrgasm</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>playerOrgasmRecovered</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>damageCalculation</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>enemyDamaged</code> | 必須 | <code>LocalizedText</code> |  |
@@ -885,6 +885,10 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 [src/data/ruleTipText.ts](../../src/data/ruleTipText.ts) ／ [意味・単位・手順](combatants.md)
 
+### TIP_STATUS_GROUPS
+
+型: <code>{ statuses: ("MultipleOrgasms" &#124; "OrgasmsHell" &#124; "MultipleOrgasmsTorture")[]; name: import("C:/Git/repos/SttS/src/models/localization").LocalizedText; }[]</code>
+
 ### RULE_TIP_TEXT
 
 | 設定パス | 必須／任意 | 型 | 注記 |
@@ -944,6 +948,13 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 構造: <code>Record&lt;StatusEffect, StatusDefinition&gt;</code>
 
 値の詳細: [StatusEffect](reference-types.md#statuseffect) / [StatusDefinition](reference-types.md#statusdefinition)
+
+### TIP_CATALOG
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>statuses</code> | 必須 | <code>Partial&lt;Record&lt;import("C:/Git/repos/SttS/src/data/statuses").StatusEffect, StatusDefinition&gt;&gt;</code> |  |
+| <code>cards</code> | 必須 | <code>Record&lt;string, Pick&lt;CardDefinition, "statusUseTiming" &#124; "name" &#124; "purgeStatus"&gt;&gt;</code> |  |
 
 ## tutorialTips.ts
 
