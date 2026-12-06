@@ -96,7 +96,7 @@ condition('status', 'has', { target: 'player', statuses: ['InHeat', 'Frustrated'
 
 operatorはeq（等しい）、notEq、gt（超）、gte（以上）、lt（未満）、lte（以下）、has、notHasです。値比較にはvalue、所持判定には対象IDを指定します。真偽条件はeq/notEqとvalue: true/falseで記述します。statusesの数値比較は候補状態の合計スタック数、relicIdsやenemyTraitsは該当個数との比較です。
 
-targetはplayer / actor / self / selectedEnemy / triggerEnemy / statusOwner。statusは通常actor、敵専用条件は通常selectedEnemyを基準にします。曖昧さを避けたい場合は明示してください。causeStatusは条件成立後の行動切り替え等で「どの状態に起因するか」を渡すメタ情報です。これ自体は条件を追加せず、状態の有無の評価にはstatus／statusesを使います。未提供のflavorValueは条件不成立です。
+targetはplayer / actor / self / selectedEnemy / triggerEnemy / statusOwner。statusは通常actor、敵専用条件は通常selectedEnemyを基準にします。曖昧さを避けたい場合は明示してください。状態の有無はstatus／statusesで判定します。未提供のflavorValueは条件不成立です。
 
 ## フックと文章イベントを区別する
 

@@ -132,7 +132,14 @@ export function inspectModel(model) {
     if (n.kind === 'object') {
       if (!(context.template && s.name?.startsWith('Record<')) && !n.entries.some(e => !e.key)) for (const p of s.properties ?? []) if (!p.optional && !n.entries.some(e => e.key === p.name)) issue(n, `${path}.${p.name}`, '型定義の必須項目がありません。');
       const map = fieldsOf(n);
-      if (map.epRetaliation) {
+      if (s.name === 'CardCategoryRestriction' && unwrap(map.categories)?.kind === 'array' && !unwrap(map.categories).items.length) issue(n, path + '.categories', '制限するカード属性を1件以上指定してください。');
+      if (s.name === 'EnemyIntentOverride' && unwrap(map.pool)?.kind === 'string' && !unwrap(map.pool).value.trim()) issue(n, path + '.pool', '行動テーブルのキーを指定してください。');
+      if (map.additionalIntentPools) {
+        for (const key of Object.keys(fieldsOf(map.additionalIntentPools))) {
+          if (['normal', 'forced', 'e', 'b'].includes(key) || key.includes(':')) issue(n, path + '.additionalIntentPools.' + key, '既存の行動キーと区別できる名前を指定してください。');
+        }
+      }
+      if (['StatusDefinition', 'StatusDefinitionInput'].includes(s.name) && map.epRetaliation) {
         const counter = fieldsOf(map.epRetaliation);
         for (const key of ['amount', 'selfAmount']) {
           const amount = unwrap(counter[key])?.value;
@@ -186,7 +193,7 @@ export function inspectModel(model) {
           }
         }
       }
-      if (s.name === 'StatusDefinition') {
+      if (['StatusDefinition', 'StatusDefinitionInput'].includes(s.name)) {
         const label = unwrap(fieldsOf(map.visuals).appliedLabel);
         const parts = unwrap(map.epDamageParts);
         if (label?.value === 'connection' && (!parts || (parts.kind === 'array' && !['M', 'V', 'A'].includes(unwrap(parts.items[0])?.value)))) {
@@ -203,7 +210,7 @@ export function inspectModel(model) {
         const count = unwrap(fieldsOf(map.hpDrainProgress).count);
         if (count?.kind === 'number' && (!Number.isInteger(count.value) || count.value < 1)) issue(count, `${path}.hpDrainProgress.count`, '1以上の整数にしてください。');
       }
-      if (s.name === 'StatusDefinition' && map.durationTurns) {
+      if (['StatusDefinition', 'StatusDefinitionInput'].includes(s.name) && map.durationTurns) {
         const duration = unwrap(map.durationTurns);
         if (duration.kind === 'number' && (!Number.isInteger(duration.value) || duration.value < 1)) issue(duration, `${path}.durationTurns`, '持続ターン数は1以上の整数にしてください。');
         if (duration.value === 'stacks' && unwrap(map.singleStack)?.value) issue(duration, path + '.durationTurns', 'ターンを加算する場合、singleStackは併用できません。');

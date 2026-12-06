@@ -271,7 +271,7 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 
 `target` として `enemy`、`allEnemies`、`target` は条件型に存在しません。効果用の `EffectTarget` とは別です。対象不在時のstatus:notHasはtrueになり得ます。未提供のflavorValueはnotEqを含め条件不成立です。存在しない対象や値を「false」と同一視しないでください。
 
-`statuses` / `relicIds` / `enemyTraits` は単数項目より優先します。両方を同時指定せず、重複IDも入れません。`causeStatus` は原因状態を渡すメタ情報で、有無を調べる追加条件ではありません。
+`statuses` / `relicIds` / `enemyTraits` は単数項目より優先します。両方を同時指定せず、重複IDも入れません。
 
 ## 状態を正しく選ぶ
 

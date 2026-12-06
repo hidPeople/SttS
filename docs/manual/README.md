@@ -9,7 +9,7 @@
 | カード追加・コスト・効果・台詞 | [cards.ts](../../src/data/cards.ts) | CARD_DEFINITIONS / defineCard | [カード](cards.md) |
 | カード画像・特殊戦闘の画像差分・レアリティ縁 | [cardAppearance.ts](../../src/data/cardAppearance.ts) | CARD_ARTWORK、CARD_FRAME、CARD_RARITY_FINISH | [素材](assets.md) |
 | カードの自動説明・システム用語Tips | [cardText.ts](../../src/data/cardText.ts) | CARD_EFFECT_TEXT、CARD_TEXT_PHRASES、CARD_SYSTEM_TERMS | [カード](cards.md) |
-| カテゴリ色・使用可能カテゴリ | [cardCategories.ts](../../src/data/cardCategories.ts) | CARD_CATEGORY_COLORS、CRAVING_PLAYABLE_CARD_CATEGORIES | [カード](cards.md) |
+| カテゴリ色・カード使用制限 | [cardCategories.ts](../../src/data/cardCategories.ts)、[状態・レリックの設定](combatants.md#特殊行動カード制限の設定) | CARD_CATEGORY_COLORS、各効果のcardRestriction |
 | 効果・条件の記法 | [effectBuilders.ts](../../src/data/effectBuilders.ts) | effect、condition、defineCard等 | [効果・条件](effects.md) |
 | 敵・行動・出現ステージ | [enemies.ts](../../src/data/enemies.ts) | ENEMY_DEFINITIONS | [戦闘参加者](combatants.md) |
 | プレイヤー・初期デッキ・初期累計 | [player.ts](../../src/data/player.ts) | PLAYER_DEFINITION | [戦闘参加者](combatants.md) |

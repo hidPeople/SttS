@@ -1,3 +1,4 @@
+import { enemyIntentPool } from '../data/intentPools';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import type { Combatant, Enemy, Player } from './Combatants';
 import type { StatusEffect } from './types';
@@ -138,5 +139,6 @@ export function blocksTurnStartEpRecovery(player: Player): boolean {
 export function statusTargetAllowed(target: Combatant, status: StatusEffect, enemy?: Enemy): boolean {
   const definition = STATUS_DESCRIPTIONS[status];
   return Boolean(definition) && (!definition.requiresEp || target.maxEp > 0)
+    && (!enemy || !definition.enemyIntentOverride?.requirePoolOnEnemy || enemyIntentPool(enemy.definition, definition.enemyIntentOverride.pool).length > 0)
     && !definition.blockedEnemyTraits?.some(trait => enemy?.definition.traits?.includes(trait));
 }

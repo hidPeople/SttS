@@ -1,3 +1,4 @@
+import { passiveCardEpBonus } from '../models/passiveEffects';
 import { TipPanel } from '../ui/tipPanel';
 import { battleBgm } from '../models/bgm';
 import { createAudioSettings } from '../ui/audioSettings';
@@ -74,7 +75,9 @@ import { populatePileBrowser } from '../ui/pileBrowser';
 import { HoverTooltip } from '../ui/hoverTooltip';
 import { setPunctuationAwareWordWrap, TOOLTIP_LAYOUT } from '../ui/textLayout';
 import { BODY_PART_TOKENS, bodyPartDefaultName, bodyPartName, bodyPartStatPart, isBodyPartToken, type BodyPartNameLevel, type BodyPartToken } from '../data/bodyParts';
-import { canPlayCardDuringCraving, canPlayCardWhileBound, cardCategoryColor } from '../data/cardCategories';
+import { blockingCardRestriction } from '../models/statusRestrictions';
+import type { CardCategoryRestriction } from '../models/types';
+import { restrictionText, cardCategoryColor } from '../data/cardCategories';
 import { CARD_DEFINITIONS, createDeckDefinitions } from '../data/cards';
 // DEBUG_MODE_START
 import { appendDebugSettingsButtons, debugEncounterThreat } from '../debug/debugMode';
@@ -3005,7 +3008,7 @@ export class BattleScene extends Phaser.Scene {
           result.onApplied?.(context);
           if (context.source === 'card' && exactAmount === undefined && amount > 0) {
             this.pulseRelicIcons(this.relicTriggersForTiming(EFFECT_TIMINGS.Passive)
-              .filter(entry => entry.trigger.effects.some(e => e.kind === 'epDamage' && e.target === 'selectedEnemy' && e.amount !== 0))
+              .filter(entry => passiveCardEpBonus(entry.trigger) !== 0)
               .map(entry => entry.relic.id));
           }
           const show = (total: number) => {
@@ -3790,6 +3793,7 @@ export class BattleScene extends Phaser.Scene {
         orgasms: this.player.orgasmCount, carryBlock: this.player.relicIds.includes('livingClothes'),
         aftershocksBonus: () => relicStatusConsumptionBonus(this.player, 'Aftershocks'),
         owner: this.statusTooltipOwner === this.playerStatusIcons ? 'player' : enemy ? 'enemy' : undefined,
+        spreadStatus: this.statusTooltipStatus,
         extraTriggers: this.statusTooltipStatus && enemy?.definition.statusTriggers?.[this.statusTooltipStatus],
       };
     });
@@ -4828,14 +4832,9 @@ export class BattleScene extends Phaser.Scene {
     return this.cardPlayBlockReason(definition, instance) === undefined;
   }
 
-  private cardPlayBlockReason(definition: CardDefinition, instance?: CardInstance, selectedEnemy = this.enemy): 'bound' | 'craving' | 'condition' | undefined {
-    if (this.player.hasStatus('Bound') && !canPlayCardWhileBound(definition.categories)) {
-      return 'bound';
-    }
-
-    if (this.player.hasStatus('DesperateToCum') && !canPlayCardDuringCraving(definition.categories)) {
-      return 'craving';
-    }
+  private cardPlayBlockReason(definition: CardDefinition, instance?: CardInstance, selectedEnemy = this.enemy): CardCategoryRestriction | 'condition' | undefined {
+    const restriction = blockingCardRestriction(this.player.statuses, this.player.relicIds, definition.categories);
+    if (restriction) return restriction;
 
     if (targetOccupancyFailure(definition, selectedEnemy, this.enemies)) return 'condition';
     if (definition.connection && !definition.connection.fallbackPart && !connectedTargets(definition, this.enemies).length) return 'condition';
@@ -5210,16 +5209,13 @@ export class BattleScene extends Phaser.Scene {
     ), { selectedEnemy: failure.enemy, triggerEnemy: failure.enemy });
   }
 
-  private rejectCardPlay(container: Phaser.GameObjects.Container, reason: 'energy' | 'bound' | 'craving' | 'condition', definition?: CardDefinition, selectedEnemy = this.enemy): void {
+  private rejectCardPlay(container: Phaser.GameObjects.Container, reason: 'energy' | CardCategoryRestriction | 'condition', definition?: CardDefinition, selectedEnemy = this.enemy): void {
     const event = reason === 'energy'
       ? FLAVOR_EVENTS.Card.RejectEnergy
-      : reason === 'bound'
-        ? FLAVOR_EVENTS.Card.RejectBound
-        : reason === 'craving'
-          ? FLAVOR_EVENTS.Card.RejectCraving
-          : FLAVOR_EVENTS.Card.RejectCondition;
+      : typeof reason === 'object' && reason.rejectEvent ? reason.rejectEvent : FLAVOR_EVENTS.Card.RejectCondition;
     const occupancyMessage = reason === 'condition' && definition ? this.cardTargetOccupancyMessage(definition, selectedEnemy) : undefined;
-    if (occupancyMessage) this.addBattleLog('system', occupancyMessage);
+    if (typeof reason === 'object' && !reason.rejectEvent) this.addBattleLog('system', restrictionText(reason));
+    else if (occupancyMessage) this.addBattleLog('system', occupancyMessage);
     else if (reason === 'condition' && definition?.availability) this.addBattleLog('system', definition.availability.message);
     else this.addGlobalFlavorEvent(event, { source: 'card', actor: this.player });
     this.tweens.add({
@@ -5760,7 +5756,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     enemy.inOrgasmAftershocks = true;
-    if (enemy.hasStatus('Charm')) {
+    if (enemy.cancelsOrgasmAftershocks(this.player)) {
       enemy.clearOrgasmAftershocksIntent();
       return;
     }
@@ -6392,7 +6388,7 @@ export class BattleScene extends Phaser.Scene {
     return multiplier;
   }
 
-  private modifiedEnemyEpDamage(amount: number, enemy = this.enemy, includeRelics = true): number {
+  private modifiedEnemyEpDamage(amount: number, enemy = this.enemy, cardHit = true): number {
     if (amount <= 0) {
       return amount;
     }
@@ -6401,11 +6397,14 @@ export class BattleScene extends Phaser.Scene {
       return 0;
     }
 
-    const passiveBonus = this.relicTriggersForTiming(EFFECT_TIMINGS.Passive).reduce((sum, entry) => {
-      return sum + entry.trigger.effects
-        .filter((effect) => effect.kind === 'epDamage' && effect.target === 'selectedEnemy')
-        .reduce((effectSum, effect) => effectSum + effect.amount, 0);
-    }, 0);
+    let passiveBonus = 0;
+    if (cardHit) {
+      for (const entry of this.relicTriggersForTiming(EFFECT_TIMINGS.Passive)) passiveBonus += passiveCardEpBonus(entry.trigger);
+      for (const [status, count] of this.player.statuses) {
+        if (count <= 0) continue;
+        for (const trigger of STATUS_DESCRIPTIONS[status].triggers) passiveBonus += passiveCardEpBonus(trigger);
+      }
+    }
     let multiplier = 1;
     let copiedPart: EpDamagePart | undefined;
     for (const [status, stacks] of enemy.statuses) {
@@ -6419,7 +6418,7 @@ export class BattleScene extends Phaser.Scene {
     }
     multiplier *= this.statusRuntime.growthMultiplier(enemy);
     if (copiedPart) multiplier = this.playerEpDamageMultiplier([copiedPart]);
-    const base = amount + (includeRelics ? passiveBonus : 0);
+    const base = amount + passiveBonus;
     return multiplier === 1 ? base : Math.ceil(base * multiplier);
   }
 
@@ -6532,15 +6531,11 @@ export class BattleScene extends Phaser.Scene {
   private applyStatusToCombatant(target: Player | Enemy, status: StatusEffect, stacks: number, context?: Partial<BattleEventContext>): StatusApplicationResult {
     const definition = STATUS_DESCRIPTIONS[status];
     if (stacks <= 0 || !statusTargetAllowed(target, status, target instanceof Enemy ? target : undefined)) {
-      if (target instanceof Enemy && target.maxEp <= 0 && (definition?.sharesReceivedEp || definition?.copyPlayerSensitivity)) {
+      if (target instanceof Enemy && ((target.maxEp <= 0 && (definition?.sharesReceivedEp || definition?.copyPlayerSensitivity)) || (stacks > 0 && definition?.enemyIntentOverride?.requirePoolOnEnemy))) {
         this.showMissEffect(this.enemyEffectX(target), this.enemyEffectY(target));
         return { label: status + ' miss', changed: false };
       }
       return { label: `${status} blocked`, appliedStatus: status, changed: false };
-    }
-    if (target instanceof Enemy && status === 'Charm' && target.definition.intents_E.length === 0) {
-      this.showMissEffect(this.enemyEffectX(target), this.enemyEffectY(target));
-      return { label: 'Charm miss', changed: false };
     }
 
     const ownerType = target instanceof Enemy ? 'enemy' : 'player';
@@ -6597,7 +6592,7 @@ export class BattleScene extends Phaser.Scene {
       const gain = sharedStatusTurns(this.enemies, appliedStatus) - (this.player.statuses.get(appliedStatus) ?? 0);
       if (gain > 0) await this.applyStatusToCombatantWithTriggers(this.player, appliedStatus, gain, context);
     }
-    if (target instanceof Enemy && applied.changed && appliedStatus === 'Charm') {
+    if (target instanceof Enemy && applied.changed && STATUS_DESCRIPTIONS[appliedStatus].enemyIntentOverride?.cancelAftershocks) {
       target.clearOrgasmAftershocksIntent();
     }
     const beforeStacks = beforeStatuses.get(appliedStatus) ?? 0;
@@ -6967,7 +6962,7 @@ export class BattleScene extends Phaser.Scene {
           await this.consumeStatusWithNotice(actingEnemy, status);
         }
       }
-      actingEnemy.clearCharmIntent();
+      actingEnemy.clearSpecialIntent();
 
       const actingEnemyDefeated = actingEnemy.isDefeated;
       if (!actingEnemyDefeated) {
@@ -8642,7 +8637,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private enemyIntentDisplay(intent: ReturnType<Enemy['currentIntent']>, enemy = this.enemy): { segments: CardEffectSegment[] } {
-    const prefix = intent.causedByStatus ? `${this.statusDisplayName(intent.causedByStatus)}: ` : '';
+    const cause = intent.causedByStatus ? this.statusDisplayName(intent.causedByStatus) : intent.causedByRelic && localize(RELIC_DEFINITIONS[intent.causedByRelic].name);
+    const prefix = cause ? cause + ': ' : '';
     const segments: CardEffectSegment[] = [{ text: `${prefix}${localize(intent.label)} ` }];
 
     const rawHpDamage = this.intentEffectTotal(intent, enemy, 'hpDamage', 'player');

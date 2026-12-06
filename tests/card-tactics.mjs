@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 const server = await createServer({ optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
 try {
-  for (const path of ['models/comboRules', 'models/Deck', 'models/cardTactics', 'models/Combatants', 'models/conditions', 'models/statusRuntime', 'models/cardDescription', 'models/localization', 'models/types', 'models/RunState', 'models/saveCompatibility', 'data/cards', 'data/enemies', 'data/player', 'data/statuses', 'data/cardCategories', 'data/effectBuilders', 'data/cardTacticsUi']) {
+  for (const path of ['models/comboRules', 'models/Deck', 'models/cardTactics', 'models/Combatants', 'models/conditions', 'models/statusRestrictions','models/statusRuntime', 'models/cardDescription', 'models/localization', 'models/types', 'models/RunState', 'models/saveCompatibility', 'data/cards', 'data/enemies', 'data/player', 'data/statuses', 'data/cardCategories', 'data/effectBuilders', 'data/cardTacticsUi']) {
     Object.assign(m, await server.ssrLoadModule(`/src/${path}.ts`));
   }
 } finally { await server.close(); }

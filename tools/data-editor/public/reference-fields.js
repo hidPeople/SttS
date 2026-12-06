@@ -33,6 +33,7 @@ export const REFERENCE_FIELDS = {
 export function referenceFieldRule(key, declaration) {
   if (declaration === 'BGM_BINDINGS') return ['bgm', 'key'];
   if (declaration === 'CHARACTER_PORTRAIT_CARD_ALIASES') return ['cards', 'key'];
+  if (key === 'pool' && ['STATUS_DESCRIPTIONS', 'RELIC_DEFINITIONS'].includes(declaration)) return ['intentPools', 'key'];
   if (key === 'iconImage' && declaration === 'RELIC_DEFINITIONS') return ['relics', 'key'];
   return REFERENCE_FIELDS[key];
 }

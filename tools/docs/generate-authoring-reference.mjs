@@ -102,7 +102,7 @@ const types = ['LocalizedText', 'BattleLogKind', 'BattleEventSource', 'Condition
 // Select by actual names; required core contracts must always exist.
 const available = new Set(source('src/models/types.ts').statements.map(s => s.name?.getText()).filter(Boolean));
 for (const name of types) {
-  const p = name === 'LocalizedText' ? 'src/models/localization.ts' : 'src/models/types.ts';
+  const p = name === 'LocalizedText' ? 'src/models/localization.ts' : name === 'StatusEffect' ? 'src/data/statuses.ts' : 'src/models/types.ts';
   if (name !== 'LocalizedText' && !available.has(name)) {
     throw new Error(`Contract renamed: ${name}`);
   }
@@ -123,7 +123,7 @@ ref += '\n## 全状態IDと所有者\n\n';
 ref += '| ID | 英語名 | 日本語名 | allowedOwners | 系列と順位 | 表示抑止 |\n| --- | --- | --- | --- | --- | --- |\n';
 const statusPath = 'src/data/statuses.ts';
 const statusObject = object(declaration(statusPath, 'STATUS_DESCRIPTIONS').initializer);
-const ids = literals(declaration('src/models/types.ts', 'StatusEffect').type);
+const ids = literals(declaration(statusPath, 'StatusEffect').type);
 const namedStatuses = statusObject.properties.filter(ts.isPropertyAssignment);
 for (const id of ids) {
   const entry = namedStatuses.find(p => propName(p) === id);
@@ -164,9 +164,11 @@ const enemyPath = 'src/data/enemies.ts';
 for (const entry of object(declaration(enemyPath, 'ENEMY_DEFINITIONS').initializer).properties.filter(ts.isPropertyAssignment)) {
   ref += `\n### ${propName(entry)}\n\n`;
   const n = entry.initializer;
-  for (const key of ['name', 'traits', 'maxEp', 'intentEConditions', 'intentBConditions']) ref += `- ${key}: ${cell(textOf(prop(n, key), source(enemyPath)))}\n`;
-  for (const key of ['intents', 'intents_E', 'intents_B']) {
-    const array = prop(n, key);
+  for (const key of ['name', 'traits', 'maxEp']) ref += `- ${key}: ${cell(textOf(prop(n, key), source(enemyPath)))}\n`;
+  const pools = ['intents', 'intents_E', 'intents_B'].map(key => [key, prop(n, key)]);
+  const extra = prop(n, 'additionalIntentPools');
+  if (extra) for (const item of object(extra).properties.filter(ts.isPropertyAssignment)) pools.push([propName(item), item.initializer]);
+  for (const [key, array] of pools) {
     if (!array) continue;
     ref += `\n| ${key} の実行時添字 | id | label |\n| --- | --- | --- |\n`;
     arrayElements(array).forEach((it, i) => {

@@ -5,7 +5,7 @@ import ts from 'typescript';
 import { createServer } from 'vite';
 const server = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
-try { for (const name of ['models/Deck','models/Combatants','models/comboRules','models/cardTactics','models/conditions','models/statusRuntime','models/statusChanges','models/types','models/localization','models/RunState','models/saveCompatibility','data/cards','data/relics','data/player','data/enemies','data/statuses','data/effectBuilders']) Object.assign(m, await server.ssrLoadModule('/src/'+name+'.ts')); }
+try { for (const name of ['models/Deck','models/Combatants','models/comboRules','models/cardTactics','models/conditions','models/statusRestrictions','models/statusRuntime','models/statusChanges','models/types','models/localization','models/RunState','models/saveCompatibility','data/cards','data/relics','data/player','data/enemies','data/statuses','data/effectBuilders']) Object.assign(m, await server.ssrLoadModule('/src/'+name+'.ts')); }
 finally { await server.close(); }
 const { Deck, ComboRelics, Player, Enemy, CARD_DEFINITIONS: cards, RELIC_DEFINITIONS: relics, PLAYER_DEFINITION, ENEMY_DEFINITIONS } = m;
 const source = ts.createSourceFile('battle.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),99,true);

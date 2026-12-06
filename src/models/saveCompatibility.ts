@@ -1,3 +1,4 @@
+import { enemyIntentPool } from '../data/intentPools';
 import { createInitialRunState, MAX_ENCOUNTER_ENEMIES, type RunStateSnapshot } from './RunState';
 import type { RunSaveSlot } from './runSaves';
 import type { BattleSceneSaveState, SavedCardInstance } from './battleSave';
@@ -104,8 +105,8 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
       const combatant = (v: Record<string, unknown>, hp: number) => ({ hp: num(v.hp, hp), ep: num(v.ep), block: num(v.block), statuses: statusMap(v.statuses) });
       const enemies = enemyList.map((v, i) => {
         const e = object(v), def = ENEMY_DEFINITIONS[run.encounterEnemyIds[i]], special = object(e.specialIntent);
-        const pool = special.pool === 'b' ? 'b' as const : 'e' as const;
-        const intents = pool === 'b' ? def.intents_B ?? [] : def.intents_E;
+        const pool = typeof special.pool === 'string' ? special.pool : '';
+        const intents = enemyIntentPool(def, pool);
         const specialIndex = e.specialIntent === undefined ? 0 : int(special.index);
         return { ...combatant(e, def.maxHp), enemyId: def.id,
           intentIndex: int(e.intentIndex, 0, 0, Math.max(0, def.intents.length - 1)),

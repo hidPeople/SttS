@@ -761,6 +761,15 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 値の詳細: [BattleFlavorSet](reference-types.md#battleflavorset)
 
+## intentPools.ts
+
+[src/data/intentPools.ts](../../src/data/intentPools.ts) ／ [意味・単位・手順](combatants.md)
+
+### INTENT_POOL_NAMES
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+
 ## player.ts
 
 [src/data/player.ts](../../src/data/player.ts) ／ [意味・単位・手順](combatants.md)
@@ -814,7 +823,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
 | <code>states</code> | 必須 | <code>"Death"[]</code> | 基本状態。前ほど優先。 |
-| <code>statuses</code> | 必須 | <code>StatusEffect[]</code> | 前ほど優先。ファイル名で個数/残りターン数の閾値を指定可能。 |
+| <code>statuses</code> | 必須 | <code>import("C:/Git/repos/SttS/src/data/statuses").StatusEffect[]</code> | 前ほど優先。ファイル名で個数/残りターン数の閾値を指定可能。 |
 | <code>connections</code> | 必須 | <code>PortraitConnection[]</code> | 敵全体の接続状態。前ほど優先。 |
 | <code>relics</code> | 必須 | <code>string[]</code> | relics.tsのID。前ほど優先。 |
 | <code>events</code> | 必須 | <code>PortraitEvent[]</code> | 前ほど優先。既定では絶頂をEPdamageより前に置く。 |
@@ -868,6 +877,32 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 構造: <code>Record&lt;string, RelicDefinition&gt;</code>
 
 入力は [RelicDefinitionInput](reference-types.md#relicdefinitioninput)。
+
+## ruleTipText.ts
+
+[src/data/ruleTipText.ts](../../src/data/ruleTipText.ts) ／ [意味・単位・手順](combatants.md)
+
+### RULE_TIP_TEXT
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>comboRules.copyCategory</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>comboRules.selfOnlyEpDamage</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>comboRules.discardAttack</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>comboRules.promotionEnergy</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>comboRules.overhealBlockRatio</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>comboRules.generatedExhaustDamage</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>comboRules.retainAtTurnEnd</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>sharesReceivedEp</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>copyPlayerSensitivity</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>epRetaliation</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>epGrowthPerTurn</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>receivedEpDamage</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>preventEnergyRecovery</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>turnStartEnergy</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>preventTurnStartDraw</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>removeAboveHpRatio</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>epDamageTakenMultiplierPerOrgasm</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
 
 ## sprites.ts
 
@@ -1178,7 +1213,6 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 ## 非公開の設定とヘルパー
 
-- [cardCategories.ts](../../src/data/cardCategories.ts) のCRAVING_PLAYABLE_CARD_CATEGORIESはCardCategoryのSet。快楽渇望中に許可するカテゴリ。
 - [enemySprites.ts](../../src/data/enemySprites.ts) のspriteは素材設定の補完ヘルパー。引数と既定値を変える場合は全呼出しへの影響を確認。
 - [effectBuilders.ts](../../src/data/effectBuilders.ts) のdefineCard、defineEnemyIntent、defineRelic、effect、conditionは入力を正規化する関数。設定値ではありません。
 

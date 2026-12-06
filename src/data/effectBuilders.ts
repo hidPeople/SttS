@@ -1,4 +1,4 @@
-import { descriptionValues } from '../models/descriptionValues';
+import { descriptionValues, ruleDescription } from '../models/descriptionValues';
 import type {
   AttackAttribute,
   BattleFlavorSet,
@@ -59,13 +59,15 @@ type EnemyIntentInput = {
 };
 
 type RelicDefinitionInput = {
+  enemyIntentOverride?: RelicDefinition['enemyIntentOverride'];
+  cardRestriction?: RelicDefinition['cardRestriction'];
   comboRules?: RelicDefinition['comboRules'];
   iconImage?: RelicDefinition['iconImage'];
   iconText?: RelicDefinition['iconText'];
   iconColor?: RelicDefinition['iconColor'];
   name: RelicDefinition['name'];
   rarity: RelicDefinition['rarity'];
-  description: RelicDefinition['description'];
+  description?: RelicDefinition['description'];
   tipFlavor?: RelicDefinition['tipFlavor'];
   tipValue?: RelicDefinition['tipValue'];
   triggers: RelicTriggerDefinition[];
@@ -199,12 +201,14 @@ export function defineRelic(input: RelicDefinitionInput): RelicDefinition {
   return {
     id: '__fromRegistryKey__',
     comboRules: input.comboRules,
+    enemyIntentOverride: input.enemyIntentOverride,
+    cardRestriction: input.cardRestriction,
     iconImage: input.iconImage,
     iconText: input.iconText,
     iconColor: input.iconColor,
     name: input.name,
     rarity: input.rarity,
-    description: descriptionValues(input.description, input),
+    description: ruleDescription(input.description, input),
     tipFlavor: input.tipFlavor && descriptionValues(input.tipFlavor, input),
     tipValue: input.tipValue && descriptionValues(input.tipValue, input),
     triggers: input.triggers,
@@ -285,7 +289,6 @@ export function condition(
     relicIds: options.relicIds,
     value: options.value,
     valueKey: options.valueKey,
-    causeStatus: options.causeStatus,
   };
 }
 

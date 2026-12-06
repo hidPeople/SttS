@@ -5,7 +5,7 @@ import ts from 'typescript';
 import {createServer} from 'vite';
 import EventEmitter from 'eventemitter3';
 const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
-const {canPlayCardDuringCraving,canPlayCardWhileBound}=await server.ssrLoadModule('/src/data/cardCategories.ts');
+const {blockingCardRestriction}=await server.ssrLoadModule('/src/models/statusRestrictions.ts');
 const {evaluateConditions}=await server.ssrLoadModule('/src/models/conditions.ts');
 const {installEndTurnPrompt}=await server.ssrLoadModule('/src/ui/endTurnPrompt.ts');
 const {CARD_TACTICS_UI}=await server.ssrLoadModule('/src/data/cardTacticsUi.ts');
@@ -17,11 +17,11 @@ const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='Bat
 const names=['updateHud','cardPlayBlockReason','canPlayCardNow','refreshHandCardUsability','refreshHandCardUsabilities','setHandInputLocked'];
 const methods=names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
 const code=ts.transpileModule(`class Harness {${methods}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-const Harness=new Function('syncSharedStatuses','targetOccupancyFailure','canPlayCardDuringCraving','canPlayCardWhileBound','evaluateConditions','localize','MAX_HAND_SIZE','BAR_HEIGHT','RIBBON_HUD','CARD_TACTICS_UI',code+';return Harness;')(()=>{},targetOccupancyFailure,canPlayCardDuringCraving,canPlayCardWhileBound,evaluateConditions,x=>x,10,20,{nameGap:3},CARD_TACTICS_UI);
+const Harness=new Function('syncSharedStatuses','targetOccupancyFailure','blockingCardRestriction','evaluateConditions','localize','MAX_HAND_SIZE','BAR_HEIGHT','RIBBON_HUD','CARD_TACTICS_UI',code+';return Harness;')(()=>{},targetOccupancyFailure,blockingCardRestriction,evaluateConditions,x=>x,10,20,{nameGap:3},CARD_TACTICS_UI);
 function setup(){
- const h=new Harness(),statuses=new Set(),text=()=>({x:0,y:0,width:0,height:0,setText(){},setPosition(){},setY(){}});
+ const h=new Harness(),statuses=new Map(),text=()=>({x:0,y:0,width:0,height:0,setText(){},setPosition(){},setY(){}});
  h.tooltipHover={cancelWithin(){},refreshVisible(){}};
- Object.assign(h,{player:{definition:{name:'player'},hasStatus:id=>statuses.has(id),statuses,energy:2,hp:20,maxHp:30,block:0,ep:0},
+ Object.assign(h,{player:{relicIds:[],definition:{name:'player'},hasStatus:id=>statuses.has(id),statuses,energy:2,hp:20,maxHp:30,block:0,ep:0},
  playerBars:{hpY:100},playerHud:text(),enemyHud:text(),energyText:text(),energyMaxText:text(),deckPileText:text(),handPileText:text(),discardPileText:text(),exhaustedPileText:text(),
  deck:{drawPile:[],hand:[],discardPile:[],exhaustedPile:[]},cardViews:new Map(),exitingCardUids:new Set(),handInputLocked:false,deferCardPreviewUpdates:true,
  refreshPlayerPortrait(){},updateBars(){},updateEnemyHuds(){},renderStatusIcons(){},playerEffectiveMaxEp:()=>100,isPlayerMaxEpModified:()=>false,uiText:x=>x,battleEventContext:x=>x,
@@ -37,13 +37,13 @@ function setup(){
 test('mid-turn craving updates existing cards while numerical previews remain deferred, and clears on removal',()=>{
  const {h,statuses,attack,selfEp}=setup();h.hoveredCardUid=attack.card.uid;h.updateHud();assert.equal(attack.container.alpha,1);
  assert.equal(attack.selectionGlow.usable,true);
- statuses.add('DesperateToCum');assert.equal(h.canPlayCardNow(attack.card.definition),false);h.updateHud();
+ statuses.set('DesperateToCum',1);assert.equal(h.canPlayCardNow(attack.card.definition),false);h.updateHud();
  assert.equal(attack.container.alpha,0.45);assert.equal(selfEp.container.alpha,1);assert.equal(h.previewUpdates,0);
  assert.equal(attack.selectionGlow.usable,false);assert.equal(attack.selectionGlow.dimmed,true);
  statuses.delete('DesperateToCum');h.updateHud();assert.equal(attack.container.alpha,1);assert.equal(h.canPlayCardNow(attack.card.definition),true);
 });
 test('HUD refresh retains animation input locks, restores appearance on unlock and leaves exiting cards untouched',()=>{
- const {h,statuses,attack,selfEp}=setup();statuses.add('DesperateToCum');h.handInputLocked=true;
+ const {h,statuses,attack,selfEp}=setup();statuses.set('DesperateToCum',1);h.handInputLocked=true;
  h.exitingCardUids.add(selfEp.card.uid);selfEp.container.alpha=0.2;h.updateHud();
  assert.equal(attack.hitArea.enabled,false);assert.equal(selfEp.hitArea.enabled,false);assert.equal(selfEp.container.alpha,0.2);
  assert.equal(attack.selectionGlow.selected,false);assert.equal(selfEp.selectionGlow.selected,false);
@@ -51,7 +51,7 @@ test('HUD refresh retains animation input locks, restores appearance on unlock a
 });
 test('other status restrictions and energy cost colors also stay synchronized',()=>{
  const {h,statuses,attack,add}=setup(),noMotion=add('noMotion',['utility','noMotion'],3);
- statuses.add('Bound');h.updateHud();assert.equal(attack.container.alpha,0.45);assert.equal(noMotion.container.alpha,1);assert.equal(noMotion.costText.color,'#ff4d4d');
+ statuses.set('Bound',1);h.updateHud();assert.equal(attack.container.alpha,0.45);assert.equal(noMotion.container.alpha,1);assert.equal(noMotion.costText.color,'#ff4d4d');
  assert.equal(noMotion.selectionGlow.usable,false);assert.equal(noMotion.selectionGlow.dimmed,false);
  statuses.delete('Bound');h.player.energy=3;h.updateHud();assert.equal(attack.container.alpha,1);assert.equal(noMotion.costText.color,'#ffffff');
  assert.equal(noMotion.selectionGlow.usable,true);
@@ -62,8 +62,8 @@ test('end-turn prompt availability follows empty hands, energy and status restri
  h.refreshHandCardUsabilities();assert.equal(h.hasPlayableHandCard,true);
  h.player.energy=0;h.refreshHandCardUsabilities();assert.equal(h.hasPlayableHandCard,false);
  const free=add('free',['attack'],0);h.refreshHandCardUsabilities();assert.equal(h.hasPlayableHandCard,true);
- statuses.add('Bound');h.refreshHandCardUsabilities();assert.equal(h.hasPlayableHandCard,false);
- statuses.delete('Bound');statuses.add('DesperateToCum');h.refreshHandCardUsabilities();assert.equal(h.hasPlayableHandCard,false);
+ statuses.set('Bound',1);h.refreshHandCardUsabilities();assert.equal(h.hasPlayableHandCard,false);
+ statuses.delete('Bound');statuses.set('DesperateToCum',1);h.refreshHandCardUsabilities();assert.equal(h.hasPlayableHandCard,false);
  free.card.definition.categories=['lust'];h.refreshHandCardUsabilities();assert.equal(h.hasPlayableHandCard,true);
  h.exitingCardUids.add('free');h.refreshHandCardUsabilities();assert.equal(h.hasPlayableHandCard,false);
  h.deck.hand=[];h.refreshHandCardUsabilities();assert.equal(h.hasPlayableHandCard,false);

@@ -2,65 +2,7 @@ import type { Enemy, Player } from './Combatants';
 import type { LocalizedText } from './localization';
 import type { PlayerState } from '../data/playerStates';
 
-export type StatusEffect =
-  | 'PleasureReflection'
-  | 'SharedSensation'
-  | 'SensitivityTransfer'
-  | 'SuccubusFluid'
-  | 'Starvation'
-  | 'Hunger'
-  | 'ExtremeFatigue'
-  | 'Charm'
-  | 'Aphrodisiac'
-  | 'TurnedOn'
-  | 'InfestedA_AphrodisiacSlime'
-  | 'InfestedV_AphrodisiacSlime'
-  | 'Aftershocks'
-  | 'Horny'
-  | 'InHeat'
-  | 'Frustrated'
-  | 'DesperateToCum'
-  | 'IntrudedA'
-  | 'IntrudedV'
-  | 'IntrudedM'
-  | 'InsertA'
-  | 'InsertV'
-  | 'InsertM'
-  | 'InfestedA_Slime'
-  | 'InfestedV_Slime'
-  | 'MultipleOrgasms'
-  | 'OrgasmsHell'
-  | 'MultipleOrgasmsTorture'
-  | 'Fainted'
-  | 'Focused'
-  | 'Bound'
-  | 'Escaping'
-  | 'Binding'
-  | 'ASensitivityLv1'
-  | 'ASensitivityLv2'
-  | 'ASensitivityLv3'
-  | 'ASensitivityLv4'
-  | 'ASensitivityLv5'
-  | 'BSensitivityLv1'
-  | 'BSensitivityLv2'
-  | 'BSensitivityLv3'
-  | 'BSensitivityLv4'
-  | 'BSensitivityLv5'
-  | 'CSensitivityLv1'
-  | 'CSensitivityLv2'
-  | 'CSensitivityLv3'
-  | 'CSensitivityLv4'
-  | 'CSensitivityLv5'
-  | 'VSensitivityLv1'
-  | 'VSensitivityLv2'
-  | 'VSensitivityLv3'
-  | 'VSensitivityLv4'
-  | 'VSensitivityLv5'
-  | 'MSensitivityLv1'
-  | 'MSensitivityLv2'
-  | 'MSensitivityLv3'
-  | 'MSensitivityLv4'
-  | 'MSensitivityLv5';
+export type StatusEffect = import('../data/statuses').StatusEffect;
 export type AttackAttribute = 'strike' | 'slash' | 'slice' | 'love' | 'blackLove' | 'mucus' | 'aphrodisiacMucus';
 export const EP_DAMAGE_PARTS = ['A', 'B', 'C', 'V', 'M'] as const;
 export type EpDamagePart = typeof EP_DAMAGE_PARTS[number];
@@ -270,7 +212,6 @@ export interface ConditionDefinition {
   relicIds?: string[];
   value?: number | boolean;
   valueKey?: string;
-  causeStatus?: StatusEffect;
 }
 
 export interface CardDisplayNameRule {
@@ -427,7 +368,22 @@ export interface StatusTriggerDefinition {
   flavors?: BattleFlavorSet;
 }
 
+export interface EnemyIntentOverride {
+  pool: string; // e=誘惑、b=拘束。その他は敵のadditionalIntentPoolsのキー。
+  priority: number; // 大きいほど優先。同値なら敵の状態、プレイヤーの状態、レリックの順。
+  requirePoolOnEnemy?: boolean; // 対象敵に候補がなければ状態付与がMISS。
+  cancelAftershocks?: boolean; // 余韻の強制行動を取り消す。
+}
+export interface CardCategoryRestriction {
+  mode: 'allowOnly' | 'forbid';
+  categories: CardCategory[]; // いずれかの属性を持つカードを許可または禁止。
+  priority?: number; // 複数の制限が同時に拒否する場合のログ優先度。既定0。
+  rejectEvent?: BattleFlavorEvent; // 使用不可時の口上。省略時は制限文。
+}
+
 export interface StatusDefinition {
+  enemyIntentOverride?: EnemyIntentOverride;
+  cardRestriction?: CardCategoryRestriction;
   epRetaliation?: { amount: number; selfAmount: number }; // 敵の行動でプレイヤーが実EPダメージを受けるたび、スタックごとに攻撃元と自身へ与えるEP基本量。
   sharesReceivedEp?: boolean; // 同じ状態の全員で実被EP量を共有。プレイヤーの残り数は生存する敵の最大値。
   copyPlayerSensitivity?: EpDamagePart; // 敵の被EP倍率をプレイヤーの指定部位の現在倍率で置き換える。
@@ -542,6 +498,8 @@ export interface RelicComboRules {
   retainAtTurnEnd?: number; // ターン終了に選べる保留枚数。一時カードは選択不可。
 }
 export interface RelicDefinition {
+  enemyIntentOverride?: EnemyIntentOverride;
+  cardRestriction?: CardCategoryRestriction;
   comboRules?: RelicComboRules;
 
   id: string;
@@ -598,6 +556,7 @@ export interface EnemyIntent {
   chanceBonusTarget?: ConditionTarget;
   chanceBonusPerStack?: number;
   causedByStatus?: StatusEffect;
+  causedByRelic?: string;
   intentKey?: string;
   flavors?: BattleFlavorSet;
 }
@@ -701,8 +660,7 @@ export interface EnemyDefinition {
   intrusionPart?: LocalizedText;
   statusTriggers?: Partial<Record<StatusEffect, StatusTriggerDefinition[]>>;
   reactionRules?: EnemyReactionRule[];
-  intentEConditions: ConditionDefinition[];
-  intentBConditions?: ConditionDefinition[];
+  additionalIntentPools?: Record<string, EnemyIntent[]>; // e/b以外の行動候補。状態・レリックからキーで指定。
   intents: EnemyIntent[];
   intents_E: EnemyIntent[];
   intents_B?: EnemyIntent[];

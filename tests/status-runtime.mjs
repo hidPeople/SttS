@@ -8,6 +8,44 @@ try {
   const { ENEMY_DEFINITIONS } = await server.ssrLoadModule('/src/data/enemies.ts');
   const { STATUS_DESCRIPTIONS } = await server.ssrLoadModule('/src/data/statuses.ts');
   const { RUN_STATE, saveRunVitals, resetRunState } = await server.ssrLoadModule('/src/models/RunState.ts');
+  const { RELIC_DEFINITIONS } = await server.ssrLoadModule('/src/data/relics.ts');
+  const { defineRelic } = await server.ssrLoadModule('/src/data/effectBuilders.ts');
+  const { blockingCardRestriction } = await server.ssrLoadModule('/src/models/statusRestrictions.ts');
+  const { ruleDescription } = await server.ssrLoadModule('/src/models/descriptionValues.ts');
+  const { relicTipDescription } = await server.ssrLoadModule('/src/models/tipTerms.ts');
+  {
+    const player = new Player(PLAYER_DEFINITION);
+    const base = ENEMY_DEFINITIONS.grunt;
+    const angry = { ...base.intents[0], id: 'rage', conditions: [] };
+    const enemy = new Enemy({ ...base, additionalIntentPools: { anger: [angry] } });
+    const rule = { pool: 'anger', priority: 100, requirePoolOnEnemy: true };
+    STATUS_DESCRIPTIONS.TestAnger = { ...STATUS_DESCRIPTIONS.Charm, enemyIntentOverride: rule };
+    const restriction = { mode: 'forbid', categories: ['attack'] };
+    RELIC_DEFINITIONS.testRules = defineRelic({ name: 'Test', rarity: 'common', triggers: [], cardRestriction: restriction, enemyIntentOverride: rule });
+    try {
+      player.addStatus('Fainted');
+      assert.equal(enemy.currentIntent(player).causedByStatus, 'Fainted');
+      enemy.addStatus('Charm');
+      assert.equal(enemy.currentIntent(player).causedByStatus, 'Charm');
+      const ordinary = new Enemy(base);
+      assert.equal(statusTargetAllowed(ordinary, 'TestAnger', ordinary), false);
+      assert.equal(statusTargetAllowed(enemy, 'TestAnger', enemy), true);
+      enemy.addStatus('TestAnger');
+      assert.equal(enemy.currentIntent(player).id, 'rage');
+      const restored = new Enemy(enemy.definition);
+      restored.restore(enemy.snapshot());
+      assert.deepEqual(restored.snapshot().specialIntent, { pool: 'anger', index: 0 });
+      assert.equal(restored.currentIntent(player).causedByStatus, 'TestAnger');
+      player.relicIds.push('testRules'); enemy.statuses.delete('TestAnger');
+      assert.equal(enemy.currentIntent(player).causedByRelic, 'testRules');
+      assert.equal(blockingCardRestriction(new Map([['Bound', 1]]), player.relicIds, ['attack', 'noMotion']), restriction);
+      assert.equal(blockingCardRestriction(new Map([['Bound', 1]]), player.relicIds, ['utility', 'noMotion']), undefined);
+      assert.equal(blockingCardRestriction(new Map([['Bound', 0]]), [], ['attack']), undefined);
+      assert.match(relicTipDescription(RELIC_DEFINITIONS.testRules, 0, 'ja'), /属性：攻撃のカードは使用できない/);
+      assert.match(ruleDescription(undefined, { triggers: [{ timing: 'passive', effects: [{ kind: 'epDamage', target: 'selectedEnemy', amount: 4 }] }] }).ja, /EPダメージが4増える/);
+      assert.equal(ruleDescription(undefined, { triggers: [{ timing: 'turnStart', effects: [{ kind: 'epDamage', target: 'selectedEnemy', amount: 4 }] }] }).ja, '');
+    } finally { delete STATUS_DESCRIPTIONS.TestAnger; delete RELIC_DEFINITIONS.testRules; }
+  }
   const status = 'Aphrodisiac';
   const fresh = () => {
     const player = new Player(PLAYER_DEFINITION), clock = new StatusRuntime();

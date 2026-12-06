@@ -107,12 +107,12 @@ async function imageNames(relative = '') {
 }
 function referenceOptions(program) {
     const result = {};
-    for (const [file, name, group = file] of [['cards', 'CARD_DEFINITIONS'], ['relics', 'RELIC_DEFINITIONS'], ['statuses', 'STATUS_DESCRIPTIONS'], ['enemies', 'ENEMY_DEFINITIONS'], ['enemySprites', 'ENEMY_SPRITES'], ['sprites', 'EFFECT_SPRITES', 'effectSprites'], ['sprites', 'UI_SPRITES', 'uiSprites'], ['characterPortraits', 'CHARACTER_PORTRAITS', 'characterSprites'], ['conversations', 'CONVERSATIONS'], ['conversations', 'CONVERSATION_EVENTS', 'conversationEvents'], ['eventBattles', 'EVENT_BATTLES'], ['playerStates', 'PLAYER_STATE_CONDITIONS']]) {
+    for (const [file, name, group = file] of [['intentPools', 'INTENT_POOL_NAMES'], ['cards', 'CARD_DEFINITIONS'], ['relics', 'RELIC_DEFINITIONS'], ['statuses', 'STATUS_DESCRIPTIONS'], ['enemies', 'ENEMY_DEFINITIONS'], ['enemySprites', 'ENEMY_SPRITES'], ['sprites', 'EFFECT_SPRITES', 'effectSprites'], ['sprites', 'UI_SPRITES', 'uiSprites'], ['characterPortraits', 'CHARACTER_PORTRAITS', 'characterSprites'], ['conversations', 'CONVERSATIONS'], ['conversations', 'CONVERSATION_EVENTS', 'conversationEvents'], ['eventBattles', 'EVENT_BATTLES'], ['playerStates', 'PLAYER_STATE_CONDITIONS']]) {
         const rawDeclaration = analyze(program, root, `src/data/${file}.ts`).declarations.find(d => d.name === name)?.node;
         const decl = rawDeclaration?.kind === 'wrap' ? rawDeclaration.inner : rawDeclaration;
         result[group] = decl?.entries?.filter(e => e.key).map(e => {
             const obj = e.node.kind === 'call' ? e.node.args[0] : e.node;
-            const localizedName = obj?.entries?.find(p => p.key === 'name')?.node;
+            const localizedName = name === 'INTENT_POOL_NAMES' ? e.node : obj?.entries?.find(p => p.key === 'name')?.node;
             return { key: e.key, id: obj?.entries?.find(p => p.key === 'id')?.node.value ?? (name === 'CARD_DEFINITIONS' || name === 'RELIC_DEFINITIONS' ? e.key : undefined), label: localizedName?.args?.[1]?.value ?? localizedName?.entries?.find(p => p.key === 'ja')?.node.value ?? localizedName?.value ?? e.key,
                 assetFile: name === 'CHARACTER_PORTRAITS' ? e.key + '.png' : obj?.entries?.find(p => p.key === 'source')?.node.source.match(/image\/character\/([^'"`]+)/)?.[1],
                 definition: { file: `src/data/${file}.ts`, declaration: name, entry: e.key, name: e.key } };

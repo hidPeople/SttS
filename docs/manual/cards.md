@@ -43,7 +43,7 @@ sample: defineCard({
 }),
 ~~~
 
-カード下部には登録した全カテゴリの表示名（CARD_CATEGORY_NAMES）が定義順に「 / 」区切りで並びます。枠の色は先頭カテゴリで決まります。カテゴリの表示色は [cardCategories.ts](../../src/data/cardCategories.ts) の CARD_CATEGORY_COLORS、快楽渇望中に使用可能なカテゴリは同ファイルの CRAVING_PLAYABLE_CARD_CATEGORIES です。noMotionは拘束中の使用可否にも関係します。新カテゴリの追加には型・色・必要な制限処理を揃えます。
+カード下部には登録した全カテゴリの表示名（CARD_CATEGORY_NAMES）が定義順に「 / 」区切りで並びます。枠の色は先頭カテゴリで決まります。カテゴリの表示色は [cardCategories.ts](../../src/data/cardCategories.ts) の CARD_CATEGORY_COLORSです。快楽渇望や拘束中に使用できる属性は、それぞれの状態定義の cardRestriction に設定します。[特殊行動・カード制限の設定](combatants.md#特殊行動カード制限の設定)を参照してください。
 
 ## 選択・生成カード・戦闘中の成長
 

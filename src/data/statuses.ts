@@ -1,4 +1,4 @@
-import { descriptionValues } from '../models/descriptionValues';
+import { descriptionValues, ruleDescription } from '../models/descriptionValues';
 import { BODY_PART_MENU_NAMES } from './bodyParts';
 import {
   EFFECT_TIMINGS,
@@ -7,17 +7,85 @@ import {
   type EffectTiming,
   type EpDamagePart,
   type StatusDefinition,
-  type StatusEffect,
   type StatusModifierDefinition,
 } from '../models/types';
 import { localize, text as l } from '../models/localization';
 import { condition, effect } from './effectBuilders';
 
-function defineStatus(input: StatusDefinition): StatusDefinition {
-  const descriptionsByOwner = input.descriptionsByOwner && Object.fromEntries(
-    Object.entries(input.descriptionsByOwner).map(([owner, body]) => [owner, descriptionValues(body, input)]),
-  );
-  return { ...input, description: descriptionValues(input.description, input), tipFlavor: input.tipFlavor && descriptionValues(input.tipFlavor, input), descriptionsByOwner };
+export type StatusEffect =
+  | 'PleasureReflection'
+  | 'SharedSensation'
+  | 'SensitivityTransfer'
+  | 'SuccubusFluid'
+  | 'Starvation'
+  | 'Hunger'
+  | 'ExtremeFatigue'
+  | 'Charm'
+  | 'Aphrodisiac'
+  | 'TurnedOn'
+  | 'InfestedA_AphrodisiacSlime'
+  | 'InfestedV_AphrodisiacSlime'
+  | 'Aftershocks'
+  | 'Horny'
+  | 'InHeat'
+  | 'Frustrated'
+  | 'DesperateToCum'
+  | 'IntrudedA'
+  | 'IntrudedV'
+  | 'IntrudedM'
+  | 'InsertA'
+  | 'InsertV'
+  | 'InsertM'
+  | 'InfestedA_Slime'
+  | 'InfestedV_Slime'
+  | 'MultipleOrgasms'
+  | 'OrgasmsHell'
+  | 'MultipleOrgasmsTorture'
+  | 'Fainted'
+  | 'Focused'
+  | 'Bound'
+  | 'Escaping'
+  | 'Binding'
+  | 'ASensitivityLv1'
+  | 'ASensitivityLv2'
+  | 'ASensitivityLv3'
+  | 'ASensitivityLv4'
+  | 'ASensitivityLv5'
+  | 'BSensitivityLv1'
+  | 'BSensitivityLv2'
+  | 'BSensitivityLv3'
+  | 'BSensitivityLv4'
+  | 'BSensitivityLv5'
+  | 'CSensitivityLv1'
+  | 'CSensitivityLv2'
+  | 'CSensitivityLv3'
+  | 'CSensitivityLv4'
+  | 'CSensitivityLv5'
+  | 'VSensitivityLv1'
+  | 'VSensitivityLv2'
+  | 'VSensitivityLv3'
+  | 'VSensitivityLv4'
+  | 'VSensitivityLv5'
+  | 'MSensitivityLv1'
+  | 'MSensitivityLv2'
+  | 'MSensitivityLv3'
+  | 'MSensitivityLv4'
+  | 'MSensitivityLv5';
+
+type StatusDefinitionInput = Omit<StatusDefinition, 'description'> & { description?: StatusDefinition['description'] };
+
+function defineStatus(input: StatusDefinitionInput): StatusDefinition {
+  const description = ruleDescription(input.description, input);
+  const descriptionsByOwner: StatusDefinition['descriptionsByOwner'] = {};
+  for (const owner of input.allowedOwners) {
+    const authored = input.descriptionsByOwner?.[owner];
+    if (authored !== undefined) descriptionsByOwner[owner] = ruleDescription(authored, input, owner);
+    else if (owner === 'enemy' && input.allowedOwners.includes('player')) {
+      const enemyText = ruleDescription(input.description, input, owner);
+      if (localize(enemyText, 'ja') !== localize(description, 'ja') || localize(enemyText, 'en') !== localize(description, 'en')) descriptionsByOwner.enemy = enemyText;
+    }
+  }
+  return { ...input, description, tipFlavor: input.tipFlavor && descriptionValues(input.tipFlavor, input), descriptionsByOwner };
 }
 
 export type SensitivityLevel = 1 | 2 | 3 | 4 | 5;
@@ -37,7 +105,7 @@ export const PART_SENSITIVITY_LEVELS: Record<SensitivityLevel, SensitivityLevelC
   5: { requiredOrgasmCount: 1000, requiredEpDamage: 5000, conditionMode: 'or', epDamageMultiplier: 5 },
 };
 
-export type SensitivityStatusEffect = Extract<StatusEffect, `${EpDamagePart}SensitivityLv${SensitivityLevel}`>;
+export type SensitivityStatusEffect = `${EpDamagePart}SensitivityLv${SensitivityLevel}`;
 
 export function sensitivityStatusId(part: EpDamagePart, level: SensitivityLevel): SensitivityStatusEffect {
   return `${part}SensitivityLv${level}` as SensitivityStatusEffect;
@@ -128,8 +196,8 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
 // ===================================================================
     tipFlavor: l('Severe hunger and thirst leave you unable to move.', '強烈な飢えと渇きで身体が動かない。'),
     description: l(
-      '• You cannot recover energy, even at turn start.\n• Incoming EP damage becomes {value:receivedEpDamage}.\n• Take {value:effect.hpDamage.amount} HP damage on orgasm.\n• After {value:hpDrainProgress.count} HP drains, becomes Hunger.',
-      '・ターン開始時を含めエナジーが回復しない。\n・受けるEPダメージが{value:receivedEpDamage}になる。\n・絶頂時HPに{value:effect.hpDamage.amount}ダメージ。\n・HPドレインを{value:hpDrainProgress.count}回行うと空腹に変化。',
+      '{preventEnergyRecovery}\n{receivedEpDamage}\n• Take {value:effect.hpDamage.amount} HP damage on orgasm.\n{hpDrainProgress}',
+      '{preventEnergyRecovery}\n{receivedEpDamage}\n・絶頂時HPに{value:effect.hpDamage.amount}ダメージ。\n{hpDrainProgress}',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -187,8 +255,8 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
 // ===================================================================
     tipFlavor: l('Too hungry to regain strength.', 'お腹が空いて力が出ない。'),
     description: l(
-      '• Recover at most {value:turnStartEnergy} energy at turn start.\n• Removed after {value:hpDrainProgress.count} HP drains.',
-      '・ターン開始時に回復するエナジーは最大{value:turnStartEnergy}。\n・HPドレインを{value:hpDrainProgress.count}回行うと解除。',
+      '{turnStartEnergy}\n{hpDrainProgress}',
+      '{turnStartEnergy}\n{hpDrainProgress}',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -224,8 +292,8 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
 // ===================================================================
     tipFlavor: l('Too exhausted to move.', '体力が限界を迎えて身体が動かない。'),
     description: l(
-      '• Cannot draw at turn start.\n• Incoming EP damage becomes {value:receivedEpDamage}.\n• Removed when HP exceeds {value:removeAboveHpRatio|percent}% of maximum HP.',
-      '・ターン開始時にドローできない。\n・受けるEPダメージが{value:receivedEpDamage}になる。\n・HPが最大値の{value:removeAboveHpRatio|percent}%を超えると解除。',
+      '{preventTurnStartDraw}\n{receivedEpDamage}\n{removeAboveHpRatio}',
+      '{preventTurnStartDraw}\n{receivedEpDamage}\n{removeAboveHpRatio}',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -248,13 +316,10 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   ...defineSensitivityStatuses(),
 // ===================================================================
   Charm: defineStatus({
+    enemyIntentOverride: { pool: 'e', priority: 30, requirePoolOnEnemy: true, cancelAftershocks: true },
     visuals: { appliedLabel: 'pink', applied: { effect: 'love', count: 'addedStacks', owners: ['enemy'] } },
     name: l('Charm', '誘惑'),
 // ===================================================================
-    description: l(
-      '• The enemy switches to its Charm actions.',
-      '・敵の行動が誘惑時の行動に変わる。',
-    ),
     remain: 0,
     consumeEachTurn: 1,
     allowedOwners: ['enemy'],
@@ -332,8 +397,8 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
       ),
     },
     description: l(
-      '• Take {value:modifier.epDamageTakenMultiplier.amount}× EP damage for {value:durationTurns} turns. Duration refreshes on reapplication.\n• You do not recover EP at turn start.\n• Mucosal contact spreads Aphrodisiac to your partner.\n• At turn start, if you went the last {value:idleOrgasmsRule.turns} turns without an orgasm, your Arousal Level rises by {status:Horny.groupRank}.',
-      '・{value:durationTurns}ターン、被EPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。再付与で持続時間を更新。\n・プレイヤーはターン開始時のEP自然回復を停止する。\n・粘膜接触した相手も媚薬状態にする。\n・ターン開始時、直前の{value:idleOrgasmsRule.turns}ターンに一度も絶頂していなければ、欲情Lvが{status:Horny.groupRank}段階上がる。',
+      '• Take {value:modifier.epDamageTakenMultiplier.amount}× EP damage for {value:durationTurns} turns. Duration refreshes on reapplication.\n{preventTurnStartEpRecovery}\n{spreadRule}\n• At turn start, if you went the last {value:idleOrgasmsRule.turns} turns without an orgasm, your Arousal Level rises by {status:Horny.groupRank}.',
+      '・{value:durationTurns}ターン、被EPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。再付与で持続時間を更新。\n{preventTurnStartEpRecovery}\n{spreadRule}\n・ターン開始時、直前の{value:idleOrgasmsRule.turns}ターンに一度も絶頂していなければ、欲情Lvが{status:Horny.groupRank}段階上がる。',
     ),
     remain: 1,
     consumeEachTurn: 0,
@@ -530,12 +595,13 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   DesperateToCum: defineStatus({
+    cardRestriction: { mode: 'allowOnly', categories: ['lust', 'physiology'], rejectEvent: FLAVOR_EVENTS.Card.RejectCraving },
     visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
     name: l('Desperate to Cum', '快楽渇望'),
 // ===================================================================
     description: l(
-      '• EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}.\n• You cannot play a card unless it has the {cravingCategories} category.\n• At orgasm, this has a {value:trigger.playerOrgasm.chance|percent}% chance to clear. During a multiple-orgasm state it always clears. If it clears on your turn, gain {value:effect.energyGain.amount} energy.\n• At turn start, add {value:effect.addCardToHand.amount} RubOneOut.',
-      '・受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。\n・属性：{cravingCategories}のカード以外は使用できない。\n・絶頂時、{value:trigger.playerOrgasm.chance|percent}%の確率で解除される。連続絶頂系の状態なら必ず解除される。自分のターンに解除されるとエナジーを{value:effect.energyGain.amount}得る。\n・ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。',
+      '• EP damage received is multiplied by {value:modifier.epDamageTakenMultiplier.amount}.\n{cardRule}\n• At orgasm, this has a {value:trigger.playerOrgasm.chance|percent}% chance to clear. During a multiple-orgasm state it always clears. If it clears on your turn, gain {value:effect.energyGain.amount} energy.\n• At turn start, add {value:effect.addCardToHand.amount} RubOneOut.',
+      '・受けるEPダメージが{value:modifier.epDamageTakenMultiplier.amount}倍。\n{cardRule}\n・絶頂時、{value:trigger.playerOrgasm.chance|percent}%の確率で解除される。連続絶頂系の状態なら必ず解除される。自分のターンに解除されるとエナジーを{value:effect.energyGain.amount}得る。\n・ターン開始時、自慰を{value:effect.addCardToHand.amount}枚手札に加える。',
     ),
     remain: 1,
     consumeEachTurn: 0,
@@ -1238,13 +1304,15 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   Bound: defineStatus({
+    enemyIntentOverride: { pool: 'e', priority: 10 },
+    cardRestriction: { mode: 'allowOnly', categories: ['noMotion'], priority: 1, rejectEvent: FLAVOR_EVENTS.Card.RejectBound },
     visuals: { appliedLabel: 'pink' },
     name: l('Bound', '拘束'),
 // ===================================================================
     tipFlavor: l('Limbs and body are restrained.', '手足と体が拘束され動かせない。'),
     description: l(
-      '• You cannot play a card unless it has the Motionless category.',
-      '・属性：不動のカード以外は使用できない。',
+      '{cardRule}',
+      '{cardRule}',
     ),
     remain: 0,
     consumeEachTurn: 0,
@@ -1366,6 +1434,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   Binding: defineStatus({
+    enemyIntentOverride: { pool: 'b', priority: 40 },
     visuals: { appliedLabel: 'pink' },
     name: l('Binding', '拘束中'),
 // ===================================================================
@@ -1396,10 +1465,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     name: l('Pleasure Reflection', '快感反射'),
 // ===================================================================
     tipFlavor: l('Tease me and I’ll tease you right back!', '責められたら責め返す！'),
-    description: l(
-      '• Whenever an enemy action deals EP damage to you, deal {value:epRetaliation.amount} EP damage to that enemy. You take {value:epRetaliation.selfAmount} additional EP damage from the recoil.',
-      '・敵の行動でEPダメージを受けるたび、その敵のEPに{value:epRetaliation.amount}ダメージ。反動で自身のEPに追加で{value:epRetaliation.selfAmount}ダメージ。',
-    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -1413,10 +1478,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   SharedSensation: defineStatus({
     name: l('Shared Sensation', '感覚共有'),
 // ===================================================================
-    description: l(
-      '• When anyone sharing this sensation takes EP damage, everyone else linked to them takes the same amount.',
-      '・感覚を共有している誰かがEPダメージを受けると、他の全員も同じ量のEPダメージを受ける。',
-    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['player', 'enemy'],
@@ -1432,10 +1493,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   SensitivityTransfer: defineStatus({
     name: l('Sensitivity Transfer', '感度転写'),
 // ===================================================================
-    description: l(
-      '• EP damage taken uses the succubus’s current EP damage multiplier for {value:copyPlayerSensitivity}.',
-      '・受けるEPダメージ倍率がサキュバスと同じになる（{value:copyPlayerSensitivity}感度を参照）。',
-    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -1452,10 +1509,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     name: l('Succubus Fluid', '淫魔の体液'),
 // ===================================================================
     tipFlavor: l('Special saliva matured within a succubus\'s body.', 'サキュバスの体内で熟成された特殊な唾液。'),
-    description: l(
-      '• At the start of each player turn, multiply EP damage taken by {value:epGrowthPerTurn} per stack. Growth lasts for this battle.',
-      '・プレイヤーのターン開始時、1スタックにつき被EPダメージ倍率が{value:epGrowthPerTurn}倍になる。成長は戦闘中継続する。',
-    ),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['enemy'],
@@ -1468,6 +1521,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
 // ===================================================================
   Fainted: defineStatus({
+    enemyIntentOverride: { pool: 'e', priority: 20 },
     name: l('Fainted', '失神'),
 // ===================================================================
     description: l(

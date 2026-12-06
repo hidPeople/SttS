@@ -29,7 +29,7 @@ export interface EnemySnapshot extends CombatantSnapshot {
   intentUsage: [string, number][];
   inOrgasmAftershocks: boolean;
   hasForcedOrgasmAftershocksIntent: boolean;
-  specialIntent?: { pool: 'e' | 'b'; index: number };
+  specialIntent?: { pool: string; index: number };
 }
 
 export interface PlayerBattleSnapshot extends CombatantSnapshot {

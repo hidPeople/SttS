@@ -1,10 +1,12 @@
-import { conditionCauseStatus, evaluateConditions, firstMatchingCondition } from './conditions';
-import { statusTriggersForTiming } from '../data/statuses';
+import { evaluateConditions } from './conditions';
+import { enemyIntentPool } from '../data/intentPools';
+import { RELIC_DEFINITIONS } from '../data/relics';
+import { STATUS_DESCRIPTIONS, statusTriggersForTiming } from '../data/statuses';
 import { TURN_START_EP_RECOVERY } from '../data/player';
 import { EFFECT_TIMINGS } from './types';
 import { englishText } from './localization';
 import { energyRecovery, removeRecoveredRestrictions } from './statusRestrictions';
-import { EP_DAMAGE_PARTS, type BattleEventContext, type EnemyDefinition, type EnemyIntent, type EpDamagePart, type PlayerDefinition, type PlayerEpDamageRecord, type StatusEffect } from './types';
+import { EP_DAMAGE_PARTS, type BattleEventContext, type EnemyDefinition, type EnemyIntentOverride, type EnemyIntent, type EpDamagePart, type PlayerDefinition, type PlayerEpDamageRecord, type StatusEffect } from './types';
 import type { EnemySnapshot } from './battleSave';
 
 export class Combatant {
@@ -201,7 +203,7 @@ export class Enemy extends Combatant {
   // Flavor state survives a Charm intent override, until the enemy completes its next action.
   inOrgasmAftershocks = false;
   private intentIndex = 0;
-  private specialIntent?: { pool: 'e' | 'b'; intent: EnemyIntent };
+  private specialIntent?: { pool: string; intent: EnemyIntent };
   private forcedOrgasmAftershocksIntent?: EnemyIntent;
   private intentUsage = new Map<string, number>();
 
@@ -210,18 +212,21 @@ export class Enemy extends Combatant {
   }
 
   currentIntent(player: Player, enemies: Enemy[] = [this]): EnemyIntent {
-    const bIntentCause = this.activeBIntentCause(player, enemies);
-    const bIntents = this.definition.intents_B ?? [];
-    if (bIntentCause && bIntents.length > 0) {
-      return this.specialPoolIntent(bIntents, 'b', bIntentCause, player, enemies);
-    }
-
-    const eIntentCause = this.activeEIntentCause(player, enemies);
-    if (eIntentCause && this.definition.intents_E.length > 0) {
-      if (eIntentCause === 'Charm') {
-        this.clearOrgasmAftershocksIntent();
+    let selected: { rule: EnemyIntentOverride; cause: Pick<EnemyIntent, 'causedByStatus' | 'causedByRelic'>; intents: EnemyIntent[] } | undefined;
+    const consider = (rule: EnemyIntentOverride | undefined, status?: StatusEffect, relic?: string) => {
+      if (!rule || (selected && selected.rule.priority >= rule.priority)) return;
+      const intents = enemyIntentPool(this.definition, rule.pool);
+      if (intents.length) selected = { rule, intents, cause: status ? { causedByStatus: status } : { causedByRelic: relic } };
+    };
+    for (const owner of [this, player]) {
+      for (const [status, count] of owner.statuses) {
+        if (count > 0) consider(STATUS_DESCRIPTIONS[status].enemyIntentOverride, status);
       }
-      return this.specialPoolIntent(this.definition.intents_E, 'e', eIntentCause, player, enemies);
+    }
+    for (const id of player.relicIds) consider(RELIC_DEFINITIONS[id]?.enemyIntentOverride, undefined, id);
+    if (selected) {
+      if (selected.rule.cancelAftershocks) this.clearOrgasmAftershocksIntent();
+      return this.specialPoolIntent(selected.intents, selected.rule.pool, selected.cause, player, enemies);
     }
 
     if (this.forcedOrgasmAftershocksIntent) {
@@ -236,13 +241,13 @@ export class Enemy extends Combatant {
     return this.normalIntent(player, enemies);
   }
 
-  private specialPoolIntent(intents: EnemyIntent[], pool: 'e' | 'b', cause: StatusEffect, player: Player, enemies: Enemy[]): EnemyIntent {
+  private specialPoolIntent(intents: EnemyIntent[], pool: string, cause: Pick<EnemyIntent, 'causedByStatus' | 'causedByRelic'>, player: Player, enemies: Enemy[]): EnemyIntent {
     if (this.specialIntent?.pool === pool) {
       const key = this.intentKeyFor(intents, this.specialIntent.intent, pool);
       if (this.isIntentUsable(this.specialIntent.intent, key, player, enemies)) {
         return {
           ...this.specialIntent.intent,
-          causedByStatus: cause,
+          ...cause,
           intentKey: key,
         };
       }
@@ -258,19 +263,9 @@ export class Enemy extends Combatant {
     this.specialIntent = { pool, intent: choice.intent };
     return {
       ...choice.intent,
-      causedByStatus: cause,
+      ...cause,
       intentKey: choice.key,
     };
-  }
-
-  private activeBIntentCause(player: Player, enemies: Enemy[]): StatusEffect | undefined {
-    const matchingCondition = firstMatchingCondition(this.definition.intentBConditions ?? [], this.intentContext(player, undefined, undefined, enemies));
-    return conditionCauseStatus(matchingCondition);
-  }
-
-  private activeEIntentCause(player: Player, enemies: Enemy[]): StatusEffect | undefined {
-    const matchingCondition = firstMatchingCondition(this.definition.intentEConditions, this.intentContext(player, undefined, undefined, enemies));
-    return conditionCauseStatus(matchingCondition);
   }
 
   advanceIntent(intent: EnemyIntent, player: Player, enemies: Enemy[] = [this]): void {
@@ -284,7 +279,7 @@ export class Enemy extends Combatant {
       return;
     }
 
-    if (intent.causedByStatus) {
+    if (intent.causedByStatus || intent.causedByRelic) {
       return;
     }
 
@@ -302,8 +297,16 @@ export class Enemy extends Combatant {
     }
   }
 
-  clearCharmIntent(): void {
+  clearSpecialIntent(): void {
     this.specialIntent = undefined;
+  }
+
+  cancelsOrgasmAftershocks(player: Player): boolean {
+    const cancels = (rule?: EnemyIntentOverride) => rule?.cancelAftershocks && enemyIntentPool(this.definition, rule.pool).length > 0;
+    for (const owner of [this, player]) {
+      for (const [status, count] of owner.statuses) if (count > 0 && cancels(STATUS_DESCRIPTIONS[status].enemyIntentOverride)) return true;
+    }
+    return player.relicIds.some(id => cancels(RELIC_DEFINITIONS[id]?.enemyIntentOverride));
   }
 
   hasOrgasmAftershocksIntent(): boolean {
@@ -342,7 +345,7 @@ export class Enemy extends Combatant {
     return { ...intents[this.intentIndex], intentKey: this.intentKey('normal', this.intentIndex) };
   }
 
-  private eligibleIntents(intents: EnemyIntent[], pool: 'normal' | 'e' | 'b', player: Player, enemies: Enemy[]): { intent: EnemyIntent; key: string }[] {
+  private eligibleIntents(intents: EnemyIntent[], pool: string, player: Player, enemies: Enemy[]): { intent: EnemyIntent; key: string }[] {
     return intents
       .map((intent, index) => ({ intent, key: this.intentKey(pool, index) }))
       .filter(({ intent, key }) => this.isIntentUsable(intent, key, player, enemies));
@@ -367,17 +370,17 @@ export class Enemy extends Combatant {
     };
   }
 
-  private intentKeyFor(intents: EnemyIntent[], intent: EnemyIntent, pool: 'normal' | 'e' | 'b'): string {
+  private intentKeyFor(intents: EnemyIntent[], intent: EnemyIntent, pool: string): string {
     const index = intents.indexOf(intent);
     return this.intentKey(pool, Math.max(0, index));
   }
 
-  private intentKey(pool: 'normal' | 'e' | 'b', index: number): string {
+  private intentKey(pool: string, index: number): string {
     return `${pool}:${index}`;
   }
 
   snapshot(): EnemySnapshot {
-    const specialIntents = this.specialIntent?.pool === 'b' ? this.definition.intents_B ?? [] : this.definition.intents_E;
+    const specialIntents = this.specialIntent ? enemyIntentPool(this.definition, this.specialIntent.pool) : [];
     return {
       enemyId: this.definition.id, hp: this.hp, ep: this.ep, block: this.block,
       statuses: [...this.statuses], intentIndex: this.intentIndex, intentUsage: [...this.intentUsage],
@@ -395,7 +398,7 @@ export class Enemy extends Combatant {
     this.inOrgasmAftershocks = snapshot.inOrgasmAftershocks;
     this.forcedOrgasmAftershocksIntent = snapshot.hasForcedOrgasmAftershocksIntent ? forcedIntent : undefined;
     const special = snapshot.specialIntent;
-    const intents = special?.pool === 'b' ? this.definition.intents_B ?? [] : this.definition.intents_E;
+    const intents = special ? enemyIntentPool(this.definition, special.pool) : [];
     this.specialIntent = special && intents[special.index] ? { pool: special.pool, intent: intents[special.index] } : undefined;
   }
 }

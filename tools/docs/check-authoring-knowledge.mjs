@@ -13,7 +13,7 @@ const reference = read('docs/ai-authoring/02-current-reference.md');
 const sf = ts.createSourceFile('types.ts', read('src/models/types.ts'), ts.ScriptTarget.Latest, true);
 const contracts = new Map(sf.statements.filter(s => s.name).map(s => [s.name.getText(sf), s]));
 const kinds = contracts.get('ConditionKind').type.types.map(t => t.literal.text);
-const statuses = contracts.get('StatusEffect').type.types.map(t => t.literal.text);
+const statuses = ts.createSourceFile('statuses.ts', read('src/data/statuses.ts'), ts.ScriptTarget.Latest, true).statements.find(s => ts.isTypeAliasDeclaration(s) && s.name.text === 'StatusEffect').type.types.map(t => t.literal.text);
 const events = [];
 for (const st of sf.statements) if (ts.isVariableStatement(st)) for (const d of st.declarationList.declarations) {
   if (d.name.getText(sf) !== 'FLAVOR_EVENTS') continue;

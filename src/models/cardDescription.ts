@@ -47,11 +47,16 @@ export function statusTipDescription(status: StatusEffect, language: Language, r
   return formatNamedDescription(statusTipHeading(status, language), lines.join('\n'), language,
     { flavor: definition.tipFlavor && resolve(definition.tipFlavor), values });
 }
-export function cardTermDescription(term: CardTerm, carryBlock = false, language: Language = SETTINGS_STATE.language, owner?: StatusOwner, aftershocksBonus?: () => number): string {
+export function cardTermDescription(term: CardTerm, carryBlock = false, language: Language = SETTINGS_STATE.language, owner?: StatusOwner, aftershocksBonus?: () => number, spreadStatus?: StatusEffect): string {
   if (!isCardSystemTerm(term)) return statusTipDescription(term, language, text => localizeGameText(text, language, undefined, aftershocksBonus), owner);
   const definition = CARD_SYSTEM_TERMS[term];
-  const description = term === 'block' && carryBlock ? CARD_BLOCK_CARRY_DESCRIPTION : definition.description;
-  const spread = term === 'mucosalContact' ? STATUS_DESCRIPTIONS.Aphrodisiac.spreadRule : undefined;
+  let description = term === 'block' && carryBlock ? CARD_BLOCK_CARRY_DESCRIPTION : definition.description;
+  const spread = term === 'mucosalContact' ? (spreadStatus && STATUS_DESCRIPTIONS[spreadStatus]?.spreadRule || STATUS_DESCRIPTIONS.Aphrodisiac.spreadRule) : undefined;
+  if (spread && (!spread.appliedStatuses?.length || !spread.cardSelfEpDamageParts?.length)) {
+    description = localizeGameText(description, language).split('\n\n').filter(section =>
+      section.includes('{contactStatuses}') ? spread.appliedStatuses?.length : spread.cardSelfEpDamageParts?.length,
+    ).join('\n\n').replace(/^(?:[①②]|[12]\.)\s*/, '');
+  }
   const replacements = spread && {
     contactStatuses: (spread.appliedStatuses ?? []).map(id => localizeGameText(STATUS_DESCRIPTIONS[id].name, language)).join(language === 'ja' ? '・' : ', '),
     contactParts: (spread.cardSelfEpDamageParts ?? []).map(part => localizeGameText(bodyPartDefaultName(part), language)).join(language === 'ja' ? '、' : ' or '),

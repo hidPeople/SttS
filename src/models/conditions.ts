@@ -22,21 +22,6 @@ export function evaluateConditions(
   return conditions.every((condition) => evaluateCondition(condition, context));
 }
 
-export function firstMatchingCondition(
-  conditions: readonly ConditionDefinition[] | undefined,
-  context: BattleEventContext,
-): ConditionDefinition | undefined {
-  return conditions?.find((condition) => evaluateCondition(condition, context));
-}
-
-export function conditionCauseStatus(condition: ConditionDefinition | undefined): StatusEffect | undefined {
-  if (!condition) {
-    return undefined;
-  }
-
-  return condition.causeStatus ?? condition.status;
-}
-
 function evaluateCondition(condition: ConditionDefinition, context: BattleEventContext): boolean {
   if (condition.kind === 'status') {
     return evaluateStatusCondition(condition, context);
@@ -193,7 +178,7 @@ function conditionValue(condition: ConditionDefinition, context: BattleEventCont
     const definition = target?.definition;
     if (!definition) return undefined;
     if (condition.kind === 'enemyHasEIntents') return definition.intents_E.length > 0;
-    return [...definition.intents, ...definition.intents_E, ...(definition.intents_B ?? [])].some(intent =>
+    return [...definition.intents, ...definition.intents_E, ...(definition.intents_B ?? []), ...Object.values(definition.additionalIntentPools ?? {}).flat()].some(intent =>
       intent.effects.some(effect => effect.kind === 'status' && effect.target === 'player' && effect.status === 'Bound'));
   }
   if (condition.kind === 'cardsPlayedThisTurn') {

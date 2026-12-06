@@ -104,7 +104,7 @@ condition('status', 'has', { target: 'player', statuses: ['InHeat', 'Frustrated'
 
 operatorはeq（等しい）、notEq、gt（超）、gte（以上）、lt（未満）、lte（以下）、has、notHasです。値比較にはvalue、所持判定には対象IDを指定します。真偽条件はeq/notEqとvalue: true/falseで記述します。statusesの数値比較は候補状態の合計スタック数、relicIdsやenemyTraitsは該当個数との比較です。
 
-targetはplayer / actor / self / selectedEnemy / triggerEnemy / statusOwner。statusは通常actor、敵専用条件は通常selectedEnemyを基準にします。曖昧さを避けたい場合は明示してください。causeStatusは条件成立後の行動切り替え等で「どの状態に起因するか」を渡すメタ情報です。これ自体は条件を追加せず、状態の有無の評価にはstatus／statusesを使います。未提供のflavorValueは条件不成立です。
+targetはplayer / actor / self / selectedEnemy / triggerEnemy / statusOwner。statusは通常actor、敵専用条件は通常selectedEnemyを基準にします。曖昧さを避けたい場合は明示してください。状態の有無はstatus／statusesで判定します。未提供のflavorValueは条件不成立です。
 
 ## フックと文章イベントを区別する
 
@@ -432,8 +432,8 @@ PLAYER_PORTRAIT.battleScaleは画像全体の共通倍率です。[立ち絵設�
 | --- | --- | --- |
 | id / name / maxHp / maxEp | 必須 | キーと同じID、日英名、最大値。maxEpが0の敵はEPを持たない |
 | stages / threat | 必須 | 通常出現を許可するステージ配列と抽選用脅威度。stages空配列なら通常抽選から除外 |
-| intentEConditions / intents / intents_E | 必須 | Eプール条件、通常プール、Eプール。空配列可 |
-| intentBConditions / intents_B | 任意 | Bプール条件・行動。Eより優先 |
+| intents / intents_E | 必須 | 通常行動／誘惑時の行動（e）。誘惑時の行動は空配列可 |
+| intents_B / additionalIntentPools | 任意 | 拘束時の行動（b）／新しいキーごとの行動配列 |
 | isGiant | 任意 | 巨大敵の編成扱い。省略false |
 | sprite / spriteRules | 任意 | ENEMY_SPRITESキー／条件差し替え。詳細は素材章 |
 | traits | 任意 | EnemyTrait配列。反応や状態付与制限に利用 |
@@ -449,7 +449,7 @@ PLAYER_PORTRAIT.battleScaleは画像全体の共通倍率です。[立ち絵設�
 敵行動・反応行動の `status / self` による挿入・侵入（InsertA/V/M、IntrudedA/V/M）付与は、effects内の位置にかかわらずダメージより先に実行します。同時に複数付与する場合の付与同士の順序は配列順です。通常の状態付与処理では、1体の敵が持てる挿入状態はInsertA/V/Mのいずれか1つだけです。既に挿入中の敵への追加挿入は拒否し、先の接続は解除しません。別々の敵が空いている別部位へ挿入することは可能です。Intruded系はこの敵単位の制限に含めず、既存の部位占有制約で判定します。他の状態付与・解除の順序は変えません。接続時の状態伝播も先に発動するため、その後のEP計算・絶頂フックは接続後の状態を使います。行動成功率の抽選を通らない時は、先行付与も発生しません。
 
 
-B→E→強制絶頂余韻行動→通常の順で候補を決めます。intents_Eが空の敵は誘惑の対象効果を受けません。すでに付与された誘惑は、拘束などのB行動が優先された場合も、その敵の行動終了時に1スタック消費します。状態が変われば行動予告の選択も更新されます。行動に派生するダメージ集計値は手入力しません。
+現行の設定ではB→E→強制絶頂余韻行動→通常の順で候補を決めます。intents_Eが空の敵は誘惑の対象効果を受けません。すでに付与された誘惑は、拘束などのB行動が優先された場合も、その敵の行動終了時に1スタック消費します。状態が変われば行動予告の選択も更新されます。行動に派生するダメージ集計値は手入力しません。
 
 死亡文では`{connectionParts}`で、死亡確定時の当該敵のInsert／Intruded部位名を表示できます。状態解除後の現在値ではなく原因時点の記録を使い、M/V/A順に既定部位名を列挙します。未接続では空文字です。複数部位を一つだけと描写しないために使い、寄生目的のselfHpDamage死亡と撃破による排出は区別します。
 
@@ -459,13 +459,23 @@ EnemyReactionRuleはid・trigger必須、effectsまたはvariantsで結果を指
 
 conditionsは追加条件、priorityは大きい順（省略0）、timingはbeforePlayerSelfEpDamageまたはafterPlayerSelfEpDamage（省略時）です。高優先の成立ルールを1件実行して終了します。variantsはid・effects必須、conditions・flavors任意。成立したvariantsからランダム選択します。フレーバーの先頭一致方式とは異なります。新しい反応種類を増やすには実行器対応も必要です。
 
+## 特殊行動・カード制限の設定
+
+状態とレリックには共通の任意項目があります。
+
+- 敵行動は enemyIntentOverride で指定します。敵の状態はその敵だけ、プレイヤーの状態と所持レリックは各敵が対象です。pool は行動テーブルのキー、priority は数値が大きいほど優先です。空のテーブルは飛ばし、同値なら敵の状態、プレイヤーの状態、レリックの順に選びます。requirePoolOnEnemy を true にすると対応する敵にだけ状態を付与できます。cancelAftershocks は敵の余韻行動を取り消す場合に指定します。
+- 怒り時行動を増やす例では、敵に additionalIntentPools.anger で行動配列を登録し、状態に enemyIntentOverride: { pool: 'anger', priority: 25 } を指定します。日英の行動名は src/data/intentPools.ts の INTENT_POOL_NAMES.anger に登録します。同じテーブルを使う別の状態には enemyIntentOverride だけを追加します。
+- 攻撃カードを封じる例は cardRestriction: { mode: 'forbid', categories: ['attack'] } です。複数属性のカードも攻撃を含めば禁止されます。allowOnly は指定属性のいずれかを含むカードだけを許可します。複数の制限がある時はすべて満たす必要があります。rejectEvent は拒否時に流す既存の口上を指定する任意項目です。複数の制限に該当する場合、拒否ログには priority が最も高い制限を使います（省略時0）。
+- Passive の epDamage / selectedEnemy は、正のカードEP攻撃の各ヒットに amount を加算します。被EP倍率より先に加算し、プレイヤーが所持する状態・レリックごとに1回適用します。
+- 上記の効果と ruleTipText.ts に登録した専用項目は、効果の設定から日英の説明が追加されます。本文の特定の行に置く場合は {intentRule}、{cardRule}、{passiveEpBonus}、または {comboRules.copyCategory} のような専用項目名で位置を指定します。
+
 ## 状態異常
 
-[statuses.ts](../../src/data/statuses.ts) のSTATUS_DESCRIPTIONSが正本です。キーは [types.ts](../../src/models/types.ts) のStatusEffectにも定義します。既存状態IDを新しい状態へ流用しないでください。生成される感度状態は生成元設定を編集します。
+[statuses.ts](../../src/data/statuses.ts) のSTATUS_DESCRIPTIONSが正本です。新しいIDは同じファイルの StatusEffect と STATUS_DESCRIPTIONS に登録します。既存状態IDを新しい状態へ流用しないでください。生成される感度状態は生成元設定を編集します。
 
 | 項目 | 必須 | 意味・省略時 |
 | --- | --- | --- |
-| name / description | 必須 | Tipsの見出しと効果説明。異なる効果は改行して箇条書きにする |
+| name / description | 名称は必須。本文は任意 | 自動で説明される効果のほかに書きたい本文。異なる効果は改行して箇条書きにする |
 | tipFlavor | 任意 | 日英の導入文。Tipsでは見出しの次に表示し、効果の箇条書きとの間に半行分の余白を置く。省略すると見出しの直後に効果説明が続く |
 | remain | 必須 | 0=戦闘後解除、1=引継ぎ |
 | consumeEachTurn | 必須 | 0=通常のターン消費なし、1=通常のターン消費あり |
@@ -534,7 +544,7 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 
 レリックには `description` に効果説明、任意の `tipFlavor` に導入文、任意の `tipValue` に現在値の表示を書きます。いずれも日英のテキストです。戦闘・報酬・関連Tipsでは「名称 → 導入文 → 効果説明 → 現在値」の順に表示し、省略した欄の余白も詰めます。契約の淫紋は `tipValue` で `{relicEpDamageMultiplier}` を参照します。
 
-[relics.ts](../../src/data/relics.ts) のRELIC_DEFINITIONSでdefineRelicを使います。登録キーが一意なレリックIDになり、defineRelic内へidを重ねて書く必要はありません。name・rarity・description・triggersが必須。counter・flavors・epDamageTakenMultiplierPerOrgasm・idleOrgasmsRuleは任意。counterはアイコンに出す数値で、省略時は表示しません。自動的に回数を数える機能ではありません。triggerはtiming・effects必須、conditions・chance・flavors任意です。敵文脈が必要な効果は、対応するイベントで使います。
+[relics.ts](../../src/data/relics.ts) のRELIC_DEFINITIONSでdefineRelicを使います。登録キーが一意なレリックIDになり、defineRelic内へidを重ねて書く必要はありません。name・rarity・triggersが必須です。自動生成で表せる項目だけの場合、descriptionは省略できます。counter・flavors・epDamageTakenMultiplierPerOrgasm・idleOrgasmsRuleは任意。counterはアイコンに出す数値で、省略時は表示しません。自動的に回数を数える機能ではありません。triggerはtiming・effects必須、conditions・chance・flavors任意です。敵文脈が必要な効果は、対応するイベントで使います。
 
 アイコン用の`iconText`（文字列または日英テキスト）・`iconColor`（0xRRGGBB）・`iconImage`（画像を共有するレリックid）は任意です。画像は`image/icon/Relic/id.png`を自動検出し、画像未配置・読込失敗時は代替文字と背景色を使用します。省略値や参照方法は[レリックアイコン](../manual/assets.md#レリックアイコン)を参照してください。
 
@@ -641,7 +651,7 @@ sample: defineCard({
 }),
 ~~~
 
-カード下部には登録した全カテゴリの表示名（CARD_CATEGORY_NAMES）が定義順に「 / 」区切りで並びます。枠の色は先頭カテゴリで決まります。カテゴリの表示色は [cardCategories.ts](../../src/data/cardCategories.ts) の CARD_CATEGORY_COLORS、快楽渇望中に使用可能なカテゴリは同ファイルの CRAVING_PLAYABLE_CARD_CATEGORIES です。noMotionは拘束中の使用可否にも関係します。新カテゴリの追加には型・色・必要な制限処理を揃えます。
+カード下部には登録した全カテゴリの表示名（CARD_CATEGORY_NAMES）が定義順に「 / 」区切りで並びます。枠の色は先頭カテゴリで決まります。カテゴリの表示色は [cardCategories.ts](../../src/data/cardCategories.ts) の CARD_CATEGORY_COLORSです。快楽渇望や拘束中に使用できる属性は、それぞれの状態定義の cardRestriction に設定します。[特殊行動・カード制限の設定](../manual/combatants.md#特殊行動カード制限の設定)を参照してください。
 
 ## 選択・生成カード・戦闘中の成長
 

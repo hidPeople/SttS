@@ -4,11 +4,6 @@ import { condition, defineEnemyIntent, effect } from './effectBuilders';
 
 const intruded: StatusEffect[] = ['IntrudedA', 'IntrudedV', 'IntrudedM'];
 const inserted: StatusEffect[] = ['InsertA', 'InsertV', 'InsertM'];
-const charmIntentConditions = [
-  condition('status', 'has', { target: 'self', status: 'Charm', causeStatus: 'Charm' }),
-  condition('status', 'has', { target: 'player', status: 'Fainted', causeStatus: 'Fainted' }),
-  condition('status', 'has', { target: 'player', status: 'Bound', causeStatus: 'Bound' }),
-];
 const notIntruded = [condition('status', 'notHas', { target: 'self', statuses: intruded })];
 const hasIntruded = [condition('status', 'has', { target: 'self', statuses: intruded })];
 const hasIntrudedA = [condition('status', 'has', { target: 'self', status: 'IntrudedA' })];
@@ -21,7 +16,6 @@ const hasInsertedV = [condition('status', 'has', { target: 'self', status: 'Inse
 const hasBothIntruded = [...hasIntrudedA, ...hasIntrudedV];
 const hasOnlyIntrudedA = [...hasIntrudedA, condition('status', 'notHas', { target: 'self', status: 'IntrudedV' })];
 const hasOnlyIntrudedV = [...hasIntrudedV, condition('status', 'notHas', { target: 'self', status: 'IntrudedA' })];
-const bindingIntentConditions = [condition('status', 'has', { target: 'self', status: 'Binding', causeStatus: 'Binding' })];
 const playerNotBound = [condition('status', 'notHas', { target: 'player', status: 'Bound' })];
 const noInsertAt = (part: Extract<EpDamagePart, 'A' | 'V' | 'M'>) => [
   condition('bodyPartStatus', 'notHas', { parts: [part], bodyPartStatusKinds: ['insert'] }),
@@ -183,7 +177,6 @@ const GRUNT_DEFINITION: EnemyDefinition = {
       maleInsertReaction('V'),
       maleInsertFallbackAReaction(),
     ],
-    intentEConditions: charmIntentConditions,
     deathNarrations: [
       { cause: 'hpDamage', text: l('{enemy} was defeated.', '{enemy}を倒した。') },
       { cause: 'hpDrain', text: l('{enemy} was drained dry.', '{enemy}の精気を吸いつくした。') },
@@ -395,7 +388,6 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
       maleInsertReaction('V'),
       maleInsertFallbackAReaction(),
     ],
-    intentEConditions: [],
     deathNarrations: [
       { cause: 'hpDamage', text: l('{enemy} was destroyed.', '{enemy}を破壊した。') },
     ],
@@ -542,7 +534,6 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
     ],
-    intentEConditions: charmIntentConditions,
     deathNarrations: [
       { cause: 'selfHpDamage', intentIds: ['parasiteA', 'parasiteV'], text: l('{enemy} burrowed deep into {player} and infested her.', '{enemy}は{player}の体内に深く潜り込み寄生した。') },
       { cause: 'hpDamage', requiredStatuses: ['IntrudedM'], text: l("{enemy}'s core breaks. Its body loses its shape and flows out of {connectionParts}.", "{enemy}のコアが砕け、形を失った体が{connectionParts}から流れ出た。") },
@@ -848,7 +839,6 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         { timing: EFFECT_TIMINGS.TurnStart, effects: [effect('status', 'player', 1, { status: 'Aphrodisiac' })] },
       ]
     },
-    intentEConditions: charmIntentConditions,
     intents: [
       defineEnemyIntent({
         label: l('Ramming', '飛びつき'),
@@ -1169,8 +1159,6 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       ],
     },
-    intentEConditions: charmIntentConditions,
-    intentBConditions: bindingIntentConditions,
     deathNarrations: [
       { cause: 'selfHpDamage', intentIds: ['parasiteA', 'parasiteV', 'doubleParasite'], text: l('{enemy} burrowed deep into {player} and infested her.', '{enemy}は{player}の体内に深く潜り込み寄生した。') },
       { cause: 'hpDamage', requiredStatuses: ['IntrudedM'], text: l("All of {enemy}'s cores break. Its body loses its shape and flows out of {connectionParts}.", "{enemy}のコアがすべて砕け、形を失った体が{connectionParts}から流れ出た。") },

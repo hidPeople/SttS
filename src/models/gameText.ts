@@ -1,5 +1,4 @@
 import { BODY_PART_TOKENS, bodyPartDefaultName } from '../data/bodyParts';
-import { cravingCategoryNames } from '../data/cardCategories';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { TURN_START_EP_RECOVERY } from '../data/player';
 import { expandDescriptionText } from './descriptionValues';
@@ -43,7 +42,6 @@ export function localizeGameText(
   }
 
   const defaultBodyPartReplacements: Record<string, string> = {};
-  if (localized.includes('{cravingCategories}')) defaultBodyPartReplacements.cravingCategories = cravingCategoryNames(language);
   if (localized.includes('{aftershocks')) {
     const trigger = STATUS_DESCRIPTIONS.Aftershocks.triggers.find(t => t.timing === EFFECT_TIMINGS.TurnStart && t.consumeRule === 'allWhileEnergy');
     defaultBodyPartReplacements.aftershocksInitialFreeStacks = String(statusInitialFreeStacks(trigger));

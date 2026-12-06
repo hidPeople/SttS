@@ -12,7 +12,7 @@ const chapters = {
   cardCategories: 'cards', cards: 'cards', cardText: 'cards', cardTacticsUi: 'cards', cardAppearance: 'assets', characterPortraits: 'assets',
   conversationAppearance: 'presentation', conversations: 'events', conversationTransitions: 'events',
   effectBuilders: 'effects', enemies: 'combatants', enemySprites: 'assets', eventBattles: 'events', epPresentation: 'presentation',
-  flavorCatalog: 'effects', player: 'combatants', playerStates: 'effects', portraitFactors: 'assets', portraitTouch: 'presentation', rarities: 'combatants',
+  ruleTipText: 'combatants', intentPools: 'combatants', flavorCatalog: 'effects', player: 'combatants', playerStates: 'effects', portraitFactors: 'assets', portraitTouch: 'presentation', rarities: 'combatants',
   relics: 'combatants', sprites: 'assets', statuses: 'combatants', tutorialTips: 'events', ui: 'presentation',
 };
 const printer = ts.createPrinter({ removeComments: true });
@@ -43,7 +43,7 @@ const sourceLink = sf => '[' + rel(sf) + '](../../' + rel(sf) + ')';
 const refs = {
   bgm: 'bgm直下の音源ID（拡張子なし）。nullは停止、省略は継続',
   status: 'statuses.ts / STATUS_DESCRIPTIONS（StatusEffect）', statuses: 'StatusEffect。所有者別の初期状態はStatusApplication',
-  nextStatus: 'statuses.ts / STATUS_DESCRIPTIONS', purgeStatus: 'StatusEffect（生成した除去カードの原因）', repeatWhileStatus: 'StatusEffect', chanceBonusStatus: 'StatusEffect', requiredStatuses: 'StatusEffect[]', causeStatus: 'StatusEffect', blockedEnemyTraits: 'EnemyTrait',
+  nextStatus: 'statuses.ts / STATUS_DESCRIPTIONS', purgeStatus: 'StatusEffect（生成した除去カードの原因）', repeatWhileStatus: 'StatusEffect', chanceBonusStatus: 'StatusEffect', requiredStatuses: 'StatusEffect[]', blockedEnemyTraits: 'EnemyTrait',
   cardId: 'cards.ts / CARD_DEFINITIONSのキー', cardIds: 'cards.ts / CARD_DEFINITIONSのキー', deckIds: 'cards.ts / CARD_DEFINITIONSのキー', startingDeckIds: 'cards.ts / CARD_DEFINITIONSのキー',
   highlightCardId: 'cards.ts / CARD_DEFINITIONSのキー', relatedCardIds: 'cards.ts / CARD_DEFINITIONSのキー配列', relicId: '所持relicIds内のID（新規登録はキーとidを一致）', relicIds: '所持レリックID配列', excludedRelicIds: 'relics.ts / RELIC_DEFINITIONSのキー配列（イベント開始時の初期所持から除外）',
   enemyIds: 'enemies.ts / ENEMY_DEFINITIONSのキー', sprite: 'enemySprites.ts / ENEMY_SPRITESのキー', spriteIds: 'sprites.ts / EFFECT_SPRITESのキー',
@@ -92,8 +92,8 @@ const seen = new Set();
 for (const sf of sources) for (const node of sf.statements) {
   if (!ts.isInterfaceDeclaration(node) && !ts.isTypeAliasDeclaration(node)) continue;
   const name = node.name.text;
-  if (seen.has(name) || runtimeOnly.has(name)) continue;
-  const allowed = rel(sf) === 'src/models/localization.ts' ? name === 'LocalizedText' : exported(node) || ['CardDefinitionInput', 'EnemyIntentInput', 'RelicDefinitionInput', 'CardCategories', 'ColoredCardCategory'].includes(name);
+  if (seen.has(name) || runtimeOnly.has(name) || (name === 'StatusEffect' && rel(sf) === 'src/models/types.ts')) continue;
+  const allowed = rel(sf) === 'src/models/localization.ts' ? name === 'LocalizedText' : exported(node) || ['CardDefinitionInput', 'EnemyIntentInput', 'RelicDefinitionInput', 'StatusDefinitionInput', 'CardCategories', 'ColoredCardCategory'].includes(name);
   if (!allowed) continue;
   seen.add(name);
   typeLines.push('## ' + name, '', '定義: ' + sourceLink(sf) + ' ／ [使い方](' + chapterForType(name) + '.md)', '');
@@ -166,7 +166,6 @@ for (const sf of sources.filter(s => rel(s).startsWith('src/data/') || rel(s) ==
 }
 // Non-exported but user-editable category selection; helper implementation is not a config object.
 cfgLines.push('## 非公開の設定とヘルパー', '',
-  '- [cardCategories.ts](../../src/data/cardCategories.ts) のCRAVING_PLAYABLE_CARD_CATEGORIESはCardCategoryのSet。快楽渇望中に許可するカテゴリ。',
   '- [enemySprites.ts](../../src/data/enemySprites.ts) のspriteは素材設定の補完ヘルパー。引数と既定値を変える場合は全呼出しへの影響を確認。',
   '- [effectBuilders.ts](../../src/data/effectBuilders.ts) のdefineCard、defineEnemyIntent、defineRelic、effect、conditionは入力を正規化する関数。設定値ではありません。', '',
   '生成元: tools/docs/generate-reference.mjs。手編集せず、意味の説明は該当マニュアルへ追加してください。', '');
@@ -181,7 +180,7 @@ function addTypeLinks(text) {
 }
 const navigation = '\n主な入力: [カード](#carddefinitioninput) / [効果](#effectdefinition) / [条件](#conditiondefinition) / [敵](#enemydefinition) / [行動](#enemyintentinput) / [状態](#statusdefinition) / [レリック](#relicdefinitioninput) / [プレイヤー](#playerdefinition) / [会話](#conversationpage) / [Tips](#tutorialtipdefinition) / [立ち絵](#characterportraitplacement) / [スプライト](#spritedefinition)\n';
 const normalize = text => text.replaceAll('\r\n', '\n');
-const typeOutput = addTypeLinks(typeLines.join('\n')).replace('## StatusEffect', navigation + '\n## StatusEffect');
+const typeOutput = addTypeLinks(typeLines.join('\n')).replace(/^## /m, navigation + '\n## ');
 const outputs = new Map([['docs/manual/reference-types.md', normalize(typeOutput)], ['docs/manual/reference-config.md', normalize(cfgLines.join('\n'))]]);
 let failed = false;
 for (const [file, text] of outputs) {

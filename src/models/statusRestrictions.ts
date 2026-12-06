@@ -1,6 +1,7 @@
+import { RELIC_DEFINITIONS } from '../data/relics';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import type { Player } from './Combatants';
-import type { StatusEffect } from './types';
+import type { CardCategory, CardCategoryRestriction, StatusEffect } from './types';
 
 export function activeRestrictions(player: Player) {
   return [...player.statuses].filter(([, count]) => count > 0)
@@ -50,4 +51,18 @@ export function recordHpDrain(player: Player): void {
       if (rule.nextStatus) { player.addStatus(rule.nextStatus, 1); player.statusDrainCounts.delete(rule.nextStatus); }
     }
   }
+}
+
+export function blockingCardRestriction(statuses: ReadonlyMap<StatusEffect, number>, relics: readonly string[], categories: CardCategory[]): CardCategoryRestriction | undefined {
+  let blocked: CardCategoryRestriction | undefined;
+  const consider = (rule?: CardCategoryRestriction) => {
+    if (!rule || (blocked && (blocked.priority ?? 0) >= (rule.priority ?? 0))) return;
+    const matches = categories.some(category => rule.categories.includes(category));
+    if (rule.mode === 'forbid' ? matches : !matches) blocked = rule;
+  };
+  for (const [status, count] of statuses) {
+    if (count > 0) consider(STATUS_DESCRIPTIONS[status]?.cardRestriction);
+  }
+  for (const id of relics) consider(RELIC_DEFINITIONS[id]?.cardRestriction);
+  return blocked;
 }

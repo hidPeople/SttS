@@ -9,12 +9,6 @@
 
 主な入力: [カード](#carddefinitioninput) / [効果](#effectdefinition) / [条件](#conditiondefinition) / [敵](#enemydefinition) / [行動](#enemyintentinput) / [状態](#statusdefinition) / [レリック](#relicdefinitioninput) / [プレイヤー](#playerdefinition) / [会話](#conversationpage) / [Tips](#tutorialtipdefinition) / [立ち絵](#characterportraitplacement) / [スプライト](#spritedefinition)
 
-## StatusEffect
-
-定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
-
-<code>'PleasureReflection' &#124; 'SharedSensation' &#124; 'SensitivityTransfer' &#124; 'SuccubusFluid' &#124; 'Starvation' &#124; 'Hunger' &#124; 'ExtremeFatigue' &#124; 'Charm' &#124; 'Aphrodisiac' &#124; 'TurnedOn' &#124; 'InfestedA_AphrodisiacSlime' &#124; 'InfestedV_AphrodisiacSlime' &#124; 'Aftershocks' &#124; 'Horny' &#124; 'InHeat' &#124; 'Frustrated' &#124; 'DesperateToCum' &#124; 'IntrudedA' &#124; 'IntrudedV' &#124; 'IntrudedM' &#124; 'InsertA' &#124; 'InsertV' &#124; 'InsertM' &#124; 'InfestedA_Slime' &#124; 'InfestedV_Slime' &#124; 'MultipleOrgasms' &#124; 'OrgasmsHell' &#124; 'MultipleOrgasmsTorture' &#124; 'Fainted' &#124; 'Focused' &#124; 'Bound' &#124; 'Escaping' &#124; 'Binding' &#124; 'ASensitivityLv1' &#124; 'ASensitivityLv2' &#124; 'ASensitivityLv3' &#124; 'ASensitivityLv4' &#124; 'ASensitivityLv5' &#124; 'BSensitivityLv1' &#124; 'BSensitivityLv2' &#124; 'BSensitivityLv3' &#124; 'BSensitivityLv4' &#124; 'BSensitivityLv5' &#124; 'CSensitivityLv1' &#124; 'CSensitivityLv2' &#124; 'CSensitivityLv3' &#124; 'CSensitivityLv4' &#124; 'CSensitivityLv5' &#124; 'VSensitivityLv1' &#124; 'VSensitivityLv2' &#124; 'VSensitivityLv3' &#124; 'VSensitivityLv4' &#124; 'VSensitivityLv5' &#124; 'MSensitivityLv1' &#124; 'MSensitivityLv2' &#124; 'MSensitivityLv3' &#124; 'MSensitivityLv4' &#124; 'MSensitivityLv5'</code>
-
 ## AttackAttribute
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
@@ -250,7 +244,6 @@
 | <code>relicIds</code> | 任意 | <code>string[]</code> | 所持レリックID配列 |
 | <code>value</code> | 任意 | <code>number &#124; boolean</code> |  |
 | <code>valueKey</code> | 任意 | <code>string</code> |  |
-| <code>causeStatus</code> | 任意 | <code>StatusEffect</code> | StatusEffect |
 
 ## CardDisplayNameRule
 
@@ -413,14 +406,40 @@
 | <code>order</code> | 任意 | <code>number</code> |  |
 | <code>flavors</code> | 任意 | <code>BattleFlavorSet</code> | types.ts / FLAVOR_EVENTS → BattleFlavorSet |
 
+## EnemyIntentOverride
+
+定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>pool</code> | 必須 | <code>string</code> | e=誘惑、b=拘束。その他は敵のadditionalIntentPoolsのキー。 |
+| <code>priority</code> | 必須 | <code>number</code> | 大きいほど優先。同値なら敵の状態、プレイヤーの状態、レリックの順。 |
+| <code>requirePoolOnEnemy</code> | 任意 | <code>boolean</code> | 対象敵に候補がなければ状態付与がMISS。 |
+| <code>cancelAftershocks</code> | 任意 | <code>boolean</code> | 余韻の強制行動を取り消す。 |
+
+## CardCategoryRestriction
+
+定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
+
+関連する型: [CardCategory](reference-types.md#cardcategory) / [BattleFlavorEvent](reference-types.md#battleflavorevent)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>mode</code> | 必須 | <code>'allowOnly' &#124; 'forbid'</code> |  |
+| <code>categories</code> | 必須 | <code>CardCategory[]</code> | types.ts / CardCategory。いずれかの属性を持つカードを許可または禁止。 |
+| <code>priority</code> | 任意 | <code>number</code> | 複数の制限が同時に拒否する場合のログ優先度。既定0。 |
+| <code>rejectEvent</code> | 任意 | <code>BattleFlavorEvent</code> | 使用不可時の口上。省略時は制限文。 |
+
 ## StatusDefinition
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](combatants.md)
 
-関連する型: [EpDamagePart](reference-types.md#epdamagepart) / [StatusVisualKey](reference-types.md#statusvisualkey) / [AttackAttribute](reference-types.md#attackattribute) / [StatusOwner](reference-types.md#statusowner) / [StatusEffect](reference-types.md#statuseffect) / [LocalizedText](reference-types.md#localizedtext) / [ConditionDefinition](reference-types.md#conditiondefinition) / [StatusTriggerDefinition](reference-types.md#statustriggerdefinition) / [EnemyTrait](reference-types.md#enemytrait) / [BattleLogKind](reference-types.md#battlelogkind) / [StatusNoticeLevel](reference-types.md#statusnoticelevel) / [BattleFlavorSet](reference-types.md#battleflavorset)
+関連する型: [EnemyIntentOverride](reference-types.md#enemyintentoverride) / [CardCategoryRestriction](reference-types.md#cardcategoryrestriction) / [EpDamagePart](reference-types.md#epdamagepart) / [StatusVisualKey](reference-types.md#statusvisualkey) / [AttackAttribute](reference-types.md#attackattribute) / [StatusOwner](reference-types.md#statusowner) / [StatusEffect](reference-types.md#statuseffect) / [LocalizedText](reference-types.md#localizedtext) / [ConditionDefinition](reference-types.md#conditiondefinition) / [StatusTriggerDefinition](reference-types.md#statustriggerdefinition) / [EnemyTrait](reference-types.md#enemytrait) / [BattleLogKind](reference-types.md#battlelogkind) / [StatusNoticeLevel](reference-types.md#statusnoticelevel) / [BattleFlavorSet](reference-types.md#battleflavorset)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
+| <code>enemyIntentOverride</code> | 任意 | <code>EnemyIntentOverride</code> |  |
+| <code>cardRestriction</code> | 任意 | <code>CardCategoryRestriction</code> |  |
 | <code>epRetaliation</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | 敵の行動でプレイヤーが実EPダメージを受けるたび、スタックごとに攻撃元と自身へ与えるEP基本量。 |
 | <code>epRetaliation.amount</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>epRetaliation.selfAmount</code> | 親を設定時必須 | <code>number</code> |  |
@@ -688,7 +707,7 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](combatants.md)
 
-関連する型: [LocalizedText](reference-types.md#localizedtext) / [EnemySpriteRule](reference-types.md#enemyspriterule) / [EnemyTrait](reference-types.md#enemytrait) / [StatusEffect](reference-types.md#statuseffect) / [StatusTriggerDefinition](reference-types.md#statustriggerdefinition) / [EnemyReactionRule](reference-types.md#enemyreactionrule) / [ConditionDefinition](reference-types.md#conditiondefinition) / [EnemyDeathNarration](reference-types.md#enemydeathnarration)
+関連する型: [LocalizedText](reference-types.md#localizedtext) / [EnemySpriteRule](reference-types.md#enemyspriterule) / [EnemyTrait](reference-types.md#enemytrait) / [StatusEffect](reference-types.md#statuseffect) / [StatusTriggerDefinition](reference-types.md#statustriggerdefinition) / [EnemyReactionRule](reference-types.md#enemyreactionrule) / [EnemyDeathNarration](reference-types.md#enemydeathnarration)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
@@ -705,8 +724,7 @@
 | <code>intrusionPart</code> | 任意 | <code>LocalizedText</code> |  |
 | <code>statusTriggers</code> | 任意 | <code>Partial&lt;Record&lt;StatusEffect, StatusTriggerDefinition[]&gt;&gt;</code> |  |
 | <code>reactionRules</code> | 任意 | <code>EnemyReactionRule[]</code> |  |
-| <code>intentEConditions</code> | 必須 | <code>ConditionDefinition[]</code> |  |
-| <code>intentBConditions</code> | 任意 | <code>ConditionDefinition[]</code> |  |
+| <code>additionalIntentPools</code> | 任意 | <code>Record&lt;string, EnemyIntent[]&gt;</code> | e/b以外の行動候補。状態・レリックからキーで指定。 |
 | <code>intents</code> | 必須 | <code>EnemyIntent[]</code> |  |
 | <code>intents_E</code> | 必須 | <code>EnemyIntent[]</code> |  |
 | <code>intents_B</code> | 任意 | <code>EnemyIntent[]</code> |  |
@@ -1039,21 +1057,23 @@
 
 定義: [src/data/effectBuilders.ts](../../src/data/effectBuilders.ts) ／ [使い方](combatants.md)
 
-関連する型: [RelicComboRules](reference-types.md#reliccomborules) / [LocalizedText](reference-types.md#localizedtext) / [Rarity](reference-types.md#rarity) / [RelicTriggerDefinition](reference-types.md#relictriggerdefinition) / [StatusEffect](reference-types.md#statuseffect) / [BattleFlavorSet](reference-types.md#battleflavorset)
+関連する型: [EnemyIntentOverride](reference-types.md#enemyintentoverride) / [CardCategoryRestriction](reference-types.md#cardcategoryrestriction) / [RelicComboRules](reference-types.md#reliccomborules) / [LocalizedText](reference-types.md#localizedtext) / [Rarity](reference-types.md#rarity) / [RelicTriggerDefinition](reference-types.md#relictriggerdefinition) / [StatusEffect](reference-types.md#statuseffect) / [BattleFlavorSet](reference-types.md#battleflavorset)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
+| <code>enemyIntentOverride</code> | 任意 | <code>import("C:/Git/repos/SttS/src/models/types").EnemyIntentOverride &#124; undefined</code> |  |
+| <code>cardRestriction</code> | 任意 | <code>import("C:/Git/repos/SttS/src/models/types").CardCategoryRestriction &#124; undefined</code> |  |
 | <code>comboRules</code> | 任意 | <code>import("C:/Git/repos/SttS/src/models/types").RelicComboRules &#124; undefined</code> |  |
 | <code>iconImage</code> | 任意 | <code>string &#124; undefined</code> |  |
 | <code>iconText</code> | 任意 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText &#124; undefined</code> |  |
 | <code>iconColor</code> | 任意 | <code>number &#124; undefined</code> |  |
 | <code>name</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> | LocalizedText（l(en, ja)） |
 | <code>rarity</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/types").Rarity</code> | types.ts / Rarity |
-| <code>description</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> | LocalizedText（l(en, ja)） |
+| <code>description</code> | 任意 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> | LocalizedText（l(en, ja)） |
 | <code>tipFlavor</code> | 任意 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText &#124; undefined</code> |  |
 | <code>tipValue</code> | 任意 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText &#124; undefined</code> |  |
 | <code>triggers</code> | 必須 | <code>RelicTriggerDefinition[]</code> |  |
-| <code>statusConsumptionBonus</code> | 任意 | <code>Partial&lt;Record&lt;StatusEffect, number&gt;&gt; &#124; undefined</code> |  |
+| <code>statusConsumptionBonus</code> | 任意 | <code>Partial&lt;Record&lt;import("C:/Git/repos/SttS/src/data/statuses").StatusEffect, number&gt;&gt; &#124; undefined</code> |  |
 | <code>epDamageTakenMultiplierPerOrgasm</code> | 任意 | <code>number &#124; undefined</code> |  |
 | <code>idleOrgasmsRule</code> | 任意 | <code>{ turns: number; status: StatusEffect; stacks: number; } &#124; undefined</code> |  |
 | <code>counter</code> | 任意 | <code>number</code> |  |
@@ -1164,6 +1184,20 @@
 | <code>sigilIntensity.alphaStep</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>sigilIntensity.maximum</code> | 親を設定時必須 | <code>number</code> |  |
 
+## StatusEffect
+
+定義: [src/data/statuses.ts](../../src/data/statuses.ts) ／ [使い方](effects.md)
+
+<code>'PleasureReflection' &#124; 'SharedSensation' &#124; 'SensitivityTransfer' &#124; 'SuccubusFluid' &#124; 'Starvation' &#124; 'Hunger' &#124; 'ExtremeFatigue' &#124; 'Charm' &#124; 'Aphrodisiac' &#124; 'TurnedOn' &#124; 'InfestedA_AphrodisiacSlime' &#124; 'InfestedV_AphrodisiacSlime' &#124; 'Aftershocks' &#124; 'Horny' &#124; 'InHeat' &#124; 'Frustrated' &#124; 'DesperateToCum' &#124; 'IntrudedA' &#124; 'IntrudedV' &#124; 'IntrudedM' &#124; 'InsertA' &#124; 'InsertV' &#124; 'InsertM' &#124; 'InfestedA_Slime' &#124; 'InfestedV_Slime' &#124; 'MultipleOrgasms' &#124; 'OrgasmsHell' &#124; 'MultipleOrgasmsTorture' &#124; 'Fainted' &#124; 'Focused' &#124; 'Bound' &#124; 'Escaping' &#124; 'Binding' &#124; 'ASensitivityLv1' &#124; 'ASensitivityLv2' &#124; 'ASensitivityLv3' &#124; 'ASensitivityLv4' &#124; 'ASensitivityLv5' &#124; 'BSensitivityLv1' &#124; 'BSensitivityLv2' &#124; 'BSensitivityLv3' &#124; 'BSensitivityLv4' &#124; 'BSensitivityLv5' &#124; 'CSensitivityLv1' &#124; 'CSensitivityLv2' &#124; 'CSensitivityLv3' &#124; 'CSensitivityLv4' &#124; 'CSensitivityLv5' &#124; 'VSensitivityLv1' &#124; 'VSensitivityLv2' &#124; 'VSensitivityLv3' &#124; 'VSensitivityLv4' &#124; 'VSensitivityLv5' &#124; 'MSensitivityLv1' &#124; 'MSensitivityLv2' &#124; 'MSensitivityLv3' &#124; 'MSensitivityLv4' &#124; 'MSensitivityLv5'</code>
+
+## StatusDefinitionInput
+
+定義: [src/data/statuses.ts](../../src/data/statuses.ts) ／ [使い方](combatants.md)
+
+関連する型: [StatusDefinition](reference-types.md#statusdefinition)
+
+<code>Omit&lt;StatusDefinition, 'description'&gt; & { description?: StatusDefinition['description']; }</code>
+
 ## SensitivityLevel
 
 定義: [src/data/statuses.ts](../../src/data/statuses.ts) ／ [使い方](combatants.md)
@@ -1185,9 +1219,9 @@
 
 定義: [src/data/statuses.ts](../../src/data/statuses.ts) ／ [使い方](combatants.md)
 
-関連する型: [StatusEffect](reference-types.md#statuseffect) / [EpDamagePart](reference-types.md#epdamagepart) / [SensitivityLevel](reference-types.md#sensitivitylevel)
+関連する型: [EpDamagePart](reference-types.md#epdamagepart) / [SensitivityLevel](reference-types.md#sensitivitylevel)
 
-<code>Extract&lt;StatusEffect, &#96;${EpDamagePart}SensitivityLv${SensitivityLevel}&#96;&gt;</code>
+<code>&#96;${EpDamagePart}SensitivityLv${SensitivityLevel}&#96;</code>
 
 ## TutorialTipEvent
 
