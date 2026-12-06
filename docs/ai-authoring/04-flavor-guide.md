@@ -332,6 +332,8 @@ BodyPartStatusの数値比較はスタック合計ではありません。AとV�
 
 身体タッチの3回目以降はEP効果側へ進み、PortraitBodyTouch自体は発火しません。そのイベントにtouchCount>=3を書いても表示されません。touchCountは部位別ではなく身体タッチの共通カウンタです。刻印タッチはTurnedOnの有無で別カウンタ、sigilArousedはクリック開始時点のTurnedOnの有無です。prologueTouchDebilitatedはプロローグ中かつExtremeFatigueまたはStarvationがあることです。
 
+刻印タッチの台詞は、発情するたびに発情中の1回目から、発情が解除されるたびに未発情時の1回目から再び選ばれます。
+
 portraitTouchBOriginはB1/B2または未定義で、文字列比較条件には使えません。SensitivityLevelUpのsensitivityAdverbは現行では日本語の文字列です。英文にそのまま差し込まず、sensitivityLevelの数値条件で日英の候補を分けます。
 
 ### Card

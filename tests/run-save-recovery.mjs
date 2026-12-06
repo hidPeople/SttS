@@ -200,6 +200,7 @@ try {
   // Phaser changes CREATING to RUNNING after create() returns, then emits CREATE.
   h.create(); running = true; h.events.emit('create');
   assert.deepEqual(h.displayedHand, state.deck.hand.map(card => card.uid));
+  assert.equal(h.dormantSigilTouchCount, state.touchCounts.dormantSigil);
   assert.equal(h.canEndTurn, true);
   assert.deepEqual([...h.overlayStatusesThisTurn], ['InfestedA_Slime', 'InfestedV_AphrodisiacSlime']);
   assert.equal(h.enemyLinkedCards.get(h.deck.hand[1].definition), nextEnemies[1]);
@@ -208,10 +209,11 @@ try {
   assert.equal(restoredCopy.copiedByRelic,'professionalism'); assert.equal(restoredCopy.definition.cost,0);assert.equal(restoredCopy.definition.temporary,true);assert.deepEqual(restoredCopy.choiceGrowth,growingCard.choiceGrowth);
   assert.equal(h.comboRelics.snapshot().burusera,2);
   running = false;
-  h.resumeState = { ...state, deck: { ...state.deck, hand: [], discardPile: state.deck.hand } };
+  h.resumeState = { ...state, touchCounts: { ...state.touchCounts, dormantSigil: 7 }, deck: { ...state.deck, hand: [], discardPile: state.deck.hand } };
   h.canEndTurn = false;
   h.create(); running = true; h.events.emit('create');
   assert.deepEqual(h.displayedHand, []); assert.equal(h.canEndTurn, true);
+  assert.equal(h.dormantSigilTouchCount, 0);
   assert.deepEqual(h.deck.discardPile.map(card => card.uid), state.deck.hand.map(card => card.uid));
   console.log('Save recovery: round trips, dynamic links, timers, tips, retry gating, failures, compatibility and scene restore passed.');
 } finally { await server.close(); }

@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const modules = {};
 try {
-  for (const path of ['models/Combatants', 'models/RunState', 'models/statusRuntime', 'models/relicRules', 'models/tipTerms', 'models/types', 'models/localization', 'models/gameText', 'data/player', 'data/enemies', 'data/relics', 'data/statuses', 'data/effectBuilders']) {
+  for (const path of ['models/Combatants', 'models/RunState', 'models/statusRuntime', 'models/relicRules', 'models/tipTerms', 'models/types', 'models/localization', 'models/gameText', 'models/conditions', 'data/player', 'data/enemies', 'data/relics', 'data/statuses', 'data/effectBuilders', 'data/portraitTouch']) {
     Object.assign(modules, await server.ssrLoadModule('/src/' + path + '.ts'));
   }
 } finally { await server.close(); }
@@ -16,10 +16,12 @@ const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, 
   relicEpDamageTakenMultiplier, relicTipDescription, idleOrgasmRelicApplications, statusTriggersForTiming, localize, effect: makeEffect } = modules;
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
-const names = ['runTurnStartHooks', 'applyStatusToCombatant', 'removeStatusByEffect', 'remainingPlayerStatuses', 'playerNonArousalEpDamageMultiplier'];
+const names = ['runTurnStartHooks', 'applyStatusToCombatant', 'removeStatusByEffect', 'remainingPlayerStatuses', 'playerNonArousalEpDamageMultiplier',
+  'touchPortraitSigil', 'applyExclusiveStatus', 'highestStatusInGroup', 'nextStatusForGroup', 'statusForGroupRank', 'maxStatusGroupRank'];
 const methods = names.map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join(' ');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-const dependencies = { Enemy, STATUS_DESCRIPTIONS, statusTargetAllowed, EFFECT_TIMINGS, localize, makeEffect, idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, statusTriggersForTiming };
+const dependencies = { Enemy, STATUS_DESCRIPTIONS, statusTargetAllowed, EFFECT_TIMINGS, localize, makeEffect, idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, statusTriggersForTiming,
+  FLAVOR_EVENTS: modules.FLAVOR_EVENTS, PORTRAIT_TOUCH: modules.PORTRAIT_TOUCH, evaluateConditions: modules.evaluateConditions, l: modules.text };
 const Harness = new Function(...Object.keys(dependencies), code + '; return Harness;')(...Object.values(dependencies));
 function fresh() {
   const s = new Harness();
@@ -56,6 +58,39 @@ test('turn start spreads a carried status to each susceptible connected enemy wi
   await s.runTurnStartHooks();
   assert.deepEqual(enemies.map(enemy => enemy.statuses.get(carrier)), [1, 3, 3, 3, 3, 3]);
   assert.ok([unrelated, defeated, immune].every(enemy => !enemy.hasStatus(carrier)));
+});
+
+test('sigil touches repeat both stages after orgasm clears the statuses', async () => {
+  const s = fresh();
+  s.dormantSigilTouchCount = s.arousedSigilTouchCount = 0;
+  s.battleEventContext = context => ({ player: s.player, enemies: [], ...context });
+  const counts = [];
+  s.addGlobalFlavorEvent = (_, context) => counts.push(context.flavorValues.touchCount);
+  s.queueComboEvent = () => {};
+  s.executeEffects = async effects => {
+    for (const e of effects) s.applyStatusToCombatant(s.player, e.status, e.amount);
+  };
+  for (let cycle = 0; cycle < 2; cycle++) {
+    counts.length = 0;
+    await s.touchPortraitSigil();
+    await s.touchPortraitSigil();
+    assert.equal(s.player.hasStatus('TurnedOn'), false);
+    await s.touchPortraitSigil();
+    assert.equal(s.player.hasStatus('TurnedOn'), true);
+    await s.touchPortraitSigil();
+    assert.equal(s.applyStatusToCombatant(s.player, 'TurnedOn', 1).changed, false);
+    await s.touchPortraitSigil();
+    assert.equal(s.player.hasStatus('Horny'), false);
+    await s.touchPortraitSigil();
+    assert.equal(s.player.hasStatus('Horny'), true);
+    await s.touchPortraitSigil();
+    assert.equal(s.player.hasStatus('InHeat'), true);
+    assert.deepEqual(counts, [1, 2, 3, 1, 2, 3, 4]);
+    for (const id of ['TurnedOn', 'InHeat']) {
+      const effect = statusTriggersForTiming(id, EFFECT_TIMINGS.PlayerOrgasm).flatMap(t => t.effects).find(e => e.kind === 'removeStatus');
+      assert.deepEqual(s.removeStatusByEffect(s.player, effect, id), [id]);
+    }
+  }
 });
 
 test('default order, prologue exclusion, retry and normal-new-game restoration', () => {

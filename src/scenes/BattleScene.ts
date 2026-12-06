@@ -789,7 +789,8 @@ export class BattleScene extends Phaser.Scene {
     this.cardsPlayedThisTurn = saved.cardsPlayedThisTurn;
     this.playerOrgasmsThisCycle = saved.playerOrgasmsThisCycle;
     this.playerEpReserveValue = saved.playerEpReserveValue;
-    this.dormantSigilTouchCount = saved.touchCounts.dormantSigil;
+    // Older saves kept counting dormant touches even after the third touch had triggered.
+    this.dormantSigilTouchCount = saved.touchCounts.dormantSigil < 3 ? saved.touchCounts.dormantSigil : 0;
     this.arousedSigilTouchCount = saved.touchCounts.arousedSigil;
     this.bodyTouchCount = saved.touchCounts.body;
     this.headTouchCount = saved.touchCounts.head;
@@ -6572,7 +6573,13 @@ export class BattleScene extends Phaser.Scene {
       return this.applyExclusiveStatus(target, status, definition.exclusiveGroup);
     }
 
-    if (!target.hasStatus(status)) this.statusRuntime.resetGrowth(target, status);
+    if (!target.hasStatus(status)) {
+      this.statusRuntime.resetGrowth(target, status);
+      if (target === this.player && status === 'TurnedOn') {
+        this.dormantSigilTouchCount = 0;
+        this.arousedSigilTouchCount = 0;
+      }
+    }
     target.addStatus(status, stacks);
     return { label: stacks > 1 ? `${status} x${stacks}` : status, appliedStatus: status, changed: true };
   }
