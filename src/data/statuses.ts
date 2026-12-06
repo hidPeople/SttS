@@ -472,14 +472,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     groupRank: 1,
     triggers: [
       {
-        timing: EFFECT_TIMINGS.TurnStart,
-        order: 30,
-        effects: [
-          effect('addCardToHand', 'player', 1, { cardId: 'rubOne' }),
-        ],
-        visuals: ['addCardFromPlayerFadeIn'],
-      },
-      {
         timing: EFFECT_TIMINGS.DamageCalculation,
         effects: [],
         modifiers: [epDamageTakenMultiplier(1.5)],
@@ -495,6 +487,14 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
             { kind: 'narration', text: l('The desire is satisfied.', '欲求が満たされ満足した。') },
           ],
         },
+      },
+      {
+        timing: EFFECT_TIMINGS.TurnStart,
+        order: 30,
+        effects: [
+          effect('addCardToHand', 'player', 1, { cardId: 'rubOne' }),
+        ],
+        visuals: ['addCardFromPlayerFadeIn'],
       },
     ],
   }),
@@ -517,14 +517,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     groupRank: 2,
     triggers: [
       {
-        timing: EFFECT_TIMINGS.TurnStart,
-        order: 30,
-        effects: [
-          effect('addCardToHand', 'player', 2, { cardId: 'rubOne' }),
-        ],
-        visuals: ['addCardFromPlayerFadeIn'],
-      },
-      {
         timing: EFFECT_TIMINGS.DamageCalculation,
         effects: [],
         modifiers: [epDamageTakenMultiplier(2)],
@@ -540,6 +532,14 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
             { kind: 'narration', text: l('The desire is satisfied.', '欲求が満たされ満足した。') },
           ],
         },
+      },
+      {
+        timing: EFFECT_TIMINGS.TurnStart,
+        order: 30,
+        effects: [
+          effect('addCardToHand', 'player', 2, { cardId: 'rubOne' }),
+        ],
+        visuals: ['addCardFromPlayerFadeIn'],
       },
     ],
   }),
@@ -562,19 +562,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     groupRank: 3,
     triggers: [
       {
-        timing: EFFECT_TIMINGS.TurnStart,
-        order: 30,
-        effects: [
-          effect('addCardToHand', 'player', 3, { cardId: 'rubOne' }),
-        ],
-        visuals: ['addCardFromPlayerFadeIn'],
-        flavors: {
-          [FLAVOR_EVENTS.Status.Trigger]: [
-            { kind: 'narration', text: l('She can think of nothing but orgasm.', 'イく事以外考えられない。') },
-          ],
-        },
-      },
-      {
         timing: EFFECT_TIMINGS.DamageCalculation,
         effects: [],
         modifiers: [epDamageTakenMultiplier(3)],
@@ -588,6 +575,19 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
         flavors: {
           [FLAVOR_EVENTS.Status.Trigger]: [
             { kind: 'narration', text: l('The desire is satisfied.', '欲求が満たされ満足した。') },
+          ],
+        },
+      },
+      {
+        timing: EFFECT_TIMINGS.TurnStart,
+        order: 30,
+        effects: [
+          effect('addCardToHand', 'player', 3, { cardId: 'rubOne' }),
+        ],
+        visuals: ['addCardFromPlayerFadeIn'],
+        flavors: {
+          [FLAVOR_EVENTS.Status.Trigger]: [
+            { kind: 'narration', text: l('She can think of nothing but orgasm.', 'イく事以外考えられない。') },
           ],
         },
       },
@@ -614,19 +614,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     groupRank: 4,
     triggers: [
       {
-        timing: EFFECT_TIMINGS.TurnStart,
-        order: 30,
-        effects: [
-          effect('addCardToHand', 'player', 4, { cardId: 'rubOne' }),
-        ],
-        visuals: ['addCardFromPlayerFadeIn'],
-        flavors: {
-          [FLAVOR_EVENTS.Status.Trigger]: [
-            { kind: 'narration', text: l('She can think of nothing but orgasm.', 'イく事以外考えられない。') },
-          ],
-        },
-      },
-      {
         timing: EFFECT_TIMINGS.DamageCalculation,
         effects: [],
         modifiers: [epDamageTakenMultiplier(3)],
@@ -645,6 +632,19 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
           ],
           [FLAVOR_EVENTS.Effect.ChanceFailure]: [
             { kind: 'narration', text: l('The craving for orgasms is not satisfied.', '絶頂への渇望は満たされない。') },
+          ],
+        },
+      },
+      {
+        timing: EFFECT_TIMINGS.TurnStart,
+        order: 30,
+        effects: [
+          effect('addCardToHand', 'player', 4, { cardId: 'rubOne' }),
+        ],
+        visuals: ['addCardFromPlayerFadeIn'],
+        flavors: {
+          [FLAVOR_EVENTS.Status.Trigger]: [
+            { kind: 'narration', text: l('She can think of nothing but orgasm.', 'イく事以外考えられない。') },
           ],
         },
       },
@@ -1156,6 +1156,13 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
         },
       },
       {
+        timing: EFFECT_TIMINGS.PlayerOrgasm,
+        effects: [
+          effect('hpDamage', 'player', 1, { attackAttribute: 'blackLove' }),
+          effect('epReserveHeal', 'player', 1),
+        ],
+      },
+      {
         timing: EFFECT_TIMINGS.TurnStart,
         order: 25,
         consumeRule: 'one',
@@ -1163,13 +1170,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
           effect('addCardToHand', 'player', 1, { cardId: 'faint' }),
         ],
         visuals: ['addCardFromPlayerFadeIn'],
-      },
-      {
-        timing: EFFECT_TIMINGS.PlayerOrgasm,
-        effects: [
-          effect('hpDamage', 'player', 1, { attackAttribute: 'blackLove' }),
-          effect('epReserveHeal', 'player', 1),
-        ],
       },
     ],
   }),
@@ -1220,6 +1220,13 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
         },
       },
       {
+        timing: EFFECT_TIMINGS.PlayerOrgasm,
+        effects: [
+          effect('hpDamage', 'player', 2, { attackAttribute: 'blackLove' }),
+          effect('epReserveHeal', 'player', 1),
+        ],
+      },
+      {
         timing: EFFECT_TIMINGS.TurnStart,
         order: 25,
         consumeRule: 'one',
@@ -1227,13 +1234,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
           effect('addCardToHand', 'player', 1, { cardId: 'faint' }),
         ],
         visuals: ['addCardFromPlayerFadeIn'],
-      },
-      {
-        timing: EFFECT_TIMINGS.PlayerOrgasm,
-        effects: [
-          effect('hpDamage', 'player', 2, { attackAttribute: 'blackLove' }),
-          effect('epReserveHeal', 'player', 1),
-        ],
       },
     ],
   }),
@@ -1285,6 +1285,13 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
         },
       },
       {
+        timing: EFFECT_TIMINGS.PlayerOrgasm,
+        effects: [
+          effect('hpDamage', 'player', 2, { attackAttribute: 'blackLove' }),
+          effect('epReserveHeal', 'player', 2),
+        ],
+      },
+      {
         timing: EFFECT_TIMINGS.TurnStart,
         order: 25,
         consumeRule: 'one',
@@ -1292,13 +1299,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
           effect('addCardToHand', 'player', 1, { cardId: 'faint' }),
         ],
         visuals: ['addCardFromPlayerFadeIn'],
-      },
-      {
-        timing: EFFECT_TIMINGS.PlayerOrgasm,
-        effects: [
-          effect('hpDamage', 'player', 2, { attackAttribute: 'blackLove' }),
-          effect('epReserveHeal', 'player', 2),
-        ],
       },
     ],
   }),

@@ -720,13 +720,6 @@ const STATUS_DESCRIPTIONS = {
         groupRank: 1,
         triggers: [
             {
-                timing: EFFECT_TIMINGS.TurnStart,
-                order: 30,
-                effects: [
-                    effect('addCardToHand', 'player', 1, { cardId: 'rubOne' }),
-                ]
-            },
-            {
                 timing: EFFECT_TIMINGS.DamageCalculation,
                 effects: [],
                 modifiers: [epDamageTakenMultiplier(1.5)]
@@ -736,6 +729,13 @@ const STATUS_DESCRIPTIONS = {
                 effects: [
                     effect('energyGain', 'player', 1, { onlyDuringPlayerTurn: true }),
                     effect('removeStatus', 'player', 1, { status: 'Horny' }),
+                ]
+            },
+            {
+                timing: EFFECT_TIMINGS.TurnStart,
+                order: 30,
+                effects: [
+                    effect('addCardToHand', 'player', 1, { cardId: 'rubOne' }),
                 ]
             },
         ]
@@ -749,13 +749,6 @@ const STATUS_DESCRIPTIONS = {
         groupRank: 2,
         triggers: [
             {
-                timing: EFFECT_TIMINGS.TurnStart,
-                order: 30,
-                effects: [
-                    effect('addCardToHand', 'player', 2, { cardId: 'rubOne' }),
-                ]
-            },
-            {
                 timing: EFFECT_TIMINGS.DamageCalculation,
                 effects: [],
                 modifiers: [epDamageTakenMultiplier(2)]
@@ -765,6 +758,13 @@ const STATUS_DESCRIPTIONS = {
                 effects: [
                     effect('energyGain', 'player', 1, { onlyDuringPlayerTurn: true }),
                     effect('removeStatus', 'player', 1, { status: 'InHeat' }),
+                ]
+            },
+            {
+                timing: EFFECT_TIMINGS.TurnStart,
+                order: 30,
+                effects: [
+                    effect('addCardToHand', 'player', 2, { cardId: 'rubOne' }),
                 ]
             },
         ]
@@ -778,13 +778,6 @@ const STATUS_DESCRIPTIONS = {
         groupRank: 3,
         triggers: [
             {
-                timing: EFFECT_TIMINGS.TurnStart,
-                order: 30,
-                effects: [
-                    effect('addCardToHand', 'player', 3, { cardId: 'rubOne' }),
-                ]
-            },
-            {
                 timing: EFFECT_TIMINGS.DamageCalculation,
                 effects: [],
                 modifiers: [epDamageTakenMultiplier(3)]
@@ -794,6 +787,13 @@ const STATUS_DESCRIPTIONS = {
                 effects: [
                     effect('energyGain', 'player', 1, { onlyDuringPlayerTurn: true }),
                     effect('removeStatus', 'player', 1, { status: 'Frustrated' }),
+                ]
+            },
+            {
+                timing: EFFECT_TIMINGS.TurnStart,
+                order: 30,
+                effects: [
+                    effect('addCardToHand', 'player', 3, { cardId: 'rubOne' }),
                 ]
             },
         ]
@@ -809,13 +809,6 @@ const STATUS_DESCRIPTIONS = {
         groupRank: 4,
         triggers: [
             {
-                timing: EFFECT_TIMINGS.TurnStart,
-                order: 30,
-                effects: [
-                    effect('addCardToHand', 'player', 4, { cardId: 'rubOne' }),
-                ]
-            },
-            {
                 timing: EFFECT_TIMINGS.DamageCalculation,
                 effects: [],
                 modifiers: [epDamageTakenMultiplier(3)]
@@ -827,6 +820,13 @@ const STATUS_DESCRIPTIONS = {
                 effects: [
                     effect('removeStatus', 'player', 0, { status: 'DesperateToCum' }),
                     effect('energyGain', 'player', 1, { onlyDuringPlayerTurn: true }),
+                ]
+            },
+            {
+                timing: EFFECT_TIMINGS.TurnStart,
+                order: 30,
+                effects: [
+                    effect('addCardToHand', 'player', 4, { cardId: 'rubOne' }),
                 ]
             },
         ]
@@ -1103,18 +1103,18 @@ const STATUS_DESCRIPTIONS = {
                 effects: []
             },
             {
+                timing: EFFECT_TIMINGS.PlayerOrgasm,
+                effects: [
+                    effect('hpDamage', 'player', 1, { attackAttribute: 'blackLove' }),
+                    effect('epReserveHeal', 'player', 1),
+                ]
+            },
+            {
                 timing: EFFECT_TIMINGS.TurnStart,
                 order: 25,
                 consumeRule: 'one',
                 effects: [
                     effect('addCardToHand', 'player', 1, { cardId: 'faint' }),
-                ]
-            },
-            {
-                timing: EFFECT_TIMINGS.PlayerOrgasm,
-                effects: [
-                    effect('hpDamage', 'player', 1, { attackAttribute: 'blackLove' }),
-                    effect('epReserveHeal', 'player', 1),
                 ]
             },
         ]
@@ -1135,18 +1135,18 @@ const STATUS_DESCRIPTIONS = {
                 ]
             },
             {
+                timing: EFFECT_TIMINGS.PlayerOrgasm,
+                effects: [
+                    effect('hpDamage', 'player', 2, { attackAttribute: 'blackLove' }),
+                    effect('epReserveHeal', 'player', 1),
+                ]
+            },
+            {
                 timing: EFFECT_TIMINGS.TurnStart,
                 order: 25,
                 consumeRule: 'one',
                 effects: [
                     effect('addCardToHand', 'player', 1, { cardId: 'faint' }),
-                ]
-            },
-            {
-                timing: EFFECT_TIMINGS.PlayerOrgasm,
-                effects: [
-                    effect('hpDamage', 'player', 2, { attackAttribute: 'blackLove' }),
-                    effect('epReserveHeal', 'player', 1),
                 ]
             },
         ]
@@ -1168,18 +1168,18 @@ const STATUS_DESCRIPTIONS = {
                 ]
             },
             {
+                timing: EFFECT_TIMINGS.PlayerOrgasm,
+                effects: [
+                    effect('hpDamage', 'player', 2, { attackAttribute: 'blackLove' }),
+                    effect('epReserveHeal', 'player', 2),
+                ]
+            },
+            {
                 timing: EFFECT_TIMINGS.TurnStart,
                 order: 25,
                 consumeRule: 'one',
                 effects: [
                     effect('addCardToHand', 'player', 1, { cardId: 'faint' }),
-                ]
-            },
-            {
-                timing: EFFECT_TIMINGS.PlayerOrgasm,
-                effects: [
-                    effect('hpDamage', 'player', 2, { attackAttribute: 'blackLove' }),
-                    effect('epReserveHeal', 'player', 2),
                 ]
             },
         ]
@@ -1900,7 +1900,7 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `66dea6e8a4a12d558c2201f1a8651d979fb23799325456418f7208d7974a3096`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `a9ac5e5bf40e4d3b146072c320ad33655134f1ee3f7c95ce12374586fb1b34a4`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -1926,7 +1926,7 @@ const BGM_BINDINGS = {
 | src/data/playerStates.ts | 9cfac7abdb86b15d404ac00578fe8011dd9262c7d44123a45a1a2c74a8981c2c |
 | src/data/portraitTouch.ts | 7cfb354296094b1c758dc7bae226d9b3c1028538a31a606c6d2f041a4043984b |
 | src/data/relics.ts | f4bc223c3cc41fcc0ea799fcaa5abfe62c579fa4d1d9414a825efe610dc598c2 |
-| src/data/statuses.ts | 84f09b7aab38d78e181adc527bed4d5a07d72bdb5adefebb5e3891617e1cf4a6 |
+| src/data/statuses.ts | a69205d772130bfd68ba25ffe7a5f4981166218d023f761723de045e1adee116 |
 | src/models/bgm.ts | 7e3e0b326e13ac94158b4a0f6b86ff7675c2537b577f5734b44a9a0038b8b34a |
 | src/models/comboRules.ts | c7804360e27ea2af1d1731a83ec288654ce52930ed29a91fe836e4100423bdf5 |
 | src/models/conditions.ts | 502f1cf1c2f49e9056c49c96c792ceb26b5ae54308cc9faa1b5e721f6526bc60 |
