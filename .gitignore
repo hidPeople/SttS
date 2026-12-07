@@ -186,8 +186,7 @@ node_modules/
 /assets/image/
 /assets/bgm/
 /assets/sprite/
-/assets/voice/*
-!/assets/voice/.gitkeep
+/assets/voice/
 
 # Windows release outputs and Tauri build cache
 /windows-releases/
