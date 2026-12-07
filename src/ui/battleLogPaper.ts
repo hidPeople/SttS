@@ -4,7 +4,9 @@ import { clipTipReveal, normalTipRevealMs, tipRevealFront, tipRevealSlope } from
 const resolution = 2;
 const activateDurationMs = 220;
 const rimHeight = 12;
-const rollPadding = 4; // Room for the curled ends beyond both irregular sides.
+const rollHeadroom = 4; // The extra winding grows above the sheet, away from the text.
+const rollHeight = rimHeight + rollHeadroom;
+const rollPadding = 5; // Room for the curled ends beyond both irregular sides.
 let nextTexture = 0;
 
 // The original dark normal-Tips paper, painted once at maximum height.
@@ -62,15 +64,16 @@ function paintPaper(canvas: HTMLCanvasElement, inactive: HTMLCanvasElement, widt
 
 // Coordinates are local to the padded strip. The paper meets the underside of
 // the roll along its entire arc, including where the vertical edges wobble.
-function paintRoll(canvas: HTMLCanvasElement, radius: number): Path2D {
+function paintRoll(canvas: HTMLCanvasElement, wound: number): Path2D {
   const width = canvas.width / resolution;
-  const left = 3, right = width - 3, mid = width / 2;
-  const axisY = 6, bow = 2.4, endRadius = radius * 0.48;
+  const left = rollPadding, right = width - rollPadding, mid = width / 2;
+  const radius = 2.6 + (6 - 2.6) * wound;
+  const axisY = rollHeadroom + 6 - 2 * wound, bow = 2.4, endRadius = radius * 0.48;
   const upper = axisY - radius, lower = axisY + radius;
   const ctx = canvas.getContext('2d')!;
   ctx.save();
   ctx.scale(resolution, resolution);
-  ctx.clearRect(0, 0, width, rimHeight);
+  ctx.clearRect(0, 0, width, rollHeight);
   const tube = new Path2D();
   tube.moveTo(left, upper);
   tube.quadraticCurveTo(mid, upper - bow, right, upper);
@@ -89,35 +92,20 @@ function paintRoll(canvas: HTMLCanvasElement, radius: number): Path2D {
   ctx.lineWidth = 0.75;
   ctx.stroke(tube);
 
-  // A broken highlight follows the bend. The spiral exposes the layers at the cut end.
+  // A broken highlight follows the bend.
   ctx.beginPath();
   ctx.moveTo(left + 3, upper + 1.1);
-  ctx.quadraticCurveTo(mid, upper - bow + 1.1, right - 4, upper + 1.1);
+  ctx.quadraticCurveTo(mid, upper - bow + 1.1, right - 3, upper + 1.1);
   ctx.setLineDash([19, 2, 7, 1, 31, 3]);
   ctx.strokeStyle = 'rgba(226,204,217,0.42)';
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.beginPath();
-  ctx.ellipse(right, axisY, endRadius, radius, 0, 0, 2 * Math.PI);
-  ctx.fillStyle = '#ad97a6';
-  ctx.fill();
-  ctx.beginPath();
-  for (let i = 0; i <= 28; i++) {
-    const t = i / 28, angle = t * Math.PI * 2.6 - Math.PI / 2;
-    const x = right + endRadius * (1 - t) * Math.cos(angle);
-    const y = axisY + radius * (1 - t) * Math.sin(angle);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.strokeStyle = '#4c404e';
   ctx.stroke();
   ctx.restore();
 
   const sheet = new Path2D();
   sheet.moveTo(left, lower - 0.5);
   sheet.quadraticCurveTo(mid, lower - bow - 0.5, right, lower - 0.5);
-  sheet.lineTo(right, rimHeight);
-  sheet.lineTo(left, rimHeight);
+  sheet.lineTo(right, rollHeight);
+  sheet.lineTo(left, rollHeight);
   sheet.closePath();
   return sheet;
 }
@@ -150,11 +138,11 @@ export class BattleLogPaper {
     this.image = scene.add.image(0, 0, this.texture.key).setOrigin(0);
     this.image.setDisplaySize(width, maxHeight + rimHeight);
     const rollWidth = width + 2 * rollPadding;
-    this.edgeTexture = scene.textures.createCanvas(this.texture.key + '-edge', rollWidth * resolution, rimHeight * resolution)!;
+    this.edgeTexture = scene.textures.createCanvas(this.texture.key + '-edge', rollWidth * resolution, rollHeight * resolution)!;
     this.roll.width = this.rim.width = this.previousRim.width = rollWidth * resolution;
-    this.roll.height = this.rim.height = this.previousRim.height = rimHeight * resolution;
-    this.topEdge = scene.add.image(-rollPadding, 0, this.edgeTexture.key).setOrigin(0);
-    this.topEdge.setDisplaySize(rollWidth, rimHeight);
+    this.roll.height = this.rim.height = this.previousRim.height = rollHeight * resolution;
+    this.topEdge = scene.add.image(-rollPadding, -rollHeadroom, this.edgeTexture.key).setOrigin(0);
+    this.topEdge.setDisplaySize(rollWidth, rollHeight);
     this.draw();
     this.resize(height);
     this.image.once('destroy', () => {
@@ -168,7 +156,7 @@ export class BattleLogPaper {
     if (height === this.height) return;
     this.height = height;
     const wound = (this.maxHeight - height) / Math.max(1, this.maxHeight - this.minHeight);
-    this.topFill = paintRoll(this.roll, 2.6 + 1.4 * wound);
+    this.topFill = paintRoll(this.roll, wound);
     const offset = this.image.displayHeight - height;
     this.image.setY(-offset);
     this.image.setCrop(0, (offset + rimHeight) * resolution, this.paper.width, (height - rimHeight) * resolution);
@@ -234,28 +222,28 @@ export class BattleLogPaper {
     const ink = this.rim.getContext('2d')!;
     ink.save();
     ink.scale(resolution, resolution);
-    ink.clearRect(0, 0, rollWidth, rimHeight);
+    ink.clearRect(0, 0, rollWidth, rollHeight);
     if (this.progress < 1) {
-      ink.drawImage(this.previousRim, 0, 0, rollWidth, rimHeight);
+      ink.drawImage(this.previousRim, 0, 0, rollWidth, rollHeight);
       const front = tipRevealFront(this.width, this.transitionHeight, this.progress) + rollPadding - tipRevealSlope * (this.height - rimHeight);
-      const localProgress = (front + 10) / (rollWidth + tipRevealSlope * rimHeight + 20);
-      clipTipReveal(ink, rollWidth, rimHeight, localProgress, 'bottomRight');
-      ink.clearRect(0, 0, rollWidth, rimHeight);
+      const localProgress = (front + 10) / (rollWidth + tipRevealSlope * rollHeight + 20);
+      clipTipReveal(ink, rollWidth, rollHeight, localProgress, 'bottomRight');
+      ink.clearRect(0, 0, rollWidth, rollHeight);
     }
     ink.globalAlpha = this.active ? 0.86 : 0.46;
-    ink.fillRect(0, 0, rollWidth, rimHeight);
+    ink.fillRect(0, 0, rollWidth, rollHeight);
     ink.restore();
     const ctx = this.edgeTexture.context;
     ctx.save();
     ctx.scale(resolution, resolution);
-    ctx.clearRect(0, 0, rollWidth, rimHeight);
-    ctx.drawImage(this.rim, 0, 0, rollWidth, rimHeight);
+    ctx.clearRect(0, 0, rollWidth, rollHeight);
+    ctx.drawImage(this.rim, 0, 0, rollWidth, rollHeight);
     ctx.globalCompositeOperation = 'source-in';
-    ctx.drawImage(this.roll, 0, 0, rollWidth, rimHeight);
+    ctx.drawImage(this.roll, 0, 0, rollWidth, rollHeight);
     ctx.globalCompositeOperation = 'destination-over';
     ctx.clip(this.topFill);
     const sourceY = this.paper.height - this.height * resolution;
-    ctx.drawImage(this.texture.canvas, 0, sourceY, this.paper.width, rimHeight * resolution, rollPadding, 0, this.width, rimHeight);
+    ctx.drawImage(this.texture.canvas, 0, sourceY, this.paper.width, rimHeight * resolution, rollPadding, rollHeadroom, this.width, rimHeight);
     ctx.restore();
     this.edgeTexture.refresh();
   }

@@ -1909,7 +1909,7 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `1c375e8f6b1afd3ba0a7ba469ae399333b541ba876731b18e0619309792180ec`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `9ddef41effcbccd5b1ef274bae07e06ff85c781f1f148c90a3caccd6287dca62`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -1947,7 +1947,7 @@ const BGM_BINDINGS = {
 | src/models/statusRestrictions.ts | 2fb5dc9dce6090496f9222f0392472bd08e7ccc4a137026c419937b98fb4ae5c |
 | src/models/statusRuntime.ts | 891eb8733e620380dd3c37bd880cca4b4fef6777e02891344ef33bfa8a93b067 |
 | src/models/types.ts | 72ed1f029db9c0befac7d7330edb645f709186ec0a370fc5ee1bd907fe2a102a |
-| src/scenes/BattleScene.ts | 51052f99535e3728cdbe22614128b46dfaae8ad6736aedbadd25df5f28dd8744 |
+| src/scenes/BattleScene.ts | 178dc71ec26faaeffb99c28edb448e79d2f041160df594574c3524b0751bc89c |
 | src/scenes/DefeatEventScene.ts | 985a85c2131be1d2bfe05abb424efe747b7c581a160e6c0263bb3ed5a4a8c69f |
 | src/ui/battleLogStyle.ts | ff5526c7c6a9d7b3a712f394076fd35949b1ffd68782d8df12f269177756d88c |
 | src/ui/conversation.ts | 500a2934d12c4875367d47030e30b5ebf13a15b8dc004eaeb59d2834569cc80e |

@@ -146,14 +146,20 @@ const logSettings = { value: {}, update(patch) { Object.assign(this.value, patch
 const logPaperSource = fs.readFileSync('src/ui/battleLogPaper.ts', 'utf8').replace(/^import .*;\r?$/gm, '');
 const revealSource = fs.readFileSync('src/ui/tipReveal.ts', 'utf8');
 const logMath = { Math: { Clamp: (value, min, max) => Math.min(max, Math.max(min, value)) } };
-const canvasContext = new Proxy({createLinearGradient: () => ({addColorStop() {}})}, {
+let rollEnds;
+const canvasContext = new Proxy({
+  createLinearGradient: () => ({addColorStop() {}}),
+  fill(path) { if (path?.ends.length) rollEnds = path.ends; },
+}, {
   get: (target, key) => target[key] ?? (() => {}),
 });
 const canvas = () => ({getContext: () => canvasContext});
 const BattleLogPaper = compile((revealSource + logPaperSource).replace(/^export /gm, '') + ';return BattleLogPaper;', {
   document: { createElement: canvas }, Path2D: class {
+    ends = [];
     moveTo(x, y) { this.start = {x, y}; }
-    lineTo() {} closePath() {} quadraticCurveTo() {} ellipse() {}
+    lineTo() {} closePath() {} quadraticCurveTo() {}
+    ellipse(x, y, rx, ry) { this.ends.push({x, y, rx, ry}); }
   }, Phaser: logMath,
 });
 const log = harness('src/scenes/BattleScene.ts', 'BattleScene', [
@@ -265,7 +271,7 @@ const dragTop = to => {
   assert.equal(log.logPanel.y + image.y, stockTop, 'each grain remains at the same screen position');
   assert.equal(image.displayHeight, originalScaleHeight, 'resizing crops without rescaling');
   const [, cropY, , cropHeight] = image.crop;
-  assert.equal(stockTop + cropY / 2, log.logPanel.y + log.logPaper.topEdge.displayHeight);
+  assert.equal(stockTop + cropY / 2, log.logPanel.y + roll.y + roll.displayHeight);
   assert.equal(stockTop + (cropY + cropHeight) / 2, 498);
   const beforeRelease = refreshCount;
   edge.emit('dragend');
@@ -275,6 +281,12 @@ const dragTop = to => {
 };
 log.battleLogs = Array.from({ length: 60 }, (_, i) => ({ text: String(i) }));
 dragTop(600);
+const [rollEnd, leftEnd] = rollEnds;
+assert.deepEqual(leftEnd, { ...rollEnd, x: roll.displayWidth - rollEnd.x }, 'both ends use mirrored outlines');
+assert.equal(rollEnd.ry * 2, 12, 'fully wound diameter is 1.5 times the previous 8px');
+assert.ok(rollEnd.x + rollEnd.rx + 0.375 < roll.displayWidth, 'the right curl and its stroke fit inside the texture');
+assert.ok(rollEnd.y - rollEnd.ry - 1.2 - 0.375 > 0, 'the crest of the curved upper edge fits inside the texture');
+assert.equal(roll.y + rollEnd.y + rollEnd.ry, log.logLayout.topPadding, 'extra winding grows away from the text');
 assert.ok(log.logPaper.topFill.start.y > defaultJoin, 'shortening the sheet winds a thicker roll');
 assert.equal(log.logTextObjects.filter(t => t.visible).length, 3);
 assert.equal(logSettings.value.battleLogHeight, log.logHitArea.height);
@@ -290,6 +302,12 @@ assert.equal(edge.visible, false);
 assert.equal(line('57').alpha, 0.35);
 log.logHitArea.emit('click', {});
 dragTop(-100);
+assert.equal(rollEnds[0].ry * 2, 5.2, 'fully extended roll keeps its original diameter');
+const [rightTip, leftTip] = rollEnds;
+assert.equal(roll.x + leftTip.x, 0);
+assert.equal(roll.x + rightTip.x, log.logHitArea.width);
+assert.ok(roll.x + leftTip.x - leftTip.rx < 0 && roll.x + rightTip.x + rightTip.rx > log.logHitArea.width,
+  'even the thinnest roll protrudes past both sides of the log');
 assert.ok(log.logPaper.topFill.start.y < defaultJoin, 'extending the sheet unwinds the roll');
 log.input.emit('pointerdown', { button: 0, x: log.logPanel.x + log.logHitArea.width + 1, y: log.logPanel.y + 6 });
 assert.equal(log.logHistoryMode, true, 'grabbing the protruding right end keeps the log active');

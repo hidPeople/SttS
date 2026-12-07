@@ -1680,7 +1680,7 @@ export class BattleScene extends Phaser.Scene {
     });
 
     const roll = this.logPaper.topEdge;
-    this.logResizeHandle = this.add.rectangle(roll.x, 0, roll.displayWidth, roll.displayHeight, 0xffffff, 0);
+    this.logResizeHandle = this.add.rectangle(roll.x, roll.y, roll.displayWidth, roll.displayHeight, 0xffffff, 0);
     this.logResizeHandle.setOrigin(0, 0);
     this.logResizeHandle.setInteractive({ cursor: 'ns-resize', draggable: true });
     const resize = (requested: number) => {
@@ -1745,7 +1745,7 @@ export class BattleScene extends Phaser.Scene {
       const localX = pointer.x - this.logPanel.x;
       const localY = pointer.y - this.logPanel.y;
       const insideLog = localX >= 0 && localX <= width && localY >= 0 && localY <= this.logHitArea.height;
-      const onRoll = localY >= 0 && localY < roll.displayHeight && localX >= roll.x && localX <= roll.x + roll.displayWidth;
+      const onRoll = localY >= roll.y && localY < roll.y + roll.displayHeight && localX >= roll.x && localX <= roll.x + roll.displayWidth;
       if (!insideLog && !onRoll) {
         lastTap = undefined;
         this.closeLogHistoryMode();
