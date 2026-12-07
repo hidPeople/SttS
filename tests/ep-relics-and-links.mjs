@@ -12,7 +12,7 @@ try {
 const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, CARD_DEFINITIONS, STATUS_DESCRIPTIONS, EFFECT_TIMINGS, FLAVOR_EVENTS, StatusRuntime, effect: makeEffect } = m;
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
-const names = ['presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'prepareArousalStatusForPlayerOrgasm', 'applyExclusiveStatus', 'highestStatusInGroup', 'nextStatusForGroup', 'maxStatusGroupRank', 'statusForGroupRank', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'roundModifiedPlayerEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
+const names = ['presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'applyExclusiveStatus', 'highestStatusInGroup', 'nextStatusForGroup', 'maxStatusGroupRank', 'statusForGroupRank', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'roundModifiedPlayerEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
 const methods = [...names, 'resolveFlavorLines'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const motionServer = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
@@ -135,7 +135,11 @@ test('craving rolls once per orgasm; chain states guarantee removal and only a p
   }
 });
 
-test('an orgasm in the promoting card consumes Frustrated with no roll and refunds one energy', async () => {
+for (const [label, roll, chain, clears] of [
+  ['failed roll', .10, false, false],
+  ['successful roll', .09, false, true],
+  ['guaranteed release', .99, true, true],
+]) test('an orgasm in the promoting card resolves Craving: ' + label, async () => {
   const s = fresh();
   s.isResolvingCardEffects = true;
   s.player.addStatus('Frustrated');
@@ -143,7 +147,9 @@ test('an orgasm in the promoting card consumes Frustrated with no roll and refun
   s.applyExclusiveStatus(s.player, 'Horny', 'arousal');
   s.player.energy = 0;
   assert.equal(s.player.hasStatus('DesperateToCum'), true);
-  s.battleRandom = () => assert.fail('Frustrated must clear without rolling');
+  if (chain) s.player.addStatus('MultipleOrgasms');
+  let rolls = 0;
+  s.battleRandom = () => { rolls++; return roll; };
   for (const name of ['syncPlayerFaintedPose', 'addStatusRemovalFlavorEvent', 'playStatusRemovedMotion']) s[name] = () => {};
   s.statusRemovalLogKind = () => 'normal';
   s.playerPortraitFlash = { orgasm: async () => {} };
@@ -160,8 +166,9 @@ test('an orgasm in the promoting card consumes Frustrated with no roll and refun
     }
   };
   await Harness.prototype.resolveRegularPlayerOrgasm.call(s, 1, 1, false);
-  assert.equal(s.currentPlayerArousalStatus(), undefined);
-  assert.equal(s.player.energy, 1);
+  assert.equal(s.currentPlayerArousalStatus(), clears ? undefined : 'DesperateToCum');
+  assert.equal(s.player.energy, clears ? 1 : 0);
+  assert.equal(rolls, chain ? 0 : 1);
 });
 
 function share(s, enemy) {

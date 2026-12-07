@@ -514,7 +514,6 @@ export class BattleScene extends Phaser.Scene {
   private playerOrgasmsThisCycle = 0;
   private playerOrgasmNextFlashCount = ORGASM_BASE_FLASH_COUNT;
   private isResolvingCardEffects = false;
-  private promotedFrustratedToCravingDuringCurrentCard = false;
   private deferCardPreviewUpdates = false;
   private deferEnemyIntentPreviewUpdates = false;
 
@@ -5487,12 +5486,10 @@ export class BattleScene extends Phaser.Scene {
     };
     this.addFlavorEvent(definition.flavors, FLAVOR_EVENTS.Card.Play, cardContext);
     this.isResolvingCardEffects = true;
-    this.promotedFrustratedToCravingDuringCurrentCard = false;
     try {
       this.mergeEffectExecutionResult(result, await this.executeEffects(this.cardEffectsInExecutionOrder(definition), cardContext));
     } finally {
       this.isResolvingCardEffects = false;
-      this.promotedFrustratedToCravingDuringCurrentCard = false;
     }
 
     if (definition.purgeStatus) {
@@ -6168,7 +6165,6 @@ export class BattleScene extends Phaser.Scene {
     try {
       // The animated floor is a preview. Resolve the real effects (including rolls) once.
       this.playerEpReserveValue = baseReserve;
-      this.prepareArousalStatusForPlayerOrgasm();
       this.queuePlayerOrgasmRelicDamage(relicHits);
       const triggerStatuses = () => this.runStatusTriggersForTiming(EFFECT_TIMINGS.PlayerOrgasm, { player: this.player });
       if (burst) await triggerStatuses();
@@ -6287,17 +6283,6 @@ export class BattleScene extends Phaser.Scene {
     }
 
     return 0;
-  }
-
-  private prepareArousalStatusForPlayerOrgasm(): void {
-    if (!this.promotedFrustratedToCravingDuringCurrentCard || !this.player.hasStatus('DesperateToCum')) {
-      return;
-    }
-
-    this.player.statuses.delete('DesperateToCum');
-    this.player.statuses.set('Frustrated', 1);
-    this.promotedFrustratedToCravingDuringCurrentCard = false;
-    this.updateHud();
   }
 
   private playerOrgasmRecoveryValueAfterReserveEffects(baseRecoveryEp: number): number {
@@ -6792,16 +6777,6 @@ export class BattleScene extends Phaser.Scene {
         appliedStatus: nextStatus,
         changed: false,
       };
-    }
-
-    if (
-      target === this.player
-      && group === 'arousal'
-      && this.isResolvingCardEffects
-      && currentStatus === 'Frustrated'
-      && nextStatus === 'DesperateToCum'
-    ) {
-      this.promotedFrustratedToCravingDuringCurrentCard = true;
     }
 
     for (const [candidate, definition] of Object.entries(STATUS_DESCRIPTIONS) as [StatusEffect, StatusDefinition][]) {

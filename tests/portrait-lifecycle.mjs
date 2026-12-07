@@ -20,7 +20,7 @@ function fresh() {
  h.refreshPlayerPortrait=()=>{h.current=h.portraitSelection.select(ctx);}; h.refreshPlayerPortrait();
  h.player={ep:1,relicIds:[],recoverFromOrgasm:()=>{}}; h.playerBars={ribbon:{startOverflow:()=>()=>{}}};
  h.queuePlayerOrgasmRelicDamage=()=>{}; h.withOrgasmRelicDamage=task=>task(); h.pulseRelicIcons=()=>{};
- for(const name of ['playDamageEffect','showDamageNumber','addPlayerEpDamageQuote','addEpDamageBattleLog','prepareArousalStatusForPlayerOrgasm','setEpFillImmediate','updateHud']) h[name]=()=>{};
+ for(const name of ['playDamageEffect','showDamageNumber','addPlayerEpDamageQuote','addEpDamageBattleLog','setEpFillImmediate','updateHud']) h[name]=()=>{};
  h.relicTriggersForTiming = () => [];
  for(const name of ['applyRelicTriggerBatch','registerPlayerOrgasmInCycle','animatePlayerEpReserveTo','runStatusTriggersForTiming','runPlayerOrgasmHooks','animateEpFillTo','flashEpFill']) h[name]=async()=>{};
  h.modifiedPlayerEpDamage=x=>x; h.resolvePlayerEpDamageParts=()=>['C'];

@@ -141,7 +141,7 @@ timingとeffectsは必須。modifiers、visuals、portraitEvent、consumeRule、
 - 効果・条件が同一の異なるタイミングはまとめて表示します。タイミングの意訳はトリガーの `tipTiming`、結果の意訳は効果またはトリガーの `tipAction` に日英で指定できます。効果単位の `tipAction: false` は説明から省きます。例えば、上位状態への切り替え時に下位状態を片付ける処理が該当します。
 - conditions：全て成立時のみ。chance：0～1、省略は追加確率なし。order：小さい順の処理順（省略時100）。
 
-快楽焦燥から快楽渇望へ昇格させたカードで、そのまま絶頂した場合は、昇格前の快楽焦燥の絶頂時効果を実行します。そのカードで絶頂せず、後の行動で絶頂した場合は快楽渇望の効果を使います。
+絶頂時の効果は、その時点で付与されている状態から決まります。快楽焦燥から快楽渇望に昇格し、同じカードで続けて絶頂した場合も、快楽渇望の解除条件を使います。
 
 Aftershocksの無料消費数は該当turnStart triggerのinitialFreeStacks、その後の1エナジー当たりの消費数はstacksPerEnergyです。説明には {aftershocksInitialFreeStacks} と {aftershocksStacksPerEnergy} を使えば設定変更に追従します。無料消費だけで全スタックがなくなった場合もinitialVisualsを最後まで再生します。立ち絵のAftershockBreathと消費前のAftershocks条件は、無料消費開始から通常消費演出の終了まで維持します。
 
