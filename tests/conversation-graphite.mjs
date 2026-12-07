@@ -7,7 +7,7 @@ const server = await createServer({ server: { middlewareMode: true, hmr: false, 
 const { preloadConversationGraphite, createConversationGraphite } = await server.ssrLoadModule('/src/ui/conversationGraphite.ts');
 const { paintConversationPanel } = await server.ssrLoadModule('/src/ui/conversationPaint.ts');
 await server.close();
-const folder = 'src/ui/assets/';
+const folder = 'assets/ui/';
 const layout = JSON.parse(fs.readFileSync(folder + 'conversation-brush.json'));
 const { width, height, variants, steps, columns, previewWidth, previewHeight } = layout;
 

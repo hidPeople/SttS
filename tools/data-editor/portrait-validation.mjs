@@ -12,7 +12,7 @@ export function validatePortraitModels(root, placements, factors) {
     visiting.add(id);
     const entry = entries.find(e => e.key === id);
     if (entry?.node.kind === 'string') return resolveFile(entry.node.value, visiting);
-    if (!fs.existsSync(path.join(root,'image/character',id+'.png'))) return '立ち絵の画像がありません: '+id+'.png';
+    if (!fs.existsSync(path.join(root,'assets/image/character',id+'.png'))) return '立ち絵の画像がありません: '+id+'.png';
   }
   for (const entry of entries) {
     if (!entry.key) continue;

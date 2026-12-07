@@ -26,14 +26,14 @@ export const sampleStatuses: Record<string, { id: StatusEffect; count: number }[
 };
 export const counterText = (id: StatusEffect, count: number) => statusIconCount(STATUS_DESCRIPTIONS[id], count);
 
-const sources = import.meta.glob('../../image/icon/Status/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const sources = import.meta.glob('../../assets/image/icon/Status/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export async function loadGameUi() {
   const icons: Record<string, HTMLImageElement> = {};
   const files = new Set(Object.keys(sources).map(p => p.slice(p.lastIndexOf('/') + 1)));
   await Promise.all(Object.values(sampleStatuses).flat().map(async ({ id }) => {
     const file = resolveIconFile(id, files, STATUS_DESCRIPTIONS);
     if (!file) return;
-    const image = new Image(); image.src = sources[`../../image/icon/Status/${file}`];
+    const image = new Image(); image.src = sources[`../../assets/image/icon/Status/${file}`];
     try { await image.decode(); icons[id] = image; } catch { /* Missing optional assets remain blank. */ }
   }));
   // Bake the real crayon generator once. All five candidates share these cached name patches.

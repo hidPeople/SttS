@@ -33,7 +33,7 @@ export function portraitValues(id, model, visiting = new Set()) {
     return { ...defaults, ...value, source: 'character/' + id + '.png', textureKey: 'character:' + id };
 }
 function assetPath(n) { if (!n)
-    return undefined; const portrait = n.source.match(/image\/(character\/[^'"`]+\.(?:png|webp|jpg|jpeg))/i); const match = n.source.match(/Sprite\/([^'"`]+\.(?:png|webp|jpg|jpeg))/i); return portrait?.[1] ?? match?.[1] ?? n.value; }
+    return undefined; const portrait = n.source.match(/image\/(character\/[^'"`]+\.(?:png|webp|jpg|jpeg))/i); const match = n.source.match(/sprite\/([^'"`]+\.(?:png|webp|jpg|jpeg))/i); return portrait?.[1] ?? match?.[1] ?? n.value; }
 export function literal(n, bindings = {}) {
     n = unwrap(n);
     if (!n) return undefined;

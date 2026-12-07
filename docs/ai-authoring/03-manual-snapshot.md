@@ -299,7 +299,7 @@ Extraのイベント一覧へ出す独立イベントは、同じファイルの
 | speaker | 必須 | quote=プレイヤー名、user=You/あなた、narration=名前欄なし |
 | showWhen | 任意 | ページの戦闘ターン条件。省略時は表示。下記参照 |
 | portrait | 任意 | CHARACTER_PORTRAITSまたは自動検出画像の拡張子なしID。空欄は現在の戦闘立ち絵を制御しない |
-| background | 任意 | image/からの相対パス（例event/example.png）。空欄はページ背景を表示しない |
+| background | 任意 | assets/image/からの相対パス（例event/example.png）。空欄はページ背景を表示しない |
 | backgroundDim | 任意 | 0通常～1黒。省略0 |
 | backgroundTransition | 任意 | 次の節。切り替え先ページに置く |
 
@@ -549,7 +549,7 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 
 [relics.ts](../../src/data/relics.ts) のRELIC_DEFINITIONSでdefineRelicを使います。登録キーが一意なレリックIDになり、defineRelic内へidを重ねて書く必要はありません。name・rarity・triggersが必須です。自動生成で表せる項目だけの場合、descriptionは省略できます。counter・flavors・epDamageTakenMultiplierPerOrgasm・idleOrgasmsRuleは任意。counterはアイコンに出す数値で、省略時は表示しません。自動的に回数を数える機能ではありません。triggerはtiming・effects必須、conditions・chance・flavors任意です。敵文脈が必要な効果は、対応するイベントで使います。
 
-アイコン用の`iconText`（文字列または日英テキスト）・`iconColor`（0xRRGGBB）・`iconImage`（画像を共有するレリックid）は任意です。画像は`image/icon/Relic/id.png`を自動検出し、画像未配置・読込失敗時は代替文字と背景色を使用します。省略値や参照方法は[レリックアイコン](../manual/assets.md#レリックアイコン)を参照してください。
+アイコン用の`iconText`（文字列または日英テキスト）・`iconColor`（0xRRGGBB）・`iconImage`（画像を共有するレリックid）は任意です。画像は`assets/image/icon/Relic/id.png`を自動検出し、画像未配置・読込失敗時は代替文字と背景色を使用します。省略値や参照方法は[レリックアイコン](../manual/assets.md#レリックアイコン)を参照してください。
 
 発動時の拡大・発光は、条件・確率判定を通過し、実際に効果が適用されたときに始まります。`trigger.chance`だけでなく、対応する効果の`chance`・`targetConditions`・`onlyDuringPlayerTurn`も判定した結果を使い、演出のための再抽選はしません。状態付与が無効、回復量が0など、効果が成立しなかった場合は発光しません。同一フックの同一レリックは複数の対象や効果が成功しても一度だけ演出します。演出終了を待たず、効果は定義順に処理します。
 
@@ -596,7 +596,7 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 
 `selfOnlyEpDamage`・`discardAttack`・`promotionEnergy`・`overhealBlockRatio`・`generatedExhaustDamage`は、実行キュー内の効果が初めて適用された時に、レリック定義の`flavors[FLAVOR_EVENTS.Relic.Trigger]`を呼びます。通常は各効果につき1回で、全体対象でも敵の数だけ繰り返しません。ランダム対象では実際に選んだ敵を`selectedEnemy`に渡し、全体対象では渡しません。`generatedExhaustDamage`だけは、一度の除外処理で複数枚を除外しても、レリックごとに表示を1回へまとめます。EP攻撃と対象抽選は従来どおり1枚ごとで、フレーバーの`selectedEnemy`は最初に効果が適用された敵です。別の除外処理では再び表示します。対象不在・未適用の場合は呼びません。`copyCategory`・`retainAtTurnEnd`はこのキューを経由せず、この呼び出しの対象外です。
 
-レリックアイコンは`image/icon/Relic/ID.png`で自動読込します。新規コンボ用アイコンの編集元は`tools/icon-design/combo_relics.py`です。
+レリックアイコンは`assets/image/icon/Relic/ID.png`で自動読込します。新規コンボ用アイコンの編集元は`tools/icon-design/combo_relics.py`です。
 
 ### Tipsの効果量と関連用語
 
@@ -861,7 +861,7 @@ Example_normal_idle_1: {
 
 ## カードの画像とレアリティ縁
 
-[cardAppearance.ts](../../src/data/cardAppearance.ts) を編集します。画像は `image/card/カードID_バトルID.png` に置きます。通常戦闘のバトルIDは `normal`、特殊戦闘は `EVENT_BATTLES` のIDです。画像ファイル名をソース内に指定する必要はありません。
+[cardAppearance.ts](../../src/data/cardAppearance.ts) を編集します。画像は `assets/image/card/カードID_バトルID.png` に置きます。通常戦闘のバトルIDは `normal`、特殊戦闘は `EVENT_BATTLES` のIDです。画像ファイル名をソース内に指定する必要はありません。
 
 `CARD_ARTWORK` はカードID → バトルID → 配置設定の順です。特殊戦闘用の画像があればその画像とそのバトルの配置を使い、なければ `normal` の画像と配置へ戻ります。両方の画像がなければ黒い背景のままです。配置未登録の画像も、画像中央・自動倍率で使えます。画像をまだ置かず、配置だけ先に登録してもエラーにはなりません。手札・山札・捨て札・拡大表示・報酬で同じ選択方法を使います。
 
@@ -923,7 +923,7 @@ exampleCard: {
 
 ## 状態異常アイコン
 
-画像は`image/icon/Status/状態異常ID.png`に置きます。IDは[statuses.ts](../../src/data/statuses.ts)の`STATUS_DESCRIPTIONS`のキー（大文字小文字も一致）です。パスの登録は不要で、プレイヤー・敵・チュートリアルTipsの強調表示に共通で使います。画像は必要時に読み込み、縦横比を保って従来のアイコン枠内へ収めます。個数は画像の有無にかかわらず右端をアイコン右端に揃え、上方向にだけ半分はみ出して表示します。スタック数は2以上で「×個数」、残りターンは1から「T個数」です。durationTurnsが数値または `'stacks'` の状態、またはconsumeEachTurnが1でallWhileEnergy消費を持たない状態をターン制と判定します。数値上限はmaxDisplayedStacks、Tips・選択範囲は従来通りです。
+画像は`assets/image/icon/Status/状態異常ID.png`に置きます。IDは[statuses.ts](../../src/data/statuses.ts)の`STATUS_DESCRIPTIONS`のキー（大文字小文字も一致）です。パスの登録は不要で、プレイヤー・敵・チュートリアルTipsの強調表示に共通で使います。画像は必要時に読み込み、縦横比を保って従来のアイコン枠内へ収めます。個数は画像の有無にかかわらず右端をアイコン右端に揃え、上方向にだけ半分はみ出して表示します。スタック数は2以上で「×個数」、残りターンは1から「T個数」です。durationTurnsが数値または `'stacks'` の状態、またはconsumeEachTurnが1でallWhileEnergy消費を持たない状態をターン制と判定します。数値上限はmaxDisplayedStacks、Tips・選択範囲は従来通りです。
 
 各定義の`iconText`直前にある`アイコン画像: … / デザイン案: （ここに記入）`コメントを、画像制作の指示欄として編集できます。感度の開発レベルは`defineSensitivityStatuses`で生成されるため、その`iconText`直前に全画像名の記入欄があります。IDは`ASensitivityLv1`〜`ASensitivityLv5`のように部位（A/B/C/V/M）とLv（1〜5）の組合せで、`SensitivityLevel`自体は画像IDではありません。
 
@@ -935,7 +935,7 @@ exampleCard: {
 
 ## レリックアイコン
 
-画像は`image/icon/Relic/レリックID.png`に置きます。レリックIDは[relics.ts](../../src/data/relics.ts)の`RELIC_DEFINITIONS`登録キーです。状態異常は`image/icon/Status`に分かれているため、同名IDでも画像が衝突しません。フォルダ名の大文字小文字も合わせてください。
+画像は`assets/image/icon/Relic/レリックID.png`に置きます。レリックIDは[relics.ts](../../src/data/relics.ts)の`RELIC_DEFINITIONS`登録キーです。状態異常は`assets/image/icon/Status`に分かれているため、同名IDでも画像が衝突しません。フォルダ名の大文字小文字も合わせてください。
 
 状態異常と同じく、`iconText`直前のコメントに画像名とデザイン案の記入欄があります。`iconImage: '参照元レリックのid'`で別レリックの画像を共有できます。状態異常への参照はできません。参照の連鎖は可能ですが、未登録ID・循環参照は不正です。ツールではレリックIDの選択と参照先への移動、適用前の検証に対応しています。
 
@@ -979,7 +979,7 @@ git archive -o .codex-work/original/enemies.zip 3dcb695 -- Sprite/grunt_idle.png
 Expand-Archive .codex-work/original/enemies.zip .codex-work/original -Force
 ~~~
 
-採用前には、元と補正後を同じコマ・同じ速度（現行は1コマ120ms）で比較します。固定した箇所は全16コマでRGBAが一致し、隣り合う手足・可動軸の動きは残ることを確認します。採用したPNGを `Sprite/` に入れ、全コマでアルファ値が8を超える範囲を再測定して、変化があれば `opaqueBounds` も更新します。
+採用前には、元と補正後を同じコマ・同じ速度（現行は1コマ120ms）で比較します。固定した箇所は全16コマでRGBAが一致し、隣り合う手足・可動軸の動きは残ることを確認します。採用したPNGを `assets/sprite/` に入れ、全コマでアルファ値が8を超える範囲を再測定して、変化があれば `opaqueBounds` も更新します。
 
 ### シートの登録
 
@@ -995,7 +995,7 @@ Expand-Archive .codex-work/original/enemies.zip .codex-work/original -Force
 | displayWidth / displayHeight | 必須 | ゲーム内の表示px。両方指定、元の比率と違えば変形 |
 | repeat | 任意 | 追加の再生回数。省略／0は1回、-1は無限 |
 
-sourceの例：new URL('../../Sprite/example.png', import.meta.url).href。OS上の絶対パスは登録せず、バンドルされる素材パスを使います。敵用sprite(...)ヘルパーは共通シート値を補完します。違う仕様の素材は戻り値を上書きするか全項目を定義します。
+sourceの例：new URL('../../assets/sprite/example.png', import.meta.url).href。OS上の絶対パスは登録せず、バンドルされる素材パスを使います。敵用sprite(...)ヘルパーは共通シート値を補完します。違う仕様の素材は戻り値を上書きするか全項目を定義します。
 
 ### 敵固有設定
 
@@ -1019,7 +1019,7 @@ UI_SPRITESへ追加しただけでは画面に置かれません。再生するU
 
 ## プレイヤー立ち絵の登録と配置
 
-素材はimage/characterへ置きます。[characterPortraits.ts](../../src/data/characterPortraits.ts) のCHARACTER_PORTRAITSは**拡張子なしファイル名**がキー。値は配置オブジェクトまたは別キーを指す文字列です。
+素材はassets/image/characterへ置きます。[characterPortraits.ts](../../src/data/characterPortraits.ts) のCHARACTER_PORTRAITSは**拡張子なしファイル名**がキー。値は配置オブジェクトまたは別キーを指す文字列です。
 
 ~~~ts
 Succubus_normal_idle_1: { displayHeight: 700, offsetX: 0, offsetY: 0 },
@@ -1131,7 +1131,7 @@ hover切り替え中は切り替え前と後の画像の当たり判定を保持
 
 ### 戦闘立ち絵に付着する素材
 
-`image/overlay` に透過PNGを `slime_blue_6.png` のような「素材名_連番.png」で追加すると、同じ素材の抽選に加わります。各立ち絵の部位座標を使い、BはB1とB2の間から位置を選びます。
+`assets/image/overlay` に透過PNGを `slime_blue_6.png` のような「素材名_連番.png」で追加すると、同じ素材の抽選に加わります。各立ち絵の部位座標を使い、BはB1とB2の間から位置を選びます。
 
 各部位に残っている直近の画像を避け、同時に付着する部位には異なる画像を割り当てます。素材数の都合で両方を満たせない場合は、同じ部位での連続を避ける方を優先します。素材が1枚だけの場合も付着します。
 
@@ -1157,7 +1157,7 @@ hover切り替え中は切り替え前と後の画像の当たり判定を保持
 
 | 項目 | 意味・制約 |
 | --- | --- |
-| imageSources | 静止画像URLの配列。1粒ごとにランダム選択。1件以上必須。素材を配布に含める場合は `new URL('../../image/ui/画像.png', import.meta.url).href` と記述 |
+| imageSources | 静止画像URLの配列。1粒ごとにランダム選択。1件以上必須。素材を配布に含める場合は `new URL('../../assets/image/ui/画像.png', import.meta.url).href` と記述 |
 | size / burstRadius | ハート画像全体の表示幅（高さは縦横比を維持）・放射距離px。sizeは正数、burstRadiusは0以上 |
 | singlePartMaxCount | 1部位から一度に出すハートの最大個数。敵へのEP攻撃にも適用。0以上の整数、0で非表示 |
 | multiPartMaxCount | 2部位以上から同時に出す場合の各部位の最大個数。0以上の整数、0で非表示。同じ座標でも部位が異なれば複数部位として扱う |
@@ -1176,7 +1176,7 @@ hover切り替え中は切り替え前と後の画像の当たり判定を保持
 
 淫紋・EPハート・攻撃スプライト・ダメージ数値などの一時演出は、立ち絵のホバー判定を遮りません。エナジー表示、メッセージログ、状態異常アイコンなど常設UIは従来どおり遮ります。
 
-状態付与時の従来のLoveスプライトは `Sprite/love1.png`～`love5.png` と `data/sprites.ts` の設定を使います。EPダメージの静止ハートとは別です。
+状態付与時の従来のLoveスプライトは `assets/sprite/love1.png`～`love5.png` と `data/sprites.ts` の設定を使います。EPダメージの静止ハートとは別です。
 
 位置マーカー以外の専用アニメーションプレビューはありません。ハートとゲージの見え方・淫紋の大きさは本体で確認してください。
 
@@ -1186,7 +1186,7 @@ hover切り替え中は切り替え前と後の画像の当たり判定を保持
 
 | 設定パス | 意味 |
 | --- | --- |
-| BATTLE_BACKGROUNDS.fallback | 既定の背景ファイル。image/background/内の名前 |
+| BATTLE_BACKGROUNDS.fallback | 既定の背景ファイル。assets/image/background/内の名前 |
 | BATTLE_BACKGROUNDS.stages[ステージ番号] | ステージごとの背景 |
 | BATTLE_BACKGROUNDS.events[イベントID] | EVENT_BATTLESのIDに対応する背景。ステージ設定より優先 |
 | BATTLE_ENTRANCE.playerDuration | プレイヤー立ち絵の回転・フェード時間 |
@@ -1384,7 +1384,7 @@ Ctrlを押し続けている場合、新しい会話やチュートリアルTips
 
 | 対象 | 定義先 | 注意 |
 | --- | --- | --- |
-| フォント | [fonts.ts](../../src/ui/fonts.ts)、fontフォルダ | ロード定義と共通フォント名を揃える |
+| フォント | [fonts.ts](../../src/ui/fonts.ts)、assets/fontフォルダ | ロード定義と共通フォント名を揃える |
 | カード寸法・パーツ配置 | [cardPresentation.ts](../../src/ui/cardPresentation.ts)、[layout.ts](../../src/ui/layout.ts) | 素材設定だけで変更できないレイアウトもある |
 | 戦闘ログ種類別の色 | [battleLogStyle.ts](../../src/ui/battleLogStyle.ts) | 会話テーマ色と別 |
 | ゲーム速度 | [gameSpeed.ts](../../src/ui/gameSpeed.ts) | 演出時計と入力安定待ちを区別 |
@@ -1559,7 +1559,7 @@ Gaggedの発声差し替えは既存のconditions／linesで編集します。�
 
 液体の素材・付着条件・表示サイズと寿命は「EPハート・立ち絵淫紋演出」で調整します。付着の見え方は戦闘で確認できます。[設定項目](../manual/presentation.md#戦闘立ち絵に付着する素材)
 
-「キャラクター立ち絵」の隣にある「立ち絵の派生」で、戦闘区分を選び、状態異常・行動などを発動順にクリックします。「立ち絵から選択」では、立ち絵名を起点に同じ操作ができます。本体に適用済みの定義と `image/character` の画像を使います。
+「キャラクター立ち絵」の隣にある「立ち絵の派生」で、戦闘区分を選び、状態異常・行動などを発動順にクリックします。「立ち絵から選択」では、立ち絵名を起点に同じ操作ができます。本体に適用済みの定義と `assets/image/character` の画像を使います。
 
 - **選択中の組み合わせ**に、本体が選ぶ通常立ち絵と、設定がある場合のホバー差分が大きく並びます。「選択をすべて解除」で、同じ戦闘区分の通常待機に戻れます。同条件の連番画像は横に並びます。一部の要因にだけ合う場合は、採用した要因と不足した要因を確認できます。
 - **派生先**には、選択中の要因をすべて保ち、要因の追加や閾値の絞り込みで画像が変わる組み合わせが並びます。ホバー時だけ組み合わせが成立する場合は、ホバー画像を表示します。要因名を押すと、その先の派生もたどれます。
@@ -1569,11 +1569,11 @@ Gaggedの発声差し替えは既存のconditions／linesで編集します。�
 - **素材を見比べる**には、フォルダ内のPNGをクリックします。「選択中の組み合わせ」の右端に、その画像が立ち絵と同じ高さで並びます。「素材一覧に戻る」で選択元に戻り、同じ画像をもう一度押すと選択が外れます。
 - 比較した素材は、拡大表示の「素材一覧に戻る」の隣にある「追加して配置を編集」からも登録できます。「ホバー用として追加」の設定は素材一覧と共通です。
 - 素材を上書き・追加・改名・削除した後は、素材フォルダの横にある「最新の状態に更新」を押してください。サブフォルダも再読み込みし、同じパスにある選択画像は比較枠に残ります。フォルダ選択画面が開いた場合は、同じフォルダを選び直してください。
-- **未登録素材の登録**の「未登録素材表示」を押すと、`image/character` 直下にあり、本体と下書きのどちらの `CHARACTER_PORTRAITS` にも登録されていないファイルが並びます。PNGのサムネイルをクリックして素材を選びます。フォルダの内容を変更したら、一覧を閉じて開き直してください。
+- **未登録素材の登録**の「未登録素材表示」を押すと、`assets/image/character` 直下にあり、本体と下書きのどちらの `CHARACTER_PORTRAITS` にも登録されていないファイルが並びます。PNGのサムネイルをクリックして素材を選びます。フォルダの内容を変更したら、一覧を閉じて開き直してください。
   - **登録して配置を編集**は、元の名前から読み取った戦闘区分・要因・差分番号を表示します。新しい組み合わせは、元の名前の先頭から一致する最も近い派生元の通常・ホバー差分の直後に配置します。派生元がなければ末尾に追加します。
   - **追加して配置を編集**は、タブ上部で選択中の戦闘区分・要因の順序・ホバー指定に合わせて登録します。すべて一致する未登録PNGは元の名前と差分番号を使い、それ以外は表示中の登録名に改名します。元の名前が命名規則に合わないPNGも使えます。
 - **フォルダから立ち絵を追加**で素材フォルダを開き、PNGを選びます。必要なら「ホバー用として追加」にチェックし、登録名を確認して「追加して配置を編集」を押します。新しい条件の配置行は派生元の通常・ホバーの連番をまとめた直後に追加します。派生元の配置行がなければ末尾です。高さ・位置・部位座標を調整し、「プレビュー値を下書きへ反映」後に本体へ適用してください。
-- **画像を修正するとき**は、登録済みの立ち絵なら `image/character` のPNGを保存してください。表示中の派生タブが変更を検知し、表示に必要なサムネイルを更新します。Chrome・Edgeの素材フォルダ選択では、取り込み前の素材を編集した場合も一覧と比較枠に反映されます。素材は登録時にコピーされます。
+- **画像を修正するとき**は、登録済みの立ち絵なら `assets/image/character` のPNGを保存してください。表示中の派生タブが変更を検知し、表示に必要なサムネイルを更新します。Chrome・Edgeの素材フォルダ選択では、取り込み前の素材を編集した場合も一覧と比較枠に反映されます。素材は登録時にコピーされます。
 
 ## BGM編集
 
@@ -1592,11 +1592,11 @@ BGM_TRACKSの曲を選ぶと試聴パネルが出ます。「ループ境目を�
 
 ## 音源を追加する
 
-`bgm/`直下にMP3・OGG・WAVを置きます。拡張子を除いたファイル名が曲IDです。日本語・空白を含む名前も使えます。同じIDの拡張子違いファイルは置かないでください。ExtraのBGM一覧には最初から全曲が出ます。追加・改名した素材はゲームの再ビルドに含めます。
+`assets/bgm/`直下にMP3・OGG・WAVを置きます。拡張子を除いたファイル名が曲IDです。日本語・空白を含む名前も使えます。同じIDの拡張子違いファイルは置かないでください。ExtraのBGM一覧には最初から全曲が出ます。追加・改名した素材はゲームの再ビルドに含めます。
 
 Extraは`BGM_TRACKS`の定義順に、左から右へ3列・7行で曲を並べます。1ページに21曲まで表示し、それを超えるとページ送りが出ます。未登録の音源は登録曲の後ろに並びます。曲名を押すと再生が始まり、再生中の曲の背景色が変わります。下部のプレイヤーで頭出し・再生・停止を操作できます。
 
-ファイルパスをデータへ記載する必要はありません。`bgm/`はGit管理外です。音源の配布・バックアップはソースとは別に行ってください。`bgm/_original/`の比較用音源はゲームの検出・配布対象外です。
+ファイルパスをデータへ記載する必要はありません。`assets/bgm/`はGit管理外です。音源の配布・バックアップはソースとは別に行ってください。`assets/bgm/_original/`の比較用音源はゲームの検出・配布対象外です。
 
 曲の改名時は音源ファイル名、`BGM_TRACKS`のキー、場面・会話の曲IDを揃え、旧名を曲評価コメントの後ろに括弧書きで残します。既存セーブの曲IDも引き継ぐ場合は、[saveCompatibility.ts](../../src/models/saveCompatibility.ts)の`RENAMED_BGM_IDS`に旧名→現行名を登録します。再改名する場合は過去の旧名も最新名を直接指すように更新してください。
 

@@ -32,7 +32,7 @@ export async function readBranchCatalog(root, placementDraft) {
   const read = async file => portraitDataValues(await fs.readFile(path.join(root, 'src/data', file + '.ts'), 'utf8'));
   const [data, factors, players, battles, files] = await Promise.all([
     read('characterPortraits'), read('portraitFactors'), read('player'), read('eventBattles'),
-    fs.readdir(path.join(root, 'image/character'), { withFileTypes: true }),
+    fs.readdir(path.join(root, 'assets/image/character'), { withFileTypes: true }),
   ]);
   const sources = Object.fromEntries(files.filter(f => f.isFile() && /_\d+\.png$/.test(f.name))
     .map(f => f.name).sort().map(name => [name.slice(0, -4), name]));
@@ -222,8 +222,8 @@ export async function importBranch(root, category, tokens, hover, expectedName, 
   const index = hover ? 1 : 0;
   const name = preview.matchingFiles[index].includes(fromName) ? fromName : preview.filenames[index];
   if (name !== expectedName || !/^[\w.-]+\.png$/.test(name)) throw Error('登録名が変更されています。候補を更新してください。');
-  const source = path.join(root,'image/character',name);
-  const thumbs = path.join(root,'image/gallery-thumbnails/character');
+  const source = path.join(root,'assets/image/character',name);
+  const thumbs = path.join(root,'assets/image/gallery-thumbnails/character');
   const target = path.join(thumbs,name.slice(0,-4)+'.webp');
   let original;
   if (fromName !== undefined) {
@@ -235,7 +235,7 @@ export async function importBranch(root, category, tokens, hover, expectedName, 
       return { name };
     }
     if (catalog.aliasSources.has(fromName.slice(0, -4))) throw Error('この画像は別の立ち絵の参照元です。元の名前で登録してください。');
-    original = path.join(root, 'image/character', fromName);
+    original = path.join(root, 'assets/image/character', fromName);
     bytes = await fs.readFile(original);
   }
   const image = sharp(bytes);
@@ -244,7 +244,7 @@ export async function importBranch(root, category, tokens, hover, expectedName, 
   const thumb = await (await galleryThumbnail(bytes)).toBuffer();
   await fs.mkdir(thumbs,{recursive:true});
   // Publish complete files exclusively; a collision must never overwrite existing art.
-  const tmp = await fs.mkdtemp(path.join(root,'image/character','.import-'));
+  const tmp = await fs.mkdtemp(path.join(root,'assets/image/character','.import-'));
   let published = false, thumbnailPublished = false, backedUp = false;
   const backup = path.join(tmp, 'original');
   try {

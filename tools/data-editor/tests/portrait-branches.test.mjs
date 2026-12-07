@@ -14,7 +14,7 @@ const rules = {
 test('unregistered list checks physical filenames against implementation and draft keys on each request', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'stts-unregistered-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const images = path.join(root, 'image/character');
+  const images = path.join(root, 'assets/image/character');
   await fs.mkdir(path.join(images, 'nested'), { recursive: true });
   await fs.mkdir(path.join(root, 'src/data'), { recursive: true });
   for (const [file, source] of Object.entries({player: "const PLAYER_DEFINITION = {id:'P'};", portraitFactors: 'const PORTRAIT_FACTORS = '+JSON.stringify(rules), eventBattles:'const EVENT_BATTLES = {};' })) {
@@ -126,7 +126,7 @@ test('applied factors identify removable inputs for fallback art, aliases, thres
 test('imports only the chosen PNG, preserves bytes, builds a thumbnail and rejects stale writes', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'stts-portrait-test-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const data = path.join(root, 'src/data'), folder = path.join(root, 'image/character');
+  const data = path.join(root, 'src/data'), folder = path.join(root, 'assets/image/character');
   await fs.mkdir(data, { recursive: true });
   await fs.mkdir(folder, { recursive: true });
   const sources = {
@@ -145,11 +145,11 @@ test('imports only the chosen PNG, preserves bytes, builds a thumbnail and rejec
     registerPlacement: async () => { throw Error('draft write failed'); },
   }), /draft write failed/);
   assert.deepEqual(await fs.readdir(folder), []);
-  assert.deepEqual(await fs.readdir(path.join(root, 'image/gallery-thumbnails/character')), []);
+  assert.deepEqual(await fs.readdir(path.join(root, 'assets/image/gallery-thumbnails/character')), []);
   await save(png);
   await assert.rejects(save(png), /登録名/);
   assert.deepEqual(await fs.readFile(path.join(folder, name)), png);
-  const thumbnail = await sharp(await fs.readFile(path.join(root, 'image/gallery-thumbnails/character/P_normal_A_2.webp'))).metadata();
+  const thumbnail = await sharp(await fs.readFile(path.join(root, 'assets/image/gallery-thumbnails/character/P_normal_A_2.webp'))).metadata();
   assert.deepEqual([thumbnail.format, thumbnail.width, thumbnail.height], ['webp', 8, 6]);
   assert.equal(branchPreview(await readBranchCatalog(root), 'normal', ['A']).current.normal[0].image, name);
   const fromName = '追加素材.png', destination = 'P_normal_B_hover_1.png';

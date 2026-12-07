@@ -12,9 +12,9 @@ export interface ConversationPage {
   showWhen?: ConversationPageCondition; // 会話開始時に判定。省略時は表示。戦闘ターン未提供の一覧再生・旧セーブでは全ページ表示。
   text: LocalizedText;
   speaker: 'quote' | 'narration' | 'user';
-  portrait?: string; // image/character内のファイル名（自動検出）、または登録ID。空欄は既存の立ち絵を制御しない。
+  portrait?: string; // assets/image/character内のファイル名（自動検出）、または登録ID。空欄は既存の立ち絵を制御しない。
   backgroundDim?: number; // 背景の暗さ。0=通常、1=黒。省略時0。
-  background?: string; // image内の相対ファイル名。空欄は表示なし。
+  background?: string; // assets/image内の相対ファイル名。空欄は表示なし。
   backgroundTransition?: ConversationBackgroundTransition; // 省略時は背景画像が変わるとクロスフェード。指定時は同じ画像でも実行。初回・空欄は対象外。
 }
 

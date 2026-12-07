@@ -767,7 +767,7 @@
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
-| <code>fallback</code> | 必須 | <code>string</code> | image/background内のファイル名。未設定のステージで使用。 |
+| <code>fallback</code> | 必須 | <code>string</code> | assets/image/background内のファイル名。未設定のステージで使用。 |
 | <code>stages</code> | 必須 | <code>Record&lt;number, string&gt;</code> | ステージ番号 → 背景ファイル名。 |
 | <code>events</code> | 必須 | <code>Record&lt;string, string&gt;</code> | イベント戦闘ID → 背景ファイル名。ステージ設定より優先。 |
 
@@ -952,9 +952,9 @@
 | <code>showWhen</code> | 任意 | <code>ConversationPageCondition</code> | 会話開始時に判定。省略時は表示。戦闘ターン未提供の一覧再生・旧セーブでは全ページ表示。 |
 | <code>text</code> | 必須 | <code>LocalizedText</code> | LocalizedText（l(en, ja)） |
 | <code>speaker</code> | 必須 | <code>'quote' &#124; 'narration' &#124; 'user'</code> |  |
-| <code>portrait</code> | 任意 | <code>string</code> | characterPortraits.ts / 拡張子なし画像ID（自動検出も可）。image/character内のファイル名（自動検出）、または登録ID。空欄は既存の立ち絵を制御しない。 |
+| <code>portrait</code> | 任意 | <code>string</code> | characterPortraits.ts / 拡張子なし画像ID（自動検出も可）。assets/image/character内のファイル名（自動検出）、または登録ID。空欄は既存の立ち絵を制御しない。 |
 | <code>backgroundDim</code> | 任意 | <code>number</code> | 背景の暗さ。0=通常、1=黒。省略時0。 |
-| <code>background</code> | 任意 | <code>string</code> | image/からの相対パス。image内の相対ファイル名。空欄は表示なし。 |
+| <code>background</code> | 任意 | <code>string</code> | assets/image/からの相対パス。assets/image内の相対ファイル名。空欄は表示なし。 |
 | <code>backgroundTransition</code> | 任意 | <code>ConversationBackgroundTransition</code> | 省略時は背景画像が変わるとクロスフェード。指定時は同じ画像でも実行。初回・空欄は対象外。 |
 
 ## ConversationEventMetadata
@@ -1096,7 +1096,7 @@
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
-| <code>material</code> | 必須 | <code>string</code> | image/overlay/&lt;material&gt;_&lt;連番&gt;.png |
+| <code>material</code> | 必須 | <code>string</code> | assets/image/overlay/&lt;material&gt;_&lt;連番&gt;.png |
 | <code>trigger</code> | 必須 | <code>'enemyHit' &#124; 'enemyOrgasm' &#124; 'statusDamageOrgasm'</code> |  |
 | <code>enemyIds</code> | 任意 | <code>string[]</code> | enemies.ts / ENEMY_DEFINITIONSのキー |
 | <code>trait</code> | 任意 | <code>EnemyTrait</code> |  |

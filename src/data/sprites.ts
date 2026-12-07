@@ -5,14 +5,14 @@ export const EFFECT_SPRITES: Record<string, SpriteDefinition> = {
   aphrodisiacMucus: {
     textureKey: 'aphrodisiac-mucus-effect',
     animationKey: 'aphrodisiac-mucus-effect-play',
-    source: new URL('../../Sprite/aphrodisiac_mucus.png', import.meta.url).href,
+    source: new URL('../../assets/sprite/aphrodisiac_mucus.png', import.meta.url).href,
     frameWidth: 200, frameHeight: 200, frameCount: 16,
     frameRate: 24, repeat: 0, displayWidth: 270, displayHeight: 270,
   },
   mucus: {
     textureKey: 'mucus-effect',
     animationKey: 'mucus-effect-play',
-    source: new URL('../../Sprite/mucus.png', import.meta.url).href,
+    source: new URL('../../assets/sprite/mucus.png', import.meta.url).href,
     frameWidth: 200,
     frameHeight: 200,
     frameCount: 16,
@@ -24,7 +24,7 @@ export const EFFECT_SPRITES: Record<string, SpriteDefinition> = {
   slash: {
     textureKey: 'slash-effect',
     animationKey: 'slash-effect-play',
-    source: new URL('../../Sprite/slash.png', import.meta.url).href,
+    source: new URL('../../assets/sprite/slash.png', import.meta.url).href,
     frameWidth: 200,
     frameHeight: 200,
     frameCount: 16,
@@ -36,7 +36,7 @@ export const EFFECT_SPRITES: Record<string, SpriteDefinition> = {
   slice: {
     textureKey: 'slice-effect',
     animationKey: 'slice-effect-play',
-    source: new URL('../../Sprite/slice.png', import.meta.url).href,
+    source: new URL('../../assets/sprite/slice.png', import.meta.url).href,
     frameWidth: 200,
     frameHeight: 200,
     frameCount: 16,
@@ -48,7 +48,7 @@ export const EFFECT_SPRITES: Record<string, SpriteDefinition> = {
   strike: {
     textureKey: 'strike-effect',
     animationKey: 'strike-effect-play',
-    source: new URL('../../Sprite/strike.png', import.meta.url).href,
+    source: new URL('../../assets/sprite/strike.png', import.meta.url).href,
     frameWidth: 200,
     frameHeight: 200,
     frameCount: 16,
@@ -60,28 +60,28 @@ export const EFFECT_SPRITES: Record<string, SpriteDefinition> = {
   blackLove1: {
     textureKey: 'black-love-effect-1',
     animationKey: 'black-love-effect-1-play',
-    source: new URL('../../Sprite/blackLove1.png', import.meta.url).href,
+    source: new URL('../../assets/sprite/blackLove1.png', import.meta.url).href,
     frameWidth: 200, frameHeight: 200, frameCount: 16,
     frameRate: 20, repeat: 0, displayWidth: 270, displayHeight: 270,
   },
   blackLove2: {
     textureKey: 'black-love-effect-2',
     animationKey: 'black-love-effect-2-play',
-    source: new URL('../../Sprite/blackLove2.png', import.meta.url).href,
+    source: new URL('../../assets/sprite/blackLove2.png', import.meta.url).href,
     frameWidth: 200, frameHeight: 200, frameCount: 16,
     frameRate: 20, repeat: 0, displayWidth: 270, displayHeight: 270,
   },
   blackLove3: {
     textureKey: 'black-love-effect-3',
     animationKey: 'black-love-effect-3-play',
-    source: new URL('../../Sprite/blackLove3.png', import.meta.url).href,
+    source: new URL('../../assets/sprite/blackLove3.png', import.meta.url).href,
     frameWidth: 200, frameHeight: 200, frameCount: 16,
     frameRate: 20, repeat: 0, displayWidth: 270, displayHeight: 270,
   },
   love1: {
     textureKey: 'love-effect-1',
     animationKey: 'love-effect-1-play',
-    source: new URL('../../Sprite/love1.png', import.meta.url).href,
+    source: new URL('../../assets/sprite/love1.png', import.meta.url).href,
     frameWidth: 200,
     frameHeight: 200,
     frameCount: 16,
@@ -93,7 +93,7 @@ export const EFFECT_SPRITES: Record<string, SpriteDefinition> = {
   love2: {
     textureKey: 'love-effect-2',
     animationKey: 'love-effect-2-play',
-    source: new URL('../../Sprite/love2.png', import.meta.url).href,
+    source: new URL('../../assets/sprite/love2.png', import.meta.url).href,
     frameWidth: 200,
     frameHeight: 200,
     frameCount: 16,
@@ -105,7 +105,7 @@ export const EFFECT_SPRITES: Record<string, SpriteDefinition> = {
   love3: {
     textureKey: 'love-effect-3',
     animationKey: 'love-effect-3-play',
-    source: new URL('../../Sprite/love3.png', import.meta.url).href,
+    source: new URL('../../assets/sprite/love3.png', import.meta.url).href,
     frameWidth: 200,
     frameHeight: 200,
     frameCount: 16,
@@ -117,7 +117,7 @@ export const EFFECT_SPRITES: Record<string, SpriteDefinition> = {
   love4: {
     textureKey: 'love-effect-4',
     animationKey: 'love-effect-4-play',
-    source: new URL('../../Sprite/love4.png', import.meta.url).href,
+    source: new URL('../../assets/sprite/love4.png', import.meta.url).href,
     frameWidth: 200,
     frameHeight: 200,
     frameCount: 16,
@@ -129,7 +129,7 @@ export const EFFECT_SPRITES: Record<string, SpriteDefinition> = {
   love5: {
     textureKey: 'love-effect-5',
     animationKey: 'love-effect-5-play',
-    source: new URL('../../Sprite/love5.png', import.meta.url).href,
+    source: new URL('../../assets/sprite/love5.png', import.meta.url).href,
     frameWidth: 200,
     frameHeight: 200,
     frameCount: 16,

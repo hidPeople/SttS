@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { CRAYON_ANIMATION } from '../data/ui';
-import layout from './assets/end-turn-brush.json';
+import layout from '../../assets/ui/end-turn-brush.json';
 import { crayonArtwork, drawCrayon } from './crayonMaterial';
 
 const lastFrame = layout.frames - 1;

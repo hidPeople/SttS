@@ -12,6 +12,8 @@ start.cmdとnpm startはlaunch.mjsを起動する。親プロセスはコンソ�
 
 ## モジュール
 
+素材プレビューは本体と同じ `assets/` を参照する。画像は `image/`、スプライトシートは `sprite/`、音源は `bgm/` から読む。立ち絵の登録先は `assets/image/character/`、一覧用WebPの生成先は `assets/image/gallery-thumbnails/character/`。プレビューAPIにはこの配置から解決したゲーム用の名前を渡す。
+
 日英の説明欄は効果値・カテゴリ名の参照記法をそのまま保存する。値の展開は本体の説明モデルが担い、カードの説明プレビューも同じモデルを使う。
 
 | ファイル（tools/data-editor内） | 責務 |

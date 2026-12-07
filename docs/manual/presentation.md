@@ -10,7 +10,7 @@
 
 ### 戦闘立ち絵に付着する素材
 
-`image/overlay` に透過PNGを `slime_blue_6.png` のような「素材名_連番.png」で追加すると、同じ素材の抽選に加わります。各立ち絵の部位座標を使い、BはB1とB2の間から位置を選びます。
+`assets/image/overlay` に透過PNGを `slime_blue_6.png` のような「素材名_連番.png」で追加すると、同じ素材の抽選に加わります。各立ち絵の部位座標を使い、BはB1とB2の間から位置を選びます。
 
 各部位に残っている直近の画像を避け、同時に付着する部位には異なる画像を割り当てます。素材数の都合で両方を満たせない場合は、同じ部位での連続を避ける方を優先します。素材が1枚だけの場合も付着します。
 
@@ -36,7 +36,7 @@
 
 | 項目 | 意味・制約 |
 | --- | --- |
-| imageSources | 静止画像URLの配列。1粒ごとにランダム選択。1件以上必須。素材を配布に含める場合は `new URL('../../image/ui/画像.png', import.meta.url).href` と記述 |
+| imageSources | 静止画像URLの配列。1粒ごとにランダム選択。1件以上必須。素材を配布に含める場合は `new URL('../../assets/image/ui/画像.png', import.meta.url).href` と記述 |
 | size / burstRadius | ハート画像全体の表示幅（高さは縦横比を維持）・放射距離px。sizeは正数、burstRadiusは0以上 |
 | singlePartMaxCount | 1部位から一度に出すハートの最大個数。敵へのEP攻撃にも適用。0以上の整数、0で非表示 |
 | multiPartMaxCount | 2部位以上から同時に出す場合の各部位の最大個数。0以上の整数、0で非表示。同じ座標でも部位が異なれば複数部位として扱う |
@@ -55,7 +55,7 @@
 
 淫紋・EPハート・攻撃スプライト・ダメージ数値などの一時演出は、立ち絵のホバー判定を遮りません。エナジー表示、メッセージログ、状態異常アイコンなど常設UIは従来どおり遮ります。
 
-状態付与時の従来のLoveスプライトは `Sprite/love1.png`～`love5.png` と `data/sprites.ts` の設定を使います。EPダメージの静止ハートとは別です。
+状態付与時の従来のLoveスプライトは `assets/sprite/love1.png`～`love5.png` と `data/sprites.ts` の設定を使います。EPダメージの静止ハートとは別です。
 
 位置マーカー以外の専用アニメーションプレビューはありません。ハートとゲージの見え方・淫紋の大きさは本体で確認してください。
 
@@ -65,7 +65,7 @@
 
 | 設定パス | 意味 |
 | --- | --- |
-| BATTLE_BACKGROUNDS.fallback | 既定の背景ファイル。image/background/内の名前 |
+| BATTLE_BACKGROUNDS.fallback | 既定の背景ファイル。assets/image/background/内の名前 |
 | BATTLE_BACKGROUNDS.stages[ステージ番号] | ステージごとの背景 |
 | BATTLE_BACKGROUNDS.events[イベントID] | EVENT_BATTLESのIDに対応する背景。ステージ設定より優先 |
 | BATTLE_ENTRANCE.playerDuration | プレイヤー立ち絵の回転・フェード時間 |
@@ -263,7 +263,7 @@ Ctrlを押し続けている場合、新しい会話やチュートリアルTips
 
 | 対象 | 定義先 | 注意 |
 | --- | --- | --- |
-| フォント | [fonts.ts](../../src/ui/fonts.ts)、fontフォルダ | ロード定義と共通フォント名を揃える |
+| フォント | [fonts.ts](../../src/ui/fonts.ts)、assets/fontフォルダ | ロード定義と共通フォント名を揃える |
 | カード寸法・パーツ配置 | [cardPresentation.ts](../../src/ui/cardPresentation.ts)、[layout.ts](../../src/ui/layout.ts) | 素材設定だけで変更できないレイアウトもある |
 | 戦闘ログ種類別の色 | [battleLogStyle.ts](../../src/ui/battleLogStyle.ts) | 会話テーマ色と別 |
 | ゲーム速度 | [gameSpeed.ts](../../src/ui/gameSpeed.ts) | 演出時計と入力安定待ちを区別 |

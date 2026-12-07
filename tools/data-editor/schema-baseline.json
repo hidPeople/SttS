@@ -179,7 +179,7 @@
     "const DAMAGE_SPRITE_EFFECTS": "Record<AttackAttribute, SpriteEffectDefinition>"
   },
   "src/data/characterPortraits.ts": {
-    "const CHARACTER_IMAGE_DIRECTORY": "\"../../image/character/\"",
+    "const CHARACTER_IMAGE_DIRECTORY": "\"../../assets/image/character/\"",
     "const CHARACTER_IMAGE_EXTENSION": "\".png\"",
     "const DEFAULT_CHARACTER_PLACEMENT": "CharacterPortraitPlacement",
     "const CHARACTER_PORTRAITS": "Record<string, CharacterPortraitPlacement | string>",
@@ -190,7 +190,7 @@
     "const PORTRAIT_FACTORS": "PortraitFactorRules"
   },
   "src/data/battlePresentation.ts": {
-    "BattleBackgroundConfig": "export interface BattleBackgroundConfig { fallback: string; // image/background内のファイル名。未設定のステージで使用。 stages: Record<number, string>; // ステージ番号 → 背景ファイル名。 events: Record<string, string>; // イベント戦闘ID → 背景ファイル名。ステージ設定より優先。 }",
+    "BattleBackgroundConfig": "export interface BattleBackgroundConfig { fallback: string; // assets/image/background内のファイル名。未設定のステージで使用。 stages: Record<number, string>; // ステージ番号 → 背景ファイル名。 events: Record<string, string>; // イベント戦闘ID → 背景ファイル名。ステージ設定より優先。 }",
     "const BATTLE_BACKGROUNDS": "BattleBackgroundConfig",
     "BattleEntranceConfig": "export interface BattleEntranceConfig { playerDuration: number; // 横方向に1回転しながらフェードインする時間ms。0で即時。 enemyDuration: number; // 敵1体を下から描画する時間ms。0で即時。 nextEnemyProgress: number; // 前の敵がこの割合まで現れたら次を開始。0〜1。 enemyOrder: Record<number, number[]>; // 敵数 → 左から数えた0始まりの登場順。未設定は左から順。 }",
     "const BATTLE_ENTRANCE": "BattleEntranceConfig"
@@ -207,7 +207,7 @@
     "const CONVERSATION_TRANSITIONS": "{ durations: { crossfade: number; radial: number; flash: number; pageTurn: number; fade: number; blink: number; }; showText: boolean; originX: number; originY: number; feather: number; maskResolution: number; pageFoldWidth: number; pageFoldAlpha: number; flashSwitchAt: number; flashFrames: { at: number; alpha: number; }[]; }"
   },
   "src/data/conversations.ts": {
-    "ConversationPage": "export interface ConversationPage { bgm?: string | null; // 曲ID（拡張子なし）。省略は継続、nullは停止。同じIDは再開せず継続。 showWhen?: ConversationPageCondition; // 会話開始時に判定。省略時は表示。戦闘ターン未提供の一覧再生・旧セーブでは全ページ表示。 text: LocalizedText; speaker: 'quote' | 'narration' | 'user'; portrait?: string; // image/character内のファイル名（自動検出）、または登録ID。空欄は既存の立ち絵を制御しない。 backgroundDim?: number; // 背景の暗さ。0=通常、1=黒。省略時0。 background?: string; // image内の相対ファイル名。空欄は表示なし。 backgroundTransition?: ConversationBackgroundTransition; // 省略時は背景画像が変わるとクロスフェード。指定時は同じ画像でも実行。初回・空欄は対象外。 }",
+    "ConversationPage": "export interface ConversationPage { bgm?: string | null; // 曲ID（拡張子なし）。省略は継続、nullは停止。同じIDは再開せず継続。 showWhen?: ConversationPageCondition; // 会話開始時に判定。省略時は表示。戦闘ターン未提供の一覧再生・旧セーブでは全ページ表示。 text: LocalizedText; speaker: 'quote' | 'narration' | 'user'; portrait?: string; // assets/image/character内のファイル名（自動検出）、または登録ID。空欄は既存の立ち絵を制御しない。 backgroundDim?: number; // 背景の暗さ。0=通常、1=黒。省略時0。 background?: string; // assets/image内の相対ファイル名。空欄は表示なし。 backgroundTransition?: ConversationBackgroundTransition; // 省略時は背景画像が変わるとクロスフェード。指定時は同じ画像でも実行。初回・空欄は対象外。 }",
     "const CONVERSATIONS": "Record<string, ConversationPage[]>",
     "const DEFEAT_CONVERSATIONS": "Record<string, string>",
     "const CONVERSATION_WINDOW": "{ openDuration: number; closeDuration: number; backgroundDimDuration: number; }",
@@ -323,7 +323,7 @@
     "EpHeartEffectConfig": "export interface EpHeartEffectConfig { imageSources: string[]; // 1粒ごとにランダム選択する静止画像URL。 size: number; // 表示幅px。 singlePartMaxCount: number; // 1部位から一度に出すハートの上限個数。0以上の整数。敵へのEP攻撃にも適用。 multiPartMaxCount: number; // 2部位以上から同時に出す場合の各部位の上限個数。0以上の整数。 burstRadius: number; // 放射距離px。 fanAngle: number; // 真上を中心とした扇の開き角度（度）。0～180。 curveHeight: number; // 吸収軌道の膨らみpx。0以上。 burstEndVariation: number; // 粒ごとの放射終了時点のばらつき。0以上、burstEnd未満。 burstEnd: number; // 放射終了時点。移動時間に対する割合（0より大きく0.8以下）。 travelDuration: number; // 移動時間ms。EP表示全体をこの時間だけ遅らせ、ダメージ間隔は変えない。 depth: number; // 描画順。 }",
     "const EP_HEART_EFFECT": "EpHeartEffectConfig",
     "const PORTRAIT_SIGIL_EFFECT": "{ requiredRelic: string; source: string; widthRatio: number; duration: number; expansion: number; alpha: number; }",
-    "PortraitOverlayRule": "export interface PortraitOverlayRule { material: string; // image/overlay/<material>_<連番>.png trigger: 'enemyHit' | 'enemyOrgasm' | 'statusDamageOrgasm'; enemyIds?: string[]; trait?: EnemyTrait; statuses?: StatusEffect[]; // statusDamageOrgasmの原因になった状態異常。 excludeByPart?: Partial<Record<EpDamagePart, number[]>>; // 部位ごとに抽選から外す素材の連番。 anchorY?: number; // 素材内の部位基準位置。上端0～下端1。 heightRatio: number; // 立ち絵表示高に対する付着画像の高さ。 fade: 'topDown' | 'centerOut'; unconnectedMOffsetRatio?: number; // 攻撃部位も接続もないenemyOrgasm時、Mから左右にずらす距離（立ち絵表示高比）。省略で付着なし。 }",
+    "PortraitOverlayRule": "export interface PortraitOverlayRule { material: string; // assets/image/overlay/<material>_<連番>.png trigger: 'enemyHit' | 'enemyOrgasm' | 'statusDamageOrgasm'; enemyIds?: string[]; trait?: EnemyTrait; statuses?: StatusEffect[]; // statusDamageOrgasmの原因になった状態異常。 excludeByPart?: Partial<Record<EpDamagePart, number[]>>; // 部位ごとに抽選から外す素材の連番。 anchorY?: number; // 素材内の部位基準位置。上端0～下端1。 heightRatio: number; // 立ち絵表示高に対する付着画像の高さ。 fade: 'topDown' | 'centerOut'; unconnectedMOffsetRatio?: number; // 攻撃部位も接続もないenemyOrgasm時、Mから左右にずらす距離（立ち絵表示高比）。省略で付着なし。 }",
     "const PORTRAIT_OVERLAY_RULES": "PortraitOverlayRule[]",
     "const PORTRAIT_OVERLAY_STYLE": "{ turns: number; maxMarks: number; fadeMs: number; opacity: number; partScale: { M: number; B: number; C: number; V: number; A: number; }; spreadRatio: number; anchorY: number; bAnchorY: number; }",
     "const SLIME_OVERLAY_EXCLUSIONS": "{ M: number[]; C: number[]; V: number[]; A: number[]; }"

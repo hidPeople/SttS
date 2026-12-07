@@ -3,7 +3,7 @@ import path from 'node:path';
 import { literal } from './public/sprite-values.js';
 
 export function bgmFiles(root) {
-  try { return fs.readdirSync(path.join(root, 'bgm')).filter(name => /\.(mp3|ogg|wav)$/i.test(name)).sort(); }
+  try { return fs.readdirSync(path.join(root, 'assets/bgm')).filter(name => /\.(mp3|ogg|wav)$/i.test(name)).sort(); }
   catch (error) { if (error.code === 'ENOENT') return []; throw error; }
 }
 export function validateBgm(root, model, conversations, events) {

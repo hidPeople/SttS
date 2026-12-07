@@ -1,5 +1,5 @@
 export interface BattleBackgroundConfig {
-  fallback: string; // image/background内のファイル名。未設定のステージで使用。
+  fallback: string; // assets/image/background内のファイル名。未設定のステージで使用。
   stages: Record<number, string>; // ステージ番号 → 背景ファイル名。
   events: Record<string, string>; // イベント戦闘ID → 背景ファイル名。ステージ設定より優先。
 }

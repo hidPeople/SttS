@@ -5,13 +5,15 @@ import sharp from 'sharp';
 import { galleryThumbnail, galleryThumbnailSize } from './gallery-thumbnail.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const targetRoot = path.join(root, 'image', 'gallery-thumbnails');
+const targetRoot = path.join(root, 'assets/image', 'gallery-thumbnails');
 const sources = [
-  [path.join(root, 'image', 'character'), path.join(targetRoot, 'character')],
-  [path.join(root, 'image', 'event'), path.join(targetRoot, 'event')],
-  [path.join(root, 'image', 'background'), path.join(targetRoot, 'background')],
+  [path.join(root, 'assets/image', 'character'), path.join(targetRoot, 'character')],
+  [path.join(root, 'assets/image', 'event'), path.join(targetRoot, 'event')],
+  [path.join(root, 'assets/image', 'background'), path.join(targetRoot, 'background')],
 ];
 const check = process.argv.includes('--check');
+// Release metadata readers before overwriting an outdated thumbnail on Windows.
+sharp.cache({ files: 0 });
 
 async function filesWithExtension(directory, extension) {
   try {

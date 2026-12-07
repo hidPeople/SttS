@@ -64,7 +64,7 @@ export function createCardArtworkEditor({ cardId, node, catalog, api, save, refr
     values = { ...(edits.get(select.value) ?? initial) }; sync(); image = undefined;
     const file = slot.file, version = ++imageVersion;
     if (!(catalog.imageFiles ?? []).includes('card/' + file)) {
-      info.textContent = `画像未配置: image/card/${file}。この配置は準備できます。${fallback ? `実ゲームの代替は${fallback.file}（配置: ${fallback.slot}）です。` : '実ゲームも背景のみです。'}`; draw(); return;
+      info.textContent = `画像未配置: assets/image/card/${file}。この配置は準備できます。${fallback ? `実ゲームの代替は${fallback.file}（配置: ${fallback.slot}）です。` : '実ゲームも背景のみです。'}`; draw(); return;
     }
     info.textContent = `読込中: ${file}`;
     const next = new Image();

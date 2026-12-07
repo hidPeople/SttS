@@ -189,7 +189,7 @@ ref += '会話本文の生成例はナレッジ本文にあります。以下は
 ref += object(declaration('src/data/conversations.ts', 'CONVERSATIONS').initializer).properties.filter(ts.isPropertyAssignment).map(p => `- \`${propName(p)}\`: ${ts.isArrayLiteralExpression(p.initializer) ? p.initializer.elements.length : '?'} ページ`).join('\n') + '\n';
 for (const name of ['CONVERSATION_EVENTS', 'DEFEAT_CONVERSATIONS']) ref += code(variable('src/data/conversations.ts', name));
 ref += code(variable('src/data/eventBattles.ts', 'EVENT_BATTLES'));
-ref += '\n## 会話で指定できる登録BGM\n\n曲IDは拡張子なし。省略は継続、nullは停止。同じIDは再生を継続します。未登録の音源を指定したい場合は実際のbgmフォルダと照合してください。\n\n';
+ref += '\n## 会話で指定できる登録BGM\n\n曲IDは拡張子なし。省略は継続、nullは停止。同じIDは再生を継続します。未登録の音源を指定したい場合は実際のassets/bgmフォルダと照合してください。\n\n';
 ref += object(declaration('src/data/bgm.ts', 'BGM_TRACKS').initializer).properties.filter(ts.isPropertyAssignment).map(p => `- \`${propName(p)}\``).join('\n') + '\n';
 ref += code(variable('src/data/bgm.ts', 'BGM_BINDINGS'));
 

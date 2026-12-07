@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw, ImageFont
 from build import Art
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / 'image/icon/candidates/burusera-revision'
+OUT = ROOT / 'assets/image/icon/candidates/burusera-revision'
 EDGE = '#4c5b78'
 WHITE = '#fffefa'
 SHADOW = '#ccd7e6'

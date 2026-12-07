@@ -4,7 +4,7 @@ import type { CharacterPortraitDefinition } from './types';
 
 // Vite needs a literal glob. Keep its directory/extension in sync with characterPortraits.ts.
 // Bundled URLs also work in a desktop WebView; no absolute OS paths or runtime filesystem access.
-const discovered = import.meta.glob('../../image/character/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const discovered = import.meta.glob('../../assets/image/character/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 // Release時に生成済みの定数マニフェストへ置換できる境界。ファイル名とURLの取得のみを交換する。
 export let characterPortraitFiles: string[] = Object.keys(discovered).map(path => path.slice(CHARACTER_IMAGE_DIRECTORY.length)).sort();
 
@@ -16,11 +16,11 @@ const sources = Object.fromEntries(
 );
 export const { assets: characterPortraitAssets, issues: characterPortraitIssues } = resolvePortraitRegistry(sources, CHARACTER_PORTRAITS, DEFAULT_CHARACTER_PLACEMENT);
 
-const thumbnailSources = import.meta.glob('../../image/gallery-thumbnails/character/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const thumbnailSources = import.meta.glob('../../assets/image/gallery-thumbnails/character/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export const characterPortraitThumbnailAssets: Record<string, CharacterPortraitDefinition> = Object.fromEntries(
   characterPortraitFiles.flatMap(file => {
     const id = file.slice(0, -CHARACTER_IMAGE_EXTENSION.length);
-    const source = thumbnailSources[`../../image/gallery-thumbnails/character/${id}.webp`];
+    const source = thumbnailSources[`../../assets/image/gallery-thumbnails/character/${id}.webp`];
     return source ? [[id, { textureKey: `portrait-gallery-thumb:${id}`, source, displayHeight: 1 }]] : [];
   }),
 );

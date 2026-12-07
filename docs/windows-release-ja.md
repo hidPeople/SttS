@@ -8,7 +8,7 @@ Windows配布時はTauriが自動でViteの `windows-release` モードを指定
 
 Windows x64、x64版Node.js 22、Visual Studio Build Toolsの「C++によるデスクトップ開発」とWindows SDK、Rustのstable MSVCツールチェーンを用意し、プロジェクト直下で `npm ci` を実行します。Rustのセットアップには [rustup](https://rustup.rs/) を使います。Tauri CLIはプロジェクトの開発依存です。初回はRust依存・NSIS等の取得にインターネット接続が必要です。
 
-Git管理外の `image/` と `bgm/` は手元の最新版を配置します。素材更新時は通常の開発と同じ方法で一覧用WebPも同期してください。インストーラーに入るのはゲームのビルドで参照された素材です。
+配布ビルドの前に、Git管理外の画像・BGM・スプライトを手元の最新版から `assets/image/`、`assets/bgm/`、`assets/sprite/` に配置します。ボイスの保存先は `assets/voice/` です。素材更新時は通常の開発と同じ方法で一覧用WebPも同期してください。インストーラーに入るのはゲームのビルドで参照された素材です。
 
 ## 配布時の操作
 

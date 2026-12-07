@@ -38,7 +38,7 @@ try {
   }
   let count = 0;
   for (const file of characterPortraitFiles) {
-    const pose = characterPortraitAssets[file.slice(0,-4)], source = 'image/character/'+file;
+    const pose = characterPortraitAssets[file.slice(0,-4)], source = 'assets/image/character/'+file;
     if (!pose || !existsSync(source)) continue;
     const { data, info } = await sharp(source).resize(64,64,{fit:'fill'}).ensureAlpha().raw().toBuffer({resolveWithObject:true});
     const meta = await sharp(source).metadata();

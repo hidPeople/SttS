@@ -3,7 +3,7 @@
 `build.py`は今回の状態異常・レリックのデザイン案を再生成する制作スクリプトです。本体・編集ツールには依存させていません。Pillowが必要です。
 
 ```powershell
-python tools/icon-design/build.py --output image/icon/candidates/new-version
+python tools/icon-design/build.py --output assets/image/icon/candidates/new-version
 ```
 
 既存の出力先は上書きしません。フォントは`--jp-font`・`--latin-font`で指定できます。既定はWindowsにインストールされたNoto Sans JP（Weight 750）とBahnschriftです。フォントファイル自体は配布せず、ラスタライズした文字のみPNGに含めます。
@@ -16,16 +16,16 @@ python tools/icon-design/build.py --output image/icon/candidates/new-version
 - `manifest.json`にはソースのデザイン指示と全候補の対応を保存します。
 - コメント文を自然言語として自動解釈する機能はありません。指示変更時は`make_art`と各図形関数も修正します。
 
-`index.html`をブラウザで開いて比較・選択できます。実寸／4倍、背景色、検索、カテゴリ別表示に対応します。「選択結果を保存」で`icon-selections.json`を出力できます。確認画面からゲーム用ファイルを書き換えることはありません。採用時は選んだ完成PNGを`image/icon/Status/ID.png`または`image/icon/Relic/ID.png`へコピーします。
+`index.html`をブラウザで開いて比較・選択できます。実寸／4倍、背景色、検索、カテゴリ別表示に対応します。「選択結果を保存」で`icon-selections.json`を出力できます。確認画面からゲーム用ファイルを書き換えることはありません。採用時は選んだ完成PNGを`assets/image/icon/Status/ID.png`または`assets/image/icon/Relic/ID.png`へコピーします。
 
 実画像の可読性・見た目はユーザー確認とし、生成時にはID網羅・サイズ・透過・候補数を機械的に確認します。
 
-採用済み画像の対応は`adopted-icons.json`に記録しています。各IDの候補元・採用案・本体への配置先・SHA-256を確認できます。本体は`image/icon/Status/ID.png`・`image/icon/Relic/ID.png`を自動検出し、この記録ファイルや制作ツールには依存しません。
+採用済み画像の対応は`adopted-icons.json`に記録しています。各IDの候補元・採用案・本体への配置先・SHA-256を確認できます。本体は`assets/image/icon/Status/ID.png`・`assets/image/icon/Relic/ID.png`を自動検出し、この記録ファイルや制作ツールには依存しません。
 
 ## 右下表記・契約の紋章の修正版
 
 ```powershell
-python tools/icon-design/revise.py --selections 'C:/path/to/icon-selections.json' --output image/icon/candidates/new-revision
+python tools/icon-design/revise.py --selections 'C:/path/to/icon-selections.json' --output assets/image/icon/candidates/new-revision
 ```
 
 `--previous`で元の比較フォルダを指定します（既定は`2026-10-02-final`）。保存された選択のうち対象外の選択は保持し、対象36種のみ再選択します。保存JSONで未選択だった対象外のアイコンは旧候補を併記します。Insert系の修正対象はA・V・Mです。元のPNGや選択ファイルは上書きしません。
@@ -39,9 +39,9 @@ python tools/icon-design/revise.py --selections 'C:/path/to/icon-selections.json
 
 ## コンボ用レリック
 
-`python tools/icon-design/combo_relics.py`はプロ意識・煽り上手・ブルセラ・英雄色を好む・返礼・今日のおかず・秘密のポッケの7画像を42px RGBAで`image/icon/Relic`へ出力します。既存のArt図形描画を共用し、文字は使いません。実寸での可読性はユーザー確認対象です。
+`python tools/icon-design/combo_relics.py`はプロ意識・煽り上手・ブルセラ・英雄色を好む・返礼・今日のおかず・秘密のポッケの7画像を42px RGBAで`assets/image/icon/Relic`へ出力します。既存のArt図形描画を共用し、文字は使いません。実寸での可読性はユーザー確認対象です。
 
 
-`python tools/icon-design/burusera_variants.py`はブルセラの形状比較用に3案（Classic・Lace・Low rise）を`image/icon/candidates/burusera-revision`へ出力します。42pxの透過PNGと実寸／拡大比較画像・HTMLを生成し、採用済み`image/icon/Relic/burusera.png`は変更しません。
+`python tools/icon-design/burusera_variants.py`はブルセラの形状比較用に3案（Classic・Lace・Low rise）を`assets/image/icon/candidates/burusera-revision`へ出力します。42pxの透過PNGと実寸／拡大比較画像・HTMLを生成し、採用済み`assets/image/icon/Relic/burusera.png`は変更しません。
 
 ブルセラは修正版C（Low rise）を採用しています。再生成後に採用画像を復元する場合は`adopted-icons.json`のsource→target対応を使ってください。

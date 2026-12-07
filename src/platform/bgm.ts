@@ -6,7 +6,7 @@ import { USER_SETTINGS } from '../models/userSettings';
 import { SETTINGS_STATE } from '../models/localization';
 import { GAME_FONT } from '../ui/fonts';
 
-const files = import.meta.glob('../../bgm/*.{mp3,ogg,wav}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const files = import.meta.glob('../../assets/bgm/*.{mp3,ogg,wav}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export const bgmAssets = Object.fromEntries(Object.entries(files).map(([path, url]) => [path.split('/').pop()!.replace(/\.[^.]+$/, ''), url]));
 export const BGM = new BgmPlayer(new WebBgmOutput(), bgmAssets);
 

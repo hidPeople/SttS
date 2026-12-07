@@ -11,8 +11,8 @@ export function uiTextResolution(displayPx: number, bold: boolean): number {
 
 export async function loadGameFont(): Promise<void> {
   const fonts = [
-    new FontFace('KeiJi', `url("${new URL('../../font/Kei_Ji-P.ttf', import.meta.url).href}")`),
-    new FontFace('Nikumaru', `url("${new URL('../../font/07にくまるフォント.otf', import.meta.url).href}")`),
+    new FontFace('KeiJi', `url("${new URL('../../assets/font/Kei_Ji-P.ttf', import.meta.url).href}")`),
+    new FontFace('Nikumaru', `url("${new URL('../../assets/font/07にくまるフォント.otf', import.meta.url).href}")`),
   ];
   await Promise.all(fonts.map(async face => {
     try {

@@ -10,7 +10,7 @@ let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}
 const review={selected:Array.isArray(saved.selected)?saved.selected.filter(id=>DESIGNS.some(d=>d.id===id)):[],notes:saved.notes&&typeof saved.notes==='object'?saved.notes:{}};
 let base={...CONFIG.initial},action='',progress=0,paused=false,last=0,clock=0,focused='B';
 let playerOutlets=createPlayerOverflow();
-const background=new Image();background.src='../../image/background/Prison.png';
+const background=new Image();background.src='../../assets/image/background/Prison.png';
 const canvases=new Map();
 function save(){try{localStorage.setItem(key,JSON.stringify(review));}catch{}}
 function sizeCanvas(canvas){const ratio=Math.min(devicePixelRatio||1,CONFIG.canvas.pixelRatioLimit);const width=Math.max(CONFIG.canvas.width,canvas.clientWidth);canvas.width=Math.round(width*ratio);canvas.height=Math.round(width*CONFIG.canvas.height/CONFIG.canvas.width*ratio);}

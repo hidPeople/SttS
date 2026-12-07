@@ -20,7 +20,7 @@ export const CARD_ARTWORK_VARIANTS: Record<string, EpDamagePart[]> = {
   purge: ['V', 'A', 'M'],
 };
 
-/** カードID → 戦闘ID → 配置。image/card/カードID_戦闘ID.pngを自動検出。
+/** カードID → 戦闘ID → 配置。assets/image/card/カードID_戦闘ID.pngを自動検出。
  * 特殊戦闘用がなければnormal画像とnormal配置へ戻る。画像がなければ黒い背景。
  * プロローグ欄は初期デッキ・会話追加・敵との接続・状態異常による追加カードを含む。
  */

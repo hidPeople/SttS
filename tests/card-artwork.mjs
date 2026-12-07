@@ -22,7 +22,7 @@ test('file discovery falls back together with its placement, and missing art is 
   assert.deepEqual(resolveCardArtwork('newCard', 'prologue', files, registry), { file: 'newCard_prologue.png' });
   files.delete('example_prologue.png');
   assert.deepEqual(resolveCardArtwork('example', 'prologue', files, registry), { scale: 0.4, file: 'example_normal.png' });
-  const disk = new Set(fs.readdirSync('image/card'));
+  const disk = new Set(fs.readdirSync('assets/image/card'));
   assert.equal(resolveCardArtwork('rubOneOut', 'normal', disk).file, 'rubOneOut_normal.png');
   assert.equal(resolveCardArtwork('rubOneOut', 'prologue', disk).file, 'rubOneOut_prologue.png');
 });
@@ -71,7 +71,7 @@ test('aliases share source image and battle placement, including fallback and mu
  files.delete('original_prologue.png');
  assert.deepEqual(resolveCardArtwork('alias','prologue',files,registry),{file:'original_normal.png',scale:.4});
  files.delete('original_normal.png');assert.equal(resolveCardArtwork('alias','prologue',files,registry),undefined);
- const disk=new Set(fs.readdirSync('image/card'));
+ const disk=new Set(fs.readdirSync('assets/image/card'));
  assert.equal(CARD_ARTWORK.rubOne,'rubOneOut');
  for(const battle of ['normal','prologue'])assert.deepEqual(resolveCardArtwork('rubOne',battle,disk),resolveCardArtwork('rubOneOut',battle,disk));
 });
@@ -115,7 +115,7 @@ test('tool slot names and runtime filenames match; each prologue part uses its c
  }
  const candidates=cardArtworkCandidates('purge','prologue',['V','A','M'],'M');
  assert.deepEqual(candidates.map(c=>c.slot),['prologueM','prologue','prologueV','prologueA','normalM','normal','normalV','normalA']);
- const disk=new Set(fs.readdirSync('image/card'));
+ const disk=new Set(fs.readdirSync('assets/image/card'));
  assert.ok(disk.has('pulloutV_prologue.png'));
  for(const part of ['V','A'])assert.deepEqual(resolveCardArtwork('pullout','prologue',disk,undefined,part),{file:`pullout${part}_prologue.png`,...CARD_ARTWORK.pullout[`prologue${part}`]});
  const onlyV = new Set(['pulloutV_prologue.png']);

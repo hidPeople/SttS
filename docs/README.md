@@ -2,6 +2,8 @@
 
 設定を変更する方は **[ユーザーズマニュアル](manual/README.md)** から探してください。設計書は実装を保守する方向けです。
 
+生成した制作資料は `docs/outputs/` にまとめています。[立ち絵制作表](outputs/portrait-planning-01a07e92/立ち絵制作表.xlsx)
+
 ## ユーザーズマニュアル
 
 - [Windows配布版の作成・採番・保存先](windows-release-ja.md)

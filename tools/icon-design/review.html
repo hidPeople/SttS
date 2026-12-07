@@ -35,7 +35,7 @@ let filter='all';
 const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 function notice(text){const n=document.querySelector('#notice');n.textContent=text;n.style.display='block';clearTimeout(notice.timer);notice.timer=setTimeout(()=>n.style.display='none',2600)}
 function persist(){try{localStorage.setItem(key,JSON.stringify(saved))}catch{notice('ブラウザ保存が使えません。選択結果をJSONで保存してください。')}}
-function choiceData(){return {createdAt:new Date().toISOString(),candidateRoot:new URL('.',location.href).href,choices:[...(manifest.baseChoices||[]),...manifest.icons.filter(r=>r.variants.some(v=>v.variant===saved[r.kind+'/'+r.id])).map(r=>{const v=r.variants.find(v=>v.variant===saved[r.kind+'/'+r.id]);return {kind:r.kind,id:r.id,variant:v.variant,file:v.file,target:'image/icon/'+r.kind+'/'+r.id+'.png'}})]}}
+function choiceData(){return {createdAt:new Date().toISOString(),candidateRoot:new URL('.',location.href).href,choices:[...(manifest.baseChoices||[]),...manifest.icons.filter(r=>r.variants.some(v=>v.variant===saved[r.kind+'/'+r.id])).map(r=>{const v=r.variants.find(v=>v.variant===saved[r.kind+'/'+r.id]);return {kind:r.kind,id:r.id,variant:v.variant,file:v.file,target:'assets/image/icon/'+r.kind+'/'+r.id+'.png'}})]}}
 function render(){
  const q=document.querySelector('#search').value.toLowerCase();const root=document.querySelector('#entries');root.replaceChildren();
  const rows=manifest.icons.filter(r=>(filter==='all'||filter==='sensitivity'&&r.id.includes('SensitivityLv')||filter===r.kind&&(filter!=='Status'||!r.id.includes('SensitivityLv')))&&(!q||(r.id+' '+r.instruction).toLowerCase().includes(q)));

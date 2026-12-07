@@ -537,7 +537,7 @@ def build(output):
         sheet.save(output/(kind+'-contact-sheet.png'))
     (output/'README.txt').write_text(
         'Open index.html to compare at actual size and 4x. Select A/B/C and export JSON.\n'
-        'Candidates are not installed into the game. Final install name: image/icon/{Status|Relic}/ID.png.\n'
+        'Candidates are not installed into the game. Final install name: assets/image/icon/{Status|Relic}/ID.png.\n'
         'Each candidate contains icon.png, artwork.png, lettering.png, artwork.svg, lettering.json.\n'
         'PNG is authoritative: SVG stores geometry; alpha gradients and all lettering are separately rasterized.\n'
         'Fonts are rendered into PNGs, not copied or embedded. Font filenames are recorded in manifest.json.\n',encoding='utf-8')
@@ -547,7 +547,7 @@ def build(output):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('--output',default='image/icon/candidates/2026-10-02')
+    parser.add_argument('--output',default='assets/image/icon/candidates/2026-10-02')
     parser.add_argument('--jp-font',type=Path,default=JP_FONT)
     parser.add_argument('--latin-font',type=Path,default=LATIN_FONT)
     args=parser.parse_args()

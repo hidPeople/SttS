@@ -1,4 +1,4 @@
-/** BGMのIDは bgm/直下の拡張子を除いたファイル名。秒はデコード後の音声先頭基準。 */
+/** BGMのIDは assets/bgm/直下の拡張子を除いたファイル名。秒はデコード後の音声先頭基準。 */
 export interface BgmTrack {
   loopStart: number; // 2周目以降の開始秒。初回は必ず0秒から再生。
   loopEnd?: number; // 省略時は音声末尾。loopStartより後の秒数。

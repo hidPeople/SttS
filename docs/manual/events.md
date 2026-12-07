@@ -56,7 +56,7 @@ Extraのイベント一覧へ出す独立イベントは、同じファイルの
 | speaker | 必須 | quote=プレイヤー名、user=You/あなた、narration=名前欄なし |
 | showWhen | 任意 | ページの戦闘ターン条件。省略時は表示。下記参照 |
 | portrait | 任意 | CHARACTER_PORTRAITSまたは自動検出画像の拡張子なしID。空欄は現在の戦闘立ち絵を制御しない |
-| background | 任意 | image/からの相対パス（例event/example.png）。空欄はページ背景を表示しない |
+| background | 任意 | assets/image/からの相対パス（例event/example.png）。空欄はページ背景を表示しない |
 | backgroundDim | 任意 | 0通常～1黒。省略0 |
 | backgroundTransition | 任意 | 次の節。切り替え先ページに置く |
 

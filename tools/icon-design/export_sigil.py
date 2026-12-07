@@ -26,7 +26,7 @@ def export(output: Path, size: int):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--output', default='image/ui/Sigil.png')
+    parser.add_argument('--output', default='assets/image/ui/Sigil.png')
     parser.add_argument('--size', type=int, default=2048)
     args = parser.parse_args()
     export((build.ROOT / args.output).resolve(), args.size)

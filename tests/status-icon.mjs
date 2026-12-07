@@ -51,7 +51,7 @@ test('every current status, including generated levels, has a documented automat
     assert.equal(resolveStatusIconFile(status, new Set([status + '.png'])), status + '.png');
     assert.equal(resolveStatusIconFile(status, new Set()), undefined);
   }
-  assert.ok(fs.existsSync('image/icon/Status'));
+  assert.ok(fs.existsSync('assets/image/icon/Status'));
 });
 
 test('references share only the source image and safely reject missing or cyclic references', () => {
@@ -90,7 +90,7 @@ test('all relic icons have explicit fallback config and image design comments; b
   assert.equal(iconFallbackText('Relic', relic.id, relic, 'ja'), '試');
   assert.equal(iconFallbackText('Relic', 'id', { name: { en: 'Name', ja: '名称' } }, 'en'), 'Na');
   assert.equal(iconFallbackText('Status', 'Status', { name: 'Name' }), 'St');
-  assert.ok(fs.existsSync('image/icon/Relic'));
+  assert.ok(fs.existsSync('assets/image/icon/Relic'));
 });
 
 test('status/relic image references and keys remain independent with colliding IDs', () => {

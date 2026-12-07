@@ -148,7 +148,7 @@
 
 - カードID：`strike`
 
-- 画像ファイル：`image/card/strike_normal.png`
+- 画像ファイル：`assets/image/card/strike_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -173,7 +173,7 @@
 
 - カードID：`crescentSlash`
 
-- 画像ファイル：`image/card/crescentSlash_normal.png`
+- 画像ファイル：`assets/image/card/crescentSlash_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -198,7 +198,7 @@
 
 - カードID：`defend`
 
-- 画像ファイル：`image/card/defend_normal.png`
+- 画像ファイル：`assets/image/card/defend_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -224,7 +224,7 @@
 
 - カードID：`seduction`
 
-- 画像ファイル：`image/card/seduction_normal.png`
+- 画像ファイル：`assets/image/card/seduction_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -250,7 +250,7 @@
 
 - カードID：`handjob`
 
-- 画像ファイル：`image/card/handjob_normal.png`
+- 画像ファイル：`assets/image/card/handjob_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -275,7 +275,7 @@
 
 - カードID：`blowjob`
 
-- 画像ファイル：`image/card/blowjob_normal.png`
+- 画像ファイル：`assets/image/card/blowjob_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -301,7 +301,7 @@
 
 - カードID：`titjob`
 
-- 画像ファイル：`image/card/titjob_normal.png`
+- 画像ファイル：`assets/image/card/titjob_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -325,7 +325,7 @@
 
 - カードID：`cowgirlRiding`
 
-- 画像ファイル：`image/card/cowgirlRiding_normal.png`
+- 画像ファイル：`assets/image/card/cowgirlRiding_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：代替動作案：石の腰掛けに座り、手招きする。
@@ -350,7 +350,7 @@
 
 - カードID：`preparation`
 
-- 画像ファイル：`image/card/preparation_normal.png`
+- 画像ファイル：`assets/image/card/preparation_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -375,7 +375,7 @@
 
 - カードID：`rubOneOut`
 
-- 画像ファイル：`image/card/rubOneOut_normal.png`
+- 画像ファイル：`assets/image/card/rubOneOut_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -401,7 +401,7 @@
 
 - カードID：`meditation`
 
-- 画像ファイル：`image/card/meditation_normal.png`
+- 画像ファイル：`assets/image/card/meditation_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -428,7 +428,7 @@
 
 #### 共通画像
 
-- 画像ファイル：`image/card/purge_normal.png`
+- 画像ファイル：`assets/image/card/purge_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -439,7 +439,7 @@
 
 #### 部位 V
 
-- 画像ファイル：`image/card/purgeV_normal.png`
+- 画像ファイル：`assets/image/card/purgeV_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -463,7 +463,7 @@
 
 #### 部位 A
 
-- 画像ファイル：`image/card/purgeA_normal.png`
+- 画像ファイル：`assets/image/card/purgeA_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -487,7 +487,7 @@
 
 #### 部位 M
 
-- 画像ファイル：`image/card/purgeM_normal.png`
+- 画像ファイル：`assets/image/card/purgeM_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -515,7 +515,7 @@
 
 #### 共通画像
 
-- 画像ファイル：`image/card/pullout_normal.png`
+- 画像ファイル：`assets/image/card/pullout_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -526,7 +526,7 @@
 
 #### 部位 V
 
-- 画像ファイル：`image/card/pulloutV_normal.png`
+- 画像ファイル：`assets/image/card/pulloutV_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -550,7 +550,7 @@
 
 #### 部位 A
 
-- 画像ファイル：`image/card/pulloutA_normal.png`
+- 画像ファイル：`assets/image/card/pulloutA_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -574,7 +574,7 @@
 
 #### 部位 M
 
-- 画像ファイル：`image/card/pulloutM_normal.png`
+- 画像ファイル：`assets/image/card/pulloutM_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -600,7 +600,7 @@
 
 - カードID：`wriggleFree`
 
-- 画像ファイル：`image/card/wriggleFree_normal.png`
+- 画像ファイル：`assets/image/card/wriggleFree_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -624,7 +624,7 @@
 
 - カードID：`faint`
 
-- 画像ファイル：`image/card/faint_normal.png`
+- 画像ファイル：`assets/image/card/faint_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -651,7 +651,7 @@
 
 - カードID：`sharedSensation`
 
-- 画像ファイル：`image/card/sharedSensation_normal.png`
+- 画像ファイル：`assets/image/card/sharedSensation_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -668,7 +668,7 @@
 
 - カードID：`sensitivityTransfer`
 
-- 画像ファイル：`image/card/sensitivityTransfer_normal.png`
+- 画像ファイル：`assets/image/card/sensitivityTransfer_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -693,7 +693,7 @@
 
 - カードID：`shrewd`
 
-- 画像ファイル：`image/card/shrewd_normal.png`
+- 画像ファイル：`assets/image/card/shrewd_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -717,7 +717,7 @@
 
 - カードID：`tidyUp`
 
-- 画像ファイル：`image/card/tidyUp_normal.png`
+- 画像ファイル：`assets/image/card/tidyUp_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -743,7 +743,7 @@
 
 - カードID：`dozeOff`
 
-- 画像ファイル：`image/card/dozeOff_normal.png`
+- 画像ファイル：`assets/image/card/dozeOff_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -769,7 +769,7 @@
 
 - カードID：`thrash`
 
-- 画像ファイル：`image/card/thrash_normal.png`
+- 画像ファイル：`assets/image/card/thrash_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -795,7 +795,7 @@
 
 - カードID：`bite`
 
-- 画像ファイル：`image/card/bite_normal.png`
+- 画像ファイル：`assets/image/card/bite_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -815,7 +815,7 @@
 
 - カードID：`succubusFluid`
 
-- 画像ファイル：`image/card/succubusFluid_normal.png`
+- 画像ファイル：`assets/image/card/succubusFluid_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -839,7 +839,7 @@
 
 - カードID：`adapt`
 
-- 画像ファイル：`image/card/adapt_normal.png`
+- 画像ファイル：`assets/image/card/adapt_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -865,7 +865,7 @@
 
 - カードID：`throwCards`
 
-- 画像ファイル：`image/card/throwCards_normal.png`
+- 画像ファイル：`assets/image/card/throwCards_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -892,7 +892,7 @@
 
 - カードID：`projectileX`
 
-- 画像ファイル：`image/card/projectileX_normal.png`
+- 画像ファイル：`assets/image/card/projectileX_normal.png`
 - 衣装・外見：対象外（道具のみ）
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -909,7 +909,7 @@
 
 - カードID：`feverPiston`
 
-- 画像ファイル：`image/card/feverPiston_normal.png`
+- 画像ファイル：`assets/image/card/feverPiston_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -935,7 +935,7 @@
 
 - カードID：`reprisal`
 
-- 画像ファイル：`image/card/reprisal_normal.png`
+- 画像ファイル：`assets/image/card/reprisal_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -961,7 +961,7 @@
 
 - カードID：`reflexCaress`
 
-- 画像ファイル：`image/card/reflexCaress_normal.png`
+- 画像ファイル：`assets/image/card/reflexCaress_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -987,7 +987,7 @@
 
 - カードID：`hazyPiston`
 
-- 画像ファイル：`image/card/hazyPiston_normal.png`
+- 画像ファイル：`assets/image/card/hazyPiston_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1013,7 +1013,7 @@
 
 - カードID：`thornArmor`
 
-- 画像ファイル：`image/card/thornArmor_normal.png`
+- 画像ファイル：`assets/image/card/thornArmor_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1039,7 +1039,7 @@
 
 - カードID：`sensitization`
 
-- 画像ファイル：`image/card/sensitization_normal.png`
+- 画像ファイル：`assets/image/card/sensitization_normal.png`
 - 衣装・外見：通常時
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1070,7 +1070,7 @@
 ### ストライク
 
 - カードID：`strike`
-- 画像ファイル：`image/card/strike_prologue.png`
+- 画像ファイル：`assets/image/card/strike_prologue.png`
 - 衣装・外見：プロローグ戦闘中
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1093,7 +1093,7 @@
 ### 手コキ
 
 - カードID：`handjob`
-- 画像ファイル：`image/card/handjob_prologue.png`
+- 画像ファイル：`assets/image/card/handjob_prologue.png`
 - 衣装・外見：プロローグ戦闘中
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1117,7 +1117,7 @@
 ### 騎乗位
 
 - カードID：`cowgirlRiding`
-- 画像ファイル：`image/card/cowgirlRiding_prologue.png`
+- 画像ファイル：`assets/image/card/cowgirlRiding_prologue.png`
 - 衣装・外見：プロローグ戦闘中
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1141,7 +1141,7 @@
 ### 自慰
 
 - カードID：`rubOneOut`
-- 画像ファイル：`image/card/rubOneOut_prologue.png`
+- 画像ファイル：`assets/image/card/rubOneOut_prologue.png`
 - 衣装・外見：プロローグ戦闘中
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1164,7 +1164,7 @@
 ### 誘惑
 
 - カードID：`seduction`
-- 画像ファイル：`image/card/seduction_prologue.png`
+- 画像ファイル：`assets/image/card/seduction_prologue.png`
 - 衣装・外見：プロローグ戦闘中
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1187,7 +1187,7 @@
 ### 引き抜く V
 
 - カードID：`pullout`、部位：`V`
-- 画像ファイル：`image/card/pulloutV_prologue.png`
+- 画像ファイル：`assets/image/card/pulloutV_prologue.png`
 - 衣装・外見：プロローグ戦闘中
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1211,7 +1211,7 @@
 ### 引き抜く A
 
 - カードID：`pullout`、部位：`A`
-- 画像ファイル：`image/card/pulloutA_prologue.png`
+- 画像ファイル：`assets/image/card/pulloutA_prologue.png`
 - 衣装・外見：プロローグ戦闘中
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1235,7 +1235,7 @@
 ### 失神
 
 - カードID：`faint`
-- 画像ファイル：`image/card/faint_prologue.png`
+- 画像ファイル：`assets/image/card/faint_prologue.png`
 - 衣装・外見：プロローグ戦闘中
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1291,7 +1291,7 @@
 #### スチル defeatGrunt1
 
 - 種類：スチル
-- 画像ファイル：`image/event/defeatGrunt1.png`
+- 画像ファイル：`assets/image/event/defeatGrunt1.png`
 - 使用する場面・衣装：未記入
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1316,7 +1316,7 @@
 #### スチル defeatGrunt2
 
 - 種類：スチル
-- 画像ファイル：`image/event/defeatGrunt2.png`
+- 画像ファイル：`assets/image/event/defeatGrunt2.png`
 - 使用する場面・衣装：未記入
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1341,7 +1341,7 @@
 #### スチル defeatGrunt3
 
 - 種類：スチル
-- 画像ファイル：`image/event/defeatGrunt3.png`
+- 画像ファイル：`assets/image/event/defeatGrunt3.png`
 - 使用する場面・衣装：未記入
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1366,7 +1366,7 @@
 #### スチル defeatGrunt4
 
 - 種類：スチル
-- 画像ファイル：`image/event/defeatGrunt4.png`
+- 画像ファイル：`assets/image/event/defeatGrunt4.png`
 - 使用する場面・衣装：未記入
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1391,7 +1391,7 @@
 #### スチル defeatGrunt5
 
 - 種類：スチル
-- 画像ファイル：`image/event/defeatGrunt5.png`
+- 画像ファイル：`assets/image/event/defeatGrunt5.png`
 - 使用する場面・衣装：未記入
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1416,7 +1416,7 @@
 #### スチル defeatGrunt6
 
 - 種類：スチル
-- 画像ファイル：`image/event/defeatGrunt6.png`
+- 画像ファイル：`assets/image/event/defeatGrunt6.png`
 - 使用する場面・衣装：未記入
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1520,7 +1520,7 @@ defeatGrunt3.pngと同プロンプト
 #### スチル prologue_pre1
 
 - 種類：スチル
-- 画像ファイル：`image/event/prologue_pre1.png`
+- 画像ファイル：`assets/image/event/prologue_pre1.png`
 - 使用する場面・衣装：未記入
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1543,7 +1543,7 @@ defeatGrunt3.pngと同プロンプト
 #### スチル prologue_pre2
 
 - 種類：スチル
-- 画像ファイル：`image/event/prologue_pre2.png`
+- 画像ファイル：`assets/image/event/prologue_pre2.png`
 - 使用する場面・衣装：未記入
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1563,7 +1563,7 @@ prologue_pre1を編集
 #### スチル prologue_inmon1
 
 - 種類：スチル
-- 画像ファイル：`image/event/prologue_inmon1.png`
+- 画像ファイル：`assets/image/event/prologue_inmon1.png`
 - 使用する場面・衣装：会話の進行と衣装変更の前後に合わせて記入。
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1575,7 +1575,7 @@ prologue_inmon2を編集
 #### スチル prologue_inmon1a
 
 - 種類：スチル
-- 画像ファイル：`image/event/prologue_inmon1a.png`
+- 画像ファイル：`assets/image/event/prologue_inmon1a.png`
 - 使用する場面・衣装：会話の進行と衣装変更の前後に合わせて記入。
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1587,7 +1587,7 @@ prologue_inmon2を編集
 #### スチル prologue_inmon2
 
 - 種類：スチル
-- 画像ファイル：`image/event/prologue_inmon2.png`
+- 画像ファイル：`assets/image/event/prologue_inmon2.png`
 - 使用する場面・衣装：会話の進行と衣装変更の前後に合わせて記入。
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1610,7 +1610,7 @@ prologue_inmon2を編集
 #### スチル prologue_inmon3
 
 - 種類：スチル
-- 画像ファイル：`image/event/prologue_inmon3.png`
+- 画像ファイル：`assets/image/event/prologue_inmon3.png`
 - 使用する場面・衣装：衣装変更後。通常時の髪型・衣装。
 - 使用AI・モデル・生成設定：未記入
 - メモ：画像番号3。prologue_inmon1a.pngを含む表示順の3枚目とは異なる。
@@ -1633,7 +1633,7 @@ prologue_inmon2を編集
 #### スチル prologue_inmon4
 
 - 種類：スチル
-- 画像ファイル：`image/event/prologue_inmon4.png`
+- 画像ファイル：`assets/image/event/prologue_inmon4.png`
 - 使用する場面・衣装：会話の進行と衣装変更の前後に合わせて記入。
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1645,7 +1645,7 @@ prologue_inmon3を編集
 #### スチル prologue_inmon5
 
 - 種類：スチル
-- 画像ファイル：`image/event/prologue_inmon5.png`
+- 画像ファイル：`assets/image/event/prologue_inmon5.png`
 - 使用する場面・衣装：会話の進行と衣装変更の前後に合わせて記入。
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1665,7 +1665,7 @@ prologue_inmon3を編集
 #### スチル prologue_badend1_1
 
 - 種類：スチル
-- 画像ファイル：`image/event/prologue_badend1_1.png`
+- 画像ファイル：`assets/image/event/prologue_badend1_1.png`
 - 使用する場面・衣装：未記入
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1689,7 +1689,7 @@ prologue_inmon3を編集
 #### スチル prologue_badend1_2
 
 - 種類：スチル
-- 画像ファイル：`image/event/prologue_badend1_2.png`
+- 画像ファイル：`assets/image/event/prologue_badend1_2.png`
 - 使用する場面・衣装：未記入
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1709,7 +1709,7 @@ prologue_badend1_1を編集
 #### スチル prologue_badend2_1
 
 - 種類：スチル
-- 画像ファイル：`image/event/prologue_badend2_1.png`
+- 画像ファイル：`assets/image/event/prologue_badend2_1.png`
 - 使用する場面・衣装：未記入
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入
@@ -1732,7 +1732,7 @@ prologue_badend1_1を編集
 #### スチル prologue_badend2_2
 
 - 種類：スチル
-- 画像ファイル：`image/event/prologue_badend2_2.png`
+- 画像ファイル：`assets/image/event/prologue_badend2_2.png`
 - 使用する場面・衣装：未記入
 - 使用AI・モデル・生成設定：未記入
 - メモ：未記入

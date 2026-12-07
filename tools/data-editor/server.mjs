@@ -54,7 +54,7 @@ async function registerPlacement(id, parents = []) {
     const draft = drafts[placementFile];
     const previous = draft?.source ?? await fs.readFile(path.join(root, placementFile), 'utf8');
     const placement = addPortraitPlacement(previous, id, parents);
-    if (!/^[\w.-]+$/.test(placement.id) || !(await fs.stat(path.join(root, 'image/character', placement.id + '.png'))).isFile())
+    if (!/^[\w.-]+$/.test(placement.id) || !(await fs.stat(path.join(root, 'assets/image/character', placement.id + '.png'))).isFile())
         throw Error('配置を編集する画像が見つかりません。');
     const added = previous !== placement.source;
     if (added) {
@@ -96,13 +96,22 @@ function canPatchNumbers(file, edits) {
     return edits.every(edit => literals.has(`${edit.start}:${edit.end}`));
 }
 refresh();
+async function spriteImageFiles(directory) {
+    try {
+        return (await fs.readdir(path.join(root, directory))).filter(file => /\.(png|webp|jpg|jpeg)$/i.test(file));
+    } catch (error) {
+        if (error.code === 'ENOENT') return [];
+        throw error;
+    }
+}
 async function catalog() {
     const diskProgram = programFor(root);
+    const [sprites, portraits] = await Promise.all([spriteImageFiles('assets/sprite'), spriteImageFiles('assets/image/character')]);
     return { bgmFiles: bgmFiles(root), imageFiles: await imageNames(), files: await Promise.all(dataFiles(root).map(async (file) => ({ file, dirty: !!drafts[file], conflict: drafts[file] ? hash(await fs.readFile(await safeFile(root, file), 'utf8')) !== hash(drafts[file].base) : false }))), changes: contractChanges(baseContract, contracts(diskProgram, root)), recovery,
-        assets: [...(await fs.readdir(path.join(root, 'Sprite'))).filter(f => /\.(png|webp|jpg|jpeg)$/i.test(f)), ...(await fs.readdir(path.join(root, 'image/character')).catch(error => { if (error.code === 'ENOENT') return []; throw error; })).filter(f => /\.(png|webp|jpg|jpeg)$/i.test(f)).map(f => 'character/' + f)], refs: referenceOptions(currentProgram) };
+        assets: [...sprites, ...portraits.map(file => 'character/' + file)], refs: referenceOptions(currentProgram) };
 }
 async function imageNames(relative = '') {
-    const files = await fs.readdir(path.join(root, 'image', relative), { withFileTypes: true });
+    const files = await fs.readdir(path.join(root, 'assets/image', relative), { withFileTypes: true });
     return (await Promise.all(files.map(entry => entry.isDirectory() ? imageNames(relative + entry.name + '/') : entry.isFile() && /\.(png|webp|jpe?g)$/i.test(entry.name) ? [relative + entry.name] : []))).flat();
 }
 function referenceOptions(program) {
@@ -127,7 +136,7 @@ function referenceOptions(program) {
     result.statuses = statusReferenceOptions(program, root, result.statuses);
     result.battles = [{ key: 'normal', label: '通常戦闘' }, ...result.eventBattles];
     result.cardArtwork = analyze(program, root, 'src/data/cardAppearance.ts').declarations.find(d => d.name === 'CARD_ARTWORK')?.node.entries?.map(e => ({ key: e.key, label: e.key, definition: { file: 'src/data/cardAppearance.ts', declaration: 'CARD_ARTWORK', entry: e.key, name: e.key } })) ?? [];
-    for (const file of readdirSync(path.join(root, 'image/character')).filter(f => /^.+_.+_[1-9]\d*\.png$/.test(f))) {
+    for (const file of readdirSync(path.join(root, 'assets/image/character')).filter(f => /^.+_.+_[1-9]\d*\.png$/.test(f))) {
         const key = file.slice(0, -4);
         if (!result.characterSprites.some(r => r.key === key)) result.characterSprites.push({ key, label: key, assetFile: file });
     }
@@ -361,7 +370,7 @@ const server = http.createServer(async (req, res) => {
         if (url.pathname === '/bgm-asset') {
             const name = url.searchParams.get('name');
             if (!name || !bgmFiles(root).includes(name)) throw Error('BGMファイル名が不正です。');
-            const base = await fs.realpath(path.join(root, 'bgm'));
+            const base = await fs.realpath(path.join(root, 'assets/bgm'));
             const target = await fs.realpath(path.join(base, name));
             if (!target.startsWith(base + path.sep)) throw Error('BGMの参照先が不正です。');
             const mime = {'.mp3':'audio/mpeg','.ogg':'audio/ogg','.wav':'audio/wav'}[path.extname(name).toLowerCase()];
@@ -371,7 +380,7 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'GET' && url.pathname === '/portrait-changes') {
             const names = new Set();
             let timer;
-            const watcher = watch(path.join(root, 'image/character'), (_event, name) => {
+            const watcher = watch(path.join(root, 'assets/image/character'), (_event, name) => {
                 if (name && !name.endsWith('.png')) return;
                 names.add(name || '*');
                 clearTimeout(timer);
@@ -397,7 +406,7 @@ const server = http.createServer(async (req, res) => {
             const asset = url.searchParams.get('name');
             if (!asset || !/^(?:(?:character|background|card)\/)?[^/\\:]+\.(png|webp|jpg|jpeg)$/i.test(asset))
                 throw Error('画像ファイル名が不正です。');
-            const assetRoot = await fs.realpath(path.join(root, asset.startsWith('character/') ? 'image/character' : asset.startsWith('background/') ? 'image/background' : asset.startsWith('card/') ? 'image/card' : 'Sprite'));
+            const assetRoot = await fs.realpath(path.join(root, asset.startsWith('character/') ? 'assets/image/character' : asset.startsWith('background/') ? 'assets/image/background' : asset.startsWith('card/') ? 'assets/image/card' : 'assets/sprite'));
             const file = await fs.realpath(path.join(assetRoot, path.basename(asset)));
             if (!file.startsWith(`${assetRoot}${path.sep}`))
                 throw Error('画像の参照先が不正です。');

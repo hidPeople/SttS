@@ -1,8 +1,8 @@
 import type Phaser from 'phaser';
-import dimensions from './assets/crayon-strokes.json';
-import strokesUrl from './assets/crayon-strokes.webp';
-import coverageUrl from './assets/crayon-coverage.webp';
-import paperUrl from './assets/menu-paper.webp';
+import dimensions from '../../assets/ui/crayon-strokes.json';
+import strokesUrl from '../../assets/ui/crayon-strokes.webp';
+import coverageUrl from '../../assets/ui/crayon-coverage.webp';
+import paperUrl from '../../assets/ui/menu-paper.webp';
 
 const key = 'shared-crayon-strokes';
 const coverageKey = 'shared-crayon-coverage';

@@ -7,7 +7,7 @@ export function validateEventModels(root, conversations, battles, sprites) {
   const add = (model, node, message) => issues.push({ file: model.file, line: model.source.slice(0, node.start).split('\n').length, code: 'CONFIG', message });
   const fields = node => Object.fromEntries((node.entries ?? []).map(e => [e.key, e.node]));
   const pages = entries(conversations, 'CONVERSATIONS'), ids = new Set(pages.map(e => e.key));
-  const files = fs.readdirSync(path.join(root, 'image/character')).filter(f => /^.+_.+_[1-9]\d*\.png$/.test(f));
+  const files = fs.readdirSync(path.join(root, 'assets/image/character')).filter(f => /^.+_.+_[1-9]\d*\.png$/.test(f));
   const portraits = new Set(files.flatMap(f => [f, f.slice(0, -4)]));
   for (const entry of entries(sprites, 'CHARACTER_PORTRAITS')) if (entry.key) { portraits.add(entry.key); portraits.add(entry.key + '.png'); }
   for (const event of pages) {
@@ -33,8 +33,8 @@ export function validateEventModels(root, conversations, battles, sprites) {
       if (p.backgroundDim?.kind === 'number' && (p.backgroundDim.value < 0 || p.backgroundDim.value > 1)) add(conversations, p.backgroundDim, 'backgroundDimは0以上1以下で指定してください。');
       if (p.portrait?.kind === 'string' && p.portrait.value && !portraits.has(p.portrait.value)) add(conversations, p.portrait, `${event.key}: 立ち絵の命名形式と画像ファイルを確認してください: ${p.portrait.value}`);
       if (p.background?.kind === 'string' && p.background.value) {
-        const imageRoot = path.resolve(root, 'image'), file = path.resolve(imageRoot, p.background.value);
-        if (!file.startsWith(imageRoot + path.sep) || !/\.(png|webp|jpe?g)$/i.test(file) || !fs.existsSync(file)) add(conversations, p.background, `${event.key}: image内に背景画像がありません: ${p.background.value}`);
+        const imageRoot = path.resolve(root, 'assets/image'), file = path.resolve(imageRoot, p.background.value);
+        if (!file.startsWith(imageRoot + path.sep) || !/\.(png|webp|jpe?g)$/i.test(file) || !fs.existsSync(file)) add(conversations, p.background, `${event.key}: assets/image内に背景画像がありません: ${p.background.value}`);
       }
     }
   }
@@ -43,7 +43,7 @@ export function validateEventModels(root, conversations, battles, sprites) {
   for (const entry of entries(conversations, 'CONVERSATION_EVENTS')) {
     const metadata = fields(entry.node);
     const thumbnail = metadata.thumbnail?.value;
-    if (thumbnail && (!/^(event|background)\/[^/\\]+\.png$/i.test(thumbnail) || !fs.existsSync(path.join(root, 'image', thumbnail)))) {
+    if (thumbnail && (!/^(event|background)\/[^/\\]+\.png$/i.test(thumbnail) || !fs.existsSync(path.join(root, 'assets/image', thumbnail)))) {
       add(conversations, metadata.thumbnail, `${entry.key}: event/またはbackground/直下にあるPNGを指定してください: ${thumbnail}`);
     }
     if (metadata.defeatWhen || metadata.defeatEnemyId) {

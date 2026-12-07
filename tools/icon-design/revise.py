@@ -190,9 +190,9 @@ def revise(previous, selection, output):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--previous', default='image/icon/candidates/2026-10-02-final')
+    parser.add_argument('--previous', default='assets/image/icon/candidates/2026-10-02-final')
     parser.add_argument('--selections', required=True, type=Path)
-    parser.add_argument('--output', default='image/icon/candidates/2026-10-02-revision1')
+    parser.add_argument('--output', default='assets/image/icon/candidates/2026-10-02-revision1')
     args = parser.parse_args()
     output = (ROOT/args.output).resolve()
     if not output.is_relative_to(ROOT):

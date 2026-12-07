@@ -9,6 +9,7 @@
 - 目的は、カード、山札、手札、捨て札、敵行動、バフ・デバフ、レリック、HP/EP/Block/Energyなどの基本ループを実装・検証することです。
 - 見た目は現時点では図形、テキスト、簡易エフェクト中心で構いません。本番用アセットは後から導入します。
 - ブラウザ版とWindows版はゲーム本体を共有します。ホスト固有の処理はプラットフォーム境界に置いてください。
+- ゲーム素材は `assets/`、生成した制作資料は `docs/outputs/` に置きます。素材の種類ごとの配置とGit管理の扱いは [README](README.md#ゲーム素材) を参照してください。
 
 ## Tech Stack
 
@@ -78,8 +79,8 @@
 
 - まずは Rectangle、Text、Circle、Graphics などの仮素材で構いません。
 - 後から画像素材に差し替えやすい構造にしてください。
-- プレイヤー立ち絵は `image/character` の命名規則と `data/portraitFactors.ts` の条件から自動選択します。画像ごとの配置は `data/characterPortraits.ts` に分離し、全組合せをロジックで列挙しないでください（詳細は `docs/player-portraits-ja.md`）。
-- `image/character`、`image/event`、`image/background` のPNGを追加・更新・削除した場合は `npm run gallery-thumbnails` で一覧用WebPを同期し、`npm run gallery-thumbnails:check` で不足・古い画像・孤立画像がないことを確認してください。
+- プレイヤー立ち絵は `assets/image/character` の命名規則と `data/portraitFactors.ts` の条件から自動選択します。画像ごとの配置は `data/characterPortraits.ts` に分離し、全組合せをロジックで列挙しないでください（詳細は `docs/player-portraits-ja.md`）。
+- `assets/image/character`、`assets/image/event`、`assets/image/background` のPNGを追加・更新・削除した場合は `npm run gallery-thumbnails` で一覧用WebPを同期し、`npm run gallery-thumbnails:check` で不足・古い画像・孤立画像がないことを確認してください。
 - 将来の透過素材によるパーツ合成は、立ち絵の選択器とは別の描画層として拡張してください。
 - HP回復時は、緑のプラスマーク演出と緑色の回復数値を表示します。
 - ダメージ・回復など、数値が発生する効果は画面上の演出と数値表示を対応させてください。
@@ -95,7 +96,7 @@
 - 測定用のPowerShell例:
 
 ```powershell
-$file = 'Sprite/slime_idle.png'
+$file = 'assets/sprite/slime_idle.png'
 Add-Type -AssemblyName System.Drawing
 $bmp = [System.Drawing.Bitmap]::FromFile((Resolve-Path $file))
 $fw = 200; $fh = 200

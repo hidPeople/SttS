@@ -121,7 +121,7 @@ function defineSensitivityStatuses(): Record<SensitivityStatusEffect, StatusDefi
         allowedOwners: ['player'],
         noticeLevel: 'important',
         // 開発レベルの画像IDは「部位SensitivityLvレベル」。SensitivityLevel.pngではありません。
-        // 以下は生成される全25種類の画像名とデザイン案の記入欄です（image/icon/Status/配下）。
+        // 以下は生成される全25種類の画像名とデザイン案の記入欄です（assets/image/icon/Status/配下）。
         // アイコン画像: ASensitivityLv1.png / デザイン案: ピンク背景の角丸四角に白よりの淡いピンク文字で「A感」、右下に小さくLv1を付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
         // アイコン画像: ASensitivityLv2.png / デザイン案: Lv1の色を少し濃くして、右下の数値をLv2に。
         // アイコン画像: ASensitivityLv3.png / デザイン案: Lv2の色を少し濃くして、右下の数値をLv3に。

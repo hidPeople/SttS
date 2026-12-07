@@ -131,7 +131,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
-| <code>fallback</code> | 必須 | <code>string</code> | image/background内のファイル名。未設定のステージで使用。 |
+| <code>fallback</code> | 必須 | <code>string</code> | assets/image/background内のファイル名。未設定のステージで使用。 |
 | <code>stages</code> | 必須 | <code>Record&lt;number, string&gt;</code> | ステージ番号 → 背景ファイル名。 |
 | <code>events</code> | 必須 | <code>Record&lt;string, string&gt;</code> | イベント戦闘ID → 背景ファイル名。ステージ設定より優先。 |
 

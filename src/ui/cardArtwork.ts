@@ -5,8 +5,8 @@ import type { Rarity } from '../models/types';
 import { drawCardFrame, drawCardArtwork } from './cardArtworkCanvas';
 
 // URL discovery is build-time metadata only; decode only images actually requested.
-const sources = import.meta.glob('../../image/card/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-export const cardArtworkFiles: ReadonlySet<string> = new Set(Object.keys(sources).map(path => path.slice('../../image/card/'.length)));
+const sources = import.meta.glob('../../assets/image/card/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+export const cardArtworkFiles: ReadonlySet<string> = new Set(Object.keys(sources).map(path => path.slice('../../assets/image/card/'.length)));
 const pending = new WeakMap<Phaser.Textures.TextureManager, Map<string, Promise<string | undefined>>>();
 const decoded = new Map<string, Promise<HTMLImageElement>>();
 
@@ -33,8 +33,8 @@ export function cardFrameTexture(scene: Phaser.Scene, rarity: Rarity, width: num
 }
 
 function imageSource(file: string): Promise<HTMLImageElement> {
-  const url = sources[`../../image/card/${file}`];
-  if (!url) return Promise.reject(new Error(`Card artwork not found: image/card/${file}`));
+  const url = sources[`../../assets/image/card/${file}`];
+  if (!url) return Promise.reject(new Error(`Card artwork not found: assets/image/card/${file}`));
   let image = decoded.get(url);
   if (!image) {
     image = new Promise<HTMLImageElement>((resolve, reject) => {

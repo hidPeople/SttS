@@ -8,8 +8,8 @@ import { iconHaloTexture } from './iconHalo';
 
 // Build-time URL metadata only. Decode just the icons requested by visible UI.
 const sources = {
-  Status: import.meta.glob('../../image/icon/Status/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
-  Relic: import.meta.glob('../../image/icon/Relic/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
+  Status: import.meta.glob('../../assets/image/icon/Status/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
+  Relic: import.meta.glob('../../assets/image/icon/Relic/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
 };
 function imageFiles(kind: IconKind): ReadonlySet<string> {
   return new Set(Object.keys(sources[kind]).map(path => path.slice(path.lastIndexOf('/') + 1)));
@@ -88,7 +88,7 @@ export function addIconImage(
   };
   const failed = () => { if (group.active && fallback.active) onResolved(false); };
   if (scene.textures.exists(key)) apply();
-  else void loadIconTexture(scene.textures, kind, file, sources[kind][`../../image/icon/${kind}/${file}`])
+  else void loadIconTexture(scene.textures, kind, file, sources[kind][`../../assets/image/icon/${kind}/${file}`])
     .then(loaded => { if (loaded) apply(); else failed(); }, failed);
 }
 

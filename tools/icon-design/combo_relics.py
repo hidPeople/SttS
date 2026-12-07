@@ -68,7 +68,7 @@ def secretPocket(a):
     a.ellipse((15,17,17,19), GOLD)
 
 if __name__ == '__main__':
-    target=ROOT/'image/icon/Relic'; target.mkdir(parents=True,exist_ok=True)
+    target=ROOT/'assets/image/icon/Relic'; target.mkdir(parents=True,exist_ok=True)
     for draw in [professionalism,provocateur,burusera,heroicAppetite,reciprocity,todaysTreat,secretPocket]:
         art=Art(); draw(art)
         image=Image.alpha_composite(art.image,art.text_layer).resize((42,42),Image.Resampling.LANCZOS)

@@ -47,7 +47,7 @@ Example_normal_idle_1: {
 
 ## カードの画像とレアリティ縁
 
-[cardAppearance.ts](../../src/data/cardAppearance.ts) を編集します。画像は `image/card/カードID_バトルID.png` に置きます。通常戦闘のバトルIDは `normal`、特殊戦闘は `EVENT_BATTLES` のIDです。画像ファイル名をソース内に指定する必要はありません。
+[cardAppearance.ts](../../src/data/cardAppearance.ts) を編集します。画像は `assets/image/card/カードID_バトルID.png` に置きます。通常戦闘のバトルIDは `normal`、特殊戦闘は `EVENT_BATTLES` のIDです。画像ファイル名をソース内に指定する必要はありません。
 
 `CARD_ARTWORK` はカードID → バトルID → 配置設定の順です。特殊戦闘用の画像があればその画像とそのバトルの配置を使い、なければ `normal` の画像と配置へ戻ります。両方の画像がなければ黒い背景のままです。配置未登録の画像も、画像中央・自動倍率で使えます。画像をまだ置かず、配置だけ先に登録してもエラーにはなりません。手札・山札・捨て札・拡大表示・報酬で同じ選択方法を使います。
 
@@ -109,7 +109,7 @@ exampleCard: {
 
 ## 状態異常アイコン
 
-画像は`image/icon/Status/状態異常ID.png`に置きます。IDは[statuses.ts](../../src/data/statuses.ts)の`STATUS_DESCRIPTIONS`のキー（大文字小文字も一致）です。パスの登録は不要で、プレイヤー・敵・チュートリアルTipsの強調表示に共通で使います。画像は必要時に読み込み、縦横比を保って従来のアイコン枠内へ収めます。個数は画像の有無にかかわらず右端をアイコン右端に揃え、上方向にだけ半分はみ出して表示します。スタック数は2以上で「×個数」、残りターンは1から「T個数」です。durationTurnsが数値または `'stacks'` の状態、またはconsumeEachTurnが1でallWhileEnergy消費を持たない状態をターン制と判定します。数値上限はmaxDisplayedStacks、Tips・選択範囲は従来通りです。
+画像は`assets/image/icon/Status/状態異常ID.png`に置きます。IDは[statuses.ts](../../src/data/statuses.ts)の`STATUS_DESCRIPTIONS`のキー（大文字小文字も一致）です。パスの登録は不要で、プレイヤー・敵・チュートリアルTipsの強調表示に共通で使います。画像は必要時に読み込み、縦横比を保って従来のアイコン枠内へ収めます。個数は画像の有無にかかわらず右端をアイコン右端に揃え、上方向にだけ半分はみ出して表示します。スタック数は2以上で「×個数」、残りターンは1から「T個数」です。durationTurnsが数値または `'stacks'` の状態、またはconsumeEachTurnが1でallWhileEnergy消費を持たない状態をターン制と判定します。数値上限はmaxDisplayedStacks、Tips・選択範囲は従来通りです。
 
 各定義の`iconText`直前にある`アイコン画像: … / デザイン案: （ここに記入）`コメントを、画像制作の指示欄として編集できます。感度の開発レベルは`defineSensitivityStatuses`で生成されるため、その`iconText`直前に全画像名の記入欄があります。IDは`ASensitivityLv1`〜`ASensitivityLv5`のように部位（A/B/C/V/M）とLv（1〜5）の組合せで、`SensitivityLevel`自体は画像IDではありません。
 
@@ -121,7 +121,7 @@ exampleCard: {
 
 ## レリックアイコン
 
-画像は`image/icon/Relic/レリックID.png`に置きます。レリックIDは[relics.ts](../../src/data/relics.ts)の`RELIC_DEFINITIONS`登録キーです。状態異常は`image/icon/Status`に分かれているため、同名IDでも画像が衝突しません。フォルダ名の大文字小文字も合わせてください。
+画像は`assets/image/icon/Relic/レリックID.png`に置きます。レリックIDは[relics.ts](../../src/data/relics.ts)の`RELIC_DEFINITIONS`登録キーです。状態異常は`assets/image/icon/Status`に分かれているため、同名IDでも画像が衝突しません。フォルダ名の大文字小文字も合わせてください。
 
 状態異常と同じく、`iconText`直前のコメントに画像名とデザイン案の記入欄があります。`iconImage: '参照元レリックのid'`で別レリックの画像を共有できます。状態異常への参照はできません。参照の連鎖は可能ですが、未登録ID・循環参照は不正です。ツールではレリックIDの選択と参照先への移動、適用前の検証に対応しています。
 
@@ -165,7 +165,7 @@ git archive -o .codex-work/original/enemies.zip 3dcb695 -- Sprite/grunt_idle.png
 Expand-Archive .codex-work/original/enemies.zip .codex-work/original -Force
 ~~~
 
-採用前には、元と補正後を同じコマ・同じ速度（現行は1コマ120ms）で比較します。固定した箇所は全16コマでRGBAが一致し、隣り合う手足・可動軸の動きは残ることを確認します。採用したPNGを `Sprite/` に入れ、全コマでアルファ値が8を超える範囲を再測定して、変化があれば `opaqueBounds` も更新します。
+採用前には、元と補正後を同じコマ・同じ速度（現行は1コマ120ms）で比較します。固定した箇所は全16コマでRGBAが一致し、隣り合う手足・可動軸の動きは残ることを確認します。採用したPNGを `assets/sprite/` に入れ、全コマでアルファ値が8を超える範囲を再測定して、変化があれば `opaqueBounds` も更新します。
 
 ### シートの登録
 
@@ -181,7 +181,7 @@ Expand-Archive .codex-work/original/enemies.zip .codex-work/original -Force
 | displayWidth / displayHeight | 必須 | ゲーム内の表示px。両方指定、元の比率と違えば変形 |
 | repeat | 任意 | 追加の再生回数。省略／0は1回、-1は無限 |
 
-sourceの例：new URL('../../Sprite/example.png', import.meta.url).href。OS上の絶対パスは登録せず、バンドルされる素材パスを使います。敵用sprite(...)ヘルパーは共通シート値を補完します。違う仕様の素材は戻り値を上書きするか全項目を定義します。
+sourceの例：new URL('../../assets/sprite/example.png', import.meta.url).href。OS上の絶対パスは登録せず、バンドルされる素材パスを使います。敵用sprite(...)ヘルパーは共通シート値を補完します。違う仕様の素材は戻り値を上書きするか全項目を定義します。
 
 ### 敵固有設定
 
@@ -205,7 +205,7 @@ UI_SPRITESへ追加しただけでは画面に置かれません。再生するU
 
 ## プレイヤー立ち絵の登録と配置
 
-素材はimage/characterへ置きます。[characterPortraits.ts](../../src/data/characterPortraits.ts) のCHARACTER_PORTRAITSは**拡張子なしファイル名**がキー。値は配置オブジェクトまたは別キーを指す文字列です。
+素材はassets/image/characterへ置きます。[characterPortraits.ts](../../src/data/characterPortraits.ts) のCHARACTER_PORTRAITSは**拡張子なしファイル名**がキー。値は配置オブジェクトまたは別キーを指す文字列です。
 
 ~~~ts
 Succubus_normal_idle_1: { displayHeight: 700, offsetX: 0, offsetY: 0 },

@@ -27,7 +27,7 @@ try {
   const label = [x, ...[y, z].map(n => String(n).padStart(2, '0'))].join('.');
   const output = path.join(releases, 'Ver' + label);
   if (fs.existsSync(output)) throw new Error('Release already exists: ' + output);
-  for (const directory of ['image/card', 'image/character', 'image/background', 'image/event', 'bgm']) {
+  for (const directory of ['assets/image/card', 'assets/image/character', 'assets/image/background', 'assets/image/event', 'assets/bgm', 'assets/sprite']) {
     if (!fs.readdirSync(path.join(root, directory)).some(file => /\.(png|webp|mp3|ogg|wav)$/i.test(file))) {
       throw new Error('Missing release assets: ' + directory);
     }

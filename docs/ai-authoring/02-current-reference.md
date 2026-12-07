@@ -1776,7 +1776,7 @@ const EVENT_BATTLES = {
 
 ## 会話で指定できる登録BGM
 
-曲IDは拡張子なし。省略は継続、nullは停止。同じIDは再生を継続します。未登録の音源を指定したい場合は実際のbgmフォルダと照合してください。
+曲IDは拡張子なし。省略は継続、nullは停止。同じIDは再生を継続します。未登録の音源を指定したい場合は実際のassets/bgmフォルダと照合してください。
 
 - `Obsidian Veil`
 - `Frayed Reverie`
@@ -1909,25 +1909,25 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `9ddef41effcbccd5b1ef274bae07e06ff85c781f1f148c90a3caccd6287dca62`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `dfd4698db8923f723c0cc31d057b7d25aae57d4a91653bc4e93187c1a9bed0bf`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
 | 参照元 | SHA256 |
 | --- | --- |
-| docs/manual/assets.md | 227cc9660bcfedc2eef0e8817138b2878b904768bea8dbe89ff1f0b447c49287 |
-| docs/manual/audio.md | ecba84854e983f038034d66712773bd9351a5f99b916ce8460fa3b88b5fe7d0b |
+| docs/manual/assets.md | 699ffdd52ab4532dc798aba7143ad1b598388ca4791e000051aac61631303f3e |
+| docs/manual/audio.md | 5e113e70772ffdffcb0badf78af84ea084060f4ef750a18fd1ae78e950a263b9 |
 | docs/manual/cards.md | 499d72827072b16d86ce42848c89f82adb9a9a5b87497e9bf7f8ba808dcfd6af |
-| docs/manual/combatants.md | eecb31fc79f5e394bbd9afeb5f77c36ef6f774ec7ee3e2a088048a038e3984d0 |
-| docs/manual/editor.md | 78ff5300bfe7b57f66398df7402d331cd5bc57a038b19b771d8608d7fa68927e |
+| docs/manual/combatants.md | 5a61492771749f512dfce067a39142935cad3519acaeb7f4591d4f018931d7e8 |
+| docs/manual/editor.md | bd0ccb1d79fc9e95f6482f3a5d9f6804245fe8647a2c1249516c3446edee6740 |
 | docs/manual/effects.md | 062381ef39fa079c5b0ad93e3b39acceb9b4e07f78a80e4f9b67ee8d312fcf8d |
-| docs/manual/events.md | 9c52eea8a343911475cdce3523ce7127668e1e1d5c7d50ce07f7c6c710688436 |
-| docs/manual/presentation.md | c882f34018b3d7492c63d10247d17bc692fb91ab2f04b8af2ac0478a7d12f801 |
-| src/data/bgm.ts | f28c05e6d550ff49a668b28f1b62ad1799520523e4c6e51438155dee0fb44e02 |
+| docs/manual/events.md | 7c44759c61595aabedd8a52a46b45ce40108753d1b50de77adc83a06f2b891c6 |
+| docs/manual/presentation.md | df58b97145f5c66b1ed6e0d76944d8046827042ae970ef7b9f360b675d49abd7 |
+| src/data/bgm.ts | 6554c76919da5908e17272a3b016bb990b4a1c57743360464997312dd99d8da6 |
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
 | src/data/cards.ts | 58445cd353257bf26e5383d7f462f6525a504d074393faf3a6543ef8cf7ab8e7 |
 | src/data/conversationTransitions.ts | 667208a22271c04c8f7c6fab3bbd04f5ff117daba974a8e7bdadc50443ea9aae |
-| src/data/conversations.ts | ed6eaac545e47664a6c621699cbbf489881ab15138567ff3a89ea96206e2d67c |
+| src/data/conversations.ts | 1150c9f7f8543cb7475c7a55b63c6027ce7b69960f69780b25c4fe8962f9e76e |
 | src/data/effectBuilders.ts | a1477c8803209dfbe9977255d011ae6ab7be4cbe10c65c22330ab5c3e49da2ef |
 | src/data/enemies.ts | 3152252989ee177afe636c542e5a2467457608a494e50bf914ba6c9be02f2e4f |
 | src/data/eventBattles.ts | 42b1e741e7974ca1f7b7c99a008c3eed5eed609a5f98817736c40232735af07b |
@@ -1935,7 +1935,7 @@ const BGM_BINDINGS = {
 | src/data/playerStates.ts | 9cfac7abdb86b15d404ac00578fe8011dd9262c7d44123a45a1a2c74a8981c2c |
 | src/data/portraitTouch.ts | 7cfb354296094b1c758dc7bae226d9b3c1028538a31a606c6d2f041a4043984b |
 | src/data/relics.ts | f4799ec835e5e6fb10d893888182033d406a5ecbcb0e5c5065878de5f47a2fb1 |
-| src/data/statuses.ts | a392c9adfc34dc6bbb0942364b1416a5cb5045c43a1fa2597376fa83949cb52b |
+| src/data/statuses.ts | a6ba4b8c5510120a66fe486bfc6869abbe79361200b42b7ec79c9a86e2701543 |
 | src/models/bgm.ts | 7e3e0b326e13ac94158b4a0f6b86ff7675c2537b577f5734b44a9a0038b8b34a |
 | src/models/comboRules.ts | c7804360e27ea2af1d1731a83ec288654ce52930ed29a91fe836e4100423bdf5 |
 | src/models/conditions.ts | 502f1cf1c2f49e9056c49c96c792ceb26b5ae54308cc9faa1b5e721f6526bc60 |
@@ -1950,4 +1950,4 @@ const BGM_BINDINGS = {
 | src/scenes/BattleScene.ts | 178dc71ec26faaeffb99c28edb448e79d2f041160df594574c3524b0751bc89c |
 | src/scenes/DefeatEventScene.ts | 985a85c2131be1d2bfe05abb424efe747b7c581a160e6c0263bb3ed5a4a8c69f |
 | src/ui/battleLogStyle.ts | ff5526c7c6a9d7b3a712f394076fd35949b1ffd68782d8df12f269177756d88c |
-| src/ui/conversation.ts | 500a2934d12c4875367d47030e30b5ebf13a15b8dc004eaeb59d2834569cc80e |
+| src/ui/conversation.ts | 19f7c73f8d12c9436eebd5a3a2e8323a760c062febef9352474dd20cce4476ec |

@@ -128,7 +128,7 @@ for (const reason of ['energy', 'condition']) {
 }
 
 // While cancelling End Turn under the pointer, only the revealed part gets hover orange.
-const brush = JSON.parse(fs.readFileSync('src/ui/assets/end-turn-brush.json', 'utf8'));
+const brush = JSON.parse(fs.readFileSync('assets/ui/end-turn-brush.json', 'utf8'));
 const strokes = [];
 const paint = harness('src/ui/endTurnPaint.ts', 'EndTurnPaint', ['paint'], {
   layout: brush, lastFrame: brush.frames - 1,

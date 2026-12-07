@@ -1,7 +1,7 @@
 import type { EnemyTrait, EpDamagePart, StatusEffect } from '../models/types';
 
 export interface PortraitOverlayRule {
-  material: string; // image/overlay/<material>_<連番>.png
+  material: string; // assets/image/overlay/<material>_<連番>.png
   trigger: 'enemyHit' | 'enemyOrgasm' | 'statusDamageOrgasm';
   enemyIds?: string[];
   trait?: EnemyTrait;
@@ -47,12 +47,12 @@ export interface EpHeartEffectConfig {
 /** EP吸収用の静止素材。状態付与用のloveスプライトとは別の画像。 */
 export const EP_HEART_EFFECT: EpHeartEffectConfig = {
   imageSources: [
-    new URL('../../image/ui/heart1.png', import.meta.url).href,
-    new URL('../../image/ui/heart2.png', import.meta.url).href,
-    new URL('../../image/ui/heart3.png', import.meta.url).href,
-    new URL('../../image/ui/heart4.png', import.meta.url).href,
-    new URL('../../image/ui/heart5.png', import.meta.url).href,
-    new URL('../../image/ui/heart6.png', import.meta.url).href,
+    new URL('../../assets/image/ui/heart1.png', import.meta.url).href,
+    new URL('../../assets/image/ui/heart2.png', import.meta.url).href,
+    new URL('../../assets/image/ui/heart3.png', import.meta.url).href,
+    new URL('../../assets/image/ui/heart4.png', import.meta.url).href,
+    new URL('../../assets/image/ui/heart5.png', import.meta.url).href,
+    new URL('../../assets/image/ui/heart6.png', import.meta.url).href,
   ],
   size: 38, // 画像の表示幅px。高さは縦横比を維持。
   singlePartMaxCount: 20,
@@ -69,7 +69,7 @@ export const EP_HEART_EFFECT: EpHeartEffectConfig = {
 /** 絶頂時の立ち絵上の淫紋。待機を追加せず再発動時は演出を更新します。 */
 export const PORTRAIT_SIGIL_EFFECT = {
   requiredRelic: 'contractSigil',
-  source: new URL('../../image/ui/Sigil.png', import.meta.url).href,
+  source: new URL('../../assets/image/ui/Sigil.png', import.meta.url).href,
   widthRatio: 0.25, // 立ち絵の横幅に対する淫紋の横幅。
   duration: 1000, // ms。Ctrl早送りに追従。
   expansion: 1.25,

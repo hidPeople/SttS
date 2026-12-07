@@ -8,7 +8,7 @@ import { ignorePortraitHoverOcclusion } from './portraitHover';
 
 const sources = new Map<string, string>();
 const families = new Map<string, string[]>();
-for (const [path, url] of Object.entries(import.meta.glob('../../image/overlay/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>)) {
+for (const [path, url] of Object.entries(import.meta.glob('../../assets/image/overlay/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>)) {
   const file = path.slice(path.lastIndexOf('/') + 1);
   const family = /^(.*)_\d+\.png$/i.exec(file)?.[1];
   if (!family) continue;

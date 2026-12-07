@@ -10,7 +10,7 @@ export function validateBattlePresentation(root, model, events) {
   const eventIds = new Set(events.declarations.find(d => d.name === 'EVENT_BATTLES')?.node.entries?.map(e => e.key));
   if (backgrounds) {
     for (const file of [backgrounds.fallback, ...Object.values(backgrounds.stages ?? {}), ...Object.values(backgrounds.events ?? {})]) {
-      if (typeof file !== 'string' || path.basename(file) !== file || /[\\/]/.test(file) || !/\.(png|jpe?g|webp)$/i.test(file) || !fs.existsSync(path.join(root, 'image/background', file))) add(backgroundNode, 'image/background内の背景画像を指定してください: ' + file);
+      if (typeof file !== 'string' || path.basename(file) !== file || /[\\/]/.test(file) || !/\.(png|jpe?g|webp)$/i.test(file) || !fs.existsSync(path.join(root, 'assets/image/background', file))) add(backgroundNode, 'assets/image/background内の背景画像を指定してください: ' + file);
     }
     for (const stage of Object.keys(backgrounds.stages ?? {})) if (!/^[1-9]\d*$/.test(stage)) add(backgroundNode, '背景のステージ番号は1以上の整数にしてください。');
     for (const id of Object.keys(backgrounds.events ?? {})) if (!eventIds.has(id)) add(backgroundNode, '背景のイベント戦闘IDが未登録です: ' + id);

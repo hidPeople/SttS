@@ -1,5 +1,5 @@
 // Compare separately encoded intro/full and loop MP3s without re-encoding either file.
-// Usage: node tools/audio/find-loop-start.mjs "bgm/Title_first.mp3" "bgm/Title_Loop.mp3"
+// Usage: node tools/audio/find-loop-start.mjs "assets/bgm/Title_first.mp3" "assets/bgm/Title_Loop.mp3"
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 

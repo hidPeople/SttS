@@ -23,7 +23,7 @@ import { USER_SETTINGS } from '../models/userSettings';
 import { selectConversationPages, type ConversationContext } from '../models/conversationPages';
 
 // Design candidates are authoring material, never conversation assets.
-const assets = import.meta.glob(['../../image/**/*.{png,jpg,jpeg,webp}', '!../../image/icon/candidates/**'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const assets = import.meta.glob(['../../assets/image/**/*.{png,jpg,jpeg,webp}', '!../../assets/image/icon/candidates/**'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export const conversationBackgroundTextureKey = (file: string) => `conversation-background:${file}`;
 export interface ConversationPresentation {
   fadeInDuration: number;
@@ -41,7 +41,7 @@ export function preloadConversationAssets(scene: Phaser.Scene, conversationIds: 
   for (const page of pages) {
     if (!page.background || queued.has(page.background)) continue;
     queued.add(page.background);
-    const source = assets[`../../image/${page.background}`];
+    const source = assets[`../../assets/image/${page.background}`];
     if (source && !scene.textures.exists(conversationBackgroundTextureKey(page.background))) scene.load.image(conversationBackgroundTextureKey(page.background), source);
   }
 }

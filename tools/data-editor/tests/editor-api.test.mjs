@@ -27,7 +27,7 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     for (const entry of await fs.readdir(path.join(repo, 'tools/data-editor'), { withFileTypes: true })) {
         if (entry.name === 'public' || entry.isFile()) await fs.cp(path.join(repo, 'tools/data-editor', entry.name), path.join(tool, entry.name), { recursive: true });
     }
-    for (const dir of ['Sprite', 'image/character', 'image/background']) await fs.mkdir(path.join(root, dir), { recursive: true });
+    for (const dir of ['assets/image/character', 'assets/image/background']) await fs.mkdir(path.join(root, dir), { recursive: true });
     // Hold the isolated fixture's atomic write long enough to exercise a GET
     // changing the server's active model during the numeric fast path.
     const transactionFile = path.join(tool, 'transaction.mjs');
@@ -77,7 +77,12 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     const base = await fs.readFile(path.join(root, file), 'utf8');
     const id = 'Succubus_normal_idle_1';
     const png = await (await import('sharp')).default({ create: { width: 6, height: 9, channels: 4, background: 'white' } }).png().toBuffer();
-    await fs.writeFile(path.join(root, 'image/character', id + '.png'), png);
+    assert.deepEqual((await api('catalog')).assets, []);
+    await fs.mkdir(path.join(root, 'assets/sprite'));
+    await fs.writeFile(path.join(root, 'assets/sprite/test.png'), png);
+    await fs.writeFile(path.join(root, 'assets/image/character', id + '.png'), png);
+    assert.deepEqual((await api('catalog')).assets, ['test.png', 'character/' + id + '.png']);
+    assert.deepEqual(Buffer.from(await (await fetch(url + '/asset?name=test.png')).arrayBuffer()), png);
     const branches = await api('portrait-branches?category=normal&factor=Starvation');
     assert.deepEqual(branches.current.missing, ['Starvation']);
     assert.equal(branches.filenames[0], 'Succubus_normal_Starvation_1.png');
@@ -93,7 +98,7 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     const reader = changes.body.getReader();
     try {
         const updated = await (await import('sharp')).default({create:{width:30,height:18,channels:4,background:'red'}}).png().toBuffer();
-        await fs.writeFile(path.join(root, 'image/character', branches.filenames[0]), updated);
+        await fs.writeFile(path.join(root, 'assets/image/character', branches.filenames[0]), updated);
         let events = '';
         while (!events.includes(branches.filenames[0])) {
             const part = await reader.read();

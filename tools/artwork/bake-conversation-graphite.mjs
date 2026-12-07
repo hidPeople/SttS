@@ -6,7 +6,7 @@ import { returnStrokes } from './return-strokes.mjs';
 
 const require = createRequire(import.meta.url);
 const { createCanvas, loadImage, Path2D } = require(process.env.CANVAS_MODULE || '@napi-rs/canvas');
-const output = new URL('../../src/ui/assets/', import.meta.url);
+const output = new URL('../../assets/ui/', import.meta.url);
 const layout = JSON.parse(await fs.readFile(new URL('conversation-brush.json', output), 'utf8'));
 const style = process.argv[2] ?? 'worn';
 if (!['worn', 'short'].includes(style)) throw new Error('Choose worn (1案) or short (3案).');

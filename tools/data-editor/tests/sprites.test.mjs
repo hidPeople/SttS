@@ -71,7 +71,7 @@ function runtime() {
     function load(relative) {
         const filename = path.resolve(root, relative);
         if (cache.has(filename)) return cache.get(filename);
-        const assets = Object.fromEntries(fs.readdirSync(path.join(root,'image/character')).filter(f=>f.endsWith('.png')).map(f=>['../../image/character/'+f,pathToFileURL(path.join(root,'image/character',f)).href]));
+        const assets = Object.fromEntries(fs.readdirSync(path.join(root,'assets/image/character')).filter(f=>f.endsWith('.png')).map(f=>['../../assets/image/character/'+f,pathToFileURL(path.join(root,'assets/image/character',f)).href]));
         const source = fs.readFileSync(filename, 'utf8').replace(/import\.meta\.glob\([^;]+?\)(?= as Record)/g, JSON.stringify(assets)).replaceAll('import.meta.url', JSON.stringify(pathToFileURL(filename).href));
         const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
         const module = { exports: {} }; cache.set(filename, module.exports);
@@ -105,7 +105,7 @@ test('one loader registers enemy, effect and future UI sheets with their configu
     api.preloadSprites(m.scene, sheets);
     m.scene.textures.exists = () => true;
     api.createSpriteAnimations(m.scene, sheets); api.createSpriteAnimations(m.scene, sheets);
-    assert.ok(characterData.characterPortraitAssets.Succubus_normal_idle_1.source.endsWith('/image/character/Succubus_normal_idle_1.png'));
+    assert.ok(characterData.characterPortraitAssets.Succubus_normal_idle_1.source.endsWith('/assets/image/character/Succubus_normal_idle_1.png'));
     assert.deepEqual([...m.loaded, ...m.images].map(a => a[0]).sort(), [...new Set(sheets.map(s => s.textureKey))].sort());
     assert.deepEqual(m.animations.map(a => a.key).sort(), [...new Set(sheets.filter(s => s.animationKey).map(s => s.animationKey))].sort());
     assert.deepEqual(m.loaded.find(a => a[0] === 'test-ui')[2], { frameWidth: 100, frameHeight: 80, endFrame: 7 });

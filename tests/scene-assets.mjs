@@ -92,7 +92,7 @@ test('conversation preload queues only the requested conversation backgrounds an
   const portrait=characterPortraitAssets.Succubus_normal_idle_1;
   const run=new Function('CONVERSATIONS','assets','conversationBackgroundTextureKey','characterPortraitAssets','preloadConversationGraphite','preloadSprites',code+';return preloadConversationAssets;')(
     {a:[{background:'a.png',portrait:'Succubus_normal_idle_1'},{background:'a.png'},{background:'b.png'}],b:[{background:'other.png'}]},
-    {'../../image/a.png':'a','../../image/b.png':'b','../../image/other.png':'other'},f=>'bg:'+f,characterPortraitAssets,()=>panels++,preloadSprites);
+    {'../../assets/image/a.png':'a','../../assets/image/b.png':'b','../../assets/image/other.png':'other'},f=>'bg:'+f,characterPortraitAssets,()=>panels++,preloadSprites);
   const {scene,requests}=mock();run(scene,[]);assert.equal(panels,0);
   run(scene,['a','a']);assert.equal(panels,1);
   assert.deepEqual(requests.map(r=>r.key),[portrait.textureKey,'bg:a.png','bg:b.png']);

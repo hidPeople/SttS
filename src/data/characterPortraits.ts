@@ -9,7 +9,7 @@ export const DEFAULT_PORTRAIT_EP_POINTS: Record<EpDamagePart, PortraitPoint> = {
   A: { x: 0.5, y: 0.667 },
 };
 
-export const CHARACTER_IMAGE_DIRECTORY = '../../image/character/';
+export const CHARACTER_IMAGE_DIRECTORY = '../../assets/image/character/';
 export const CHARACTER_IMAGE_EXTENSION = '.png';
 /** フォルダから自動検出した、CHARACTER_PORTRAITSに行が未登録の画像に使う配置。ツールの新規登録の初期値にも使用。登録済みの配置オブジェクトはdisplayHeight必須。 */
 export const DEFAULT_CHARACTER_PLACEMENT: CharacterPortraitPlacement = { displayHeight: 700, offsetX: 0, offsetY: 0 };

@@ -1,8 +1,8 @@
 import type Phaser from 'phaser';
-import dialogueUrl from './assets/conversation-graphite-dialogue.png';
-import logUrl from './assets/conversation-graphite-log.png';
-import openingUrl from './assets/conversation-graphite-reveal.webp';
-import layout from './assets/conversation-brush.json';
+import dialogueUrl from '../../assets/ui/conversation-graphite-dialogue.png';
+import logUrl from '../../assets/ui/conversation-graphite-log.png';
+import openingUrl from '../../assets/ui/conversation-graphite-reveal.webp';
+import layout from '../../assets/ui/conversation-brush.json';
 
 const BAKED_COLOR = 0x202938;
 const dialogue = 'conversation-graphite-dialogue', log = 'conversation-graphite-log', opening = 'conversation-graphite-reveal';
