@@ -146,10 +146,15 @@ const logSettings = { value: {}, update(patch) { Object.assign(this.value, patch
 const logPaperSource = fs.readFileSync('src/ui/battleLogPaper.ts', 'utf8').replace(/^import .*;\r?$/gm, '');
 const revealSource = fs.readFileSync('src/ui/tipReveal.ts', 'utf8');
 const logMath = { Math: { Clamp: (value, min, max) => Math.min(max, Math.max(min, value)) } };
-const canvasContext = new Proxy({}, {get: () => () => {}});
+const canvasContext = new Proxy({createLinearGradient: () => ({addColorStop() {}})}, {
+  get: (target, key) => target[key] ?? (() => {}),
+});
 const canvas = () => ({getContext: () => canvasContext});
 const BattleLogPaper = compile((revealSource + logPaperSource).replace(/^export /gm, '') + ';return BattleLogPaper;', {
-  document: { createElement: canvas }, Path2D: class { moveTo() {} lineTo() {} closePath() {} }, Phaser: logMath,
+  document: { createElement: canvas }, Path2D: class {
+    moveTo(x, y) { this.start = {x, y}; }
+    lineTo() {} closePath() {} quadraticCurveTo() {} ellipse() {}
+  }, Phaser: logMath,
 });
 const log = harness('src/scenes/BattleScene.ts', 'BattleScene', [
   'logLayout', 'logMeasurements', 'logScrollOffset', 'createBattleLogPanel', 'renderBattleLog',
@@ -163,7 +168,7 @@ const log = harness('src/scenes/BattleScene.ts', 'BattleScene', [
 const widget = () => Object.assign(new EventEmitter(), {
   setInteractive(options) { this.input = options; }, setOrigin() {}, setStrokeStyle() {}, setDepth() {}, setFillStyle() {},
   setSize(width, height) { Object.assign(this, { width, height }); },
-  setSizeToFrame() { return this; }, setDisplaySize(width, height) { this.displayHeight = height; return this; },
+  setSizeToFrame() { return this; }, setDisplaySize(width, height) { this.displayWidth = width; this.displayHeight = height; return this; },
   setCrop(...args) { this.crop = args; },
   setVisible(value) { this.visible = value; return this; }, setY(y) { this.y = y; },
   setText(value) { this.text = value; this.height = value.split('\n').length * 20; },
@@ -171,7 +176,7 @@ const widget = () => Object.assign(new EventEmitter(), {
 });
 let refreshCount = 0, paperUploads = 0, wipe;
 Object.assign(log, { add: { rectangle: (_x, _y, width, height) => Object.assign(widget(), {width, height}), text: widget,
-  image: () => Object.assign(widget(), {setOrigin() { return this; }}), container: (x,y) => ({ x,y,setDepth() {} }) },
+  image: (x, y) => Object.assign(widget(), {x, y, setOrigin() { return this; }}), container: (x,y) => ({ x,y,setDepth() {} }) },
   textures: { createCanvas: key => ({ key, canvas: canvas(), context: canvasContext, refresh() {
     refreshCount++;
     if (!key.endsWith('-edge')) paperUploads++;
@@ -245,6 +250,10 @@ assert.equal(line('next').y - line('only').y, 20 + 4 + 10);
 
 const edge = log.logResizeHandle;
 assert.equal(edge.input.cursor, 'ns-resize');
+const roll = log.logPaper.topEdge;
+assert.ok(roll.x < 0 && roll.x + roll.displayWidth > log.logHitArea.width);
+assert.equal(edge.width, roll.displayWidth, 'the overhanging ends also accept drags');
+const defaultJoin = log.logPaper.topFill.start.y;
 const dragTop = to => {
   const image = log.logPaper.image;
   const originalScaleHeight = image.displayHeight;
@@ -266,6 +275,7 @@ const dragTop = to => {
 };
 log.battleLogs = Array.from({ length: 60 }, (_, i) => ({ text: String(i) }));
 dragTop(600);
+assert.ok(log.logPaper.topFill.start.y > defaultJoin, 'shortening the sheet winds a thicker roll');
 assert.equal(log.logTextObjects.filter(t => t.visible).length, 3);
 assert.equal(logSettings.value.battleLogHeight, log.logHitArea.height);
 log.pushBattleLog('system', 'a\nb\nc\nd\ne');
@@ -280,6 +290,9 @@ assert.equal(edge.visible, false);
 assert.equal(line('57').alpha, 0.35);
 log.logHitArea.emit('click', {});
 dragTop(-100);
+assert.ok(log.logPaper.topFill.start.y < defaultJoin, 'extending the sheet unwinds the roll');
+log.input.emit('pointerdown', { button: 0, x: log.logPanel.x + log.logHitArea.width + 1, y: log.logPanel.y + 6 });
+assert.equal(log.logHistoryMode, true, 'grabbing the protruding right end keeps the log active');
 assert.ok(log.logPanel.y > 24 + 34 / 2);
 assert.ok(log.logTextObjects.filter(t => t.visible).length > 16);
 log.logScrollOffset = 4;
