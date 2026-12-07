@@ -1,0 +1,123 @@
+import Phaser from 'phaser';
+import { clipTipReveal, normalTipRevealMs, tipRevealFront, tipRevealSlope } from './tipReveal';
+
+const resolution = 2;
+let nextTexture = 0;
+
+// The original dark normal-Tips paper. Lay out grain in UI pixels, including after a resize.
+function paintPaper(canvas: HTMLCanvasElement, width: number, height: number): void {
+  canvas.width = width * resolution;
+  canvas.height = height * resolution;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(resolution, resolution);
+  let seed = 48271;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const corners = [[3, 3], [width - 3, 3], [width - 3, height - 3], [3, height - 3]];
+  const outline = new Path2D();
+  corners.forEach(([x, y], side) => {
+    const [endX, endY] = corners[(side + 1) % 4];
+    const steps = Math.ceil(Math.hypot(endX - x, endY - y) / 9);
+    for (let i = 0; i < steps; i++) {
+      const wobble = (random() - 0.5) * 3.2;
+      const px = x + (endX - x) * i / steps + (side % 2 ? wobble : 0);
+      const py = y + (endY - y) * i / steps + (side % 2 ? 0 : wobble);
+      if (side === 0 && i === 0) outline.moveTo(px, py);
+      else outline.lineTo(px, py);
+    }
+  });
+  outline.closePath();
+  ctx.save();
+  ctx.clip(outline);
+  ctx.fillStyle = '#302934';
+  ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = 'rgba(197,166,193,.105)';
+  for (let x = -height * tipRevealSlope; x < width; x += 3 + random() * 2.4) {
+    ctx.lineWidth = 0.6 + random() * 1.1;
+    ctx.beginPath();
+    ctx.moveTo(x, height);
+    ctx.lineTo(x + height * tipRevealSlope, 0);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(232,208,221,.14)';
+  for (let i = 0; i < width * height / 18; i++) ctx.fillRect(random() * width, random() * height, 0.5 + random(), 0.7);
+  ctx.restore();
+  ctx.strokeStyle = '#957e92';
+  ctx.lineWidth = 1.7;
+  ctx.lineJoin = 'round';
+  ctx.stroke(outline);
+}
+
+export class BattleLogPaper {
+  readonly image: Phaser.GameObjects.Image;
+  private paper = document.createElement('canvas');
+  private previous = document.createElement('canvas');
+  private texture: Phaser.Textures.CanvasTexture;
+  private active = false;
+  private progress = 1;
+  private initialFocus = new Float32Array(0);
+  private tween?: Phaser.Tweens.Tween;
+
+  constructor(private scene: Phaser.Scene, private width: number, height: number, private updateTextAlpha: () => void) {
+    this.texture = scene.textures.createCanvas('battle-log-paper-' + nextTexture++, width * resolution, height * resolution)!;
+    this.image = scene.add.image(0, 0, this.texture.key).setOrigin(0);
+    this.resize(height);
+    this.image.once('destroy', () => {
+      this.tween?.remove();
+      scene.textures.remove(this.texture.key);
+    });
+  }
+
+  resize(height: number): void {
+    if (this.paper.height === height * resolution && this.paper.width === this.width * resolution) return;
+    paintPaper(this.paper, this.width, height);
+    this.texture.setSize(this.paper.width, this.paper.height);
+    this.image.setSizeToFrame().setDisplaySize(this.width, height);
+    this.draw();
+  }
+
+  focusAt(y: number): number {
+    const target = Number(this.active);
+    if (this.progress === 1) return target;
+    const height = this.image.displayHeight;
+    const row = Math.max(0, Math.min(this.initialFocus.length - 1, Math.round(y * this.initialFocus.length / height)));
+    const front = tipRevealFront(this.width, height, this.progress) - tipRevealSlope * y;
+    const covered = Phaser.Math.Clamp(front / this.width, 0, 1);
+    return this.initialFocus[row] + (target - this.initialFocus[row]) * covered;
+  }
+
+  setActive(active: boolean): void {
+    if (active === this.active) return;
+    this.tween?.remove();
+    // Start from the visible frame, even when the player reverses an unfinished wipe.
+    this.previous.width = this.paper.width;
+    this.previous.height = this.paper.height;
+    this.previous.getContext('2d')!.drawImage(this.texture.canvas, 0, 0);
+    this.initialFocus = Float32Array.from({ length: Math.ceil(this.image.displayHeight) }, (_, y) => this.focusAt(y));
+    this.active = active;
+    this.progress = 0;
+    this.tween = this.scene.tweens.addCounter({ from: 0, to: 1, duration: normalTipRevealMs,
+      onUpdate: tween => {
+        this.progress = tween.getValue() ?? 0;
+        this.draw();
+        this.updateTextAlpha();
+      },
+    });
+  }
+
+  private draw(): void {
+    const ctx = this.texture.context;
+    const height = this.paper.height / resolution;
+    ctx.save();
+    ctx.scale(resolution, resolution);
+    ctx.clearRect(0, 0, this.width, height);
+    if (this.progress < 1) {
+      ctx.drawImage(this.previous, 0, 0, this.width, height);
+      clipTipReveal(ctx, this.width, height, this.progress);
+      ctx.clearRect(0, 0, this.width, height);
+    }
+    ctx.globalAlpha = this.active ? 0.86 : 0.5;
+    ctx.drawImage(this.paper, 0, 0, this.width, height);
+    ctx.restore();
+    this.texture.refresh();
+  }
+}

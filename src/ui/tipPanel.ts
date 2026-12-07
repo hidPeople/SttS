@@ -1,4 +1,5 @@
 import { crayonArtwork, drawTipPaper } from './crayonMaterial';
+import { clipTipReveal, normalTipRevealMs } from './tipReveal';
 import Phaser from 'phaser';
 import { childTipContext, relatedTip, relatedTipCards, tipSpans, type TipContext, type TipSpan } from '../models/tipTerms';
 import { CARD_SYSTEM_TERMS } from '../data/cardText';
@@ -12,10 +13,8 @@ import { paintCanvasText } from './canvasUiText';
 import { TOOLTIP_LAYOUT, tooltipPosition, wrapTextSegments } from './textLayout';
 
 let nextTexture = 0;
-const SLOPE = 1.42;
 const resolution = 2;
 const inset = TOOLTIP_LAYOUT.screenMargin;
-const revealDuration = { normal: 120, tutorial: 200 };
 
 /** One local texture for the paper, glyphs and reveal. Works in nested containers and both renderers. */
 export class TipPanel extends Phaser.GameObjects.Container {
@@ -68,7 +67,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
     if (opening) {
       this.motion?.remove();
       this.draw(0);
-      this.motion = this.scene.tweens.addCounter({ from: 0, to: 1, duration: this.light ? revealDuration.tutorial : revealDuration.normal,
+      this.motion = this.scene.tweens.addCounter({ from: 0, to: 1, duration: this.light ? 200 : normalTipRevealMs,
         onUpdate: tween => this.draw(tween.getValue() ?? 0),
         onComplete: () => { this.motion = undefined; },
       });
@@ -184,18 +183,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
     if (progress > 0) {
       ctx.save();
       ctx.scale(resolution, resolution);
-      if (progress < 1) {
-        const front = progress * (this.width + SLOPE * this.height + 20) - 10;
-        ctx.beginPath(); ctx.moveTo(0, 0);
-        for (let y = 0; y < this.height; y += 5) {
-          const jitter = Math.sin(y * 73.17) * 6.5;
-          for (const dy of [0, 3, 5]) {
-            const row = Math.min(this.height, y + dy);
-            ctx.lineTo(Math.max(0, Math.min(this.width, front - SLOPE * row + jitter + (dy === 3 ? 2 : -1))), row);
-          }
-        }
-        ctx.lineTo(0, this.height); ctx.closePath(); ctx.clip();
-      }
+      if (progress < 1) clipTipReveal(ctx, this.width, this.height, progress);
       ctx.drawImage(this.paper, 0, 0, this.width, this.height);
       ctx.restore();
     }
