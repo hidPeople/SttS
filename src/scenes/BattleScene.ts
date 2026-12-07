@@ -443,6 +443,7 @@ export class BattleScene extends Phaser.Scene {
   private logPanel!: Phaser.GameObjects.Container;
   private logBg!: Phaser.GameObjects.Rectangle;
   private logHitArea!: Phaser.GameObjects.Rectangle;
+  private logResizeHandle!: Phaser.GameObjects.Rectangle;
   private logTextObjects: Phaser.GameObjects.Text[] = [];
   private readonly logLayout = { height: 348, topPadding: 10, bottomMargin: 14, entryGap: 4, lineHeight: 20 };
   private logMeasureText!: Phaser.GameObjects.Text;
@@ -1622,15 +1623,20 @@ export class BattleScene extends Phaser.Scene {
     const y = 150;
     const width = 280;
     const { height } = this.logLayout;
-    const maxLogLines = 16;
+    const bottom = y + height;
+    const { topPadding, bottomMargin, lineHeight, entryGap } = this.logLayout;
+    const minHeight = topPadding + bottomMargin + 3 * lineHeight + 2 * entryGap;
+    const maxHeight = Math.max(minHeight, Math.floor(bottom - RELIC_HUD_LAYOUT.y - RELIC_HUD_LAYOUT.iconSize / 2 - 6));
+    const clampHeight = (value: number) => Phaser.Math.Clamp(Math.round(value), minHeight, maxHeight);
+    const panelHeight = clampHeight(USER_SETTINGS.value.battleLogHeight ?? height);
+    const maxLogLines = Math.ceil(maxHeight / lineHeight);
     const scrollbarThumbHeight = 38;
-    const scrollbarTop = 10;
-    const scrollbarTravel = height - scrollbarTop * 2 - scrollbarThumbHeight;
-    const bg = this.add.rectangle(0, 0, width, height, 0x0d1218, 0.78);
+    const scrollbarTop = topPadding;
+    const bg = this.add.rectangle(0, 0, width, panelHeight, 0x0d1218, 0.78);
     bg.setOrigin(0, 0);
     bg.setStrokeStyle(2, 0x40526a, 0.82);
     this.logBg = bg;
-    this.logHitArea = this.add.rectangle(0, 0, width, height, 0xffffff, 0);
+    this.logHitArea = this.add.rectangle(0, 0, width, panelHeight, 0xffffff, 0);
     this.logHitArea.setOrigin(0, 0);
     this.logHitArea.setInteractive({ useHandCursor: true });
     onPrimaryClick(this.logHitArea, (pointer: Phaser.Input.Pointer) => {
@@ -1653,7 +1659,7 @@ export class BattleScene extends Phaser.Scene {
     this.logTextObjects = Array.from({ length: maxLogLines }, createLogText);
     this.logMeasureText = createLogText().setVisible(false);
 
-    this.logScrollbar = this.add.rectangle(width - 12, 10, 5, 38, 0x8fa4c2, 0.8);
+    this.logScrollbar = this.add.rectangle(width - 12, scrollbarTop, 5, scrollbarThumbHeight, 0x8fa4c2, 0.8);
     this.logScrollbar.setOrigin(0.5, 0);
     this.logScrollbar.setInteractive({ draggable: true });
     this.input.setDraggable(this.logScrollbar);
@@ -1663,13 +1669,55 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
       const maxOffset = this.maxBattleLogScrollOffset();
+      const scrollbarTravel = this.battleLogScrollbarTravel();
       const localY = Phaser.Math.Clamp(dragY, scrollbarTop, scrollbarTop + scrollbarTravel);
       const ratio = (scrollbarTop + scrollbarTravel - localY) / scrollbarTravel;
       this.logScrollOffset = Phaser.Math.Clamp(Math.round(ratio * maxOffset), 0, maxOffset);
       this.renderBattleLog();
     });
 
-    this.logPanel = this.add.container(x, y, [bg, this.logHitArea, ...this.logTextObjects, this.logScrollbar]);
+    this.logResizeHandle = this.add.rectangle(0, 0, width, topPadding, 0xffffff, 0);
+    this.logResizeHandle.setOrigin(0, 0);
+    this.logResizeHandle.setInteractive({ cursor: 'ns-resize', draggable: true });
+    const resize = (requested: number) => {
+      const next = clampHeight(requested);
+      if (next === bg.height) return;
+      this.logPanel.y = bottom - next;
+      bg.setSize(width, next);
+      this.logHitArea.setSize(width, next);
+      this.renderBattleLog();
+    };
+    let grabOffset = 0;
+    let moved = false;
+    let lastTap: { time: number; x: number; y: number } | undefined;
+    this.logResizeHandle.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.button !== 0) return;
+      grabOffset = pointer.y - this.logPanel.y;
+      moved = false;
+    });
+    this.logResizeHandle.on('drag', (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.leftButtonDown() || !this.logHistoryMode) return;
+      if (!moved && Math.abs(pointer.y - pointer.downY) < 3) return;
+      moved = true;
+      lastTap = undefined;
+      resize(bottom - pointer.y + grabOffset);
+    });
+    this.logResizeHandle.on('dragend', () => {
+      if (moved) USER_SETTINGS.update({ battleLogHeight: bg.height });
+    });
+    onPrimaryClick(this.logResizeHandle, pointer => {
+      if (moved) return;
+      if (lastTap && pointer.upTime - lastTap.time <= 400
+        && Math.hypot(pointer.x - lastTap.x, pointer.y - lastTap.y) <= 6) {
+        resize(height);
+        USER_SETTINGS.update({ battleLogHeight: undefined });
+        lastTap = undefined;
+      } else {
+        lastTap = { time: pointer.upTime, x: pointer.x, y: pointer.y };
+      }
+    });
+
+    this.logPanel = this.add.container(x, bottom - panelHeight, [bg, this.logHitArea, ...this.logTextObjects, this.logScrollbar, this.logResizeHandle]);
     this.logPanel.setDepth(45);
     this.renderBattleLog();
 
@@ -1690,8 +1738,9 @@ export class BattleScene extends Phaser.Scene {
 
       const localX = pointer.x - this.logPanel.x;
       const localY = pointer.y - this.logPanel.y;
-      const insideLog = localX >= 0 && localX <= width && localY >= 0 && localY <= height;
+      const insideLog = localX >= 0 && localX <= width && localY >= 0 && localY <= bg.height;
       if (!insideLog) {
+        lastTap = undefined;
         this.closeLogHistoryMode();
       }
     });
@@ -8847,6 +8896,10 @@ export class BattleScene extends Phaser.Scene {
 
   private pushBattleLog(kind: BattleLogKind, text: LocalizedText, spacing?: number): number {
     const entryId = this.nextBattleLogId;
+    // A text entry also reveals the pending separator immediately before it.
+    if (this.logHistoryMode && this.logScrollOffset > 0 && !spacing) {
+      this.logScrollOffset += 1 + this.battleLogs.length - this.battleLogEnd();
+    }
     this.battleLogs.push({ id: entryId, kind, text, spacing });
     this.nextBattleLogId += 1;
     RUN_STATE.battleLogs = this.battleLogs;
@@ -8855,8 +8908,6 @@ export class BattleScene extends Phaser.Scene {
       this.battleLogs.splice(0, this.battleLogs.length - 160);
     }
     RUN_STATE.nextBattleLogId = this.nextBattleLogId;
-    // Offsets count entries from the newest end. Keep the entry being read anchored.
-    if (this.logHistoryMode && this.logScrollOffset > 0) this.logScrollOffset++;
     this.renderBattleLog();
     if (kind === 'important') {
       this.pulseBattleLogEntry(entryId);
@@ -9246,13 +9297,25 @@ export class BattleScene extends Phaser.Scene {
       .split('{player}').join(this.combatantDisplayNameForLanguage(this.player, language));
   }
 
+  private battleLogEnd(): number {
+    let end = this.battleLogs.length;
+    while (end > 0 && (this.battleLogs[end - 1].spacing ?? 0) > 0) end--;
+    return end;
+  }
+
+  private battleLogScrollbarTravel(): number {
+    return this.logBg.height - 2 * this.logLayout.topPadding - this.logScrollbar.height;
+  }
+
   private maxBattleLogScrollOffset(): number {
-    const { height, topPadding, bottomMargin, entryGap, lineHeight } = this.logLayout;
-    const available = height - topPadding - bottomMargin;
+    const { topPadding, bottomMargin, entryGap, lineHeight } = this.logLayout;
+    const available = this.logBg.height - topPadding - bottomMargin;
+    const end = this.battleLogEnd();
     const language = SETTINGS_STATE.language;
     let used = 0;
     let texts = 0;
-    for (const [index, entry] of this.battleLogs.entries()) {
+    for (let index = 0; index < end; index++) {
+      const entry = this.battleLogs[index];
       if (entry.spacing && entry.spacing > 0) {
         if (texts > 0) used += lineHeight * entry.spacing;
       } else {
@@ -9270,7 +9333,7 @@ export class BattleScene extends Phaser.Scene {
         if (texts === 1) continue; // Always include the first message, even if it alone fills the panel.
       }
       if (texts > this.logTextObjects.length || used > available) {
-        return this.battleLogs.length - index;
+        return end - index;
       }
     }
     return 0;
@@ -9281,12 +9344,14 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    const { topPadding, bottomMargin, entryGap, height: panelHeight, lineHeight } = this.logLayout;
+    const { topPadding, bottomMargin, entryGap, lineHeight } = this.logLayout;
+    const panelHeight = this.logBg.height;
     const maxOffset = this.logHistoryMode ? this.maxBattleLogScrollOffset() : 0;
     this.logScrollOffset = Phaser.Math.Clamp(this.logScrollOffset, 0, maxOffset);
 
     this.logBg.setFillStyle(0x0d1218, this.logHistoryMode ? 0.86 : 0.5);
     this.logBg.setStrokeStyle(2, 0x40526a, this.logHistoryMode ? 0.82 : 0);
+    this.logResizeHandle.setVisible(this.logHistoryMode);
 
     this.logTextObjects.forEach((text) => {
       this.tweens.killTweensOf(text);
@@ -9301,11 +9366,11 @@ export class BattleScene extends Phaser.Scene {
     let textIndex = this.logTextObjects.length - 1;
     const renderedTexts: Phaser.GameObjects.Text[] = [];
     const renderedKinds: BattleLogKind[] = [];
-    const endExclusive = Phaser.Math.Clamp(this.battleLogs.length - this.logScrollOffset, 0, this.battleLogs.length);
+    const endExclusive = this.battleLogEnd() - this.logScrollOffset;
     for (let entryIndex = endExclusive - 1; entryIndex >= 0 && textIndex >= 0; entryIndex -= 1) {
       const entry = this.battleLogs[entryIndex];
       if (entry.spacing && entry.spacing > 0) {
-        cursorY -= lineHeight * entry.spacing;
+        if (renderedTexts.length) cursorY -= lineHeight * entry.spacing;
         continue;
       }
 
@@ -9322,7 +9387,15 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
 
-      text.setY(Math.max(topPadding, nextY));
+      if (nextY < topPadding) {
+        // A single wrapped entry can be taller than the resized window.
+        const cropY = maxOffset > 0 && this.logScrollOffset === maxOffset ? 0 : topPadding - nextY;
+        text.setCrop(0, cropY, text.width, cursorY - topPadding);
+        text.setY(topPadding - cropY);
+      } else {
+        text.setCrop();
+        text.setY(nextY);
+      }
       text.setVisible(true);
       renderedTexts.unshift(text);
       renderedKinds.unshift(entry.kind);
@@ -9342,8 +9415,8 @@ export class BattleScene extends Phaser.Scene {
 
     this.logScrollbar.setVisible(this.logHistoryMode && maxOffset > 0);
     if (this.logScrollbar.visible) {
-      const scrollbarTop = 10;
-      const scrollbarTravel = 290;
+      const scrollbarTop = topPadding;
+      const scrollbarTravel = this.battleLogScrollbarTravel();
       const y = scrollbarTop + scrollbarTravel - (this.logScrollOffset / Math.max(1, maxOffset)) * scrollbarTravel;
       this.logScrollbar.setY(y);
     }

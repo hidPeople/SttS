@@ -8,6 +8,7 @@ export interface UserSettings {
   audio: { master: number; bgm: number; pauseOnBlur: boolean };
   language: Language;
   cardHoverLevel: 0 | 1 | 2;
+  battleLogHeight?: number;
   // Unset fields follow the editable defaults in CONVERSATION_APPEARANCE.
   conversation: { design?: ConversationDesign; opacity?: number };
   gallery: {
@@ -45,6 +46,8 @@ export function normalizeUserSettings(value: unknown): UserSettings {
     audio: { master: volume(audio.master, AUDIO_SETTINGS.defaultMaster), bgm: volume(audio.bgm, AUDIO_SETTINGS.defaultBgm), pauseOnBlur: typeof audio.pauseOnBlur === 'boolean' ? audio.pauseOnBlur : AUDIO_SETTINGS.pauseOnBlur },
     language: source.language === 'en' ? 'en' : 'ja',
     cardHoverLevel: source.cardHoverLevel === 1 || source.cardHoverLevel === 2 ? source.cardHoverLevel : 0,
+    ...(typeof source.battleLogHeight === 'number' && Number.isFinite(source.battleLogHeight) && source.battleLogHeight > 0
+      ? { battleLogHeight: Math.round(source.battleLogHeight) } : {}),
     conversation: {
       ...(design === 'graphite' || design === 'paper' || design === 'night' ? { design } : {}),
       ...(typeof conversation.opacity === 'number' && Number.isFinite(conversation.opacity)

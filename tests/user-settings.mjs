@@ -18,11 +18,13 @@ function memory(raw=null) {
 test('all user choices persist together and restore independently of a new run',async()=>{
  const storage=memory(),a=new UserSettingsStore();await a.initialize(storage);
  a.update({language:'en'});a.update({conversation:{design:'paper'}});a.update({conversation:{opacity:0}});a.update({cardHoverLevel:2});
+ a.update({battleLogHeight:212});
  await a.flush();assert.equal(storage.writes.length,1);
  const b=new UserSettingsStore();await b.initialize(storage);
- assert.deepEqual(b.value,{language:'en',cardHoverLevel:2,conversation:{design:'paper',opacity:0},gallery,audio});
+ assert.deepEqual(b.value,{language:'en',cardHoverLevel:2,battleLogHeight:212,conversation:{design:'paper',opacity:0},gallery,audio});
  assert.equal(JSON.parse(storage.raw).version,5);
  b.update({conversation:{opacity:1}});await b.flush();assert.equal(b.value.conversation.design,'paper');
+ b.update({battleLogHeight:undefined});await b.flush();assert.equal('battleLogHeight' in JSON.parse(storage.raw).settings,false);
 });
 test('new installs and invalid fields use safe defaults without erasing valid siblings',()=>{
  assert.deepEqual(normalizeUserSettings(null),{language:'ja',cardHoverLevel:0,conversation:{},gallery,audio});

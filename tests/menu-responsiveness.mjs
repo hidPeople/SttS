@@ -142,23 +142,27 @@ paint.cursor.fraction = 1; paint.paint();
 assert.deepEqual(strokes.at(-1), [brush.colors.hover, 1]);
 
 // Releasing over the log after dragging can also dispatch the panel's click.
+const logSettings = { value: {}, update(patch) { Object.assign(this.value, patch); } };
 const log = harness('src/scenes/BattleScene.ts', 'BattleScene', [
   'logLayout', 'logMeasurements', 'logScrollOffset', 'createBattleLogPanel', 'renderBattleLog',
-  'maxBattleLogScrollOffset', 'pushBattleLog', 'closeLogHistoryMode',
+  'maxBattleLogScrollOffset', 'pushBattleLog', 'closeLogHistoryMode', 'battleLogEnd', 'battleLogScrollbarTravel', 'logLineAlpha',
 ], {
   onPrimaryClick: (obj, fn) => obj.on('click', fn), setPunctuationAwareWordWrap() {}, GAME_FONT: '', RUN_STATE: {},
   SETTINGS_STATE: { language: 'ja' },
+  USER_SETTINGS: logSettings, RELIC_HUD_LAYOUT: { y: 24, iconSize: 34 },
   Phaser: { Math: { Clamp: (value, min, max) => Math.min(max, Math.max(min, value)) } },
 });
 const widget = () => Object.assign(new EventEmitter(), {
-  setInteractive() {}, setOrigin() {}, setStrokeStyle() {}, setDepth() {}, setFillStyle() {},
+  setInteractive(options) { this.input = options; }, setOrigin() {}, setStrokeStyle() {}, setDepth() {}, setFillStyle() {},
+  setSize(width, height) { Object.assign(this, { width, height }); },
+  setCrop(...args) { this.crop = args; },
   setVisible(value) { this.visible = value; return this; }, setY(y) { this.y = y; },
   setText(value) { this.text = value; this.height = value.split('\n').length * 20; },
-  setFontStyle() {}, setScale() {}, setData() {}, setAlpha() {}, setColor() {},
+  setFontStyle() {}, setScale() {}, setData() {}, setAlpha(alpha) { this.alpha = alpha; }, setColor() {},
 });
-Object.assign(log, { add: { rectangle: widget, text: widget, container: (x,y) => ({ x,y,setDepth() {} }) },
+Object.assign(log, { add: { rectangle: (_x, _y, width, height) => Object.assign(widget(), {width, height}), text: widget, container: (x,y) => ({ x,y,setDepth() {} }) },
   input: Object.assign(new EventEmitter(), { setDraggable() {} }), battleLogs: Array.from({ length: 40 }, (_, id) => ({ id, text: String(id) })),
-  tweens: { killTweensOf() {} }, logColor() {}, logLineAlpha() {}, formatBattleLogEntry: entry => entry.text, nextBattleLogId: 40 });
+  tweens: { killTweensOf() {} }, logColor() {}, formatBattleLogEntry: entry => entry.text, nextBattleLogId: 40 });
 log.createBattleLogPanel();
 log.logHitArea.emit('click', {});
 const offset = 18, maxOffset = log.maxBattleLogScrollOffset(), travel = 290;
@@ -200,6 +204,57 @@ assert.equal(log.logScrollOffset, 0);
 log.battleLogs = [{ text: 'only' }];
 log.renderBattleLog();
 assert.equal(log.logScrollbar.visible, false);
+
+const line = value => log.logTextObjects.find(text => text.visible && text.text === value);
+const originalY = line('only').y;
+log.pushBattleLog('system', '', 0.5);
+assert.equal(line('only').y, originalY);
+log.pushBattleLog('system', 'next');
+assert.equal(line('next').y, originalY);
+assert.equal(line('next').y - line('only').y, 20 + 4 + 10);
+
+const edge = log.logResizeHandle;
+assert.equal(edge.input.cursor, 'ns-resize');
+const dragTop = to => {
+  const downY = log.logPanel.y + 4;
+  edge.emit('pointerdown', { button: 0, y: downY });
+  edge.emit('drag', { leftButtonDown: () => true, downY, y: to + 4 });
+  edge.emit('dragend');
+  assert.equal(log.logPanel.y + log.logBg.height, 498);
+  assert.equal(log.logHitArea.height, log.logBg.height);
+};
+log.battleLogs = Array.from({ length: 60 }, (_, i) => ({ text: String(i) }));
+dragTop(600);
+assert.equal(log.logTextObjects.filter(t => t.visible).length, 3);
+assert.equal(logSettings.value.battleLogHeight, log.logBg.height);
+log.pushBattleLog('system', 'a\nb\nc\nd\ne');
+const wrapped = line('a\nb\nc\nd\ne');
+assert.equal(wrapped.y + wrapped.height, log.logBg.height - log.logLayout.bottomMargin);
+assert.equal(wrapped.y + wrapped.crop[1], log.logLayout.topPadding);
+log.battleLogs.pop();
+log.renderBattleLog();
+log.input.emit('pointerdown', { button: 0, x: 0, y: 0 });
+assert.equal(edge.visible, false);
+assert.equal(line('57').alpha, 0.35);
+log.logHitArea.emit('click', {});
+dragTop(-100);
+assert.ok(log.logPanel.y > 24 + 34 / 2);
+assert.ok(log.logTextObjects.filter(t => t.visible).length > 16);
+log.logScrollOffset = 4;
+log.renderBattleLog();
+const anchoredY = line('55').y;
+log.pushBattleLog('system', '', 0.5);
+assert.equal(log.logScrollOffset, 4);
+log.pushBattleLog('system', 'new');
+assert.equal(log.logScrollOffset, 6);
+assert.equal(line('55').y, anchoredY);
+for (const upTime of [1000, 1200]) {
+  edge.emit('pointerdown', { button: 0, y: log.logPanel.y + 4 });
+  edge.emit('click', { x: 310, y: log.logPanel.y + 4, upTime });
+}
+assert.equal(log.logPanel.y, 150);
+assert.equal(log.logBg.height, 348);
+assert.equal(logSettings.value.battleLogHeight, undefined);
 
 // Event pagination only reads current thumbnails, not the entire gallery.
 const gallery = Array.from({ length: 14 }, (_, i) => ({ conversationId: `event-${i}`, thumbnail: `thumb-${i}` }));

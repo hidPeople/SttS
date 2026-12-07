@@ -22,4 +22,6 @@ Windows版は `initializeUserSettings(storage)` にTauriのファイル保存実
 
 ファイルAPIの認証・移行・終了時送信は `platform/hostedJsonStorage.ts` に共通化する。ランセーブは同基盤の別エンドポイント・別ファイルを使用し、ユーザー設定と保存内容や削除操作を混在させない。
 
+`settings.battleLogHeight` は戦闘ログの高さ（ゲーム画面のpx）。ドラッグを終えた時点で保存し、上端のダブルクリックで項目を解除する。項目がない場合は標準の高さを使い、保存済みの値は表示時に現在のレイアウトの上下限に収める。
+
 `audio`はmaster、bgm（整数音量）、pauseOnBlurを持つ。旧設定にaudioがない場合はdata/bgm.tsの既定値を補う。更新・初期化・読み込み後の変更通知を音声側が購読し、フレーム毎のポーリングを行わない。今後SE・ボイスはaudioの名前付きチャンネルとして追加する。
