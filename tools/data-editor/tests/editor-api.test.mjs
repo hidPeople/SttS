@@ -43,6 +43,13 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
         await new Promise(resolve => setTimeout(resolve, 25));
     }
     let url = output.match(/http:\/\/127\.0\.0\.1:\d+/)[0];
+    const duplicate = spawn(process.execPath, [path.join(tool, 'server.mjs')], {
+        cwd: root, env: { ...process.env, STTS_EDITOR_PORT: new URL(url).port, STTS_EDITOR_STATE_DIR: path.join(root, 'state') }, windowsHide: true,
+    });
+    let warning = '';
+    duplicate.stderr.on('data', data => warning += data);
+    assert.equal((await once(duplicate, 'close'))[0], 2);
+    assert.match(warning, /元のコンソールで rs/);
     const html = await (await fetch(url)).text();
     // A missing imported module prevents app.js from reaching its loading/error UI.
     const visited = new Set();

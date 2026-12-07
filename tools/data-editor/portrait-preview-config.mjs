@@ -71,7 +71,17 @@ export function addPortraitPlacement(source, id, parents = []) {
     }
     const hover = key => /_hover(?=_|$)/.test(key);
     const peers = familyRows(id);
-    const base = parents.find(key => rows.has(key));
+    // Direct registration has no preview parent. Walk the filename's factors
+    // backwards to find the nearest family already present in this draft.
+    let base = parents.find(key => rows.has(key));
+    if (!base && !peers.length) {
+        const families = new Map([...rows.keys()].map(key => [family(key), key]));
+        let prefix = family(id) ?? '';
+        while (!base && prefix.includes('_')) {
+            prefix = prefix.slice(0, prefix.lastIndexOf('_'));
+            base = families.get(prefix);
+        }
+    }
     // Numbered normal variants precede their hover variants. A new family
     // starts below the entire parent family, including all hover variants.
     const anchor = (hover(id) ? peers : peers.filter(k => !hover(k))).at(-1)

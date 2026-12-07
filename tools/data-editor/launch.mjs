@@ -11,11 +11,12 @@ function start() {
         stdio: ['ignore', 'inherit', 'inherit', 'ipc'], windowsHide: true,
     });
     child.on('error', error => console.error(`サーバー起動失敗: ${error.message}`));
-    child.on('close', () => {
+    child.on('close', code => {
         child = undefined;
         if (stopping) input.close();
         else if (restarting) start();
-        else console.log('サーバーは停止しています。rs + Enter で起動できます。');
+        else if (code === 2) console.log('このウィンドウは exit + Enter で終了できます。');
+        else console.log('このウィンドウのサーバーは停止しています。rs + Enter で起動できます。');
     });
 }
 function stop() {

@@ -776,8 +776,13 @@ async function openPortraitBranches() {
     bgmPreview?.dispose(); bgmPreview = undefined;
     selectionGlowPreview?.dispose(); selectionGlowPreview = undefined;
     renderTabs();
-    branchTab ??= createPortraitBranches(panel, {api, token, refs:()=>catalog.refs, editPlacement:openBranchPlacement, onImport:name=>{
+    branchTab ??= createPortraitBranches(panel, {api, token, refs:()=>catalog.refs, editPlacement:openBranchPlacement, onImport:(name, previous)=>{
         const key = name.slice(0,-4);
+        if (previous) {
+            catalog.imageFiles = catalog.imageFiles.filter(file => file !== 'character/'+previous);
+            catalog.assets = catalog.assets.filter(file => file !== 'character/'+previous);
+            catalog.refs.characterSprites = catalog.refs.characterSprites.filter(ref => ref.key !== previous.slice(0,-4));
+        }
         catalog.imageFiles.push('character/'+name); catalog.assets.push('character/'+name);
         catalog.refs.characterSprites.push({key,label:key,assetFile:name});
         markPlacementAdded();

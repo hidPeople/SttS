@@ -4,13 +4,36 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import sharp from 'sharp';
-import { readBranchCatalog, branchPreview, importBranch } from '../portrait-branches.mjs';
+import { readBranchCatalog, branchPreview, importBranch, describeUnregistered } from '../portrait-branches.mjs';
 import { addPortraitPlacement } from '../portrait-preview-config.mjs';
 
 const rules = {
   states: ['Death'], statuses: ['A', 'B', 'C'], connections: [], relics: [], events: ['hit'],
   cards: ['play', 'copy'], percentComparisons: ['HP', 'EP'], interactions: ['hover'], ThresholdOrder: 'stricter',
 };
+test('unregistered list checks physical filenames against implementation and draft keys on each request', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'stts-unregistered-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const images = path.join(root, 'image/character');
+  await fs.mkdir(path.join(images, 'nested'), { recursive: true });
+  await fs.mkdir(path.join(root, 'src/data'), { recursive: true });
+  for (const [file, source] of Object.entries({player: "const PLAYER_DEFINITION = {id:'P'};", portraitFactors: 'const PORTRAIT_FACTORS = '+JSON.stringify(rules), eventBattles:'const EVENT_BATTLES = {};' })) {
+    await fs.writeFile(path.join(root, 'src/data', file + '.ts'), source);
+  }
+  await fs.writeFile(path.join(root, 'src/data/characterPortraits.ts'), "const CHARACTER_PORTRAITS = { Known: {}, Alias: 'Known' };");
+  for (const name of ['Known.png', 'Alias.png', 'Draft.png', '素材.png', 'P_normal_idle_2.png']) {
+    await fs.writeFile(path.join(images, name), '');
+  }
+  const draft = 'const CHARACTER_PORTRAITS = { Known: {}, Draft: {} };';
+  const catalog = await readBranchCatalog(root, draft);
+  assert.deepEqual(catalog.unregisteredFiles(), ['P_normal_idle_2.png', '素材.png']);
+  const [idle, common, unknown] = describeUnregistered(['P_normal_idle_2.png','P_A_gte3_hover_1.png','P_normal_unknown_1.png'], catalog);
+  assert.deepEqual(idle.combination, {player:'P', category:'normal', tags:['idle'], number:'2'});
+  assert.deepEqual(common.combination, {player:'P', category:'', tags:['Agte3','hover'], number:'1'});
+  assert.equal(unknown.combination, undefined);
+  await fs.rename(path.join(images, '素材.png'), path.join(images, 'P_normal_idle_3.png'));
+  assert.deepEqual((await readBranchCatalog(root)).unregisteredFiles(), ['Draft.png', 'P_normal_idle_2.png', 'P_normal_idle_3.png']);
+});
 test('placement insertion preserves draft edits and comments, and editing an alias opens its physical source', () => {
   const source = [
     'const DEFAULT_CHARACTER_PLACEMENT = { displayHeight: 600, offsetX: 0, offsetY: 0 };',
@@ -38,6 +61,7 @@ test('derived placements follow the whole parent family while new normal variant
   for (const [id, previous] of [['P_event_A_hit_1',ids[2]], ['P_event_A_idle_2',ids[0]], ['P_event_A_hover_3',ids[2]]]) {
     const added = addPortraitPlacement(source, id, [ids[0]]);
     assert.ok(added.source.includes(previous + ': {},\n  ' + id + ':'));
+    assert.deepEqual(addPortraitPlacement(source, id), added);
   }
 });
 
@@ -128,4 +152,28 @@ test('imports only the chosen PNG, preserves bytes, builds a thumbnail and rejec
   const thumbnail = await sharp(await fs.readFile(path.join(root, 'image/gallery-thumbnails/character/P_normal_A_2.webp'))).metadata();
   assert.deepEqual([thumbnail.format, thumbnail.width, thumbnail.height], ['webp', 8, 6]);
   assert.equal(branchPreview(await readBranchCatalog(root), 'normal', ['A']).current.normal[0].image, name);
+  const fromName = '追加素材.png', destination = 'P_normal_B_hover_1.png';
+  await fs.writeFile(path.join(folder, fromName), png);
+  const rename = registerPlacement => importBranch(root, 'normal', ['B'], true, destination, undefined, [], { fromName, registerPlacement });
+  await assert.rejects(rename(() => { throw Error('draft failed'); }), /draft failed/);
+  assert.deepEqual(await fs.readFile(path.join(folder, fromName)), png);
+  assert.ok(!(await fs.readdir(folder)).includes(destination));
+  await rename(id => assert.equal(id + '.png', destination));
+  assert.ok(!(await fs.readdir(folder)).includes(fromName));
+  assert.deepEqual(await fs.readFile(path.join(folder, destination)), png);
+  const match = 'P_normal_A_play_1.png';
+  await fs.writeFile(path.join(folder, match), png);
+  const matchingPreview = branchPreview(await readBranchCatalog(root), 'normal', ['A','play']);
+  assert.ok(matchingPreview.matchingFiles[0].includes(match));
+  assert.equal(matchingPreview.matchingFiles[1].includes(match), false);
+  assert.equal(matchingPreview.filenames[0], 'P_normal_A_play_2.png'); // importing a different file
+  assert.ok(!branchPreview(await readBranchCatalog(root), 'normal', ['play','A']).matchingFiles[0].includes(match));
+  const placements = [];
+  const register = placementDraft => importBranch(root, 'normal', ['A','play'], false, match, undefined, [],
+    {fromName: match, placementDraft, registerPlacement: id => placements.push(id)});
+  assert.deepEqual(await register(), {name:match});
+  assert.deepEqual(placements, ['P_normal_A_play_1']);
+  assert.deepEqual(await fs.readFile(path.join(folder, match)), png);
+  assert.ok(!(await fs.readdir(folder)).includes(matchingPreview.filenames[0]));
+  await assert.rejects(register('const CHARACTER_PORTRAITS = { P_normal_A_play_1: {} };'), /未登録/);
 });

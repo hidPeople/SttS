@@ -70,7 +70,90 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
     const folderActions = element('div', undefined, 'branch-tools');
     folderActions.append(fileLabel, reloadFolder);
     source.append(element('h2','フォルダから立ち絵を追加'),folderActions,gallery,toolbar,importNote);
-    host.append(element('h1','立ち絵の派生'),status,filters,current,destinations,source);
+    const unregistered = element('section'), unregisteredList = element('div');
+    let selectedMaterial;
+    const materialDetails = element('div'), materialName = element('strong'), originalCombination = element('p');
+    const keepName = button('登録して配置を編集', () => editPlacement(selectedMaterial.name.slice(0, -4)));
+    const renameHover = element('input'); renameHover.type = 'checkbox';
+    const renameLabel = element('label'); renameLabel.append(renameHover, ' ホバー用として追加');
+    const renameTarget = element('code'), renameAction = button('追加して配置を編集', renameMaterial);
+    const renameTools = element('div', undefined, 'branch-tools');
+    renameTools.append(renameLabel, renameTarget, renameAction);
+    const materialNote = element('p', '', 'hint');
+    materialDetails.append(materialName, originalCombination, keepName, element('h3','選択中の組み合わせで改名'), renameTools, materialNote);
+    renameHover.onchange = updateImport;
+    const showUnregistered = button('未登録素材表示', showUnregisteredFiles);
+    unregisteredList.hidden = true;
+    unregisteredList.setAttribute('aria-live', 'polite');
+    showUnregistered.setAttribute('aria-expanded', 'false');
+    unregistered.append(element('h2', '未登録素材の登録'), showUnregistered, unregisteredList);
+    host.append(element('h1','立ち絵の派生'),status,filters,current,destinations,unregistered,source);
+    let listRequest = 0;
+    function closeUnregisteredFiles() {
+        listRequest++;
+        selectedMaterial = undefined;
+        unregisteredList.hidden = true;
+        unregisteredList.replaceChildren();
+        showUnregistered.textContent = '未登録素材表示';
+        showUnregistered.setAttribute('aria-expanded', 'false');
+    }
+    async function showUnregisteredFiles() {
+        if (!unregisteredList.hidden) return closeUnregisteredFiles();
+        const request = ++listRequest;
+        unregisteredList.hidden = false;
+        unregisteredList.textContent = '未登録素材を確認しています…';
+        showUnregistered.textContent = '一覧を閉じる';
+        showUnregistered.setAttribute('aria-expanded', 'true');
+        try {
+            const materials = await api('unregistered-portraits');
+            if (request !== listRequest) return;
+            const grid = element('div', undefined, 'branch-files');
+            materialDetails.hidden = true;
+            unregisteredList.replaceChildren(element('p', materials.length ? '未登録素材：' + materials.length + '件' : '未登録素材はありません。', 'hint'), grid, materialDetails);
+            for (const material of materials) {
+                const { name, combination } = material;
+                const tile = button('', () => {
+                    selectedMaterial = material;
+                    for (const item of grid.children) item.setAttribute('aria-pressed', String(item === tile));
+                    materialDetails.hidden = false;
+                    materialName.textContent = name;
+                    originalCombination.textContent = combination
+                        ? '元の名前で登録：' + [combination.player, combination.category || '区分共通',
+                            ...combination.tags.map(tag => tag === 'hover' ? 'ホバー' : tag === 'idle' ? '待機' : label(data?.choices.find(c => c.tag === tag) ?? {tag,base:tag})),
+                            '差分 ' + combination.number].join(' ／ ')
+                        : /\.png$/i.test(name) ? 'ファイル名から組み合わせを判定できません。選択中の組み合わせで登録できます。' : '立ち絵の登録にはPNGを使用してください。';
+                    materialNote.textContent = '';
+                    updateImport();
+                });
+                tile.setAttribute('aria-pressed', 'false');
+                if (/\.png$/i.test(name)) tile.append(portraitThumbnailImage(name, ''));
+                tile.append(element('span', name));
+                grid.append(tile);
+            }
+        } catch (error) {
+            if (request === listRequest) unregisteredList.textContent = error.message;
+        }
+    }
+    async function renameMaterial() {
+        if (renameAction.disabled || !selectedMaterial) return;
+        const fromName = selectedMaterial.name, request = revision;
+        importing = true;
+        updateImport();
+        materialNote.textContent = '登録しています…';
+        try {
+            const result = await api('portrait-rename', {fromName, category, factors:selected, options:extra,
+                hover:renameHover.checked, name:renameTarget.textContent});
+            onImport(result.name, fromName);
+            closeUnregisteredFiles();
+            if (!host.hidden && request === revision) await editPlacement(result.name.slice(0, -4));
+            if (!host.hidden) await refresh();
+        } catch (error) {
+            materialNote.textContent = error.message;
+        } finally {
+            importing = false;
+            updateImport();
+        }
+    }
     function params() {
         const q = new URLSearchParams({category});
         for (const tag of selected) q.append('factor',tag);
@@ -122,13 +205,7 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
         const row = element('div',undefined,'branch-images');
         for (const p of pool) {
             const figure = element('figure');
-            const img = element('img'); img.loading = 'lazy'; img.alt = p.id;
-            img.dataset.portrait = p.image;
-            img.onerror = () => {
-                if (img.getAttribute('src').startsWith('/portrait-thumbnail?'))
-                    img.src = '/asset?name=' + encodeURIComponent('character/' + p.image) + '&v=' + (versions.get(p.image) ?? 0);
-            };
-            img.src = thumbnailUrl(p.image);
+            const img = portraitThumbnailImage(p.image, p.id);
             const caption = element('figcaption',p.id);
             if (p.image !== p.id + '.png') caption.append(element('small','参照元 ' + p.image));
             const edit = button('', () => editPlacement(p.id));
@@ -235,6 +312,11 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
         updateImport();
     }
     function updateImport() {
+        keepName.disabled = importing || !selectedMaterial?.combination;
+        renameAction.disabled = importing || loading || !data || !selectedMaterial || !/\.png$/i.test(selectedMaterial.name);
+        const index = Number(renameHover.checked);
+        renameTarget.textContent = data?.matchingFiles[index].includes(selectedMaterial?.name)
+            ? selectedMaterial.name : data?.filenames[index] ?? '';
         const dest = data?.filenames[Number(hover.checked)];
         filename.textContent = dest ? (chosen ? chosen.name + ' → ' : '') + dest : '';
         copy.disabled = previewCopy.disabled = !data || !chosen?.file || importing || loading || scanning;
@@ -264,6 +346,16 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
     function thumbnailUrl(name) {
         return '/portrait-thumbnail?name=' + encodeURIComponent(name) + '&v=' + (versions.get(name) ?? 0);
     }
+    function portraitThumbnailImage(name, alt) {
+        const img = element('img'); img.loading = 'lazy'; img.alt = alt;
+        img.dataset.portrait = name;
+        img.onerror = () => {
+            if (img.getAttribute('src').startsWith('/portrait-thumbnail?'))
+                img.src = '/asset?name=' + encodeURIComponent('character/' + name) + '&v=' + (versions.get(name) ?? 0);
+        };
+        img.src = thumbnailUrl(name);
+        return img;
+    }
     function reloadPortraits(names) {
         const stamp = Date.now();
         for (const img of host.querySelectorAll('img[data-portrait]')) {
@@ -274,6 +366,7 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
         }
     }
     function updateVisibility() {
+        if (host.hidden && !unregisteredList.hidden) closeUnregisteredFiles();
         if (host.hidden || document.hidden) {
             stream?.close();
             stream = undefined;

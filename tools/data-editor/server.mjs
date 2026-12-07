@@ -193,6 +193,11 @@ const server = http.createServer(async (req, res) => {
             if (['/api/catalog', '/api/card-text-preview', '/api/card-artwork-preview'].includes(url.pathname)) ensureProgram();
             if (req.method === 'GET' && url.pathname === '/api/catalog')
                 return json(res, await catalog());
+            if (req.method === 'GET' && url.pathname === '/api/unregistered-portraits') {
+                const { readBranchCatalog, describeUnregistered } = await import('./portrait-branches.mjs');
+                const catalog = await readBranchCatalog(root, drafts[placementFile]?.source);
+                return json(res, describeUnregistered(catalog.unregisteredFiles(), catalog));
+            }
             if (req.method === 'GET' && url.pathname === '/api/portrait-branches') {
                 const { readBranchCatalog, branchPreview } = await import('./portrait-branches.mjs');
                 const data = await readBranchCatalog(root, drafts[placementFile]?.source);
@@ -241,6 +246,12 @@ const server = http.createServer(async (req, res) => {
                         { placementDraft: drafts[placementFile]?.source, registerPlacement }));
                 }
                 const input = await body(req);
+                if (url.pathname === '/api/portrait-rename') {
+                    if (typeof input.fromName !== 'string') throw Error('未登録素材を選択してください。');
+                    const { importBranch } = await import('./portrait-branches.mjs');
+                    return json(res, await importBranch(root, input.category, input.factors, input.hover === true, input.name, undefined,
+                        input.options, { placementDraft: drafts[placementFile]?.source, registerPlacement, fromName: input.fromName }));
+                }
                 if (url.pathname === '/api/portrait-edit') {
                     if (typeof input.id !== 'string' || !/^[\w.-]+$/.test(input.id)) throw Error('立ち絵名が不正です。');
                     return json(res, await registerPlacement(input.id));
@@ -423,7 +434,13 @@ server.listen(port, '127.0.0.1', () => {
         spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], { windowsHide: true });
 });
 server.on('error', error => {
-    console.error(`起動できません: ${error.message}`);process.exitCode = 1;
+    if (error.code === 'EADDRINUSE') {
+        console.error(`ポート ${port} は使用中です。このウィンドウではツールを起動できませんでした。\nすでにデータ工房を開いている場合は、元のコンソールで rs + Enter を押してください。\n別のアプリが使用中の場合は、ポートが空いてから起動してください。`);
+        process.exitCode = 2;
+    } else {
+        console.error(`起動できません: ${error.message}`);
+        process.exitCode = 1;
+    }
     if (process.connected) process.disconnect();
 });
 function shutdown() {

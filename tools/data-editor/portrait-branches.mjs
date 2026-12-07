@@ -14,6 +14,20 @@ async function model(name) {
 }
 const [{ PortraitSelection }, { resolvePortraitRegistry }] = await Promise.all([model('portraitSelection'), model('portraitRegistry')]);
 
+export function describeUnregistered(names, { player, categories, rules, aliases }) {
+  const ids = names.filter(name => name.endsWith('.png')).map(name => name.slice(0, -4));
+  const selector = new PortraitSelection(ids, rules, () => 0, aliases);
+  const combinations = new Map();
+  for (const category of [...categories, '']) {
+    const prefix = category ? player + '_' + category + '_' : player + '_';
+    for (const { id, tags } of selector.availableVariants(player, category)) {
+      if (!id.startsWith(prefix) || combinations.has(id)) continue;
+      combinations.set(id, { player, category, tags, number: id.slice(id.lastIndexOf('_') + 1) });
+    }
+  }
+  return names.map(name => ({ name, combination: name.endsWith('.png') ? combinations.get(name.slice(0, -4)) : undefined }));
+}
+
 export async function readBranchCatalog(root, placementDraft) {
   const read = async file => portraitDataValues(await fs.readFile(path.join(root, 'src/data', file + '.ts'), 'utf8'));
   const [data, factors, players, battles, files] = await Promise.all([
@@ -23,10 +37,14 @@ export async function readBranchCatalog(root, placementDraft) {
   const sources = Object.fromEntries(files.filter(f => f.isFile() && /_\d+\.png$/.test(f.name))
     .map(f => f.name).sort().map(name => [name.slice(0, -4), name]));
   const { assets } = resolvePortraitRegistry(sources, data.CHARACTER_PORTRAITS, data.DEFAULT_CHARACTER_PLACEMENT);
+  const draftEntries = placementDraft ? portraitDataValues(placementDraft).CHARACTER_PORTRAITS : {};
+  const registered = new Set([...Object.keys(data.CHARACTER_PORTRAITS), ...Object.keys(draftEntries)]);
   return { player: players.PLAYER_DEFINITION.id, categories: ['normal', ...Object.keys(battles.EVENT_BATTLES)],
     rules: factors.PORTRAIT_FACTORS, aliases: data.CHARACTER_PORTRAIT_CARD_ALIASES, assets,
-    reserved: new Set([...Object.keys(data.CHARACTER_PORTRAITS), ...Object.keys(sources),
-      ...Object.keys(placementDraft ? portraitDataValues(placementDraft).CHARACTER_PORTRAITS ?? {} : {})].map(id => id.toLowerCase())) };
+    unregisteredFiles: () => files.filter(f => f.isFile() && !(f.name.endsWith('.png') && registered.has(f.name.slice(0,-4))))
+      .map(f => f.name).sort(),
+    aliasSources: new Set([...Object.values(data.CHARACTER_PORTRAITS), ...Object.values(draftEntries)].filter(value => typeof value === 'string')),
+    reserved: new Set([...registered, ...files.filter(f => /\.png$/i.test(f.name)).map(f => f.name.slice(0,-4))].map(id => id.toLowerCase())) };
 }
 
 function comparison(group, base, op, number) {
@@ -172,12 +190,21 @@ export function branchPreview(catalog, category, tokens = [], extraTags = []) {
     while (catalog.reserved.has((stem + '_' + n).toLowerCase())) n++;
     return stem + '_' + n + '.png';
   }
-  const portraits = selector.availableVariants(player, category)
+  const available = selector.availableVariants(player, category);
+  const matchingFiles = [[], []];
+  const selectedOrder = selected.map(canonical).join('|');
+  for (const candidate of available) {
+    if (candidate.id.startsWith(player + '_' + category + '_') &&
+        candidate.tags.filter(tag => tag !== 'hover' && tag !== 'idle').join('|') === selectedOrder) {
+      matchingFiles[Number(candidate.tags.includes('hover'))].push(candidate.id + '.png');
+    }
+  }
+  const portraits = available
     .filter(p => !p.id.startsWith(player + '_normal_') || category === 'normal')
     .map(p => ({ id: p.id, factors: p.tags.filter(tag => tag !== 'idle' && tag !== 'hover') }))
     .filter(p => p.factors.every(tag => choices.some(choice => choice.tag === tag)));
   return { player, category, categories:catalog.categories, choices, portraits, comparisonBases:{ statuses:rules.statuses, percentComparisons:rules.percentComparisons },
-    selected:selected.map(t=>t.tag), current, branches, filenames:[filename(false),filename(true)] };
+    selected:selected.map(t=>t.tag), current, branches, matchingFiles, filenames:[filename(false),filename(true)] };
 }
 
 async function publishNewFile(temp, destination) {
@@ -189,14 +216,28 @@ async function publishNewFile(temp, destination) {
   }
 }
 
-export async function importBranch(root, category, tokens, hover, expectedName, bytes, extraTags = [], { placementDraft, registerPlacement } = {}) {
+export async function importBranch(root, category, tokens, hover, expectedName, bytes, extraTags = [], { placementDraft, registerPlacement, fromName } = {}) {
   const catalog = await readBranchCatalog(root, placementDraft);
   const preview = branchPreview(catalog, category, tokens, extraTags);
-  const name = preview.filenames[hover ? 1 : 0];
+  const index = hover ? 1 : 0;
+  const name = preview.matchingFiles[index].includes(fromName) ? fromName : preview.filenames[index];
   if (name !== expectedName || !/^[\w.-]+\.png$/.test(name)) throw Error('登録名が変更されています。候補を更新してください。');
   const source = path.join(root,'image/character',name);
   const thumbs = path.join(root,'image/gallery-thumbnails/character');
   const target = path.join(thumbs,name.slice(0,-4)+'.webp');
+  let original;
+  if (fromName !== undefined) {
+    if (typeof fromName !== 'string' || !/\.png$/i.test(fromName) ||
+        !catalog.unregisteredFiles().includes(fromName))
+      throw Error('未登録のPNG素材を選び直してください。');
+    if (fromName === name) {
+      await registerPlacement(name.slice(0, -4));
+      return { name };
+    }
+    if (catalog.aliasSources.has(fromName.slice(0, -4))) throw Error('この画像は別の立ち絵の参照元です。元の名前で登録してください。');
+    original = path.join(root, 'image/character', fromName);
+    bytes = await fs.readFile(original);
+  }
   const image = sharp(bytes);
   const {format,width,height} = await image.metadata();
   if (format !== 'png' || !width || !height) throw Error('PNG画像を選択してください。');
@@ -204,7 +245,8 @@ export async function importBranch(root, category, tokens, hover, expectedName, 
   await fs.mkdir(thumbs,{recursive:true});
   // Publish complete files exclusively; a collision must never overwrite existing art.
   const tmp = await fs.mkdtemp(path.join(root,'image/character','.import-'));
-  let published = false, thumbnailPublished = false;
+  let published = false, thumbnailPublished = false, backedUp = false;
+  const backup = path.join(tmp, 'original');
   try {
     await fs.writeFile(path.join(tmp,'image'),bytes);
     await fs.writeFile(path.join(tmp,'thumb'),thumb);
@@ -212,16 +254,31 @@ export async function importBranch(root, category, tokens, hover, expectedName, 
     published = true;
     await publishNewFile(path.join(tmp,'thumb'),target);
     thumbnailPublished = true;
+    // Keep the old name recoverable until its replacement and the placement draft both succeed.
+    if (original) {
+      await fs.rename(original, backup);
+      backedUp = true;
+      if (!(await fs.readFile(backup)).equals(bytes)) throw Error('元の画像が更新されました。素材を選び直してください。');
+    }
     if (registerPlacement) {
       const candidates = hover ? [...preview.current.hover, ...preview.current.normal] : preview.current.normal;
       await registerPlacement(name.slice(0, -4), candidates.flatMap(p => [p.id, p.image.slice(0, -4)]));
     }
+    backedUp = false;
   } catch (error) {
     if (thumbnailPublished) await fs.unlink(target);
     if (published) await fs.unlink(source);
+    if (backedUp) {
+      await publishNewFile(backup, original);
+      backedUp = false;
+    }
     throw error;
   } finally {
-    await fs.rm(tmp,{recursive:true,force:true});
+    // A failed restore must never delete the only remaining original.
+    if (!backedUp) await fs.rm(tmp,{recursive:true,force:true});
+  }
+  if (original) {
+    await fs.rm(path.join(thumbs,fromName.slice(0,-4)+'.webp'), {force:true}).catch(() => {});
   }
   return { name };
 }
