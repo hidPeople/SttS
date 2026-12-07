@@ -2,10 +2,11 @@ import Phaser from 'phaser';
 import { clipTipReveal, normalTipRevealMs, tipRevealFront, tipRevealSlope } from './tipReveal';
 
 const resolution = 2;
+const activateDurationMs = 220;
 let nextTexture = 0;
 
 // The original dark normal-Tips paper. Lay out grain in UI pixels, including after a resize.
-function paintPaper(canvas: HTMLCanvasElement, width: number, height: number): void {
+function paintPaper(canvas: HTMLCanvasElement, inactive: HTMLCanvasElement, width: number, height: number): void {
   canvas.width = width * resolution;
   canvas.height = height * resolution;
   const ctx = canvas.getContext('2d')!;
@@ -41,15 +42,26 @@ function paintPaper(canvas: HTMLCanvasElement, width: number, height: number): v
   ctx.fillStyle = 'rgba(232,208,221,.14)';
   for (let i = 0; i < width * height / 18; i++) ctx.fillRect(random() * width, random() * height, 0.5 + random(), 0.7);
   ctx.restore();
-  ctx.strokeStyle = '#957e92';
-  ctx.lineWidth = 1.7;
-  ctx.lineJoin = 'round';
-  ctx.stroke(outline);
+
+  // Both states use the same paper grain. Only the rim has a different opacity.
+  inactive.width = canvas.width;
+  inactive.height = canvas.height;
+  const inactiveCtx = inactive.getContext('2d')!;
+  inactiveCtx.drawImage(canvas, 0, 0);
+  inactiveCtx.scale(resolution, resolution);
+  inactiveCtx.globalAlpha = 0.6;
+  for (const edge of [ctx, inactiveCtx]) {
+    edge.strokeStyle = '#957e92';
+    edge.lineWidth = 1.7;
+    edge.lineJoin = 'round';
+    edge.stroke(outline);
+  }
 }
 
 export class BattleLogPaper {
   readonly image: Phaser.GameObjects.Image;
   private paper = document.createElement('canvas');
+  private inactivePaper = document.createElement('canvas');
   private previous = document.createElement('canvas');
   private texture: Phaser.Textures.CanvasTexture;
   private active = false;
@@ -69,7 +81,7 @@ export class BattleLogPaper {
 
   resize(height: number): void {
     if (this.paper.height === height * resolution && this.paper.width === this.width * resolution) return;
-    paintPaper(this.paper, this.width, height);
+    paintPaper(this.paper, this.inactivePaper, this.width, height);
     this.texture.setSize(this.paper.width, this.paper.height);
     this.image.setSizeToFrame().setDisplaySize(this.width, height);
     this.draw();
@@ -80,7 +92,9 @@ export class BattleLogPaper {
     if (this.progress === 1) return target;
     const height = this.image.displayHeight;
     const row = Math.max(0, Math.min(this.initialFocus.length - 1, Math.round(y * this.initialFocus.length / height)));
-    const front = tipRevealFront(this.width, height, this.progress) - tipRevealSlope * y;
+    const paperHeight = this.paper.height / resolution;
+    const distanceFromBottom = paperHeight * (1 - y / height);
+    const front = tipRevealFront(this.width, paperHeight, this.progress) - tipRevealSlope * distanceFromBottom;
     const covered = Phaser.Math.Clamp(front / this.width, 0, 1);
     return this.initialFocus[row] + (target - this.initialFocus[row]) * covered;
   }
@@ -95,7 +109,7 @@ export class BattleLogPaper {
     this.initialFocus = Float32Array.from({ length: Math.ceil(this.image.displayHeight) }, (_, y) => this.focusAt(y));
     this.active = active;
     this.progress = 0;
-    this.tween = this.scene.tweens.addCounter({ from: 0, to: 1, duration: normalTipRevealMs,
+    this.tween = this.scene.tweens.addCounter({ from: 0, to: 1, duration: active ? activateDurationMs : normalTipRevealMs,
       onUpdate: tween => {
         this.progress = tween.getValue() ?? 0;
         this.draw();
@@ -112,11 +126,11 @@ export class BattleLogPaper {
     ctx.clearRect(0, 0, this.width, height);
     if (this.progress < 1) {
       ctx.drawImage(this.previous, 0, 0, this.width, height);
-      clipTipReveal(ctx, this.width, height, this.progress);
+      clipTipReveal(ctx, this.width, height, this.progress, 'bottomRight');
       ctx.clearRect(0, 0, this.width, height);
     }
     ctx.globalAlpha = this.active ? 0.86 : 0.5;
-    ctx.drawImage(this.paper, 0, 0, this.width, height);
+    ctx.drawImage(this.active ? this.paper : this.inactivePaper, 0, 0, this.width, height);
     ctx.restore();
     this.texture.refresh();
   }

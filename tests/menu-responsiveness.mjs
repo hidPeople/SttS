@@ -178,13 +178,14 @@ Object.assign(log, { add: { rectangle: (_x, _y, width, height) => Object.assign(
   logColor() {}, formatBattleLogEntry: entry => entry.text, nextBattleLogId: 40 });
 log.createBattleLogPanel();
 log.logHitArea.emit('click', {});
-assert.equal(wipe.duration, 120);
+assert.equal(wipe.duration, 220);
 const advanceWipe = value => wipe.onUpdate({getValue: () => value});
 advanceWipe(0.4);
-const upperFocus = log.logPaper.focusAt(10);
-assert.ok(upperFocus > log.logPaper.focusAt(200));
+const lowerFocus = log.logPaper.focusAt(200);
+assert.ok(lowerFocus > log.logPaper.focusAt(10));
 log.closeLogHistoryMode();
-assert.equal(log.logPaper.focusAt(10), Math.fround(upperFocus), 'reversing the wipe preserves the currently visible focus');
+assert.equal(wipe.duration, 120);
+assert.equal(log.logPaper.focusAt(200), Math.fround(lowerFocus), 'reversing the wipe preserves the currently visible focus');
 advanceWipe(1);
 log.logHitArea.emit('click', {});
 advanceWipe(1);

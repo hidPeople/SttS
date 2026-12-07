@@ -1909,7 +1909,7 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `f9dd3f9e16a6ac0898bf9395e7054e199016b048f57454168ede0f004c6eb215`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `990805a0f042cd8e312e4cc8438c2e3ceb13939384beca94673ae465be163a3a`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -1922,7 +1922,7 @@ const BGM_BINDINGS = {
 | docs/manual/editor.md | 78ff5300bfe7b57f66398df7402d331cd5bc57a038b19b771d8608d7fa68927e |
 | docs/manual/effects.md | 062381ef39fa079c5b0ad93e3b39acceb9b4e07f78a80e4f9b67ee8d312fcf8d |
 | docs/manual/events.md | 9c52eea8a343911475cdce3523ce7127668e1e1d5c7d50ce07f7c6c710688436 |
-| docs/manual/presentation.md | 19ac238ee08d6eed8e22b2f8678c3532efd8a94897fa4d210c658e61c1c6c680 |
+| docs/manual/presentation.md | e438bc915104b9d2f6dc7cb38be1a51311bff7eb2f577a82c75a671145c7ea41 |
 | src/data/bgm.ts | f28c05e6d550ff49a668b28f1b62ad1799520523e4c6e51438155dee0fb44e02 |
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
 | src/data/cards.ts | 58445cd353257bf26e5383d7f462f6525a504d074393faf3a6543ef8cf7ab8e7 |
