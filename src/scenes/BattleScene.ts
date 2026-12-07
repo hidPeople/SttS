@@ -1633,7 +1633,7 @@ export class BattleScene extends Phaser.Scene {
     const maxLogLines = Math.ceil(maxHeight / lineHeight);
     const scrollbarThumbHeight = 38;
     const scrollbarTop = topPadding;
-    this.logPaper = new BattleLogPaper(this, width, panelHeight, () => {
+    this.logPaper = new BattleLogPaper(this, width, panelHeight, maxHeight, () => {
       for (const text of this.logTextObjects) {
         if (text.visible) text.setAlpha(this.logLineAlpha(text.y, topPadding, lineHeight));
       }
@@ -1686,7 +1686,7 @@ export class BattleScene extends Phaser.Scene {
       const next = clampHeight(requested);
       if (next === this.logHitArea.height) return;
       this.logPanel.y = bottom - next;
-      this.logPaper.image.setDisplaySize(width, next);
+      this.logPaper.resize(next);
       this.logHitArea.setSize(width, next);
       this.renderBattleLog();
     };
@@ -1707,7 +1707,6 @@ export class BattleScene extends Phaser.Scene {
     });
     this.logResizeHandle.on('dragend', () => {
       if (moved) {
-        this.logPaper.resize(this.logHitArea.height);
         USER_SETTINGS.update({ battleLogHeight: this.logHitArea.height });
       }
     });
@@ -1716,7 +1715,6 @@ export class BattleScene extends Phaser.Scene {
       if (lastTap && pointer.upTime - lastTap.time <= 400
         && Math.hypot(pointer.x - lastTap.x, pointer.y - lastTap.y) <= 6) {
         resize(height);
-        this.logPaper.resize(this.logHitArea.height);
         USER_SETTINGS.update({ battleLogHeight: undefined });
         lastTap = undefined;
       } else {
@@ -1724,7 +1722,7 @@ export class BattleScene extends Phaser.Scene {
       }
     });
 
-    this.logPanel = this.add.container(x, bottom - panelHeight, [this.logPaper.image, this.logHitArea, ...this.logTextObjects, this.logScrollbar, this.logResizeHandle]);
+    this.logPanel = this.add.container(x, bottom - panelHeight, [this.logPaper.image, this.logPaper.topEdge, this.logHitArea, ...this.logTextObjects, this.logScrollbar, this.logResizeHandle]);
     this.logPanel.setDepth(45);
     this.renderBattleLog();
 

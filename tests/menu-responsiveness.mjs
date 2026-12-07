@@ -169,10 +169,13 @@ const widget = () => Object.assign(new EventEmitter(), {
   setText(value) { this.text = value; this.height = value.split('\n').length * 20; },
   setFontStyle() {}, setScale() {}, setData() {}, setAlpha(alpha) { this.alpha = alpha; }, setColor() {},
 });
-let refreshCount = 0, wipe;
+let refreshCount = 0, paperUploads = 0, wipe;
 Object.assign(log, { add: { rectangle: (_x, _y, width, height) => Object.assign(widget(), {width, height}), text: widget,
   image: () => Object.assign(widget(), {setOrigin() { return this; }}), container: (x,y) => ({ x,y,setDepth() {} }) },
-  textures: { createCanvas: () => ({ canvas: canvas(), context: canvasContext, setSize() {}, refresh() { refreshCount++; } }) },
+  textures: { createCanvas: key => ({ key, canvas: canvas(), context: canvasContext, refresh() {
+    refreshCount++;
+    if (!key.endsWith('-edge')) paperUploads++;
+  } }) },
   input: Object.assign(new EventEmitter(), { setDraggable() {} }), battleLogs: Array.from({ length: 40 }, (_, id) => ({ id, text: String(id) })),
   tweens: { killTweensOf() {}, addCounter(config) { wipe = config; return {remove() {}}; } },
   logColor() {}, formatBattleLogEntry: entry => entry.text, nextBattleLogId: 40 });
@@ -243,12 +246,23 @@ assert.equal(line('next').y - line('only').y, 20 + 4 + 10);
 const edge = log.logResizeHandle;
 assert.equal(edge.input.cursor, 'ns-resize');
 const dragTop = to => {
+  const image = log.logPaper.image;
+  const originalScaleHeight = image.displayHeight;
+  const stockTop = log.logPanel.y + image.y;
+  const uploadsBefore = paperUploads;
   const downY = log.logPanel.y + 4;
   edge.emit('pointerdown', { button: 0, y: downY });
   edge.emit('drag', { leftButtonDown: () => true, downY, y: to + 4 });
+  assert.equal(log.logPanel.y + image.y, stockTop, 'each grain remains at the same screen position');
+  assert.equal(image.displayHeight, originalScaleHeight, 'resizing crops without rescaling');
+  const [, cropY, , cropHeight] = image.crop;
+  assert.equal(stockTop + cropY / 2, log.logPanel.y + log.logPaper.topEdge.displayHeight);
+  assert.equal(stockTop + (cropY + cropHeight) / 2, 498);
+  const beforeRelease = refreshCount;
   edge.emit('dragend');
   assert.equal(log.logPanel.y + log.logHitArea.height, 498);
-  assert.equal(log.logHitArea.height, log.logPaper.image.displayHeight);
+  assert.equal(refreshCount, beforeRelease, 'release does not replace or repaint the pattern');
+  assert.equal(paperUploads, uploadsBefore, 'dragging refreshes only the narrow top strip');
 };
 log.battleLogs = Array.from({ length: 60 }, (_, i) => ({ text: String(i) }));
 dragTop(600);
