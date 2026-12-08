@@ -72,6 +72,6 @@ Extraは`BGM_TRACKS`の定義順に、左から右へ3列・7行で曲を並べ�
 
 音源を追加・差し替え・改名したら、FFmpeg が使える環境でリポジトリ直下から `node tools/audio/map-voice-silence.mjs` を実行してください。`--check` を付けると再解析して保存済みマップと照合します。
 
-手動選定は [voiceReview.json](../../src/data/voiceReview.json) に音源名ごとに保存します。`enabled` が採用した開始時刻の配列（空配列は全てOFF）、`peaks` が絶頂区間の `{start, end}` の配列で、単位はどちらもミリ秒です。`mapRevision` は音源と区切りが同じかを識別します。以前の選定と一致しない場合、ツールは再確認用に初期候補を表示します。[ボイス試聴の操作](editor.md#ボイス試聴)
+手動選定は [voiceReview.json](../../src/data/voiceReview.json) に音源名ごとに保存します。`enabled` が採用した開始時刻の配列（空配列は全てOFF）、`peaks` が絶頂区間、`peakEnds` が絶頂終了区間です。両区間はそれぞれ `{start, end}` の配列で、`peakEnds` の省略時は終了区間未登録として扱います。時刻の単位はすべてミリ秒です。`mapRevision` は音源と区切りが同じかを識別します。以前の選定と一致しない場合、ツールは再確認用に初期候補を表示します。[ボイス試聴の操作](editor.md#ボイス試聴)
 
 区切りを編集した音源には、任意の `manual`（手動追加した時刻の配列、ミリ秒）と `removed`（削除した地点の `{start, enabled}` の配列）を保存します。`removed` 内の `enabled` は復元時に戻すチェック状態です。削除中の地点は再生開始候補から外れます。どちらも省略時は空配列です。

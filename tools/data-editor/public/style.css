@@ -136,8 +136,8 @@ main.checker-mode{grid-template-columns:215px minmax(0,1fr)}.checker-mode .code-
 .voice-table th {position:sticky;top:0;background:#20313e}
 .voice-table th,.voice-table td {padding:4px 6px;text-align:center}
 .voice-table tr.selected {background:#234653}
-.voice-table tr.playing {background:#514728;color:#fff1ba;box-shadow:inset 3px 0 #ffd477}
-.voice-table tr.playing .voice-time {color:#fff1ba;border-color:#e9bf69}
+.voice-table tr.playing {background:color-mix(in srgb,var(--voice-playing-color,#ffd477) 23%,#192630);color:var(--voice-playing-color,#fff1ba);box-shadow:inset 3px 0 var(--voice-playing-color,#ffd477)}
+.voice-table tr.playing .voice-time {color:var(--voice-playing-color,#fff1ba);border-color:var(--voice-playing-color,#e9bf69)}
 .voice-table tbody td:first-child {position:relative;padding:0;height:1px}
 .voice-table .voice-time {display:block;width:100%;height:100%;min-height:34px;user-select:none;touch-action:none;white-space:nowrap}
 .voice-table .voice-time::after {content:"";position:absolute;inset:0}
@@ -154,6 +154,10 @@ main.checker-mode{grid-template-columns:215px minmax(0,1fr)}.checker-mode .code-
 .voice-table .voice-restore {color:#8ce3af;border-color:#467a5c}
 .voice-table input[type=checkbox] {width:16px;height:16px;vertical-align:middle;accent-color:#83d9c3}
 #voice-review ul {padding-left:0;list-style:none}
-#voice-review li {margin-bottom:5px}
+#voice-review li {margin-bottom:5px;padding-left:6px}
+#voice-review li[aria-current="true"] {
+    background:color-mix(in srgb,var(--voice-playing-color) 23%,#192630);
+    box-shadow:inset 3px 0 var(--voice-playing-color);color:#fff
+}
 @media(max-width:1080px){.voice-columns{grid-template-columns:1fr}}
 @media(max-width:780px){#voice-review:not([hidden]){grid-template-columns:minmax(120px,25%) minmax(0,1fr)}.voice-wave canvas{height:90px}}

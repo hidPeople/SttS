@@ -89,6 +89,7 @@ test('per-file voice choices survive reload, reject stale edits and remain indep
     await assert.rejects(saveVoiceReview(root,edit),/再読み込み/);
     const loaded = await loadVoiceReview(root,name);
     assert.deepEqual(loaded.enabled,[360]); assert.deepEqual(loaded.peaks,edit.peaks);
+    assert.deepEqual(loaded.peakEnds,[]);
     assert.deepEqual((await loadVoiceReview(root,'second.mp3')).enabled,first.enabled);
     await assert.rejects(saveVoiceReview(root,{...loaded,name,enabled:[10]}),/無音地点/);
     await assert.rejects(saveVoiceReview(root,{...loaded,name,peaks:[{start:760,end:160}]}),/開始と終了/);
@@ -100,16 +101,25 @@ test('per-file voice choices survive reload, reject stale edits and remain indep
         await assert.rejects(saveVoiceReview(root,{...empty,name,manual}),/手動区切り/);
     }
     await assert.rejects(saveVoiceReview(root,{...empty,name,removed:[{start:0,enabled:false}]}),/削除/);
-    const additions = {manual:[444], peaks:[{start:444,end:760}]};
+    const overlapping = [{start:160,end:760},{start:160,end:960},{start:360,end:1000},{start:444,end:760}];
+    const additions = {manual:[444], peaks:overlapping, peakEnds:overlapping};
     await saveVoiceReview(root,{...empty,name,...additions,enabled:[444]});
     const added = await loadVoiceReview(root,name);
+    assert.deepEqual(added.peakEnds, additions.peakEnds);
+    for (const key of ['peaks','peakEnds']) {
+        assert.deepEqual(added[key], overlapping);
+        await assert.rejects(saveVoiceReview(root,{...added,name,[key]:[...overlapping,overlapping[0]]}),/同じ開始・終了時刻/);
+    }
+    await assert.rejects(saveVoiceReview(root,{...added,name,peakEnds:[{start:444,end:750}]}),/絶頂終了区間の開始と終了/);
     const removed = [{start:444,enabled:true},{start:760,enabled:false}];
     await assert.rejects(saveVoiceReview(root,{...added,name,removed}),/無効/);
-    await saveVoiceReview(root,{...added,name,enabled:[],removed});
+    await saveVoiceReview(root,{...added,name,enabled:[],removed,peakEnds:undefined});
     const hidden = await loadVoiceReview(root,name);
     assert.deepEqual(hidden.removed,removed); assert.deepEqual(hidden.peaks,additions.peaks);
-    await saveVoiceReview(root,{...hidden,name,enabled:[444],removed:[]});
+    assert.deepEqual(hidden.peakEnds,additions.peakEnds);
+    await saveVoiceReview(root,{...hidden,name,enabled:[444],removed:[],peakEnds:[]});
     const restored = await loadVoiceReview(root,name);
+    assert.deepEqual(restored.peakEnds,[]); assert.deepEqual(restored.peaks,additions.peaks);
     assert.deepEqual(restored.manual,[444]); assert.deepEqual(restored.enabled,[444]);
     assert.deepEqual(JSON.parse(await fs.readFile(mapFile,'utf8')),map);
     await fs.writeFile(audio,'replacement'); await assert.rejects(voiceBytes(root,name,sha256),/一致/);

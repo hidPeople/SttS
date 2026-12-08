@@ -28,8 +28,21 @@ export async function loadVoiceReview(root, name) {
     return { durationMs: track.durationMs, sha256: track.sha256, segments, mapRevision, revision: revision(saved), stale,
         enabled: saved && !stale ? saved.enabled : segments.filter(p => p.recommended).map(p => p.start),
         peaks: saved && !stale ? saved.peaks : [],
+        peakEnds: saved && !stale ? saved.peakEnds ?? [] : [],
         manual: saved && !stale ? saved.manual ?? [] : [],
         removed: saved && !stale ? saved.removed ?? [] : [] };
+}
+
+function validateIntervals(intervals, boundaries, label) {
+    if (!Array.isArray(intervals)) throw Error(label + 'の形式が不正です。');
+    const sorted = intervals.map(range => {
+        if (!range || !boundaries.has(range.start) || !boundaries.has(range.end) || range.start >= range.end)
+            throw Error(label + 'の開始と終了を確認してください。');
+        return {start: range.start, end: range.end};
+    }).sort((a, b) => a.start - b.start || a.end - b.end);
+    if (sorted.some((range, i) => i > 0 && range.start === sorted[i - 1].start && range.end === sorted[i - 1].end))
+        throw Error(label + 'に同じ開始・終了時刻の区間が複数あります。');
+    return sorted;
 }
 
 export async function saveVoiceReview(root, data) {
@@ -48,13 +61,10 @@ export async function saveVoiceReview(root, data) {
     if (deleted.size !== removed.length || !Array.isArray(data.enabled) || !data.enabled.every(ms => starts.has(ms) && !deleted.has(ms)))
         throw Error('無効な無音地点です。');
     const boundaries = new Set([0, ...starts, current.durationMs]);
-    if (!Array.isArray(data.peaks)) throw Error('絶頂区間の形式が不正です。');
-    const peaks = data.peaks.map(({start, end}) => {
-        if (!boundaries.has(start) || !boundaries.has(end) || start >= end) throw Error('絶頂区間の開始と終了を確認してください。');
-        return {start, end};
-    }).sort((a, b) => a.start - b.start);
-    if (peaks.some((p, i) => i > 0 && p.start < peaks[i - 1].end)) throw Error('絶頂区間が重なっています。');
+    const peaks = validateIntervals(data.peaks, boundaries, '絶頂区間');
+    const peakEnds = validateIntervals(data.peakEnds === undefined ? current.peakEnds : data.peakEnds, boundaries, '絶頂終了区間');
     const saved = { mapRevision: current.mapRevision, enabled: [...new Set(data.enabled)].sort((a, b) => a - b), peaks };
+    if (peakEnds.length) saved.peakEnds = peakEnds;
     if (manual.length) saved.manual = [...manual].sort((a,b) => a-b);
     if (removed.length) saved.removed = removed.map(({start,enabled}) => ({start,enabled})).sort((a,b) => a.start-b.start);
     const reviews = await readReviews(root);
