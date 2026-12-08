@@ -149,6 +149,9 @@ main.checker-mode{grid-template-columns:215px minmax(0,1fr)}.checker-mode .code-
 .voice-table td:nth-child(2) {color:#a3b2c2}
 .voice-table td:nth-child(3) {color:#91e1cb}
 .voice-table button {padding:3px 7px}
+.voice-table .voice-deleted td:not(:last-child) {color:#88939c;background:#232d35}
+.voice-table .voice-restore,.voice-table .voice-remove {font:600 17px/1 system-ui;padding:3px 6px}
+.voice-table .voice-restore {color:#8ce3af;border-color:#467a5c}
 .voice-table input[type=checkbox] {width:16px;height:16px;vertical-align:middle;accent-color:#83d9c3}
 #voice-review ul {padding-left:0;list-style:none}
 #voice-review li {margin-bottom:5px}

@@ -27,7 +27,9 @@ export async function loadVoiceReview(root, name) {
     const stale = Boolean(saved && saved.mapRevision !== mapRevision);
     return { durationMs: track.durationMs, sha256: track.sha256, segments, mapRevision, revision: revision(saved), stale,
         enabled: saved && !stale ? saved.enabled : segments.filter(p => p.recommended).map(p => p.start),
-        peaks: saved && !stale ? saved.peaks : [] };
+        peaks: saved && !stale ? saved.peaks : [],
+        manual: saved && !stale ? saved.manual ?? [] : [],
+        removed: saved && !stale ? saved.removed ?? [] : [] };
 }
 
 export async function saveVoiceReview(root, data) {
@@ -36,7 +38,15 @@ export async function saveVoiceReview(root, data) {
     if (!current.segments || current.mapRevision !== data.mapRevision || current.revision !== data.revision)
         throw Error('素材か設定が更新されました。ページを再読み込みして確認してください。');
     const starts = new Set(current.segments.filter(p => p.silence).map(p => p.start));
-    if (!Array.isArray(data.enabled) || !data.enabled.every(ms => starts.has(ms))) throw Error('無効な無音地点です。');
+    const manual = data.manual ?? current.manual, removed = data.removed ?? current.removed;
+    if (!Array.isArray(manual) || !manual.every(ms => Number.isInteger(ms) && ms > 0 && ms < current.durationMs && !starts.has(ms))
+        || new Set(manual).size !== manual.length) throw Error('手動区切りの時刻が不正です。');
+    for (const ms of manual) starts.add(ms);
+    if (!Array.isArray(removed) || !removed.every(p => p && p.start > 0 && starts.has(p.start) && typeof p.enabled === 'boolean'))
+        throw Error('削除した区切りが不正です。');
+    const deleted = new Set(removed.map(p => p.start));
+    if (deleted.size !== removed.length || !Array.isArray(data.enabled) || !data.enabled.every(ms => starts.has(ms) && !deleted.has(ms)))
+        throw Error('無効な無音地点です。');
     const boundaries = new Set([0, ...starts, current.durationMs]);
     if (!Array.isArray(data.peaks)) throw Error('絶頂区間の形式が不正です。');
     const peaks = data.peaks.map(({start, end}) => {
@@ -45,6 +55,8 @@ export async function saveVoiceReview(root, data) {
     }).sort((a, b) => a.start - b.start);
     if (peaks.some((p, i) => i > 0 && p.start < peaks[i - 1].end)) throw Error('絶頂区間が重なっています。');
     const saved = { mapRevision: current.mapRevision, enabled: [...new Set(data.enabled)].sort((a, b) => a - b), peaks };
+    if (manual.length) saved.manual = [...manual].sort((a,b) => a-b);
+    if (removed.length) saved.removed = removed.map(({start,enabled}) => ({start,enabled})).sort((a,b) => a.start-b.start);
     const reviews = await readReviews(root);
     reviews[data.name] = saved;
     await atomicWrite(path.join(root, reviewFile), JSON.stringify(reviews, null, 2) + '\n');

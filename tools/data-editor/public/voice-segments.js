@@ -20,6 +20,21 @@ export function selectedIntervals(segments, selected) {
     return runs;
 }
 
+// Keep deleted boundaries available to the editor while active intervals cover the entire file.
+export function reviewIntervals(original, manual, removed, duration) {
+    const rows = [...original, ...manual.map(start => ({start, manual:true, silence:true, recommended:false}))]
+        .sort((a,b) => a.start - b.start);
+    const deleted = new Set(removed.map(point => point.start));
+    let next = duration;
+    for (let i = rows.length - 1; i >= 0; i--) {
+        const point = rows[i];
+        const isDeleted = deleted.has(point.start);
+        rows[i] = {...point, end:isDeleted ? rows[i + 1]?.start ?? duration : next, deleted:isDeleted};
+        if (!isDeleted) next = point.start;
+    }
+    return rows;
+}
+
 // Keep the run spanning the file boundary together (e.g. 8,9,0,1,4).
 export function selectedRuns(segments, selected) {
     const runs = selectedIntervals(segments, selected);

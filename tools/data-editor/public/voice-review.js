@@ -1,4 +1,4 @@
-import { cueRuns, segmentAt, selectedIntervals, selectedRuns } from './voice-segments.js';
+import { cueRuns, reviewIntervals, segmentAt, selectedIntervals, selectedRuns } from './voice-segments.js';
 
 const fmt = ms => {
     const t = Math.max(0, Math.round(ms));
@@ -30,14 +30,14 @@ export function createVoiceReview(panel, api, token) {
       <div class="voice-scale"><span data-id="extent"></span><label>波形の拡大 <select data-id="zoom"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option><option>32</option><option>64</option></select> 倍</label></div>
       <div class="voice-controls"><button data-id="play">▶ 選択区間を再生</button><button data-id="loop">↻ 指定位置から連続再生</button>
         <button data-id="stop">■ 停止</button><label>開始位置（秒） <input data-id="time" type="number" min="0" step="0.001" value="0"></label>
-        <output data-id="clock"></output></div></div>
+        <output data-id="clock"></output><button data-id="split">区切りを追加</button></div></div>
       <div class="voice-columns"><section><h2>試聴区間</h2>
       <p>時刻をクリックして一区間を試聴。ドラッグで範囲選択、Ctrl＋クリックで追加・解除できます。▶ は次の有効な開始地点まで再生します。</p>
       <div class="voice-controls"><button data-id="all">開始地点を全てON</button><button data-id="none">全てOFF</button><span data-id="counts"></span></div>
       <div class="voice-table" data-id="table"><table><thead><tr><th>区間</th><th>自動候補</th><th>保存値</th><th>ランダム開始</th><th>
         <label class="voice-minimum">最小再生時間 <output data-id="minimumLabel" for="voice-minimum">無効</output>
           <input id="voice-minimum" data-id="minimum" type="range" min="0" max="10" step="any" value="0" aria-label="最小再生時間（秒）" aria-valuetext="無効"></label>
-        次の開始まで</th></tr></thead><tbody data-id="rows"></tbody></table></div>
+        次の開始まで</th><th aria-label="区切りの削除と復元"></th></tr></thead><tbody data-id="rows"></tbody></table></div>
       <small>波形上端の白は保存値、緑は編集中の開始地点です。初回の保存値には自動候補を表示します。</small>
       </section><section><h2>絶頂区間</h2>
       <button data-id="add">選択区間を絶頂区間として追加</button><ul data-id="peaks"></ul></section></div>
@@ -45,6 +45,7 @@ export function createVoiceReview(panel, api, token) {
     const el = Object.fromEntries([...panel.querySelectorAll('[data-id]')].map(n => [n.dataset.id, n]));
     const drafts = new Map();
     let name = '', data, buffer, envelope, ctx, controller, generation = 0, rowControls = [];
+    const deletedSavedCells = new Map();
     let selected = new Set(), anchor = 0, position = 0, viewStart = 0, displayMs = 0;
     let sources = [], playback = 0, frame = 0;
     let playingRow = -1, drag, dragFrame = 0, ignoreDragClick = false;
@@ -60,7 +61,9 @@ export function createVoiceReview(panel, api, token) {
     };
     function hasChanges(draft) {
         return draft.enabled.size !== draft.savedEnabled.size || [...draft.enabled].some(ms => !draft.savedEnabled.has(ms))
-            || JSON.stringify(draft.peaks) !== JSON.stringify(draft.savedPeaks);
+            || JSON.stringify(draft.peaks) !== JSON.stringify(draft.savedPeaks)
+            || JSON.stringify(draft.manual) !== JSON.stringify(draft.savedManual)
+            || JSON.stringify(draft.removed) !== JSON.stringify(draft.savedRemoved);
     }
     function changed() {
         data.dirty = hasChanges(data);
@@ -113,9 +116,10 @@ export function createVoiceReview(panel, api, token) {
                 g.fillStyle = '#346675'; g.fillRect(x(s.start), 0, x(s.end) - x(s.start), h);
                 g.strokeStyle = '#98efe8'; g.strokeRect(x(s.start), 1, x(s.end) - x(s.start), h - 2);
             }
-            if (data.savedEnabled.has(s.start)) { g.fillStyle = '#e3e8ec'; g.fillRect(x(s.start), 0, 2, 4); }
             if (data.enabled.has(s.start)) { g.fillStyle = '#7adcc6'; g.fillRect(x(s.start), 5, 2, 5); }
         }
+        g.fillStyle = '#e3e8ec';
+        for (const ms of data.savedEnabled) g.fillRect(x(ms), 0, 2, 4);
         g.fillStyle = '#e6a8cc';
         for (const p of data.peaks) g.fillRect(x(p.start), h - 6, x(p.end) - x(p.start), 5);
         g.fillStyle = '#bedde4';
@@ -154,6 +158,7 @@ export function createVoiceReview(panel, api, token) {
             row.saved.textContent = saved ? '●' : '—';
             row.enableCell.classList.toggle('voice-modified', row.enable.checked !== saved);
         });
+        if (!selectionOnly) for (const [ms, cell] of deletedSavedCells) cell.textContent = data.savedEnabled.has(ms) ? '●' : '—';
         el.counts.textContent = `試聴 ${selected.size}区間 ／ 有効 ${data.enabled.size}地点`;
         el.play.disabled = !selected.size;
         el.add.disabled = !selected.size;
@@ -278,12 +283,51 @@ export function createVoiceReview(panel, api, token) {
             el.peaks.append(li);
         }
     }
-    function renderRows() {
+    function changeBoundary(ms, action) {
+        stop(); endDrag();
+        if (action === 'remove') {
+            data.removed.push({start:ms, enabled:data.enabled.delete(ms)});
+            data.removed.sort((a,b) => a.start-b.start);
+        } else if (action === 'restore') {
+            const prior = data.removed.find(p => p.start === ms);
+            if (prior.enabled) data.enabled.add(ms);
+            data.removed = data.removed.filter(p => p.start !== ms);
+        } else {
+            data.manual.push(ms);
+            data.manual.sort((a,b) => a-b);
+            data.enabled.add(ms);
+        }
+        place(ms);
+        renderRows(true);
+        changed();
+    }
+    function renderRows(focusPosition = false) {
+        const scroll = el.table.scrollTop;
         el.rows.replaceChildren();
-        rowControls = data.segments.map((s, index) => {
+        deletedSavedCells.clear();
+        const rows = reviewIntervals(data.original, data.manual, data.removed, data.durationMs);
+        data.segments = rows.filter(s => !s.deleted);
+        const valid = new Set(data.segments.map(s => s.start));
+        anchor = segmentAt(data.segments, position);
+        selected = focusPosition ? new Set([data.segments[anchor].start]) : new Set([...selected].filter(ms => valid.has(ms)));
+        rowControls = [];
+        for (const s of rows) {
             const tr = document.createElement('tr');
-            tr.dataset.index = String(index);
             function cell(control) { const td = tr.insertCell(); td.append(control); return td; }
+            const stateLabel = s.manual ? '手動追加' : s.recommended ? '●' : '—';
+            const action = s.deleted ? '復元' : '削除';
+            const toggle = button(s.deleted ? '↻' : '×', () => changeBoundary(s.start, s.deleted ? 'restore' : 'remove'));
+            toggle.className = s.deleted ? 'voice-restore' : 'voice-remove';
+            toggle.title = fmt(s.start) + ' の区切りを' + action;
+            toggle.setAttribute('aria-label', toggle.title);
+            if (s.deleted) {
+                tr.className = 'voice-deleted';
+                cell(fmt(s.start) + ' – ' + fmt(s.end) + '（削除済み）'); cell(stateLabel);
+                deletedSavedCells.set(s.start, cell('')); cell('—'); cell('—'); cell(toggle);
+                el.rows.append(tr); continue;
+            }
+            const index = rowControls.length;
+            tr.dataset.index = String(index);
             const enable = document.createElement('input');
             enable.type = 'checkbox';
             const label = fmt(s.start) + ' – ' + fmt(s.end);
@@ -300,7 +344,7 @@ export function createVoiceReview(panel, api, token) {
                 if (!toggle && !e.shiftKey) play(false, [s]);
             });
             time.className = 'voice-time';
-            cell(time); cell(s.recommended ? '●' : '—');
+            cell(time); cell(stateLabel);
             const saved = cell('');
             const enableCell = cell(s.silence ? enable : 'ファイル先頭');
             const preview = button('▶', () => {
@@ -308,10 +352,18 @@ export function createVoiceReview(panel, api, token) {
                 play(false, cueRuns(data.durationMs, data.enabled, s.start, minimumMs()));
             });
             preview.setAttribute('aria-label', fmt(s.start) + ' から次の有効な開始地点まで再生'); cell(preview);
+            cell(s.start === 0 ? '' : toggle);
             el.rows.append(tr);
-            return {tr, time, enable, enableCell, preview, saved};
-        });
+            rowControls.push({tr, time, enable, enableCell, preview, saved});
+        }
         renderPeaks(); sync();
+        el.table.scrollTop = scroll;
+        if (focusPosition) {
+            const tr = rowControls[anchor].tr;
+            const head = el.table.querySelector('thead').offsetHeight;
+            if (tr.offsetTop < scroll + head || tr.offsetTop + tr.offsetHeight > scroll + el.table.clientHeight)
+                el.table.scrollTop = tr.offsetTop - head;
+        }
     }
     function release() {
         generation++; controller?.abort(); stop();
@@ -319,6 +371,7 @@ export function createVoiceReview(panel, api, token) {
         if (ctx) ctx.close().catch(() => {});
         ctx = buffer = envelope = data = null;
         el.rows.replaceChildren(); rowControls = [];
+        deletedSavedCells.clear();
         el.peaks.replaceChildren();
         el.clock.value = ''; el.extent.textContent = ''; el.counts.textContent = '';
         el.wave.width = el.wave.width; el.cursor.hidden = true;
@@ -348,8 +401,8 @@ export function createVoiceReview(panel, api, token) {
             const pending = drafts.get(name);
             if (pending?.dirty && (pending.mapRevision !== raw.mapRevision || pending.revision !== raw.revision))
                 throw Error('この音源の保存内容が別の画面で変更されました。再読み込みして確認してください。');
-            data = pending?.dirty ? pending : {...raw, enabled:new Set(raw.enabled), savedEnabled:new Set(raw.enabled),
-                savedPeaks:structuredClone(raw.peaks), dirty:false};
+            data = pending?.dirty ? pending : {...raw, original:raw.segments, enabled:new Set(raw.enabled), savedEnabled:new Set(raw.enabled),
+                savedManual:[...raw.manual], savedRemoved:structuredClone(raw.removed), savedPeaks:structuredClone(raw.peaks), dirty:false};
             drafts.set(name, data);
             buffer = decoded; envelope = makeEnvelope(buffer);
             selected = new Set([0]); anchor = 0; viewStart = 0;
@@ -417,6 +470,12 @@ export function createVoiceReview(panel, api, token) {
     el.pan.oninput = () => { viewStart = el.pan.valueAsNumber; draw(); };
     el.all.onclick = () => { data.enabled = new Set(data.segments.filter(s => s.silence).map(s => s.start)); changed(); sync(); };
     el.none.onclick = () => { data.enabled.clear(); changed(); sync(); };
+    el.split.onclick = () => {
+        const ms = Math.round(displayMs);
+        if (ms <= 0 || ms >= data.durationMs) { message('ファイルの先頭と末尾の間を選択してください。'); return; }
+        if (data.segments.some(s => s.start === ms)) { message('この位置にはすでに区切りがあります。'); return; }
+        changeBoundary(ms, data.removed.some(p => p.start === ms) ? 'restore' : 'add');
+    };
     el.add.onclick = () => {
         const additions = selectedIntervals(data.segments, selected);
         if (additions.some(r => data.peaks.some(p => r.start < p.end && r.end > p.start))) {
@@ -430,17 +489,20 @@ export function createVoiceReview(panel, api, token) {
         if (!draft?.dirty || draft.saving) return;
         if (draft !== data) { drafts.delete(name); load(name); return; }
         draft.enabled = new Set(draft.savedEnabled); draft.peaks = structuredClone(draft.savedPeaks);
-        changed(); renderPeaks(); sync(); message('下書きを破棄し、保存値に戻しました。');
+        draft.manual = [...draft.savedManual]; draft.removed = structuredClone(draft.savedRemoved);
+        stop(); endDrag(); renderRows(true); changed(); message('下書きを破棄し、保存値に戻しました。');
     };
     el.save.onclick = async () => {
         const draft = data, enabled = [...draft.enabled], peaks = structuredClone(draft.peaks);
+        const manual = [...draft.manual], removed = structuredClone(draft.removed);
         try {
             draft.saving = api('voice-review', {name, mapRevision:draft.mapRevision, revision:draft.revision,
-                enabled, peaks});
+                enabled, peaks, manual, removed});
             marked();
             const result = await draft.saving;
             draft.revision = result.revision;
             draft.savedEnabled = new Set(enabled); draft.savedPeaks = peaks;
+            draft.savedManual = manual; draft.savedRemoved = removed;
             draft.dirty = hasChanges(draft);
             draft.stale = false;
             if (draft === data) {sync(); message(draft.dirty ? '未保存の変更があります。' : '保存しました。');}

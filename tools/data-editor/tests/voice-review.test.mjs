@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
-import { cueRuns, segmentAt, selectedIntervals, selectedRuns, voiceSegments } from '../public/voice-segments.js';
+import { cueRuns, reviewIntervals, segmentAt, selectedIntervals, selectedRuns, voiceSegments } from '../public/voice-segments.js';
 import { loadVoiceReview, saveVoiceReview, voiceBytes } from '../voice-review.mjs';
 
 const track = { durationMs: 1000, ranges: [
@@ -56,6 +56,20 @@ test('peak registration groups only adjacent selected rows and playhead switches
     assert.deepEqual([0,159.99,160,959.99,960,1000].map(ms=>segmentAt(parts,ms)),[0,0,1,3,4,4]);
 });
 
+test('manual and automatic boundaries can be hidden and restored without gaps in playback', () => {
+    const original = voiceSegments(track,40), manual = [225,575];
+    const removed = [{start:225,enabled:true},{start:360,enabled:false}];
+    const rows = reviewIntervals(original,manual,removed,1000);
+    assert.equal(rows.find(s => s.start === 225).manual,true);
+    assert.deepEqual(rows.filter(s=>s.deleted).map(s=>s.start),[225,360]);
+    const active = rows.filter(s=>!s.deleted);
+    assert.deepEqual(active.map(s=>[s.start,s.end]),[[0,160],[160,575],[575,760],[760,960],[960,1000]]);
+    assert.equal(active[segmentAt(active,360)].start,160);
+    const restored = reviewIntervals(original,manual,[],1000);
+    assert.deepEqual(restored.slice(1,4).map(s=>[s.start,s.end]),[[160,225],[225,360],[360,575]]);
+    assert.equal(original[1].end,360);
+});
+
 test('per-file voice choices survive reload, reject stale edits and remain independent of regenerated analysis', async t => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'stts-voice-'));
     t.after(() => fs.rm(root,{recursive:true,force:true}));
@@ -80,6 +94,23 @@ test('per-file voice choices survive reload, reject stale edits and remain indep
     await assert.rejects(saveVoiceReview(root,{...loaded,name,peaks:[{start:760,end:160}]}),/開始と終了/);
     await saveVoiceReview(root,{...loaded,name,enabled:[],peaks:[]});
     assert.deepEqual((await loadVoiceReview(root,name)).enabled,[]);
+    const empty = await loadVoiceReview(root,name);
+    assert.deepEqual(empty.manual,[]); assert.deepEqual(empty.removed,[]);
+    for (const manual of [[0],[1000],[160],[444.5],[444,444]]) {
+        await assert.rejects(saveVoiceReview(root,{...empty,name,manual}),/手動区切り/);
+    }
+    await assert.rejects(saveVoiceReview(root,{...empty,name,removed:[{start:0,enabled:false}]}),/削除/);
+    const additions = {manual:[444], peaks:[{start:444,end:760}]};
+    await saveVoiceReview(root,{...empty,name,...additions,enabled:[444]});
+    const added = await loadVoiceReview(root,name);
+    const removed = [{start:444,enabled:true},{start:760,enabled:false}];
+    await assert.rejects(saveVoiceReview(root,{...added,name,removed}),/無効/);
+    await saveVoiceReview(root,{...added,name,enabled:[],removed});
+    const hidden = await loadVoiceReview(root,name);
+    assert.deepEqual(hidden.removed,removed); assert.deepEqual(hidden.peaks,additions.peaks);
+    await saveVoiceReview(root,{...hidden,name,enabled:[444],removed:[]});
+    const restored = await loadVoiceReview(root,name);
+    assert.deepEqual(restored.manual,[444]); assert.deepEqual(restored.enabled,[444]);
     assert.deepEqual(JSON.parse(await fs.readFile(mapFile,'utf8')),map);
     await fs.writeFile(audio,'replacement'); await assert.rejects(voiceBytes(root,name,sha256),/一致/);
     map.settings.leadInMs = 30; await fs.writeFile(mapFile,JSON.stringify(map));
