@@ -1909,7 +1909,7 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `1616a3268f189f1003e56189c295c40db5575de5f5e13afd0d359d75b7926fc3`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `6d94bfe0b61c9810eb177b7c2be04a1b1d012c2ba83ca229f2ffc3f1dd32b631`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -1919,7 +1919,7 @@ const BGM_BINDINGS = {
 | docs/manual/audio.md | 8f6ffee21dd578411157746b39c3064c9a20ba83affe2b08f8464a7a75b3c5d0 |
 | docs/manual/cards.md | 499d72827072b16d86ce42848c89f82adb9a9a5b87497e9bf7f8ba808dcfd6af |
 | docs/manual/combatants.md | 5a61492771749f512dfce067a39142935cad3519acaeb7f4591d4f018931d7e8 |
-| docs/manual/editor.md | 1e0cf4b18625d544092c4b05e8d3b4eeb45ae95b7f3c24ce16b5912214dc59fe |
+| docs/manual/editor.md | 12148efa6add340f6203a047b7d3f49578d9e160642644036a6af6f29715474c |
 | docs/manual/effects.md | 062381ef39fa079c5b0ad93e3b39acceb9b4e07f78a80e4f9b67ee8d312fcf8d |
 | docs/manual/events.md | 7c44759c61595aabedd8a52a46b45ce40108753d1b50de77adc83a06f2b891c6 |
 | docs/manual/presentation.md | df58b97145f5c66b1ed6e0d76944d8046827042ae970ef7b9f360b675d49abd7 |

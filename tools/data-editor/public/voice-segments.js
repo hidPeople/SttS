@@ -35,16 +35,24 @@ export function selectedRuns(segments, selected) {
     return runs;
 }
 
-// The last enabled cue leads back to the first. A single cue plays one full lap.
-export function cueRuns(duration, enabled, start) {
-    if (!enabled.has(start)) return [];
-    let next = duration, first = start;
+// The head can always audition. Only enabled cues stop playback, including on later laps.
+export function cueRuns(duration, enabled, start, minimumMs = 0) {
+    if (duration <= 0 || (start !== 0 && !enabled.has(start))) return [];
+    const earliest = start + Math.max(1, minimumMs);
+    let stopAt = Infinity;
     for (const ms of enabled) {
-        first = Math.min(first, ms);
-        if (ms > start) next = Math.min(next, ms);
+        const lap = Math.max(0, Math.ceil((earliest - ms) / duration));
+        stopAt = Math.min(stopAt, ms + lap * duration);
     }
-    const runs = [{start, end:next}];
-    if (next === duration && first > 0) runs.push({start:0, end:first});
+    // With no enabled cues, the end of the file is the only stopping point.
+    if (!enabled.size) stopAt = Math.ceil(earliest / duration) * duration;
+    const runs = [];
+    for (let at = start; at < stopAt;) {
+        const offset = at % duration;
+        const length = Math.min(duration - offset, stopAt - at);
+        runs.push({start:offset, end:offset + length});
+        at += length;
+    }
     return runs;
 }
 

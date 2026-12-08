@@ -138,7 +138,14 @@ main.checker-mode{grid-template-columns:215px minmax(0,1fr)}.checker-mode .code-
 .voice-table tr.selected {background:#234653}
 .voice-table tr.playing {background:#514728;color:#fff1ba;box-shadow:inset 3px 0 #ffd477}
 .voice-table tr.playing .voice-time {color:#fff1ba;border-color:#e9bf69}
-.voice-table .voice-time {user-select:none;touch-action:none;white-space:nowrap}
+.voice-table tbody td:first-child {position:relative;padding:0;height:1px}
+.voice-table .voice-time {display:block;width:100%;height:100%;min-height:34px;user-select:none;touch-action:none;white-space:nowrap}
+.voice-table .voice-time::after {content:"";position:absolute;inset:0}
+.voice-table th {z-index:1}
+.voice-table .voice-modified {background:rgba(220,176,94,.15);box-shadow:inset 2px 0 #b89961}
+.voice-minimum {display:grid;grid-template-columns:auto auto;align-items:center;justify-content:center;gap:1px 6px;font-size:12px;font-weight:normal}
+.voice-minimum output {min-width:5ch}
+.voice-minimum input {grid-column:1/-1;width:100%;min-width:80px;margin:0;accent-color:#83d9c3}
 .voice-table td:nth-child(2) {color:#a3b2c2}
 .voice-table td:nth-child(3) {color:#91e1cb}
 .voice-table button {padding:3px 7px}

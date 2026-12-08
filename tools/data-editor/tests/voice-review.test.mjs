@@ -36,6 +36,20 @@ test('cue previews follow the edited starts and wrap exactly once when only one 
     assert.deepEqual(cueRuns(1000,enabled,760),[{start:760,end:1000}]);
 });
 
+test('head and enabled cues play to the first enabled point at or after the minimum duration', () => {
+    const enabled = new Set([150,400,800]);
+    assert.deepEqual(cueRuns(1000,enabled,0), [{start:0,end:150}]);
+    assert.deepEqual(cueRuns(1000,enabled,150,250), [{start:150,end:400}]);
+    assert.deepEqual(cueRuns(1000,enabled,150,251), [{start:150,end:800}]);
+    assert.deepEqual(cueRuns(1000,enabled,800,1100), [{start:800,end:1000},{start:0,end:1000},{start:0,end:150}]);
+    assert.deepEqual(cueRuns(1000,enabled,300,10000), []);
+    assert.deepEqual(cueRuns(1000,new Set(),0), [{start:0,end:1000}]);
+    assert.deepEqual(cueRuns(1000,new Set([0,400]),400,600), [{start:400,end:1000}]);
+    const laps = cueRuns(1000,new Set(),0,10000);
+    assert.equal(laps.length,10);
+    assert.ok(laps.every(({start,end}) => start === 0 && end === 1000));
+});
+
 test('peak registration groups only adjacent selected rows and playhead switches at each boundary', () => {
     const parts = voiceSegments(track,40);
     assert.deepEqual(selectedIntervals(parts,new Set([0,160,760,960])),[{start:0,end:360},{start:760,end:1000}]);

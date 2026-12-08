@@ -34,7 +34,10 @@ export function createVoiceReview(panel, api, token) {
       <div class="voice-columns"><section><h2>試聴区間</h2>
       <p>時刻をクリックして一区間を試聴。ドラッグで範囲選択、Ctrl＋クリックで追加・解除できます。▶ は次の有効な開始地点まで再生します。</p>
       <div class="voice-controls"><button data-id="all">開始地点を全てON</button><button data-id="none">全てOFF</button><span data-id="counts"></span></div>
-      <div class="voice-table" data-id="table"><table><thead><tr><th>区間</th><th>自動候補</th><th>保存値</th><th>ランダム開始</th><th>次の開始まで</th></tr></thead><tbody data-id="rows"></tbody></table></div>
+      <div class="voice-table" data-id="table"><table><thead><tr><th>区間</th><th>自動候補</th><th>保存値</th><th>ランダム開始</th><th>
+        <label class="voice-minimum">最小再生時間 <output data-id="minimumLabel" for="voice-minimum">無効</output>
+          <input id="voice-minimum" data-id="minimum" type="range" min="0" max="10" step="any" value="0" aria-label="最小再生時間（秒）" aria-valuetext="無効"></label>
+        次の開始まで</th></tr></thead><tbody data-id="rows"></tbody></table></div>
       <small>波形上端の白は保存値、緑は編集中の開始地点です。初回の保存値には自動候補を表示します。</small>
       </section><section><h2>絶頂区間</h2>
       <button data-id="add">選択区間を絶頂区間として追加</button><ul data-id="peaks"></ul></section></div>
@@ -146,8 +149,10 @@ export function createVoiceReview(panel, api, token) {
             if (row.time.getAttribute('aria-pressed') !== pressed) row.time.setAttribute('aria-pressed', pressed);
             if (selectionOnly) return;
             row.enable.checked = data.enabled.has(s.start);
-            row.preview.disabled = !row.enable.checked;
-            row.saved.textContent = data.savedEnabled.has(s.start) ? '●' : '—';
+            row.preview.disabled = s.start !== 0 && !row.enable.checked;
+            const saved = data.savedEnabled.has(s.start);
+            row.saved.textContent = saved ? '●' : '—';
+            row.enableCell.classList.toggle('voice-modified', row.enable.checked !== saved);
         });
         el.counts.textContent = `試聴 ${selected.size}区間 ／ 有効 ${data.enabled.size}地点`;
         el.play.disabled = !selected.size;
@@ -297,14 +302,14 @@ export function createVoiceReview(panel, api, token) {
             time.className = 'voice-time';
             cell(time); cell(s.recommended ? '●' : '—');
             const saved = cell('');
-            cell(s.silence ? enable : 'ファイル先頭');
+            const enableCell = cell(s.silence ? enable : 'ファイル先頭');
             const preview = button('▶', () => {
                 select(index, false, false);
-                play(false, cueRuns(data.durationMs, data.enabled, s.start));
+                play(false, cueRuns(data.durationMs, data.enabled, s.start, minimumMs()));
             });
             preview.setAttribute('aria-label', fmt(s.start) + ' から次の有効な開始地点まで再生'); cell(preview);
             el.rows.append(tr);
-            return {tr, time, enable, preview, saved};
+            return {tr, time, enable, enableCell, preview, saved};
         });
         renderPeaks(); sync();
     }
@@ -367,6 +372,13 @@ export function createVoiceReview(panel, api, token) {
         const next = items[Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
         next.focus();
         if (next.value !== name) load(next.value);
+    };
+    const minimumMs = () => Math.round(el.minimum.valueAsNumber * 1000);
+    el.minimum.oninput = () => {
+        const ms = minimumMs();
+        const label = ms ? (ms / 1000) + '秒' : '無効';
+        el.minimumLabel.value = label;
+        el.minimum.setAttribute('aria-valuetext', label);
     };
     el.play.onclick = () => play(false, selectedRuns(data.segments, selected));
     el.loop.onclick = () => play(true);
