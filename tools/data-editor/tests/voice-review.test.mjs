@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
-import { selectedRuns, voiceSegments } from '../public/voice-segments.js';
+import { cueRuns, segmentAt, selectedIntervals, selectedRuns, voiceSegments } from '../public/voice-segments.js';
 import { loadVoiceReview, saveVoiceReview, voiceBytes } from '../voice-review.mjs';
 
 const track = { durationMs: 1000, ranges: [
@@ -23,6 +23,23 @@ test('voice review partitions the entire file, retaining short gaps and the fina
     assert.deepEqual(selectedRuns(parts,new Set([760,360])), [{start:360,end:960}]);
     assert.deepEqual(selectedRuns(parts,new Set(parts.map(s=>s.start))), [{start:960,end:1000},{start:0,end:960}]);
     assert.deepEqual(selectedRuns(parts,new Set()), []);
+});
+
+test('cue previews follow the edited starts and wrap exactly once when only one is enabled', () => {
+    const enabled = new Set([760,160]);
+    assert.deepEqual(cueRuns(1000,enabled,360),[]);
+    assert.deepEqual(cueRuns(1000,enabled,160),[{start:160,end:760}]);
+    assert.deepEqual(cueRuns(1000,enabled,760),[{start:760,end:1000},{start:0,end:160}]);
+    enabled.delete(160);
+    assert.deepEqual(cueRuns(1000,enabled,760),[{start:760,end:1000},{start:0,end:760}]);
+    enabled.add(0);
+    assert.deepEqual(cueRuns(1000,enabled,760),[{start:760,end:1000}]);
+});
+
+test('peak registration groups only adjacent selected rows and playhead switches at each boundary', () => {
+    const parts = voiceSegments(track,40);
+    assert.deepEqual(selectedIntervals(parts,new Set([0,160,760,960])),[{start:0,end:360},{start:760,end:1000}]);
+    assert.deepEqual([0,159.99,160,959.99,960,1000].map(ms=>segmentAt(parts,ms)),[0,0,1,3,4,4]);
 });
 
 test('per-file voice choices survive reload, reject stale edits and remain independent of regenerated analysis', async t => {

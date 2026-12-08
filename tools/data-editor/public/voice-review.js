@@ -1,4 +1,4 @@
-import { selectedRuns } from './voice-segments.js';
+import { cueRuns, segmentAt, selectedIntervals, selectedRuns } from './voice-segments.js';
 
 const fmt = ms => {
     const t = Math.max(0, Math.round(ms));
@@ -21,39 +21,48 @@ function makeEnvelope(buffer) {
 }
 export function createVoiceReview(panel, api, token) {
     panel.innerHTML = `
-    <div class="voice-heading"><label>音源 <select data-id="files"></select></label>
-      <button data-id="save" class="primary">この音源の設定を保存</button><span data-id="status" role="status"></span></div>
+    <aside class="voice-sidebar" aria-label="ボイス音源"><input data-id="filter" type="search" placeholder="音源を検索" aria-label="音源を検索"><div data-id="files"></div></aside>
+    <div class="voice-content"><div class="voice-heading"><strong data-id="title"></strong>
+      <button data-id="save" class="primary" disabled>この音源の設定を保存</button><button data-id="discard" disabled>下書きを破棄</button><span data-id="status" role="status"></span></div>
     <fieldset data-id="work" disabled>
       <div class="voice-monitor"><div class="voice-wave" data-id="plot"><canvas data-id="wave" aria-label="音声波形。クリックで再生位置を指定"></canvas><i data-id="cursor" hidden></i></div>
-      <div class="voice-scale"><span data-id="extent"></span><label>波形の拡大 <select data-id="zoom"><option>1</option><option>4</option><option>16</option><option>64</option></select> 倍</label>
-        <input type="range" data-id="pan" min="0" value="0" aria-label="波形の表示位置"></div>
+      <input class="voice-pan" type="range" data-id="pan" min="0" value="0" aria-label="拡大波形の表示位置" hidden>
+      <div class="voice-scale"><span data-id="extent"></span><label>波形の拡大 <select data-id="zoom"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option><option>32</option><option>64</option></select> 倍</label></div>
       <div class="voice-controls"><button data-id="play">▶ 選択区間を再生</button><button data-id="loop">↻ 指定位置から連続再生</button>
         <button data-id="stop">■ 停止</button><label>開始位置（秒） <input data-id="time" type="number" min="0" step="0.001" value="0"></label>
         <output data-id="clock"></output></div></div>
       <div class="voice-columns"><section><h2>試聴区間</h2>
-      <p>水色の枠は試聴選択、上端の印は有効な開始地点、下端のピンクは絶頂区間です。波形はクリックで位置指定、Ctrl＋クリックで追加、Shift＋クリックで範囲選択。</p>
+      <p>時刻をクリックして一区間を試聴。ドラッグで範囲選択、Ctrl＋クリックで追加・解除できます。▶ は次の有効な開始地点まで再生します。</p>
       <div class="voice-controls"><button data-id="all">開始地点を全てON</button><button data-id="none">全てOFF</button><span data-id="counts"></span></div>
-      <div class="voice-table"><table><thead><tr><th>試聴</th><th>区間</th><th>ランダム開始</th><th>再生</th></tr></thead><tbody data-id="rows"></tbody></table></div>
+      <div class="voice-table" data-id="table"><table><thead><tr><th>区間</th><th>自動候補</th><th>保存値</th><th>ランダム開始</th><th>次の開始まで</th></tr></thead><tbody data-id="rows"></tbody></table></div>
+      <small>波形上端の白は保存値、緑は編集中の開始地点です。初回の保存値には自動候補を表示します。</small>
       </section><section><h2>絶頂区間</h2>
-      <label>開始 <select data-id="from"></select><button data-id="useFrom">現在区間の始点</button></label>
-      <label>終了 <select data-id="to"></select><button data-id="useTo">現在区間の終点</button></label>
-      <button data-id="add">区間を追加</button><ul data-id="peaks"></ul></section></div>
-    </fieldset>`;
+      <button data-id="add">選択区間を絶頂区間として追加</button><ul data-id="peaks"></ul></section></div>
+    </fieldset></div>`;
     const el = Object.fromEntries([...panel.querySelectorAll('[data-id]')].map(n => [n.dataset.id, n]));
     const drafts = new Map();
     let name = '', data, buffer, envelope, ctx, controller, generation = 0, rowControls = [];
     let selected = new Set(), anchor = 0, position = 0, viewStart = 0, displayMs = 0;
     let sources = [], playback = 0, frame = 0;
+    let playingRow = -1, drag, dragFrame = 0, ignoreDragClick = false;
     const message = text => { el.status.textContent = text; };
     const marked = () => {
         el.save.disabled = !data?.dirty || data.saving;
-        for (const option of el.files.options) option.text = option.value + (drafts.get(option.value)?.dirty ? ' ●' : '');
+        const pending = drafts.get(name);
+        el.discard.disabled = !pending?.dirty || pending.saving;
+        for (const item of el.files.children) {
+            item.classList.toggle('active', item.value === name);
+            item.classList.toggle('dirty', Boolean(drafts.get(item.value)?.dirty));
+        }
     };
+    function hasChanges(draft) {
+        return draft.enabled.size !== draft.savedEnabled.size || [...draft.enabled].some(ms => !draft.savedEnabled.has(ms))
+            || JSON.stringify(draft.peaks) !== JSON.stringify(draft.savedPeaks);
+    }
     function changed() {
-        data.dirty = true;
-        data.edit++;
+        data.dirty = hasChanges(data);
         marked();
-        message('未保存の変更があります。');
+        message(data.dirty ? '未保存の変更があります。' : '');
     }
     window.addEventListener('beforeunload', event => {
         if ([...drafts.values()].some(d => d.dirty)) { event.preventDefault(); event.returnValue = ''; }
@@ -71,6 +80,19 @@ export function createVoiceReview(panel, api, token) {
         for (const source of sources) { source.onended = null; source.stop(); source.disconnect(); }
         sources = [];
         el.stop.disabled = true;
+        markPlaying(-1);
+    }
+    function markPlaying(index) {
+        if (playingRow === index) return;
+        rowControls[playingRow]?.tr.classList.remove('playing');
+        playingRow = index;
+        const tr = rowControls[index]?.tr;
+        if (!tr) return;
+        tr.classList.add('playing');
+        const top = tr.offsetTop - el.table.scrollTop;
+        const headerHeight = el.table.querySelector('thead').offsetHeight;
+        if (top < headerHeight) el.table.scrollTop += top - headerHeight;
+        else if (top + tr.offsetHeight > el.table.clientHeight) el.table.scrollTop += top + tr.offsetHeight - el.table.clientHeight;
     }
     function draw() {
         if (!data || !envelope || panel.hidden) return;
@@ -88,7 +110,8 @@ export function createVoiceReview(panel, api, token) {
                 g.fillStyle = '#346675'; g.fillRect(x(s.start), 0, x(s.end) - x(s.start), h);
                 g.strokeStyle = '#98efe8'; g.strokeRect(x(s.start), 1, x(s.end) - x(s.start), h - 2);
             }
-            if (data.enabled.has(s.start)) { g.fillStyle = '#7adcc6'; g.fillRect(x(s.start), 0, 1, 8); }
+            if (data.savedEnabled.has(s.start)) { g.fillStyle = '#e3e8ec'; g.fillRect(x(s.start), 0, 2, 4); }
+            if (data.enabled.has(s.start)) { g.fillStyle = '#7adcc6'; g.fillRect(x(s.start), 5, 2, 5); }
         }
         g.fillStyle = '#e6a8cc';
         for (const p of data.peaks) g.fillRect(x(p.start), h - 6, x(p.end) - x(p.start), 5);
@@ -115,15 +138,20 @@ export function createVoiceReview(panel, api, token) {
         }
         cursor(position);
     }
-    function sync() {
+    function sync(selectionOnly = false) {
         data.segments.forEach((s, i) => {
             const row = rowControls[i];
-            row.select.checked = selected.has(s.start);
-            row.tr.classList.toggle('selected', row.select.checked);
+            row.tr.classList.toggle('selected', selected.has(s.start));
+            const pressed = String(selected.has(s.start));
+            if (row.time.getAttribute('aria-pressed') !== pressed) row.time.setAttribute('aria-pressed', pressed);
+            if (selectionOnly) return;
             row.enable.checked = data.enabled.has(s.start);
+            row.preview.disabled = !row.enable.checked;
+            row.saved.textContent = data.savedEnabled.has(s.start) ? '●' : '—';
         });
         el.counts.textContent = `試聴 ${selected.size}区間 ／ 有効 ${data.enabled.size}地点`;
         el.play.disabled = !selected.size;
+        el.add.disabled = !selected.size;
         draw();
     }
     function select(index, toggle, extend, ms = data.segments[index].start) {
@@ -139,6 +167,63 @@ export function createVoiceReview(panel, api, token) {
         }
         place(ms); sync();
     }
+    function endDrag() {
+        if (!drag) return;
+        const {target, id} = drag;
+        drag = null;
+        cancelAnimationFrame(dragFrame); dragFrame = 0;
+        if (target.hasPointerCapture(id)) target.releasePointerCapture(id);
+    }
+    function updateDragRow() {
+        const box = el.table.getBoundingClientRect();
+        const top = el.table.querySelector('thead').getBoundingClientRect().bottom + 1;
+        const y = Math.max(top, Math.min(box.bottom - 3, drag.y));
+        const x = Math.max(box.left + 2, Math.min(box.right - 18, drag.x));
+        const tr = document.elementFromPoint(x,y)?.closest('tr[data-index]');
+        if (!tr || !el.rows.contains(tr)) return;
+        const index = Number(tr.dataset.index);
+        if (!drag.moved && index === drag.origin) return;
+        if (drag.moved && index === drag.last) return;
+        if (!drag.moved) { stop(); place(data.segments[drag.origin].start); }
+        drag.moved = true; drag.last = index;
+        selected = new Set(drag.base);
+        for (let i = Math.min(index,drag.anchor); i <= Math.max(index,drag.anchor); i++)
+            selected.add(data.segments[i].start);
+        anchor = drag.anchor; sync(true);
+    }
+    function scrollWhileDragging() {
+        if (!drag) return;
+        const box = el.table.getBoundingClientRect();
+        const top = el.table.querySelector('thead').getBoundingClientRect().bottom;
+        const step = drag.y < top + 12 ? -12 : drag.y > box.bottom - 12 ? 12 : 0;
+        if (step) { el.table.scrollTop += step; updateDragRow(); }
+        dragFrame = requestAnimationFrame(scrollWhileDragging);
+    }
+    el.rows.onpointerdown = e => {
+        const target = e.target.closest('.voice-time');
+        if (!target || e.button !== 0 || !e.isPrimary) return;
+        endDrag();
+        ignoreDragClick = false;
+        const origin = Number(target.closest('tr').dataset.index);
+        drag = {target, id:e.pointerId, origin, anchor:e.shiftKey ? anchor : origin,
+            base:e.ctrlKey || e.metaKey ? new Set(selected) : [], x:e.clientX, y:e.clientY, startY:e.clientY, moved:false};
+        target.setPointerCapture(e.pointerId);
+    };
+    el.rows.onpointermove = e => {
+        if (e.pointerId !== drag?.id) return;
+        drag.x = e.clientX; drag.y = e.clientY;
+        updateDragRow();
+        if (!dragFrame && (drag.moved || Math.abs(drag.y - drag.startY) > 5))
+            dragFrame = requestAnimationFrame(scrollWhileDragging);
+    };
+    el.rows.onpointerup = e => {
+        if (e.pointerId !== drag?.id) return;
+        ignoreDragClick = drag.moved;
+        endDrag();
+    };
+    el.rows.onpointercancel = el.rows.onlostpointercapture = e => {
+        if (e.pointerId === drag?.id) endDrag();
+    };
     async function play(loop, runs) {
         stop();
         const version = playback;
@@ -166,7 +251,9 @@ export function createVoiceReview(panel, api, token) {
                 const now = ctx.currentTime;
                 const section = plan.findLast(p => p.when <= now) ?? plan[0];
                 const t = section.offset + Math.max(0, now - section.when);
-                cursor((loop ? t % buffer.duration : Math.min(t, buffer.duration)) * 1000);
+                const ms = (loop ? t % buffer.duration : Math.min(t, buffer.duration)) * 1000;
+                cursor(ms);
+                markPlaying(segmentAt(data.segments, ms));
                 frame = requestAnimationFrame(tick);
             }
             tick();
@@ -187,50 +274,63 @@ export function createVoiceReview(panel, api, token) {
         }
     }
     function renderRows() {
-        el.rows.replaceChildren(); el.from.replaceChildren(); el.to.replaceChildren();
+        el.rows.replaceChildren();
         rowControls = data.segments.map((s, index) => {
             const tr = document.createElement('tr');
-            function cell(control) { const td = tr.insertCell(); td.append(control); }
-            const selectBox = document.createElement('input'), enable = document.createElement('input');
-            selectBox.type = enable.type = 'checkbox';
+            tr.dataset.index = String(index);
+            function cell(control) { const td = tr.insertCell(); td.append(control); return td; }
+            const enable = document.createElement('input');
+            enable.type = 'checkbox';
             const label = fmt(s.start) + ' – ' + fmt(s.end);
-            selectBox.setAttribute('aria-label', label + ' を試聴選択');
             enable.setAttribute('aria-label', fmt(s.start) + ' をランダム開始地点にする');
-            selectBox.onchange = () => select(index, true, false);
             enable.disabled = !s.silence;
             enable.onchange = () => {
                 if (enable.checked) data.enabled.add(s.start); else data.enabled.delete(s.start);
                 changed(); sync();
             };
-            cell(selectBox); cell(button(label, e => select(index, e.ctrlKey || e.metaKey, e.shiftKey)));
+            const time = button(label, e => {
+                if (ignoreDragClick && e.detail) return;
+                const toggle = e.ctrlKey || e.metaKey;
+                select(index, toggle, e.shiftKey);
+                if (!toggle && !e.shiftKey) play(false, [s]);
+            });
+            time.className = 'voice-time';
+            cell(time); cell(s.recommended ? '●' : '—');
+            const saved = cell('');
             cell(s.silence ? enable : 'ファイル先頭');
-            const preview = button('▶', () => { select(index, false, false); play(false, [s]); });
-            preview.setAttribute('aria-label', label + ' を再生'); cell(preview);
+            const preview = button('▶', () => {
+                select(index, false, false);
+                play(false, cueRuns(data.durationMs, data.enabled, s.start));
+            });
+            preview.setAttribute('aria-label', fmt(s.start) + ' から次の有効な開始地点まで再生'); cell(preview);
             el.rows.append(tr);
-            el.from.add(new Option(fmt(s.start), s.start));
-            el.to.add(new Option(fmt(s.end), s.end));
-            return {tr, select: selectBox, enable};
+            return {tr, time, enable, preview, saved};
         });
         renderPeaks(); sync();
     }
     function release() {
         generation++; controller?.abort(); stop();
+        endDrag();
         if (ctx) ctx.close().catch(() => {});
         ctx = buffer = envelope = data = null;
         el.rows.replaceChildren(); rowControls = [];
-        el.from.replaceChildren(); el.to.replaceChildren(); el.peaks.replaceChildren();
+        el.peaks.replaceChildren();
         el.clock.value = ''; el.extent.textContent = ''; el.counts.textContent = '';
         el.wave.width = el.wave.width; el.cursor.hidden = true;
-        el.work.disabled = true; el.save.disabled = true;
+        el.work.disabled = true; el.save.disabled = true; el.pan.hidden = true;
     }
     async function load(nameToLoad) {
         release();
         const version = generation;
         name = nameToLoad;
+        el.title.textContent = name;
+        marked();
         if (!name) { message('無音位置マップに音源がありません。'); return; }
         controller = new AbortController();
         message('波形を読み込み中…');
         try {
+            await drafts.get(name)?.saving;
+            if (version !== generation) return;
             const raw = await api('voice-review?name=' + encodeURIComponent(name));
             if (version !== generation) return;
             const response = await fetch('/api/voice-audio?' + new URLSearchParams({name, sha256:raw.sha256}), { headers: {'X-Editor-Token':token}, signal:controller.signal });
@@ -243,18 +343,31 @@ export function createVoiceReview(panel, api, token) {
             const pending = drafts.get(name);
             if (pending?.dirty && (pending.mapRevision !== raw.mapRevision || pending.revision !== raw.revision))
                 throw Error('この音源の保存内容が別の画面で変更されました。再読み込みして確認してください。');
-            data = pending?.dirty ? pending : {...raw, enabled:new Set(raw.enabled), edit:0, dirty:false};
+            data = pending?.dirty ? pending : {...raw, enabled:new Set(raw.enabled), savedEnabled:new Set(raw.enabled),
+                savedPeaks:structuredClone(raw.peaks), dirty:false};
             drafts.set(name, data);
             buffer = decoded; envelope = makeEnvelope(buffer);
             selected = new Set([0]); anchor = 0; viewStart = 0;
-            el.zoom.value = '1'; el.pan.max = '0'; el.pan.value = '0'; el.pan.disabled = true;
+            el.zoom.value = '1'; el.pan.max = '0'; el.pan.value = '0'; el.pan.hidden = true;
             el.time.max = String((data.durationMs - 1) / 1000);
             el.work.disabled = false;
             place(0); renderRows(); marked();
             message(data.stale ? '音源または無音地点が変わりました。初期候補を表示しています。' : (data.dirty ? '未保存の変更があります。' : ''));
         } catch (error) { if (version === generation) { release(); message(error.message); } }
     }
-    el.files.onchange = () => load(el.files.value);
+    el.filter.oninput = () => {
+        for (const item of el.files.children) item.hidden = !item.value.toLowerCase().includes(el.filter.value.toLowerCase());
+    };
+    el.files.onkeydown = e => {
+        if (!['ArrowDown','ArrowUp'].includes(e.key)) return;
+        const items = [...el.files.children].filter(b => !b.hidden);
+        const i = items.indexOf(e.target);
+        if (i < 0) return;
+        e.preventDefault();
+        const next = items[Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+        next.focus();
+        if (next.value !== name) load(next.value);
+    };
     el.play.onclick = () => play(false, selectedRuns(data.segments, selected));
     el.loop.onclick = () => play(true);
     el.stop.onclick = () => { stop(); cursor(position); };
@@ -269,36 +382,57 @@ export function createVoiceReview(panel, api, token) {
         const index = data.segments.findLastIndex(s => s.start <= ms);
         select(Math.max(0, index), e.ctrlKey || e.metaKey, e.shiftKey, ms);
     };
-    el.zoom.onchange = () => {
+    function zoomTo(value, at, fraction) {
+        el.zoom.value = String(value);
         const length = data.durationMs / Number(el.zoom.value);
-        viewStart = Math.max(0, Math.min(data.durationMs - length, position - length / 2));
-        el.pan.max = String(Math.ceil(data.durationMs - length)); el.pan.value = String(viewStart);
-        el.pan.disabled = Number(el.zoom.value) === 1; draw();
+        viewStart = Math.max(0, Math.min(data.durationMs - length, at - fraction * length));
+        el.pan.max = String(Math.floor(data.durationMs - length)); el.pan.value = String(viewStart);
+        el.pan.hidden = value === 1; draw();
+    }
+    el.zoom.onchange = () => {
+        zoomTo(Number(el.zoom.value), position, 0.5);
     };
+    el.wave.addEventListener('wheel', e => {
+        if (!data || !e.deltaY) return;
+        e.preventDefault();
+        const value = Math.max(1, Math.min(64, Number(el.zoom.value) * (e.deltaY < 0 ? 2 : 0.5)));
+        if (value !== Number(el.zoom.value)) {
+            const rect = el.wave.getBoundingClientRect();
+            const fraction = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            zoomTo(value, viewStart + fraction * data.durationMs / Number(el.zoom.value), fraction);
+        }
+    }, {passive:false});
     el.pan.oninput = () => { viewStart = el.pan.valueAsNumber; draw(); };
     el.all.onclick = () => { data.enabled = new Set(data.segments.filter(s => s.silence).map(s => s.start)); changed(); sync(); };
     el.none.onclick = () => { data.enabled.clear(); changed(); sync(); };
-    const currentSegment = () => data.segments.findLast(s => s.start <= (sources.length ? displayMs : position));
-    el.useFrom.onclick = () => { el.from.value = String(currentSegment().start); };
-    el.useTo.onclick = () => { el.to.value = String(currentSegment().end); };
     el.add.onclick = () => {
-        const start = Number(el.from.value), end = Number(el.to.value);
-        if (start >= end) { message('終了は開始より後の地点を選んでください。'); return; }
-        if (data.peaks.some(p => start < p.end && end > p.start)) { message('既存の絶頂区間と重なっています。'); return; }
-        data.peaks.push({start,end}); data.peaks.sort((a,b) => a.start - b.start);
+        const additions = selectedIntervals(data.segments, selected);
+        if (additions.some(r => data.peaks.some(p => r.start < p.end && r.end > p.start))) {
+            message('既存の絶頂区間と重なっています。'); return;
+        }
+        data.peaks.push(...additions); data.peaks.sort((a,b) => a.start - b.start);
         changed(); renderPeaks(); draw();
     };
+    el.discard.onclick = () => {
+        const draft = drafts.get(name);
+        if (!draft?.dirty || draft.saving) return;
+        if (draft !== data) { drafts.delete(name); load(name); return; }
+        draft.enabled = new Set(draft.savedEnabled); draft.peaks = structuredClone(draft.savedPeaks);
+        changed(); renderPeaks(); sync(); message('下書きを破棄し、保存値に戻しました。');
+    };
     el.save.onclick = async () => {
-        const draft = data, edit = draft.edit;
-        draft.saving = true; marked();
+        const draft = data, enabled = [...draft.enabled], peaks = structuredClone(draft.peaks);
         try {
-            const result = await api('voice-review', {name, mapRevision:draft.mapRevision, revision:draft.revision,
-                enabled:[...draft.enabled], peaks:draft.peaks});
+            draft.saving = api('voice-review', {name, mapRevision:draft.mapRevision, revision:draft.revision,
+                enabled, peaks});
+            marked();
+            const result = await draft.saving;
             draft.revision = result.revision;
-            draft.dirty = draft.edit !== edit;
+            draft.savedEnabled = new Set(enabled); draft.savedPeaks = peaks;
+            draft.dirty = hasChanges(draft);
             draft.stale = false;
-            if (draft === data) message(draft.dirty ? '未保存の変更があります。' : '保存しました。');
-        } catch (error) { message(error.message); }
+            if (draft === data) {sync(); message(draft.dirty ? '未保存の変更があります。' : '保存しました。');}
+        } catch (error) { if (draft === data) message(error.message); }
         finally { draft.saving = false; marked(); }
     };
     return {
@@ -307,9 +441,12 @@ export function createVoiceReview(panel, api, token) {
             const version = ++generation;
             const {files} = await api('voice-review');
             if (version !== generation) return;
-            el.files.replaceChildren(...files.map(f => new Option(f, f)));
-            if (files.includes(name)) el.files.value = name;
-            await load(el.files.value);
+            el.files.replaceChildren(...files.map(f => {
+                const item = button(f, () => { if (f !== name || !data) load(f); });
+                item.value = f; item.className = 'entry'; return item;
+            }));
+            el.filter.oninput();
+            await load(files.includes(name) ? name : files[0] ?? '');
         },
         close: release,
     };
