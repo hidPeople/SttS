@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { createHash } from 'node:crypto';
+import { selectedRuns, voiceSegments } from '../public/voice-segments.js';
+import { loadVoiceReview, saveVoiceReview, voiceBytes } from '../voice-review.mjs';
+
+const track = { durationMs: 1000, ranges: [
+    {startMs: 100, endMs: 200, playFromMs: 160},
+    {startMs: 300, endMs: 400},
+    {startMs: 620, endMs: 800, playFromMs: 760},
+    {startMs: 900, endMs: 1000},
+] };
+test('voice review partitions the entire file, retaining short gaps and the final silence for manual review', () => {
+    const parts = voiceSegments(track, 40);
+    assert.deepEqual(parts.map(s => [s.start,s.end]), [[0,160],[160,360],[360,760],[760,960],[960,1000]]);
+    assert.deepEqual(parts.filter(s => s.recommended).map(s => s.start), [160,760]);
+    assert.equal(parts[0].silence, false);
+    assert.deepEqual(selectedRuns(parts, new Set([360,0,960])), [
+        {start:960,end:1000}, {start:0,end:160}, {start:360,end:760}]);
+    assert.deepEqual(selectedRuns(parts,new Set([760,360])), [{start:360,end:960}]);
+    assert.deepEqual(selectedRuns(parts,new Set(parts.map(s=>s.start))), [{start:960,end:1000},{start:0,end:960}]);
+    assert.deepEqual(selectedRuns(parts,new Set()), []);
+});
+
+test('per-file voice choices survive reload, reject stale edits and remain independent of regenerated analysis', async t => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'stts-voice-'));
+    t.after(() => fs.rm(root,{recursive:true,force:true}));
+    const name = 'sample.mp3', bytes = Buffer.from('fixture bytes');
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const dir = path.join(root, 'src/data'), mapFile = path.join(dir,'voiceSilence.json');
+    const audio = path.join(root,'assets/voice',name);
+    await fs.mkdir(dir,{recursive:true}); await fs.mkdir(path.dirname(audio),{recursive:true});
+    await fs.writeFile(audio,bytes);
+    const map = {settings:{leadInMs:40}, tracks:{[name]:{...track,sha256},'second.mp3':{...track,sha256}}};
+    await fs.writeFile(mapFile,JSON.stringify(map));
+    const first = await loadVoiceReview(root,name);
+    assert.deepEqual(first.enabled,[160,760]);
+    assert.deepEqual(await voiceBytes(root,name,sha256),bytes);
+    const edit = { ...first, name, enabled:[360], peaks:[{start:360,end:960}] };
+    await saveVoiceReview(root,edit);
+    await assert.rejects(saveVoiceReview(root,edit),/再読み込み/);
+    const loaded = await loadVoiceReview(root,name);
+    assert.deepEqual(loaded.enabled,[360]); assert.deepEqual(loaded.peaks,edit.peaks);
+    assert.deepEqual((await loadVoiceReview(root,'second.mp3')).enabled,first.enabled);
+    await assert.rejects(saveVoiceReview(root,{...loaded,name,enabled:[10]}),/無音地点/);
+    await assert.rejects(saveVoiceReview(root,{...loaded,name,peaks:[{start:760,end:160}]}),/開始と終了/);
+    await saveVoiceReview(root,{...loaded,name,enabled:[],peaks:[]});
+    assert.deepEqual((await loadVoiceReview(root,name)).enabled,[]);
+    assert.deepEqual(JSON.parse(await fs.readFile(mapFile,'utf8')),map);
+    await fs.writeFile(audio,'replacement'); await assert.rejects(voiceBytes(root,name,sha256),/一致/);
+    map.settings.leadInMs = 30; await fs.writeFile(mapFile,JSON.stringify(map));
+    assert.equal((await loadVoiceReview(root,name)).stale,true);
+});

@@ -14,12 +14,14 @@ import { createPortraitAnchorEditor, beginPortraitAnchorDrag, previousPortraitAn
 import { numericPolicy, numericWarnings, duplicateIdentifierStarts, updateLiteralModel, isColorField } from './field-policy.js';
 import { EditorSession } from './editor-session.js';
 import { createPortraitBranches } from './portrait-branches.js';
+import { createVoiceReview } from './voice-review.js';
 const $ = id => document.getElementById(id);
 const token = document.querySelector('meta[name=editor-token]').content;
 let catalog, model, file, declaration, entry = null, focused = null, fullFile = false, codeDirty = false, busy = false;
 let spriteFrame = 0, spriteAnimation = 0;
 let spriteChecker;
 let branchTab;
+let voiceTab;
 let bgmPreview;
 let portraitDetailRequested = false, releasePortraitDetail;
 const editorSidebar = document.querySelector('main > aside');
@@ -764,10 +766,31 @@ async function askKey(n, suggested) { const name = window.prompt('登録キー�
     throw Error('登録キーが空です。'); return name; }
 function renderTabs() { const tabs = $('tabs'); tabs.replaceChildren(); for (const f of catalog.files) {
     const stem = f.file.split('/').at(-1).replace('.ts', '');
-    tabs.append(navigationButton(`${labels[stem] ?? stem}${f.dirty ? ' ●' : ''}${f.conflict ? ' ⚠' : ''}`, async () => { confirmCodeNavigation(); await load(f.file); }, file === f.file && $('portrait-branches').hidden ? 'active' : ''));
+    tabs.append(navigationButton(`${labels[stem] ?? stem}${f.dirty ? ' ●' : ''}${f.conflict ? ' ⚠' : ''}`, async () => { confirmCodeNavigation(); await load(f.file); }, file === f.file && $('portrait-branches').hidden && $('voice-review').hidden ? 'active' : ''));
+    if (stem === 'bgm') tabs.append(navigationButton('ボイス試聴', openVoiceReview, $('voice-review').hidden ? '' : 'active'));
     if (stem === 'characterPortraits') tabs.append(navigationButton('立ち絵の派生', openPortraitBranches, $('portrait-branches').hidden ? '' : 'active'));
 } }
+async function openVoiceReview() {
+    $('portrait-branches').hidden = true;
+    branchTab?.updateVisibility();
+    document.body.classList.add('branch-tab');
+    $('voice-review').hidden = false;
+    cancelAnimationFrame(spriteAnimation);
+    spriteChecker?.setActive(false);
+    bgmPreview?.dispose(); bgmPreview = undefined;
+    selectionGlowPreview?.dispose(); selectionGlowPreview = undefined;
+    renderTabs();
+    notice('音源を選んで区間を試聴できます。');
+    voiceTab ??= createVoiceReview($('voice-review'), api, token);
+    await voiceTab.open();
+}
+function closeVoiceReview() {
+    if ($('voice-review').hidden) return;
+    $('voice-review').hidden = true;
+    voiceTab?.close();
+}
 async function openPortraitBranches() {
+    closeVoiceReview();
     const panel = $('portrait-branches');
     panel.hidden = false;
     document.body.classList.add('branch-tab');
@@ -886,6 +909,7 @@ async function load(next, { preserveSelection = false } = {}) {
     notice(next + ' を読み込んでいます…');
     const result = await session.read(next, name => api('file?file=' + encodeURIComponent(name)));
     if (!session.current(revision) && !(preserveSelection && file === next)) return false;
+    closeVoiceReview();
     $('portrait-branches').hidden = true;
     branchTab?.updateVisibility();
     document.body.classList.remove('branch-tab');
@@ -1280,7 +1304,7 @@ const hoverHelp = $('hover-help');
 let helpOwner;
 function showHelp(target) {
     const owner = target.closest('[data-help],button');
-    if (!owner || owner.closest('#declarations, #portrait-branches')) return hideHelp();
+    if (!owner || owner.closest('#declarations, #portrait-branches, #voice-review')) return hideHelp();
     const host = owner.closest('dialog') ?? document.body;
     if (hoverHelp.parentElement !== host) host.append(hoverHelp);
     const text = owner.dataset.help ?? buttonDescriptions[owner.textContent.trim()] ?? `${owner.textContent.trim()}：${owner.closest('#tabs') ? 'このデータ種別を表示します。' : owner.closest('#declarations') ? 'このデータを編集画面に表示します。' : '選択中の項目に対してこの操作を行います。変更は下書きに保存されます。'}`;

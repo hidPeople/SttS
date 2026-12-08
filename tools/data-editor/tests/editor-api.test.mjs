@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createHash } from 'node:crypto';
 
 // Isolated source/tool copies: no requests write the developer's real drafts or game.
 test('portrait numeric saves, explicit validation and no-build apply work through the API', async t => {
@@ -74,6 +75,22 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
         return result;
     };
     const file = 'src/data/characterPortraits.ts';
+    const voiceName = '試聴.wav';
+    const voiceBytes = Buffer.from('isolated voice fixture');
+    const sha256 = createHash('sha256').update(voiceBytes).digest('hex');
+    await fs.mkdir(path.join(root, 'assets/voice'), {recursive:true});
+    await fs.writeFile(path.join(root, 'assets/voice', voiceName),voiceBytes);
+    await fs.writeFile(path.join(root, 'src/data/voiceSilence.json'), JSON.stringify({
+        settings:{leadInMs:40}, tracks:{[voiceName]:{sha256,durationMs:1000,ranges:[{startMs:200,endMs:500,playFromMs:460}]}}
+    }));
+    assert.deepEqual((await api('voice-review')).files,[voiceName]);
+    const voiceQuery = new URLSearchParams({name:voiceName,sha256});
+    const voiceInfo = await api('voice-review?' + voiceQuery);
+    const audio = await fetch(url + '/api/voice-audio?' + voiceQuery,{headers:{'X-Editor-Token':token}});
+    assert.equal(audio.status,200); assert.deepEqual(Buffer.from(await audio.arrayBuffer()),voiceBytes);
+    await api('voice-review',{...voiceInfo,name:voiceName,enabled:[],peaks:[{start:460,end:1000}]});
+    const savedVoice = await api('voice-review?' + voiceQuery);
+    assert.deepEqual(savedVoice.enabled,[]); assert.deepEqual(savedVoice.peaks,[{start:460,end:1000}]);
     const base = await fs.readFile(path.join(root, file), 'utf8');
     const id = 'Succubus_normal_idle_1';
     const png = await (await import('sharp')).default({ create: { width: 6, height: 9, channels: 4, background: 'white' } }).png().toBuffer();

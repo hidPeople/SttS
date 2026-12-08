@@ -1,0 +1,63 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { atomicWrite } from './transaction.mjs';
+import { voiceSegments } from './public/voice-segments.js';
+
+const reviewFile = 'src/data/voiceReview.json';
+const digest = value => createHash('sha256').update(value).digest('hex');
+const readMap = async root => JSON.parse(await fs.readFile(path.join(root, 'src/data/voiceSilence.json'), 'utf8'));
+async function readReviews(root) {
+    try { return JSON.parse(await fs.readFile(path.join(root, reviewFile), 'utf8')); }
+    catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
+}
+function getTrack(map, name) {
+    if (typeof name !== 'string' || !Object.hasOwn(map.tracks, name)) throw Error('音源が無音位置マップにありません。');
+    return map.tracks[name];
+}
+const revision = review => digest(JSON.stringify(review ?? null));
+
+export async function loadVoiceReview(root, name) {
+    const map = await readMap(root);
+    if (name === null) return { files: Object.keys(map.tracks) };
+    const track = getTrack(map, name);
+    const saved = (await readReviews(root))[name];
+    const segments = voiceSegments(track, map.settings.leadInMs);
+    const mapRevision = revision([track.sha256, segments]);
+    const stale = Boolean(saved && saved.mapRevision !== mapRevision);
+    return { durationMs: track.durationMs, sha256: track.sha256, segments, mapRevision, revision: revision(saved), stale,
+        enabled: saved && !stale ? saved.enabled : segments.filter(p => p.recommended).map(p => p.start),
+        peaks: saved && !stale ? saved.peaks : [] };
+}
+
+export async function saveVoiceReview(root, data) {
+    // The server's mutation lock covers this entire read/validate/write operation.
+    const current = await loadVoiceReview(root, data.name);
+    if (!current.segments || current.mapRevision !== data.mapRevision || current.revision !== data.revision)
+        throw Error('素材か設定が更新されました。ページを再読み込みして確認してください。');
+    const starts = new Set(current.segments.filter(p => p.silence).map(p => p.start));
+    if (!Array.isArray(data.enabled) || !data.enabled.every(ms => starts.has(ms))) throw Error('無効な無音地点です。');
+    const boundaries = new Set([0, ...starts, current.durationMs]);
+    if (!Array.isArray(data.peaks)) throw Error('絶頂区間の形式が不正です。');
+    const peaks = data.peaks.map(({start, end}) => {
+        if (!boundaries.has(start) || !boundaries.has(end) || start >= end) throw Error('絶頂区間の開始と終了を確認してください。');
+        return {start, end};
+    }).sort((a, b) => a.start - b.start);
+    if (peaks.some((p, i) => i > 0 && p.start < peaks[i - 1].end)) throw Error('絶頂区間が重なっています。');
+    const saved = { mapRevision: current.mapRevision, enabled: [...new Set(data.enabled)].sort((a, b) => a - b), peaks };
+    const reviews = await readReviews(root);
+    reviews[data.name] = saved;
+    await atomicWrite(path.join(root, reviewFile), JSON.stringify(reviews, null, 2) + '\n');
+    return { revision: revision(saved) };
+}
+
+export async function voiceBytes(root, name, expectedHash) {
+    const track = getTrack(await readMap(root), name);
+    const dir = await fs.realpath(path.join(root, 'assets/voice'));
+    const file = await fs.realpath(path.resolve(dir, name));
+    if (!file.startsWith(dir + path.sep)) throw Error('音源の参照先が不正です。');
+    const bytes = await fs.readFile(file);
+    if (expectedHash !== track.sha256 || digest(bytes) !== track.sha256)
+        throw Error('音源と無音位置マップが一致しません。マップを再生成し、タブを開き直してください。');
+    return bytes;
+}

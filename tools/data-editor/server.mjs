@@ -1,4 +1,5 @@
 import { bgmFiles, validateBgm } from './bgm-validation.mjs';
+import { loadVoiceReview, saveVoiceReview, voiceBytes } from './voice-review.mjs';
 import { cardTextPreview } from './card-text-preview.mjs';
 import { cardArtworkPreviewConfig } from './card-artwork-preview.mjs';
 import { validateCardArtworkReferences } from './card-artwork-reference.mjs';
@@ -202,6 +203,13 @@ const server = http.createServer(async (req, res) => {
             if (['/api/catalog', '/api/card-text-preview', '/api/card-artwork-preview'].includes(url.pathname)) ensureProgram();
             if (req.method === 'GET' && url.pathname === '/api/catalog')
                 return json(res, await catalog());
+            if (req.method === 'GET' && url.pathname === '/api/voice-review')
+                return json(res, await loadVoiceReview(root, url.searchParams.get('name')));
+            if (req.method === 'GET' && url.pathname === '/api/voice-audio') {
+                const bytes = await voiceBytes(root, url.searchParams.get('name'), url.searchParams.get('sha256'));
+                res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' });
+                res.end(bytes); return;
+            }
             if (req.method === 'GET' && url.pathname === '/api/unregistered-portraits') {
                 const { readBranchCatalog, describeUnregistered } = await import('./portrait-branches.mjs');
                 const catalog = await readBranchCatalog(root, drafts[placementFile]?.source);
@@ -240,6 +248,7 @@ const server = http.createServer(async (req, res) => {
                 return json(res, { error: '処理中です。完了後に再操作してください。' }, 409);
             modifying = true;
             try {
+                if (url.pathname === '/api/voice-review') return json(res, await saveVoiceReview(root, await body(req)));
                 if (url.pathname === '/api/portrait-import') {
                     const { importBranch } = await import('./portrait-branches.mjs');
                     if (req.headers['content-type'] !== 'image/png') throw Error('PNG画像を選択してください。');
@@ -416,6 +425,8 @@ const server = http.createServer(async (req, res) => {
         }
         const allowed = { '/source-format.js': ['source-format.js', 'text/javascript'], '/diagnostic-navigation.js': ['diagnostic-navigation.js', 'text/javascript'], '/portrait-preview.js': ['portrait-preview.js', 'text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/reference-fields.js': ['reference-fields.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/help.js': ['help.js', 'text/javascript'], '/field-policy.js': ['field-policy.js', 'text/javascript'], '/sprite-checker.js': ['sprite-checker.js', 'text/javascript'], '/sprite-edit.js': ['sprite-edit.js', 'text/javascript'], '/sprite-values.js': ['sprite-values.js', 'text/javascript'] };
         allowed['/bgm-preview.js'] = ['bgm-preview.js', 'text/javascript'];
+        allowed['/voice-review.js'] = ['voice-review.js', 'text/javascript'];
+        allowed['/voice-segments.js'] = ['voice-segments.js', 'text/javascript'];
         allowed['/card-artwork-editor.js'] = ['card-artwork-editor.js', 'text/javascript'];
         allowed['/card-artwork-edit.js'] = ['card-artwork-edit.js', 'text/javascript'];
         allowed['/selection-glow-preview.js'] = ['selection-glow-preview.js', 'text/javascript'];

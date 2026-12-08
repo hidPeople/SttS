@@ -17,7 +17,8 @@ function fixture(names=['saveSource','saveLiteral','unwrap','load']) {
   branchTab:null, $:()=>({}), document:{body:{classList:{remove(){}}}}, notice:()=>{},render:()=>renders.push(context.file+':'+context.entry),renderTabs:()=>{},sourceLiteral:v=>String(v),isSpriteChecker:()=>false,
   updateLiteralModel:(m,n,replacement,value,hash)=>{m.source=replacement;m.sourceHash=hash;n.value=value;},
  });
- vm.runInContext(code(names),context);
+ context.voiceTab = null;
+ vm.runInContext(code([...names,'closeVoiceReview']),context);
  return {session,a,b,calls,requests,renders,context};
 }
 test('saving a draft while navigating never replaces the destination model or selection',async()=>{
