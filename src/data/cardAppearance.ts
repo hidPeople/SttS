@@ -48,6 +48,7 @@ export const CARD_ARTWORK: Record<string, CardArtworkEntry> = {
   seduction: { normal: { offsetX: 1.5, offsetY: -21, rotation: -20.5, scale: 0.18 }, prologue: { offsetX: -1.5, offsetY: -24.5, rotation: 17, scale: 0.171 } },
   handjob: { normal: { offsetX: -8, offsetY: -23.5, rotation: -14, scale: 0.18 }, prologue: { offsetX: -2, offsetY: 21, rotation: 13, scale: 0.251 } },
   blowjob: { normal: { offsetX: -1.5, offsetY: -17.5, rotation: 10.7, scale: 0.185 } },
+  noHandsDeepthroat: { normal: { offsetX: -0.5, offsetY: 25.5, rotation: -49.6, scale: 0.27 } },
   titjob: { normal: { offsetX: 0.5, offsetY: -42.5, rotation: 0, scale: 0.172 } },
   cowgirlRiding: { normal: { offsetX: 2.5, offsetY: -33.5, rotation: 18.3, scale: 0.151 }, prologue: { offsetX: 0.5, offsetY: -35, rotation: -4, scale: 0.151, edgeFade: 4 } },
   preparation: { normal: { offsetX: 0, offsetY: -31, rotation: 0, scale: 0.161 } },

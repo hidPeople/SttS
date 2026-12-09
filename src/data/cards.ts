@@ -873,6 +873,223 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     },
   }),
 // ===================================================================
+  noHandsDeepthroat: defineCard({
+    name: l('No-hands Deepthroat', 'ご奉仕セルフイラマ'),
+// ===================================================================
+    rarity: 'uncommon',
+    categories: ['caress', 'lust'],
+    cost: 1,
+    targetOccupancy: { parts: ['M'], kinds: ['insert', 'intruded'] },
+    effects: [
+      effect('epDamage', 'selectedEnemy', 10, { attackAttribute: 'love' }),
+      effect('epDamage', 'player', 2, { attackAttribute: 'love', epDamageParts: ['M'] }),
+      effect('hpDamage', 'player', 3),
+    ],
+    flavors: {
+      [FLAVOR_EVENTS.Card.Resolved]: [
+        {
+          conditions: [condition('playerState', 'has', { playerState: 'Breathless' }), condition('playerState', 'has', { playerState: 'Gagged' })],
+          lines: [
+            { kind: 'quote', text: l('"Nn-gh... cough... mmph...!"', '「んぐっ……っ、げほっ……むぐ……！」') },
+          ],
+        },
+        {
+          conditions: [condition('playerState', 'has', { playerState: 'Breathless' })],
+          lines: [
+            { kind: 'quote', text: l('"Pwah... hah, hah... can\'t... breathe..."', '「ぷはっ……はぁ、はぁ……息が……苦しい……」') },
+          ],
+        },
+        {
+          conditions: [condition('flavorValue', 'eq', { valueKey: 'playerCummed', value: true }), condition('flavorValue', 'eq', { valueKey: 'enemyCummed', value: false }), condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'male' }), condition('playerState', 'has', { playerState: 'Gagged' })],
+          lines: [
+            { kind: 'quote', text: l('"Nn-gh... cough...!"', '「んぐっ……っ、げほっ……っ！」') },
+          ],
+        },
+        {
+          conditions: [condition('flavorValue', 'eq', { valueKey: 'playerCummed', value: true }), condition('flavorValue', 'eq', { valueKey: 'enemyCummed', value: false }), condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'male' })],
+          lines: [
+            { kind: 'quote', text: l('"Pwah... hah... did I... cum...?"', '「ぷはっ……はぁ……え……今、イった……？」') },
+            { kind: 'quote', text: l('"Hah... I... cummed...?"', '「はぁ……イっちゃった……？」') },
+          ],
+        },
+        {
+          conditions: [condition('flavorValue', 'eq', { valueKey: 'playerCummed', value: true }), condition('flavorValue', 'eq', { valueKey: 'enemyCummed', value: true }), condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'male' }), condition('playerState', 'has', { playerState: 'Gagged' })],
+          lines: [
+            { kind: 'quote', text: l('"Nn-gh... cough... mmph...!"', '「んぐっ……っ、げほっ……むぐっ……！」') },
+          ],
+        },
+        {
+          conditions: [condition('flavorValue', 'eq', { valueKey: 'playerCummed', value: true }), condition('flavorValue', 'eq', { valueKey: 'enemyCummed', value: true }), condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'male' })],
+          lines: [
+            { kind: 'quote', text: l('"Hah... I... cummed too...?"', '「はぁっ……あたしも……イった……？」') },
+            { kind: 'quote', text: l('"Pwah... hah... my head\'s blank..."', '「ぷはっ……はぁ……頭、真っ白……」') },
+          ],
+        },
+      ],
+      [FLAVOR_EVENTS.Battle.EnemyOrgasm]: [
+        {
+          conditions: [condition('flavorValue', 'eq', { valueKey: 'playerWillOrgasm', value: true }), condition('playerState', 'has', { playerState: 'Gagged' })],
+          lines: [
+            { kind: 'quote', text: l('"Nn-gh... cough... mmph...!"', '「んぐっ……っ、げほっ……むぐっ……！」') },
+            { kind: 'narration', text: l('{player} flinches hard, throat still full.', '{player}は喉を塞がれたまま、身体を強く強張らせる。') },
+          ],
+        },
+        {
+          conditions: [condition('flavorValue', 'eq', { valueKey: 'playerWillOrgasm', value: true })],
+          lines: [
+            { kind: 'quote', text: l('"Pwah...! Finally... hah, that hurt..."', '「ぷはっ……！やっと……か。はぁ、苦しかった……」') },
+            { kind: 'quote', text: l('"Hah...! Took you long enough... cough..."', '「はぁっ……！遅っ……げほっ……」') },
+            { kind: 'narration', text: l('{player} pulls back roughly, gasping for air.', '{player}は荒く息を吐きながら、顔を離す。') },
+          ],
+        },
+        {
+          conditions: [condition('playerState', 'has', { playerState: 'Gagged' })],
+          lines: [
+            { kind: 'quote', text: l('"Nn-gh... cough...!"', '「んぐぅ……っ、げほっ……！」') },
+            { kind: 'narration', text: l('{player} tenses, throat still blocked.', '{player}は喉を塞がれたまま、身体を強張らせる。') },
+          ],
+        },
+        {
+          lines: [
+            { kind: 'quote', text: l('"...Nn. Finally... hah, that was rough..."', '「……んっ。……やっとイった……。はぁ、苦しかった……」') },
+            { kind: 'quote', text: l('"Cough...! ...Hah. You done...?"', '「げほっ……！……はぁ。イった……？」') },
+            { kind: 'narration', text: l('{player} wipes her mouth, still catching her breath.', '{player}は口元を拭いながら、荒い息を整えている。') },
+          ],
+        },
+      ],
+      [FLAVOR_EVENTS.Card.Play]: [
+        {
+          conditions: [condition('playerState', 'has', { playerState: 'Breathless' }), condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'sexToy' }), condition('playerState', 'has', { playerState: 'Gagged' })],
+          lines: [
+            { kind: 'quote', text: l('"(Hah... I\'m already at my limit... and it\'s a toy...!)"', '「（はぁっ……もう限界なのに……玩具で……っ！）」') },
+          ],
+        },
+        {
+          conditions: [condition('playerState', 'has', { playerState: 'Breathless' }), condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'sexToy' })],
+          lines: [
+            { kind: 'quote', text: l('"Hah... I\'m already at my limit... and it\'s a toy...!"', '「はぁっ……もう限界なのに……玩具で……っ！」') },
+          ],
+        },
+        {
+          conditions: [condition('playerState', 'has', { playerState: 'Breathless' }), condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'softBody' }), condition('playerState', 'has', { playerState: 'Gagged' })],
+          lines: [
+            { kind: 'quote', text: l('"(Hah... no... that texture in my throat... I can\'t...)"', '「（はぁっ……無理……その感触、喉に……っ）」') },
+          ],
+        },
+        {
+          conditions: [condition('playerState', 'has', { playerState: 'Breathless' }), condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'softBody' })],
+          lines: [
+            { kind: 'quote', text: l('"Hah... no... that texture in my throat... I can\'t..."', '「はぁっ……無理……その感触、喉に……っ」') },
+          ],
+        },
+        {
+          conditions: [condition('playerState', 'has', { playerState: 'Gagged' })],
+          lines: [
+            { kind: 'quote', text: l('"Nn-gh... cough... mmph...!"', '「んぐっ……っ、げほっ……むぐ……！」') },
+          ],
+        },
+        {
+          conditions: [condition('status', 'has', { target: 'selectedEnemy', status: 'InsertM' })],
+          lines: [
+            { kind: 'narration', text: l('{player} relaxes her throat and takes it all the way in without using her hands.', '{player}は喉から力を抜き、手を使わずに一気に奥まで咥えこんだ。') },
+          ],
+        },
+        {
+          conditions: [condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'sexToy' })],
+          lines: [
+            { kind: 'quote', text: l('"Mmph...! ...Pwah! Fine... I\'ll take it deep anyway...!"', '「んむぅ……！……ぷはぁっ！……っ、奥まで、やるから……！」') },
+            { kind: 'quote', text: l('"Mmph...! ...Hah. No hands. Just... take it..."', '「んむ……！……はぁ。手は使わない……このまま……」') },
+            { kind: 'narration', text: l('{player} steadies herself, then takes the toy deep without her hands.', '{player}は息を整え、手を使わずに玩具を奥まで咥えこむ。') },
+          ],
+        },
+        {
+          conditions: [condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'softBody' })],
+          lines: [
+            { kind: 'quote', text: l('"...Fine. I\'ll do it. Just... don\'t make me regret this..."', '「……やる。やるから……後悔させないで……」') },
+            { kind: 'quote', text: l('"Hah... even for me, this is a lot... but I\'ll take it deep..."', '「はぁ……サキュバスでも、これは……でも、奥まで……」') },
+            { kind: 'narration', text: l('{player} grimaces, then opens her throat and takes it in.', '{player}は顔をしかめながら、喉を開いて咥えこむ。') },
+          ],
+        },
+        {
+          conditions: [condition('playerState', 'has', { playerState: 'Breathless' }), condition('flavorValue', 'gte', { valueKey: 'playerSelfEpDamage', value: 1 })],
+          lines: [
+            { kind: 'quote', text: l('"Mmph...! ...Hah, hah... I\'m not... stopping..."', '「んむぅ……！……はぁ、はぁ……まだ、やる……」') },
+          ],
+        },
+        {
+          conditions: [condition('playerState', 'has', { playerState: 'Breathless' })],
+          lines: [
+            { kind: 'quote', text: l('"Mmph...! ...Pwah, hah... I can still... take it..."', '「んむ……！……ぷはっ、はぁ……まだ、できる……」') },
+          ],
+        },
+        {
+          conditions: [
+            condition('flavorValue', 'eq', { valueKey: 'enemyWillOrgasm', value: true }),
+            condition('flavorValue', 'eq', { valueKey: 'playerWillOrgasm', value: true }),
+          ],
+          lines: [
+            { kind: 'quote', text: l('"Mmph...! ...Pwah, hah... hurry... I can\'t hold..."', '「んむっ……！……ぷはっ、はぁ……早く……もう、無理……」') },
+            { kind: 'quote', text: l('"Mmph...! ...Hah. Don\'t stop... I\'m almost..."', '「んむぅ……！……はぁ。止めないで……あたし、もう……」') },
+          ],
+        },
+        {
+          conditions: [condition('flavorValue', 'eq', { valueKey: 'playerWillOrgasm', value: true }), condition('playerState', 'has', { playerState: 'Aroused' })],
+          lines: [
+            { kind: 'quote', text: l('"Mmph...♡ ...Hah. My head\'s... blank..."', '「んむっ……♡ ……はぁ。頭、真っ白……」') },
+            { kind: 'narration', text: l('{player} takes it deep, barely aware of herself.', '{player}は我を忘れ、奥まで咥えこんでいる。') },
+          ],
+        },
+        {
+          conditions: [condition('flavorValue', 'eq', { valueKey: 'playerWillOrgasm', value: true })],
+          lines: [
+            { kind: 'quote', text: l('"Mmph...! ...W-Wait... if you go that deep, I\'ll..."', '「んぶっ……！……ちょ、待って……奥までだと、あたしが……」') },
+            { kind: 'quote', text: l('"Mmph...! ...Pwah, hah... something\'s... happening..."', '「んむっ……！……ぷはっ、はぁ……なんか……きてる……」') },
+          ],
+        },
+        {
+          conditions: [condition('flavorValue', 'eq', { valueKey: 'enemyWillOrgasm', value: true })],
+          lines: [
+            { kind: 'quote', text: l('"Mmph...! ...Hah. Almost... don\'t pull out..."', '「んむ……！……はぁ。もう少し……抜かないで……」') },
+            { kind: 'quote', text: l('"Mmph...! ...Pwah. You\'re close... I can feel it..."', '「んっ……！……ぷはっ。イきそう……分かる……」') },
+            { kind: 'narration', text: l('{player} keeps her throat open, breathing in short gasps between.', '{player}は喉を開いたまま、隙間で短く息を吸っている。') },
+          ],
+        },
+        {
+          conditions: [condition('enemyOrgasmAftershocks', 'eq', { target: 'selectedEnemy', value: true })],
+          lines: [
+            { kind: 'quote', text: l('"Pwah... hah... you thought that was it?"', '「ぷはっ……はぁ……終わりだと思った？」') },
+            { kind: 'quote', text: l('"Hah... I can take it deeper this time..."', '「はぁ……今度は、もっと奥まで……」') },
+            { kind: 'quote', text: l('"Mmph...! ...Pwah. Again. No hands."', '「んむ……！……ぷはっ。もう一回。手は使わない」') },
+          ],
+        },
+        {
+          conditions: [condition('status', 'has', { target: 'player', status: 'DesperateToCum' })],
+          lines: [
+            { kind: 'quote', text: l('"Mmph...♡ ...Hah. I can\'t... think..."', '「んむぅ……♡ ……はぁ。もう、何も……」') },
+            { kind: 'quote', text: l('"Mmph...! ...Pwah. More... deeper..."', '「んむっ……！……ぷはっ。もっと……奥……」') },
+            { kind: 'narration', text: l('{player} takes it deep without pause, lost in the feeling.', '{player}は息を整えるのもせず、奥まで咥えこんでいる。') },
+          ],
+        },
+        {
+          conditions: [condition('status', 'has', { target: 'player', statuses: ['Horny', 'InHeat', 'Frustrated'] })],
+          lines: [
+            { kind: 'quote', text: l('"Hah... it hurts... but I still want it deeper..."', '「はぁ……苦しいのに……もっと、奥がいい……」') },
+            { kind: 'quote', text: l('"Mmph...! ...Pwah. Again... deeper..."', '「んむ……！……ぷはっ。もう一回……奥まで……」') },
+            { kind: 'narration', text: l('{player} catches a short breath, then takes it deep again.', '{player}は短く息を吸ってから、また奥まで咥えこむ。') },
+          ],
+        },
+        {
+          lines: [
+            { kind: 'quote', text: l('"...I\'ll take it. All the way. No hands."', '「……やる。奥まで。手は使わない」') },
+            { kind: 'quote', text: l('"Hah... this is going to be rough... but I\'ll do it."', '「はぁ……これは、きつそう……でも、やる」') },
+            { kind: 'narration', text: l('{player} takes a short breath, then opens her throat and takes it deep without her hands.', '{player}は短く息を吸ってから、手を使わずに喉の奥まで咥えこむ。') },
+            { kind: 'narration', text: l('{player} steadies herself, then swallows it down in one motion.', '{player}は身を固めてから、一気に奥まで咥えこんだ。') },
+          ],
+        },
+      ],
+    },
+  }),
+// ===================================================================
   titjob: defineCard({
     name: l('Titjob', 'パイズリ'),
 // ===================================================================
