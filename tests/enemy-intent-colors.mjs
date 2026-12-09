@@ -13,6 +13,7 @@ const code=ts.transpileModule(`class Harness {${methods}}`,{compilerOptions:{tar
 const Harness=new Function('ENEMY_INTENT_COLORS','localize',`${code};return Harness;`)(colors,x=>x);
 const h=new Harness();h.player={};h.enemy={};h.effectAmount=e=>e.amount;h.effectRepeatCount=e=>e.times??1;h.modifiedPlayerHpDamage=x=>x*2;
 h.intentPlayerEpDamagePreview=()=>({raw:7,modified:9});
+h.modifiedEnemyEpDamage=amount=>amount;
 const effect=(kind,target,amount,times=1)=>({kind,target,amount,times});
 
 test('HP/EP self damage uses the same configured colors as attacks, without merging amounts',()=>{

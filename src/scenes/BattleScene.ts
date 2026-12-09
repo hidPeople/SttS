@@ -2636,7 +2636,7 @@ export class BattleScene extends Phaser.Scene {
     target: Player | Enemy,
     context?: BattleEventContext,
   ): number {
-    const baseAmount = this.effectBaseAmountForContext(effect, target);
+    const baseAmount = this.effectAmount(effect, target);
     const randomizedAmount = effect.randomAmount
       ? Phaser.Math.Between(Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max))
       : baseAmount;
@@ -2644,14 +2644,6 @@ export class BattleScene extends Phaser.Scene {
       return randomizedAmount * (context.statusStacks ?? 1);
     }
     return randomizedAmount;
-  }
-
-  private effectBaseAmountForContext(effect: EffectDefinition, target: Player | Enemy): number {
-    if (effect.kind === 'epDamage' && target instanceof Player && !effect.percentOf) {
-      return effect.amount;
-    }
-
-    return this.effectAmount(effect, target);
   }
 
   private async addEffectCardsToHand(
@@ -3816,31 +3808,20 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private effectAmount(effect: EffectDefinition, target: Player | Enemy): number {
-    if (effect.percentOf === 'targetMaxEp' && target instanceof Enemy) {
-      return Math.ceil(target.maxEp * effect.amount);
+    let basis = 1;
+    if ((effect.percentOf === 'targetMaxEp' || effect.percentOf === 'selfMaxEp') && target instanceof Enemy) {
+      basis = target.maxEp;
+    } else if (effect.percentOf === 'selfCurrentHp' && target instanceof Enemy) {
+      basis = target.hp;
+    } else if (effect.percentOf === 'playerMaxHp') {
+      basis = this.player.maxHp;
+    } else if (effect.percentOf === 'playerMaxEp') {
+      basis = this.playerEffectiveMaxEp();
+    } else if (effect.percentOf === 'playerBaseMaxEp') {
+      basis = this.player.maxEp;
     }
-
-    if (effect.percentOf === 'selfCurrentHp' && target instanceof Enemy) {
-      return Math.ceil(target.hp * effect.amount);
-    }
-
-    if (effect.percentOf === 'selfMaxEp' && target instanceof Enemy) {
-      return Math.ceil(target.maxEp * effect.amount);
-    }
-
-    if (effect.percentOf === 'playerMaxHp') {
-      return Math.ceil(this.player.maxHp * effect.amount);
-    }
-
-    if (effect.percentOf === 'playerMaxEp') {
-      return Math.ceil(this.playerEffectiveMaxEp() * effect.amount);
-    }
-
-    if (effect.percentOf === 'playerBaseMaxEp') {
-      return Math.ceil(this.player.maxEp * effect.amount);
-    }
-
-    return Math.ceil(effect.amount);
+    const raw = basis * effect.amount;
+    return effect.kind === 'epDamage' ? raw : Math.ceil(raw);
   }
 
   private createStatusTooltip(): void {
@@ -5192,7 +5173,7 @@ export class BattleScene extends Phaser.Scene {
         const targets = this.effectTargets(effect, context);
         const baseAmounts: number[] = [], amounts: number[] = [];
         for (const target of targets) {
-          const rawValues = effect.kind === 'blockToHpDamage' ? [Math.min(this.player.block, Math.ceil(this.player.block * effect.amount))] : effect.randomAmount ? [Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)] : [this.effectBaseAmountForContext(effect, target)];
+          const rawValues = effect.kind === 'blockToHpDamage' ? [Math.min(this.player.block, Math.ceil(this.player.block * effect.amount))] : effect.randomAmount ? [Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)] : [this.effectAmount(effect, target)];
           for (const raw of rawValues) {
             baseAmounts.push(raw);
             let amount = raw;
@@ -5212,7 +5193,7 @@ export class BattleScene extends Phaser.Scene {
 
   private cardPreviewEffectAmount(definition: CardDefinition, effect: EffectDefinition): number {
     const target = effect.target === 'player' || effect.target === 'self' ? this.player : this.cardPrimaryTargetEnemy(definition, this.enemy);
-    return target ? this.effectBaseAmountForContext(effect, target) : effect.amount;
+    return target ? this.effectAmount(effect, target) : effect.amount;
   }
 
   private cardPreviewEffectTimes(definition: CardDefinition, effect: EffectDefinition): number {
@@ -5658,7 +5639,7 @@ export class BattleScene extends Phaser.Scene {
         const repeatContext = this.effectRepeatContext(effect, targetContext, repeat);
         // Only promise an orgasm for guaranteed damage; never roll RNG just to select dialogue.
         if (this.effectChance(effect, repeatContext) < 1) continue;
-        const raw = effect.randomAmount ? Math.ceil(effect.randomAmount.min) : this.effectBaseAmountForContext(effect, enemy);
+        const raw = effect.randomAmount ? Math.ceil(effect.randomAmount.min) : this.effectAmount(effect, enemy);
         total += Math.max(0, this.modifiedEnemyEpDamage(raw, enemy));
       }
     }
@@ -6423,7 +6404,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private modifiedPlayerEpDamage(amount: number, parts: EpDamagePart[] = ['M']): number {
-    return this.roundModifiedPlayerEpDamage(amount, amount * this.playerEpDamageMultiplier(parts));
+    return this.finalEpDamage(amount, this.playerEpDamageMultiplier(parts));
   }
 
   private modifiedPlayerHpDamage(amount: number): number {
@@ -6484,7 +6465,7 @@ export class BattleScene extends Phaser.Scene {
     multiplier *= this.statusRuntime.growthMultiplier(enemy);
     if (copiedPart) multiplier = this.playerEpDamageMultiplier([copiedPart]);
     const base = amount + passiveBonus;
-    return multiplier === 1 ? base : Math.ceil(base * multiplier);
+    return this.finalEpDamage(base, multiplier);
   }
 
   private modifiedPlayerEpDamageForCard(
@@ -6511,7 +6492,7 @@ export class BattleScene extends Phaser.Scene {
       for (let repeat = 0; repeat < repeats; repeat++) {
         const repeatContext = this.effectRepeatContext(effect, projectedContext, repeat);
         if (effect.chance !== undefined && this.effectChance(effect, repeatContext) < 1) continue;
-        const stacks = effect.stacks ?? (effect.randomAmount ? Math.ceil(effect.randomAmount.min) : this.effectBaseAmountForContext(effect, projected));
+        const stacks = effect.stacks ?? (effect.randomAmount ? Math.ceil(effect.randomAmount.min) : this.effectAmount(effect, projected));
         if (stacks <= 0 || (statusDefinition.singleStack && projected.hasStatus(effect.status))) continue;
         if (!evaluateConditions(statusDefinition.applyConditions, { ...repeatContext, actor: projected, statusOwner: projected })) continue;
         const current = this.highestStatusInGroup(projected, 'arousal');
@@ -6521,23 +6502,19 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    return this.roundModifiedPlayerEpDamage(
+    return this.finalEpDamage(
       amount,
-      amount
-      * this.epDamageMultiplierForArousal(this.highestStatusInGroup(projected, 'arousal'))
+      this.epDamageMultiplierForArousal(this.highestStatusInGroup(projected, 'arousal'))
       * this.playerNonArousalEpDamageMultiplier()
       * this.playerSensitivityEpDamageMultiplier(parts),
     );
   }
 
-  private roundModifiedPlayerEpDamage(baseAmount: number, modifiedAmount: number): number {
-    if (baseAmount <= 0 || modifiedAmount <= 0) {
-      return 0;
-    }
-
-    return Number.isInteger(baseAmount)
-      ? Math.ceil(modifiedAmount)
-      : Math.floor(modifiedAmount);
+  private finalEpDamage(baseAmount: number, multiplier: number): number {
+    const damage = Math.max(0, baseAmount * multiplier);
+    // Decimal multipliers can land one floating-point step below an integer (15 × 1.5 × 1.2 = 27).
+    const integerAbove = Math.ceil(damage);
+    return integerAbove - damage <= Number.EPSILON * damage ? integerAbove : Math.floor(damage);
   }
 
   private playerEpDamageMultiplier(parts: EpDamagePart[] = ['M']): number {
@@ -8761,7 +8738,11 @@ export class BattleScene extends Phaser.Scene {
   ): number {
     return intent.effects
       .filter((effect) => effect.kind === kind && effect.target === target)
-      .reduce((sum, effect) => sum + this.effectAmount(effect, target === 'self' ? enemy : this.player) * this.effectRepeatCount(effect), 0);
+      .reduce((sum, effect) => {
+        const base = this.effectAmount(effect, target === 'self' ? enemy : this.player);
+        const amount = kind === 'epDamage' && target === 'self' ? this.modifiedEnemyEpDamage(base, enemy, false) : base;
+        return sum + amount * this.effectRepeatCount(effect);
+      }, 0);
   }
 
   private renderEnemyIntentText(

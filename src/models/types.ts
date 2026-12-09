@@ -20,7 +20,7 @@ export type EffectKind =
   | 'chooseEffect' // choicesから1つ実行。growthUses回まで、未選択効果の倍率を1段増やす。player専用、amount=0。
   | 'clearConnections' // 対象敵のconnectionPartsにある挿入・侵入を解除。amount=0。
   | 'hpDamage' // HP攻撃: target=対象, amount>=0; options: attackAttribute, percentOf, randomAmount, perStack。
-  | 'epDamage' // EP攻撃: target=対象, amount>=0（プレイヤーには小数可）; options: epDamageParts/epDamagePartMode, attackAttribute, percentOf, randomAmount, perStack。
+  | 'epDamage' // EP攻撃: target=対象, amount>=0（小数可、全倍率適用後に切捨て）; options: epDamageParts/epDamagePartMode, attackAttribute, percentOf, randomAmount, perStack。
   | 'hpHeal' // HP回復: target=対象, amount>=0; options: percentOf, randomAmount, perStack。最大HPまで回復。
   | 'epHeal' // EP減少: target=対象, amount>=0; options: percentOf, randomAmount, perStack。下限0。プレイヤーEPがEPReserveを下回るとReserveも同値へ減少。
   | 'epReserveHeal' // EPReserve減少: target=player, amount>=0; options: percentOf, randomAmount, perStack。下限0。
@@ -175,7 +175,7 @@ export type EffectTiming = typeof EFFECT_TIMINGS[keyof typeof EFFECT_TIMINGS];
 
 export type HpDrainValue = number | 'targetMaxEp';
 export type EpRatioBase = 'playerMaxEp' | 'playerCurrentEp' | 'playerEpReserve'; // 割合設定の基準: 有効最大EP / 実行直前の現在EP / 実行直前のEPリセット下限。
-export type EffectPercentOf = 'playerMaxHp' | 'playerMaxEp' | 'playerBaseMaxEp' | 'selfCurrentHp' | 'selfMaxEp' | 'targetMaxEp'; // amountを倍率として基準値×amountを切上げ。playerMaxEp=補正後、playerBaseMaxEp=補正前。self*/targetMaxEpは効果対象の敵を参照。
+export type EffectPercentOf = 'playerMaxHp' | 'playerMaxEp' | 'playerBaseMaxEp' | 'selfCurrentHp' | 'selfMaxEp' | 'targetMaxEp'; // 基準値×amount。epDamageは端数を保持し、他は切上げ。playerMaxEp=補正後、playerBaseMaxEp=補正前。self*/targetMaxEpは効果対象の敵を参照。
 export type CardAddVariant = 'default' | 'purgeForStatusOwner' | 'pulloutForStatusOwner' | 'wriggleFreeForStatusOwner';
 
 export interface StatusApplication {
@@ -275,7 +275,7 @@ export interface EffectDefinition {
   target: EffectTarget; // 必須: 効果対象。プレイヤー専用効果にはplayerを指定。
   amount: number; // 必須: 基本量（通常0以上）。割合設定は0～1、energyGainは負数可。未使用の効果は0。
   times: number; // 1以上の整数。effect()では省略時1。status/drawCards/addCardToHandは繰返し対象外。
-  percentOf?: EffectPercentOf; // 基準値×amountを切上げて効果量にする。直接割合設定の2種には使用しない。
+  percentOf?: EffectPercentOf; // 基準値×amount。epDamageは端数を保持し、他は切上げ。直接割合設定の2種には使用しない。
   ratioBase?: EpRatioBase; // setEpRatio/setEpReserveRatio専用。省略時playerMaxEp。選択した基準値×amountを切捨て、繰返し時は毎回再取得。
   status?: StatusEffect; // status時必須。removeStatusの解除対象、部位別追加カードの原因状態にも使用。
   statusGroup?: string; // removeStatus用: 状態定義のexclusiveGroupに一致する状態をまとめて解除。

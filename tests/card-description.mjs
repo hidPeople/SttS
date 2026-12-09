@@ -111,7 +111,7 @@ test('battle arousal projection uses actual group rank rules and leaves live sta
   class Player { } class Enemy { }
   const Battle = new Function('Player', 'Enemy', 'STATUS_DESCRIPTIONS', 'SETTINGS_STATE', 'cardDescriptionLines', 'statusTargetAllowed', 'evaluateConditions', 'receivedEpDamage', code + ';return Battle;')(Player, Enemy, STATUS_DESCRIPTIONS, { language: 'ja' }, lines, () => true, () => true, (_p, amount) => ({ amount }));
   const b = new Battle(); b.player = new Player(); b.player.statuses = new Map([['Horny', 1]]);
-  Object.assign(b, { cardPrimaryTargetEnemy: () => undefined, battleEventContext: c => c, effectTargets: () => [b.player], effectChance: () => 1, cardPreviewEffectTimes: () => 1, effectBaseAmountForContext: e => e.kind === 'status' ? 1 : 20, modifiedPlayerEpDamageForCard: () => 30, resolvePlayerEpDamageParts: () => [], isEnemyTargetEffect: e => e.target === 'selectedEnemy' });
+  Object.assign(b, { cardPrimaryTargetEnemy: () => undefined, battleEventContext: c => c, effectTargets: () => [b.player], effectChance: () => 1, cardPreviewEffectTimes: () => 1, effectAmount: e => e.kind === 'status' ? 1 : 20, modifiedPlayerEpDamageForCard: () => 30, resolvePlayerEpDamageParts: () => [], isEnemyTargetEffect: e => e.target === 'selectedEnemy' });
   const result = b.cardEffectDisplay(cards.rubOneOut).lines;
   assert.match(text(result), /自身のムラムラが火照りに変化する/);
   assert.deepEqual([...b.player.statuses], [['Horny', 1]]);
@@ -136,7 +136,7 @@ test('cowgirl hand text separates multiple targets from repeated self damage', (
   Object.assign(b, {
     cardPrimaryTargetEnemy: () => enemies[0], battleEventContext: c => c,
     effectTargets: e => e.target === 'player' ? [b.player] : enemies,
-    effectChance: () => 1, effectBaseAmountForContext: e => e.amount,
+    effectChance: () => 1, effectAmount: e => e.amount,
     modifiedEnemyEpDamage: amount => amount + 2, modifiedPlayerEpDamageForCard: () => 6,
     resolvePlayerEpDamageParts: () => [], cowgirlInsertedTargets: () => enemies,
     isEnemyTargetEffect: e => e.target === 'selectedEnemy',

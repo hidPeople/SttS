@@ -14,7 +14,7 @@ try {
 const { Player, Enemy, CARD_DEFINITIONS: cards, STATUS_DESCRIPTIONS, PLAYER_DEFINITION, ENEMY_DEFINITIONS, effect, condition } = modules;
 const source = ts.createSourceFile('battle.ts', fs.readFileSync('src/scenes/BattleScene.ts', 'utf8'), 99, true);
 const cls = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
-const methods = ['modifiedPlayerEpDamageForCard', 'roundModifiedPlayerEpDamage', 'currentPlayerArousalStatus', 'highestStatusInGroup', 'nextArousalStatus', 'nextStatusForGroup', 'statusForGroupRank', 'maxStatusGroupRank', 'isArousalStatus', 'cardEffectsInExecutionOrder', 'effectsByPriority', 'isEnemyTargetEffect', 'cardPlayerEpDamagePreview', 'cardWillCausePlayerOrgasm', 'cardEffectDisplay', 'cardPreviewEffectAmount', 'cardPreviewEffectTimes', 'effectRepeatCount', 'effectRepeatContext', 'epDamageMultiplierForArousal', 'effectTargets', 'playerNonArousalEpDamageMultiplier', 'effectChance', 'chanceBonusFromStatus', 'chanceBonusTarget'];
+const methods = ['modifiedPlayerEpDamageForCard', 'finalEpDamage', 'currentPlayerArousalStatus', 'highestStatusInGroup', 'nextArousalStatus', 'nextStatusForGroup', 'statusForGroupRank', 'maxStatusGroupRank', 'isArousalStatus', 'cardEffectsInExecutionOrder', 'effectsByPriority', 'isEnemyTargetEffect', 'cardPlayerEpDamagePreview', 'cardWillCausePlayerOrgasm', 'cardEffectDisplay', 'cardPreviewEffectAmount', 'cardPreviewEffectTimes', 'effectRepeatCount', 'effectRepeatContext', 'epDamageMultiplierForArousal', 'effectTargets', 'playerNonArousalEpDamageMultiplier', 'effectChance', 'chanceBonusFromStatus', 'chanceBonusTarget'];
 const code = ts.transpileModule(`class Harness {${methods.map(name => cls.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n')}}`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const dependencies = { ...modules, Phaser: { Math: { Clamp: (value, min, max) => Math.max(min, Math.min(max, value)) } }, SETTINGS_STATE: { language: 'ja' }, localize: modules.localize };
 const Harness = new Function(...Object.keys(dependencies), `${code};return Harness;`)(...Object.values(dependencies));
@@ -27,7 +27,7 @@ function setup() {
   h.isPlayerTurn = true;
   h.battleEventContext = context => ({ sourceName: 'test', player: h.player, actor: h.player, enemies: h.enemies, selectedEnemy: h.enemy, ...context });
   h.cardPrimaryTargetEnemy = () => h.enemy;
-  h.effectBaseAmountForContext = e => e.percentOf === 'playerMaxEp' ? e.amount * 100 : e.amount;
+  h.effectAmount = e => e.percentOf === 'playerMaxEp' ? e.amount * 100 : e.amount;
   h.resolvePlayerEpDamageParts = e => e.epDamageParts ?? ['V'];
   h.playerEffectiveMaxEp = () => 100;
   h.statusRuntime = { growthMultiplier: () => 1 };

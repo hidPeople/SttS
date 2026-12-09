@@ -281,7 +281,7 @@
 | <code>target</code> | 必須 | <code>EffectTarget</code> | 必須: 効果対象。プレイヤー専用効果にはplayerを指定。 |
 | <code>amount</code> | 必須 | <code>number</code> | 必須: 基本量（通常0以上）。割合設定は0～1、energyGainは負数可。未使用の効果は0。 |
 | <code>times</code> | 必須 | <code>number</code> | 直書きでは必須。effect()のoptionsでは任意、省略1。一部kindは繰返し対象外。 |
-| <code>percentOf</code> | 任意 | <code>EffectPercentOf</code> | 基準値×amountを切上げて効果量にする。直接割合設定の2種には使用しない。 |
+| <code>percentOf</code> | 任意 | <code>EffectPercentOf</code> | 基準値×amount。epDamageは端数を保持し、他は切上げ。直接割合設定の2種には使用しない。 |
 | <code>ratioBase</code> | 任意 | <code>EpRatioBase</code> | setEpRatio/setEpReserveRatio専用。省略時playerMaxEp。選択した基準値×amountを切捨て、繰返し時は毎回再取得。 |
 | <code>status</code> | 任意 | <code>StatusEffect</code> | statuses.ts / STATUS_DESCRIPTIONS（StatusEffect）。status時必須。removeStatusの解除対象、部位別追加カードの原因状態にも使用。 |
 | <code>statusGroup</code> | 任意 | <code>string</code> | removeStatus用: 状態定義のexclusiveGroupに一致する状態をまとめて解除。 |

@@ -11,7 +11,7 @@
 | kind | amountと必須オプション | 動作・制限 |
 | --- | --- | --- |
 | hpDamage | 非負の基本量 | HP攻撃。ブロックと補正を適用 |
-| epDamage | 非負の基本量。部位指定はepDamageParts等 | EPを増やす。プレイヤーは最終値1未満を実ダメージにしない |
+| epDamage | 非負の基本量。部位指定はepDamageParts等 | プレイヤー・敵ともに、1ヒットごとに全倍率を掛けた最後に小数点以下を切り捨てる。1未満なら0。固定被ダメージや感覚共有による転送は確定値を使う |
 | hpHeal | 非負の基本量 | HPを最大値まで回復 |
 | epHeal | 非負の基本量 | EPを減らす。プレイヤーが下限を割ると下限も下げる |
 | epReserveHeal | 非負の基本量、player | EPリセット下限を減らす |
@@ -44,7 +44,7 @@ EP直接設定は絶頂を発生させません。現在EPを下限より下へ�
 | targetConditions | 対象ごとのConditionDefinition配列（AND）。省略時制限なし。selectedEnemyは解決対象の敵 |
 | textId | カード内一意の説明用ID。[カード説明](cards.md)で参照 |
 | times | 繰り返し回数、1以上の整数。省略1。ただしstatus／ドロー／手札追加では使用しない |
-| percentOf | amountを倍率として基準値×amountを切上げ。EffectPercentOfから選択 |
+| percentOf | EffectPercentOfで選んだ基準値にamountを掛ける。epDamageは端数を倍率計算まで保持し、他の効果はここで切り上げる |
 | ratioBase | EP割合直接設定専用。上記の3種。他の効果には使わない |
 | status / statusGroup / stacks | statuses.tsの状態ID／exclusiveGroup名／正の付与数 |
 | attackAttribute | types.tsのAttackAttribute。攻撃素材はsprites.tsのDAMAGE_SPRITE_EFFECTS |

@@ -78,9 +78,9 @@ test('Orgasm prediction uses target, modified damage and repetitions without rol
  const {h,enemy,context}=setup();h.isPlayerTurn=true;
  h.cardEffectsInExecutionOrder=d=>d.effects;h.effectTargets=e=>e.target==='selectedEnemy'?[enemy]:[h.player];
  h.effectRepeatCount=e=>e.times??1;h.effectRepeatContext=(e,c)=>c;h.effectChance=e=>e.chance??1;
- h.effectBaseAmountForContext=e=>e.amount;h.modifiedEnemyEpDamage=n=>Math.ceil(n*1.5);
+ h.effectAmount=e=>e.amount;h.modifiedEnemyEpDamage=n=>Math.floor(n*1.5);
  const def={effects:[{kind:'epDamage',target:'selectedEnemy',amount:3}]};
- enemy.ep=enemy.maxEp-5;assert.equal(h.cardWillCauseEnemyOrgasm(def,enemy,context),true);
+ enemy.ep=enemy.maxEp-4;assert.equal(h.cardWillCauseEnemyOrgasm(def,enemy,context),true);
  enemy.ep--;assert.equal(h.cardWillCauseEnemyOrgasm(def,enemy,context),false);
  def.effects[0].times=2;assert.equal(h.cardWillCauseEnemyOrgasm(def,enemy,context),true);
  def.effects[0].chance=0.5;assert.equal(h.cardWillCauseEnemyOrgasm(def,enemy,context),false);

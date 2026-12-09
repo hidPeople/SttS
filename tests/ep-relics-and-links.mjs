@@ -12,7 +12,7 @@ try {
 const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, CARD_DEFINITIONS, STATUS_DESCRIPTIONS, EFFECT_TIMINGS, FLAVOR_EVENTS, StatusRuntime, effect: makeEffect } = m;
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
-const names = ['presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'applyExclusiveStatus', 'highestStatusInGroup', 'nextStatusForGroup', 'maxStatusGroupRank', 'statusForGroupRank', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'roundModifiedPlayerEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
+const names = ['effectAmount', 'intentPlayerEpDamagePreview', 'intentEffectTotal', 'presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'applyExclusiveStatus', 'highestStatusInGroup', 'nextStatusForGroup', 'maxStatusGroupRank', 'statusForGroupRank', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'finalEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
 const methods = [...names, 'resolveFlavorLines'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const motionServer = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
@@ -219,11 +219,11 @@ test('per-turn status growth changes actual EP damage; sensitivity copying repla
   enemy.addStatus('SuccubusFluid', 2);
   assert.equal(s.modifiedEnemyEpDamage(100, enemy), 100);
   s.statusRuntime.advance(s.player, s.enemies, 0);
-  assert.equal(s.modifiedEnemyEpDamage(100, enemy), Math.ceil(100 * 1.1 ** 2));
+  assert.equal(s.modifiedEnemyEpDamage(100, enemy), Math.floor(100 * 1.1 ** 2));
   enemy.addStatus('SensitivityTransfer');
   assert.equal(s.modifiedEnemyEpDamage(100, enemy), 100);
   enemy.statuses.delete('SensitivityTransfer');
-  assert.equal(s.modifiedEnemyEpDamage(100, enemy), Math.ceil(100 * 1.1 ** 2));
+  assert.equal(s.modifiedEnemyEpDamage(100, enemy), Math.floor(100 * 1.1 ** 2));
 });
 
 test('effect-level chance rolls per target and only an applied status activates a relic once', async t => {
@@ -357,9 +357,9 @@ test('sensitivity transfer reads all player factors live using C, replacing the 
   const s = fresh(['contractSigil']); s.enemy.addStatus('SensitivityTransfer');
   s.enemy.addStatus('Aphrodisiac'); s.levels = { C: 2, M: 5 };
   s.player.addStatus('Horny'); s.player.addStatus('Aphrodisiac'); s.player.orgasmCount = 100;
-  assert.equal(s.modifiedEnemyEpDamage(4, s.enemy, false), Math.ceil(4 * 1.5 * 1.5 * 1.5 * 1.001 ** 100));
+  assert.equal(s.modifiedEnemyEpDamage(4, s.enemy, false), Math.floor(4 * 1.5 * 1.5 * 1.5 * 1.001 ** 100));
   s.player.statuses.delete('Horny'); s.player.orgasmCount = 500; s.levels.C = 3;
-  assert.equal(s.modifiedEnemyEpDamage(4, s.enemy, false), Math.ceil(4 * 2 * 1.5 * 1.001 ** 500));
+  assert.equal(s.modifiedEnemyEpDamage(4, s.enemy, false), Math.floor(4 * 2 * 1.5 * 1.001 ** 500));
   s.enemy.statuses.delete('SensitivityTransfer'); assert.equal(s.modifiedEnemyEpDamage(4, s.enemy, false), 6);
 });
 
@@ -376,13 +376,13 @@ test('leg-day damage targets only InsertV, sums rounded skipped hits, and starts
   const phase = s.withOrgasmRelicDamage(async () => {
     assert.equal(s.hits.length, 0);
     s.hits.push({ player: true }); s.startOrgasmRelicDamage();
-    assert.deepEqual(s.hits, [{ player: true }, { x: 1, amount: 6 }]);
+    assert.deepEqual(s.hits, [{ player: true }, { x: 1, amount: 3 }]);
   }, s.testRelicHits);
   await Promise.resolve(); finish(); await phase;
-  assert.equal(s.enemy.ep, 6); assert.equal(s.enemies[1].ep, 0); assert.equal(s.testRelicHits.length, 0);
+  assert.equal(s.enemy.ep, 3); assert.equal(s.enemies[1].ep, 0); assert.equal(s.testRelicHits.length, 0);
   assert.deepEqual(pulses, ['neverSkipPussyDay'], 'aggregated damage starts one activation');
   s.queuePlayerOrgasmRelicDamage(s.testRelicHits); await s.withOrgasmRelicDamage(async () => {}, s.testRelicHits);
-  assert.equal(s.enemy.ep, 8, 'fires even without player HP damage');
+  assert.equal(s.enemy.ep, 4, 'fires even without player HP damage');
   assert.deepEqual(pulses, ['neverSkipPussyDay', 'neverSkipPussyDay']);
   s.queuePlayerOrgasmRelicDamage(s.testRelicHits); s.enemy.hp = 0;
   await s.withOrgasmRelicDamage(async () => {}, s.testRelicHits);
@@ -756,4 +756,23 @@ test('pre-reset self EP damage uses the multiplier at the hit and reaches the ne
   assert.deepEqual(s.hits, []);
   burst.flush();
   assert.deepEqual(s.hits, [{ x: 0, amount: 6 }]);
+});
+test('EP damage floors each hit only after all multipliers, including percentage-based hits', () => {
+  const s = fresh();
+  const hit = makeEffect('epDamage', 'player', 0.00175, { percentOf: 'playerMaxEp', times: 2 });
+  const raw = s.effectAmount(hit, s.player);
+  assert.equal(raw, 1.75);
+  assert.equal(s.finalEpDamage(15, 1.5 * 1.2), 27);
+  assert.equal(s.finalEpDamage(1, 1.9999999), 1);
+  for (const [multiplier, expected] of [[0.5, 0], [1.001, 1], [1.5, 1], [2, 2]]) {
+    s.playerEpDamageMultiplier = () => multiplier;
+    s.statusRuntime.growthMultiplier = () => multiplier;
+    assert.equal(s.modifiedPlayerEpDamage(1), expected);
+    assert.equal(s.modifiedEnemyEpDamage(1, s.enemy, false), expected);
+  }
+  const intent = { label: s.enemy.definition.name, effects: [hit, { ...hit, target: 'self' }] };
+  assert.deepEqual(s.intentPlayerEpDamagePreview(intent, s.enemy), { raw: 3.5, modified: 6 });
+  assert.equal(s.intentEffectTotal(intent, s.enemy, 'epDamage', 'self'), 6);
+  assert.equal(s.modifiedEnemyEpDamage(raw, s.enemy, false), 3);
+  assert.equal(s.effectAmount({ ...hit, kind: 'hpDamage' }, s.player), 2);
 });
