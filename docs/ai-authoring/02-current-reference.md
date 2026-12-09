@@ -1448,6 +1448,7 @@ const BODY_PART_DEFAULT_NAMES = [
 | `seduction` | l('Seduction', '誘惑') |
 | `handjob` | l('Handjob', '手コキ') |
 | `blowjob` | l('Blowjob', 'フェラチオ') |
+| `noHandsDeepthroat` | l('No-hands Deepthroat', 'ご奉仕セルフイラマ') |
 | `titjob` | l('Titjob', 'パイズリ') |
 | `cowgirlRiding` | l('Cowgirl riding', '騎乗位') |
 | `preparation` | l('Preparation', '準備') |
@@ -1934,7 +1935,7 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `789a4578e94931df74afcf06a85c175b6740247ec6645c347b131b775e882d55`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `3ecd3302e79093814aaac2e654d1bf031ccc5a25552fb05d599113db8b8f63fc`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -1942,7 +1943,7 @@ const BGM_BINDINGS = {
 | --- | --- |
 | docs/manual/assets.md | 699ffdd52ab4532dc798aba7143ad1b598388ca4791e000051aac61631303f3e |
 | docs/manual/audio.md | 330bdbdcc7dcc397c96f5b96f395990f054569ebae3947fa42891fd44405193e |
-| docs/manual/cards.md | 499d72827072b16d86ce42848c89f82adb9a9a5b87497e9bf7f8ba808dcfd6af |
+| docs/manual/cards.md | 443a04edc82931771ddde857b6a3ee6f432a693468dfaedce2fe7280e7bc718f |
 | docs/manual/combatants.md | 874c8620f35037e849c884872d711a1dc61d4132e6909ecb1978385309fdd66f |
 | docs/manual/editor.md | 7384834e420802bbae7fcfb6183d817b99d3bf7a6d504a721b9c764f082a6dce |
 | docs/manual/effects.md | 62891610f0c95a24557ab2c9471a6d414965c098ef947125981cc10c4353374a |
@@ -1950,7 +1951,7 @@ const BGM_BINDINGS = {
 | docs/manual/presentation.md | df58b97145f5c66b1ed6e0d76944d8046827042ae970ef7b9f360b675d49abd7 |
 | src/data/bgm.ts | 6554c76919da5908e17272a3b016bb990b4a1c57743360464997312dd99d8da6 |
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
-| src/data/cards.ts | 58445cd353257bf26e5383d7f462f6525a504d074393faf3a6543ef8cf7ab8e7 |
+| src/data/cards.ts | 018381f19c3a8c642c54c1710aeaabed39b0ced6088ffed449607ba554bea168 |
 | src/data/conversationTransitions.ts | 667208a22271c04c8f7c6fab3bbd04f5ff117daba974a8e7bdadc50443ea9aae |
 | src/data/conversations.ts | 1150c9f7f8543cb7475c7a55b63c6027ce7b69960f69780b25c4fe8962f9e76e |
 | src/data/effectBuilders.ts | a1477c8803209dfbe9977255d011ae6ab7be4cbe10c65c22330ab5c3e49da2ef |

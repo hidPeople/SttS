@@ -716,7 +716,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
         {
           conditions: [condition('flavorValue', 'eq', { valueKey: 'playerWillOrgasm', value: true }), condition('playerState', 'has', { playerState: 'Gagged' })],
           lines: [
-            { kind: 'quote', text: l('"Nn-gh...!"', '「んぐっ……っ！」') },
+            { kind: 'quote', text: l('"(Wait... why am I feeling it too? Not now...!)"', '「（ちょっと……なんであたしまで？　今はだめだって……！）」') },
             { kind: 'narration', text: l('{player} tenses without changing position.', '{player}は姿勢を変えずに身体を強張らせる。') },
           ],
         },
@@ -731,7 +731,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
         {
           conditions: [condition('playerState', 'has', { playerState: 'Gagged' })],
           lines: [
-            { kind: 'quote', text: l('"Nn-gh...!"', '「んぐっ……っ！」') },
+            { kind: 'quote', text: l('"(See? Knew I could do it. ...Ugh, that taste, though.)"', '「（ほらね、あたしなら余裕。……うぇ、すごい味……）」') },
             { kind: 'narration', text: l('{player} tenses without changing position.', '{player}は姿勢を変えずに身体を強張らせる。') },
           ],
         },
@@ -909,7 +909,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
           conditions: [condition('flavorValue', 'eq', { valueKey: 'playerCummed', value: true }), condition('flavorValue', 'eq', { valueKey: 'enemyCummed', value: false }), condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'male' })],
           lines: [
             { kind: 'quote', text: l('"Pwah... hah... did I... cum...?"', '「ぷはっ……はぁ……え……今、イった……？」') },
-            { kind: 'quote', text: l('"Hah... I... cummed...?"', '「はぁ……イっちゃった……？」') },
+            { kind: 'quote', text: l('"Wait... did I just come?"', '「はぁ……イっちゃった……？」') },
           ],
         },
         {
@@ -921,7 +921,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
         {
           conditions: [condition('flavorValue', 'eq', { valueKey: 'playerCummed', value: true }), condition('flavorValue', 'eq', { valueKey: 'enemyCummed', value: true }), condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'male' })],
           lines: [
-            { kind: 'quote', text: l('"Hah... I... cummed too...?"', '「はぁっ……あたしも……イった……？」') },
+            { kind: 'quote', text: l('"Hah... did I come too?"', '「はぁっ……あたしも……イった……？」') },
             { kind: 'quote', text: l('"Pwah... hah... my head\'s blank..."', '「ぷはっ……はぁ……頭、真っ白……」') },
           ],
         },
@@ -930,7 +930,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
         {
           conditions: [condition('flavorValue', 'eq', { valueKey: 'playerWillOrgasm', value: true }), condition('playerState', 'has', { playerState: 'Gagged' })],
           lines: [
-            { kind: 'quote', text: l('"Nn-gh... cough... mmph...!"', '「んぐっ……っ、げほっ……むぐっ……！」') },
+            { kind: 'quote', text: l('"(Finally... Wait. Me too...?)"', '「（やっと……って、待って。あたしまで……？）」') },
             { kind: 'narration', text: l('{player} flinches hard, throat still full.', '{player}は喉を塞がれたまま、身体を強く強張らせる。') },
           ],
         },
@@ -945,7 +945,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
         {
           conditions: [condition('playerState', 'has', { playerState: 'Gagged' })],
           lines: [
-            { kind: 'quote', text: l('"Nn-gh... cough...!"', '「んぐぅ……っ、げほっ……！」') },
+            { kind: 'quote', text: l('"(Took you long enough. A little credit here?)"', '「（……遅っ。あたし、結構がんばったんだけど！）」') },
             { kind: 'narration', text: l('{player} tenses, throat still blocked.', '{player}は喉を塞がれたまま、身体を強張らせる。') },
           ],
         },
@@ -1042,7 +1042,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
         {
           conditions: [condition('flavorValue', 'eq', { valueKey: 'playerWillOrgasm', value: true })],
           lines: [
-            { kind: 'quote', text: l('"Mmph...! ...W-Wait... if you go that deep, I\'ll..."', '「んぶっ……！……ちょ、待って……奥までだと、あたしが……」') },
+            { kind: 'quote', text: l('"W-wait... if I keep this up, I\'ll..."', '「ちょ、待って……このままだと、あたしが……」') },
             { kind: 'quote', text: l('"Mmph...! ...Pwah, hah... something\'s... happening..."', '「んむっ……！……ぷはっ、はぁ……なんか……きてる……」') },
           ],
         },
@@ -1080,7 +1080,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
         },
         {
           lines: [
-            { kind: 'quote', text: l('"...I\'ll take it. All the way. No hands."', '「……やる。奥まで。手は使わない」') },
+            { kind: 'quote', text: l('"Hands? Who needs them? ...Just watch."', '「手？　使わなくても余裕だって。……見ててよ」') },
             { kind: 'quote', text: l('"Hah... this is going to be rough... but I\'ll do it."', '「はぁ……これは、きつそう……でも、やる」') },
             { kind: 'narration', text: l('{player} takes a short breath, then opens her throat and takes it deep without her hands.', '{player}は短く息を吸ってから、手を使わずに喉の奥まで咥えこむ。') },
             { kind: 'narration', text: l('{player} steadies herself, then swallows it down in one motion.', '{player}は身を固めてから、一気に奥まで咥えこんだ。') },

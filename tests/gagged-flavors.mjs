@@ -22,6 +22,28 @@ const resolve=(entries,c)=>h.resolveFlavorLines(entries,c);
 const quotes=lines=>lines.filter(l=>l.kind==='quote');
 const narr=lines=>lines.filter(l=>l.kind==='narration');
 const thought=l=>/^"\(/.test(l.text.en)&&/^「[（(]/.test(l.text.ja);
+
+test('M self-damage cards use distinct inner thoughts for enemy-only and mutual orgasm predictions', () => {
+  for (const id of ['blowjob', 'noHandsDeepthroat']) {
+    const context = fresh(null);
+    const card = cards[id];
+    context.player.activeCardSelfEpParts = card.effects
+      .filter(effect => effect.kind === 'epDamage' && effect.target === 'player')
+      .flatMap(effect => effect.epDamageParts ?? []);
+    const variants = [false, true].map(playerWillOrgasm => {
+      const lines = quotes(resolve(card.flavors['battle.enemyOrgasm'], {
+        ...context, card, flavorValues: { playerWillOrgasm },
+      }));
+      assert.ok(lines.length && lines.every(thought), id);
+      return lines;
+    });
+    for (const language of ['en', 'ja']) {
+      const enemyOnly = new Set(variants[0].map(line => line.text[language]));
+      assert.ok(variants[1].every(line => !enemyOnly.has(line.text[language])), id);
+    }
+  }
+});
+
 function safe(lines){for(const l of quotes(lines)){
  if(thought(l))continue;
  // Approved short utterances, including pre-existing M-specific sound effects.
