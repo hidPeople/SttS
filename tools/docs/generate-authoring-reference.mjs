@@ -180,10 +180,12 @@ ref += '\n### 敵の条件で使うローカル定数と部位判定ヘルパー
 for (const st of source(enemyPath).statements) {
   if (ts.isVariableStatement(st)) for (const d of st.declarationList.declarations) {
     const name = d.name.getText();
-    if (['inserted', 'intruded', 'charmIntentConditions', 'bindingIntentConditions', 'playerNotBound', 'notInserted', 'hasInserted', 'hasInsertedA', 'hasInsertedV', 'notIntruded', 'hasIntruded', 'hasIntrudedA', 'hasIntrudedV', 'notIntrudedM', 'hasBothIntruded', 'hasOnlyIntrudedA', 'hasOnlyIntrudedV', 'noInsertAt', 'noInsertOrIntrusionAt', 'hasInsertOrIntrusionAt'].includes(name)) ref += code(variable(enemyPath, name));
+    if (['inserted', 'intruded', 'charmIntentConditions', 'bindingIntentConditions', 'playerNotBound', 'notInserted', 'hasInserted', 'hasInsertedAV', 'hasInsertedM', 'notIntruded', 'hasIntruded', 'hasIntrudedA', 'hasIntrudedV', 'notIntrudedM', 'hasBothIntruded', 'hasOnlyIntrudedA', 'hasOnlyIntrudedV', 'noInsertAt', 'noInsertOrIntrusionAt', 'hasInsertOrIntrusionAt'].includes(name)) ref += code(variable(enemyPath, name));
   }
   if (ts.isFunctionDeclaration(st) && ['noInsertAt', 'noInsertOrIntrusionAt', 'hasInsertOrIntrusionAt'].includes(st.name?.getText())) ref += code(textOf(st, source(enemyPath)));
 }
+ref += '\n### 敵の特性に共通する反応\n';
+ref += code(variable(enemyPath, 'ENEMY_TRAIT_REACTIONS'));
 ref += '\n## 会話IDと現在の接続\n\n';
 ref += '会話本文の生成例はナレッジ本文にあります。以下は既存本文の転載ではなく、参照先の識別情報です。\n\n';
 ref += object(declaration('src/data/conversations.ts', 'CONVERSATIONS').initializer).properties.filter(ts.isPropertyAssignment).map(p => `- \`${propName(p)}\`: ${ts.isArrayLiteralExpression(p.initializer) ? p.initializer.elements.length : '?'} ページ`).join('\n') + '\n';

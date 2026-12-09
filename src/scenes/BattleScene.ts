@@ -3265,11 +3265,11 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const enemy = context.selectedEnemy ?? this.enemy;
-    if (!enemy || enemy.isDefeated || !enemy.definition.reactionRules?.length) {
+    if (!enemy || enemy.isDefeated || !enemy.reactionRules.length) {
       return;
     }
 
-    const matchingRules = enemy.definition.reactionRules
+    const matchingRules = enemy.reactionRules
       .filter((rule) => this.enemyReactionRuleMatches(rule, enemy, context.card!, baseAmount, parts))
       .filter((rule) => (rule.timing ?? 'afterPlayerSelfEpDamage') === timing)
       .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
@@ -5542,34 +5542,53 @@ export class BattleScene extends Phaser.Scene {
       playerWillOrgasm: playerSelfEpDamage > 0 && playerSelfEpDamage >= Math.max(0, this.playerEffectiveMaxEp() - this.player.ep),
     };
     this.addFlavorEvent(definition.flavors, FLAVOR_EVENTS.Card.Play, cardContext);
-    this.isResolvingCardEffects = true;
+    const effects = this.cardEffectsInExecutionOrder(definition);
+    function selfEpEffects(list: EffectDefinition[]): EffectDefinition[] {
+      return list.flatMap(effect => {
+        if (effect.kind === 'repeatSequence') return selfEpEffects(effect.sequence ?? []);
+        const hasSelfDamage = effect.kind === 'epDamage' && effect.target === 'player' && (effect.randomAmount?.max ?? effect.amount) > 0;
+        return hasSelfDamage ? [effect] : [];
+      });
+    }
+    const player = this.player;
+    const previousParts = player.activeCardSelfEpParts;
+    const selfHits = selfEpEffects(effects);
+    player.activeCardSelfEpParts = [...new Set(selfHits.flatMap(effect => this.resolvePlayerEpDamageParts(effect, cardContext)))];
     try {
-      this.mergeEffectExecutionResult(result, await this.executeEffects(this.cardEffectsInExecutionOrder(definition), cardContext));
-    } finally {
-      this.isResolvingCardEffects = false;
-    }
-
-    if (definition.purgeStatus) {
-      await this.applyPurgeEffect(definition, result.causedPlayerOrgasm, result.messages);
-    }
-
-    const totals = this.cardEpTotals;
-    this.cardEpTotals = undefined;
-    if (this.isPlayerTurn && totals && totals.player > 0 && totals.enemy === 0) this.queueComboEvent({ kind: 'selfOnlyEp' });
-    await this.flushComboActions(result);
-    if (!this.player.isDefeated && this.enemies.some(enemy => !enemy.isDefeated)) {
-      const copies: CardInstance[] = [];
-      for (const id of this.player.relicIds) {
-        const relic = RELIC_DEFINITIONS[id];
-        if (!relic || !canCopyCard(card, relic)) continue;
-        const copy = this.deck.copyToHand(card, id, MAX_HAND_SIZE);
-        if (copy) {
-          const linked = this.enemyLinkedCards.get(card.definition);
-          if (linked) this.enemyLinkedCards.set(copy.definition, linked);
-          copies.push(copy); this.pulseRelicIcons([id]);
+      this.isResolvingCardEffects = true;
+      try {
+        if (selfHits.length && enemy.reactionRules.some(rule => rule.timing === 'afterCardPlay')) {
+          await this.runEnemyReactionsForCardSelfEpDamageTiming(definition, cardContext, result, 'afterCardPlay', selfHits);
         }
+        this.mergeEffectExecutionResult(result, await this.executeEffects(effects, cardContext));
+      } finally {
+        this.isResolvingCardEffects = false;
       }
-      if (copies.length) await this.renderHand(new Set(copies.map(copy => copy.uid)), true, 'body');
+
+      if (definition.purgeStatus) {
+        await this.applyPurgeEffect(definition, result.causedPlayerOrgasm, result.messages);
+      }
+
+      const totals = this.cardEpTotals;
+      this.cardEpTotals = undefined;
+      if (this.isPlayerTurn && totals && totals.player > 0 && totals.enemy === 0) this.queueComboEvent({ kind: 'selfOnlyEp' });
+      await this.flushComboActions(result);
+      if (!this.player.isDefeated && this.enemies.some(enemy => !enemy.isDefeated)) {
+        const copies: CardInstance[] = [];
+        for (const id of this.player.relicIds) {
+          const relic = RELIC_DEFINITIONS[id];
+          if (!relic || !canCopyCard(card, relic)) continue;
+          const copy = this.deck.copyToHand(card, id, MAX_HAND_SIZE);
+          if (copy) {
+            const linked = this.enemyLinkedCards.get(card.definition);
+            if (linked) this.enemyLinkedCards.set(copy.definition, linked);
+            copies.push(copy); this.pulseRelicIcons([id]);
+          }
+        }
+        if (copies.length) await this.renderHand(new Set(copies.map(copy => copy.uid)), true, 'body');
+      }
+    } finally {
+      player.activeCardSelfEpParts = previousParts;
     }
     this.addFlavorEvent(definition.flavors, FLAVOR_EVENTS.Card.Resolved, {
       ...cardContext,
@@ -5614,13 +5633,15 @@ export class BattleScene extends Phaser.Scene {
     context: BattleEventContext,
     result: EffectExecutionResult,
     timing: EnemyReactionRule['timing'],
+    effects = this.cardEffectsInExecutionOrder(definition),
   ): Promise<void> {
-    for (const effect of this.cardEffectsInExecutionOrder(definition)) {
+    for (const effect of effects) {
       if (effect.kind !== 'epDamage' || effect.target !== 'player') {
         continue;
       }
 
-      const rawAmount = this.effectAmountForContext(effect, this.player, context);
+      const rawAmount = timing === 'afterCardPlay' && effect.randomAmount
+        ? effect.randomAmount.max : this.effectAmountForContext(effect, this.player, context);
       const epDamageParts = this.resolvePlayerEpDamageParts(effect, context);
       await this.runEnemyReactionsForPlayerSelfEpDamage(effect, rawAmount, epDamageParts, context, result, timing);
     }

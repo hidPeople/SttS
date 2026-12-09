@@ -32,6 +32,7 @@ export const PLAYER_STATE_CONDITIONS = {
     anyOf: [
       [{ kind: 'bodyPartStatus', operator: 'has', parts: ['M'], bodyPartStatusKinds: ['insert'] }],
       [{ kind: 'bodyPartStatus', operator: 'has', parts: ['M'], bodyPartStatusKinds: ['intruded'] }],
+      [{ kind: 'activeCardSelfEpPart', operator: 'has', parts: ['M'] }],
     ],
   } as PlayerStateDefinition,
   BoundOrConnected: {

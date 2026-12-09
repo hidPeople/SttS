@@ -22,7 +22,7 @@ export type BattleEventSource = 'card' | 'enemyIntent' | 'relic' | 'status' | 's
 ```
 
 ```ts
-export type ConditionKind = 'status' | 'relic' | 'enemyTrait' | 'enemyHasBindingAction' | 'enemyOrgasmAftershocks' | 'hasEp' | 'enemyHasEIntents' | 'bodyPartStatus' | 'playerState' | 'cardsPlayedThisTurn' | 'intentUsageCount' | 'playerOrgasmsThisBattle' | 'flavorValue' | 'purgeCausedOrgasm' | 'purgeWillCauseOrgasm' | 'isPlayerTurn' | 'hp' | 'hpPercent' | 'ep' | 'epPercent' | 'block' | 'aliveEnemyCount';
+export type ConditionKind = 'status' | 'relic' | 'enemyTrait' | 'enemyHasBindingAction' | 'enemyOrgasmAftershocks' | 'hasEp' | 'enemyHasEIntents' | 'bodyPartStatus' | 'activeCardSelfEpPart' | 'playerState' | 'cardsPlayedThisTurn' | 'intentUsageCount' | 'playerOrgasmsThisBattle' | 'flavorValue' | 'purgeCausedOrgasm' | 'purgeWillCauseOrgasm' | 'isPlayerTurn' | 'hp' | 'hpPercent' | 'ep' | 'epPercent' | 'block' | 'aliveEnemyCount';
 ```
 
 ```ts
@@ -1383,6 +1383,7 @@ const PLAYER_STATE_CONDITIONS = {
         anyOf: [
             [{ kind: 'bodyPartStatus', operator: 'has', parts: ['M'], bodyPartStatusKinds: ['insert'] }],
             [{ kind: 'bodyPartStatus', operator: 'has', parts: ['M'], bodyPartStatusKinds: ['intruded'] }],
+            [{ kind: 'activeCardSelfEpPart', operator: 'has', parts: ['M'] }],
         ],
     } as PlayerStateDefinition,
     BoundOrConnected: {
@@ -1526,13 +1527,15 @@ const BODY_PART_DEFAULT_NAMES = [
 | 0 | — | l('slice', '斬撃') |
 | 1 | — | l('strike', '打撃') |
 | 2 | 'inOut' | l('Slamming Hips', '連続ピストン') |
+| 3 | 'irrumatio' | l('Irrumatio', 'イラマチオ') |
 
 | intents_E の実行時添字 | id | label |
 | --- | --- | --- |
 | 0 | — | l('Fuck', '挿入') |
 | 1 | — | l('Fuck', '挿入') |
 | 2 | — | l('Lustful Thrust', '欲情高速ピストン') |
-| 3 | 'fingering' | l('Fingering', '手マン') |
+| 3 | 'lustfulIrrumatio' | l('Lustful irrumatio', '欲情高速イラマ') |
+| 4 | 'fingering' | l('Fingering', '手マン') |
 
 ### prologueGrunt
 
@@ -1544,12 +1547,14 @@ const BODY_PART_DEFAULT_NAMES = [
 | --- | --- | --- |
 | 0 | 'fingering' | l('Fingering', '手マン') |
 | 1 | 'inOut' | l('Slamming Hips', '連続ピストン') |
+| 2 | 'irrumatio' | l('Irrumatio', 'イラマチオ') |
 
 | intents_E の実行時添字 | id | label |
 | --- | --- | --- |
 | 0 | — | l('Fuck', '挿入') |
 | 1 | — | l('Fuck', '挿入') |
 | 2 | — | l('Lustful Thrust', '欲情高速ピストン') |
+| 3 | 'lustfulIrrumatio' | l('Lustful irrumatio', '欲情高速イラマ') |
 
 ### slime
 
@@ -1672,11 +1677,11 @@ const hasInserted = [condition('status', 'has', { target: 'self', statuses: inse
 ```
 
 ```ts
-const hasInsertedA = [condition('status', 'has', { target: 'self', status: 'InsertA' })];
+const hasInsertedAV = [condition('status', 'has', { target: 'self', statuses: ['InsertA', 'InsertV'] })];
 ```
 
 ```ts
-const hasInsertedV = [condition('status', 'has', { target: 'self', status: 'InsertV' })];
+const hasInsertedM = [condition('status', 'has', { target: 'self', status: 'InsertM' })];
 ```
 
 ```ts
@@ -1711,6 +1716,26 @@ const noInsertOrIntrusionAt = (part: Extract<EpDamagePart, 'A' | 'V' | 'M'>) => 
 const hasInsertOrIntrusionAt = (part: Extract<EpDamagePart, 'A' | 'V' | 'M'>) => [
     condition('bodyPartStatus', 'has', { parts: [part], bodyPartStatusKinds: ['insert', 'intruded'] }),
 ];
+```
+
+### 敵の特性に共通する反応
+
+```ts
+const ENEMY_TRAIT_REACTIONS = {
+    male: [{
+            id: 'maleInsertMReaction',
+            trigger: { kind: 'playerSelfEpDamage', parts: ['M'] },
+            conditions: [condition('status', 'has', { target: 'self', status: 'Charm' }), ...notInserted, ...noInsertOrIntrusionAt('M')],
+            timing: 'afterCardPlay',
+            priority: 90,
+            effects: [effect('status', 'self', 1, { status: 'InsertM', stacks: 1 })],
+            flavors: {
+                [FLAVOR_EVENTS.Enemy.Intent]: [
+                    { kind: 'narration', text: l("{enemy} grabs {player}'s head and thrusts into her {defaultMI}.", '{enemy}は{player}の頭を掴んで{defaultMI}に突き入れてきた。') },
+                ],
+            },
+        }],
+};
 ```
 
 ## 会話IDと現在の接続
@@ -1879,37 +1904,37 @@ const BGM_BINDINGS = {
 | addAftershocksAfterConsumptionFlavor | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.AftershocksAfterConsumption | BattleScene.ts:3645 |
 | rejectCardPlay | GLOBAL_FLAVORS | event | BattleScene.ts:5277 |
 | applyCardEffect | definition.flavors | FLAVOR_EVENTS.Card.Play | BattleScene.ts:5544 |
-| applyCardEffect | definition.flavors | FLAVOR_EVENTS.Card.Resolved | BattleScene.ts:5574 |
-| applyPurgeEffect | GLOBAL_FLAVORS | FLAVOR_EVENTS.Card.PurgeFailed | BattleScene.ts:5752 |
-| addEnemyOrgasmLog | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.EnemyOrgasm | BattleScene.ts:5795 |
-| addEnemyOrgasmLog | context.card.flavors | FLAVOR_EVENTS.Battle.EnemyOrgasm | BattleScene.ts:5803 |
-| resolveMaleEnemyOrgasmAftershocks | ENEMY_ORGASM_AFTERSHOCKS_INTENT.flavors | FLAVOR_EVENTS.Enemy.OrgasmAftershocksOverload | BattleScene.ts:5832 |
-| applyPlayerEpDamage | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.ContinuousOrgasms | BattleScene.ts:6066 |
-| applyPlayerEpDamage | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.PlayerOrgasmRepeatQuote | BattleScene.ts:6073 |
-| addPlayerOrgasmLog | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.PlayerOrgasmAfterglow | BattleScene.ts:6169 |
-| addPlayerOrgasmLog | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.PlayerOrgasmFirstQuote | BattleScene.ts:6174 |
-| addPlayerOrgasmLog | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.PlayerOrgasmFirst | BattleScene.ts:6175 |
-| addPlayerOrgasmLog | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.PlayerOrgasmRepeat | BattleScene.ts:6185 |
-| addPlayerOrgasmRepeatQuote | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.PlayerOrgasmRepeatQuote | BattleScene.ts:6189 |
-| syncPlayerSensitivityStatuses | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.SensitivityLevelUp | BattleScene.ts:6291 |
-| applyStatusToCombatantWithTriggers | STATUS_DESCRIPTIONS[appliedStatus]?.flavors | FLAVOR_EVENTS.Status.Apply | BattleScene.ts:6654 |
-| endTurn | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.EnemyTurnStart | BattleScene.ts:6935 |
-| enemyAction | intent.flavors | FLAVOR_EVENTS.Enemy.Intent | BattleScene.ts:6977 |
-| enemyAction | GLOBAL_FLAVORS | FLAVOR_EVENTS.Enemy.IntentFallback | BattleScene.ts:6979 |
-| enemyAction | intent.flavors | intentChancePassed ? FLAVOR_EVENTS.Effect.ChanceSuccess : FLAVOR_EVENTS.Effect.ChanceFailure | BattleScene.ts:6988 |
-| enemyAction | GLOBAL_FLAVORS | FLAVOR_EVENTS.Enemy.IntentFailed | BattleScene.ts:6993 |
-| startNextTurn | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.PlayerTurnStart | BattleScene.ts:7036 |
-| addBindingIntentWarnings | intent.flavors | FLAVOR_EVENTS.Enemy.IntentWarning | BattleScene.ts:7806 |
-| addBindingIntentWarnings | GLOBAL_FLAVORS | FLAVOR_EVENTS.Enemy.IntentWarning | BattleScene.ts:7808 |
-| defeatEnemy | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.Won | BattleScene.ts:8402 |
-| addEnemyDeathNarration | GLOBAL_FLAVORS | causeContext.cause === 'hpDrain'         ? FLAVOR_EVENTS.Enemy.DeathHpDrain         : FLAVOR_EVENTS.Enemy.DeathHpDamage | BattleScene.ts:8467 |
-| addRandomAmountFlavors | effect.flavors | FLAVOR_EVENTS.Effect.RandomAmountMin | BattleScene.ts:9035 |
-| addRandomAmountFlavors | effect.flavors | FLAVOR_EVENTS.Effect.RandomAmountMax | BattleScene.ts:9040 |
-| addRandomAmountFlavors | effect.flavors | FLAVOR_EVENTS.Effect.RandomAmountOther | BattleScene.ts:9044 |
+| applyCardEffect | definition.flavors | FLAVOR_EVENTS.Card.Resolved | BattleScene.ts:5593 |
+| applyPurgeEffect | GLOBAL_FLAVORS | FLAVOR_EVENTS.Card.PurgeFailed | BattleScene.ts:5773 |
+| addEnemyOrgasmLog | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.EnemyOrgasm | BattleScene.ts:5816 |
+| addEnemyOrgasmLog | context.card.flavors | FLAVOR_EVENTS.Battle.EnemyOrgasm | BattleScene.ts:5824 |
+| resolveMaleEnemyOrgasmAftershocks | ENEMY_ORGASM_AFTERSHOCKS_INTENT.flavors | FLAVOR_EVENTS.Enemy.OrgasmAftershocksOverload | BattleScene.ts:5853 |
+| applyPlayerEpDamage | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.ContinuousOrgasms | BattleScene.ts:6087 |
+| applyPlayerEpDamage | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.PlayerOrgasmRepeatQuote | BattleScene.ts:6094 |
+| addPlayerOrgasmLog | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.PlayerOrgasmAfterglow | BattleScene.ts:6190 |
+| addPlayerOrgasmLog | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.PlayerOrgasmFirstQuote | BattleScene.ts:6195 |
+| addPlayerOrgasmLog | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.PlayerOrgasmFirst | BattleScene.ts:6196 |
+| addPlayerOrgasmLog | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.PlayerOrgasmRepeat | BattleScene.ts:6206 |
+| addPlayerOrgasmRepeatQuote | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.PlayerOrgasmRepeatQuote | BattleScene.ts:6210 |
+| syncPlayerSensitivityStatuses | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.SensitivityLevelUp | BattleScene.ts:6312 |
+| applyStatusToCombatantWithTriggers | STATUS_DESCRIPTIONS[appliedStatus]?.flavors | FLAVOR_EVENTS.Status.Apply | BattleScene.ts:6675 |
+| endTurn | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.EnemyTurnStart | BattleScene.ts:6956 |
+| enemyAction | intent.flavors | FLAVOR_EVENTS.Enemy.Intent | BattleScene.ts:6998 |
+| enemyAction | GLOBAL_FLAVORS | FLAVOR_EVENTS.Enemy.IntentFallback | BattleScene.ts:7000 |
+| enemyAction | intent.flavors | intentChancePassed ? FLAVOR_EVENTS.Effect.ChanceSuccess : FLAVOR_EVENTS.Effect.ChanceFailure | BattleScene.ts:7009 |
+| enemyAction | GLOBAL_FLAVORS | FLAVOR_EVENTS.Enemy.IntentFailed | BattleScene.ts:7014 |
+| startNextTurn | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.PlayerTurnStart | BattleScene.ts:7057 |
+| addBindingIntentWarnings | intent.flavors | FLAVOR_EVENTS.Enemy.IntentWarning | BattleScene.ts:7827 |
+| addBindingIntentWarnings | GLOBAL_FLAVORS | FLAVOR_EVENTS.Enemy.IntentWarning | BattleScene.ts:7829 |
+| defeatEnemy | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.Won | BattleScene.ts:8423 |
+| addEnemyDeathNarration | GLOBAL_FLAVORS | causeContext.cause === 'hpDrain'         ? FLAVOR_EVENTS.Enemy.DeathHpDrain         : FLAVOR_EVENTS.Enemy.DeathHpDamage | BattleScene.ts:8488 |
+| addRandomAmountFlavors | effect.flavors | FLAVOR_EVENTS.Effect.RandomAmountMin | BattleScene.ts:9056 |
+| addRandomAmountFlavors | effect.flavors | FLAVOR_EVENTS.Effect.RandomAmountMax | BattleScene.ts:9061 |
+| addRandomAmountFlavors | effect.flavors | FLAVOR_EVENTS.Effect.RandomAmountOther | BattleScene.ts:9065 |
 
 ## 参照元と更新
 
-ソース指紋: `aec00a7ffc9beb787026d3df5deb51394a0fcb4cdb991ceff199ea97b7a99843`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `ff709534b4acdf8d0ecb23a4c3475f8968843a43b20246f8f830ef8309f5111c`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -1918,9 +1943,9 @@ const BGM_BINDINGS = {
 | docs/manual/assets.md | 699ffdd52ab4532dc798aba7143ad1b598388ca4791e000051aac61631303f3e |
 | docs/manual/audio.md | 330bdbdcc7dcc397c96f5b96f395990f054569ebae3947fa42891fd44405193e |
 | docs/manual/cards.md | 499d72827072b16d86ce42848c89f82adb9a9a5b87497e9bf7f8ba808dcfd6af |
-| docs/manual/combatants.md | 5a61492771749f512dfce067a39142935cad3519acaeb7f4591d4f018931d7e8 |
-| docs/manual/editor.md | 37e7d7f856cebb3bda7331363e59d359d4b1f44426c7c8e1c0ba033395168693 |
-| docs/manual/effects.md | 062381ef39fa079c5b0ad93e3b39acceb9b4e07f78a80e4f9b67ee8d312fcf8d |
+| docs/manual/combatants.md | 874c8620f35037e849c884872d711a1dc61d4132e6909ecb1978385309fdd66f |
+| docs/manual/editor.md | 7384834e420802bbae7fcfb6183d817b99d3bf7a6d504a721b9c764f082a6dce |
+| docs/manual/effects.md | 0472bddf69df9ac93dc7b9765ce6d49e26bc4dbcdef7d07b10e5795376a40d5e |
 | docs/manual/events.md | 7c44759c61595aabedd8a52a46b45ce40108753d1b50de77adc83a06f2b891c6 |
 | docs/manual/presentation.md | df58b97145f5c66b1ed6e0d76944d8046827042ae970ef7b9f360b675d49abd7 |
 | src/data/bgm.ts | 6554c76919da5908e17272a3b016bb990b4a1c57743360464997312dd99d8da6 |
@@ -1929,16 +1954,16 @@ const BGM_BINDINGS = {
 | src/data/conversationTransitions.ts | 667208a22271c04c8f7c6fab3bbd04f5ff117daba974a8e7bdadc50443ea9aae |
 | src/data/conversations.ts | 1150c9f7f8543cb7475c7a55b63c6027ce7b69960f69780b25c4fe8962f9e76e |
 | src/data/effectBuilders.ts | a1477c8803209dfbe9977255d011ae6ab7be4cbe10c65c22330ab5c3e49da2ef |
-| src/data/enemies.ts | 3152252989ee177afe636c542e5a2467457608a494e50bf914ba6c9be02f2e4f |
+| src/data/enemies.ts | 01aee63fa641bcb4eb641d5341f325ce57012b81791dc56883d89fb7b7d47447 |
 | src/data/eventBattles.ts | 42b1e741e7974ca1f7b7c99a008c3eed5eed609a5f98817736c40232735af07b |
 | src/data/flavorCatalog.ts | 743b1e9aef4d9b3e4c5cd1449730ee75a1f1224dc46f9a616147dc01eafa4581 |
-| src/data/playerStates.ts | 9cfac7abdb86b15d404ac00578fe8011dd9262c7d44123a45a1a2c74a8981c2c |
+| src/data/playerStates.ts | 87ae5f54d08c698d6734b34abd1519f75d2e6fab1b1baf0229a05db313f5917c |
 | src/data/portraitTouch.ts | 7cfb354296094b1c758dc7bae226d9b3c1028538a31a606c6d2f041a4043984b |
 | src/data/relics.ts | f4799ec835e5e6fb10d893888182033d406a5ecbcb0e5c5065878de5f47a2fb1 |
 | src/data/statuses.ts | a6ba4b8c5510120a66fe486bfc6869abbe79361200b42b7ec79c9a86e2701543 |
 | src/models/bgm.ts | 7e3e0b326e13ac94158b4a0f6b86ff7675c2537b577f5734b44a9a0038b8b34a |
 | src/models/comboRules.ts | c7804360e27ea2af1d1731a83ec288654ce52930ed29a91fe836e4100423bdf5 |
-| src/models/conditions.ts | 502f1cf1c2f49e9056c49c96c792ceb26b5ae54308cc9faa1b5e721f6526bc60 |
+| src/models/conditions.ts | 96c065a27ead35a5a70ce13647e9ba90f2c63e278f9222ffd43393237b2a65f8 |
 | src/models/conversationPages.ts | e986ff33548e3a38915b5029b6d6166be95ae25b7491b8905c43b28ad1ff2f8b |
 | src/models/gameText.ts | 3ae95f89d8c795a966e8dac9533f4fd94899f51619dfa82203718862ad5d9f7a |
 | src/models/localization.ts | 41f1b0d3105239710a7ad8e1e077f13c29aa9ca39d455ceee748a38e6601dea5 |
@@ -1946,8 +1971,8 @@ const BGM_BINDINGS = {
 | src/models/statusChanges.ts | acdf1e9d3de2506cf3c198482bb14cf5029381490f342e248c3a38655ec3e483 |
 | src/models/statusRestrictions.ts | 2fb5dc9dce6090496f9222f0392472bd08e7ccc4a137026c419937b98fb4ae5c |
 | src/models/statusRuntime.ts | 891eb8733e620380dd3c37bd880cca4b4fef6777e02891344ef33bfa8a93b067 |
-| src/models/types.ts | 72ed1f029db9c0befac7d7330edb645f709186ec0a370fc5ee1bd907fe2a102a |
-| src/scenes/BattleScene.ts | 178dc71ec26faaeffb99c28edb448e79d2f041160df594574c3524b0751bc89c |
+| src/models/types.ts | 58771f0bb55ae27f7c852d62671b94eaf8e7b82c8434aa001852240136b5c6c5 |
+| src/scenes/BattleScene.ts | aacfe9a7755c4c7294183a9f2fc0207243de662d3514a775b4a8fd9215696843 |
 | src/scenes/DefeatEventScene.ts | 985a85c2131be1d2bfe05abb424efe747b7c581a160e6c0263bb3ed5a4a8c69f |
 | src/ui/battleLogStyle.ts | ff5526c7c6a9d7b3a712f394076fd35949b1ffd68782d8df12f269177756d88c |
 | src/ui/conversation.ts | 19f7c73f8d12c9436eebd5a3a2e8323a760c062febef9352474dd20cce4476ec |

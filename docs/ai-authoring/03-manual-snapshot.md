@@ -156,7 +156,7 @@ flavors: {
 | --- | --- |
 | Breathless | 連続絶頂系状態あり / Aftershocks 10以上 |
 | Aroused | EP 75%以上 / ムラムラ系状態あり / Aftershocks 1～9 |
-| Gagged | 生存中の敵がMへ挿入中 / Mへ侵入中 |
+| Gagged | 生存中の敵がMへ挿入・侵入中、またはMにEP自傷を持つカードの効果処理中 |
 
 `has` は状態成立、`notHas` は不成立を判定します。個別フレーバー側で具体的な状態配列を重複させず、この条件を参照してください。
 
@@ -215,7 +215,7 @@ Battle.EnemyOrgasmでも `condition('flavorValue', 'eq', { valueKey: 'playerWill
 
 ### 発声制約のイベント別設定
 
-Gaggedの判定は各イベントの発火時点で行います。Card.PlayだけでなくCard.Resolved、敵絶頂、共通EP反応、状態・敵行動・効果内のquoteも別々に対応します。通常時の発声条件を残した複合条件を置き、無言だった場面に無条件の声を足しません。口が塞がったままの長台詞は短い不明瞭な声か明示した心の声へ切り替え、飢え・脱出・ダメージ強度・連続段階の違いを保ちます。失敗時のsuppressKindsを優先し、quoteだけの差し替えで対象部位に合うnarrationを消しません。接続解除前の引き抜く口上と、解除成功後の発声は区別します。
+Gaggedの判定は各イベントの発火時点で行います。カード由来の条件 `activeCardSelfEpPart` は `parts` に対象部位を指定し、`has` / `notHas` で参照します。小数のEP自傷が0に丸められる場合も対象です。カード由来の判定は Card.Play の後に有効になり、Card.Resolved の直前に終了します。実際の挿入・侵入は両イベントでも判定します。Card.PlayだけでなくCard.Resolved、敵絶頂、共通EP反応、状態・敵行動・効果内のquoteも別々に対応します。通常時の発声条件を残した複合条件を置き、無言だった場面に無条件の声を足しません。口が塞がったままの長台詞は短い不明瞭な声か明示した心の声へ切り替え、飢え・脱出・ダメージ強度・連続段階の違いを保ちます。失敗時のsuppressKindsを優先し、quoteだけの差し替えで対象部位に合うnarrationを消しません。接続解除前の引き抜く口上と、解除成功後の発声は区別します。
 
 実行器による一括の文字列変換は行いません。各flavorsへGaggedと既存の条件を組み合わせたquote候補を置きます。平坦なlines配列へ条件付き候補を追加する場合は、元の全候補を一つの無条件linesへまとめ、候補数と抽選対象を保ちます。Faintedによるquote抑止は従来どおりです。
 
@@ -457,7 +457,7 @@ PLAYER_PORTRAIT.battleScaleは画像全体の共通倍率です。[立ち絵設�
 
 EnemyReactionRuleはid・trigger必須、effectsまたはvariantsで結果を指定します。trigger.kindはplayerSelfEpDamage。parts、minBaseAmount、cardIds（CARD_DEFINITIONSの登録キー）、categoriesで発生を限定できます。minBaseAmountは**補正前の量**です。
 
-conditionsは追加条件、priorityは大きい順（省略0）、timingはbeforePlayerSelfEpDamageまたはafterPlayerSelfEpDamage（省略時）です。高優先の成立ルールを1件実行して終了します。variantsはid・effects必須、conditions・flavors任意。成立したvariantsからランダム選択します。フレーバーの先頭一致方式とは異なります。新しい反応種類を増やすには実行器対応も必要です。
+conditionsは追加条件、priorityは大きい順（省略0）、timingは使用時の台詞より前の `beforePlayerSelfEpDamage`、台詞の直後で効果を解決する前の `afterCardPlay`、または自傷後の `afterPlayerSelfEpDamage`（省略時）です。高優先の成立ルールを1件実行して終了します。variantsはid・effects必須、conditions・flavors任意。成立したvariantsからランダム選択します。フレーバーの先頭一致方式とは異なります。敵の特性に共通する反応は `enemies.ts` の `ENEMY_TRAIT_REACTIONS` に特性名をキーとして設定します。敵個別の反応と同じ形式・優先度で判定します。`male` のM反応には対象自身の誘惑と、空いているMが必要です。新しい反応種類を増やすには実行器対応も必要です。
 
 ## 特殊行動・カード制限の設定
 
@@ -1550,7 +1550,7 @@ EPハートの扇角度・曲線幅・放射終了時点のばらつきは「EP�
 
 targetOccupancyのkindsにinsertを含む設定では、選択敵がparts外に挿入中なら使用不可です。状態付与では敵1体につきInsertA/V/Mの1種だけを許可します。これらは本体の実行時制約であり、入力フィールドの追加はありません。編集ツールの静的プレビューでは対象敵の占有状態を再現しません。
 
-Gaggedの発声差し替えは既存のconditions／linesで編集します。条件付き候補と無条件候補を同じ配列で扱い、元のランダム候補を保つ場合は無条件候補もlinesへまとめます。新しい入力項目や専用フォームはありません。各イベント時点の口の占有や抽選を編集ツール内でシミュレートする機能はありません。
+Gaggedの発声差し替えは既存のconditions／linesで編集します。カード処理中のEP自傷部位だけを条件にする場合は `activeCardSelfEpPart` と対象部位を選びます。条件付き候補と無条件候補を同じ配列で扱い、元のランダム候補を保つ場合は無条件候補もlinesへまとめます。新しい入力項目や専用フォームはありません。各イベント時点の口の占有や抽選を編集ツール内でシミュレートする機能はありません。
 
 
 フレーバーの個々の行にも任意のconditionsを汎用フォームで保存できます。kind・textを保ち、必要な条件だけを追加します。グループ条件は優先順位、行条件は同じ候補群からの除外に使います。EP反応の発生源フラグや敵死亡時connectionPartsの実値は実行時に構築され、静的プレビューでは評価しません。targetOccupancy.allowOtherInsertedPartsは任意の真偽値で、噛みつく等の非挿入行動にのみtrueを指定します。日英の拒否ログに部位・敵名・占有種別を表示します。

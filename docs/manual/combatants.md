@@ -67,7 +67,7 @@ PLAYER_PORTRAIT.battleScaleは画像全体の共通倍率です。[立ち絵設�
 
 EnemyReactionRuleはid・trigger必須、effectsまたはvariantsで結果を指定します。trigger.kindはplayerSelfEpDamage。parts、minBaseAmount、cardIds（CARD_DEFINITIONSの登録キー）、categoriesで発生を限定できます。minBaseAmountは**補正前の量**です。
 
-conditionsは追加条件、priorityは大きい順（省略0）、timingはbeforePlayerSelfEpDamageまたはafterPlayerSelfEpDamage（省略時）です。高優先の成立ルールを1件実行して終了します。variantsはid・effects必須、conditions・flavors任意。成立したvariantsからランダム選択します。フレーバーの先頭一致方式とは異なります。新しい反応種類を増やすには実行器対応も必要です。
+conditionsは追加条件、priorityは大きい順（省略0）、timingは使用時の台詞より前の `beforePlayerSelfEpDamage`、台詞の直後で効果を解決する前の `afterCardPlay`、または自傷後の `afterPlayerSelfEpDamage`（省略時）です。高優先の成立ルールを1件実行して終了します。variantsはid・effects必須、conditions・flavors任意。成立したvariantsからランダム選択します。フレーバーの先頭一致方式とは異なります。敵の特性に共通する反応は `enemies.ts` の `ENEMY_TRAIT_REACTIONS` に特性名をキーとして設定します。敵個別の反応と同じ形式・優先度で判定します。`male` のM反応には対象自身の誘惑と、空いているMが必要です。新しい反応種類を増やすには実行器対応も必要です。
 
 ## 特殊行動・カード制限の設定
 

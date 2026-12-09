@@ -140,6 +140,7 @@ export type ConditionKind =
   | 'hasEp' // targetの最大EPが正か。eq/notEqとvalue:booleanで判定。
   | 'enemyHasEIntents' // targetの敵のintents_Eが空でないか。eq/notEqとvalue: booleanで判定。
   | 'bodyPartStatus'
+  | 'activeCardSelfEpPart' // カード効果処理中のEP自傷部位。partsとhas/notHasで指定。
   | 'playerState'
   | 'cardsPlayedThisTurn'
   | 'intentUsageCount'
@@ -346,7 +347,7 @@ export interface EnemyReactionTrigger {
   categories?: CardCategory[];
 }
 
-export type EnemyReactionTiming = 'beforePlayerSelfEpDamage' | 'afterPlayerSelfEpDamage';
+export type EnemyReactionTiming = 'beforePlayerSelfEpDamage' | 'afterCardPlay' | 'afterPlayerSelfEpDamage';
 
 export interface StatusModifierDefinition {
   kind: StatusModifierKind;

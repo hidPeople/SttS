@@ -1,4 +1,4 @@
-import { EFFECT_TIMINGS, FLAVOR_EVENTS, type EnemyDefinition, type EnemyReactionRule, type EpDamagePart, type StatusEffect } from '../models/types';
+import { EFFECT_TIMINGS, FLAVOR_EVENTS, type EnemyDefinition, type EnemyReactionRule, type EnemyTrait, type EpDamagePart, type StatusEffect } from '../models/types';
 import { text as l } from '../models/localization';
 import { condition, defineEnemyIntent, effect } from './effectBuilders';
 
@@ -11,8 +11,8 @@ const hasIntrudedV = [condition('status', 'has', { target: 'self', status: 'Intr
 const notIntrudedM = [condition('status', 'notHas', { target: 'self', status: 'IntrudedM' })];
 const notInserted = [condition('status', 'notHas', { target: 'self', statuses: inserted })];
 const hasInserted = [condition('status', 'has', { target: 'self', statuses: inserted })];
-const hasInsertedA = [condition('status', 'has', { target: 'self', status: 'InsertA' })];
-const hasInsertedV = [condition('status', 'has', { target: 'self', status: 'InsertV' })];
+const hasInsertedAV = [condition('status', 'has', { target: 'self', statuses: ['InsertA', 'InsertV'] })];
+const hasInsertedM = [condition('status', 'has', { target: 'self', status: 'InsertM' })];
 const hasBothIntruded = [...hasIntrudedA, ...hasIntrudedV];
 const hasOnlyIntrudedA = [...hasIntrudedA, condition('status', 'notHas', { target: 'self', status: 'IntrudedV' })];
 const hasOnlyIntrudedV = [...hasIntrudedV, condition('status', 'notHas', { target: 'self', status: 'IntrudedA' })];
@@ -124,6 +124,22 @@ function maleInsertFallbackAReaction(): EnemyReactionRule {
   });
 }
 
+export const ENEMY_TRAIT_REACTIONS: Partial<Record<EnemyTrait, EnemyReactionRule[]>> = {
+  male: [{
+    id: 'maleInsertMReaction',
+    trigger: { kind: 'playerSelfEpDamage', parts: ['M'] },
+    conditions: [condition('status', 'has', { target: 'self', status: 'Charm' }), ...notInserted, ...noInsertOrIntrusionAt('M')],
+    timing: 'afterCardPlay',
+    priority: 90,
+    effects: [effect('status', 'self', 1, { status: 'InsertM', stacks: 1 })],
+    flavors: {
+      [FLAVOR_EVENTS.Enemy.Intent]: [
+        { kind: 'narration', text: l("{enemy} grabs {player}'s head and thrusts into her {defaultMI}.", '{enemy}は{player}の頭を掴んで{defaultMI}に突き入れてきた。') },
+      ],
+    },
+  }],
+};
+
 function sexToyRubOneReaction(): EnemyReactionRule {
   return {
     id: 'sexToyRubOneInsert',
@@ -201,7 +217,7 @@ const GRUNT_DEFINITION: EnemyDefinition = {
           effect('epDamage', 'player', 5, { attackAttribute: 'love', epDamageParts: ['V'], epDamagePartMode: 'actorIntruded' }),
           effect('epDamage', 'self', 7, { attackAttribute: 'love' }),
         ],
-        conditions: hasInserted,
+        conditions: hasInsertedAV,
         flavors: {
           [FLAVOR_EVENTS.Enemy.Intent]: [
             {
@@ -221,6 +237,20 @@ const GRUNT_DEFINITION: EnemyDefinition = {
                 { kind: 'narration', text: l("{enemy} moves against the connected part.", "{enemy}は繋がった部位に動きを伝える。") },
               ],
             }
+          ],
+        },
+      }),
+      defineEnemyIntent({
+        id: 'irrumatio', label: l('Irrumatio', 'イラマチオ'),
+        effects: [
+          effect('epDamage', 'player', 1, { attackAttribute: 'love', epDamageParts: ['M'] }),
+          effect('hpDamage', 'player', 2, { attackAttribute: 'strike' }),
+          effect('epDamage', 'self', 7, { attackAttribute: 'love' }),
+        ],
+        conditions: hasInsertedM,
+        flavors: {
+          [FLAVOR_EVENTS.Enemy.Intent]: [
+            { kind: 'narration', text: l("Still inside {player}'s {MI}, the grunt grabs her head and presses it firmly against him.", '下級兵は{MI}に挿入したまま{player}の頭を掴んで強く押し付ける。') },
           ],
         },
       }),
@@ -276,7 +306,7 @@ const GRUNT_DEFINITION: EnemyDefinition = {
           effect('epDamage', 'player', 6, { attackAttribute: 'love', epDamageParts: ['V'], epDamagePartMode: 'actorIntruded' }),
           effect('epDamage', 'self', 10, { attackAttribute: 'love' }),
         ],
-        conditions: hasInserted,
+        conditions: hasInsertedAV,
         flavors: {
           [FLAVOR_EVENTS.Enemy.Intent]: [
             {
@@ -296,6 +326,20 @@ const GRUNT_DEFINITION: EnemyDefinition = {
                 { kind: 'narration', text: l("{enemy} moves against the connected part.", "{enemy}は繋がった部位に動きを伝える。") },
               ],
             }
+          ],
+        },
+      }),
+      defineEnemyIntent({
+        id: 'lustfulIrrumatio', label: l('Lustful irrumatio', '欲情高速イラマ'),
+        effects: [
+          effect('epDamage', 'player', 1, { attackAttribute: 'love', epDamageParts: ['M'] }),
+          effect('hpDamage', 'player', 2, { attackAttribute: 'strike' }),
+          effect('epDamage', 'self', 10, { attackAttribute: 'love' }),
+        ],
+        conditions: hasInsertedM,
+        flavors: {
+          [FLAVOR_EVENTS.Enemy.Intent]: [
+            { kind: 'narration', text: l("Driven by lust, the grunt thrusts his hips roughly while still inside {player}'s {MI}.", '下級兵は欲望のままに、{player}の{MI}に挿入したまま腰を乱暴に打ち付ける。') },
           ],
         },
       }),
@@ -505,6 +549,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
     intents: [
       ...GRUNT_DEFINITION.intents_E.filter(intent => intent.id === 'fingering'),
       ...GRUNT_DEFINITION.intents.filter(intent => intent.id === 'inOut'),
+      ...GRUNT_DEFINITION.intents.filter(intent => intent.id === 'irrumatio'),
     ],
     intents_E: GRUNT_DEFINITION.intents_E.filter(intent => intent.id !== 'fingering'),
   },

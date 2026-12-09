@@ -24,6 +24,7 @@ export const help = {
     queuedColor: '使用予約中のカードの枠と実行順の数字に使う色。',
     selectedAlpha: '手札除外の選択発光の不透明度。0〜1。',
     PLAYER_STATE_CONDITIONS: 'カードの使用条件やフレーバーから参照できるプレイヤー状態。anyOfの各要素はOR、その中のconditionsはANDです。キーを追加するとconditionのplayerState候補へ自動追加されます。',
+    ENEMY_TRAIT_REACTIONS: '敵の特性ごとの共通反応。該当する特性を持つ全ての敵に適用され、敵個別のreactionRulesと同じタイミング・優先度で判定します。',
     anyOf: 'いずれか1グループを満たせば成立します（OR）。各グループ内の条件はすべて満たす必要があります（AND）。',
     playerState: 'PLAYER_STATE_CONDITIONSの状態キー。hasで成立、notHasで不成立を判定します。',
     PORTRAIT_TOUCH: '立ち絵タッチの部位別判定半径と演出値。座標を明示した立ち絵だけが対象で、既定部位座標は使いません。',
@@ -336,7 +337,7 @@ export const help = {
     enemyTrait: 'kind=enemyTraitで調べる敵の性質。対象を省略すると文脈上の対象敵を確認します。has/notHasで有無、比較演算子で一致した性質の数を判定します。',
     enemyTraits: 'kind=enemyTraitで調べる性質の一覧。enemyTraitより優先します。hasは1つでも所持、notHasはすべて未所持の場合に成立します。空の一覧では成立しません。',
     bodyPartStatusKinds: 'kind=bodyPartStatusで確認する状態種別。insert=挿入、intruded=侵入。省略時は両方を確認します。空配列では条件が成立しないので、1件以上選ぶか項目を削除してください。',
-    parts: '確認対象の部位。bodyPartStatus条件では1件以上必要です。targetを省略すると生存中の全敵を横断して確認します。has/notHasは状態の有無、比較値は該当する敵と状態の組合せ数（スタック数ではありません）です。反応triggerでは反応するEPダメージ部位を指定します。',
+    parts: '確認対象の部位。activeCardSelfEpPartでは使用中カードのEP自傷部位をhas/notHasで確認します。Card.PlayとCard.Resolvedではカード由来の条件は終了または未開始です。bodyPartStatus条件では1件以上必要です。targetを省略すると生存中の全敵を横断して確認します。has/notHasは状態の有無、比較値は該当する敵と状態の組合せ数（スタック数ではありません）です。反応triggerでは反応するEPダメージ部位を指定します。',
     takeCount: 'inspectDeckで手札に加える枚数。候補不足時は候補枚数まで。選択後も確定するまで取り消せます。',
     connection: '指定部位の挿入中の敵を効果対象にします。fallbackPart省略時は接続中のみ使用可。複数接続時は敵ごとに攻撃し、部位を順に使って自身へのEP効果も繰り返します。targetOccupancy指定時は選択敵を主対象に保ち、無関係な敵の選択を拒否します。',
     targetOccupancy: '選択対象の使用前制限。parts(M/V/A)・kinds(insert/intruded)は各1件以上。該当する占有敵がいる間は、その敵だけ選択できます。kindsにinsertがあれば、既定でparts外へ挿入中の対象敵も使用不可です。別の敵による占有時は部位・敵名・占有種別を、選択敵が別部位に挿入中のときはその部位をログ表示。省略時は追加制限なし。戦闘中の使用可否は静的カードプレビュー対象外です。',
@@ -387,7 +388,7 @@ export const help = {
     cancelAftershocks: '敵の絶頂余韻の強制行動を取り消します。',
     cardRestriction: 'allowOnly は列挙属性のいずれかが必須。forbid は一つでも含むカードを使用不可にします。',
     rejectEvent: '使用不可のカードを押した時のフレーバーイベント。省略時は属性制限文。',
-    maxHp: '最大HP。', maxEp: '最大EP。', maxEnergy: 'ターンごとの最大エナジー。', relics: '初期レリックID。', startingDeckIds: '初期デッキのカード登録キー。重複で複数枚になります。', stages: '出現するステージ番号。', threat: '敵編成の脅威度。', isGiant: '大型個体扱い。', traits: '敵の特性。', intents: '通常時の敵行動候補。', intents_E: '特殊状態時の敵行動候補。空の場合はCharm無効。', intents_B: '拘束側状態などで優先する敵行動候補。', intentIds: '画像差し替えが適用される行動ID。', spriteRules: '条件や行動IDに応じた画像差し替え。上のルールから優先判定します。', sprite: 'ENEMY_SPRITESの登録キー。', reactionRules: 'カードなどを契機に発生する敵の反応。', trigger: '反応の発火条件。', variants: '条件別の反応候補。', priority: '判定優先度。', deathNarrations: '死亡原因に応じた文章。', timesLimit: 'この行動の使用回数上限。0は上限なし。', enemyStatusLimit: 'この状態があるときだけ使用する行動。', enemyStatusLimitN: 'この状態がないときだけ使用する行動。',
+    maxHp: '最大HP。', maxEp: '最大EP。', maxEnergy: 'ターンごとの最大エナジー。', relics: '初期レリックID。', startingDeckIds: '初期デッキのカード登録キー。重複で複数枚になります。', stages: '出現するステージ番号。', threat: '敵編成の脅威度。', isGiant: '大型個体扱い。', traits: '敵の特性。', intents: '通常時の敵行動候補。', intents_E: '特殊状態時の敵行動候補。空の場合はCharm無効。', intents_B: '拘束側状態などで優先する敵行動候補。', intentIds: '画像差し替えが適用される行動ID。', spriteRules: '条件や行動IDに応じた画像差し替え。上のルールから優先判定します。', sprite: 'ENEMY_SPRITESの登録キー。', reactionRules: 'カードなどを契機に発生する敵の反応。afterCardPlayはカード使用時の台詞の直後。特性に共通の反応はENEMY_TRAIT_REACTIONSから加わります。', trigger: '反応の発火条件。', variants: '条件別の反応候補。', priority: '判定優先度。', deathNarrations: '死亡原因に応じた文章。', timesLimit: 'この行動の使用回数上限。0は上限なし。', enemyStatusLimit: 'この状態があるときだけ使用する行動。', enemyStatusLimitN: 'この状態がないときだけ使用する行動。',
     textureKey: '画像のロードに使うキー。重複させないでください。', animationKey: 'アニメーションの登録キー。重複させないでください。', source: 'assets/spriteまたはassets/image/characterフォルダ内の画像。URL式は本体ソースの相対パスとして保存します。', frameWidth: 'シート内の1コマの横幅（px）。', frameHeight: 'シート内の1コマの縦幅（px）。', frameCount: '左上から横方向に読むコマ数。', frameRate: '1秒当たりのコマ数。', displayWidth: 'ゲーム内の表示幅（px）。', displayHeight: 'ゲーム内の表示高さ（px）。', bodyOffsetY: '表示中心の上下補正（px）。', attackAnimationTimeScale: '攻撃時のアニメーション速度倍率。', opaqueBounds: '全コマを通した不透明領域。right/bottomを含む境界です。', left: '不透明領域の左端（px）。', right: '不透明領域の右端（px、含む）。', top: '不透明領域の上端（px）。', bottom: '不透明領域の下端（px、含む）。', size: 'ゲーム内表示の幅と高さ（px）。',
     temporary: '一時カードとして扱うか。', vanish: '使用時に消滅するか。', playCondition: '互換用の使用条件。新しい複合条件は conditions で設定できます。', counter: 'レリックの初期カウンター。', part: '部位キー。', names: '段階別の部位名。', label: '敵行動などに表示する名称。'
 };

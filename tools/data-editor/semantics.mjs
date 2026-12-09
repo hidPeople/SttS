@@ -11,7 +11,7 @@ export function fieldsOf(node) {
   return {};
 }
 export const playerOnlyEffects = ['repeatSequence', 'epReserveGain', 'inspectDeck', 'exhaustHandDraw', 'removeGeneratedCards', 'transformGeneratedCards', 'chooseEffect', 'discardHand', 'setEpReserveRatio', 'setEpReserve', 'setEp', 'setEpRatio', 'retainBlock', 'epReserveHeal'];
-export const presenceConditions = ['status', 'relic', 'enemyTrait', 'bodyPartStatus', 'playerState'];
+export const presenceConditions = ['status', 'relic', 'enemyTrait', 'bodyPartStatus', 'activeCardSelfEpPart', 'playerState'];
 export function requirements(node, schemas, context = {}) {
   const f = fieldsOf(node), value = key => unwrap(f[key])?.value;
   const name = schemas[node.schema]?.name ?? '';
@@ -33,7 +33,7 @@ export function requirements(node, schemas, context = {}) {
     if (value('kind') === 'status') required.push(f.statuses ? 'statuses' : 'status');
     if (value('kind') === 'relic') required.push(f.relicIds ? 'relicIds' : 'relicId');
     if (value('kind') === 'enemyTrait') required.push(f.enemyTraits ? 'enemyTraits' : 'enemyTrait');
-    if (value('kind') === 'bodyPartStatus') required.push('parts');
+    if (['bodyPartStatus','activeCardSelfEpPart'].includes(value('kind'))) required.push('parts');
     if (value('kind') === 'playerState') required.push('playerState');
     if (value('kind') === 'flavorValue') required.push('valueKey');
     if (value('operator') !== undefined && !['has', 'notHas'].includes(value('operator'))) required.push('value');
@@ -125,7 +125,8 @@ export function inspectModel(model) {
       if (booleanCondition && typeof val('value') !== 'boolean') issue(rule.fields.value, `${path}.value`, 'この条件の比較値には真偽値が必要です。');
       if (booleanCondition && !['eq', 'notEq'].includes(val('operator'))) issue(n, `${path}.operator`, '真偽値の条件には一致／不一致を選択してください。');
     }
-    if (rule.condition && ['has', 'notHas'].includes(val('operator')) && !presenceConditions.includes(val('kind'))) issue(n, path, '有／無は状態異常・レリック・敵の性質・部位の状態・プレイヤー状態の条件で使用します。他の条件は比較演算子を選択してください。');
+    if (rule.condition && val('kind') === 'activeCardSelfEpPart' && !['has','notHas'].includes(val('operator'))) issue(n, path, '使用中カードのEP自傷部位には有／無を選択してください。');
+    if (rule.condition && ['has', 'notHas'].includes(val('operator')) && !presenceConditions.includes(val('kind'))) issue(n, path, 'この条件には有／無を使用できません。比較演算子を選択してください。');
     if (rule.condition && val('kind') === 'bodyPartStatus' && rule.fields.bodyPartStatusKinds?.kind === 'array' && !rule.fields.bodyPartStatusKinds.items.length) issue(rule.fields.bodyPartStatusKinds, `${path}.bodyPartStatusKinds`, '確認する状態種別を1件以上選択するか、項目を削除して両方を確認してください。');
     if (rule.effect && playerOnlyEffects.includes(val('kind')) && val('target') && val('target') !== 'player' && !(val('target') === 'self' && context.actor !== 'enemy')) issue(n, `${path}.target`, 'この効果はプレイヤー対象でのみ実行されます。');
     if (rule.effect && val('kind') === 'hpDrain' && (val('target') === 'player' || val('target') === 'self' && context.actor === 'player')) issue(n, `${path}.target`, 'HP吸収は敵を対象にしてください。');

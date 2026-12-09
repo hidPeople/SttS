@@ -24,6 +24,8 @@ test('new presence conditions accept has/notHas and require selectors', () => {
     }
 });
 test('empty selectors and explicit empty body status kinds are rejected; omitted kinds stay optional', () => {
+    assert.deepEqual(build("condition('activeCardSelfEpPart', 'has', { parts: ['M'] })").issues, []);
+    assert.ok(build("condition('activeCardSelfEpPart', 'notHas')").issues.some(i => i.path.endsWith('.parts')));
     assert.ok(build("condition('enemyTrait', 'has', { enemyTraits: [] })").issues.some(i => i.path.endsWith('.enemyTraits')));
     assert.ok(build("condition('bodyPartStatus', 'has', { parts: [] })").issues.some(i => i.path.endsWith('.parts')));
     assert.ok(build("condition('bodyPartStatus', 'has', { parts: ['A'], bodyPartStatusKinds: [] })").issues.some(i => i.path.endsWith('.bodyPartStatusKinds')));

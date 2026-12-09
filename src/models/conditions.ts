@@ -39,6 +39,11 @@ function evaluateCondition(condition: ConditionDefinition, context: BattleEventC
     return evaluateBodyPartStatusCondition(condition, context);
   }
 
+  if (condition.kind === 'activeCardSelfEpPart') {
+    const matched = condition.parts?.some(part => context.player.activeCardSelfEpParts?.includes(part));
+    return condition.operator === 'notHas' ? !matched : condition.operator === 'has' && Boolean(matched);
+  }
+
   if (condition.kind === 'playerState') {
     const definition = condition.playerState ? PLAYER_STATE_CONDITIONS[condition.playerState] : undefined;
     const matched = definition?.anyOf.some((group) => evaluateConditions(group, context)) ?? false;

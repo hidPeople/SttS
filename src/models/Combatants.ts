@@ -1,5 +1,6 @@
 import { evaluateConditions } from './conditions';
 import { enemyIntentPool } from '../data/intentPools';
+import { ENEMY_TRAIT_REACTIONS } from '../data/enemies';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { STATUS_DESCRIPTIONS, statusTriggersForTiming } from '../data/statuses';
 import { TURN_START_EP_RECOVERY } from '../data/player';
@@ -91,6 +92,7 @@ export class Player extends Combatant {
   recentOrgasmByPart: Record<EpDamagePart, number> = createEpPartRecord();
   epDamageRecords: PlayerEpDamageRecord[] = [];
   lastEpDamageParts: EpDamagePart[] = ['M'];
+  activeCardSelfEpParts?: EpDamagePart[]; // Card.Play後からCard.Resolved直前まで。
   statusActiveTurns: Partial<Record<StatusEffect, number>> = {};
 
   constructor(readonly definition: PlayerDefinition) {
@@ -200,6 +202,7 @@ function sanitizeEpDamageParts(parts: EpDamagePart[]): EpDamagePart[] {
 }
 
 export class Enemy extends Combatant {
+  readonly reactionRules: NonNullable<EnemyDefinition['reactionRules']>;
   // Flavor state survives a Charm intent override, until the enemy completes its next action.
   inOrgasmAftershocks = false;
   private intentIndex = 0;
@@ -209,6 +212,10 @@ export class Enemy extends Combatant {
 
   constructor(readonly definition: EnemyDefinition, private random: () => number = Math.random) {
     super(englishText(definition.name), definition.maxHp, definition.maxEp);
+    this.reactionRules = [
+      ...(definition.reactionRules ?? []),
+      ...(definition.traits ?? []).flatMap(trait => ENEMY_TRAIT_REACTIONS[trait] ?? []),
+    ];
   }
 
   currentIntent(player: Player, enemies: Enemy[] = [this]): EnemyIntent {

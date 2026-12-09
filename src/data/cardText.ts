@@ -105,6 +105,7 @@ export const CARD_TEXT_PHRASES = {
   energyLoss: l('Spend {amount}{repeat} energy.', 'エナジーを{amount}{repeat}消費。'),
 };
 export const CARD_CONDITION_NAMES: Record<ConditionKind, LocalizedText> = {
+  activeCardSelfEpPart: l('current card’s self EP damage part', '使用中カードのEP自傷部位'),
   enemyOrgasmAftershocks: l('enemy is in orgasm aftershocks', '敵が絶頂余韻中'),
   flavorValue: l('event value', 'イベント値'),
   status: l('status', '状態'), relic: l('relic', 'レリック'), hp: l('HP', 'HP'), hpPercent: l('HP ratio', 'HP割合'), ep: l('EP', 'EP'), epPercent: l('EP ratio', 'EP割合'),

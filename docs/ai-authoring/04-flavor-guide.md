@@ -52,11 +52,11 @@ GLOBAL_FLAVORSは外側のflavorsプロパティを持たない共通カタロ�
 
 Gaggedの判定は各イベントの発火時点で行います。Card.PlayだけでなくCard.Resolved、敵絶頂、共通EP反応、状態・敵行動・効果内のquoteも別々に対応します。通常時の発声条件を残した複合条件を置き、無言だった場面に無条件の声を足しません。口が塞がったままの長台詞は短い不明瞭な声か明示した心の声へ切り替え、飢え・脱出・ダメージ強度・連続段階の違いを保ちます。失敗時のsuppressKindsを優先し、quoteだけの差し替えで対象部位に合うnarrationを消しません。接続解除前の引き抜く口上と、解除成功後の発声は区別します。
 
-Gaggedは独立して付与される状態異常ではありません。「生存敵の誰かにInsertMまたはIntrudedMがある」という同じ状況をまとめて判定するplayerStateです。Gaggedを、InsertM/IntrudedMとは別の原因や追加の出来事として描写しません。
+Gaggedは独立して付与される状態異常ではありません。生存敵のInsertM・IntrudedMまたはカードのM部位EP自傷で成立するplayerStateです。カード由来ならCard.Play後からCard.Resolved直前まで成立します。Gaggedだけを根拠に、新たな挿入・侵入を描写しません。
 
 | 判定 | 分かること |
 | --- | --- |
-| Gagged | 生存敵の誰かにInsertMまたはIntrudedMがあり、口が塞がっている |
+| Gagged | 生存敵のM挿入・侵入、または使用中カードのM自傷で口が塞がっている |
 | 生存するselectedEnemyにInsertM/IntrudedM | 口が塞がっており、その相手が今の攻撃対象でもある。Gaggedも成立する |
 | GaggedかつselectedEnemyにInsertA/VやIntrudedA/V | 口の占有と、攻撃対象とのA/Vの関係が同時にある。Mの相手が同じ敵とは限らない |
 
@@ -240,6 +240,7 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 | `relic` | `relicId` または `relicIds`。has/notHas、数値比較は所持している候補数 | 常にプレイヤー所持品。targetでは変わらない |
 | `enemyTrait` | `enemyTrait` または `enemyTraits`。`male / softBody / sexToy`。数値比較は一致数 | selectedEnemy |
 | `bodyPartStatus` | `parts` 必須。`bodyPartStatusKinds: ['insert','intruded']` は省略時両方。has=指定部位のどれかあり、notHas=全てなし。数値比較は正スタックの状態と所有者の組合せ数 | 生存敵全体。target明示時はその1体 |
+| `activeCardSelfEpPart` | `parts` 必須。has=使用中カードのEP自傷部位のいずれかに一致、notHas=一致なし。端数の自傷も対象 | プレイヤー。Card.Play後からCard.Resolved直前まで |
 | `playerState` | `playerState: 'Breathless' / 'Aroused' / 'Gagged'`。has/notHasだけ | 定義済みの複合条件 |
 | `enemyHasBindingAction` | eq/notEq、value:boolean。通常/E/BいずれかにplayerへBound付与する効果があるか。今その行動を使えるかではない | selectedEnemy |
 | `enemyHasEIntents` | eq/notEq、value:boolean。intents_Eが空でないか | selectedEnemy |
@@ -285,7 +286,7 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 | 媚薬状態 | `Aphrodisiac` | player/enemy両対応だが付与制限あり |
 | 広い興奮状態 | `playerState: 'Aroused'` | EP75%以上、4段階系列のどれか、Aftershocks1〜9のOR。TurnedOn単独は定義に含まれない |
 | 息も絶え絶え | `playerState: 'Breathless'` | MultipleOrgasms/OrgasmsHell/MultipleOrgasmsTortureのどれか、またはAftershocks10以上 |
-| 口が塞がっている | `playerState: 'Gagged'` | 生存敵のInsertMまたはIntrudedM。playerに付いている状態ではない |
+| 口が塞がっている | `playerState: 'Gagged'` | 生存敵のInsertM・IntrudedM、またはM部位EP自傷カードの効果処理中 |
 | Mへの挿入だけ | `bodyPartStatus`、parts:['M']、bodyPartStatusKinds:['insert'] | target省略なら生存敵全体。IntrudedMは含まない |
 | Mへの侵入だけ | 同上、bodyPartStatusKinds:['intruded'] | InsertMは含まない |
 | 拘束されている | playerの`Bound` | 拘束している敵の状態は`Binding` |

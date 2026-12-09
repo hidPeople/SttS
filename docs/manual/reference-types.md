@@ -133,7 +133,7 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
 
-<code>'status' &#124; 'relic' &#124; 'enemyTrait' &#124; 'enemyHasBindingAction' &#124; 'enemyOrgasmAftershocks' &#124; 'hasEp' &#124; 'enemyHasEIntents' &#124; 'bodyPartStatus' &#124; 'playerState' &#124; 'cardsPlayedThisTurn' &#124; 'intentUsageCount' &#124; 'playerOrgasmsThisBattle' &#124; 'flavorValue' &#124; 'purgeCausedOrgasm' &#124; 'purgeWillCauseOrgasm' &#124; 'isPlayerTurn' &#124; 'hp' &#124; 'hpPercent' &#124; 'ep' &#124; 'epPercent' &#124; 'block' &#124; 'aliveEnemyCount'</code>
+<code>'status' &#124; 'relic' &#124; 'enemyTrait' &#124; 'enemyHasBindingAction' &#124; 'enemyOrgasmAftershocks' &#124; 'hasEp' &#124; 'enemyHasEIntents' &#124; 'bodyPartStatus' &#124; 'activeCardSelfEpPart' &#124; 'playerState' &#124; 'cardsPlayedThisTurn' &#124; 'intentUsageCount' &#124; 'playerOrgasmsThisBattle' &#124; 'flavorValue' &#124; 'purgeCausedOrgasm' &#124; 'purgeWillCauseOrgasm' &#124; 'isPlayerTurn' &#124; 'hp' &#124; 'hpPercent' &#124; 'ep' &#124; 'epPercent' &#124; 'block' &#124; 'aliveEnemyCount'</code>
 
 ## ConditionOperator
 
@@ -372,7 +372,7 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](combatants.md)
 
-<code>'beforePlayerSelfEpDamage' &#124; 'afterPlayerSelfEpDamage'</code>
+<code>'beforePlayerSelfEpDamage' &#124; 'afterCardPlay' &#124; 'afterPlayerSelfEpDamage'</code>
 
 ## StatusModifierDefinition
 

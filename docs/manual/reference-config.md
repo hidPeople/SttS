@@ -493,6 +493,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>hasEp</code> | 任意 | <code>{ yes: LocalizedText; no: LocalizedText; } &#124; undefined</code> |  |
 | <code>enemyHasEIntents</code> | 任意 | <code>{ yes: LocalizedText; no: LocalizedText; } &#124; undefined</code> |  |
 | <code>bodyPartStatus</code> | 任意 | <code>{ yes: LocalizedText; no: LocalizedText; } &#124; undefined</code> |  |
+| <code>activeCardSelfEpPart</code> | 任意 | <code>{ yes: LocalizedText; no: LocalizedText; } &#124; undefined</code> |  |
 | <code>playerState</code> | 任意 | <code>{ yes: LocalizedText; no: LocalizedText; } &#124; undefined</code> |  |
 | <code>cardsPlayedThisTurn</code> | 任意 | <code>{ yes: LocalizedText; no: LocalizedText; } &#124; undefined</code> |  |
 | <code>intentUsageCount</code> | 任意 | <code>{ yes: LocalizedText; no: LocalizedText; } &#124; undefined</code> |  |
@@ -678,6 +679,14 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 構造: <code>import("C:/Git/repos/SttS/src/models/types").EnemyIntent</code>
 
 共通の強制行動。入力は [EnemyIntentInput](reference-types.md#enemyintentinput)。内部ダメージ集計値は入力しません。
+
+### ENEMY_TRAIT_REACTIONS
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>male</code> | 任意 | <code>EnemyReactionRule[] &#124; undefined</code> |  |
+| <code>softBody</code> | 任意 | <code>EnemyReactionRule[] &#124; undefined</code> |  |
+| <code>sexToy</code> | 任意 | <code>EnemyReactionRule[] &#124; undefined</code> |  |
 
 ### ENEMY_DEFINITIONS
 

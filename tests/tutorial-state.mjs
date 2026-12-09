@@ -103,7 +103,8 @@ test('event enemy shares grunt behavior except HP and requested intent pools and
   const base = ENEMY_DEFINITIONS.grunt, tutorial = ENEMY_DEFINITIONS.prologueGrunt;
   assert.equal(tutorial.maxHp, 24); assert.equal(base.maxHp, 54); assert.deepEqual(tutorial.stages, []);
   assert.equal(tutorial.sprite, 'gruntCharm'); assert.equal(tutorial.maxEp, base.maxEp);
-  assert.equal(tutorial.intents.length, 2); assert.equal(tutorial.intents_E.length, base.intents_E.length - 1);
+  assert.deepEqual(tutorial.intents.map(intent => intent.id), ['fingering', 'inOut', 'irrumatio']);
+  assert.equal(tutorial.intents_E.length, base.intents_E.length - 1);
   const player = new Player(PLAYER_DEFINITION), enemy = new Enemy(tutorial);
   assert.equal(enemy.currentIntent(player).id, 'fingering');
   enemy.addStatus('InsertV'); assert.equal(enemy.currentIntent(player).id, 'inOut');
