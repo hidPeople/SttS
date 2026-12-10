@@ -142,8 +142,8 @@ test('Charm ticks once per acting enemy even when a binding action takes priorit
 });
 
 test('combo rules round per event and reward both initial application and subsequent rank increases',async()=>{
- const runtime=new ComboRelics();assert.equal(runtime.dispatch({kind:'overheal',amount:1},[relics.reciprocity])[0].effect.amount,1);
- assert.equal(runtime.dispatch({kind:'overheal',amount:0},[relics.reciprocity]).length,0);
+ const runtime=new ComboRelics();assert.equal(runtime.dispatch({kind:'overheal',amount:1},[relics.essenceBarrier])[0].effect.amount,1);
+ assert.equal(runtime.dispatch({kind:'overheal',amount:0},[relics.essenceBarrier]).length,0);
  assert.equal(runtime.dispatch({kind:'exhaustGenerated',count:3},[relics.todaysTreat]).length,3);
  const h=fresh(['heroicAppetite']);h.applyExclusiveStatus(h.player,'Horny','arousal');assert.equal(h.comboActions.length,1);
  h.applyExclusiveStatus(h.player,'Horny','arousal');assert.equal(h.comboActions.length,2);

@@ -266,12 +266,12 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     // フレーバー不要: 状態の段階上昇に伴うエナジー回復。変化は状態側の通知・フレーバーで表現でき、追加の行為はない。
   }),
 // ===================================================================
-  reciprocity: defineRelic({
-    name: l('Reciprocity', '返礼'),
+  essenceBarrier: defineRelic({
+    name: l('Essence Barrier', '精気のバリア'),
 // ===================================================================
     rarity: 'uncommon',
-    // アイコン画像: reciprocity.png / デザイン案: 赤い雫から銀青の盾へつながる曲線。
-    iconText: l('Re', '返礼'),
+    // アイコン画像: essenceBarrier.png / デザイン案: 赤い雫から銀青の盾へつながる曲線。
+    iconText: l('Es', '精気'),
     iconColor: 0x765783,
     comboRules: { overhealBlockRatio: 0.5 },
     triggers: [],

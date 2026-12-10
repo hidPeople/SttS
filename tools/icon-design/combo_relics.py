@@ -45,7 +45,7 @@ def heroicAppetite(a):
     heart(a,16,15,20,'#d84b69', EDGE)
     a.polygon([(18,17),(11,25),(16,25),(14,31),(24,21),(18,21)], GOLD, '#664924', .6)
 
-def reciprocity(a):
+def essenceBarrier(a):
     a.path('M 8 2 C 5 8 1 10 2 14 C 3 20 13 20 15 14 C 16 10 11 7 8 2 Z','#db4b65',EDGE,1)
     a.line([(6,8),(5,11)], '#ffc2c2', 1.2)
     a.path('M 18 9 L 30 13 L 29 23 Q 25 29 21 31 Q 15 27 14 23 L 14 14 Z', '#80b9dc', EDGE, 1)
@@ -69,7 +69,7 @@ def secretPocket(a):
 
 if __name__ == '__main__':
     target=ROOT/'assets/image/icon/Relic'; target.mkdir(parents=True,exist_ok=True)
-    for draw in [professionalism,provocateur,burusera,heroicAppetite,reciprocity,todaysTreat,secretPocket]:
+    for draw in [professionalism,provocateur,burusera,heroicAppetite,essenceBarrier,todaysTreat,secretPocket]:
         art=Art(); draw(art)
         image=Image.alpha_composite(art.image,art.text_layer).resize((42,42),Image.Resampling.LANCZOS)
         image.save(target/(draw.__name__+'.png'), optimize=True)

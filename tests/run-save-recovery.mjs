@@ -51,6 +51,12 @@ try {
   const normalized = normalizeSave(saved);
   assert.equal(normalized.repaired, false, 'current complete saves must not show a compatibility warning');
   assert.equal(normalized.restartedBattle, false);
+  const renamed = normalizeSave({...saved, run:{...saved.run,relicIds:['reciprocity']}, scene:'reward',
+    sceneState:{cardIds:[],relicIds:['reciprocity'],selectedRelicId:'reciprocity'}});
+  assert.equal(renamed.repaired,false);
+  assert.deepEqual(renamed.save.run.relicIds,['essenceBarrier']);
+  assert.deepEqual(renamed.save.sceneState.relicIds,['essenceBarrier']);
+  assert.equal(renamed.save.sceneState.selectedRelicId,'essenceBarrier');
   assert.deepEqual(JSON.parse(JSON.stringify(normalized.save.sceneState)), JSON.parse(JSON.stringify(capture.sceneState)));
   const voiceTurn = {paid:2, continuous:'OrgasmsHell'};
   assert.deepEqual(normalizeSave({...saved, sceneState:{...saved.sceneState, voiceTurn}}).save.sceneState.voiceTurn, voiceTurn);

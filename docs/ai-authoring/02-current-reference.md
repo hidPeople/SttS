@@ -1495,7 +1495,7 @@ const BODY_PART_DEFAULT_NAMES = [
 | `provocateur` | l('Provocateur', '煽り上手') |
 | `burusera` | l('Clothing Sale', 'ブルセラ') |
 | `heroicAppetite` | l('Heroic Appetite', '英雄色を好む') |
-| `reciprocity` | l('Reciprocity', '返礼') |
+| `essenceBarrier` | l('Essence Barrier', '精気のバリア') |
 | `todaysTreat` | l('Today’s Treat', '今日のおかず') |
 | `secretPocket` | l('Secret Pocket', '秘密のポッケ') |
 
@@ -1935,7 +1935,7 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `b97f96c3d5d5332289da40172e3a4c35700fe76eeede1037aa77b52d08f85126`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `4ca53615f147b7dc7560992526fbd7d911c9f392874f8b7b4aeb3d9f34b849f8`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -1960,7 +1960,7 @@ const BGM_BINDINGS = {
 | src/data/flavorCatalog.ts | 75990f9bcbd895862803d7a2194e8a6764cfec2af8d5fbfc230838b7a35cc287 |
 | src/data/playerStates.ts | 87ae5f54d08c698d6734b34abd1519f75d2e6fab1b1baf0229a05db313f5917c |
 | src/data/portraitTouch.ts | 7cfb354296094b1c758dc7bae226d9b3c1028538a31a606c6d2f041a4043984b |
-| src/data/relics.ts | f4799ec835e5e6fb10d893888182033d406a5ecbcb0e5c5065878de5f47a2fb1 |
+| src/data/relics.ts | 37371f4af9ab527ff2f782469409d898936a9e461f5d76e685a7ae735896037b |
 | src/data/statuses.ts | a6ba4b8c5510120a66fe486bfc6869abbe79361200b42b7ec79c9a86e2701543 |
 | src/models/bgm.ts | e1f0837cba52009d09dfb0b6c742f6146e268cdfe25d7cb5b3f30ebafa158171 |
 | src/models/comboRules.ts | c7804360e27ea2af1d1731a83ec288654ce52930ed29a91fe836e4100423bdf5 |
@@ -1968,7 +1968,7 @@ const BGM_BINDINGS = {
 | src/models/conversationPages.ts | e986ff33548e3a38915b5029b6d6166be95ae25b7491b8905c43b28ad1ff2f8b |
 | src/models/gameText.ts | 3ae95f89d8c795a966e8dac9533f4fd94899f51619dfa82203718862ad5d9f7a |
 | src/models/localization.ts | 41f1b0d3105239710a7ad8e1e077f13c29aa9ca39d455ceee748a38e6601dea5 |
-| src/models/saveCompatibility.ts | e9c08423d0fdce2d0e285c937fef7d12aefa4a96c1c4ed36a9605d27bc6b597c |
+| src/models/saveCompatibility.ts | f899ed92acd6b320919e5ab95d75bfd59e7581637b01a5f7bfcb4ada67f6bcf6 |
 | src/models/statusChanges.ts | acdf1e9d3de2506cf3c198482bb14cf5029381490f342e248c3a38655ec3e483 |
 | src/models/statusRestrictions.ts | 2fb5dc9dce6090496f9222f0392472bd08e7ccc4a137026c419937b98fb4ae5c |
 | src/models/statusRuntime.ts | 891eb8733e620380dd3c37bd880cca4b4fef6777e02891344ef33bfa8a93b067 |

@@ -56,6 +56,9 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
   const bool = (v: unknown, fallback = false) => typeof v === 'boolean' ? v : bad(fallback);
   const arr = (v: unknown): unknown[] => Array.isArray(v) ? v : bad([]);
   const ids = (v: unknown, registry: object, fallback: string[] = []) => v === undefined ? bad([...fallback]) : arr(v).filter(id => known(registry, id) || (bad(false)) ) as string[];
+  const currentRelicId = (id: unknown) => id === 'reciprocity' ? 'essenceBarrier' : id;
+  const savedRelics = (v: unknown, fallback?: string[]) =>
+    ids(Array.isArray(v) ? v.map(currentRelicId) : v, RELIC_DEFINITIONS, fallback);
   const parts = (v: unknown): EpDamagePart[] => arr(v).filter(p => EP_DAMAGE_PARTS.includes(p as EpDamagePart) || bad(false)) as EpDamagePart[];
   const partRecord = (v: unknown, fallback?: Record<EpDamagePart, number>) => Object.fromEntries(EP_DAMAGE_PARTS.map(p => [p, num(object(v)[p], fallback?.[p] ?? 0)])) as Record<EpDamagePart, number>;
   const statusMap = (v: unknown): [StatusEffect, number][] => arr(v).flatMap(entry => {
@@ -69,7 +72,7 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
   const run: RunStateSnapshot = {
     stage: int(r.stage, d.stage, 1), battleIndex: int(r.battleIndex),
     eventBattleId: r.eventBattleId === undefined ? undefined : known(EVENT_BATTLES, r.eventBattleId) ? r.eventBattleId : bad(undefined),
-    deckIds: ids(r.deckIds, CARD_DEFINITIONS, d.deckIds), relicIds: ids(r.relicIds, RELIC_DEFINITIONS, d.relicIds),
+    deckIds: ids(r.deckIds, CARD_DEFINITIONS, d.deckIds), relicIds: savedRelics(r.relicIds, d.relicIds),
     encounterEnemyIds: ids(r.encounterEnemyIds, ENEMY_DEFINITIONS).slice(0, MAX_ENCOUNTER_ENEMIES),
     portraitMarks: savedPortraitMarks(r.portraitMarks),
     playerHp: num(r.playerHp, d.playerHp), playerEp: num(r.playerEp), playerOrgasmCount: int(r.playerOrgasmCount),
@@ -197,9 +200,10 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
       sceneState = result;
     }
   } else if (scene === 'reward') {
-    const cardIds = ids(s.cardIds, CARD_DEFINITIONS), relicIds = ids(s.relicIds, RELIC_DEFINITIONS);
+    const cardIds = ids(s.cardIds, CARD_DEFINITIONS), relicIds = savedRelics(s.relicIds);
+    const selectedRelicId = currentRelicId(s.selectedRelicId);
     sceneState = { cardIds, relicIds, selectedCardId: cardIds.includes(String(s.selectedCardId)) ? s.selectedCardId : undefined,
-      selectedRelicId: relicIds.includes(String(s.selectedRelicId)) ? s.selectedRelicId : undefined,
+      selectedRelicId: typeof selectedRelicId === 'string' && relicIds.includes(selectedRelicId) ? selectedRelicId : undefined,
       victoryVoice: typeof s.victoryVoice === 'string' ? s.victoryVoice : undefined,
       portraitId: typeof s.portraitId === 'string' ? s.portraitId : undefined };
   } else if (known(CONVERSATIONS, s.conversationId) && CONVERSATIONS[s.conversationId].length) {
