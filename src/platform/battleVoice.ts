@@ -12,6 +12,7 @@ const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * ite
 type Range = {start:number; end:number};
 interface Playing {
   file: string; event: VoiceEvent; action: number; hit?: symbol; range?: Range; ending?: Range;
+  choice: VoiceChoice;
   nodes: AudioBufferSourceNode[]; at?: number; offset: number; duration?: number;
   endAt?: number; released: boolean;
 }
@@ -70,7 +71,7 @@ export class BattleVoice {
       ? this.current.file : undefined;
     const file = savedFile && typeof this.files[savedFile] === 'string' && cues[savedFile]?.starts.length ? savedFile
       : continued ?? (this.base.length ? pick(this.base).file : VICTORY_DEFAULT_VOICE);
-    this.base = [{file}];
+    this.base = [this.base.find(choice => choice.file === file) ?? {file}];
     if (this.current?.event !== 'base' || this.current.file !== file) this.clear();
     if (this.files[file] && cues[file]?.starts.length) this.resumeBase();
     return file;
@@ -105,11 +106,11 @@ export class BattleVoice {
       range = pick(alternatives.length ? ranges(choice.file) : track.peaks);
       this.previousPeak = {file:choice.file, ...range};
       if (track.ends.length) ending = pick(track.ends);
-    } else if (choice.intervals) {
-      const [start,end] = pick(choice.intervals);
+    } else if (choice.rule?.intervals) {
+      const [start,end] = pick(choice.rule.intervals);
       range = {start,end};
     }
-    const playback: Playing = {file:choice.file,event,action:this.action,hit,range,ending,
+    const playback: Playing = {file:choice.file,choice,event,action:this.action,hit,range,ending,
       nodes:[],released:false,offset:range?.start ?? pick(track.starts)};
     this.current = playback;
     void this.output(playback).catch(error => {
@@ -186,6 +187,15 @@ export class BattleVoice {
     };
     this.scheduleRelease(p);
   }
+  /** Read-only source and timeline of the current playback. */
+  get playback() {
+    const p = this.current;
+    const buffer = p?.nodes[0]?.buffer;
+    if (!p || p.at === undefined || !p.duration || !buffer) return;
+    return { choice: p.choice, event: p.event, offset: p.offset, range: p.range, ending: p.ending,
+      elapsed: Math.max(0, (gameAudioContext().currentTime - p.at) * 1000), buffer, stops: cues[p.file].stops };
+  }
+
   private scheduleRelease(p: Playing) {
     if (!p.released || this.current !== p || p.range || p.at === undefined || !p.duration) return;
     const ctx = gameAudioContext();

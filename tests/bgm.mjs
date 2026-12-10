@@ -102,9 +102,19 @@ test('Web output sets native loop boundaries, preserves a paused voice and frees
   const prior=globalThis.AudioContext;globalThis.AudioContext=Context;t.after(()=>{if(prior)globalThis.AudioContext=prior;else delete globalThis.AudioContext;});
   const output=new WebBgmOutput();output.volume(0);output.pause(true);output.unlock();
   const voice=output.play({duration:10},{loopStart:2,loopEnd:9});const context=contexts[0],source=context.sources[0];
+  assert.equal(context.gains[1].gain.value,1/9);
+  assert.equal(voice.elapsedSeconds,0);
+  context.currentTime=12;
+  assert.equal(voice.elapsedSeconds,12);
   assert.equal(context.gains[0].gain.value,0);assert.equal(source.loop,true);assert.equal(source.loopStart,2);assert.equal(source.loopEnd,9);assert.equal(source.offset,0);
   assert.equal(context.resumed,0);output.pause(false);assert.equal(context.resumed,1);assert.equal(context.sources.length,1);
   assert.throws(()=>output.play({duration:10},{loopStart:11}),/loop range/);
   await voice.fadeOut(0);assert.equal(source.stopped,true);assert.equal(source.buffer,null);assert.equal(source.disconnected,true);
+  for (const baseVolume of [0, .25]) {
+    const custom=output.play({duration:10},{loopStart:0,baseVolume});
+    assert.equal(context.gains.at(-1).gain.value,baseVolume);
+    assert.equal(custom.elapsedSeconds,0);
+    custom.stop();
+  }
   output.dispose();assert.equal(context.closed,true);
 });

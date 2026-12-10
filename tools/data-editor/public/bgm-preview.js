@@ -1,5 +1,5 @@
 /** On-demand Web Audio preview, using the same native loop region as the game. */
-export function createBgmPreview(id, files, readTrack) {
+export function createBgmPreview(id, files, readTrack, readDefaultVolume) {
   const panel = document.createElement('section'); panel.className = 'preview';
   const title = document.createElement('h3'); title.textContent = `BGM試聴：${id}`;
   const status = document.createElement('p'); status.textContent = '再生時のみ読み込み。ゲームの再生・ユーザー音量設定には影響しません。';
@@ -25,7 +25,7 @@ export function createBgmPreview(id, files, readTrack) {
       if (!(start >= 0 && start < end && end <= buffer.duration + .001)) throw Error(`ループ範囲は0～${buffer.duration.toFixed(6)}秒以内で、開始 < 終了にしてください。`);
       source = context.createBufferSource(); source.buffer = buffer; source.loop = true;
       source.loopStart = start; source.loopEnd = Math.min(end, buffer.duration);
-      const gain = context.createGain(); gain.gain.value = .3; source.connect(gain); gain.connect(context.destination);
+      const gain = context.createGain(); gain.gain.value = .3 * (track.baseVolume ?? readDefaultVolume()); source.connect(gain); gain.connect(context.destination);
       source.onended = () => gain.disconnect();
       source.start(0, seam ? Math.max(start, end - 4) : 0);
       status.textContent = `再生中。長さ ${buffer.duration.toFixed(6)}秒／ループ ${start}～${end.toFixed(6)}秒。境目確認は末尾4秒前から再生します。`;

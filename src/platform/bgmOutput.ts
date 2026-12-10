@@ -38,6 +38,7 @@ export class WebBgmOutput implements BgmOutput {
     if (!Number.isFinite(loop.loopStart) || !Number.isFinite(end) || loop.loopStart < 0 || end > audio.duration + 0.001 || end <= loop.loopStart)
       throw new Error('Invalid BGM loop range');
     const source = context.createBufferSource(), gain = context.createGain();
+    gain.gain.value = loop.baseVolume ?? AUDIO_SETTINGS.defaultBgmBaseVolume;
     source.buffer = audio; source.loop = true; source.loopStart = loop.loopStart; source.loopEnd = Math.min(end, audio.duration);
     source.connect(gain); gain.connect(this.master!); source.start(0, Math.max(0, Math.min(offset, end - 0.001)));
     let stopped = false, timer: ReturnType<typeof setTimeout> | undefined, finish: (() => void) | undefined;
@@ -46,7 +47,8 @@ export class WebBgmOutput implements BgmOutput {
       stopped = true; clearTimeout(timer); source.stop(); source.disconnect(); gain.disconnect(); source.buffer = null; finish?.();
     };
     if (this.paused) void context.suspend(); else if (this.activated) void context.resume().catch(() => {});
-    return { stop, fadeOut: seconds => new Promise<void>(resolve => {
+    const startedAt = context.currentTime;
+    return { get elapsedSeconds() { return context.currentTime - startedAt; }, stop, fadeOut: seconds => new Promise<void>(resolve => {
       if (stopped) { resolve(); return; }
       finish = resolve;
       gain.gain.cancelScheduledValues(context.currentTime);

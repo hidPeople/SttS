@@ -12,9 +12,11 @@ export function validateBgm(root, model, conversations, events) {
   for (const id of ids) if (files.filter(file => file.replace(/\.[^.]+$/, '') === id).length > 1) add(model, undefined, `BGM ID「${id}」の拡張子違い音源が複数あります。1つにしてください。`);
   const find = name => model.declarations.find(d => d.name === name)?.node;
   const checkId = (m, n, id) => { if (id !== null && (typeof id !== 'string' || !ids.has(id))) add(m, n, `BGM「${id}」の音源がbgm直下にありません。拡張子なしで指定してください。`); };
+  const validVolume = value => Number.isFinite(value) && value >= 0 && value <= 1;
   const trackNode = find('BGM_TRACKS');
   for (const [id, track] of Object.entries(literal(trackNode) ?? {})) {
     checkId(model, trackNode, id);
+    if (track.baseVolume !== undefined && !validVolume(track.baseVolume)) add(model, trackNode, `${id}: baseVolumeは0～1の数値です。`);
     if (!(Number.isFinite(track.loopStart) && track.loopStart >= 0)) add(model, trackNode, `${id}: loopStartは0以上の秒数です。`);
     if (track.loopEnd !== undefined && !(Number.isFinite(track.loopEnd) && track.loopEnd > track.loopStart)) add(model, trackNode, `${id}: loopEndはloopStartより後の秒数です。音源長内かは試聴時に確認します。`);
   }
@@ -34,6 +36,7 @@ export function validateBgm(root, model, conversations, events) {
   }
   pages(conversations.declarations.find(d => d.name === 'CONVERSATIONS')?.node);
   const settingsNode = find('AUDIO_SETTINGS'), settings = literal(settingsNode) ?? {};
+  if (!validVolume(settings.defaultBgmBaseVolume)) add(model, settingsNode, 'defaultBgmBaseVolumeは0～1の数値です。');
   for (const key of ['defaultMaster', 'defaultBgm', 'defaultVoice']) if (!(Number.isInteger(settings[key]) && settings[key] >= 0 && settings[key] <= settings.maxVolume)) add(model, settingsNode, `${key}は0～maxVolumeの整数です。`);
   if (!(Number.isInteger(settings.maxVolume) && settings.maxVolume > 0)) add(model, settingsNode, 'maxVolumeは正の整数です。');
   for (const key of ['fadeOutSeconds', 'retryDelayMs', 'retryCount', 'loadTimeoutMs']) if (!(Number.isFinite(settings[key]) && settings[key] >= 0) || key === 'retryCount' && !Number.isInteger(settings[key]) || key === 'loadTimeoutMs' && settings[key] === 0) add(model, settingsNode, `${key}の時間・回数を確認してください。`);

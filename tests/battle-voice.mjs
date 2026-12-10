@@ -8,6 +8,7 @@ const server = await createServer({ server: { middlewareMode:true, hmr:false, ws
 const { VOICE_TRACKS } = await server.ssrLoadModule('/src/data/voices.ts');
 const { selectVoicePool } = await server.ssrLoadModule('/src/models/voiceSelection.ts');
 const { BattleVoice } = await server.ssrLoadModule('/src/platform/battleVoice.ts');
+const { selectedVoiceConditions, playingSection } = await server.ssrLoadModule('/src/debug/voiceReadout.ts');
 await server.close();
 const load = name => JSON.parse(readFileSync(new URL('../src/data/' + name + '.json', import.meta.url)));
 const index = buildVoiceIndex(load('voiceSilence'), load('voiceReview'));
@@ -65,12 +66,20 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   await flush();
   assert.equal(nodes.length,2);
   const [main,ending] = nodes;
+  const section = playingSection(voice.playback);
+  assert.equal(section.event,'peak');
+  assert.deepEqual(selectedVoiceConditions(section.choice),['Gagged']);
+  assert.equal(section.start / 1000,main.started[1]);
+  assert.equal((section.end-section.start) / 1000,main.started[2]);
   assert.equal(ending.started[0],main.started[0] + main.started[2]);
   voice.play('peak',{},hit);
   voice.play('ep',{});
   await flush();
   assert.equal(nodes.length,2);
   clock.currentTime = ending.started[0] + .01;
+  const tail = playingSection(voice.playback);
+  assert.equal(tail.event,'end');
+  assert.equal(tail.start / 1000,ending.started[1]);
   voice.play('peak',{},hit);
   await flush();
   assert.equal(nodes.length,4);
@@ -79,6 +88,12 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   const released = voice.play('card',{'card:blowjob':1});
   await flush();
   assert.equal(nodes.at(-1).loop,true);
+  assert.deepEqual(selectedVoiceConditions(voice.playback.choice),['Gagged','card:blowjob']);
+  const looping = {...voice.playback, offset:900, stops:[100,500,900], buffer:{duration:1}};
+  for (const elapsed of [50,125]) {
+    const section=playingSection({...looping,elapsed});
+    assert.deepEqual([section.start,section.end,section.position],[900,100,(900+elapsed)%1000]);
+  }
   released();
   assert.ok(nodes.at(-1).stopAt > clock.currentTime);
   voice.play('ep', {});

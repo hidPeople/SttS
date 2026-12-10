@@ -39,7 +39,16 @@ function compare(a: number[], b: number[]) {
   }
   return 0;
 }
-export interface VoiceChoice { file: string; intervals?: VoiceRule['intervals'] }
+export interface VoiceChoice {
+  file: string;
+  rule?: VoiceRule;
+  facts?: VoiceFacts;
+}
+
+export function voiceConditionStrength(token: string, facts: VoiceFacts): number {
+  const condition = term(token);
+  return matches(condition, facts) ? strength(condition) : -Infinity;
+}
 export function selectVoicePool(event: VoiceEvent, facts: VoiceFacts, available: (file: string, rule: VoiceRule) => boolean): VoiceChoice[] {
   let best: number[] | undefined;
   const winners = new Map<string, VoiceChoice>();
@@ -56,7 +65,7 @@ export function selectVoicePool(event: VoiceEvent, facts: VoiceFacts, available:
     const diff = best ? compare(score, best) : 1;
     if (diff < 0) continue;
     if (diff > 0) { best = score; winners.clear(); }
-    winners.set(file, {file, intervals: rule.intervals});
+    winners.set(file, {file, rule, facts});
   }
   return [...winners.values()];
 }

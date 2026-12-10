@@ -12,7 +12,7 @@ import { SETTINGS_STATE } from '../models/localization';
 import { ensureSprites } from '../ui/sprites';
 import { SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_HEIGHT, SCREEN_WIDTH } from '../ui/layout';
 import { GAME_FONT } from '../ui/fonts';
-import { bindMenuHover, menuArrow, menuButtonLabel, type MenuButtonLabel } from '../ui/menuButton';
+import { settingsButton, bindMenuHover, menuArrow, menuButtonLabel, type MenuButtonLabel } from '../ui/menuButton';
 import { CachedCrayonPatch as CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
 import { onPrimaryClick, installPointerBack } from '../ui/pointerActions';
 import { KeyboardNavigation, type Direction, type NavigationItem } from '../ui/keyboardNavigation';
@@ -196,10 +196,10 @@ export class ExtraScene extends Phaser.Scene {
     this.tabChrome.add([
       this.add.text(640, 42, this.ui('Extras', 'Extra'), this.style(34, '#f8fafc')).setOrigin(0.5),
       this.createButton(80, 38, 130, 38, this.ui('Back', '戻る'), () => this.scene.start('TitleScene'), true, false, false, 'extra-back'),
-      this.createButton(1160, 38, 200, 38, this.ui('Settings', '設定'), () => {
+      settingsButton(this, this.ui('Settings', '設定'), () => {
         this.settings = createMenuSettings(this, () => this.showTab(this.tab), () => this.closeDialog());
         this.dialog = this.settings.root;
-      }, true, false, false, 'extra-settings'),
+      }, 'extra-settings').root,
     ]);
     const tabs: Array<{ tab: ExtraTab; x: number; label: string; group: string }> = [
       { tab: 'events', x: 320, label: this.ui('Events', 'イベント一覧'), group: 'extra-tab-events' },

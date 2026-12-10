@@ -6,7 +6,7 @@ import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '.
 import { GAME_FONT } from '../ui/fonts';
 import { CachedCrayonPatch, CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
 import { preloadCrayonMaterial } from '../ui/crayonMaterial';
-import { bindMenuHover } from '../ui/menuButton';
+import { bindMenuHover, settingsButton } from '../ui/menuButton';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
 import Phaser from 'phaser';
 // DEBUG_MODE_START
@@ -78,10 +78,10 @@ export class TitleScene extends Phaser.Scene {
     this.menu.add([subtitle, prologue, this.createPrologueEndStatus(newEndingId),
       this.createButton(640, 430, 320, 52, this.ui('New Game', 'ニューゲーム'), () => this.showNewGameChoice()),
       this.createButton(640, 496, 320, 52, this.ui('Load Game', 'セーブデータから続ける'), () => openSaveLoad(this, { mode: 'load' }), RUN_SAVES.list().length > 0),
-      this.createButton(1160, 38, 200, 40, this.ui('Settings', '設定'), () => {
+      settingsButton(this, this.ui('Settings', '設定'), () => {
         this.settings = createMenuSettings(this, () => this.renderMenu(), () => this.closeChoice(), desktopQuitAction());
         this.newGameChoice = this.settings.root;
-      }),
+      }).root,
       this.createButton(640, 562, 320, 52, this.ui('Extras', 'Extra'), () => this.scene.start('ExtraScene')),
     ]);
   }

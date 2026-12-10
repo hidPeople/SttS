@@ -170,6 +170,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
 | <code>defaultMaster</code> | 必須 | <code>number</code> |  |
+| <code>defaultBgmBaseVolume</code> | 必須 | <code>number</code> | 1/9。ユーザー音量を掛ける前の基準。 |
 | <code>defaultBgm</code> | 必須 | <code>number</code> |  |
 | <code>defaultVoice</code> | 必須 | <code>number</code> |  |
 | <code>pauseOnBlur</code> | 必須 | <code>boolean</code> |  |

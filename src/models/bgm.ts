@@ -1,7 +1,7 @@
 import { AUDIO_SETTINGS, BGM_BINDINGS, BGM_TRACKS, type BgmTrack } from '../data/bgm';
 
 export type BgmSelection = string | null;
-export interface BgmVoice { stop(): void; fadeOut(seconds: number): Promise<void> }
+export interface BgmVoice { readonly elapsedSeconds?: number; stop(): void; fadeOut(seconds: number): Promise<void> }
 /** Native exe output can replace Web Audio without changing scene/data code. */
 export interface BgmOutput {
   load(url: string, signal: AbortSignal): Promise<unknown>;
@@ -35,6 +35,7 @@ export class BgmPlayer {
   constructor(private output: BgmOutput, readonly assets: Record<string, string>, private tracks = BGM_TRACKS,
     private settings = AUDIO_SETTINGS) {}
 
+  get elapsedSeconds(): number | undefined { return this.voice?.elapsedSeconds; }
   subscribe(listener: (state: BgmState) => void): () => void {
     this.listeners.add(listener); return () => { this.listeners.delete(listener); };
   }

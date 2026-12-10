@@ -1,6 +1,7 @@
 /** BGMのIDは assets/bgm/直下の拡張子を除いたファイル名。秒はデコード後の音声先頭基準。 */
 export interface BgmTrack {
   loopStart: number; // 2周目以降の開始秒。初回は必ず0秒から再生。
+  baseVolume?: number; // 曲固有の基準音量（0～1）。省略時はdefaultBgmBaseVolume。
   loopEnd?: number; // 省略時は音声末尾。loopStartより後の秒数。
 }
 
@@ -63,6 +64,7 @@ export const BGM_BINDINGS: BgmBindings = {
 
 export const AUDIO_SETTINGS = {
   defaultMaster: 7,
+  defaultBgmBaseVolume: 0.1111111111111111, // 1/9。ユーザー音量を掛ける前の基準。
   defaultBgm: 5,
   defaultVoice: 5,
   pauseOnBlur: true,

@@ -23,6 +23,7 @@ import { statusTipCount } from '../models/iconImage';
 import { playRelicActivation } from '../ui/relicActivation';
 import { CardSelectionGlow, EnemySelectionGlow } from '../ui/selectionGlow';
 import { blockImpact } from '../models/blockImpact';
+import { settingsButton } from '../ui/menuButton';
 import { onPrimaryClick, installPointerBack } from '../ui/pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
 import { bindPortraitHover, ignorePortraitHoverOcclusion } from '../ui/portraitHover';
@@ -81,6 +82,7 @@ import type { CardCategoryRestriction } from '../models/types';
 import { restrictionText, cardCategoryColor } from '../data/cardCategories';
 import { CARD_DEFINITIONS, createDeckDefinitions } from '../data/cards';
 // DEBUG_MODE_START
+import { installBattleAudioMonitor } from '../debug/battleAudio';
 import { appendDebugSettingsButtons, debugEncounterThreat } from '../debug/debugMode';
 // DEBUG_MODE_END
 import { ENEMY_DEFINITIONS, ENEMY_ORGASM_AFTERSHOCKS_INTENT } from '../data/enemies';
@@ -730,6 +732,9 @@ export class BattleScene extends Phaser.Scene {
     this.voiceConnectionAdded = false;
     this.victoryVoice = undefined;
     this.voice = new BattleVoice(event => this.voiceFacts(event));
+    // DEBUG_MODE_START
+    installBattleAudioMonitor(this, this.voice);
+    // DEBUG_MODE_END
     this.voice.refreshBase();
     this.events.once('shutdown', () => { this.voice?.dispose(); this.voice = undefined; });
 
@@ -4006,24 +4011,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createSettingsButton(): void {
-    const button = this.add.container(1220, 28);
-    const bg = new CrayonPatch(this, 0, 0, 100, 36, CRAYON_COLORS.button, 1, { surface: 'button' });
+    const { root, bg } = settingsButton(this, this.uiText('Settings', '設定'),
+      () => this.showSettingsMenu(), 'settings', () => !this.cardTactics);
     this.settingsButtonBg = bg;
-    bg.setStrokeStyle(2, 0x7d8ba0, 0.85);
-    const label = this.add.text(0, 0, this.uiText('Settings', '設定'), {
-      fontFamily: GAME_FONT,
-      fontSize: '16px',
-      fontStyle: 'bold',
-      color: '#f8fafc',
-    });
-    label.setOrigin(0.5);
-    bg.setInteractive({ useHandCursor: true });
-    bg.on('pointerover', () => { if (!this.cardTactics) bg.setHoverColor(CRAYON_COLORS.hover); });
-    bg.on('pointerout', () => bg.setHoverColor());
-    onPrimaryClick(bg, () => this.showSettingsMenu());
-    KeyboardNavigation.for(this).register(bg, { group: 'settings', enabled: () => !this.cardTactics });
-    button.add([bg, label]);
-    button.setDepth(6000);
+    root.setDepth(6000);
   }
 
   createMenuShade(opacity: number): Phaser.GameObjects.Rectangle {

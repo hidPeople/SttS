@@ -789,6 +789,7 @@
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
 | <code>loopStart</code> | 必須 | <code>number</code> | 2周目以降の開始秒。初回は必ず0秒から再生。 |
+| <code>baseVolume</code> | 任意 | <code>number</code> | 曲固有の基準音量（0～1）。省略時はdefaultBgmBaseVolume。 |
 | <code>loopEnd</code> | 任意 | <code>number</code> | 省略時は音声末尾。loopStartより後の秒数。 |
 
 ## BgmBindings

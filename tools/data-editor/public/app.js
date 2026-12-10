@@ -938,7 +938,11 @@ function renderSpriteContent(n) {
     cancelAnimationFrame(spriteAnimation);
     const box = $('sprite');
     box.replaceChildren();
-    if (declaration === 'BGM_TRACKS' && entry) { bgmPreview = createBgmPreview(entry, catalog.bgmFiles ?? [], () => literal(chosen())); box.append(bgmPreview.panel); }
+    if (declaration === 'BGM_TRACKS' && entry) {
+        bgmPreview = createBgmPreview(entry, catalog.bgmFiles ?? [], () => literal(chosen()),
+            () => literal(model.declarations.find(d => d.name === 'AUDIO_SETTINGS')?.node).defaultBgmBaseVolume);
+        box.append(bgmPreview.panel);
+    }
     if (file.endsWith('/ui.ts') && declaration === 'SELECTION_GLOW') {
         selectionGlowPreview = createSelectionGlowPreview(() => literal(model.declarations.find(d => d.name === 'SELECTION_GLOW')?.node));
         box.append(selectionGlowPreview.panel);
