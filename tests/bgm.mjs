@@ -5,7 +5,7 @@ const server = await createServer({optimizeDeps:{noDiscovery:true,include:[]},se
 const {BgmPlayer,battleBgm,conversationBgm} = await server.ssrLoadModule('/src/models/bgm.ts');
 const {AUDIO_SETTINGS} = await server.ssrLoadModule('/src/data/bgm.ts');
 const {WebBgmOutput} = await server.ssrLoadModule('/src/platform/bgmOutput.ts');
-const {UserSettingsStore, normalizeUserSettings} = await server.ssrLoadModule('/src/models/userSettings.ts');
+const {UserSettingsStore, normalizeUserSettings, audioGain} = await server.ssrLoadModule('/src/models/userSettings.ts');
 const {normalizeSave} = await server.ssrLoadModule('/src/models/saveCompatibility.ts');
 const {createInitialRunState, resetRunState, advanceRunBattle, currentEncounterThreat} = await server.ssrLoadModule('/src/models/RunState.ts');
 await server.close();
@@ -48,13 +48,13 @@ test('Extra audition survives menu transitions including silence',async()=>{
   player.audition(null);player.enterMenu();assert.equal(player.state.id,null);player.dispose();
 });
 test('volume zero mutes, level product scales; nonactive preference only pauses when enabled',()=>{
-  const {player,calls}=harness();player.preferences({master:9,bgm:5,pauseOnBlur:true},true);
+  const {player,calls}=harness();player.preferences(normalizeUserSettings({audio:{master:9,bgm:5,pauseOnBlur:true}}).audio,true);
   assert.deepEqual(calls.slice(-2),[['volume',5/9],['pause',true]]);
-  player.preferences({master:0,bgm:9,pauseOnBlur:false},true);assert.deepEqual(calls.slice(-2),[['volume',0],['pause',false]]);player.dispose();
+  player.preferences(normalizeUserSettings({audio:{master:0,bgm:9,pauseOnBlur:false}}).audio,true);assert.deepEqual(calls.slice(-2),[['volume',0],['pause',false]]);player.dispose();
 });
 test('old preferences migrate, audio levels round and clamp, setting notifications are event driven',async()=>{
-  assert.deepEqual(normalizeUserSettings({}).audio,{master:7,bgm:5,voice:5,pauseOnBlur:true});
-  assert.deepEqual(normalizeUserSettings({audio:{master:20,bgm:-3,pauseOnBlur:false}}).audio,{master:9,bgm:0,voice:5,pauseOnBlur:false});
+  assert.deepEqual(normalizeUserSettings({}).audio,{master:7,bgm:5,voice:5,muted:[],pauseOnBlur:true});
+  assert.deepEqual(normalizeUserSettings({audio:{master:20,bgm:-3,pauseOnBlur:false}}).audio,{master:9,bgm:0,voice:5,muted:[],pauseOnBlur:false});
   let raw=JSON.stringify({version:3,settings:{language:'en',conversation:{opacity:.3}}});
   const storage={async read(){return raw;},async write(v){raw=v;},async remove(){raw=null;}};
   const store=new UserSettingsStore();await store.initialize(storage);assert.equal(store.value.audio.bgm,5);assert.equal(store.value.language,'en');
@@ -62,6 +62,33 @@ test('old preferences migrate, audio levels round and clamp, setting notificatio
   store.update({audio:{master:8,bgm:2,pauseOnBlur:false}});store.update({audio:{master:8,bgm:2,pauseOnBlur:false}});assert.equal(notifications,1);
   await store.flush();const next=new UserSettingsStore();await next.initialize(storage);assert.equal(next.value.audio.bgm,2);
   await store.reset();assert.equal(notifications,2);release();
+});
+test('muting preserves levels and only moving the corresponding slider clears its mute', async () => {
+  let saved;
+  const storage = {async read(){return saved;}, async write(value){saved=value;}};
+  const store = new UserSettingsStore();
+  await store.initialize(storage);
+  store.toggleAudioMute('bgm');
+  store.setVolume('voice', 6);
+  assert.equal(audioGain(store.value.audio, 'bgm'), 0);
+  assert.ok(audioGain(store.value.audio, 'voice') > 0);
+  store.toggleAudioMute('master');
+  store.setVolume('bgm', 8);
+  assert.deepEqual(store.value.audio.muted, ['master']);
+  assert.equal(audioGain(store.value.audio, 'bgm'), 0);
+  assert.equal(audioGain(store.value.audio, 'voice'), 0);
+  store.toggleAudioMute('voice');
+  await store.flush();
+  const restored = new UserSettingsStore();
+  await restored.initialize(storage);
+  assert.deepEqual(restored.value.audio.muted, ['master','voice']);
+  restored.toggleAudioMute('master');
+  assert.equal(audioGain(restored.value.audio, 'bgm'), (7/9)*(8/9));
+  assert.equal(audioGain(restored.value.audio, 'voice'), 0);
+  restored.toggleAudioMute('voice');
+  assert.equal(restored.value.audio.voice, 6);
+  assert.equal(audioGain(restored.value.audio, 'voice'), (7/9)*(6/9));
+  await restored.flush();
 });
 test('normal victories reach threat five and keep its battle track on later wins', t=>{
   resetRunState(); t.after(resetRunState);

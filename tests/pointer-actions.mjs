@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import ts from 'typescript';
 import {createServer} from 'vite';
 const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
-const {onPrimaryClick,emitPrimaryClick,installPointerBack,pointerActionHandled,markPointerActionHandled}=await server.ssrLoadModule('/src/ui/pointerActions.ts');
+const {onBackdropClick,onPrimaryClick,emitPrimaryClick,installPointerBack,pointerActionHandled,markPointerActionHandled}=await server.ssrLoadModule('/src/ui/pointerActions.ts');
 await server.close();
 
 test('only left clicks activate controls; keyboard confirmation ignores the last physical button',()=>{
@@ -16,6 +16,16 @@ test('only left clicks activate controls; keyboard confirmation ignores the last
  object.emit('pointerup',{button:0,x:20});
  const actual={button:2,x:80,event:{}};emitPrimaryClick(object,actual);
  assert.deepEqual(calls,[[0,20,undefined],[0,80,undefined]]);assert.equal(actual.button,2);assert.ok(actual.event);
+});
+
+test('backdrop cancels a primary click but not a drag released outside a control',()=>{
+ const shade=new EventEmitter(); let calls=0;
+ onBackdropClick(shade,()=>calls++);
+ shade.emit('pointerup',{button:0,downTime:5});
+ shade.emit('pointerdown',{button:2,downTime:8});shade.emit('pointerup',{button:2,downTime:8});
+ assert.equal(calls,0);
+ shade.emit('pointerdown',{button:0,downTime:12});shade.emit('pointerup',{button:0,downTime:12});
+ assert.equal(calls,1);
 });
 
 test('right click runs one back action, delegates novel input and removes listeners on shutdown',()=>{

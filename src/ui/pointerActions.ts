@@ -16,6 +16,17 @@ export function emitPrimaryClick(object: Phaser.GameObjects.GameObject, pointer:
   object.emit('pointerup', activation);
 }
 
+/** Require the press to start on the backdrop too, so releasing a slider drag outside the panel is safe. */
+export function onBackdropClick(shade: Phaser.GameObjects.GameObject, cancel: () => void): void {
+  let downTime: number | undefined;
+  shade.on('pointerdown', (pointer: Phaser.Input.Pointer) => { if (pointer.button === 0) downTime = pointer.downTime; });
+  onPrimaryClick(shade, pointer => {
+    const clicked = downTime === pointer.downTime;
+    downTime = undefined;
+    if (clicked) cancel();
+  });
+}
+
 export function pointerActionHandled(pointer: Phaser.Input.Pointer): boolean {
   return Boolean(pointer.event && handledEvents.has(pointer.event));
 }

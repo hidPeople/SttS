@@ -1,11 +1,11 @@
 import type Phaser from 'phaser';
 import { AUDIO_SETTINGS } from '../data/bgm';
-import { USER_SETTINGS } from '../models/userSettings';
+import { AUDIO_CHANNELS, USER_SETTINGS } from '../models/userSettings';
 import { SETTINGS_STATE } from '../models/localization';
 import { GAME_FONT } from './fonts';
 import { CachedCrayonPatch, CRAYON_COLORS } from './crayon';
 import { KeyboardNavigation } from './keyboardNavigation';
-import { onPrimaryClick } from './pointerActions';
+import { onBackdropClick, onPrimaryClick } from './pointerActions';
 
 /** Shared modal contents; caller retains its existing modal/back-navigation scope. */
 export function createAudioSettings(
@@ -13,6 +13,7 @@ export function createAudioSettings(
   shade = scene.add.rectangle(640, 360, 1280, 720, 0x050607, 0.7).setInteractive(),
 ): Phaser.GameObjects.Container {
   const root = scene.add.container(0, 0).setDepth(7000);
+  onBackdropClick(shade, back);
   const ui = (en: string, ja: string) => SETTINGS_STATE.language === 'ja' ? ja : en;
   const label = (x: number, y: number, value: string, size = 22) => scene.add.text(x, y, value, { fontFamily: GAME_FONT, fontSize: `${size}px`, color: '#f8fafc' }).setOrigin(0.5);
   const panel = new CachedCrayonPatch(scene, 640, 360, 700, 460, 0x242a33, 1, { menuPaper: true }).setInteractive();
@@ -25,28 +26,34 @@ export function createAudioSettings(
   };
   const refreshers: Array<() => void> = [];
   const sliders = new Map<Phaser.GameObjects.GameObject, (step: number) => void>();
-  for (const [index, channel] of (['master', 'bgm', 'voice'] as const).entries()) {
+  for (const [index, channel] of AUDIO_CHANNELS.entries()) {
     const y = 245 + index * 69;
     root.add(label(435, y - 27, channel === 'master' ? ui('Master', 'マスター') : channel === 'voice' ? ui('Voice', 'ボイス') : 'BGM'));
     const ink = scene.add.graphics(), value = label(920, y, '');
+    const speaker = scene.add.rectangle(450, y, 62, 40, 0, 0).setInteractive({ useHandCursor: true });
+    const toggleMute = () => USER_SETTINGS.toggleAudioMute(channel);
+    onPrimaryClick(speaker, toggleMute);
+    nav.register(speaker, { group: 'audio-mute', activate: toggleMute });
     const hit = scene.add.rectangle(695, y, 380, 48, 0, 0).setInteractive({ useHandCursor: true });
     scene.input.setDraggable(hit);
-    const change = (level: number) => USER_SETTINGS.update({ audio: { ...USER_SETTINGS.value.audio, [channel]: Math.max(0, Math.min(AUDIO_SETTINGS.maxVolume, Math.round(level))) } });
+    const change = (level: number) => USER_SETTINGS.setVolume(channel, level);
     const locate = (pointer: Phaser.Input.Pointer) => change((pointer.x - 525) / 340 * AUDIO_SETTINGS.maxVolume);
     hit.on('pointerdown', (pointer: Phaser.Input.Pointer) => { if (pointer.button === 0) locate(pointer); });
     hit.on('drag', (pointer: Phaser.Input.Pointer) => { if (pointer.leftButtonDown()) locate(pointer); });
     hit.on('wheel', (_pointer: Phaser.Input.Pointer, _dx: number, dy: number) => { if (dy) change(USER_SETTINGS.value.audio[channel] - Math.sign(dy)); });
     const item = nav.register(hit, { group: 'audio-volume', activate: () => change((USER_SETTINGS.value.audio[channel] + 1) % (AUDIO_SETTINGS.maxVolume + 1)) });
     sliders.set(item.object, step => change(USER_SETTINGS.value.audio[channel] + step));
-    root.add([hit, ink, value]);
+    root.add([speaker, hit, ink, value]);
     refreshers.push(() => {
       const level = USER_SETTINGS.value.audio[channel], x = 525 + 340 * level / AUDIO_SETTINGS.maxVolume;
-      ink.clear().lineStyle(5, 0x637083).lineBetween(525, y, 865, y).lineStyle(5, 0x91bee3).lineBetween(525, y, x, y);
+      const muted = USER_SETTINGS.value.audio.muted.includes(channel);
+      ink.clear().lineStyle(5, muted ? 0x946e76 : 0x637083).lineBetween(525, y, 865, y)
+        .lineStyle(5, muted ? 0xefabb3 : 0x91bee3).lineBetween(525, y, x, y);
       ink.fillStyle(0xe6f3ff).fillCircle(x, y, 9);
       // Speaker silhouette + 0..3 sound arcs; no font-dependent speaker emoji.
       ink.fillStyle(0xe6f3ff).fillRect(430, y - 6, 7, 12).fillTriangle(437, y - 6, 448, y - 13, 448, y + 13).fillTriangle(437, y - 6, 448, y + 13, 437, y + 6);
       ink.lineStyle(2, 0xe6f3ff);
-      if (level === 0) ink.lineBetween(457, y - 6, 469, y + 6).lineBetween(469, y - 6, 457, y + 6);
+      if (muted || level === 0) ink.lineBetween(457, y - 6, 469, y + 6).lineBetween(469, y - 6, 457, y + 6);
       else for (let i = 0; i < Math.ceil(level / AUDIO_SETTINGS.maxVolume * 3); i++) { ink.beginPath(); ink.arc(448, y, 13 + i * 7, -0.7, 0.7); ink.strokePath(); }
       value.setText(`${level} / ${AUDIO_SETTINGS.maxVolume}`);
     });

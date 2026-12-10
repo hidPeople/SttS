@@ -1935,20 +1935,20 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `188878f71c0155adb513903514cff3962ae17da4f7b9cf489af07ee04167b177`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `13fbc873dc50843e5346046118525fd08f7d0908a625c2a3d9702df0c7231ee8`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
 | 参照元 | SHA256 |
 | --- | --- |
 | docs/manual/assets.md | 699ffdd52ab4532dc798aba7143ad1b598388ca4791e000051aac61631303f3e |
-| docs/manual/audio.md | 40ed6da5c25c31dbfa31ac611f49fdad0e045e9c9e55ab1120ed2342ce9f3f6f |
+| docs/manual/audio.md | de727622cd23d13af0afd747d8a54fdc91ec75d5426d09db4840a62a972a6dfd |
 | docs/manual/cards.md | 443a04edc82931771ddde857b6a3ee6f432a693468dfaedce2fe7280e7bc718f |
 | docs/manual/combatants.md | 874c8620f35037e849c884872d711a1dc61d4132e6909ecb1978385309fdd66f |
 | docs/manual/editor.md | fe1534501336e677e5d3289fd67b2fd261f4b8afe32d66501e56e66335f9557e |
 | docs/manual/effects.md | 62891610f0c95a24557ab2c9471a6d414965c098ef947125981cc10c4353374a |
 | docs/manual/events.md | 7c44759c61595aabedd8a52a46b45ce40108753d1b50de77adc83a06f2b891c6 |
-| docs/manual/presentation.md | df58b97145f5c66b1ed6e0d76944d8046827042ae970ef7b9f360b675d49abd7 |
+| docs/manual/presentation.md | e36429fa26308b702501359acb72248f0b09cb5ef4d34e89f4425e2853b570ee |
 | src/data/bgm.ts | 035c7ff3a2de50dedeec2beae9758a8a140eb2fe3b799006dadc49fc1dd6a6de |
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
 | src/data/cards.ts | 018381f19c3a8c642c54c1710aeaabed39b0ced6088ffed449607ba554bea168 |
@@ -1962,7 +1962,7 @@ const BGM_BINDINGS = {
 | src/data/portraitTouch.ts | 7cfb354296094b1c758dc7bae226d9b3c1028538a31a606c6d2f041a4043984b |
 | src/data/relics.ts | f4799ec835e5e6fb10d893888182033d406a5ecbcb0e5c5065878de5f47a2fb1 |
 | src/data/statuses.ts | a6ba4b8c5510120a66fe486bfc6869abbe79361200b42b7ec79c9a86e2701543 |
-| src/models/bgm.ts | b81a19ff17d039382784892e2c4aaea58f973121f2f5a58de3a46a012bf6bb54 |
+| src/models/bgm.ts | e1f0837cba52009d09dfb0b6c742f6146e268cdfe25d7cb5b3f30ebafa158171 |
 | src/models/comboRules.ts | c7804360e27ea2af1d1731a83ec288654ce52930ed29a91fe836e4100423bdf5 |
 | src/models/conditions.ts | 96c065a27ead35a5a70ce13647e9ba90f2c63e278f9222ffd43393237b2a65f8 |
 | src/models/conversationPages.ts | e986ff33548e3a38915b5029b6d6166be95ae25b7491b8905c43b28ad1ff2f8b |

@@ -7,7 +7,7 @@ import { SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_HEIGHT, SCREEN_WIDTH } from '.
 import { GAME_FONT } from '../ui/fonts';
 import { bindMenuHover, menuButtonLabel, type MenuButtonLabel } from '../ui/menuButton';
 import { CachedCrayonPatch as CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
-import { onPrimaryClick, installPointerBack } from '../ui/pointerActions';
+import { onBackdropClick, onPrimaryClick, installPointerBack } from '../ui/pointerActions';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
 import { SETTINGS_STATE } from '../models/localization';
 import { PLAYER_DEFINITION } from '../data/player';
@@ -293,7 +293,9 @@ export class SaveLoadScene extends Phaser.Scene {
     this.dialog?.destroy(true);
     const root = this.add.container(0, 0).setDepth(5000);
     const shade = this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.7).setInteractive();
-    const panel = new CrayonPatch(this, 640, 360, 620, 250, 0x242a33, 1, { menuPaper: true }); panel.setStrokeStyle(3, 0xb27676, 0.95);
+    onBackdropClick(shade, () => this.close());
+    const panel = new CrayonPatch(this, 640, 360, 620, 250, 0x242a33, 1, { menuPaper: true }).setInteractive();
+    panel.setStrokeStyle(3, 0xb27676, 0.95);
     const text = this.add.text(640, 320, message, { ...this.textStyle(19, '#f8fafc'), align: 'center', wordWrap: { width: 540, useAdvancedWrap: true } }).setOrigin(0.5);
     root.add([shade, panel, text, this.createButton(545, 420, 160, 42, yesLabel, () => { if (this.busy) return; this.dialog?.destroy(true); this.dialog = undefined; yesAction(); }), this.createButton(735, 420, 160, 42, this.ui('Cancel', 'キャンセル'), () => { root.destroy(true); this.dialog = undefined; })]);
     this.dialog = root;

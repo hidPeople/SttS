@@ -1,7 +1,7 @@
 import { BGM } from '../platform/bgm';
 import { desktopQuitAction } from '../platform/desktopStorage';
 import { createMenuSettings } from '../ui/menuSettings';
-import { onPrimaryClick, installPointerBack } from '../ui/pointerActions';
+import { onBackdropClick, onPrimaryClick, installPointerBack } from '../ui/pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
 import { GAME_FONT } from '../ui/fonts';
 import { CachedCrayonPatch, CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
@@ -37,7 +37,11 @@ export class TitleScene extends Phaser.Scene {
     this.settings = undefined;
     const back = () => this.settings ? this.settings.back() : this.closeChoice();
     KeyboardNavigation.for(this).configure({ scope: () => this.newGameChoice, escape: back });
-    installPointerBack(this, () => { back(); return true; });
+    installPointerBack(this, () => {
+      if (this.newGameChoice) back();
+      else this.openSettings();
+      return true;
+    });
     // DEBUG_MODE_START
     installTitleDebugSequence(this);
     // DEBUG_MODE_END
@@ -78,10 +82,7 @@ export class TitleScene extends Phaser.Scene {
     this.menu.add([subtitle, prologue, this.createPrologueEndStatus(newEndingId),
       this.createButton(640, 430, 320, 52, this.ui('New Game', 'ニューゲーム'), () => this.showNewGameChoice()),
       this.createButton(640, 496, 320, 52, this.ui('Load Game', 'セーブデータから続ける'), () => openSaveLoad(this, { mode: 'load' }), RUN_SAVES.list().length > 0),
-      settingsButton(this, this.ui('Settings', '設定'), () => {
-        this.settings = createMenuSettings(this, () => this.renderMenu(), () => this.closeChoice(), desktopQuitAction());
-        this.newGameChoice = this.settings.root;
-      }).root,
+      settingsButton(this, this.ui('Settings', '設定'), () => this.openSettings()).root,
       this.createButton(640, 562, 320, 52, this.ui('Extras', 'Extra'), () => this.scene.start('ExtraScene')),
     ]);
   }
@@ -128,11 +129,18 @@ export class TitleScene extends Phaser.Scene {
     return status;
   }
 
+  private openSettings(): void {
+    this.settings = createMenuSettings(this, () => this.renderMenu(), () => this.closeChoice(), desktopQuitAction());
+    this.newGameChoice = this.settings.root;
+  }
+
   private showNewGameChoice(): void {
     this.closeChoice();
     const overlay = this.newGameChoice = this.add.container(0, 0).setDepth(5000);
     const shade = this.add.rectangle(640, 360, 1280, 720, 0x050607, 0.72).setInteractive();
-    const panel = new CachedCrayonPatch(this, 640, 360, 600, 330, 0x242a33, 1, { menuPaper: true }); panel.setStrokeStyle(3, 0x758195, 0.9);
+    onBackdropClick(shade, () => this.closeChoice());
+    const panel = new CachedCrayonPatch(this, 640, 360, 600, 330, 0x242a33, 1, { menuPaper: true }).setInteractive();
+    panel.setStrokeStyle(3, 0x758195, 0.9);
     const title = this.add.text(640, 260, this.ui('How would you like to start?', '開始状態を選択してください'), {
       fontFamily: GAME_FONT, fontSize: '24px', fontStyle: 'bold', color: '#f8fafc',
     }).setOrigin(0.5);

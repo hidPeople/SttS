@@ -4,8 +4,18 @@ import { isPrologueEnding } from './prologueEndings';
 import type { Language } from './localization';
 import type { ConversationDesign } from '../data/conversationAppearance';
 
+export const AUDIO_CHANNELS = ['master', 'bgm', 'voice'] as const;
+export type AudioChannel = typeof AUDIO_CHANNELS[number];
+type AudioPreferences = Record<AudioChannel, number> & { muted: AudioChannel[]; pauseOnBlur: boolean };
+
+export function audioGain(audio: AudioPreferences, channel: Exclude<AudioChannel, 'master'>, maxVolume = AUDIO_SETTINGS.maxVolume): number {
+  if (audio.muted.includes('master') || audio.muted.includes(channel)) return 0;
+  const level = (value: number) => Math.max(0, Math.min(maxVolume, value)) / maxVolume;
+  return level(audio.master) * level(audio[channel]);
+}
+
 export interface UserSettings {
-  audio: { master: number; bgm: number; voice: number; pauseOnBlur: boolean };
+  audio: AudioPreferences;
   language: Language;
   cardHoverLevel: 0 | 1 | 2;
   battleLogHeight?: number;
@@ -36,6 +46,7 @@ const record = (value: unknown): Record<string, unknown> =>
 export function normalizeUserSettings(value: unknown): UserSettings {
   const source = record(value), conversation = record(source.conversation), gallery = record(source.gallery);
   const audio = record(source.audio);
+  const muted = Array.isArray(audio.muted) ? audio.muted : [];
   const volume = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value)
     ? Math.max(0, Math.min(AUDIO_SETTINGS.maxVolume, Math.round(value))) : fallback;
   const design = conversation.design;
@@ -43,7 +54,13 @@ export function normalizeUserSettings(value: unknown): UserSettings {
     ? [...new Set(candidate.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0))]
     : [];
   return {
-    audio: { master: volume(audio.master, AUDIO_SETTINGS.defaultMaster), bgm: volume(audio.bgm, AUDIO_SETTINGS.defaultBgm), voice: volume(audio.voice, AUDIO_SETTINGS.defaultVoice), pauseOnBlur: typeof audio.pauseOnBlur === 'boolean' ? audio.pauseOnBlur : AUDIO_SETTINGS.pauseOnBlur },
+    audio: {
+      master: volume(audio.master, AUDIO_SETTINGS.defaultMaster),
+      bgm: volume(audio.bgm, AUDIO_SETTINGS.defaultBgm),
+      voice: volume(audio.voice, AUDIO_SETTINGS.defaultVoice),
+      muted: AUDIO_CHANNELS.filter(channel => muted.includes(channel)),
+      pauseOnBlur: typeof audio.pauseOnBlur === 'boolean' ? audio.pauseOnBlur : AUDIO_SETTINGS.pauseOnBlur,
+    },
     language: source.language === 'en' ? 'en' : 'ja',
     cardHoverLevel: source.cardHoverLevel === 1 || source.cardHoverLevel === 2 ? source.cardHoverLevel : 0,
     ...(typeof source.battleLogHeight === 'number' && Number.isFinite(source.battleLogHeight) && source.battleLogHeight > 0
@@ -108,6 +125,19 @@ export class UserSettingsStore {
     if (patch.gallery) { void this.flush(); return; }
     clearTimeout(this.timer);
     this.timer = setTimeout(() => { void this.flush(); }, SAVE_DEBOUNCE_MS);
+  }
+
+  toggleAudioMute(channel: AudioChannel): void {
+    const audio = this.current.audio;
+    const muted = audio.muted.includes(channel) ? audio.muted.filter(id => id !== channel) : [...audio.muted, channel];
+    this.update({ audio: { ...audio, muted } });
+  }
+
+  setVolume(channel: AudioChannel, level: number): void {
+    const audio = this.current.audio;
+    const value = Math.max(0, Math.min(AUDIO_SETTINGS.maxVolume, Math.round(level)));
+    if (!Number.isFinite(value) || value === audio[channel]) return;
+    this.update({ audio: { ...audio, [channel]: value, muted: audio.muted.filter(id => id !== channel) } });
   }
 
   markConversationSeen(id: string, reachedEnding = false): boolean {

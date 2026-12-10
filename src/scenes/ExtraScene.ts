@@ -14,7 +14,7 @@ import { SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_HEIGHT, SCREEN_WIDTH } from '.
 import { GAME_FONT } from '../ui/fonts';
 import { settingsButton, bindMenuHover, menuArrow, menuButtonLabel, type MenuButtonLabel } from '../ui/menuButton';
 import { CachedCrayonPatch as CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
-import { onPrimaryClick, installPointerBack } from '../ui/pointerActions';
+import { onBackdropClick, onPrimaryClick, installPointerBack } from '../ui/pointerActions';
 import { KeyboardNavigation, type Direction, type NavigationItem } from '../ui/keyboardNavigation';
 
 type ExtraTab = 'events' | 'portraits' | 'bgm';
@@ -799,7 +799,9 @@ export class ExtraScene extends Phaser.Scene {
   private showConfirm(message: string, action: () => void): void {
     this.closeDialog();
     const shade = this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.72).setInteractive();
-    const panel = new CrayonPatch(this, 640, 360, 650, 260, 0x242a33, 1); panel.setStrokeStyle(3, 0xc36b70, 0.95);
+    onBackdropClick(shade, () => this.closeDialog());
+    const panel = new CrayonPatch(this, 640, 360, 650, 260, 0x242a33, 1).setInteractive();
+    panel.setStrokeStyle(3, 0xc36b70, 0.95);
     const body = this.add.text(640, 320, message, { ...this.style(20, '#f8fafc'), align: 'center', wordWrap: { width: 560, useAdvancedWrap: true } }).setOrigin(0.5);
     const root = this.add.container(0, 0, [shade, panel, body]).setDepth(8000);
     root.add(this.createButton(540, 425, 170, 42, this.ui('Unlock', '解放する'), action, true, true));

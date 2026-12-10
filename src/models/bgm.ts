@@ -1,4 +1,5 @@
 import { AUDIO_SETTINGS, BGM_BINDINGS, BGM_TRACKS, type BgmTrack } from '../data/bgm';
+import { audioGain, type UserSettings } from './userSettings';
 
 export type BgmSelection = string | null;
 export interface BgmVoice { readonly elapsedSeconds?: number; stop(): void; fadeOut(seconds: number): Promise<void> }
@@ -43,9 +44,8 @@ export class BgmPlayer {
   enterMenu(): void { void this.play(this.menuSelection === undefined ? BGM_BINDINGS.title : this.menuSelection); }
   audition(id: BgmSelection, restart = false): void { this.menuSelection = id; void this.play(id, restart); }
   unlock(): void { this.output.unlock(); }
-  preferences(audio: { master: number; bgm: number; pauseOnBlur: boolean }, unfocused: boolean): void {
-    const level = (n: number) => Math.max(0, Math.min(this.settings.maxVolume, n)) / this.settings.maxVolume;
-    this.output.volume(level(audio.master) * level(audio.bgm));
+  preferences(audio: UserSettings['audio'], unfocused: boolean): void {
+    this.output.volume(audioGain(audio, 'bgm', this.settings.maxVolume));
     this.output.pause(audio.pauseOnBlur && unfocused);
   }
   async play(id: BgmSelection, restart = false, offset = 0): Promise<void> {

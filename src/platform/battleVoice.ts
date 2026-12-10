@@ -1,7 +1,6 @@
 import cues from 'virtual:voice-index';
 import { VICTORY_DEFAULT_VOICE, type VoiceEvent } from '../data/voices';
-import { AUDIO_SETTINGS } from '../data/bgm';
-import { USER_SETTINGS } from '../models/userSettings';
+import { audioGain, USER_SETTINGS } from '../models/userSettings';
 import { selectVoicePool, type VoiceChoice, type VoiceFacts } from '../models/voiceSelection';
 import { gameAudioContext } from './bgm';
 
@@ -36,7 +35,7 @@ export class BattleVoice {
 
   private updateVolume() {
     const {audio} = USER_SETTINGS.value;
-    if (this.gain) this.gain.gain.value = audio.master * audio.voice / AUDIO_SETTINGS.maxVolume ** 2;
+    if (this.gain) this.gain.gain.value = audioGain(audio, 'voice');
   }
   private pool(event: VoiceEvent, extra: VoiceFacts = {}) {
     return selectVoicePool(event, {...this.facts(event), ...extra}, (file,rule) =>
