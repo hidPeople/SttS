@@ -1935,17 +1935,17 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `4462e3578f15c7c55fdae4953e61995fa50938d00784bdab13ef40705e7c18e3`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `b97f96c3d5d5332289da40172e3a4c35700fe76eeede1037aa77b52d08f85126`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
 | 参照元 | SHA256 |
 | --- | --- |
 | docs/manual/assets.md | 699ffdd52ab4532dc798aba7143ad1b598388ca4791e000051aac61631303f3e |
-| docs/manual/audio.md | 2611c68640549c468be7095487215eb23722c1714ced16f35e5f99e50285d835 |
+| docs/manual/audio.md | 68ff68548b8dabc993ba0772e36a6ae142513ee0a5483ffd84083d63deb498fa |
 | docs/manual/cards.md | 443a04edc82931771ddde857b6a3ee6f432a693468dfaedce2fe7280e7bc718f |
 | docs/manual/combatants.md | 874c8620f35037e849c884872d711a1dc61d4132e6909ecb1978385309fdd66f |
-| docs/manual/editor.md | f6a9841ba0ae92913c55b0e192a13bb296d8df637afd9139e3a16ce807a613f2 |
+| docs/manual/editor.md | dbcac1aff1fd80621cd8ca827706167ddd4a4567f81ae7e47771b9a47b241350 |
 | docs/manual/effects.md | 62891610f0c95a24557ab2c9471a6d414965c098ef947125981cc10c4353374a |
 | docs/manual/events.md | 7c44759c61595aabedd8a52a46b45ce40108753d1b50de77adc83a06f2b891c6 |
 | docs/manual/presentation.md | e36429fa26308b702501359acb72248f0b09cb5ef4d34e89f4425e2853b570ee |

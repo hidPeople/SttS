@@ -4,7 +4,7 @@ export type VoiceEvent = 'base' | 'card' | 'ep' | 'hp' | 'peak' | 'status' | 'br
 export interface VoiceRule {
   event: VoiceEvent;
   when: (string | readonly string[])[];
-  intervals?: 'headTouch' | 'aftershockBreath' | 'normalCue'; // normalCueは通常の開始点から処理中は継続し、完了後の次の区切りで停止。他の指定は同名の登録区間。
+  intervals?: 'headTouch' | 'aftershockBreath' | 'hpDamage' | 'normalCue'; // normalCueは通常の開始点から処理中は継続し、完了後の次の区切りで停止。他の指定は同名の登録区間。
 }
 // 有効な間はその要因を明記したルールだけを使う。先頭ほど優先。
 export const EXCLUSIVE_VOICE_FACTORS = ['Death', 'Fainted'] as const;

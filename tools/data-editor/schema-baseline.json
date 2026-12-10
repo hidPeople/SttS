@@ -358,7 +358,7 @@
   },
   "src/data/voices.ts": {
     "VoiceEvent": "export type VoiceEvent = 'base' | 'card' | 'ep' | 'hp' | 'peak' | 'status' | 'breath' | 'touch';",
-    "VoiceRule": "export interface VoiceRule { event: VoiceEvent; when: (string | readonly string[])[]; intervals?: 'headTouch' | 'aftershockBreath' | 'normalCue'; // normalCueは通常の開始点から処理中は継続し、完了後の次の区切りで停止。他の指定は同名の登録区間。 }",
+    "VoiceRule": "export interface VoiceRule { event: VoiceEvent; when: (string | readonly string[])[]; intervals?: 'headTouch' | 'aftershockBreath' | 'hpDamage' | 'normalCue'; // normalCueは通常の開始点から処理中は継続し、完了後の次の区切りで停止。他の指定は同名の登録区間。 }",
     "const rule": "(event: VoiceEvent) => (...when: VoiceRule[\"when\"]) => VoiceRule",
     "const base": "(...when: VoiceRule[\"when\"]) => VoiceRule",
     "const ep": "(...when: VoiceRule[\"when\"]) => VoiceRule",

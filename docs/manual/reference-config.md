@@ -1265,7 +1265,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | --- | --- | --- | --- |
 | <code>event</code> | 必須 | <code>VoiceEvent</code> |  |
 | <code>when</code> | 必須 | <code>(string &#124; readonly string[])[]</code> |  |
-| <code>intervals</code> | 任意 | <code>"headTouch" &#124; "aftershockBreath" &#124; "normalCue" &#124; undefined</code> | normalCueは通常の開始点から処理中は継続し、完了後の次の区切りで停止。他の指定は同名の登録区間。 |
+| <code>intervals</code> | 任意 | <code>"hpDamage" &#124; "headTouch" &#124; "aftershockBreath" &#124; "normalCue" &#124; undefined</code> | normalCueは通常の開始点から処理中は継続し、完了後の次の区切りで停止。他の指定は同名の登録区間。 |
 
 ### VICTORY_DEFAULT_VOICE
 

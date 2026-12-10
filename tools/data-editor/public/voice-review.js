@@ -5,6 +5,7 @@ const rangeTypes = {
     peakEnds: {label: '絶頂終了区間', color: '#edb471'},
     headTouch: {label: '頭タッチ区間', color: '#78cf93'},
     aftershockBreath: {label: '余韻消費区間', color: '#90bbff'},
+    hpDamage: {label: 'HPダメージ区間', color: '#f38382'},
 };
 const rangeKeys = Object.keys(rangeTypes);
 const copyRanges = source => Object.fromEntries(rangeKeys.map(key => [key, structuredClone(source[key] ?? [])]));
@@ -46,7 +47,7 @@ export function createVoiceReview(panel, api, token) {
         <label class="voice-minimum">最小再生時間 <output data-id="minimumLabel" for="voice-minimum">無効</output>
           <input id="voice-minimum" data-id="minimum" type="range" min="0" max="10" step="any" value="0" aria-label="最小再生時間（秒）" aria-valuetext="無効"></label>
         次の区切りまで</th><th aria-label="区切りの削除と復元"></th></tr></thead><tbody data-id="rows"></tbody></table></div>
-      <small>波形上端の白は保存値、緑は編集中の開始地点、青は終了点です。初回の保存値には自動候補を表示します。下端の桃色は絶頂区間、橙色は絶頂終了区間、緑色は頭タッチ区間、水色は余韻消費区間です。</small>
+      <small>波形上端の白は保存値、緑は編集中の開始地点、青は終了点です。初回の保存値には自動候補を表示します。下端の桃色は絶頂区間、橙色は絶頂終了区間、緑色は頭タッチ区間、水色は余韻消費区間、赤色はHPダメージ区間です。</small>
       </section><section>${rangeKeys.map(key => `<h2>${rangeTypes[key].label}</h2>
         <button data-id="add-${key}">選択区間を${rangeTypes[key].label}として追加</button><ul data-id="${key}"></ul>`).join('')}</section></div>
     </fieldset></div>`;
