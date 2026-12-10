@@ -131,6 +131,8 @@ main.checker-mode{grid-template-columns:215px minmax(0,1fr)}.checker-mode .code-
 .voice-columns {display:grid;grid-template-columns:minmax(0,3fr) minmax(185px,1fr);gap:16px}
 .voice-columns h2 {font-size:16px;margin:18px 0 8px}
 .voice-columns p {font-size:12px;color:var(--muted)}
+.voice-controls button.danger {background:#63303b;border-color:#a95665;color:#fff1f3}
+.voice-controls button.danger:hover {background:#81414d}
 .voice-table {margin-top:10px;max-height:max(220px,43vh);overflow:auto;border:1px solid var(--border)}
 .voice-table table {position:relative;width:100%;border-collapse:collapse}
 .voice-table th {position:sticky;top:0;background:#20313e}

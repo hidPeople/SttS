@@ -21,6 +21,11 @@ interface Playing extends VoiceClip {
   endAt?: number; released: boolean;
 }
 
+/** Stops are sorted cue offsets on a repeating audio buffer. */
+export function nextVoiceStop(stops: readonly number[], position: number, duration: number) {
+  return stops.find(ms => ms > position && ms < duration) ?? duration + (stops[0] ?? 0);
+}
+
 /** Schedule the chosen start and optional ending on the same audio clock. */
 export function scheduleVoiceClip(clip: VoiceClip, buffer: AudioBuffer, ctx: AudioContext, gain: GainNode) {
   const at = ctx.currentTime;
@@ -223,7 +228,7 @@ export class BattleVoice {
     const ctx = gameAudioContext();
     const position = (p.offset + (ctx.currentTime-p.at)*1000) % p.duration;
     const stops = cues[p.file].stops;
-    const next = stops.find(ms => ms > position + 1) ?? (p.duration + (stops[0] ?? 0));
+    const next = nextVoiceStop(stops, position, p.duration);
     p.nodes[0].stop(ctx.currentTime + (next-position)/1000);
   }
   private clear() {

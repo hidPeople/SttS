@@ -10,10 +10,12 @@ export function buildVoiceIndex(map, reviews) {
     const revision = createHash('sha256').update(JSON.stringify([track.sha256, points])).digest('hex');
     const saved = reviews[name]?.mapRevision === revision ? reviews[name] : undefined;
     if (reviews[name] && !saved) console.warn(name + ' の無音マップが更新されたため、自動候補を使用します。');
-    const stops = saved?.enabled ?? points.filter(p => p.recommended).map(p => p.start);
+    const enabled = saved?.enabled ?? points.filter(p => p.recommended).map(p => p.start);
+    const stopOnly = saved?.stopOnly ?? [];
+    const stops = [...new Set([...enabled, ...stopOnly])].sort((a,b) => a-b);
     const peaks = saved?.peaks ?? [], ends = saved?.peakEnds ?? [];
-    const reserved = new Set([...peaks, ...ends].map(p => p.start));
-    index[name] = { starts: stops.filter(ms => !reserved.has(ms)), stops: [...stops].sort((a,b) => a-b), peaks, ends, headTouch: saved?.headTouch ?? [] };
+    const reserved = new Set([...stopOnly, ...[...peaks, ...ends].map(p => p.start)]);
+    index[name] = { starts: enabled.filter(ms => !reserved.has(ms)), stops, peaks, ends, headTouch: saved?.headTouch ?? [] };
   }
   return index;
 }

@@ -27,6 +27,7 @@ export async function loadVoiceReview(root, name) {
     const stale = Boolean(saved && saved.mapRevision !== mapRevision);
     return { durationMs: track.durationMs, sha256: track.sha256, segments, mapRevision, revision: revision(saved), stale,
         enabled: saved && !stale ? saved.enabled : segments.filter(p => p.recommended).map(p => p.start),
+        stopOnly: saved && !stale ? saved.stopOnly ?? [] : [],
         peaks: saved && !stale ? saved.peaks : [],
         peakEnds: saved && !stale ? saved.peakEnds ?? [] : [],
         headTouch: saved && !stale ? saved.headTouch ?? [] : [],
@@ -51,7 +52,7 @@ export async function saveVoiceReview(root, data) {
     const current = await loadVoiceReview(root, data.name);
     if (!current.segments || current.mapRevision !== data.mapRevision || current.revision !== data.revision)
         throw Error('素材か設定が更新されました。ページを再読み込みして確認してください。');
-    const starts = new Set(current.segments.filter(p => p.silence).map(p => p.start));
+    const starts = new Set(current.segments.map(p => p.start));
     const manual = data.manual ?? current.manual, removed = data.removed ?? current.removed;
     if (!Array.isArray(manual) || !manual.every(ms => Number.isInteger(ms) && ms > 0 && ms < current.durationMs && !starts.has(ms))
         || new Set(manual).size !== manual.length) throw Error('手動区切りの時刻が不正です。');
@@ -61,15 +62,20 @@ export async function saveVoiceReview(root, data) {
     const deleted = new Set(removed.map(p => p.start));
     if (deleted.size !== removed.length || !Array.isArray(data.enabled) || !data.enabled.every(ms => starts.has(ms) && !deleted.has(ms)))
         throw Error('無効な無音地点です。');
+    const stopOnly = data.stopOnly === undefined ? current.stopOnly : data.stopOnly;
+    if (!Array.isArray(stopOnly) || !stopOnly.every(ms => starts.has(ms) && !deleted.has(ms) && !data.enabled.includes(ms)))
+        throw Error('終了点はランダム開始・削除済みの地点と重複できません。');
     const boundaries = new Set([0, ...starts, current.durationMs]);
     const peaks = validateIntervals(data.peaks, boundaries, '絶頂区間');
     const peakEnds = validateIntervals(data.peakEnds === undefined ? current.peakEnds : data.peakEnds, boundaries, '絶頂終了区間');
     const saved = { mapRevision: current.mapRevision, enabled: [...new Set(data.enabled)].sort((a, b) => a - b), peaks };
+    if (stopOnly.length) saved.stopOnly = [...new Set(stopOnly)].sort((a,b) => a-b);
     const headTouch = validateIntervals(data.headTouch === undefined ? current.headTouch : data.headTouch, boundaries, '頭タッチ区間');
     if (headTouch.length) saved.headTouch = headTouch;
     if (peakEnds.length) saved.peakEnds = peakEnds;
     if (manual.length) saved.manual = [...manual].sort((a,b) => a-b);
-    if (removed.length) saved.removed = removed.map(({start,enabled}) => ({start,enabled})).sort((a,b) => a.start-b.start);
+    if (removed.length) saved.removed = removed.map(({start,enabled,stopOnly}) =>
+        ({start,enabled,...(stopOnly === true && !enabled ? {stopOnly:true} : {})})).sort((a,b) => a.start-b.start);
     const reviews = await readReviews(root);
     reviews[data.name] = saved;
     await atomicWrite(path.join(root, reviewFile), JSON.stringify(reviews, null, 2) + '\n');

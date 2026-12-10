@@ -1,7 +1,7 @@
 import cues from 'virtual:voice-index';
 import { audioGain, USER_SETTINGS } from '../models/userSettings';
 import { gameAudioContext } from '../platform/bgm';
-import { scheduleVoiceClip, type BattleVoice, type VoiceClip } from '../platform/battleVoice';
+import { nextVoiceStop, scheduleVoiceClip, type BattleVoice, type VoiceClip } from '../platform/battleVoice';
 
 export function historyLabel(file: string): string {
   let label = '', width = 0;
@@ -16,6 +16,7 @@ export function historyLabel(file: string): string {
 /** History keeps the actual choices and offsets, without pinning decoded files in memory. */
 export class VoiceHistory {
   private clips: VoiceClip[] = [];
+  private pinnedSlot?: number;
   private request?: AbortController;
   private output?: ReturnType<typeof scheduleVoiceClip>;
   private gain?: GainNode;
@@ -33,18 +34,29 @@ export class VoiceHistory {
     });
     this.unsubscribeVolume = USER_SETTINGS.subscribe(() => this.updateVolume());
   }
-  entry(index: number, livePlaying: boolean) {
-    return this.clips[index + (livePlaying ? 1 : 0)];
+  entries(livePlaying: boolean) {
+    const offset = livePlaying ? 1 : 0;
+    const entries = this.clips.slice(offset, offset + 4);
+    if (this.pinnedSlot !== undefined && this.selected) {
+      const index = entries.indexOf(this.selected);
+      if (index >= 0) entries.splice(index, 1);
+      // Keep the stop button in reach even after four newer voices played.
+      entries.length = Math.max(entries.length, this.pinnedSlot);
+      entries.splice(this.pinnedSlot, 0, this.selected);
+      entries.length = Math.min(entries.length, 4);
+    }
+    return entries;
   }
   private updateVolume() {
     if (this.gain) this.gain.gain.value = audioGain(USER_SETTINGS.value.audio, 'voice');
   }
-  async toggle(clip: VoiceClip) {
+  async toggle(clip: VoiceClip, slot: number) {
     const same = this.selected === clip;
     this.stop();
     if (same) return;
     const request = this.request = new AbortController();
     this.selected = clip;
+    if (clip.event === 'base') this.pinnedSlot = slot;
     try {
       const buffer = await this.live.readBuffer(clip.choice.file, request.signal);
       if (request.signal.aborted) return;
@@ -54,9 +66,9 @@ export class VoiceHistory {
       this.gain.connect(ctx.destination);
       this.live.setAudible(false);
       const output = this.output = scheduleVoiceClip(clip, buffer, ctx, this.gain);
-      if (!clip.range) {
+      if (clip.event !== 'base' && !clip.range) {
         const stops = cues[clip.choice.file].stops;
-        const end = stops.find(ms => ms > clip.offset) ?? (buffer.duration * 1000 + (stops[0] ?? 0));
+        const end = nextVoiceStop(stops, clip.offset, buffer.duration * 1000);
         output.nodes[0].stop(output.at + (end - clip.offset) / 1000);
       }
       output.nodes[output.nodes.length - 1].onended = () => { if (this.request === request) this.stop(); };
@@ -76,6 +88,7 @@ export class VoiceHistory {
     this.request?.abort();
     this.request = undefined;
     this.selected = undefined;
+    this.pinnedSlot = undefined;
     for (const node of this.output?.nodes ?? []) {
       node.onended = null; node.stop(); node.disconnect(); node.buffer = null;
     }

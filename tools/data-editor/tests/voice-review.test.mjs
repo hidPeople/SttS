@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { cueRuns, reviewIntervals, segmentAt, selectedIntervals, selectedRuns } from '../public/voice-segments.js';
+import { buildVoiceIndex } from '../../../scripts/voice-index.mjs';
 import { voiceSegments } from '../../../src/models/voiceSegments.mjs';
 import { loadVoiceReview, saveVoiceReview, voiceBytes } from '../voice-review.mjs';
 
@@ -26,27 +27,32 @@ test('voice review partitions the entire file, retaining short gaps and the fina
     assert.deepEqual(selectedRuns(parts,new Set()), []);
 });
 
-test('cue previews follow the edited starts and wrap exactly once when only one is enabled', () => {
+test('loop previews cross the file boundary unless zero is a checked cue', () => {
     const enabled = new Set([760,160]);
     assert.deepEqual(cueRuns(1000,enabled,360),[]);
     assert.deepEqual(cueRuns(1000,enabled,160),[{start:160,end:760}]);
     assert.deepEqual(cueRuns(1000,enabled,760),[{start:760,end:1000},{start:0,end:160}]);
     enabled.delete(160);
     assert.deepEqual(cueRuns(1000,enabled,760),[{start:760,end:1000},{start:0,end:760}]);
+    assert.deepEqual(cueRuns(1000,enabled,760,0,[0]),[{start:760,end:1000}]);
+    assert.deepEqual(cueRuns(1000,enabled,0,0,[0]),[]);
     enabled.add(0);
     assert.deepEqual(cueRuns(1000,enabled,760),[{start:760,end:1000}]);
 });
 
-test('head and enabled cues play to the first enabled point at or after the minimum duration', () => {
-    const enabled = new Set([150,400,800]);
+test('enabled cues play to the first checked point at or after the minimum duration', () => {
+    const enabled = new Set([0,150,400,800]);
     assert.deepEqual(cueRuns(1000,enabled,0), [{start:0,end:150}]);
     assert.deepEqual(cueRuns(1000,enabled,150,250), [{start:150,end:400}]);
     assert.deepEqual(cueRuns(1000,enabled,150,251), [{start:150,end:800}]);
-    assert.deepEqual(cueRuns(1000,enabled,800,1100), [{start:800,end:1000},{start:0,end:1000},{start:0,end:150}]);
+    assert.deepEqual(cueRuns(1000,enabled,800,1100), [{start:800,end:1000},{start:0,end:1000}]);
+    assert.deepEqual(cueRuns(1000,enabled,800,1100,[],false), [{start:800,end:1000}]);
+    assert.deepEqual(cueRuns(1000,enabled,150,0,[250]), [{start:150,end:250}]);
+    assert.deepEqual(cueRuns(1000,enabled,250,0,[250]), []);
     assert.deepEqual(cueRuns(1000,enabled,300,10000), []);
-    assert.deepEqual(cueRuns(1000,new Set(),0), [{start:0,end:1000}]);
+    assert.deepEqual(cueRuns(1000,new Set(),0), []);
     assert.deepEqual(cueRuns(1000,new Set([0,400]),400,600), [{start:400,end:1000}]);
-    const laps = cueRuns(1000,new Set(),0,10000);
+    const laps = cueRuns(1000,new Set([0]),0,10000);
     assert.equal(laps.length,10);
     assert.ok(laps.every(({start,end}) => start === 0 && end === 1000));
 });
@@ -84,17 +90,24 @@ test('per-file voice choices survive reload, reject stale edits and remain indep
     await fs.writeFile(mapFile,JSON.stringify(map));
     const first = await loadVoiceReview(root,name);
     assert.deepEqual(first.enabled,[160,760]);
+    assert.deepEqual(first.stopOnly,[]);
     assert.deepEqual(await voiceBytes(root,name,sha256),bytes);
-    const edit = { ...first, name, enabled:[360], peaks:[{start:360,end:960}] };
+    const edit = { ...first, name, enabled:[360], stopOnly:[760], peaks:[{start:360,end:960}] };
     await saveVoiceReview(root,edit);
     await assert.rejects(saveVoiceReview(root,edit),/再読み込み/);
     const loaded = await loadVoiceReview(root,name);
     assert.deepEqual(loaded.enabled,[360]); assert.deepEqual(loaded.peaks,edit.peaks);
     assert.deepEqual(loaded.peakEnds,[]);
+    assert.deepEqual(loaded.stopOnly,[760]);
+    const reviews = JSON.parse(await fs.readFile(path.join(dir,'voiceReview.json'),'utf8'));
+    const normal = buildVoiceIndex(map,{[name]:{...reviews[name], peaks:[]}})[name];
+    assert.deepEqual(normal.starts,[360]);
+    assert.deepEqual(normal.stops,[360,760]);
+    await assert.rejects(saveVoiceReview(root,{...loaded,name,enabled:[760]}),/終了点/);
     assert.deepEqual((await loadVoiceReview(root,'second.mp3')).enabled,first.enabled);
     await assert.rejects(saveVoiceReview(root,{...loaded,name,enabled:[10]}),/無音地点/);
     await assert.rejects(saveVoiceReview(root,{...loaded,name,peaks:[{start:760,end:160}]}),/開始と終了/);
-    await saveVoiceReview(root,{...loaded,name,enabled:[],peaks:[]});
+    await saveVoiceReview(root,{...loaded,name,enabled:[],stopOnly:[],peaks:[]});
     assert.deepEqual((await loadVoiceReview(root,name)).enabled,[]);
     const empty = await loadVoiceReview(root,name);
     assert.deepEqual(empty.manual,[]); assert.deepEqual(empty.removed,[]);

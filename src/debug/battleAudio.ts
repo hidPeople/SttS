@@ -67,7 +67,7 @@ export function installBattleAudioMonitor(scene: Phaser.Scene, voice: BattleVoic
       if (slot.clip) tooltip.setX(x).setText(slot.clip.choice.file).setVisible(true);
     });
     bg.on('pointerout', () => { hovered = -1; tooltip.setVisible(false); });
-    onPrimaryClick(bg, () => { if (slot.clip) void history.toggle(slot.clip); });
+    onPrimaryClick(bg, () => { if (slot.clip) void history.toggle(slot.clip, index); });
     root.add([bg,label]);
     return slot;
   });
@@ -76,8 +76,9 @@ export function installBattleAudioMonitor(scene: Phaser.Scene, voice: BattleVoic
   let phase = '';
   const update = () => {
     const live = voice.playback;
+    const entries = history.entries(!!live);
     for (const [index, slot] of slots.entries()) {
-      const clip = history.entry(index, !!live);
+      const clip = entries[index];
       if (slot.clip !== clip) {
         slot.clip = clip;
         slot.label.setText(clip ? historyLabel(clip.choice.file) : '');

@@ -29,17 +29,17 @@ export function createVoiceReview(panel, api, token) {
       <div class="voice-monitor"><div class="voice-wave" data-id="plot"><canvas data-id="wave" aria-label="音声波形。クリックで再生位置を指定"></canvas><i data-id="cursor" hidden></i></div>
       <input class="voice-pan" type="range" data-id="pan" min="0" value="0" aria-label="拡大波形の表示位置" hidden>
       <div class="voice-scale"><span data-id="extent"></span><label>波形の拡大 <select data-id="zoom"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option><option>32</option><option>64</option></select> 倍</label></div>
-      <div class="voice-controls"><button data-id="play">▶ 選択区間を再生</button><button data-id="loop">↻ 指定位置から連続再生</button>
+      <div class="voice-controls"><button data-id="play">▶ 選択区間を再生</button><button data-id="loop">↻ 指定位置から連続再生</button><label><input data-id="repeat" type="checkbox" checked>ループ</label>
         <button data-id="stop">■ 停止</button><label>開始位置（秒） <input data-id="time" type="number" min="0" step="0.001" value="0"></label>
         <output data-id="clock"></output><button data-id="split">区切りを追加</button></div></div>
       <div class="voice-columns"><section><h2>試聴区間</h2>
-      <p>時刻をクリックして一区間を試聴。ドラッグで範囲選択、Ctrl＋クリックで追加・解除できます。▶ は次の有効な開始地点まで再生します。</p>
-      <div class="voice-controls"><button data-id="all">開始地点を全てON</button><button data-id="none">全てOFF</button><span data-id="counts"></span></div>
-      <div class="voice-table" data-id="table"><table><thead><tr><th>区間</th><th>自動候補</th><th>保存値</th><th>ランダム開始</th><th>
+      <p>時刻をクリックして一区間を試聴。ドラッグで範囲選択、Ctrl＋クリックで追加・解除できます。▶ は次のランダム開始地点または終了点まで再生します。ループがOFFなら末尾で停止します。</p>
+      <div class="voice-controls"><button data-id="all" class="danger">開始地点を全てON</button><button data-id="none" class="danger">全てOFF</button><span data-id="counts"></span></div>
+      <div class="voice-table" data-id="table"><table><thead><tr><th>区間</th><th>自動候補</th><th>保存値</th><th>ランダム開始</th><th>終了点</th><th>
         <label class="voice-minimum">最小再生時間 <output data-id="minimumLabel" for="voice-minimum">無効</output>
           <input id="voice-minimum" data-id="minimum" type="range" min="0" max="10" step="any" value="0" aria-label="最小再生時間（秒）" aria-valuetext="無効"></label>
-        次の開始まで</th><th aria-label="区切りの削除と復元"></th></tr></thead><tbody data-id="rows"></tbody></table></div>
-      <small>波形上端の白は保存値、緑は編集中の開始地点です。初回の保存値には自動候補を表示します。下端の桃色は絶頂区間、橙色は絶頂終了区間、緑色は頭タッチ区間です。</small>
+        次の区切りまで</th><th aria-label="区切りの削除と復元"></th></tr></thead><tbody data-id="rows"></tbody></table></div>
+      <small>波形上端の白は保存値、緑は編集中の開始地点、青は終了点です。初回の保存値には自動候補を表示します。下端の桃色は絶頂区間、橙色は絶頂終了区間、緑色は頭タッチ区間です。</small>
       </section><section><h2>絶頂区間</h2>
       <button data-id="add">選択区間を絶頂区間として追加</button><ul data-id="peaks"></ul>
       <h2>絶頂終了区間</h2><button data-id="addEnd">選択区間を絶頂終了区間として追加</button><ul data-id="peakEnds"></ul>
@@ -50,6 +50,7 @@ export function createVoiceReview(panel, api, token) {
     let name = '', data, buffer, envelope, ctx, controller, generation = 0, rowControls = [];
     const deletedSavedCells = new Map();
     let selected = new Set(), anchor = 0, position = 0, viewStart = 0, displayMs = 0;
+    let continuousSource;
     let sources = [], playback = 0, frame = 0;
     let playingRange;
     const rangeRows = new WeakMap();
@@ -66,6 +67,7 @@ export function createVoiceReview(panel, api, token) {
     };
     function hasChanges(draft) {
         return draft.enabled.size !== draft.savedEnabled.size || [...draft.enabled].some(ms => !draft.savedEnabled.has(ms))
+            || draft.stopOnly.size !== draft.savedStopOnly.size || [...draft.stopOnly].some(ms => !draft.savedStopOnly.has(ms))
             || JSON.stringify(draft.peaks) !== JSON.stringify(draft.savedPeaks)
             || JSON.stringify(draft.peakEnds) !== JSON.stringify(draft.savedPeakEnds)
             || JSON.stringify(draft.headTouch) !== JSON.stringify(draft.savedHeadTouch)
@@ -91,7 +93,7 @@ export function createVoiceReview(panel, api, token) {
         playback++;
         cancelAnimationFrame(frame);
         for (const source of sources) { source.onended = null; source.stop(); source.disconnect(); }
-        sources = [];
+        sources = []; continuousSource = undefined;
         el.stop.disabled = true;
         markPlaying(-1);
         if (playingRange) {
@@ -129,6 +131,7 @@ export function createVoiceReview(panel, api, token) {
                 g.fillStyle = '#346675'; g.fillRect(x(s.start), 0, x(s.end) - x(s.start), h);
                 g.strokeStyle = '#98efe8'; g.strokeRect(x(s.start), 1, x(s.end) - x(s.start), h - 2);
             }
+            if (data.stopOnly.has(s.start)) { g.fillStyle = '#84bfff'; g.fillRect(x(s.start), 5, 2, 5); }
             if (data.enabled.has(s.start)) { g.fillStyle = '#7adcc6'; g.fillRect(x(s.start), 5, 2, 5); }
         }
         g.fillStyle = '#e3e8ec';
@@ -178,16 +181,19 @@ export function createVoiceReview(panel, api, token) {
             if (row.time.getAttribute('aria-pressed') !== pressed) row.time.setAttribute('aria-pressed', pressed);
             if (selectionOnly) return;
             row.enable.checked = data.enabled.has(s.start);
-            row.preview.disabled = s.start !== 0 && !row.enable.checked;
+            row.preview.disabled = !row.enable.checked;
             const saved = data.savedEnabled.has(s.start);
-            row.saved.textContent = saved ? '●' : '—';
+            row.stopOnly.checked = data.stopOnly.has(s.start);
+            row.stopCell.classList.toggle('voice-modified', row.stopOnly.checked !== data.savedStopOnly.has(s.start));
+            row.saved.textContent = saved ? '開始' : data.savedStopOnly.has(s.start) ? '終了' : '—';
             row.enableCell.classList.toggle('voice-modified', row.enable.checked !== saved);
         });
-        if (!selectionOnly) for (const [ms, cell] of deletedSavedCells) cell.textContent = data.savedEnabled.has(ms) ? '●' : '—';
+        if (!selectionOnly) for (const [ms, cell] of deletedSavedCells) cell.textContent = data.savedEnabled.has(ms) ? '開始' : data.savedStopOnly.has(ms) ? '終了' : '—';
         el.counts.textContent = `試聴 ${selected.size}区間 ／ 有効 ${data.enabled.size}地点`;
         el.play.disabled = !selected.size;
         el.add.disabled = !selected.size;
         el.addEnd.disabled = !selected.size;
+        el.addHead.disabled = !selected.size;
         draw();
     }
     function select(index, toggle, extend, ms = data.segments[index].start) {
@@ -260,11 +266,11 @@ export function createVoiceReview(panel, api, token) {
     el.rows.onpointercancel = el.rows.onlostpointercapture = e => {
         if (e.pointerId === drag?.id) endDrag();
     };
-    async function play(loop, runs, rangeKey) {
+    async function play(continuous, runs, rangeKey) {
         stop();
         const version = playback;
         try {
-            if (!buffer || (!loop && !runs.length)) return;
+            if (!buffer || (!continuous && !runs.length)) return;
             if (rangeKey) {
                 const range = runs[0];
                 playingRange = {key: rangeKey, range};
@@ -277,25 +283,26 @@ export function createVoiceReview(panel, api, token) {
             if (version !== playback) return;
             const startTime = ctx.currentTime + 0.025, plan = [];
             let when = startTime;
-            for (const r of loop ? [{start: position, end: data.durationMs}] : runs) {
+            for (const r of continuous ? [{start: position, end: data.durationMs}] : runs) {
                 const source = ctx.createBufferSource();
                 source.buffer = buffer;
                 source.connect(ctx.destination);
                 const offset = Math.min(r.start / 1000, buffer.duration - 1 / buffer.sampleRate);
                 const end = r.end === data.durationMs ? buffer.duration : Math.min(r.end / 1000, buffer.duration);
-                source.loop = loop;
-                if (loop) source.start(when, offset); else source.start(when, offset, end - offset);
+                source.loop = continuous && el.repeat.checked;
+                if (continuous) continuousSource = source;
+                if (continuous) source.start(when, offset); else source.start(when, offset, end - offset);
                 sources.push(source); plan.push({when, offset});
                 when += end - offset;
             }
             el.stop.disabled = false;
-            if (!loop) sources.at(-1).onended = () => { stop(); cursor(runs.at(-1).end); };
+            sources.at(-1).onended = () => { stop(); cursor(continuous ? data.durationMs : runs.at(-1).end); };
             function tick() {
                 if (version !== playback) return;
                 const now = ctx.currentTime;
                 const section = plan.findLast(p => p.when <= now) ?? plan[0];
                 const t = section.offset + Math.max(0, now - section.when);
-                const ms = (loop ? t % buffer.duration : Math.min(t, buffer.duration)) * 1000;
+                const ms = (continuous ? t % buffer.duration : Math.min(t, buffer.duration)) * 1000;
                 cursor(ms);
                 markPlaying(segmentAt(data.segments, ms));
                 frame = requestAnimationFrame(tick);
@@ -323,11 +330,12 @@ export function createVoiceReview(panel, api, token) {
     function changeBoundary(ms, action) {
         stop(); endDrag();
         if (action === 'remove') {
-            data.removed.push({start:ms, enabled:data.enabled.delete(ms)});
+            data.removed.push({start:ms, enabled:data.enabled.delete(ms), ...(data.stopOnly.delete(ms) ? {stopOnly:true} : {})});
             data.removed.sort((a,b) => a.start-b.start);
         } else if (action === 'restore') {
             const prior = data.removed.find(p => p.start === ms);
             if (prior.enabled) data.enabled.add(ms);
+            if (prior.stopOnly) data.stopOnly.add(ms);
             data.removed = data.removed.filter(p => p.start !== ms);
         } else {
             data.manual.push(ms);
@@ -360,7 +368,7 @@ export function createVoiceReview(panel, api, token) {
             if (s.deleted) {
                 tr.className = 'voice-deleted';
                 cell(fmt(s.start) + ' – ' + fmt(s.end) + '（削除済み）'); cell(stateLabel);
-                deletedSavedCells.set(s.start, cell('')); cell('—'); cell('—'); cell(toggle);
+                deletedSavedCells.set(s.start, cell('')); cell('—'); cell('—'); cell('—'); cell(toggle);
                 el.rows.append(tr); continue;
             }
             const index = rowControls.length;
@@ -369,9 +377,9 @@ export function createVoiceReview(panel, api, token) {
             enable.type = 'checkbox';
             const label = fmt(s.start) + ' – ' + fmt(s.end);
             enable.setAttribute('aria-label', fmt(s.start) + ' をランダム開始地点にする');
-            enable.disabled = !s.silence;
             enable.onchange = () => {
-                if (enable.checked) data.enabled.add(s.start); else data.enabled.delete(s.start);
+                if (enable.checked) { data.enabled.add(s.start); data.stopOnly.delete(s.start); }
+                else data.enabled.delete(s.start);
                 changed(); sync();
             };
             const time = button(label, e => {
@@ -383,15 +391,24 @@ export function createVoiceReview(panel, api, token) {
             time.className = 'voice-time';
             cell(time); cell(stateLabel);
             const saved = cell('');
-            const enableCell = cell(s.silence ? enable : 'ファイル先頭');
+            const enableCell = cell(enable);
+            const stopOnly = document.createElement('input');
+            stopOnly.type = 'checkbox';
+            stopOnly.setAttribute('aria-label', fmt(s.start) + ' を終了専用の地点にする');
+            stopOnly.onchange = () => {
+                if (stopOnly.checked) { data.stopOnly.add(s.start); data.enabled.delete(s.start); }
+                else data.stopOnly.delete(s.start);
+                changed(); sync();
+            };
+            const stopCell = cell(stopOnly);
             const preview = button('▶', () => {
                 select(index, false, false);
-                play(false, cueRuns(data.durationMs, data.enabled, s.start, minimumMs()));
+                play(false, cueRuns(data.durationMs, data.enabled, s.start, minimumMs(), data.stopOnly, el.repeat.checked));
             });
-            preview.setAttribute('aria-label', fmt(s.start) + ' から次の有効な開始地点まで再生'); cell(preview);
+            preview.setAttribute('aria-label', fmt(s.start) + ' から次の区切りまで再生'); cell(preview);
             cell(s.start === 0 ? '' : toggle);
             el.rows.append(tr);
-            rowControls.push({tr, time, enable, enableCell, preview, saved});
+            rowControls.push({tr, time, enable, enableCell, stopOnly, stopCell, preview, saved});
         }
         renderRanges('peaks'); renderRanges('peakEnds'); renderRanges('headTouch'); sync();
         el.table.scrollTop = scroll;
@@ -440,6 +457,7 @@ export function createVoiceReview(panel, api, token) {
             if (pending?.dirty && (pending.mapRevision !== raw.mapRevision || pending.revision !== raw.revision))
                 throw Error('この音源の保存内容が別の画面で変更されました。再読み込みして確認してください。');
             data = pending?.dirty ? pending : {...raw, original:raw.segments, enabled:new Set(raw.enabled), savedEnabled:new Set(raw.enabled),
+                stopOnly:new Set(raw.stopOnly), savedStopOnly:new Set(raw.stopOnly),
                 savedManual:[...raw.manual], savedRemoved:structuredClone(raw.removed), savedPeaks:structuredClone(raw.peaks),
                 savedPeakEnds:structuredClone(raw.peakEnds), savedHeadTouch:structuredClone(raw.headTouch), dirty:false};
             drafts.set(name, data);
@@ -473,6 +491,7 @@ export function createVoiceReview(panel, api, token) {
         el.minimum.setAttribute('aria-valuetext', label);
     };
     el.play.onclick = () => play(false, selectedRuns(data.segments, selected));
+    el.repeat.onchange = () => { if (continuousSource) continuousSource.loop = el.repeat.checked; };
     el.loop.onclick = () => play(true);
     el.stop.onclick = () => { stop(); cursor(position); };
     el.time.onchange = () => {
@@ -507,8 +526,15 @@ export function createVoiceReview(panel, api, token) {
         }
     }, {passive:false});
     el.pan.oninput = () => { viewStart = el.pan.valueAsNumber; draw(); };
-    el.all.onclick = () => { data.enabled = new Set(data.segments.filter(s => s.silence).map(s => s.start)); changed(); sync(); };
-    el.none.onclick = () => { data.enabled.clear(); changed(); sync(); };
+    el.all.onclick = () => {
+        if (!window.confirm('この音源の開始地点を全てONにしますか？ 終了点は終了専用のままです。')) return;
+        data.enabled = new Set(data.segments.map(s => s.start).filter(ms => !data.stopOnly.has(ms)));
+        changed(); sync();
+    };
+    el.none.onclick = () => {
+        if (!window.confirm('この音源の開始地点を全てOFFにしますか？')) return;
+        data.enabled.clear(); changed(); sync();
+    };
     el.split.onclick = () => {
         const ms = Math.round(displayMs);
         if (ms <= 0 || ms >= data.durationMs) { message('ファイルの先頭と末尾の間を選択してください。'); return; }
@@ -531,6 +557,7 @@ export function createVoiceReview(panel, api, token) {
         const draft = drafts.get(name);
         if (!draft?.dirty || draft.saving) return;
         if (draft !== data) { drafts.delete(name); load(name); return; }
+        draft.stopOnly = new Set(draft.savedStopOnly);
         draft.enabled = new Set(draft.savedEnabled); draft.peaks = structuredClone(draft.savedPeaks);
         draft.peakEnds = structuredClone(draft.savedPeakEnds);
         draft.headTouch = structuredClone(draft.savedHeadTouch);
@@ -538,15 +565,16 @@ export function createVoiceReview(panel, api, token) {
         stop(); endDrag(); renderRows(true); changed(); message('下書きを破棄し、保存値に戻しました。');
     };
     el.save.onclick = async () => {
-        const draft = data, enabled = [...draft.enabled], peaks = structuredClone(draft.peaks);
+        const draft = data, enabled = [...draft.enabled], stopOnly = [...draft.stopOnly], peaks = structuredClone(draft.peaks);
         const peakEnds = structuredClone(draft.peakEnds), headTouch = structuredClone(draft.headTouch);
         const manual = [...draft.manual], removed = structuredClone(draft.removed);
         try {
             draft.saving = api('voice-review', {name, mapRevision:draft.mapRevision, revision:draft.revision,
-                enabled, peaks, peakEnds, headTouch, manual, removed});
+                enabled, stopOnly, peaks, peakEnds, headTouch, manual, removed});
             marked();
             const result = await draft.saving;
             draft.revision = result.revision;
+            draft.savedStopOnly = new Set(stopOnly);
             draft.savedEnabled = new Set(enabled); draft.savedPeaks = peaks;
             draft.savedPeakEnds = peakEnds; draft.savedHeadTouch = headTouch;
             draft.savedManual = manual; draft.savedRemoved = removed;

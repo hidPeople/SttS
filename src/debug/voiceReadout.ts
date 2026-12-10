@@ -12,8 +12,7 @@ export function selectedVoiceConditions(choice: VoiceChoice): string[] {
   });
 }
 
-/** Fixed clips use their scheduled range. For looped voices show the section between
- * eligible stopping points, including the section that crosses the end of the file. */
+/** A cue interval may span the loop boundary. */
 export function playingSection(source: BattleVoice['playback']) {
   if (!source) return;
   const {buffer, choice, elapsed, ending, event, offset, range, stops} = source;
@@ -29,7 +28,7 @@ export function playingSection(source: BattleVoice['playback']) {
   const duration = buffer.duration * 1000;
   const position = (offset + elapsed) % duration;
   const next = stops.findIndex(stop => stop > position);
-  const start = (next > 0 ? stops[next - 1] : stops[stops.length - 1]) ?? 0;
-  const end = next < 0 ? (stops[0] || duration) : stops[next];
+  const start = (next <= 0 ? stops[stops.length - 1] : stops[next - 1]) ?? 0;
+  const end = next < 0 ? stops[0] || duration : Math.min(stops[next], duration);
   return {buffer, choice, event, position, start, end};
 }

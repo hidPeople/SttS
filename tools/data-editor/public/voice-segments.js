@@ -39,17 +39,15 @@ export function selectedRuns(segments, selected) {
     return runs;
 }
 
-// The head can always audition. Only enabled cues stop playback, including on later laps.
-export function cueRuns(duration, enabled, start, minimumMs = 0) {
-    if (duration <= 0 || (start !== 0 && !enabled.has(start))) return [];
+// With looping enabled, the next checked cue can belong to a later lap.
+export function cueRuns(duration, enabled, start, minimumMs = 0, stopOnly = [], loop = true) {
+    if (duration <= 0 || !enabled.has(start)) return [];
     const earliest = start + Math.max(1, minimumMs);
-    let stopAt = Infinity;
-    for (const ms of enabled) {
+    let stopAt = loop ? Infinity : duration;
+    for (const ms of [...enabled, ...stopOnly]) {
         const lap = Math.max(0, Math.ceil((earliest - ms) / duration));
         stopAt = Math.min(stopAt, ms + lap * duration);
     }
-    // With no enabled cues, the end of the file is the only stopping point.
-    if (!enabled.size) stopAt = Math.ceil(earliest / duration) * duration;
     const runs = [];
     for (let at = start; at < stopAt;) {
         const offset = at % duration;
