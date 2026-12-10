@@ -196,6 +196,8 @@ export const help = {
     highlightEnemy: 'このページでenemyState条件に合った敵のSpriteを明るく残します。省略・falseなら敵の強調なし。',
     BATTLE_BACKGROUNDS: 'assets/image/background内の背景をステージ別・イベント戦闘別に設定。イベント設定、ステージ設定、fallbackの順で参照します。',
     BATTLE_ENTRANCE: '戦闘開始時の立ち絵・敵スプライトの登場演出。開始時通知やドローなどの初期ターン処理と並行して進み、Ctrl早送りにも追従します。',
+    BATTLE_ACTION_TIMING: '戦闘中の行動の待ち時間。',
+    minStartIntervalMs: '敵の行動開始から次の敵の行動開始までの最低間隔（ms）。全行動共通で、演出中の経過時間を含みます。0で追加待機なし。',
     fallback: 'ステージに背景設定がない場合の背景ファイル名。',
     playerDuration: '立ち絵が縦軸を中心に横方向へ1回転しながらフェードインする時間ms。0で即時。',
     enemyDuration: '敵1体を下から描画する時間ms。0で即時。',

@@ -20,6 +20,7 @@ start.cmdとnpm startはlaunch.mjsを起動する。親プロセスはコンソ�
 | --- | --- |
 | schema.mjs | Compiler APIによる型・AST・構造差分、フォームモデル |
 | semantics.mjs | 型だけで表せない依存必須、参照、組合せ検証 |
+| battle-presentation-validation.mjs | 背景画像・登場順・敵間の待ち時間など戦闘演出設定の検証 |
 | literal-edit.mjs | 同種リテラル変更の限定的な高速編集 |
 | server.mjs | API、下書き、仮想ソース解析、素材読込、適用窓口 |
 | transaction.mjs | バックアップ、競合、ビルド、復元、起動時復旧 |

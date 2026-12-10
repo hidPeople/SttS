@@ -12,7 +12,7 @@ const source = ts.createSourceFile('battle.ts',fs.readFileSync('src/scenes/Battl
 const cls = source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
 const names = ['enemyAction','enemyIntentEffectsInExecutionOrder','consumeStatusWithNotice','addEffectCardsToHand','applyStatusToCombatant','canApplyEnemyBodyPartStatus','enemyHasBodyPartStatus','bodyPartStatusForKind','enemyBodyPartStatus','drawCards','executeEffect','executeEffects','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardPlayBlockReason','cardPrimaryTargetEnemy','selectEnemy','cardTargetOccupancyMessage','rejectCardPlay','playCard','resolveFlavorLines','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','queueComboEvent','flushComboActions','presentDefeatedEnemies','applyCardEffect','applyExclusiveStatus','highestStatusInGroup','nextStatusForGroup','maxStatusGroupRank','statusForGroupRank'];
 const js = ts.transpileModule('class Harness {'+names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-const deps = {...m, makeEffect:m.effect, MAX_HAND_SIZE:10, localize:m.localize, l:m.text};
+const deps = {...m, BATTLE_ACTION_TIMING: {minStartIntervalMs: 1000}, makeEffect:m.effect, MAX_HAND_SIZE:10, localize:m.localize, l:m.text};
 const Harness = new Function(...Object.keys(deps),js+';return Harness;')(...Object.values(deps));
 function fresh(ids=[]) {
  const h=new Harness();h.player=new Player({...PLAYER_DEFINITION,relics:ids,maxHp:100});h.player.hp=100;
@@ -127,18 +127,42 @@ test('Charm ticks once per acting enemy even when a binding action takes priorit
  colony.addStatus('Charm', 2);
  grunt.addStatus('Charm');
  const causes = [];
- h.selectEnemyByEnemy = enemy => { h.enemy = enemy; };
+ const timeline = [];
+ h.selectEnemyByEnemy = enemy => { h.enemy = enemy; timeline.push(enemy); };
  h.enemyIntentChancePassed = intent => { causes.push(intent.causedByStatus); return intent.causedByStatus !== 'Binding'; };
- h.executeEffects = async () => { h.enemy = colony; }; // The selected target may change during an action.
+ h.executeEffects = async () => { h.enemy = colony; return {}; }; // The selected target may change during an action.
  h.addFlavorEvent = () => new Set(['narration']);
  h.combatantDisplayName = enemy => enemy.name;
- h.time = { delayedCall() {} };
- for (const method of ['prefetchPlayerPortraitEffects', 'updateEnemySprite', 'updateEnemyClickArea', 'addBattleLogSpacing', 'selectNextAliveEnemy', 'wait']) h[method] = () => {};
+ h.time = { now: 500, delayedCall() {} };
+ for (const method of ['prefetchPlayerPortraitEffects', 'updateEnemySprite', 'updateEnemyClickArea', 'addBattleLogSpacing', 'selectNextAliveEnemy']) h[method] = () => {};
+ h.wait = ms => { timeline.push(ms); };
  await h.enemyAction();
+ assert.deepEqual(timeline, [colony, deps.BATTLE_ACTION_TIMING.minStartIntervalMs, grunt, 220]);
  assert.deepEqual(causes, ['Binding', 'Charm']);
  assert.equal(colony.statuses.get('Charm'), 1);
  assert.equal(colony.statuses.get('Binding'), 1);
  assert.equal(grunt.hasStatus('Charm'), false);
+});
+
+test('enemy start intervals charge only the remaining simulation time and never delay a long action', async () => {
+ for (const [elapsed, expectedGap] of [
+   [0, 1000], [550, 450], [350, 650], [1000, 0], [2200, 0],
+ ]) {
+   const h = fresh();
+   h.enemyViews = h.enemies.map(enemy => ({enemy}));
+   h.time = {now: 500, delayedCall() {}};
+   const starts = [], waits = [];
+   h.selectEnemyByEnemy = enemy => { h.enemy = enemy; starts.push(h.time.now); };
+   h.wait = ms => { waits.push(ms); h.time.now += ms; };
+   h.addFlavorEvent = () => new Set(['narration']);
+   h.combatantDisplayName = enemy => enemy.name;
+   h.enemyIntentChancePassed = () => true;
+   h.executeEffects = async () => { h.time.now += elapsed; };
+   for (const method of ['prefetchPlayerPortraitEffects','updateEnemySprite','updateEnemyClickArea','addBattleLogSpacing','selectNextAliveEnemy']) h[method] = () => {};
+   await h.enemyAction();
+   assert.deepEqual(starts, [500, 500 + elapsed + expectedGap]);
+   assert.deepEqual(waits, expectedGap ? [expectedGap, 220] : [220]);
+ }
 });
 
 test('combo rules round per event and reward both initial application and subsequent rank increases',async()=>{

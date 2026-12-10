@@ -21,3 +21,7 @@ export const BATTLE_ENTRANCE: BattleEntranceConfig = {
   nextEnemyProgress: 0.5,
   enemyOrder: { 1: [0], 2: [0, 1], 3: [1, 0, 2] },
 };
+
+export const BATTLE_ACTION_TIMING = {
+  minStartIntervalMs: 1000, // 敵の行動開始から次の敵の行動開始までの最低間隔（ms）。全行動共通。0で追加待機なし。
+};

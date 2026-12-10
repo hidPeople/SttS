@@ -23,5 +23,8 @@ export function validateBattlePresentation(root, model, events) {
       if (!/^[1-9]\d*$/.test(count) || !Array.isArray(order) || order.length !== Number(count) || new Set(order).size !== Number(count) || !order.every(i => Number.isInteger(i) && i >= 0 && i < Number(count))) add(entranceNode, `enemyOrder[${count}]は0から敵数−1までを一度ずつ指定してください。`);
     }
   }
+  const timingNode = find('BATTLE_ACTION_TIMING');
+  const interval = literal(timingNode)?.minStartIntervalMs;
+  if (timingNode && !(Number.isFinite(interval) && interval >= 0)) add(timingNode, 'minStartIntervalMsは0以上の時間msにしてください。');
   return issues;
 }

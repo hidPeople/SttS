@@ -4,6 +4,8 @@
 
 ## 起動と編集
 
+敵同士の行動間隔は「戦闘背景・登場演出」→ `BATTLE_ACTION_TIMING` で編集します。単位と適用される場面は[戦闘演出](presentation.md)を参照してください。
+
 状態・レリックの本文はトリガーと専用項目から生成します。追加したい本文は `description`、効果の言い換えは `tipAction`、タイミングの言い換えは `tipTiming` に入力します。状態の所有者別の補足は `descriptionsByOwner`、状態・レリックのTipsの導入文は `tipFlavor`、レリックの末尾に出す現在値は `tipValue` で編集します。導入文と現在値は任意です。カテゴリの訳語は `cardCategories.ts` の `CARD_CATEGORY_NAMES` で編集できます。説明文の数値参照とチュートリアルからの参照例は [状態・レリック](combatants.md) にあります。カード本文プレビューは従来どおり効果文が対象で、状態・レリックTips自体の画面プレビューはありません。
 
 1. リポジトリ直下で npm install を済ませます。

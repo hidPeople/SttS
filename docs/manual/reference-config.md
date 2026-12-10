@@ -144,6 +144,12 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>nextEnemyProgress</code> | 必須 | <code>number</code> | 前の敵がこの割合まで現れたら次を開始。0〜1。 |
 | <code>enemyOrder</code> | 必須 | <code>Record&lt;number, number[]&gt;</code> | 敵数 → 左から数えた0始まりの登場順。未設定は左から順。 |
 
+### BATTLE_ACTION_TIMING
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>minStartIntervalMs</code> | 必須 | <code>number</code> | 敵の行動開始から次の敵の行動開始までの最低間隔（ms）。全行動共通。0で追加待機なし。 |
+
 ## bgm.ts
 
 [src/data/bgm.ts](../../src/data/bgm.ts) ／ [意味・単位・手順](audio.md)

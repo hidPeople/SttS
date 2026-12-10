@@ -16,6 +16,7 @@ import { EpHeartBudget } from '../models/epHeartMotion';
 import { epHeartCountsByOrigin, flyEpHearts, portraitEpOrigin, portraitEpOriginKeys, PortraitSigil, preloadEpEffects, type EpHeartFlight } from '../ui/epHeartEffect';
 import { EP_HEART_EFFECT, PORTRAIT_SIGIL_EFFECT } from '../data/epPresentation';
 import { RIBBON_HUD } from '../data/ui';
+import { BATTLE_ACTION_TIMING } from '../data/battlePresentation';
 import { BlockEffects } from '../ui/blockEffects';
 import { createDataIcon } from '../ui/dataIcon';
 import { attachStatusIcon, StatusIconLayout } from '../ui/statusIconMotion';
@@ -7016,6 +7017,7 @@ export class BattleScene extends Phaser.Scene {
 
     for (const [index, view] of actingViews.entries()) {
       if (view.enemy.isDefeated) continue;
+      const actionStart = this.time.now;
       this.voiceConnectionAdded = false;
       this.voice?.beginAction();
       if (index > 0) {
@@ -7087,9 +7089,13 @@ export class BattleScene extends Phaser.Scene {
       }
 
       if (await this.presentDefeatedEnemies()) return;
-      if (actingEnemyDefeated) continue;
-
-      await this.wait(220);
+      const anotherEnemyWillAct = actingViews.slice(index + 1).some(next => !next.enemy.isDefeated);
+      if (anotherEnemyWillAct) {
+        const remaining = BATTLE_ACTION_TIMING.minStartIntervalMs - (this.time.now - actionStart);
+        if (remaining > 0) await this.wait(remaining);
+      } else if (!actingEnemyDefeated) {
+        await this.wait(220);
+      }
     }
 
     this.selectNextAliveEnemy();
