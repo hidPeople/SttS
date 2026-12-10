@@ -1,0 +1,37 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { voiceSegments } from '../src/models/voiceSegments.mjs';
+
+export function buildVoiceIndex(map, reviews) {
+  const index = {};
+  for (const [name, track] of Object.entries(map.tracks)) {
+    const points = voiceSegments(track, map.settings.leadInMs);
+    const revision = createHash('sha256').update(JSON.stringify([track.sha256, points])).digest('hex');
+    const saved = reviews[name]?.mapRevision === revision ? reviews[name] : undefined;
+    if (reviews[name] && !saved) console.warn(name + ' の無音マップが更新されたため、自動候補を使用します。');
+    const stops = saved?.enabled ?? points.filter(p => p.recommended).map(p => p.start);
+    const peaks = saved?.peaks ?? [], ends = saved?.peakEnds ?? [];
+    const reserved = new Set([...peaks, ...ends].map(p => p.start));
+    index[name] = { starts: stops.filter(ms => !reserved.has(ms)), stops: [...stops].sort((a,b) => a-b), peaks, ends };
+  }
+  return index;
+}
+
+export function voiceIndexPlugin() {
+  const files = ['src/data/voiceSilence.json', 'src/data/voiceReview.json'].map(f => path.resolve(f));
+  const id = '\0virtual:voice-index';
+  return { name: 'reviewed-voice-index',
+    resolveId(source) { if (source === 'virtual:voice-index') return id; },
+    load(source) {
+      if (source !== id) return;
+      for (const file of files) this.addWatchFile(file);
+      return 'export default ' + JSON.stringify(buildVoiceIndex(...files.map(f => JSON.parse(fs.readFileSync(f, 'utf8')))));
+    },
+    handleHotUpdate(ctx) {
+      if (!files.includes(path.resolve(ctx.file))) return;
+      const mod = ctx.server.moduleGraph.getModuleById(id);
+      if (mod) return [...ctx.modules, mod];
+    },
+  };
+}

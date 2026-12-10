@@ -7,7 +7,7 @@ export function isColorField(key, declaration) {
 export function numericPolicy(key, context = {}) {
     if (context.declaration === 'BGM_TRACKS') return {step: .001, min: 0};
     if (context.declaration === 'AUDIO_SETTINGS') {
-        if (['defaultMaster', 'defaultBgm'].includes(key)) return {step: 1, min: 0, max: 9, integer: true};
+        if (['defaultMaster', 'defaultBgm', 'defaultVoice'].includes(key)) return {step: 1, min: 0, max: 9, integer: true};
         if (key === 'fadeOutSeconds') return {step: .05, min: 0};
         return {step: 1, min: key === 'maxVolume' || key === 'loadTimeoutMs' ? 1 : 0, integer: true};
     }

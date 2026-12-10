@@ -105,6 +105,9 @@ import { RUN_STATE, MAX_ENCOUNTER_ENEMIES, currentEncounterThreat, resetRunState
 import { snapshotRunState, restoreRunState } from '../models/RunState';
 import { retryableBattleAutoSave, RUN_SAVES } from '../models/runSaves';
 import type { BattleSceneSaveState, PlayerBattleSnapshot } from '../models/battleSave';
+import { BattleVoice } from '../platform/battleVoice';
+import { TURN_START_VOICE_STATUSES, type VoiceEvent } from '../data/voices';
+import type { VoiceFacts } from '../models/voiceSelection';
 import { openSaveLoad } from './SaveLoadScene';
 import { captureSavePreview } from '../ui/savePreview';
 import { EFFECT_TIMINGS, EP_DAMAGE_PARTS, FLAVOR_EVENTS } from '../models/types';
@@ -380,6 +383,11 @@ export class BattleScene extends Phaser.Scene {
   private startOrgasmRelicDamage?: () => void;
   private statusRuntime = new StatusRuntime();
   private player!: Player;
+  private voice?: BattleVoice;
+  private voiceTurn: {paid:number; continuous?:StatusEffect} = {paid:0};
+  private voiceConnectionAdded = false;
+  private voiceCardId?: string;
+  private victoryVoice?: string;
   private enemy!: Enemy;
   private enemies: Enemy[] = [];
   private enemyViews: EnemyView[] = [];
@@ -718,6 +726,13 @@ export class BattleScene extends Phaser.Scene {
     });
     this.setPlayerEpReserveValue(this.playerEpReserveValue, this.playerEffectiveMaxEp(), false);
 
+    this.voiceTurn = this.resumeState?.voiceTurn ?? {paid:0};
+    this.voiceConnectionAdded = false;
+    this.victoryVoice = undefined;
+    this.voice = new BattleVoice(event => this.voiceFacts(event));
+    this.voice.refreshBase();
+    this.events.once('shutdown', () => { this.voice?.dispose(); this.voice = undefined; });
+
     const releaseSaveCapture = RUN_SAVES.setCaptureProvider(() => this.captureRunSave());
     this.events.once('shutdown', releaseSaveCapture);
     if (this.resumeState) this.events.once(Phaser.Scenes.Events.CREATE, () => this.resumeSavedBattle());
@@ -824,6 +839,7 @@ export class BattleScene extends Phaser.Scene {
       lastEpDamageParts: [...this.player.lastEpDamageParts],
     };
     const sceneState: BattleSceneSaveState = {
+      voiceTurn: {...this.voiceTurn},
       rngState: this.rngState,
       statusRuntime: this.statusRuntime.snapshot([this.player, ...this.enemies]),
       comboCounters: this.comboRelics.snapshot(),
@@ -946,6 +962,11 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private async startTurnCounters(): Promise<void> {
+    if (this.voice) {
+      this.voice.endAction();
+      this.voiceTurn = {paid:0, continuous: TURN_START_VOICE_STATUSES
+        .find(status => this.player.hasStatus(status))};
+    }
     this.overlayStatusesThisTurn = new Set();
     this.lastPortraitCardId = undefined;
     this.refreshPlayerPortrait();
@@ -1102,6 +1123,7 @@ export class BattleScene extends Phaser.Scene {
     if (!this.canTouchPlayerPortrait()) return;
     this.portraitTouchBusy = true;
     this.isAnimating = true;
+    const finishVoice = this.voice?.play('touch', {['touch:' + hit.target]:1});
     try {
       if (hit.target === 'sigil') await this.touchPortraitSigil();
       else if (hit.target === 'head') await this.touchPortraitHead();
@@ -1109,6 +1131,7 @@ export class BattleScene extends Phaser.Scene {
       if (this.player.isDefeated) this.defeatPlayer();
       else await this.presentDefeatedEnemies();
     } finally {
+      finishVoice?.();
       this.portraitTouchBusy = false;
       if (!this.isGameOver) this.isAnimating = false;
     }
@@ -2929,6 +2952,7 @@ export class BattleScene extends Phaser.Scene {
   ): Promise<void> {
     const burst = this.orgasmPresentation;
     const releasePortrait = !burst && target === this.player && amount > 0 ? this.beginPlayerPortraitFactor('HPdamage') : () => {};
+    let finishVoice: (() => void) | undefined;
     try {
       const attribute = effect.attackAttribute ?? (context.intent?.attackAttribute ?? context.card?.attackAttribute ?? 'strike');
 
@@ -2976,6 +3000,7 @@ export class BattleScene extends Phaser.Scene {
       const beforeBlock = this.player.block;
       const useBlock = context.source === 'enemyIntent' && target !== context.actor;
       const damage = useBlock ? this.player.takeHpDamage(hpDamage) : (this.player.takeDirectHpDamage(hpDamage), hpDamage);
+      if (damage > 0) finishVoice = this.voice?.play('hp', this.voiceCause(context));
       if (beforeHp > 0 && this.player.isDefeated) {
         this.defeatFromCardSelfDamage = (context.source === 'card' && context.actor === this.player)
           || (this.resolvingCardSelfEpDamage && (context.source === 'status' || context.source === 'system'));
@@ -2997,7 +3022,7 @@ export class BattleScene extends Phaser.Scene {
         show(damage > 0 ? damage : hpDamage);
       }
       result.messages.push(`${context.sourceName}: ${damage} HP damage`);
-    } finally { releasePortrait(); }
+    } finally { finishVoice?.(); releasePortrait(); }
   }
 
   private addHpDamageBattleLog(target: Player | Enemy, actualDamage: number, incomingDamage: number): void {
@@ -3560,6 +3585,7 @@ export class BattleScene extends Phaser.Scene {
         this.pulseRelicIcons(activated);
         await this.consumeStatusWithNotice(entry.owner, entry.status, consumed);
         consumedStacks += consumed;
+        const energyBefore = this.player.energy;
         await this.pulseStatusIcon(entry.owner, entry.status);
         const result = await this.executeEffects(this.statusTriggerEffectsForRun(entry.trigger, options), this.battleEventContext({
           source: 'status',
@@ -3575,7 +3601,13 @@ export class BattleScene extends Phaser.Scene {
         this.addFlavorEvent(entry.trigger.flavors, FLAVOR_EVENTS.Status.Trigger, triggerContext);
         messages.push(...result.messages);
         this.updateHud();
+        let finishBreath: (() => void) | undefined;
+        if (this.voice && entry.status === 'Aftershocks' && this.player.energy < energyBefore) {
+          this.voiceTurn.paid++;
+          finishBreath = this.voice.play('breath');
+        }
         await this.runStatusTriggerVisuals(entry.trigger);
+        finishBreath?.();
         await this.wait(90);
       }
       if (entry.status === 'Aftershocks' && consumedStacks > 0) {
@@ -5508,34 +5540,39 @@ export class BattleScene extends Phaser.Scene {
       damagedEnemies: new Map(),
     };
     this.cardEpTotals = { player: 0, enemy: 0 };
-    await this.runEnemyReactionsForCardSelfEpDamageTiming(definition, cardContext, result, 'beforePlayerSelfEpDamage');
-    // A pre-effect reaction can connect at A when V is occupied. Freeze the actual connection afterwards.
-    if (definition.connection) cardContext.cardSelfEpDamagePlan = {
-      repeats: Math.max(1, connectedTargets(definition, this.enemies).length),
-      parts: connectedParts(definition, this.enemies),
-    };
-    const playerSelfEpDamage = this.cardPlayerEpDamagePreview(definition, cardContext);
-    cardContext.flavorValues = {
-      ...cardContext.flavorValues,
-      playerOrgasmsThisTurn: this.playerOrgasmsThisCycle,
-      playerSelfEpDamage,
-      enemyWillOrgasm: this.cardWillCauseEnemyOrgasm(definition, enemy, cardContext),
-      playerWillOrgasm: playerSelfEpDamage > 0 && playerSelfEpDamage >= Math.max(0, this.playerEffectiveMaxEp() - this.player.ep),
-    };
-    this.addFlavorEvent(definition.flavors, FLAVOR_EVENTS.Card.Play, cardContext);
-    const effects = this.cardEffectsInExecutionOrder(definition);
-    function selfEpEffects(list: EffectDefinition[]): EffectDefinition[] {
-      return list.flatMap(effect => {
-        if (effect.kind === 'repeatSequence') return selfEpEffects(effect.sequence ?? []);
-        const hasSelfDamage = effect.kind === 'epDamage' && effect.target === 'player' && (effect.randomAmount?.max ?? effect.amount) > 0;
-        return hasSelfDamage ? [effect] : [];
-      });
-    }
+    // Start with the pre-card mouth state, before a reaction can establish a new connection.
+    this.voiceConnectionAdded = false;
+    this.voice?.beginAction();
+    this.voiceCardId = definition.id;
+    const finishCardVoice = this.voice?.play('card', {['card:' + definition.id]:1});
     const player = this.player;
     const previousParts = player.activeCardSelfEpParts;
-    const selfHits = selfEpEffects(effects);
-    player.activeCardSelfEpParts = [...new Set(selfHits.flatMap(effect => this.resolvePlayerEpDamageParts(effect, cardContext)))];
     try {
+      await this.runEnemyReactionsForCardSelfEpDamageTiming(definition, cardContext, result, 'beforePlayerSelfEpDamage');
+      // A pre-effect reaction can connect at A when V is occupied. Freeze the actual connection afterwards.
+      if (definition.connection) cardContext.cardSelfEpDamagePlan = {
+        repeats: Math.max(1, connectedTargets(definition, this.enemies).length),
+        parts: connectedParts(definition, this.enemies),
+      };
+      const playerSelfEpDamage = this.cardPlayerEpDamagePreview(definition, cardContext);
+      cardContext.flavorValues = {
+        ...cardContext.flavorValues,
+        playerOrgasmsThisTurn: this.playerOrgasmsThisCycle,
+        playerSelfEpDamage,
+        enemyWillOrgasm: this.cardWillCauseEnemyOrgasm(definition, enemy, cardContext),
+        playerWillOrgasm: playerSelfEpDamage > 0 && playerSelfEpDamage >= Math.max(0, this.playerEffectiveMaxEp() - this.player.ep),
+      };
+      this.addFlavorEvent(definition.flavors, FLAVOR_EVENTS.Card.Play, cardContext);
+      const effects = this.cardEffectsInExecutionOrder(definition);
+      function selfEpEffects(list: EffectDefinition[]): EffectDefinition[] {
+        return list.flatMap(effect => {
+          if (effect.kind === 'repeatSequence') return selfEpEffects(effect.sequence ?? []);
+          const hasSelfDamage = effect.kind === 'epDamage' && effect.target === 'player' && (effect.randomAmount?.max ?? effect.amount) > 0;
+          return hasSelfDamage ? [effect] : [];
+        });
+      }
+      const selfHits = selfEpEffects(effects);
+      player.activeCardSelfEpParts = [...new Set(selfHits.flatMap(effect => this.resolvePlayerEpDamageParts(effect, cardContext)))];
       this.isResolvingCardEffects = true;
       try {
         if (selfHits.length && enemy.reactionRules.some(rule => rule.timing === 'afterCardPlay')) {
@@ -5570,6 +5607,11 @@ export class BattleScene extends Phaser.Scene {
       }
     } finally {
       player.activeCardSelfEpParts = previousParts;
+      finishCardVoice?.();
+      this.voiceCardId = undefined;
+      this.voice?.endAction();
+      this.voiceConnectionAdded = false;
+      this.voice?.refreshBase();
     }
     this.addFlavorEvent(definition.flavors, FLAVOR_EVENTS.Card.Resolved, {
       ...cardContext,
@@ -6003,10 +6045,17 @@ export class BattleScene extends Phaser.Scene {
     let burst: OrgasmPresentation | undefined;
     const relicHits: OrgasmRelicHit[] = [];
     let stopContinuousFlash: (() => void) | undefined;
+    const voiceHit = Symbol();
+    let finishEpVoice: (() => void) | undefined;
     try {
       while (remaining > 0) {
         const maxEp = this.playerEffectiveMaxEp();
         const damageToMax = Math.min(remaining, maxEp - this.player.ep);
+        if (this.voice) {
+          const cause = this.voiceCause(context, hitParts);
+          if (this.player.ep + remaining >= maxEp) this.voice.play('peak', cause, voiceHit);
+          else if (!orgasmed) finishEpVoice = this.voice.play('ep', cause, voiceHit);
+        }
         if (damageToMax > 0) {
           const releaseFill = this.protectEpFillTween(this.playerBars);
           try {
@@ -6119,6 +6168,7 @@ export class BattleScene extends Phaser.Scene {
       }
     } finally {
       stopContinuousFlash?.();
+      finishEpVoice?.();
     }
 
     return orgasmed;
@@ -6649,6 +6699,10 @@ export class BattleScene extends Phaser.Scene {
       return applied;
     }
 
+    if (this.voice && target instanceof Enemy && !beforeStacks && this.enemyBodyPartStatus(appliedStatus))
+      this.voiceConnectionAdded = true;
+    const finishStatusVoice = this.voice?.play('status', {...this.voiceCause(context), ['applied:' + appliedStatus]:1});
+
     this.addFlavorEvent(STATUS_DESCRIPTIONS[appliedStatus]?.flavors, FLAVOR_EVENTS.Status.Apply, this.battleEventContext({
       source: context?.source ?? 'system',
       ...context,
@@ -6681,6 +6735,7 @@ export class BattleScene extends Phaser.Scene {
       this.playStatusAppliedMotion(target, appliedStatus, context, afterStacks - beforeStacks);
     }
     this.syncPlayerFaintedPose(true);
+    finishStatusVoice?.();
     return applied;
   }
 
@@ -6952,6 +7007,8 @@ export class BattleScene extends Phaser.Scene {
 
     for (const [index, view] of actingViews.entries()) {
       if (view.enemy.isDefeated) continue;
+      this.voiceConnectionAdded = false;
+      this.voice?.beginAction();
       if (index > 0) {
         this.addBattleLogSpacing(0.5);
       }
@@ -6986,6 +7043,12 @@ export class BattleScene extends Phaser.Scene {
         this.addFlavorEvent(intent.flavors, intentChancePassed ? FLAVOR_EVENTS.Effect.ChanceSuccess : FLAVOR_EVENTS.Effect.ChanceFailure, intentContext);
       }
       if (intentChancePassed) {
+        // The impact is presented before this intent applies its guaranteed connection.
+        if (this.voice) this.voiceConnectionAdded = intent.effects.some(effect =>
+          effect.kind === 'status' && effect.target === 'self' && effect.status !== undefined &&
+          (effect.chance ?? 1) === 1 && !effect.targetConditions?.length &&
+          !!this.enemyBodyPartStatus(effect.status) && !actingEnemy.hasStatus(effect.status) &&
+          this.canApplyEnemyBodyPartStatus(actingEnemy, effect.status));
         await this.executeEffects(this.enemyIntentEffectsInExecutionOrder(intent.effects), intentContext);
       } else {
         this.addGlobalFlavorEvent(FLAVOR_EVENTS.Enemy.IntentFailed, {
@@ -7023,6 +7086,8 @@ export class BattleScene extends Phaser.Scene {
     this.selectNextAliveEnemy();
 
     this.time.delayedCall(650, () => this.startNextTurn());
+    this.voice?.endAction();
+    this.voiceConnectionAdded = false;
   }
 
   private async startNextTurn(): Promise<void> {
@@ -8393,6 +8458,7 @@ export class BattleScene extends Phaser.Scene {
     const victory = !this.isGameOver && this.enemies.every(candidate => candidate.isDefeated && this.defeatedEnemyPresented.has(candidate));
     if (victory) {
       this.isGameOver = true;
+      this.victoryVoice = this.voice?.victory();
       await new Promise<void>(resolve => this.time.delayedCall(1000, () => {
         this.isAnimating = true;
         this.setEndTurnEnabled(false);
@@ -8421,7 +8487,7 @@ export class BattleScene extends Phaser.Scene {
             return;
           }
           if (!this.scene.isActive('RewardScene')) {
-            this.scene.launch('RewardScene');
+            this.scene.launch('RewardScene', {victoryVoice:this.victoryVoice});
           }
         });
         resolve();
@@ -8548,6 +8614,8 @@ export class BattleScene extends Phaser.Scene {
 
   private defeatPlayer(): void {
     if (this.isGameOver) return;
+    this.voice?.dispose();
+    this.voice = undefined;
     this.persistRunVitals();
     const conversationContext = { battleTurn: this.statusRuntime.turn };
     const eventBattleId = RUN_STATE.eventBattleId;
@@ -8595,8 +8663,50 @@ export class BattleScene extends Phaser.Scene {
     this.resultOverlay.setVisible(true);
   }
 
+  private voiceFacts(event: VoiceEvent): VoiceFacts {
+    const facts: VoiceFacts = Object.fromEntries(this.player.statuses);
+    facts.HP = 100 * this.player.hp / Math.max(1,this.player.maxHp);
+    const maxEp = Math.max(1,this.playerEffectiveMaxEp());
+    facts.EP = 100 * this.player.ep / maxEp;
+    facts.EPReserve = 100 * this.playerEpReserveValue / maxEp;
+    facts.paid = this.voiceTurn.paid;
+    if (event === 'base' && this.voiceTurn.continuous) facts[this.voiceTurn.continuous] = 1;
+    facts.infested = 0;
+    for (const [status,count] of this.player.statuses) {
+      if (status.startsWith('Infested')) facts.infested += count;
+    }
+    const inserted = new Set<EpDamagePart>(), intruded = new Set<EpDamagePart>();
+    for (const enemy of this.enemies) {
+      if (enemy.isDefeated) continue;
+      for (const [status,count] of enemy.statuses) {
+        const link = this.enemyBodyPartStatus(status);
+        if (!link || count <= 0) continue;
+        facts[status] = 1;
+        (link.kind === 'insert' ? inserted : intruded).add(link.part);
+      }
+    }
+    facts.inserted = inserted.size;
+    facts.intruded = intruded.size;
+    facts.Gagged = Number(evaluateConditions([{kind:'playerState',operator:'has',playerState:'Gagged'}],
+      this.battleEventContext({source:'system', actor:this.player})));
+    for (const part of ['M','B','C','V','A'] as const) facts['level:' + part] = this.currentPlayerSensitivityLevel(part);
+    return facts;
+  }
+
+  private voiceCause(context?: Partial<BattleEventContext>, parts: EpDamagePart[] = []): VoiceFacts {
+    const facts: VoiceFacts = {newConnection:Number(this.voiceConnectionAdded && (context?.source === 'card' || context?.source === 'enemyIntent'))};
+    const cardId = context?.card?.id ?? this.voiceCardId;
+    if (cardId) facts['card:' + cardId] = 1;
+    if (context?.status) facts['cause:' + context.status] = 1;
+    if (context?.source) facts['source:' + context.source] = 1;
+    if (context?.relic) facts['relic:' + context.relic.id] = 1;
+    for (const part of parts) facts['part:' + part] = 1;
+    return facts;
+  }
+
   private updateHud(): void {
     syncSharedStatuses(this.player, this.enemies);
+    this.voice?.refreshBase();
     this.refreshPlayerPortrait();
     if (!this.playerHud || !this.enemyHud) {
       return;

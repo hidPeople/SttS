@@ -4,7 +4,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
-import { cueRuns, reviewIntervals, segmentAt, selectedIntervals, selectedRuns, voiceSegments } from '../public/voice-segments.js';
+import { cueRuns, reviewIntervals, segmentAt, selectedIntervals, selectedRuns } from '../public/voice-segments.js';
+import { voiceSegments } from '../../../src/models/voiceSegments.mjs';
 import { loadVoiceReview, saveVoiceReview, voiceBytes } from '../voice-review.mjs';
 
 const track = { durationMs: 1000, ranges: [

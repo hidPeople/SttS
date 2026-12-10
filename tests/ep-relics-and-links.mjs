@@ -179,6 +179,26 @@ const result = () => ({ messages: [], causedPlayerOrgasm: false, damagedEnemies:
 const context = (s, extra = {}) => s.battleEventContext(extra);
 const hit = (s, target, amount) => s.applyEffectEpDamage(makeEffect('epDamage', target === s.player ? 'player' : 'selectedEnemy', amount), target, amount, context(s), result());
 
+test('voice is chosen at positive impact before EP fills and repeated peaks keep the hit identity', async () => {
+  const s = fresh(), events = [];
+  s.playerBars.ribbon = { epEntryX:0 };
+  s.voiceCause = () => ({});
+  s.voice = { play(event, facts, hitId) {
+    if (event === 'ep' || event === 'peak') events.push({event,hitId,ep:s.player.ep});
+  }, refreshBase() {} };
+  s.player.ep = s.player.maxEp - 2;
+  await s.applyPlayerEpDamage(0, ['M'], context(s), 0);
+  assert.equal(events.length, 0);
+  await s.applyPlayerEpDamage(1, ['M'], context(s), 1);
+  assert.equal(events[0].event, 'ep');
+  assert.equal(events[0].ep, s.player.maxEp - 2);
+  await s.applyPlayerEpDamage(1, ['M'], context(s), s.player.maxEp + 1);
+  assert.deepEqual(events.slice(1).map(e => e.event), ['peak','peak']);
+  assert.equal(events[1].ep, s.player.maxEp - 1);
+  assert.notEqual(events[0].hitId, events[1].hitId);
+  assert.equal(events[1].hitId, events[2].hitId);
+});
+
 test('only a peak caused by infestation stamps its color and damage part', async () => {
   for (const [family, material] of [['Slime','slime_blue_tare'],['AphrodisiacSlime','slime_pink_tare']]) {
     for (const part of ['A','V']) {

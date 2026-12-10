@@ -346,7 +346,7 @@
     "const BGM_TRACKS": "Record<string, BgmTrack>",
     "BgmBindings": "export interface BgmBindings { title: string | null; battleDefault: string | null; battleThreats: Record<number, string | null>; stageBattles: Record<number, Record<number, string | null>>; // ステージ別の脅威度指定。共通設定より優先。 stageRoutes: Record<number, string | null>; // 道中画面用。未指定時は現在曲を継続。 eventBattles: Record<string, string | null>; conversations: Record<string, string | null>; // 会話開始時の曲。ページのbgm指定が優先。 }",
     "const BGM_BINDINGS": "BgmBindings",
-    "const AUDIO_SETTINGS": "{ defaultMaster: number; defaultBgm: number; pauseOnBlur: boolean; maxVolume: number; fadeOutSeconds: number; retryCount: number; retryDelayMs: number; loadTimeoutMs: number; }"
+    "const AUDIO_SETTINGS": "{ defaultMaster: number; defaultBgm: number; defaultVoice: number; pauseOnBlur: boolean; maxVolume: number; fadeOutSeconds: number; retryCount: number; retryDelayMs: number; loadTimeoutMs: number; }"
   },
   "src/data/ruleTipText.ts": {
     "const RULE_TIP_TEXT": "{ 'comboRules.copyCategory': import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; 'comboRules.selfOnlyEpDamage': import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; 'comboRules.discardAttack': import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; 'comboRules.promotionEnergy': import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; 'comboRules.overhealBlockRatio': import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; 'comboRules.generatedExhaustDamage': import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; 'comboRules.retainAtTurnEnd': import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; sharesReceivedEp: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; copyPlayerSensitivity: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; epRetaliation: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; epGrowthPerTurn: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; receivedEpDamage: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; preventEnergyRecovery: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; turnStartEnergy: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; preventTurnStartDraw: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; removeAboveHpRatio: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; epDamageTakenMultiplierPerOrgasm: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; }",
@@ -355,5 +355,36 @@
   "src/data/intentPools.ts": {
     "const INTENT_POOL_NAMES": "Record<string, LocalizedText>",
     "enemyIntentPool()": "export function enemyIntentPool(enemy: EnemyDefinition, pool: string): EnemyIntent[] "
+  },
+  "src/data/voices.ts": {
+    "VoiceEvent": "export type VoiceEvent = 'base' | 'card' | 'ep' | 'hp' | 'peak' | 'status' | 'breath' | 'touch';",
+    "VoiceRule": "export interface VoiceRule { event: VoiceEvent; when: (string | readonly string[])[]; intervals?: readonly (readonly [number, number])[]; }",
+    "const rule": "(event: VoiceEvent) => (...when: VoiceRule[\"when\"]) => VoiceRule",
+    "const base": "(...when: VoiceRule[\"when\"]) => VoiceRule",
+    "const ep": "(...when: VoiceRule[\"when\"]) => VoiceRule",
+    "const peak": "(...when: VoiceRule[\"when\"]) => VoiceRule",
+    "const card": "(...when: VoiceRule[\"when\"]) => VoiceRule",
+    "const breath": "(...when: VoiceRule[\"when\"]) => VoiceRule",
+    "const horny": "string[]",
+    "const connected": "string[]",
+    "const intense": "string[]",
+    "const cravingOrConnected": "string[]",
+    "const lower": "string[]",
+    "const v": "string[]",
+    "const a": "string[]",
+    "const multiple": "\"MultipleOrgasms\"",
+    "const hell": "\"OrgasmsHell\"",
+    "const torture": "\"MultipleOrgasmsTorture\"",
+    "const TURN_START_VOICE_STATUSES": "readonly [\"MultipleOrgasmsTorture\", \"OrgasmsHell\", \"MultipleOrgasms\"]",
+    "const frenzy": "string[]",
+    "const specialPeak": "string[]",
+    "const after": "(n: number) => string",
+    "const epOrAfter": "string[]",
+    "const high": "string[]",
+    "const oral": "\"card:blowjob\"",
+    "const deep": "\"card:noHandsDeepthroat\"",
+    "const two": "\"inserted>=2\"",
+    "const VOICE_TRACKS": "Record<string, VoiceRule[]>",
+    "const VICTORY_DEFAULT_VOICE": "\"13_吐息.mp3\""
   }
 }

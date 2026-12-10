@@ -52,6 +52,8 @@ try {
   assert.equal(normalized.repaired, false, 'current complete saves must not show a compatibility warning');
   assert.equal(normalized.restartedBattle, false);
   assert.deepEqual(JSON.parse(JSON.stringify(normalized.save.sceneState)), JSON.parse(JSON.stringify(capture.sceneState)));
+  const voiceTurn = {paid:2, continuous:'OrgasmsHell'};
+  assert.deepEqual(normalizeSave({...saved, sceneState:{...saved.sceneState, voiceTurn}}).save.sceneState.voiceTurn, voiceTurn);
   const restoredStore = new RunSaveStore(); await restoredStore.initialize(storage);
   assert.equal(restoredStore.get(1).compatibility, undefined);
   const state = restoredStore.get(1).sceneState;

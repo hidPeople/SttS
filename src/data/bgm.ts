@@ -64,6 +64,7 @@ export const BGM_BINDINGS: BgmBindings = {
 export const AUDIO_SETTINGS = {
   defaultMaster: 7,
   defaultBgm: 5,
+  defaultVoice: 5,
   pauseOnBlur: true,
   maxVolume: 9,
   fadeOutSeconds: 0.3,

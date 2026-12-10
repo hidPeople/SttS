@@ -53,8 +53,8 @@ test('volume zero mutes, level product scales; nonactive preference only pauses 
   player.preferences({master:0,bgm:9,pauseOnBlur:false},true);assert.deepEqual(calls.slice(-2),[['volume',0],['pause',false]]);player.dispose();
 });
 test('old preferences migrate, audio levels round and clamp, setting notifications are event driven',async()=>{
-  assert.deepEqual(normalizeUserSettings({}).audio,{master:7,bgm:5,pauseOnBlur:true});
-  assert.deepEqual(normalizeUserSettings({audio:{master:20,bgm:-3,pauseOnBlur:false}}).audio,{master:9,bgm:0,pauseOnBlur:false});
+  assert.deepEqual(normalizeUserSettings({}).audio,{master:7,bgm:5,voice:5,pauseOnBlur:true});
+  assert.deepEqual(normalizeUserSettings({audio:{master:20,bgm:-3,pauseOnBlur:false}}).audio,{master:9,bgm:0,voice:5,pauseOnBlur:false});
   let raw=JSON.stringify({version:3,settings:{language:'en',conversation:{opacity:.3}}});
   const storage={async read(){return raw;},async write(v){raw=v;},async remove(){raw=null;}};
   const store=new UserSettingsStore();await store.initialize(storage);assert.equal(store.value.audio.bgm,5);assert.equal(store.value.language,'en');

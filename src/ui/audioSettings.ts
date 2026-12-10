@@ -25,9 +25,9 @@ export function createAudioSettings(
   };
   const refreshers: Array<() => void> = [];
   const sliders = new Map<Phaser.GameObjects.GameObject, (step: number) => void>();
-  for (const [index, channel] of (['master', 'bgm'] as const).entries()) {
-    const y = 270 + index * 100;
-    root.add(label(435, y - 27, channel === 'master' ? ui('Master', 'マスター') : 'BGM'));
+  for (const [index, channel] of (['master', 'bgm', 'voice'] as const).entries()) {
+    const y = 245 + index * 69;
+    root.add(label(435, y - 27, channel === 'master' ? ui('Master', 'マスター') : channel === 'voice' ? ui('Voice', 'ボイス') : 'BGM'));
     const ink = scene.add.graphics(), value = label(920, y, '');
     const hit = scene.add.rectangle(695, y, 380, 48, 0, 0).setInteractive({ useHandCursor: true });
     scene.input.setDraggable(hit);
@@ -63,7 +63,7 @@ export function createAudioSettings(
   let parentScope: Phaser.GameObjects.Container | undefined;
   scene.events.once('postupdate', () => { if (root.active && root.parentContainer) { parentScope = root.parentContainer; nav.setScopeMove(parentScope, move); } });
   root.once('destroy', () => { nav.clearScopeMove(root); if (parentScope) nav.clearScopeMove(parentScope); });
-  const caption = label(0, 460, ui('Pause music when the window is inactive', 'ウインドウ非アクティブ時に再生を止める'), 20).setOrigin(0, 0.5);
+  const caption = label(0, 460, ui('Pause audio when the window is inactive', 'ウインドウ非アクティブ時に再生を止める'), 20).setOrigin(0, 0.5);
   const left = 640 - (caption.width + 36) / 2;
   caption.x = left + 36;
   const check = scene.add.rectangle(640, 460, caption.width + 60, 46, 0, 0).setInteractive({ useHandCursor: true });

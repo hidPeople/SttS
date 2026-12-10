@@ -1307,3 +1307,21 @@
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
 | <code>scaleResolutions</code> | 必須 | <code>CardTextResolutionPoint[]</code> | 最も近いcardScaleの解像度を使用。配列順は不問。 |
+
+## VoiceEvent
+
+定義: [src/data/voices.ts](../../src/data/voices.ts) ／ [使い方](audio.md)
+
+<code>'base' &#124; 'card' &#124; 'ep' &#124; 'hp' &#124; 'peak' &#124; 'status' &#124; 'breath' &#124; 'touch'</code>
+
+## VoiceRule
+
+定義: [src/data/voices.ts](../../src/data/voices.ts) ／ [使い方](audio.md)
+
+関連する型: [VoiceEvent](reference-types.md#voiceevent)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>event</code> | 必須 | <code>VoiceEvent</code> |  |
+| <code>when</code> | 必須 | <code>(string &#124; readonly string[])[]</code> |  |
+| <code>intervals</code> | 任意 | <code>readonly (readonly [ number, number ])[]</code> |  |

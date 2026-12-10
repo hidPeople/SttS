@@ -46,6 +46,7 @@ export interface PlayerBattleSnapshot extends CombatantSnapshot {
 }
 
 export interface BattleSceneSaveState {
+  voiceTurn?: {paid:number; continuous?:StatusEffect};
   portraitMarks?: import('./portraitOverlay').PortraitMark[];
   statusRuntime?: import('./statusRuntime').StatusRuntimeSnapshot;
   shownTutorialTips?: string[];

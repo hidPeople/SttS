@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { atomicWrite } from './transaction.mjs';
-import { voiceSegments } from './public/voice-segments.js';
+import { voiceSegments } from '../../src/models/voiceSegments.mjs';
 
 const reviewFile = 'src/data/voiceReview.json';
 const digest = value => createHash('sha256').update(value).digest('hex');

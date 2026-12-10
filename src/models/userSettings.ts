@@ -5,7 +5,7 @@ import type { Language } from './localization';
 import type { ConversationDesign } from '../data/conversationAppearance';
 
 export interface UserSettings {
-  audio: { master: number; bgm: number; pauseOnBlur: boolean };
+  audio: { master: number; bgm: number; voice: number; pauseOnBlur: boolean };
   language: Language;
   cardHoverLevel: 0 | 1 | 2;
   battleLogHeight?: number;
@@ -43,7 +43,7 @@ export function normalizeUserSettings(value: unknown): UserSettings {
     ? [...new Set(candidate.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0))]
     : [];
   return {
-    audio: { master: volume(audio.master, AUDIO_SETTINGS.defaultMaster), bgm: volume(audio.bgm, AUDIO_SETTINGS.defaultBgm), pauseOnBlur: typeof audio.pauseOnBlur === 'boolean' ? audio.pauseOnBlur : AUDIO_SETTINGS.pauseOnBlur },
+    audio: { master: volume(audio.master, AUDIO_SETTINGS.defaultMaster), bgm: volume(audio.bgm, AUDIO_SETTINGS.defaultBgm), voice: volume(audio.voice, AUDIO_SETTINGS.defaultVoice), pauseOnBlur: typeof audio.pauseOnBlur === 'boolean' ? audio.pauseOnBlur : AUDIO_SETTINGS.pauseOnBlur },
     language: source.language === 'en' ? 'en' : 'ja',
     cardHoverLevel: source.cardHoverLevel === 1 || source.cardHoverLevel === 2 ? source.cardHoverLevel : 0,
     ...(typeof source.battleLogHeight === 'number' && Number.isFinite(source.battleLogHeight) && source.battleLogHeight > 0

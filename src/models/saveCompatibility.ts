@@ -1,3 +1,4 @@
+import { TURN_START_VOICE_STATUSES } from '../data/voices';
 import { enemyIntentPool } from '../data/intentPools';
 import { createInitialRunState, MAX_ENCOUNTER_ENEMIES, type RunStateSnapshot } from './RunState';
 import type { RunSaveSlot } from './runSaves';
@@ -146,6 +147,8 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
       const rt = object(s.statusRuntime), effects = object(s.turnEpEffects), touches = object(s.touchCounts);
       const validIndex = (v: unknown) => Number.isInteger(v) && Number(v) >= 0 && Number(v) < enemies.length;
       const result: BattleSceneSaveState = {
+        voiceTurn: s.voiceTurn === undefined ? undefined : {paid:int(object(s.voiceTurn).paid ?? 0), continuous:
+          TURN_START_VOICE_STATUSES.find(id => id === object(s.voiceTurn).continuous)},
         ...(Array.isArray(s.portraitMarks) ? { portraitMarks: savedPortraitMarks(s.portraitMarks) } : {}),
         comboCounters: Object.fromEntries(Object.entries(object(s.comboCounters)).filter(([id]) => RELIC_DEFINITIONS[id]?.comboRules?.discardAttack).map(([id, value]) => [id, int(value, 0, 0, Math.max(0, (RELIC_DEFINITIONS[id].comboRules?.discardAttack?.every ?? 1) - 1))])),
         rngState: int(s.rngState, 1, 1, 0xffffffff), turn, orgasmHistory: arr(s.orgasmHistory).map(v => int(v)),
@@ -197,6 +200,7 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
     const cardIds = ids(s.cardIds, CARD_DEFINITIONS), relicIds = ids(s.relicIds, RELIC_DEFINITIONS);
     sceneState = { cardIds, relicIds, selectedCardId: cardIds.includes(String(s.selectedCardId)) ? s.selectedCardId : undefined,
       selectedRelicId: relicIds.includes(String(s.selectedRelicId)) ? s.selectedRelicId : undefined,
+      victoryVoice: typeof s.victoryVoice === 'string' ? s.victoryVoice : undefined,
       portraitId: typeof s.portraitId === 'string' ? s.portraitId : undefined };
   } else if (known(CONVERSATIONS, s.conversationId) && CONVERSATIONS[s.conversationId].length) {
     const battleTurn = object(s.conversationContext).battleTurn;

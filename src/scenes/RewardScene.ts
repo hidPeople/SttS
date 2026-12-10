@@ -1,6 +1,7 @@
 import { TipPanel } from '../ui/tipPanel';
 import { battleBgm } from '../models/bgm';
 import { createAudioSettings } from '../ui/audioSettings';
+import { BattleVoice } from '../platform/battleVoice';
 import { BGM } from '../platform/bgm';
 import { onPrimaryClick, installPointerBack } from '../ui/pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
@@ -50,6 +51,7 @@ type LocalizedTextBinding = {
 };
 
 type RewardSceneSaveState = {
+  victoryVoice?: string;
   cardIds: string[];
   relicIds: string[];
   selectedCardId?: string;
@@ -58,6 +60,7 @@ type RewardSceneSaveState = {
 };
 
 export class RewardScene extends Phaser.Scene {
+  private victoryVoice?: string;
   private resumeState?: RewardSceneSaveState;
   private selectedCardId?: string;
   private selectedRelicId?: string;
@@ -76,7 +79,8 @@ export class RewardScene extends Phaser.Scene {
     super('RewardScene');
   }
 
-  init(data: { resumeState?: RewardSceneSaveState; bgm?: string | null } = {}): void {
+  init(data: { resumeState?: RewardSceneSaveState; bgm?: string | null; victoryVoice?: string } = {}): void {
+    this.victoryVoice = data.resumeState?.victoryVoice ?? data.victoryVoice;
     if (data.bgm !== undefined) void BGM.play(data.bgm, true);
     else if (data.resumeState) void BGM.play(battleBgm(RUN_STATE.stage, currentEncounterThreat(), RUN_STATE.eventBattleId), true);
     this.resumeState = data.resumeState;
@@ -90,6 +94,11 @@ export class RewardScene extends Phaser.Scene {
   }
 
   create(): void {
+    if (this.resumeState) {
+      const voice = new BattleVoice(() => ({}));
+      this.victoryVoice = voice.victory(this.victoryVoice);
+      this.events.once('shutdown', () => voice.dispose());
+    }
     this.modalBack = undefined;
     installPointerBack(this, () => {
 
@@ -161,6 +170,7 @@ export class RewardScene extends Phaser.Scene {
   private captureRunSave() {
     this.persistPreviousBattleVitals();
     const sceneState: RewardSceneSaveState = {
+      victoryVoice: this.victoryVoice,
       cardIds: this.cardRewardViews.map(view => view.id), relicIds: this.relicRewardViews.map(view => view.id),
       selectedCardId: this.selectedCardId, selectedRelicId: this.selectedRelicId, portraitId: this.portraitId,
     };

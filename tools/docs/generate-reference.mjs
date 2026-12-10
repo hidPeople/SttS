@@ -7,7 +7,7 @@ import ts from 'typescript';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const check = process.argv.includes('--check');
 const chapters = {
-  bgm: 'audio',
+  bgm: 'audio', voices: 'audio',
   battlePresentation: 'presentation', blockPresentation: 'presentation', bodyParts: 'effects',
   cardCategories: 'cards', cards: 'cards', cardText: 'cards', cardTacticsUi: 'cards', cardAppearance: 'assets', characterPortraits: 'assets',
   conversationAppearance: 'presentation', conversations: 'events', conversationTransitions: 'events',
@@ -19,7 +19,7 @@ const printer = ts.createPrinter({ removeComments: true });
 const typeText = (node, sf) => printer.printNode(ts.EmitHint.Unspecified, node, sf);
 const runtimeOnly = new Set(['BattleEventContext', 'PlayerEpDamageRecord', 'CardDefinition', 'RelicDefinition', 'CardInstance', 'EnemyIntent', 'CharacterPortraitDefinition']);
 const chapterForType = name => {
-  if (/^Bgm/.test(name)) return 'audio';
+  if (/^(Bgm|Voice)/.test(name)) return 'audio';
   if (/Portrait|Sprite|CardArtwork|CardRarityFinish/.test(name)) return 'assets';
   if (/ConversationTheme|ConversationDesign|Crayon|CardTextRender|CardTextResolution|BattleBackground|BattleEntrance|EpHeartEffect/.test(name)) return 'presentation';
   if (/Conversation|Novel|Tutorial|EventBattle/.test(name)) return 'events';

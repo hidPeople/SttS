@@ -171,6 +171,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | --- | --- | --- | --- |
 | <code>defaultMaster</code> | 必須 | <code>number</code> |  |
 | <code>defaultBgm</code> | 必須 | <code>number</code> |  |
+| <code>defaultVoice</code> | 必須 | <code>number</code> |  |
 | <code>pauseOnBlur</code> | 必須 | <code>boolean</code> |  |
 | <code>maxVolume</code> | 必須 | <code>number</code> |  |
 | <code>fadeOutSeconds</code> | 必須 | <code>number</code> |  |
@@ -1239,6 +1240,23 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>playerDrain.cycle</code> | 親を設定時必須 | <code>number[]</code> |  |
 | <code>playerDrain.radius</code> | 親を設定時必須 | <code>number[]</code> |  |
 | <code>playerDrain.drift</code> | 親を設定時必須 | <code>number[]</code> | 最小・最大。delay/cycleは溢れ演出全体に対する比率、その他px。 |
+
+## voices.ts
+
+[src/data/voices.ts](../../src/data/voices.ts) ／ [意味・単位・手順](audio.md)
+
+### TURN_START_VOICE_STATUSES
+
+型: <code>readonly ["MultipleOrgasmsTorture", "OrgasmsHell", "MultipleOrgasms"]</code>
+
+### VOICE_TRACKS
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+
+### VICTORY_DEFAULT_VOICE
+
+型: <code>string</code>
 
 ## 非公開の設定とヘルパー
 

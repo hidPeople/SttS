@@ -8,7 +8,7 @@ export class WebBgmOutput implements BgmOutput {
   private level = 1;
   private paused = false;
   private activated = false;
-  private getContext(): AudioContext {
+  getContext(): AudioContext {
     if (!this.context) {
       this.context = new AudioContext();
       this.master = this.context.createGain(); this.master.gain.value = this.level;
