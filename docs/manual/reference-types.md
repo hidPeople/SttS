@@ -1325,4 +1325,4 @@
 | --- | --- | --- | --- |
 | <code>event</code> | 必須 | <code>VoiceEvent</code> |  |
 | <code>when</code> | 必須 | <code>(string &#124; readonly string[])[]</code> |  |
-| <code>intervals</code> | 任意 | <code>'headTouch' &#124; 'aftershockBreath'</code> | 指定時はvoiceReview.jsonの同名区間から抽選。省略時は通常の開始候補を使う（絶頂は専用区間）。 |
+| <code>intervals</code> | 任意 | <code>'headTouch' &#124; 'aftershockBreath' &#124; 'normalCue'</code> | normalCueは通常の開始点から処理中は継続し、完了後の次の区切りで停止。他の指定は同名の登録区間。 |

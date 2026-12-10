@@ -1246,6 +1246,10 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 [src/data/voices.ts](../../src/data/voices.ts) ／ [意味・単位・手順](audio.md)
 
+### EXCLUSIVE_VOICE_FACTORS
+
+型: <code>readonly ["Death", "Fainted"]</code>
+
 ### TURN_START_VOICE_STATUSES
 
 型: <code>readonly ["MultipleOrgasmsTorture", "OrgasmsHell", "MultipleOrgasms"]</code>
@@ -1261,7 +1265,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | --- | --- | --- | --- |
 | <code>event</code> | 必須 | <code>VoiceEvent</code> |  |
 | <code>when</code> | 必須 | <code>(string &#124; readonly string[])[]</code> |  |
-| <code>intervals</code> | 任意 | <code>"headTouch" &#124; "aftershockBreath" &#124; undefined</code> | 指定時はvoiceReview.jsonの同名区間から抽選。省略時は通常の開始候補を使う（絶頂は専用区間）。 |
+| <code>intervals</code> | 任意 | <code>"headTouch" &#124; "aftershockBreath" &#124; "normalCue" &#124; undefined</code> | normalCueは通常の開始点から処理中は継続し、完了後の次の区切りで停止。他の指定は同名の登録区間。 |
 
 ### VICTORY_DEFAULT_VOICE
 

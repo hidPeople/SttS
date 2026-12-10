@@ -457,12 +457,19 @@ test('start-of-action infestation resolves a lethal nested drain before the next
 
 test('marathon consumes extra Aftershocks per energy including the final partial batch', async () => {
   const s = fresh(['marathonRunner']); s.player.statuses.set('Aftershocks', 7); s.player.energy = 3;
+  const voiceEvents = [];
+  s.voiceTurn = {paid:0};
+  s.voice = {
+    holdBase() { voiceEvents.push('hold'); return () => voiceEvents.push('resume'); },
+    play(event) { voiceEvents.push([event,s.player.statuses.get('Aftershocks') ?? 0]); },
+  };
   const pulses = []; s.pulseRelicIcons = ids => pulses.push(...ids);
   const batches = [];
   s.consumeStatusWithNotice = async (owner, status, count) => { batches.push(count); owner.consumeStatus(status, count); };
   const definition = STATUS_DESCRIPTIONS.Aftershocks, trigger = definition.triggers.find(t => t.consumeRule === 'allWhileEnergy');
   await s.executeStatusTriggerEffects({ status: 'Aftershocks', owner: s.player, definition, trigger });
   assert.deepEqual(batches, [1, 3, 3]); assert.equal(s.player.energy, 1); assert.equal(s.player.hasStatus('Aftershocks'), false);
+  assert.deepEqual(voiceEvents,['hold',['breath',3],['breath',0],'resume']);
   assert.equal(m.statusStacksPerEnergy(trigger, m.relicStatusConsumptionBonus(s.player, 'Aftershocks')), 3);
   assert.deepEqual(pulses, ['marathonRunner', 'marathonRunner'], 'free consumption does not activate the bonus');
 });
@@ -505,6 +512,26 @@ test('actual regular and continuous orgasm coordinators run leg-day at the HP hi
   assert.equal(pulses.filter(id => id === 'contractSigil').length, 4, 'each actual counter increment updates the multiplier and its activation');
   assert.equal(pulses.filter(id => id === 'neverSkipPussyDay').length, 2, 'skipped hits share the final damage presentation');
   assert.equal(s.player.energy, 1); assert.equal(s.player.orgasmCount, 11);
+});
+
+test('one EP hit releases its sustained voice after the last orgasm resolves', async () => {
+  const s = fresh();
+  const timeline = [];
+  let firstHit;
+  s.voiceCause = () => ({});
+  s.voice = {play(event, _facts, hit) {
+    assert.equal(event, 'peak');
+    if (firstHit) { assert.equal(hit, firstHit); return; }
+    firstHit = hit;
+    timeline.push('start');
+    return () => timeline.push('release');
+  }};
+  s.resolveRegularPlayerOrgasm = async () => {
+    s.player.recoverFromOrgasm(0);
+    timeline.push('resolved');
+  };
+  await s.applyPlayerEpDamage(0, ['M'], undefined, s.player.maxEp * 2);
+  assert.deepEqual(timeline, ['start','resolved','resolved','release']);
 });
 
 test('shared damage cannot create a feedback loop through an orgasm-triggered relic', async () => {

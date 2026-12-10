@@ -3570,55 +3570,60 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (entry.trigger.consumeRule === 'allWhileEnergy') {
-      let consumedStacks = 0;
-      const freeStacks = Math.min(statusInitialFreeStacks(entry.trigger), entry.owner.statuses.get(entry.status) ?? 0);
-      if (freeStacks > 0) {
-        await this.consumeStatusWithNotice(entry.owner, entry.status, freeStacks);
-        consumedStacks += freeStacks;
-        this.updateHud();
-        await this.runStatusTriggerVisuals({ visuals: entry.trigger.initialVisuals });
-      }
-      const batchSize = statusStacksPerEnergy(entry.trigger, relicStatusConsumptionBonus(this.player, entry.status));
-      while (this.player.energy > 0 && entry.owner.hasStatus(entry.status)) {
-        const consumed = Math.min(batchSize, entry.owner.statuses.get(entry.status) ?? 0);
-        let extra = consumed - Math.min(consumed, statusStacksPerEnergy(entry.trigger));
-        const activated: string[] = [];
-        for (const id of this.player.relicIds) {
-          const bonus = Math.max(0, Math.floor(RELIC_DEFINITIONS[id]?.statusConsumptionBonus?.[entry.status] ?? 0));
-          if (extra > 0 && bonus > 0) { activated.push(id); extra -= bonus; }
+      const resumeBase = entry.status === 'Aftershocks' ? this.voice?.holdBase() : undefined;
+      try {
+        let consumedStacks = 0;
+        const freeStacks = Math.min(statusInitialFreeStacks(entry.trigger), entry.owner.statuses.get(entry.status) ?? 0);
+        if (freeStacks > 0) {
+          await this.consumeStatusWithNotice(entry.owner, entry.status, freeStacks);
+          consumedStacks += freeStacks;
+          this.updateHud();
+          await this.runStatusTriggerVisuals({ visuals: entry.trigger.initialVisuals });
         }
-        this.pulseRelicIcons(activated);
-        await this.consumeStatusWithNotice(entry.owner, entry.status, consumed);
-        consumedStacks += consumed;
-        const energyBefore = this.player.energy;
-        await this.pulseStatusIcon(entry.owner, entry.status);
-        const result = await this.executeEffects(this.statusTriggerEffectsForRun(entry.trigger, options), this.battleEventContext({
-          source: 'status',
-          sourceName: this.statusDisplayName(entry.status),
-          actor: entry.owner,
-          triggerEnemy: triggerContext.triggerEnemy,
-          statusOwner: entry.owner,
-          status: entry.status,
-          statusStacks: consumed,
-          statusTrigger: entry.trigger,
-        }));
-        this.addFlavorEvent(entry.definition.flavors, FLAVOR_EVENTS.Status.Trigger, triggerContext);
-        this.addFlavorEvent(entry.trigger.flavors, FLAVOR_EVENTS.Status.Trigger, triggerContext);
-        messages.push(...result.messages);
-        this.updateHud();
-        let finishBreath: (() => void) | undefined;
-        if (this.voice && entry.status === 'Aftershocks' && this.player.energy < energyBefore) {
-          this.voiceTurn.paid++;
-          finishBreath = this.voice.play('breath');
+        const batchSize = statusStacksPerEnergy(entry.trigger, relicStatusConsumptionBonus(this.player, entry.status));
+        while (this.player.energy > 0 && entry.owner.hasStatus(entry.status)) {
+          const consumed = Math.min(batchSize, entry.owner.statuses.get(entry.status) ?? 0);
+          let extra = consumed - Math.min(consumed, statusStacksPerEnergy(entry.trigger));
+          const activated: string[] = [];
+          for (const id of this.player.relicIds) {
+            const bonus = Math.max(0, Math.floor(RELIC_DEFINITIONS[id]?.statusConsumptionBonus?.[entry.status] ?? 0));
+            if (extra > 0 && bonus > 0) { activated.push(id); extra -= bonus; }
+          }
+          this.pulseRelicIcons(activated);
+          await this.consumeStatusWithNotice(entry.owner, entry.status, consumed);
+          consumedStacks += consumed;
+          const energyBefore = this.player.energy;
+          await this.pulseStatusIcon(entry.owner, entry.status);
+          const result = await this.executeEffects(this.statusTriggerEffectsForRun(entry.trigger, options), this.battleEventContext({
+            source: 'status',
+            sourceName: this.statusDisplayName(entry.status),
+            actor: entry.owner,
+            triggerEnemy: triggerContext.triggerEnemy,
+            statusOwner: entry.owner,
+            status: entry.status,
+            statusStacks: consumed,
+            statusTrigger: entry.trigger,
+          }));
+          this.addFlavorEvent(entry.definition.flavors, FLAVOR_EVENTS.Status.Trigger, triggerContext);
+          this.addFlavorEvent(entry.trigger.flavors, FLAVOR_EVENTS.Status.Trigger, triggerContext);
+          messages.push(...result.messages);
+          this.updateHud();
+          let finishBreath: (() => void) | undefined;
+          if (this.voice && entry.status === 'Aftershocks' && this.player.energy < energyBefore) {
+            this.voiceTurn.paid++;
+            finishBreath = this.voice.play('breath');
+          }
+          await this.runStatusTriggerVisuals(entry.trigger);
+          finishBreath?.();
+          await this.wait(90);
         }
-        await this.runStatusTriggerVisuals(entry.trigger);
-        finishBreath?.();
-        await this.wait(90);
+        if (entry.status === 'Aftershocks' && consumedStacks > 0) {
+          this.addAftershocksAfterConsumptionFlavor(entry.owner.statuses.get(entry.status) ?? 0);
+        }
+        return messages;
+      } finally {
+        resumeBase?.();
       }
-      if (entry.status === 'Aftershocks' && consumedStacks > 0) {
-        this.addAftershocksAfterConsumptionFlavor(entry.owner.statuses.get(entry.status) ?? 0);
-      }
-      return messages;
     }
 
     const runnableEffects = this.statusTriggerEffectsForRun(entry.trigger, options);
@@ -6044,8 +6049,12 @@ export class BattleScene extends Phaser.Scene {
         const damageToMax = Math.min(remaining, maxEp - this.player.ep);
         if (this.voice) {
           const cause = this.voiceCause(context, hitParts);
-          if (this.player.ep + remaining >= maxEp) this.voice.play('peak', cause, voiceHit);
-          else if (!orgasmed) finishEpVoice = this.voice.play('ep', cause, voiceHit);
+          if (this.player.ep + remaining >= maxEp) {
+            // A repeated peak from this hit can keep the current playback and its release callback.
+            finishEpVoice = this.voice.play('peak', cause, voiceHit) ?? finishEpVoice;
+          } else if (!orgasmed) {
+            finishEpVoice = this.voice.play('ep', cause, voiceHit);
+          }
         }
         if (damageToMax > 0) {
           const releaseFill = this.protectEpFillTween(this.playerBars);
@@ -8656,6 +8665,7 @@ export class BattleScene extends Phaser.Scene {
 
   private voiceFacts(event: VoiceEvent): VoiceFacts {
     const facts: VoiceFacts = Object.fromEntries(this.player.statuses);
+    facts.Death = Number(this.player.hp <= 0);
     facts.HP = 100 * this.player.hp / Math.max(1,this.player.maxHp);
     const maxEp = Math.max(1,this.playerEffectiveMaxEp());
     facts.EP = 100 * this.player.ep / maxEp;

@@ -22,7 +22,8 @@ test('the catalog covers the silence map and every assigned event has usable seg
     const reserved = [...peaks,...ends].map(r => r.start);
     assert.ok(starts.every(ms => !reserved.includes(ms)), file);
     for (const rule of rules) {
-      if (rule.intervals) assert.ok(index[file][rule.intervals].length,file);
+      if (rule.intervals === 'normalCue') assert.ok(starts.length,file);
+      else if (rule.intervals) assert.ok(index[file][rule.intervals].length,file);
       else assert.ok((rule.event === 'peak' ? peaks : starts).length,file);
     }
   }
@@ -45,6 +46,19 @@ test('mouth state, hit part, specific card cause, thresholds and identical assig
   assert.deepEqual(choices('base',{MultipleOrgasmsTorture:1}), ['30']);
   assert.deepEqual(choices('card',{'card:blowjob':1}), ['04']);
   assert.deepEqual(choices('card',{'card:blowjob':1,Gagged:1}), ['09']);
+});
+
+test('breath uses remaining stacks per action and fainted voices exclude all lower factors', () => {
+  for (const [remaining, file] of [[0,'14'],[1,'16'],[3,'16'],[4,'18'],[6,'18'],[7,'19'],[9,'19'],[10,'21'],[12,'21'],[13,'24'],[15,'24'],[16,'48'],[25,'48']]) {
+    const facts = {Aftershocks:remaining,paid:3};
+    assert.deepEqual(choices('breath',facts),[file]);
+    assert.deepEqual(choices('breath',{...facts,Gagged:1}),[remaining ? '43' : '09']);
+  }
+  const facts = {Fainted:1,Gagged:1,Aftershocks:20,Starvation:1,'touch:head':1,'card:blowjob':1};
+  for (const [event,file] of Object.entries({base:'13',ep:'16',peak:'15',breath:'14',card:null,touch:null,status:null,hp:null})) {
+    assert.deepEqual(choices(event,facts),file ? [file] : []);
+    assert.deepEqual(choices(event,{...facts,Death:1}),[]);
+  }
 });
 
 test('audio clock schedules adjacent phases, enforces hit/action ownership and resumes victory base', async t => {
@@ -145,6 +159,47 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   await history.toggle(base, 2);
   await history.toggle(base, 2);
   assert.equal(history.playback,undefined);
+  const facts = {Gagged:1,Aftershocks:2};
+  const sequence = new BattleVoice(() => facts,files);
+  t.after(() => sequence.dispose());
+  sequence.refreshBase();
+  await flush();
+  const resume = sequence.holdBase();
+  sequence.play('breath');
+  await flush();
+  assert.equal(sequence.playback.choice.file.slice(0,2),'43');
+  facts.Aftershocks = 0;
+  sequence.play('breath');
+  await flush();
+  assert.equal(sequence.playback.choice.file.slice(0,2),'09');
+  nodes.at(-1).onended();
+  sequence.refreshBase();
+  assert.equal(sequence.playback,undefined);
+  resume();
+  await flush();
+  assert.equal(sequence.playback.event,'base');
+  facts.Fainted = 1;
+  const faintedHit = Symbol();
+  const finishPeak = sequence.play('peak',{},faintedHit);
+  await flush();
+  assert.equal(sequence.playback.choice.file.slice(0,2),'15');
+  const peakNode = nodes.at(-1);
+  const {stops,offset,buffer} = sequence.playback;
+  const duration = buffer.duration * 1000;
+  const pastFirstCue = nextVoiceStop(stops, offset, duration) + 1;
+  clock.currentTime += (pastFirstCue - offset) / 1000;
+  assert.equal(sequence.play('peak',{},faintedHit),undefined);
+  await flush();
+  assert.equal(nodes.at(-1),peakNode);
+  assert.equal(peakNode.stopAt,undefined);
+  finishPeak();
+  const position = pastFirstCue % duration;
+  const expectedStop = clock.currentTime + (nextVoiceStop(stops,position,duration) - position) / 1000;
+  assert.ok(Math.abs(peakNode.stopAt - expectedStop) < .00001);
+  nodes.at(-1).onended();
+  sequence.refreshBase();
+  await flush();
+  assert.equal(sequence.playback.choice.file.slice(0,2),'13');
   const fallback = new BattleVoice(() => ({}),files);
   assert.equal(fallback.victory(),'13_吐息.mp3');
   fallback.dispose();

@@ -1,10 +1,13 @@
 import { PORTRAIT_FACTORS } from '../data/portraitFactors';
 import cues from 'virtual:voice-index';
-import { HEAD_TOUCH_VOICE_RULE, VOICE_TRACKS, type VoiceEvent, type VoiceRule } from '../data/voices';
+import { EXCLUSIVE_VOICE_FACTORS, HEAD_TOUCH_VOICE_RULE, VOICE_TRACKS, type VoiceEvent, type VoiceRule } from '../data/voices';
 
 export type VoiceFacts = Record<string, number>;
 type Term = { key: string; operator: string; threshold: number; priority: number };
-const order: string[] = ['Gagged', ...PORTRAIT_FACTORS.statuses, 'TurnedOn', 'paid', 'cause',
+export function exclusiveVoiceFactor(facts: VoiceFacts) {
+  return EXCLUSIVE_VOICE_FACTORS.find(key => facts[key] > 0);
+}
+const order: string[] = [...EXCLUSIVE_VOICE_FACTORS, 'Gagged', ...PORTRAIT_FACTORS.statuses, 'TurnedOn', 'paid', 'cause',
   ...PORTRAIT_FACTORS.connections.map(kind => kind === 'hasInserted' ? 'inserted' : 'intruded'),
   'infested', 'source', ...PORTRAIT_FACTORS.percentComparisons, 'level', 'part'];
 function term(token: string): Term {
@@ -53,10 +56,11 @@ export function voiceConditionStrength(token: string, facts: VoiceFacts): number
   return matches(condition, facts) ? strength(condition) : -Infinity;
 }
 export function selectVoicePool(event: VoiceEvent, facts: VoiceFacts, available: (file: string, rule: VoiceRule) => boolean): VoiceChoice[] {
+  const exclusive = exclusiveVoiceFactor(facts);
   let best: number[] | undefined;
   const winners = new Map<string, VoiceChoice>();
   for (const {file, rule, alternatives} of entries) {
-    if (rule.event !== event || !available(file, rule)) continue;
+    if (rule.event !== event || (exclusive && !rule.when.includes(exclusive)) || !available(file, rule)) continue;
     const score: number[] = [];
     for (const group of alternatives) {
       const found = group.filter(t => matches(t, facts));

@@ -1,7 +1,7 @@
 import cues from 'virtual:voice-index';
 import { VICTORY_DEFAULT_VOICE, type VoiceEvent } from '../data/voices';
 import { audioGain, USER_SETTINGS } from '../models/userSettings';
-import { selectVoicePool, type VoiceChoice, type VoiceFacts } from '../models/voiceSelection';
+import { exclusiveVoiceFactor, selectVoicePool, type VoiceChoice, type VoiceFacts } from '../models/voiceSelection';
 import { gameAudioContext } from './bgm';
 
 const assets = import.meta.glob('../../assets/voice/*.mp3', { eager:true, query:'?url', import:'default' }) as Record<string,string>;
@@ -50,7 +50,8 @@ export function scheduleVoiceClip(clip: VoiceClip, buffer: AudioBuffer, ctx: Aud
 /** One foreground voice, with the latest eligible base underneath. Game logic never waits for audio. */
 export class BattleVoice {
   private current?: Playing;
-  private previousPeak?: {file:string; start:number; end:number};
+  private previousPeak?: {file:string; start:number; end?:number};
+  private baseHolds = 0;
   private base: VoiceChoice[] = [];
   private baseKey = '';
   private action = 0;
@@ -78,15 +79,24 @@ export class BattleVoice {
     const {audio} = USER_SETTINGS.value;
     if (this.gain) this.gain.gain.value = this.audible ? audioGain(audio, 'voice') : 0;
   }
-  private pool(event: VoiceEvent, extra: VoiceFacts = {}) {
-    return selectVoicePool(event, {...this.facts(event), ...extra}, (file,rule) =>
-      !!this.files[file] && !!cues[file] && (event === 'peak' ? cues[file].peaks.length > 0 : rule.intervals ? cues[file][rule.intervals].length > 0 : cues[file].starts.length > 0));
+  private stopExcludedVoice(facts: VoiceFacts) {
+    const exclusive = exclusiveVoiceFactor(facts);
+    if (exclusive && this.current && !this.current.choice.rule?.when.includes(exclusive)) this.clear();
+  }
+  holdBase() {
+    this.baseHolds++;
+    return () => {
+      this.baseHolds--;
+      this.refreshBase();
+      this.resumeBase();
+    };
   }
   beginAction() { this.action++; this.canInterruptPeak = true; }
   endAction() { this.canInterruptPeak = false; }
   refreshBase() {
     if (this.frozen || this.disposed) return;
     const facts = this.facts('base');
+    this.stopExcludedVoice(facts);
     const key = JSON.stringify(facts);
     if (key === this.baseKey) return;
     this.baseKey = key;
@@ -94,7 +104,7 @@ export class BattleVoice {
     this.resumeBase();
   }
   private resumeBase() {
-    if (this.disposed || (this.current && this.current.event !== 'base')) return;
+    if (this.disposed || this.baseHolds || (this.current && this.current.event !== 'base')) return;
     if (this.current) {
       if (!this.current.released && !this.base.some(c => c.file === this.current?.file)) {
         this.current.released = true;
@@ -118,6 +128,8 @@ export class BattleVoice {
   }
   play(event: Exclude<VoiceEvent,'base'>, extra: VoiceFacts = {}, hit?: symbol): (() => void) | undefined {
     if (this.frozen || this.disposed) return;
+    const facts = {...this.facts(event), ...extra};
+    this.stopExcludedVoice(facts);
     const active = this.current;
     const phase = active?.endAt !== undefined && gameAudioContext().currentTime >= active.endAt ? 'end' : active?.event;
     if (active && phase === 'peak') {
@@ -125,7 +137,12 @@ export class BattleVoice {
       if (event !== 'peak' && !(this.canInterruptPeak && active.action !== this.action &&
         (event === 'card' || event === 'ep' || event === 'hp' || event === 'status'))) return;
     } else if (active && phase && priority[event] < priority[phase] && (active.action === this.action || event === 'breath')) return;
-    const pool = this.pool(event, extra);
+    const pool = selectVoicePool(event, facts, (file, rule) => {
+      const track = cues[file];
+      if (!this.files[file] || !track) return false;
+      const key = rule.intervals ?? (event === 'peak' ? 'peaks' : 'starts');
+      return track[key === 'normalCue' ? 'starts' : key].length > 0;
+    });
     if (!pool.length) return;
     this.clear();
     const playback = this.start(event,pool,hit);
@@ -138,19 +155,30 @@ export class BattleVoice {
     const previous = this.previousPeak;
     const ranges = (file:string) => cues[file].peaks.filter(r =>
       file !== previous?.file || r.start !== previous.start || r.end !== previous.end);
-    const alternatives = event === 'peak' ? pool.filter(c => ranges(c.file).length) : [];
+    const starts = (file:string) => cues[file].starts.filter(ms => file !== previous?.file || ms !== previous.start);
+    const alternatives = event === 'peak' ? pool.filter(c =>
+      c.rule?.intervals === 'normalCue' ? starts(c.file).length : ranges(c.file).length) : [];
     const choice = pick(alternatives.length ? alternatives : pool);
     const track = cues[choice.file];
     let range: Range | undefined, ending: Range | undefined;
-    if (event === 'peak') {
+    let offset: number;
+    const intervals = choice.rule?.intervals;
+    if (intervals === 'normalCue') {
+      offset = pick(alternatives.length ? starts(choice.file) : track.starts);
+      if (event === 'peak') this.previousPeak = {file:choice.file, start:offset};
+    } else if (event === 'peak') {
       range = pick(alternatives.length ? ranges(choice.file) : track.peaks);
+      offset = range.start;
       this.previousPeak = {file:choice.file, ...range};
       if (track.ends.length) ending = pick(track.ends);
-    } else if (choice.rule?.intervals) {
-      range = pick(track[choice.rule.intervals]);
+    } else if (intervals) {
+      range = pick(track[intervals]);
+      offset = range.start;
+    } else {
+      offset = pick(track.starts);
     }
     const playback: Playing = {file:choice.file,choice,event,action:this.action,hit,range,ending,
-      nodes:[],released:false,offset:range?.start ?? pick(track.starts)};
+      nodes:[],released:false,offset};
     this.current = playback;
     void this.output(playback).catch(error => {
       if (this.current !== playback) return;
