@@ -4,8 +4,8 @@ import { audioGain, USER_SETTINGS } from '../models/userSettings';
 import { exclusiveVoiceFactor, selectVoicePool, type VoiceChoice, type VoiceFacts } from '../models/voiceSelection';
 import { gameAudioContext } from './bgm';
 
-const assets = import.meta.glob('../../assets/voice/*.mp3', { eager:true, query:'?url', import:'default' }) as Record<string,string>;
-const urls = Object.fromEntries(Object.entries(assets).map(([path,url]) => [path.split('/').pop()!,url]));
+import { VoiceStream, VoicePieceCache, voiceMedia, type VoiceMediaTrack } from './voiceStream';
+
 const priority = {base:0, breath:1, end:2, touch:3, card:4, status:5, hp:6, ep:6, peak:7};
 const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
 type Range = {start:number; end:number};
@@ -13,38 +13,11 @@ export interface VoiceClip {
   choice: VoiceChoice; event: VoiceEvent; offset: number; range?: Range; ending?: Range;
 }
 interface VoicePlayback extends VoiceClip {
-  elapsed: number; buffer: AudioBuffer; stops: number[];
+  elapsed: number; track: VoiceMediaTrack; stops: number[];
 }
 interface Playing extends VoiceClip {
   file: string; action: number; hit?: symbol;
-  nodes: AudioBufferSourceNode[]; at?: number; duration?: number;
-  endAt?: number; released: boolean;
-}
-
-/** Stops are sorted cue offsets on a repeating audio buffer. */
-export function nextVoiceStop(stops: readonly number[], position: number, duration: number) {
-  return stops.find(ms => ms > position && ms < duration) ?? duration + (stops[0] ?? 0);
-}
-
-/** Schedule the chosen start and optional ending on the same audio clock. */
-export function scheduleVoiceClip(clip: VoiceClip, buffer: AudioBuffer, ctx: AudioContext, gain: GainNode) {
-  const at = ctx.currentTime;
-  const source = (when:number, offset:number, end?:number) => {
-    const node = ctx.createBufferSource();
-    node.buffer = buffer;
-    node.loop = end === undefined;
-    node.connect(gain);
-    if (end === undefined) node.start(when,offset / 1000);
-    else node.start(when,offset / 1000,(end-offset) / 1000);
-    return node;
-  };
-  const nodes = [source(at,clip.offset,clip.range?.end)];
-  let endAt: number | undefined;
-  if (clip.ending && clip.range) {
-    endAt = at + (clip.range.end-clip.range.start) / 1000;
-    nodes.push(source(endAt,clip.ending.start,clip.ending.end));
-  }
-  return {at, nodes, endAt};
+  stream?: VoiceStream; released: boolean;
 }
 
 /** One foreground voice, with the latest eligible base underneath. Game logic never waits for audio. */
@@ -69,11 +42,9 @@ export class BattleVoice {
     this.audible = audible;
     this.updateVolume();
   }
-  private readonly cache = new Map<string, AudioBuffer>();
-  private decoding = Promise.resolve();
-  private pending?: {file:string; cancel:AbortController; result:Promise<AudioBuffer>};
+  private readonly cache = new VoicePieceCache();
   private readonly unsubscribe = USER_SETTINGS.subscribe(() => this.updateVolume());
-  constructor(private readonly facts: (event: VoiceEvent) => VoiceFacts, private readonly files = urls) {}
+  constructor(private readonly facts: (event: VoiceEvent) => VoiceFacts, private readonly files = voiceMedia) {}
 
   private updateVolume() {
     const {audio} = USER_SETTINGS.value;
@@ -119,7 +90,7 @@ export class BattleVoice {
     this.frozen = true;
     const continued = this.current?.event === 'base' && this.base.some(c => c.file === this.current?.file)
       ? this.current.file : undefined;
-    const file = savedFile && typeof this.files[savedFile] === 'string' && cues[savedFile]?.starts.length ? savedFile
+    const file = savedFile && Object.prototype.hasOwnProperty.call(this.files, savedFile) && cues[savedFile]?.starts.length ? savedFile
       : continued ?? (this.base.length ? pick(this.base).file : VICTORY_DEFAULT_VOICE);
     this.base = [this.base.find(choice => choice.file === file) ?? {file}];
     if (this.current?.event !== 'base' || this.current.file !== file) this.clear();
@@ -131,7 +102,7 @@ export class BattleVoice {
     const facts = {...this.facts(event), ...extra};
     this.stopExcludedVoice(facts);
     const active = this.current;
-    const phase = active?.endAt !== undefined && gameAudioContext().currentTime >= active.endAt ? 'end' : active?.event;
+    const phase = active?.stream?.inEnding ? 'end' : active?.event;
     if (active && phase === 'peak') {
       if (event === 'peak' && hit === active.hit) return;
       if (event !== 'peak' && !(this.canInterruptPeak && active.action !== this.action &&
@@ -178,96 +149,47 @@ export class BattleVoice {
       offset = pick(track.starts);
     }
     const playback: Playing = {file:choice.file,choice,event,action:this.action,hit,range,ending,
-      nodes:[],released:false,offset};
+      released:false,offset};
     this.current = playback;
-    void this.output(playback).catch(error => {
+    const finished = (error?: unknown) => {
       if (this.current !== playback) return;
-      console.warn('Voice playback failed', playback.file, error);
+      if (error) console.warn('Voice playback failed', playback.file, error);
       this.clear();
-      if (event !== 'base') this.resumeBase();
-    });
+      if (!error || event !== 'base') this.resumeBase();
+    };
+    try {
+      if (!this.gain) {
+        const ctx = gameAudioContext();
+        this.gain = ctx.createGain();
+        this.updateVolume();
+        this.gain.connect(ctx.destination);
+      }
+      const stream = this.createStream(playback, this.gain, () => {
+        this.started?.({choice,event,offset,range,ending});
+      }, finished);
+      playback.stream = stream;
+      void stream.fill();
+    } catch (error) { finished(error); }
     return playback;
   }
-  async readBuffer(file: string, signal: AbortSignal) {
-    signal.throwIfAborted();
-    const cached = this.cache.get(file);
-    if (cached) {
-      this.cache.delete(file);
-      this.cache.set(file, cached);
-      return cached;
-    }
-    const response = await fetch(this.files[file], {signal});
-    if (!response.ok) throw Error('HTTP ' + response.status);
-    const bytes = await response.arrayBuffer();
-    // Serialize decodes, including requests from other consumers of the same cache.
-    const decode = this.decoding.then(() => {
-      signal.throwIfAborted();
-      return gameAudioContext().decodeAudioData(bytes);
-    });
-    this.decoding = decode.then(() => {}, () => {});
-    const buffer = await decode;
-    signal.throwIfAborted();
-    if (this.disposed) throw new DOMException('Disposed', 'AbortError');
-    this.cache.set(file,buffer);
-    let size = 0;
-    for (const [key, item] of [...this.cache].reverse()) {
-      size += item.length * item.numberOfChannels * 4;
-      if (key !== file && size > 64 * 1024 * 1024) this.cache.delete(key);
-    }
-    return buffer;
+  createStream(clip:VoiceClip, gain:GainNode, started:()=>void, ended:(error?:unknown)=>void) {
+    return new VoiceStream(clip,this.files[clip.choice.file],this.cache,gameAudioContext(),gain,started,ended);
   }
-  private async load(file: string) {
-    if (this.pending?.file === file) return this.pending.result;
-    this.pending?.cancel.abort();
-    const cancel = new AbortController();
-    const result = this.readBuffer(file, cancel.signal);
-    this.pending = {file,cancel,result};
-    try {return await result;} finally { if (this.pending?.cancel === cancel) this.pending = undefined; }
-  }
-  private async output(p: Playing) {
-    const buffer = await this.load(p.file);
-    if (this.current !== p) return;
-    const ctx = gameAudioContext();
-    if (!this.gain) {
-      this.gain = ctx.createGain();
-      this.updateVolume();
-      this.gain.connect(ctx.destination);
-    }
-    Object.assign(p, scheduleVoiceClip(p, buffer, ctx, this.gain));
-    p.duration = buffer.duration * 1000;
-    p.nodes[p.nodes.length - 1].onended = () => {
-      if (this.current !== p) return;
-      this.clear(); this.resumeBase();
-    };
-    this.scheduleRelease(p);
-    this.started?.({choice:p.choice, event:p.event, offset:p.offset, range:p.range, ending:p.ending});
-  }
-  /** Read-only source and timeline of the current playback. */
   get playback(): VoicePlayback | undefined {
     const p = this.current;
-    const buffer = p?.nodes[0]?.buffer;
-    if (!p || p.at === undefined || !p.duration || !buffer) return;
-    return { choice: p.choice, event: p.event, offset: p.offset, range: p.range, ending: p.ending,
-      elapsed: Math.max(0, (gameAudioContext().currentTime - p.at) * 1000), buffer, stops: cues[p.file].stops };
+    if (!p?.stream?.started) return;
+    return {choice:p.choice,event:p.event,offset:p.offset,range:p.range,ending:p.ending,
+      elapsed:p.stream.elapsed,track:p.stream.track,stops:cues[p.file].stops};
   }
-
   private scheduleRelease(p: Playing) {
-    if (!p.released || this.current !== p || p.range || p.at === undefined || !p.duration) return;
-    const ctx = gameAudioContext();
-    const position = (p.offset + (ctx.currentTime-p.at)*1000) % p.duration;
-    const stops = cues[p.file].stops;
-    const next = nextVoiceStop(stops, position, p.duration);
-    p.nodes[0].stop(ctx.currentTime + (next-position)/1000);
+    p.stream?.release(cues[p.file].stops);
   }
   private clear() {
-    const old = this.current;
+    this.current?.stream?.stop();
     this.current = undefined;
-    for (const node of old?.nodes ?? []) {
-      node.onended = null; node.stop(); node.disconnect(); node.buffer = null;
-    }
   }
   dispose() {
-    this.disposed = true; this.clear(); this.pending?.cancel.abort(); this.cache.clear();
+    this.disposed = true; this.clear(); this.cache.clear();
     this.gain?.disconnect(); this.unsubscribe();
   }
 }

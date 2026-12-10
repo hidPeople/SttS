@@ -15,7 +15,7 @@ export function selectedVoiceConditions(choice: VoiceChoice): string[] {
 /** A cue interval may span the loop boundary. */
 export function playingSection(source: BattleVoice['playback']) {
   if (!source) return;
-  const {buffer, choice, elapsed, ending, event, offset, range, stops} = source;
+  const {track, choice, elapsed, ending, event, offset, range, stops} = source;
   if (range) {
     const length = range.end - range.start;
     const inEnding = elapsed >= length;
@@ -23,12 +23,12 @@ export function playingSection(source: BattleVoice['playback']) {
     if (!section) return;
     const position = section.start + elapsed - (inEnding ? length : 0);
     if (position >= section.end) return;
-    return {buffer, choice, event: inEnding ? 'end' as const : event, position, ...section};
+    return {track, choice, event: inEnding ? 'end' as const : event, position, ...section};
   }
-  const duration = buffer.duration * 1000;
+  const duration = track.duration;
   const position = (offset + elapsed) % duration;
   const next = stops.findIndex(stop => stop > position);
   const start = (next <= 0 ? stops[stops.length - 1] : stops[next - 1]) ?? 0;
   const end = next < 0 ? stops[0] || duration : Math.min(stops[next], duration);
-  return {buffer, choice, event, position, start, end};
+  return {track, choice, event, position, start, end};
 }

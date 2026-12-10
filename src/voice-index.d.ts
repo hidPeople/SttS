@@ -4,3 +4,8 @@ declare module 'virtual:voice-index' {
     headTouch: VoiceRange[]; aftershockBreath: VoiceRange[]; hpDamage: VoiceRange[] }>;
   export default index;
 }
+declare module 'virtual:voice-media' {
+  const tracks: Record<string, {directory:string; duration:number}>;
+  export const pieceMs: number, leadMs: number;
+  export default tracks;
+}

@@ -1,7 +1,7 @@
 import cues from 'virtual:voice-index';
 import { audioGain, USER_SETTINGS } from '../models/userSettings';
 import { gameAudioContext } from '../platform/bgm';
-import { nextVoiceStop, scheduleVoiceClip, type BattleVoice, type VoiceClip } from '../platform/battleVoice';
+import type { BattleVoice, VoiceClip } from '../platform/battleVoice';
 
 export function historyLabel(file: string): string {
   let label = '', width = 0;
@@ -17,8 +17,7 @@ export function historyLabel(file: string): string {
 export class VoiceHistory {
   private clips: VoiceClip[] = [];
   private pinnedSlot?: number;
-  private request?: AbortController;
-  private output?: ReturnType<typeof scheduleVoiceClip>;
+  private output?: ReturnType<BattleVoice['createStream']>;
   private gain?: GainNode;
   private readonly unsubscribe: () => void;
   private readonly unsubscribeVolume: () => void;
@@ -54,44 +53,32 @@ export class VoiceHistory {
     const same = this.selected === clip;
     this.stop();
     if (same) return;
-    const request = this.request = new AbortController();
     this.selected = clip;
     if (clip.event === 'base') this.pinnedSlot = slot;
+    const finished = (error?: unknown) => {
+      if (this.selected !== clip) return;
+      if (error) console.warn('Voice audition failed',clip.choice.file,error);
+      this.stop();
+    };
     try {
-      const buffer = await this.live.readBuffer(clip.choice.file, request.signal);
-      if (request.signal.aborted) return;
       const ctx = gameAudioContext();
       this.gain = ctx.createGain();
       this.updateVolume();
       this.gain.connect(ctx.destination);
-      this.live.setAudible(false);
-      const output = this.output = scheduleVoiceClip(clip, buffer, ctx, this.gain);
-      if (clip.event !== 'base' && !clip.range) {
-        const stops = cues[clip.choice.file].stops;
-        const end = nextVoiceStop(stops, clip.offset, buffer.duration * 1000);
-        output.nodes[0].stop(output.at + (end - clip.offset) / 1000);
-      }
-      output.nodes[output.nodes.length - 1].onended = () => { if (this.request === request) this.stop(); };
-    } catch (error) {
-      if (request.signal.aborted) return;
-      console.warn('Voice audition failed', clip.choice.file, error);
-      this.stop();
-    }
+      const output = this.output = this.live.createStream(clip,this.gain,() => this.live.setAudible(false),finished);
+      if (clip.event !== 'base' && !clip.range) output.release(cues[clip.choice.file].stops);
+      await output.fill();
+    } catch (error) { finished(error); }
   }
   get playback(): BattleVoice['playback'] {
     const clip = this.selected, output = this.output;
-    const buffer = output?.nodes[0].buffer;
-    if (!clip || !output || !buffer) return;
-    return { ...clip, buffer, elapsed: (gameAudioContext().currentTime - output.at) * 1000, stops: cues[clip.choice.file].stops };
+    if (!clip || !output?.started) return;
+    return {...clip, track:output.track, elapsed:output.elapsed, stops:cues[clip.choice.file].stops};
   }
   stop() {
-    this.request?.abort();
-    this.request = undefined;
     this.selected = undefined;
     this.pinnedSlot = undefined;
-    for (const node of this.output?.nodes ?? []) {
-      node.onended = null; node.stop(); node.disconnect(); node.buffer = null;
-    }
+    this.output?.stop();
     this.output = undefined;
     if (this.gain) {
       this.gain.disconnect(); this.gain = undefined;

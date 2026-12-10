@@ -14,28 +14,6 @@ const eventLabels = { base: 'ベース', card: 'カード', touch: 'タッチ', 
   ep: 'EPダメージ', peak: '絶頂', end: '絶頂終了', breath: '余韻消費' };
 const seconds = (ms: number) => (ms / 1000).toFixed(2);
 
-// Bounded work for long tracks. A weak key lets the playback cache evict the PCM normally.
-const envelopes = new WeakMap<AudioBuffer, Float32Array>();
-function waveform(buffer: AudioBuffer) {
-  const cached = envelopes.get(buffer);
-  if (cached) return cached;
-  const peaks = new Float32Array(width);
-  let maximum = 0;
-  for (let c = 0; c < buffer.numberOfChannels; c++) {
-    const samples = buffer.getChannelData(c);
-    for (let x = 0; x < width; x++) {
-      const start = Math.floor(x * samples.length / width);
-      const end = Math.floor((x + 1) * samples.length / width);
-      const step = Math.max(1, Math.ceil((end - start) / 128));
-      for (let i = start; i < end; i += step) peaks[x] = Math.max(peaks[x], Math.abs(samples[i]));
-      maximum = Math.max(maximum, peaks[x]);
-    }
-  }
-  if (maximum) for (let x = 0; x < width; x++) peaks[x] /= maximum;
-  envelopes.set(buffer, peaks);
-  return peaks;
-}
-
 export function installBattleAudioMonitor(scene: Phaser.Scene, voice: BattleVoice): void {
   if (!isDebugMode()) return;
   const root = scene.add.container(1270 - width, 54).setDepth(5999);
@@ -72,7 +50,9 @@ export function installBattleAudioMonitor(scene: Phaser.Scene, voice: BattleVoic
     return slot;
   });
   root.add(tooltip);
-  let previousBuffer: AudioBuffer | undefined, previousChoice: VoiceChoice | undefined;
+  let waveRequest: AbortController | undefined;
+  scene.events.once('shutdown', () => waveRequest?.abort());
+  let previousDirectory: string | undefined, previousChoice: VoiceChoice | undefined;
   let phase = '';
   const update = () => {
     const live = voice.playback;
@@ -90,15 +70,22 @@ export function installBattleAudioMonitor(scene: Phaser.Scene, voice: BattleVoic
     }
     if (history.selected && !slots.some(slot => slot.clip === history.selected)) history.stop();
     const p = playingSection(history.playback ?? live);
-    if (p?.buffer !== previousBuffer) {
-      previousBuffer = p?.buffer;
+    if (p?.track.directory !== previousDirectory) {
+      previousDirectory = p?.track.directory;
+      waveRequest?.abort();
       wave.clear();
       if (p) {
-        wave.lineStyle(1, 0xb4c9d7, .8);
-        waveform(p.buffer).forEach((peak, x) => {
-          const height = Math.max(.5, peak * (waveHeight / 2 - 1));
-          wave.lineBetween(x, waveHeight / 2 - height, x, waveHeight / 2 + height);
-        });
+        const request = waveRequest = new AbortController();
+        void fetch(p.track.directory + 'wave.bin',{signal:request.signal}).then(async response => {
+          if (!response.ok) return;
+          const peaks = new Uint8Array(await response.arrayBuffer());
+          if (request.signal.aborted) return;
+          wave.lineStyle(1, 0xb4c9d7, .8);
+          peaks.forEach((peak,x) => {
+            const height = Math.max(.5, peak / 255 * (waveHeight / 2 - 1));
+            wave.lineBetween(x, waveHeight / 2 - height, x, waveHeight / 2 + height);
+          });
+        }).catch(error => { if (!request.signal.aborted) console.warn('Voice waveform unavailable',error); });
       }
     }
     if (p?.choice !== previousChoice || phase !== (p?.event ?? 'idle')) {
@@ -116,7 +103,7 @@ export function installBattleAudioMonitor(scene: Phaser.Scene, voice: BattleVoic
     wrapped.setVisible(!!p && p.start >= p.end);
     highlight.setVisible(!!p); cursor.setVisible(!!p); interval.setVisible(!!p);
     if (p) {
-      const scale = width / (1000 * p.buffer.duration);
+      const scale = width / p.track.duration;
       highlight.x = p.start * scale;
       const right = wrapped.visible ? width : p.end * scale;
       highlight.displayWidth = Math.max(1, right - highlight.x);
