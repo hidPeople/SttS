@@ -150,8 +150,11 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
       const rt = object(s.statusRuntime), effects = object(s.turnEpEffects), touches = object(s.touchCounts);
       const validIndex = (v: unknown) => Number.isInteger(v) && Number(v) >= 0 && Number(v) < enemies.length;
       const result: BattleSceneSaveState = {
-        voiceTurn: s.voiceTurn === undefined ? undefined : {paid:int(object(s.voiceTurn).paid ?? 0), continuous:
-          TURN_START_VOICE_STATUSES.find(id => id === object(s.voiceTurn).continuous)},
+        voiceTurn: s.voiceTurn === undefined ? undefined : {
+          paid: int(object(s.voiceTurn).paid ?? 0),
+          hpDamage: int(object(s.voiceTurn).hpDamage ?? 0),
+          continuous: TURN_START_VOICE_STATUSES.find(id => id === object(s.voiceTurn).continuous),
+        },
         ...(Array.isArray(s.portraitMarks) ? { portraitMarks: savedPortraitMarks(s.portraitMarks) } : {}),
         comboCounters: Object.fromEntries(Object.entries(object(s.comboCounters)).filter(([id]) => RELIC_DEFINITIONS[id]?.comboRules?.discardAttack).map(([id, value]) => [id, int(value, 0, 0, Math.max(0, (RELIC_DEFINITIONS[id].comboRules?.discardAttack?.every ?? 1) - 1))])),
         rngState: int(s.rngState, 1, 1, 0xffffffff), turn, orgasmHistory: arr(s.orgasmHistory).map(v => int(v)),

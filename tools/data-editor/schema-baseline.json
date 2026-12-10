@@ -366,6 +366,7 @@
     "const card": "(...when: VoiceRule[\"when\"]) => VoiceRule",
     "const EXCLUSIVE_VOICE_FACTORS": "readonly [\"Death\", \"Fainted\"]",
     "const breathRange": "(...when: VoiceRule[\"when\"]) => VoiceRule",
+    "const hpRange": "(minimum: number, gagged: boolean) => VoiceRule",
     "const breath": "(...when: VoiceRule[\"when\"]) => VoiceRule",
     "const horny": "string[]",
     "const connected": "string[]",

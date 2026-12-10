@@ -48,6 +48,20 @@ test('mouth state, hit part, specific card cause, thresholds and identical assig
   assert.deepEqual(choices('card',{'card:blowjob':1,Gagged:1}), ['09']);
 });
 
+test('HP hits use the reviewed range for mouth state and cumulative damage', () => {
+  for (const [damage, normal, gagged] of [
+    [1,'フィ','11'], [4,'フィ','11'], [5,'50','12'], [9,'50','12'], [10,'29','43'], [15,'29','43'],
+  ]) {
+    for (const [mouth, expected] of [[0,normal],[1,gagged]]) {
+      const pool = selectVoicePool('hp', {Gagged:mouth, turnHpDamage:damage}, () => true);
+      assert.deepEqual(pool.map(c => [c.file.slice(0,2), c.rule.intervals]), [[expected, 'hpDamage']]);
+    }
+  }
+  assert.deepEqual(choices('hp',{Gagged:1, turnHpDamage:0}), []);
+  assert.deepEqual(choices('hp',{Fainted:1, turnHpDamage:10}), []);
+  assert.deepEqual(choices('hp',{Death:1, turnHpDamage:10}), []);
+});
+
 test('breath uses remaining stacks per action and fainted voices exclude all lower factors', () => {
   for (const [remaining, file] of [[0,'14'],[1,'16'],[3,'16'],[4,'18'],[6,'18'],[7,'19'],[9,'19'],[10,'21'],[12,'21'],[13,'24'],[15,'24'],[16,'48'],[25,'48']]) {
     const facts = {Aftershocks:remaining,paid:3};

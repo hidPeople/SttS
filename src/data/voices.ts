@@ -12,6 +12,9 @@ const rule = (event: VoiceEvent) => (...when: VoiceRule['when']): VoiceRule => (
 const base = rule('base'), ep = rule('ep'), peak = rule('peak'), card = rule('card');
 const breath = rule('breath');
 const breathRange = (...when: VoiceRule['when']): VoiceRule => ({...breath(...when), intervals:'aftershockBreath'});
+const hpRange = (minimum: number, gagged: boolean): VoiceRule => ({
+  event: 'hp', when: [gagged ? 'Gagged' : 'Gagged=0', `turnHpDamage>=${minimum}`], intervals: 'hpDamage',
+});
 const horny = ['TurnedOn', 'Horny', 'InHeat', 'Frustrated', 'DesperateToCum'];
 const connected = ['inserted', 'intruded', 'infested'];
 const intense = ['inserted', 'intruded>=2', 'infested>=2'];
@@ -38,8 +41,8 @@ export const VOICE_TRACKS: Record<string, VoiceRule[]> = {
   '08_フェラ音(咥えて吸う激しめ).mp3': [base('Gagged', 'InsertM', 'DesperateToCum'), card(deep)], // バキュームフェラ
   '09_フェラ音(イマラチオ).mp3': [card('Gagged', oral), breathRange('Gagged', 'Aftershocks=0')],
   '10_フェラ音(イマラチオ).mp3': [ep('Gagged', 'InsertM', 'part:M')],
-  '11_フェラ音(イマラチオ).mp3': [ep('Gagged'), card('Gagged', deep)],
-  '12_フェラ音(イマラチオ).mp3': [peak('Gagged')], // 喉奥まで埋まった絶頂(小)
+  '11_フェラ音(イマラチオ).mp3': [ep('Gagged'), card('Gagged', deep), hpRange(1, true)],
+  '12_フェラ音(イマラチオ).mp3': [peak('Gagged'), hpRange(5, true)], // 喉奥まで埋まった絶頂(小)
   '13_吐息.mp3': [base(['TurnedOn', 'Horny', 'paid>=1', 'infested']), base('Fainted')], // 遅いが深めの呼吸
   '14_吐息.mp3': [base(['InHeat', 'paid>=2', 'infested>=2']), breath('Aftershocks=0'), breath('Fainted')], // 荒めの呼吸
   '15_息.mp3': [base(['HP<20', 'Frustrated', 'paid>=3', 'infested>=3']), {...peak('Fainted'), intervals:'normalCue'},
@@ -58,7 +61,7 @@ export const VOICE_TRACKS: Record<string, VoiceRule[]> = {
   '26_喘ぎ声(大).mp3': [base(two, multiple), ep('inserted', after(5))], // 超ハイテンポの速い喘ぎ(大)、身体反応
   '27_喘ぎ声(大).mp3': [base(intense, multiple), ep(['intruded', 'infested'], after(5))], // かなりテンポの速い喘ぎ(大)、身体反応
   '28_喘ぎ声(特大).mp3': [base(two, hell), ep('inserted', after(8))], // だいぶテンポの速い喘ぎ(特大)、微アヘ
-  '29_喘ぎ声(特大).mp3': [base(intense, hell), base(after(12)), ep(['intruded', 'infested'], after(8))], // 遅めの深い喘ぎ(特大)、微オホ
+  '29_喘ぎ声(特大).mp3': [base(intense, hell), base(after(12)), ep(['intruded', 'infested'], after(8)), hpRange(10, false)], // 遅めの深い喘ぎ(特大)、微オホ
   '30_喘ぎ声(オホ声).mp3': [base(hell, after(10)), base(torture), base(after(20)), ep(after(10))], // かなり遅めの深い喘ぎ(オホ声)、身体反応
   '31_喘ぎ声(オホ声).mp3': [base(intense, torture), ep(intense, after(10))], // 遅めの深い喘ぎ(オホ声)、身体反応寄り
   '32_喘ぎ声(オホ声).mp3': [base(two, hell, after(10)), ep(two, after(10))], // だいぶテンポの速い喘ぎ(オホ声)、身体反応
@@ -72,17 +75,17 @@ export const VOICE_TRACKS: Record<string, VoiceRule[]> = {
   '40_喘ぎ声(泣き).mp3': [ep('Starvation')], // かなり荒い呼吸と喘ぎ(中)、身体反応寄り
   '41_喘ぎ声(泣き).mp3': [ep('Starvation', ['InsertV', 'InsertA']), ep(multiple)], // テンポの速い辛そうな喘ぎ(中)、身体反応寄り
   '42_喘ぎ声(泣き).mp3': [ep([hell, torture])], // テンポの速い辛そうな喘ぎ(大)、快感(苦痛)寄り
-  '43_セリフ(3Pで絶頂).mp3': [peak('Gagged'), breathRange('Gagged', after(1))], // 喉奥まで埋まった絶頂(大)
+  '43_セリフ(3Pで絶頂).mp3': [peak('Gagged'), breathRange('Gagged', after(1)), hpRange(10, true)], // 喉奥まで埋まった絶頂(大)
   '44_セリフ(可愛い感じで絶頂).mp3': [peak(multiple)], // 少し嫌がっている絶頂
   '45_セリフ(普通に感じて絶頂).mp3': [peak()], // 平場の絶頂
   '46_セリフ(激しく感じて絶頂).mp3': [peak(specialPeak)],
   '47_セリフ(激しく感じて絶頂).mp3': [peak(specialPeak)],
   '48_セリフ(オホ声からの絶頂).mp3': [peak(hell), breathRange(after(16))],
   '49_セリフ(オホ声からの絶頂).mp3': [peak(torture)],
-  '50_セリフ(我慢しながら絶頂).mp3': [peak('Starvation')], // 少し苦しそうな絶頂
+  '50_セリフ(我慢しながら絶頂).mp3': [peak('Starvation'), hpRange(5, false)], // 少し苦しそうな絶頂
   'フィニッシュパターン1.mp3': [peak(['source:status', 'part:B', 'part:C'])], // 平場の絶頂(短め)
   'フィニッシュパターン2.mp3': [peak(horny), peak('Starvation', ['Frustrated', 'DesperateToCum'])], // 待ち望んでいた艶のある絶頂
-  'フィニッシュパターン3.mp3': [peak(['part:V', 'part:A'])], // 平場の絶頂(長め)
+  'フィニッシュパターン3.mp3': [peak(['part:V', 'part:A']), hpRange(1, false)], // 平場の絶頂(長め)
   '喘ぎパターン1.mp3': [ep(), peak('EPReserve<=20')],
   '喘ぎパターン2.mp3': [base('DesperateToCum'), rule('status')('relic:contractSigil', 'applied:TurnedOn'), rule('touch')('touch:sigil')],
   '喘ぎパターン3.mp3': [ep(), peak('EPReserve=0')],

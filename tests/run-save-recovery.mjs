@@ -58,8 +58,12 @@ try {
   assert.deepEqual(renamed.save.sceneState.relicIds,['essenceBarrier']);
   assert.equal(renamed.save.sceneState.selectedRelicId,'essenceBarrier');
   assert.deepEqual(JSON.parse(JSON.stringify(normalized.save.sceneState)), JSON.parse(JSON.stringify(capture.sceneState)));
-  const voiceTurn = {paid:2, continuous:'OrgasmsHell'};
-  assert.deepEqual(normalizeSave({...saved, sceneState:{...saved.sceneState, voiceTurn}}).save.sceneState.voiceTurn, voiceTurn);
+  const voiceTurn = {paid:2, continuous:'OrgasmsHell', hpDamage:5};
+  const loadVoiceTurn = state => normalizeSave({...saved, sceneState:{...saved.sceneState, voiceTurn:state}});
+  assert.deepEqual(loadVoiceTurn(voiceTurn).save.sceneState.voiceTurn, voiceTurn);
+  const legacy = loadVoiceTurn({paid:2, continuous:'OrgasmsHell'});
+  assert.equal(legacy.repaired, false);
+  assert.deepEqual(legacy.save.sceneState.voiceTurn, {...voiceTurn, hpDamage:0});
   const restoredStore = new RunSaveStore(); await restoredStore.initialize(storage);
   assert.equal(restoredStore.get(1).compatibility, undefined);
   const state = restoredStore.get(1).sceneState;

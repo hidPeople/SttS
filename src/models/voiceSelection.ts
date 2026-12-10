@@ -7,7 +7,7 @@ type Term = { key: string; operator: string; threshold: number; priority: number
 export function exclusiveVoiceFactor(facts: VoiceFacts) {
   return EXCLUSIVE_VOICE_FACTORS.find(key => facts[key] > 0);
 }
-const order: string[] = [...EXCLUSIVE_VOICE_FACTORS, 'Gagged', ...PORTRAIT_FACTORS.statuses, 'TurnedOn', 'paid', 'cause',
+const order: string[] = [...EXCLUSIVE_VOICE_FACTORS, 'Gagged', ...PORTRAIT_FACTORS.statuses, 'TurnedOn', 'paid', 'turnHpDamage', 'cause',
   ...PORTRAIT_FACTORS.connections.map(kind => kind === 'hasInserted' ? 'inserted' : 'intruded'),
   'infested', 'source', ...PORTRAIT_FACTORS.percentComparisons, 'level', 'part'];
 function term(token: string): Term {

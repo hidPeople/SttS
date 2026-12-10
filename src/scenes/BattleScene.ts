@@ -386,7 +386,7 @@ export class BattleScene extends Phaser.Scene {
   private statusRuntime = new StatusRuntime();
   private player!: Player;
   private voice?: BattleVoice;
-  private voiceTurn: {paid:number; continuous?:StatusEffect} = {paid:0};
+  private voiceTurn: NonNullable<BattleSceneSaveState['voiceTurn']> = {paid:0, hpDamage:0};
   private voiceConnectionAdded = false;
   private voiceCardId?: string;
   private victoryVoice?: string;
@@ -728,7 +728,7 @@ export class BattleScene extends Phaser.Scene {
     });
     this.setPlayerEpReserveValue(this.playerEpReserveValue, this.playerEffectiveMaxEp(), false);
 
-    this.voiceTurn = this.resumeState?.voiceTurn ?? {paid:0};
+    this.voiceTurn = this.resumeState?.voiceTurn ?? {paid:0, hpDamage:0};
     this.voiceConnectionAdded = false;
     this.victoryVoice = undefined;
     this.voice = new BattleVoice(event => this.voiceFacts(event));
@@ -969,7 +969,7 @@ export class BattleScene extends Phaser.Scene {
   private async startTurnCounters(): Promise<void> {
     if (this.voice) {
       this.voice.endAction();
-      this.voiceTurn = {paid:0, continuous: TURN_START_VOICE_STATUSES
+      this.voiceTurn = {paid:0, hpDamage:0, continuous: TURN_START_VOICE_STATUSES
         .find(status => this.player.hasStatus(status))};
     }
     this.overlayStatusesThisTurn = new Set();
@@ -3005,7 +3005,16 @@ export class BattleScene extends Phaser.Scene {
       const beforeBlock = this.player.block;
       const useBlock = context.source === 'enemyIntent' && target !== context.actor;
       const damage = useBlock ? this.player.takeHpDamage(hpDamage) : (this.player.takeDirectHpDamage(hpDamage), hpDamage);
-      if (damage > 0) finishVoice = this.voice?.play('hp', this.voiceCause(context));
+      const lostHp = beforeHp - this.player.hp;
+      if (lostHp > 0 && this.voice) {
+        const isChainOrgasmDamage = context.source === 'status'
+          && context.statusTrigger?.timing === EFFECT_TIMINGS.PlayerOrgasm
+          && TURN_START_VOICE_STATUSES.some(status => status === context.status);
+        if (!isChainOrgasmDamage) {
+          this.voiceTurn.hpDamage += lostHp;
+          finishVoice = this.voice.play('hp', this.voiceCause(context));
+        }
+      }
       if (beforeHp > 0 && this.player.isDefeated) {
         this.defeatFromCardSelfDamage = (context.source === 'card' && context.actor === this.player)
           || (this.resolvingCardSelfEpDamage && (context.source === 'status' || context.source === 'system'));
@@ -8671,6 +8680,7 @@ export class BattleScene extends Phaser.Scene {
     facts.EP = 100 * this.player.ep / maxEp;
     facts.EPReserve = 100 * this.playerEpReserveValue / maxEp;
     facts.paid = this.voiceTurn.paid;
+    if (event === 'hp') facts.turnHpDamage = this.voiceTurn.hpDamage;
     if (event === 'base' && this.voiceTurn.continuous) facts[this.voiceTurn.continuous] = 1;
     facts.infested = 0;
     for (const [status,count] of this.player.statuses) {

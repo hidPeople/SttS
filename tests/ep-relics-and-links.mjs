@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 const server = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
 try {
+  Object.assign(m, await server.ssrLoadModule('/src/data/voices.ts'));
   for (const name of ['models/passiveEffects', 'models/orgasmPresentation', 'models/Deck', 'models/comboRules', 'models/portraitOverlay', 'models/Combatants', 'models/types', 'models/localization', 'models/gameText', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/statusConsumption', 'models/relicRules', 'models/cardDescription', 'data/cards', 'data/relics', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders', 'data/bodyParts']) Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
 } finally { await server.close(); }
 const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, CARD_DEFINITIONS, STATUS_DESCRIPTIONS, EFFECT_TIMINGS, FLAVOR_EVENTS, StatusRuntime, effect: makeEffect } = m;
@@ -634,6 +635,28 @@ test('connection spread occurs before damage and counters can stop a defeated en
   assert.equal(counter.enemy.isDefeated, true);
   assert.equal(outcome.damagedEnemies.has(counter.enemy), true);
   assert.equal(counter.hits.filter(h => h.x === 1).length, 1, 'dead actor does not perform its remaining self-damage');
+});
+
+test('HP voice totals count only HP lost, skip chain-orgasm hits, and reset on turn start', async () => {
+  const s = fresh();
+  const totals = [];
+  s.voice = {endAction() {}, play() { totals.push(s.voiceTurn.hpDamage); }};
+  s.voiceCause = () => ({});
+  s.modifiedPlayerHpDamage = amount => amount;
+  for (const name of ['enemyHpAttackMotion', 'showBlockResultEffect', 'showHpDamageBarChip', 'flashPlayer', 'addHpDamageBattleLog']) s[name] = () => {};
+  const hit = (amount, ctx) => s.applyEffectHpDamage(makeEffect('hpDamage', 'player', amount), s.player, amount, context(s,ctx), result());
+  const enemyAttack = {source:'enemyIntent', actor:s.enemy};
+  await s.startTurnCounters();
+  s.player.block = 4;
+  await hit(2, enemyAttack);
+  await hit(7, enemyAttack);
+  const onOrgasm = {source:'status', statusTrigger:{timing:EFFECT_TIMINGS.PlayerOrgasm}};
+  for (const status of m.TURN_START_VOICE_STATUSES) await hit(2, {...onOrgasm, status});
+  await hit(5, enemyAttack);
+  assert.deepEqual(totals, [5,10]);
+  await s.startTurnCounters();
+  await hit(1, {...onOrgasm, status:'OtherStatus'});
+  assert.deepEqual(totals, [5,10,1]);
 });
 
  test('orgasm status damage and continuous aggregate use BlackLove and pass actual damage to presentation',async()=>{
