@@ -1,5 +1,6 @@
 import { PORTRAIT_FACTORS } from '../data/portraitFactors';
-import { VOICE_TRACKS, type VoiceEvent, type VoiceRule } from '../data/voices';
+import cues from 'virtual:voice-index';
+import { HEAD_TOUCH_VOICE_RULE, VOICE_TRACKS, type VoiceEvent, type VoiceRule } from '../data/voices';
 
 export type VoiceFacts = Record<string, number>;
 type Term = { key: string; operator: string; threshold: number; priority: number };
@@ -13,7 +14,9 @@ function term(token: string): Term {
   const priority = order.length - (position < 0 ? order.indexOf('cause') : position);
   return {key, operator, threshold: Number(value), priority};
 }
-const entries = Object.entries(VOICE_TRACKS).flatMap(([file, rules]) => rules.map(rule => ({
+const assignments = [...Object.entries(VOICE_TRACKS),
+  ...Object.keys(cues).filter(file => cues[file].headTouch.length).map(file => [file, [HEAD_TOUCH_VOICE_RULE]] as const)];
+const entries = assignments.flatMap(([file, rules]) => rules.map(rule => ({
   file, rule, alternatives: rule.when.map(group => (typeof group === 'string' ? [group] : group).map(term)),
 })));
 function matches(t: Term, facts: VoiceFacts) {

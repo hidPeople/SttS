@@ -1325,4 +1325,4 @@
 | --- | --- | --- | --- |
 | <code>event</code> | 必須 | <code>VoiceEvent</code> |  |
 | <code>when</code> | 必須 | <code>(string &#124; readonly string[])[]</code> |  |
-| <code>intervals</code> | 任意 | <code>readonly (readonly [ number, number ])[]</code> |  |
+| <code>intervals</code> | 任意 | <code>'headTouch'</code> | voiceReview.jsonの同名区間から抽選。 |

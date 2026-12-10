@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import type { VoiceChoice } from '../models/voiceSelection';
-import type { BattleVoice } from '../platform/battleVoice';
+import type { BattleVoice, VoiceClip } from '../platform/battleVoice';
+import { historyLabel, VoiceHistory } from './voiceHistory';
+import { onPrimaryClick } from '../ui/pointerActions';
 import { selectedVoiceConditions, playingSection } from './voiceReadout';
 import { BGM } from '../platform/bgm';
 import { GAME_FONT } from '../ui/fonts';
@@ -49,10 +51,44 @@ export function installBattleAudioMonitor(scene: Phaser.Scene, voice: BattleVoic
     padding: {x: 4, y: 2}, wordWrap: {width: width - 8, useAdvancedWrap: true}});
   const music = scene.add.text(0, waveHeight, '', {...style, color: '#ffdf98', backgroundColor: '#252831', padding: {x: 4, y: 2}});
   root.add([waveBg, wave, highlight, wrapped, cursor, name, interval, condition, music]);
+  const history = new VoiceHistory(voice);
+  scene.events.once('shutdown', () => history.dispose());
+  const tooltip = scene.add.text(0, -3, '', {...style, backgroundColor: '#252831',
+    padding: {x: 4, y: 2}}).setOrigin(.5, 1).setVisible(false);
+  let hovered = -1;
+  // Slot zero is nearest the waveform; older files move to the left.
+  const slots = Array.from({length: 4}, (_, index) => {
+    const x = -20 - index * 36;
+    const bg = scene.add.rectangle(x, waveHeight / 2, 32, 30, 0x242a34);
+    const label = scene.add.text(x, waveHeight / 2, '', style).setOrigin(.5);
+    const slot = {bg, label, clip: undefined as VoiceClip | undefined};
+    bg.on('pointerover', () => {
+      hovered = index;
+      if (slot.clip) tooltip.setX(x).setText(slot.clip.choice.file).setVisible(true);
+    });
+    bg.on('pointerout', () => { hovered = -1; tooltip.setVisible(false); });
+    onPrimaryClick(bg, () => { if (slot.clip) void history.toggle(slot.clip); });
+    root.add([bg,label]);
+    return slot;
+  });
+  root.add(tooltip);
   let previousBuffer: AudioBuffer | undefined, previousChoice: VoiceChoice | undefined;
   let phase = '';
   const update = () => {
-    const p = playingSection(voice.playback);
+    const live = voice.playback;
+    for (const [index, slot] of slots.entries()) {
+      const clip = history.entry(index, !!live);
+      if (slot.clip !== clip) {
+        slot.clip = clip;
+        slot.label.setText(clip ? historyLabel(clip.choice.file) : '');
+        if (clip) slot.bg.setInteractive({useHandCursor: true});
+        else slot.bg.disableInteractive();
+        if (hovered === index) tooltip.setText(clip?.choice.file ?? '').setVisible(!!clip);
+      }
+      slot.bg.setFillStyle(clip && history.selected === clip ? 0x437b67 : clip ? 0x394553 : 0x242a34);
+    }
+    if (history.selected && !slots.some(slot => slot.clip === history.selected)) history.stop();
+    const p = playingSection(history.playback ?? live);
     if (p?.buffer !== previousBuffer) {
       previousBuffer = p?.buffer;
       wave.clear();

@@ -4,7 +4,7 @@ export type VoiceEvent = 'base' | 'card' | 'ep' | 'hp' | 'peak' | 'status' | 'br
 export interface VoiceRule {
   event: VoiceEvent;
   when: (string | readonly string[])[];
-  intervals?: readonly (readonly [number, number])[];
+  intervals?: 'headTouch'; // voiceReview.jsonの同名区間から抽選。
 }
 const rule = (event: VoiceEvent) => (...when: VoiceRule['when']): VoiceRule => ({event, when});
 const base = rule('base'), ep = rule('ep'), peak = rule('peak'), card = rule('card');
@@ -82,9 +82,8 @@ export const VOICE_TRACKS: Record<string, VoiceRule[]> = {
   'フィニッシュパターン3.mp3': [peak(['part:V', 'part:A'])], // 平場の絶頂(長め)
   '喘ぎパターン1.mp3': [ep(), peak('EPReserve<=20')],
   '喘ぎパターン2.mp3': [base('DesperateToCum'), rule('status')('relic:contractSigil', 'applied:TurnedOn'), rule('touch')('touch:sigil')],
-  '喘ぎパターン3.mp3': [ep(), peak('EPReserve=0'), {
-    ...rule('touch')('touch:head'), intervals: [[100446,101583],[101583,102664],[107159,108258],[115145,116454],
-      [116454,117959],[121161,122800],[129114,130225],[296142,297126]],
-  }],
+  '喘ぎパターン3.mp3': [ep(), peak('EPReserve=0')],
 };
+// ツールで頭タッチ区間を登録した全音源に適用する。
+export const HEAD_TOUCH_VOICE_RULE: VoiceRule = { ...rule('touch')('touch:head'), intervals: 'headTouch' };
 export const VICTORY_DEFAULT_VOICE = '13_吐息.mp3';

@@ -13,7 +13,7 @@ export function buildVoiceIndex(map, reviews) {
     const stops = saved?.enabled ?? points.filter(p => p.recommended).map(p => p.start);
     const peaks = saved?.peaks ?? [], ends = saved?.peakEnds ?? [];
     const reserved = new Set([...peaks, ...ends].map(p => p.start));
-    index[name] = { starts: stops.filter(ms => !reserved.has(ms)), stops: [...stops].sort((a,b) => a-b), peaks, ends };
+    index[name] = { starts: stops.filter(ms => !reserved.has(ms)), stops: [...stops].sort((a,b) => a-b), peaks, ends, headTouch: saved?.headTouch ?? [] };
   }
   return index;
 }

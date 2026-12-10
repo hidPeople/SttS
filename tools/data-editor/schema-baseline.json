@@ -358,7 +358,7 @@
   },
   "src/data/voices.ts": {
     "VoiceEvent": "export type VoiceEvent = 'base' | 'card' | 'ep' | 'hp' | 'peak' | 'status' | 'breath' | 'touch';",
-    "VoiceRule": "export interface VoiceRule { event: VoiceEvent; when: (string | readonly string[])[]; intervals?: readonly (readonly [number, number])[]; }",
+    "VoiceRule": "export interface VoiceRule { event: VoiceEvent; when: (string | readonly string[])[]; intervals?: 'headTouch'; // voiceReview.jsonの同名区間から抽選。 }",
     "const rule": "(event: VoiceEvent) => (...when: VoiceRule[\"when\"]) => VoiceRule",
     "const base": "(...when: VoiceRule[\"when\"]) => VoiceRule",
     "const ep": "(...when: VoiceRule[\"when\"]) => VoiceRule",
@@ -385,6 +385,7 @@
     "const deep": "\"card:noHandsDeepthroat\"",
     "const two": "\"inserted>=2\"",
     "const VOICE_TRACKS": "Record<string, VoiceRule[]>",
-    "const VICTORY_DEFAULT_VOICE": "\"13_吐息.mp3\""
+    "const VICTORY_DEFAULT_VOICE": "\"13_吐息.mp3\"",
+    "const HEAD_TOUCH_VOICE_RULE": "VoiceRule"
   }
 }

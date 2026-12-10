@@ -9,6 +9,7 @@ const { VOICE_TRACKS } = await server.ssrLoadModule('/src/data/voices.ts');
 const { selectVoicePool } = await server.ssrLoadModule('/src/models/voiceSelection.ts');
 const { BattleVoice } = await server.ssrLoadModule('/src/platform/battleVoice.ts');
 const { selectedVoiceConditions, playingSection } = await server.ssrLoadModule('/src/debug/voiceReadout.ts');
+const { VoiceHistory, historyLabel } = await server.ssrLoadModule('/src/debug/voiceHistory.ts');
 await server.close();
 const load = name => JSON.parse(readFileSync(new URL('../src/data/' + name + '.json', import.meta.url)));
 const index = buildVoiceIndex(load('voiceSilence'), load('voiceReview'));
@@ -21,10 +22,17 @@ test('the catalog covers the silence map and every assigned event has usable seg
     const reserved = [...peaks,...ends].map(r => r.start);
     assert.ok(starts.every(ms => !reserved.includes(ms)), file);
     for (const rule of rules) {
-      if (rule.intervals) assert.ok(rule.intervals.every(([a,b]) => a < b && !reserved.includes(a)),file);
+      if (rule.intervals) assert.ok(index[file][rule.intervals].length,file);
       else assert.ok((rule.event === 'peak' ? peaks : starts).length,file);
     }
   }
+});
+
+test('reviewed head-touch ranges supply the eligible files and history captions fit two half-width cells', () => {
+  const pool = selectVoicePool('touch', {'touch:head':1}, () => true);
+  assert.deepEqual(pool.map(c => c.file).sort(), Object.keys(index).filter(file => index[file].headTouch.length).sort());
+  assert.ok(pool.every(c => c.rule.intervals === 'headTouch'));
+  assert.deepEqual(['02_test','30_test','フィニッシュ','喘ぎ'].map(historyLabel), ['02','30','フ','喘']);
 });
 
 test('mouth state, hit part, specific card cause, thresholds and identical assignments', () => {
@@ -59,6 +67,8 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   const files = Object.fromEntries(Object.keys(index).map(file => [file,file]));
   const voice = new BattleVoice(() => ({Gagged:1}),files);
   t.after(() => voice.dispose());
+  const history = new VoiceHistory(voice);
+  t.after(() => history.dispose());
   const flush = () => new Promise(resolve => setImmediate(resolve));
   t.mock.method(Math,'random',() => .99); // 43 has both a main range and an ending range.
   const hit = Symbol();
@@ -105,6 +115,17 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   voice.play('peak',{},Symbol());
   await flush();
   assert.equal(nodes.length,7);
+  const newest = history.entry(0,true);
+  const previous = history.entry(1,true);
+  assert.equal(newest.event,'ep');
+  assert.equal(previous.event,'card');
+  await history.toggle(previous);
+  assert.equal(history.playback.choice.file, previous.choice.file);
+  assert.equal(nodes.at(-1).started[1], previous.offset / 1000);
+  assert.equal(history.entry(0,true),newest);
+  assert.equal(voice.playback.event,'base');
+  await history.toggle(previous);
+  assert.equal(history.playback,undefined);
   const fallback = new BattleVoice(() => ({}),files);
   assert.equal(fallback.victory(),'13_吐息.mp3');
   fallback.dispose();

@@ -1255,6 +1255,14 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
 
+### HEAD_TOUCH_VOICE_RULE
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>event</code> | 必須 | <code>VoiceEvent</code> |  |
+| <code>when</code> | 必須 | <code>(string &#124; readonly string[])[]</code> |  |
+| <code>intervals</code> | 任意 | <code>"headTouch" &#124; undefined</code> | voiceReview.jsonの同名区間から抽選。 |
+
 ### VICTORY_DEFAULT_VOICE
 
 型: <code>string</code>

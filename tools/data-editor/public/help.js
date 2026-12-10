@@ -4,6 +4,7 @@ labels.epPresentation = 'EPハート・立ち絵淫紋演出';
 labels.voices = '戦闘ボイスの割り当て';
 export const help = {
     VOICE_TRACKS: '拡張子込みの音源名に、再生タイミングと条件を割り当てます。区間の選定は「ボイス試聴」で編集します。',
+    HEAD_TOUCH_VOICE_RULE: '「ボイス試聴」で頭タッチ区間を登録した音源に適用する共通ルールです。',
     VICTORY_DEFAULT_VOICE: '勝利時に状態に対応するベースボイスがない場合の音源名（拡張子込み）。',
     TURN_START_VOICE_STATUSES: 'ターン開始時の状態をベースボイスに残します。上から最初に一致した状態を採用します。',
     appliedLabel: '付与時の状態名。省略で付与中の効果を優先して自動配色。pink/red/blueで色指定、hiddenで非表示。connectionはepDamagePartsの先頭（M/V/A）から濃いピンクで表示します。',

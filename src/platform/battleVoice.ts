@@ -9,11 +9,37 @@ const urls = Object.fromEntries(Object.entries(assets).map(([path,url]) => [path
 const priority = {base:0, breath:1, end:2, touch:3, card:4, status:5, hp:6, ep:6, peak:7};
 const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
 type Range = {start:number; end:number};
-interface Playing {
-  file: string; event: VoiceEvent; action: number; hit?: symbol; range?: Range; ending?: Range;
-  choice: VoiceChoice;
-  nodes: AudioBufferSourceNode[]; at?: number; offset: number; duration?: number;
+export interface VoiceClip {
+  choice: VoiceChoice; event: VoiceEvent; offset: number; range?: Range; ending?: Range;
+}
+interface VoicePlayback extends VoiceClip {
+  elapsed: number; buffer: AudioBuffer; stops: number[];
+}
+interface Playing extends VoiceClip {
+  file: string; action: number; hit?: symbol;
+  nodes: AudioBufferSourceNode[]; at?: number; duration?: number;
   endAt?: number; released: boolean;
+}
+
+/** Schedule the chosen start and optional ending on the same audio clock. */
+export function scheduleVoiceClip(clip: VoiceClip, buffer: AudioBuffer, ctx: AudioContext, gain: GainNode) {
+  const at = ctx.currentTime;
+  const source = (when:number, offset:number, end?:number) => {
+    const node = ctx.createBufferSource();
+    node.buffer = buffer;
+    node.loop = end === undefined;
+    node.connect(gain);
+    if (end === undefined) node.start(when,offset / 1000);
+    else node.start(when,offset / 1000,(end-offset) / 1000);
+    return node;
+  };
+  const nodes = [source(at,clip.offset,clip.range?.end)];
+  let endAt: number | undefined;
+  if (clip.ending && clip.range) {
+    endAt = at + (clip.range.end-clip.range.start) / 1000;
+    nodes.push(source(endAt,clip.ending.start,clip.ending.end));
+  }
+  return {at, nodes, endAt};
 }
 
 /** One foreground voice, with the latest eligible base underneath. Game logic never waits for audio. */
@@ -27,6 +53,16 @@ export class BattleVoice {
   private frozen = false;
   private disposed = false;
   private gain?: GainNode;
+  private audible = true;
+  private started?: (clip: VoiceClip) => void;
+  onPlaybackStarted(listener: (clip: VoiceClip) => void) {
+    this.started = listener;
+    return () => { if (this.started === listener) this.started = undefined; };
+  }
+  setAudible(audible: boolean) {
+    this.audible = audible;
+    this.updateVolume();
+  }
   private readonly cache = new Map<string, AudioBuffer>();
   private decoding = Promise.resolve();
   private pending?: {file:string; cancel:AbortController; result:Promise<AudioBuffer>};
@@ -35,11 +71,11 @@ export class BattleVoice {
 
   private updateVolume() {
     const {audio} = USER_SETTINGS.value;
-    if (this.gain) this.gain.gain.value = audioGain(audio, 'voice');
+    if (this.gain) this.gain.gain.value = this.audible ? audioGain(audio, 'voice') : 0;
   }
   private pool(event: VoiceEvent, extra: VoiceFacts = {}) {
     return selectVoicePool(event, {...this.facts(event), ...extra}, (file,rule) =>
-      !!this.files[file] && !!cues[file] && (event === 'peak' ? cues[file].peaks.length > 0 : !!(rule.intervals?.length || cues[file].starts.length)));
+      !!this.files[file] && !!cues[file] && (event === 'peak' ? cues[file].peaks.length > 0 : rule.intervals ? cues[file][rule.intervals].length > 0 : cues[file].starts.length > 0));
   }
   beginAction() { this.action++; this.canInterruptPeak = true; }
   endAction() { this.canInterruptPeak = false; }
@@ -106,8 +142,7 @@ export class BattleVoice {
       this.previousPeak = {file:choice.file, ...range};
       if (track.ends.length) ending = pick(track.ends);
     } else if (choice.rule?.intervals) {
-      const [start,end] = pick(choice.rule.intervals);
-      range = {start,end};
+      range = pick(track[choice.rule.intervals]);
     }
     const playback: Playing = {file:choice.file,choice,event,action:this.action,hit,range,ending,
       nodes:[],released:false,offset:range?.start ?? pick(track.starts)};
@@ -120,37 +155,39 @@ export class BattleVoice {
     });
     return playback;
   }
-  private async load(file: string) {
+  async readBuffer(file: string, signal: AbortSignal) {
+    signal.throwIfAborted();
     const cached = this.cache.get(file);
     if (cached) {
       this.cache.delete(file);
       this.cache.set(file, cached);
       return cached;
     }
+    const response = await fetch(this.files[file], {signal});
+    if (!response.ok) throw Error('HTTP ' + response.status);
+    const bytes = await response.arrayBuffer();
+    // Serialize decodes, including requests from other consumers of the same cache.
+    const decode = this.decoding.then(() => {
+      signal.throwIfAborted();
+      return gameAudioContext().decodeAudioData(bytes);
+    });
+    this.decoding = decode.then(() => {}, () => {});
+    const buffer = await decode;
+    signal.throwIfAborted();
+    if (this.disposed) throw new DOMException('Disposed', 'AbortError');
+    this.cache.set(file,buffer);
+    let size = 0;
+    for (const [key, item] of [...this.cache].reverse()) {
+      size += item.length * item.numberOfChannels * 4;
+      if (key !== file && size > 64 * 1024 * 1024) this.cache.delete(key);
+    }
+    return buffer;
+  }
+  private async load(file: string) {
     if (this.pending?.file === file) return this.pending.result;
     this.pending?.cancel.abort();
     const cancel = new AbortController();
-    const result = (async () => {
-      const response = await fetch(this.files[file], {signal:cancel.signal});
-      if (!response.ok) throw Error('HTTP ' + response.status);
-      const bytes = await response.arrayBuffer();
-      // Decoding itself cannot be aborted. Keep fast-forwarded hits from decoding many MP3s concurrently.
-      const decode = this.decoding.then(() => {
-        cancel.signal.throwIfAborted();
-        return gameAudioContext().decodeAudioData(bytes);
-      });
-      this.decoding = decode.then(() => {}, () => {});
-      const buffer = await decode;
-      if (!cancel.signal.aborted) {
-        this.cache.set(file,buffer);
-        let bytes = 0;
-        for (const [key, item] of [...this.cache].reverse()) {
-          bytes += item.length * item.numberOfChannels * 4;
-          if (key !== file && bytes > 64 * 1024 * 1024) this.cache.delete(key);
-        }
-      }
-      return buffer;
-    })();
+    const result = this.readBuffer(file, cancel.signal);
     this.pending = {file,cancel,result};
     try {return await result;} finally { if (this.pending?.cancel === cancel) this.pending = undefined; }
   }
@@ -163,31 +200,17 @@ export class BattleVoice {
       this.updateVolume();
       this.gain.connect(ctx.destination);
     }
-    p.at = ctx.currentTime;
+    Object.assign(p, scheduleVoiceClip(p, buffer, ctx, this.gain));
     p.duration = buffer.duration * 1000;
-    const source = (when:number, offset:number, end?:number) => {
-      const node = ctx.createBufferSource();
-      node.buffer = buffer;
-      node.loop = end === undefined;
-      node.connect(this.gain!);
-      p.nodes.push(node);
-      if (end === undefined) node.start(when,offset / 1000);
-      else node.start(when,offset / 1000,(end-offset) / 1000);
-      return node;
-    };
-    let last = source(p.at,p.offset,p.range?.end);
-    if (p.ending && p.range) {
-      p.endAt = p.at + (p.range.end-p.range.start) / 1000;
-      last = source(p.endAt,p.ending.start,p.ending.end);
-    }
-    last.onended = () => {
+    p.nodes[p.nodes.length - 1].onended = () => {
       if (this.current !== p) return;
       this.clear(); this.resumeBase();
     };
     this.scheduleRelease(p);
+    this.started?.({choice:p.choice, event:p.event, offset:p.offset, range:p.range, ending:p.ending});
   }
   /** Read-only source and timeline of the current playback. */
-  get playback() {
+  get playback(): VoicePlayback | undefined {
     const p = this.current;
     const buffer = p?.nodes[0]?.buffer;
     if (!p || p.at === undefined || !p.duration || !buffer) return;
