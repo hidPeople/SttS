@@ -90,9 +90,10 @@ test('per-file voice choices survive reload, reject stale edits and remain indep
     await fs.writeFile(mapFile,JSON.stringify(map));
     const first = await loadVoiceReview(root,name);
     assert.deepEqual(first.enabled,[160,760]);
+    assert.deepEqual(first.aftershockBreath,[]);
     assert.deepEqual(first.stopOnly,[]);
     assert.deepEqual(await voiceBytes(root,name,sha256),bytes);
-    const edit = { ...first, name, enabled:[360], stopOnly:[760], peaks:[{start:360,end:960}] };
+    const edit = { ...first, name, enabled:[360], stopOnly:[760], peaks:[{start:360,end:960}], aftershockBreath:[{start:360,end:760}] };
     await saveVoiceReview(root,edit);
     await assert.rejects(saveVoiceReview(root,edit),/再読み込み/);
     const loaded = await loadVoiceReview(root,name);
@@ -102,6 +103,7 @@ test('per-file voice choices survive reload, reject stale edits and remain indep
     const reviews = JSON.parse(await fs.readFile(path.join(dir,'voiceReview.json'),'utf8'));
     const normal = buildVoiceIndex(map,{[name]:{...reviews[name], peaks:[]}})[name];
     assert.deepEqual(normal.starts,[360]);
+    assert.deepEqual(normal.aftershockBreath,edit.aftershockBreath);
     assert.deepEqual(normal.stops,[360,760]);
     await assert.rejects(saveVoiceReview(root,{...loaded,name,enabled:[760]}),/終了点/);
     assert.deepEqual((await loadVoiceReview(root,'second.mp3')).enabled,first.enabled);
@@ -116,26 +118,28 @@ test('per-file voice choices survive reload, reject stale edits and remain indep
     }
     await assert.rejects(saveVoiceReview(root,{...empty,name,removed:[{start:0,enabled:false}]}),/削除/);
     const overlapping = [{start:160,end:760},{start:160,end:960},{start:360,end:1000},{start:444,end:760}];
-    const additions = {manual:[444], peaks:overlapping, peakEnds:overlapping, headTouch:overlapping};
+    const additions = {manual:[444], peaks:overlapping, peakEnds:overlapping, headTouch:overlapping, aftershockBreath:overlapping};
     await saveVoiceReview(root,{...empty,name,...additions,enabled:[444]});
     const added = await loadVoiceReview(root,name);
     assert.deepEqual(added.peakEnds, additions.peakEnds);
     assert.deepEqual(added.headTouch, additions.headTouch);
-    for (const key of ['peaks','peakEnds','headTouch']) {
+    for (const key of ['peaks','peakEnds','headTouch','aftershockBreath']) {
         assert.deepEqual(added[key], overlapping);
         await assert.rejects(saveVoiceReview(root,{...added,name,[key]:[...overlapping,overlapping[0]]}),/同じ開始・終了時刻/);
     }
     await assert.rejects(saveVoiceReview(root,{...added,name,peakEnds:[{start:444,end:750}]}),/絶頂終了区間の開始と終了/);
     const removed = [{start:444,enabled:true},{start:760,enabled:false}];
     await assert.rejects(saveVoiceReview(root,{...added,name,removed}),/無効/);
-    await saveVoiceReview(root,{...added,name,enabled:[],removed,peakEnds:undefined});
+    await saveVoiceReview(root,{...added,name,enabled:[],removed,peakEnds:undefined,aftershockBreath:undefined});
     const hidden = await loadVoiceReview(root,name);
     assert.deepEqual(hidden.removed,removed); assert.deepEqual(hidden.peaks,additions.peaks);
     assert.deepEqual(hidden.peakEnds,additions.peakEnds);
     assert.deepEqual(hidden.headTouch,additions.headTouch);
-    await saveVoiceReview(root,{...hidden,name,enabled:[444],removed:[],peakEnds:[]});
+    assert.deepEqual(hidden.aftershockBreath,overlapping);
+    await saveVoiceReview(root,{...hidden,name,enabled:[444],removed:[],peakEnds:[],aftershockBreath:[]});
     const restored = await loadVoiceReview(root,name);
     assert.deepEqual(restored.peakEnds,[]); assert.deepEqual(restored.peaks,additions.peaks);
+    assert.deepEqual(restored.aftershockBreath,[]);
     assert.deepEqual(restored.manual,[444]); assert.deepEqual(restored.enabled,[444]);
     assert.deepEqual(JSON.parse(await fs.readFile(mapFile,'utf8')),map);
     await fs.writeFile(audio,'replacement'); await assert.rejects(voiceBytes(root,name,sha256),/一致/);

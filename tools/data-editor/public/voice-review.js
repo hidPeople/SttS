@@ -1,6 +1,13 @@
 import { cueRuns, reviewIntervals, segmentAt, selectedIntervals, selectedRuns } from './voice-segments.js';
 
-const rangeColors = {peaks: '#e6a8cc', peakEnds: '#edb471', headTouch: '#78cf93'};
+const rangeTypes = {
+    peaks: {label: '絶頂区間', color: '#e6a8cc'},
+    peakEnds: {label: '絶頂終了区間', color: '#edb471'},
+    headTouch: {label: '頭タッチ区間', color: '#78cf93'},
+    aftershockBreath: {label: '余韻消費区間', color: '#90bbff'},
+};
+const rangeKeys = Object.keys(rangeTypes);
+const copyRanges = source => Object.fromEntries(rangeKeys.map(key => [key, structuredClone(source[key] ?? [])]));
 const fmt = ms => {
     const t = Math.max(0, Math.round(ms));
     return Math.floor(t / 60000) + ':' + String(Math.floor(t / 1000) % 60).padStart(2, '0') + '.' + String(t % 1000).padStart(3, '0');
@@ -39,11 +46,9 @@ export function createVoiceReview(panel, api, token) {
         <label class="voice-minimum">最小再生時間 <output data-id="minimumLabel" for="voice-minimum">無効</output>
           <input id="voice-minimum" data-id="minimum" type="range" min="0" max="10" step="any" value="0" aria-label="最小再生時間（秒）" aria-valuetext="無効"></label>
         次の区切りまで</th><th aria-label="区切りの削除と復元"></th></tr></thead><tbody data-id="rows"></tbody></table></div>
-      <small>波形上端の白は保存値、緑は編集中の開始地点、青は終了点です。初回の保存値には自動候補を表示します。下端の桃色は絶頂区間、橙色は絶頂終了区間、緑色は頭タッチ区間です。</small>
-      </section><section><h2>絶頂区間</h2>
-      <button data-id="add">選択区間を絶頂区間として追加</button><ul data-id="peaks"></ul>
-      <h2>絶頂終了区間</h2><button data-id="addEnd">選択区間を絶頂終了区間として追加</button><ul data-id="peakEnds"></ul>
-      <h2>頭タッチ区間</h2><button data-id="addHead">選択区間を頭タッチ区間として追加</button><ul data-id="headTouch"></ul></section></div>
+      <small>波形上端の白は保存値、緑は編集中の開始地点、青は終了点です。初回の保存値には自動候補を表示します。下端の桃色は絶頂区間、橙色は絶頂終了区間、緑色は頭タッチ区間、水色は余韻消費区間です。</small>
+      </section><section>${rangeKeys.map(key => `<h2>${rangeTypes[key].label}</h2>
+        <button data-id="add-${key}">選択区間を${rangeTypes[key].label}として追加</button><ul data-id="${key}"></ul>`).join('')}</section></div>
     </fieldset></div>`;
     const el = Object.fromEntries([...panel.querySelectorAll('[data-id]')].map(n => [n.dataset.id, n]));
     const drafts = new Map();
@@ -68,9 +73,7 @@ export function createVoiceReview(panel, api, token) {
     function hasChanges(draft) {
         return draft.enabled.size !== draft.savedEnabled.size || [...draft.enabled].some(ms => !draft.savedEnabled.has(ms))
             || draft.stopOnly.size !== draft.savedStopOnly.size || [...draft.stopOnly].some(ms => !draft.savedStopOnly.has(ms))
-            || JSON.stringify(draft.peaks) !== JSON.stringify(draft.savedPeaks)
-            || JSON.stringify(draft.peakEnds) !== JSON.stringify(draft.savedPeakEnds)
-            || JSON.stringify(draft.headTouch) !== JSON.stringify(draft.savedHeadTouch)
+            || rangeKeys.some(key => JSON.stringify(draft[key]) !== JSON.stringify(draft.savedRanges[key]))
             || JSON.stringify(draft.manual) !== JSON.stringify(draft.savedManual)
             || JSON.stringify(draft.removed) !== JSON.stringify(draft.savedRemoved);
     }
@@ -148,17 +151,15 @@ export function createVoiceReview(panel, api, token) {
         if (playingRange) {
             const {key, range} = playingRange;
             const left = x(range.start), width = Math.max(1, x(range.end) - left);
-            g.fillStyle = rangeColors[key] + '55';
+            g.fillStyle = rangeTypes[key].color + '55';
             g.fillRect(left, 0, width, h);
-            g.strokeStyle = rangeColors[key];
+            g.strokeStyle = rangeTypes[key].color;
             g.strokeRect(left, 1, width, h - 2);
         }
-        g.fillStyle = rangeColors.peaks;
-        for (const p of data.peaks) g.fillRect(x(p.start), h - 6, x(p.end) - x(p.start), 5);
-        g.fillStyle = rangeColors.peakEnds;
-        for (const p of data.peakEnds) g.fillRect(x(p.start), h - 12, x(p.end) - x(p.start), 5);
-        g.fillStyle = rangeColors.headTouch;
-        for (const p of data.headTouch) g.fillRect(x(p.start), h - 18, x(p.end) - x(p.start), 5);
+        rangeKeys.forEach((key, i) => {
+            g.fillStyle = rangeTypes[key].color;
+            for (const p of data[key]) g.fillRect(x(p.start), h - 6 * (i + 1), x(p.end) - x(p.start), 5);
+        });
         el.extent.textContent = fmt(viewStart) + ' – ' + fmt(viewStart + length);
         cursor(displayMs);
     }
@@ -191,9 +192,7 @@ export function createVoiceReview(panel, api, token) {
         if (!selectionOnly) for (const [ms, cell] of deletedSavedCells) cell.textContent = data.savedEnabled.has(ms) ? '開始' : data.savedStopOnly.has(ms) ? '終了' : '—';
         el.counts.textContent = `試聴 ${selected.size}区間 ／ 有効 ${data.enabled.size}地点`;
         el.play.disabled = !selected.size;
-        el.add.disabled = !selected.size;
-        el.addEnd.disabled = !selected.size;
-        el.addHead.disabled = !selected.size;
+        for (const key of rangeKeys) el['add-' + key].disabled = !selected.size;
         draw();
     }
     function select(index, toggle, extend, ms = data.segments[index].start) {
@@ -275,7 +274,7 @@ export function createVoiceReview(panel, api, token) {
                 const range = runs[0];
                 playingRange = {key: rangeKey, range};
                 rangeRows.get(range).setAttribute('aria-current', 'true');
-                panel.style.setProperty('--voice-playing-color', rangeColors[rangeKey]);
+                panel.style.setProperty('--voice-playing-color', rangeTypes[rangeKey].color);
                 place(range.start);
                 draw();
             }
@@ -410,7 +409,8 @@ export function createVoiceReview(panel, api, token) {
             el.rows.append(tr);
             rowControls.push({tr, time, enable, enableCell, stopOnly, stopCell, preview, saved});
         }
-        renderRanges('peaks'); renderRanges('peakEnds'); renderRanges('headTouch'); sync();
+        rangeKeys.forEach(renderRanges);
+        sync();
         el.table.scrollTop = scroll;
         if (focusPosition) {
             const tr = rowControls[anchor].tr;
@@ -426,8 +426,7 @@ export function createVoiceReview(panel, api, token) {
         ctx = buffer = envelope = data = null;
         el.rows.replaceChildren(); rowControls = [];
         deletedSavedCells.clear();
-        el.peaks.replaceChildren();
-        el.peakEnds.replaceChildren(); el.headTouch.replaceChildren();
+        for (const key of rangeKeys) el[key].replaceChildren();
         el.clock.value = ''; el.extent.textContent = ''; el.counts.textContent = '';
         el.wave.width = el.wave.width; el.cursor.hidden = true;
         el.work.disabled = true; el.save.disabled = true; el.pan.hidden = true;
@@ -458,8 +457,7 @@ export function createVoiceReview(panel, api, token) {
                 throw Error('この音源の保存内容が別の画面で変更されました。再読み込みして確認してください。');
             data = pending?.dirty ? pending : {...raw, original:raw.segments, enabled:new Set(raw.enabled), savedEnabled:new Set(raw.enabled),
                 stopOnly:new Set(raw.stopOnly), savedStopOnly:new Set(raw.stopOnly),
-                savedManual:[...raw.manual], savedRemoved:structuredClone(raw.removed), savedPeaks:structuredClone(raw.peaks),
-                savedPeakEnds:structuredClone(raw.peakEnds), savedHeadTouch:structuredClone(raw.headTouch), dirty:false};
+                savedManual:[...raw.manual], savedRemoved:structuredClone(raw.removed), savedRanges:copyRanges(raw), dirty:false};
             drafts.set(name, data);
             buffer = decoded; envelope = makeEnvelope(buffer);
             selected = new Set([0]); anchor = 0; viewStart = 0;
@@ -550,33 +548,28 @@ export function createVoiceReview(panel, api, token) {
         data[key].push(...additions); data[key].sort((a,b) => a.start - b.start || a.end - b.end);
         changed(); renderRanges(key); draw();
     }
-    el.add.onclick = () => addRanges('peaks', '絶頂区間');
-    el.addEnd.onclick = () => addRanges('peakEnds', '絶頂終了区間');
-    el.addHead.onclick = () => addRanges('headTouch', '頭タッチ区間');
+    for (const key of rangeKeys) el['add-' + key].onclick = () => addRanges(key, rangeTypes[key].label);
     el.discard.onclick = () => {
         const draft = drafts.get(name);
         if (!draft?.dirty || draft.saving) return;
         if (draft !== data) { drafts.delete(name); load(name); return; }
         draft.stopOnly = new Set(draft.savedStopOnly);
-        draft.enabled = new Set(draft.savedEnabled); draft.peaks = structuredClone(draft.savedPeaks);
-        draft.peakEnds = structuredClone(draft.savedPeakEnds);
-        draft.headTouch = structuredClone(draft.savedHeadTouch);
+        draft.enabled = new Set(draft.savedEnabled);
+        Object.assign(draft, copyRanges(draft.savedRanges));
         draft.manual = [...draft.savedManual]; draft.removed = structuredClone(draft.savedRemoved);
         stop(); endDrag(); renderRows(true); changed(); message('下書きを破棄し、保存値に戻しました。');
     };
     el.save.onclick = async () => {
-        const draft = data, enabled = [...draft.enabled], stopOnly = [...draft.stopOnly], peaks = structuredClone(draft.peaks);
-        const peakEnds = structuredClone(draft.peakEnds), headTouch = structuredClone(draft.headTouch);
+        const draft = data, enabled = [...draft.enabled], stopOnly = [...draft.stopOnly], ranges = copyRanges(draft);
         const manual = [...draft.manual], removed = structuredClone(draft.removed);
         try {
             draft.saving = api('voice-review', {name, mapRevision:draft.mapRevision, revision:draft.revision,
-                enabled, stopOnly, peaks, peakEnds, headTouch, manual, removed});
+                enabled, stopOnly, ...ranges, manual, removed});
             marked();
             const result = await draft.saving;
             draft.revision = result.revision;
             draft.savedStopOnly = new Set(stopOnly);
-            draft.savedEnabled = new Set(enabled); draft.savedPeaks = peaks;
-            draft.savedPeakEnds = peakEnds; draft.savedHeadTouch = headTouch;
+            draft.savedEnabled = new Set(enabled); draft.savedRanges = ranges;
             draft.savedManual = manual; draft.savedRemoved = removed;
             draft.dirty = hasChanges(draft);
             draft.stale = false;

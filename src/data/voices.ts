@@ -4,7 +4,7 @@ export type VoiceEvent = 'base' | 'card' | 'ep' | 'hp' | 'peak' | 'status' | 'br
 export interface VoiceRule {
   event: VoiceEvent;
   when: (string | readonly string[])[];
-  intervals?: 'headTouch'; // voiceReview.jsonの同名区間から抽選。
+  intervals?: 'headTouch' | 'aftershockBreath'; // 指定時はvoiceReview.jsonの同名区間から抽選。省略時は通常の開始候補を使う（絶頂は専用区間）。
 }
 const rule = (event: VoiceEvent) => (...when: VoiceRule['when']): VoiceRule => ({event, when});
 const base = rule('base'), ep = rule('ep'), peak = rule('peak'), card = rule('card');

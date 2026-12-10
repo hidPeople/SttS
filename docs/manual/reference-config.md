@@ -1261,7 +1261,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | --- | --- | --- | --- |
 | <code>event</code> | 必須 | <code>VoiceEvent</code> |  |
 | <code>when</code> | 必須 | <code>(string &#124; readonly string[])[]</code> |  |
-| <code>intervals</code> | 任意 | <code>"headTouch" &#124; undefined</code> | voiceReview.jsonの同名区間から抽選。 |
+| <code>intervals</code> | 任意 | <code>"headTouch" &#124; "aftershockBreath" &#124; undefined</code> | 指定時はvoiceReview.jsonの同名区間から抽選。省略時は通常の開始候補を使う（絶頂は専用区間）。 |
 
 ### VICTORY_DEFAULT_VOICE
 

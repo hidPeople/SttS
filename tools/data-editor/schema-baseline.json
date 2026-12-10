@@ -358,7 +358,7 @@
   },
   "src/data/voices.ts": {
     "VoiceEvent": "export type VoiceEvent = 'base' | 'card' | 'ep' | 'hp' | 'peak' | 'status' | 'breath' | 'touch';",
-    "VoiceRule": "export interface VoiceRule { event: VoiceEvent; when: (string | readonly string[])[]; intervals?: 'headTouch'; // voiceReview.jsonの同名区間から抽選。 }",
+    "VoiceRule": "export interface VoiceRule { event: VoiceEvent; when: (string | readonly string[])[]; intervals?: 'headTouch' | 'aftershockBreath'; // 指定時はvoiceReview.jsonの同名区間から抽選。省略時は通常の開始候補を使う（絶頂は専用区間）。 }",
     "const rule": "(event: VoiceEvent) => (...when: VoiceRule[\"when\"]) => VoiceRule",
     "const base": "(...when: VoiceRule[\"when\"]) => VoiceRule",
     "const ep": "(...when: VoiceRule[\"when\"]) => VoiceRule",
