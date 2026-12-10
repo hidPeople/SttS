@@ -2738,7 +2738,7 @@ export class BattleScene extends Phaser.Scene {
     if (changed !== 0) {
       result.onApplied?.(context);
       const show = (total: number) => this.addGlobalFlavorEvent(FLAVOR_EVENTS.Effect.EnergyChange, {
-        ...context, flavorValues: { signedAmount: `${total > 0 ? '+' : ''}${total}` },
+        ...context, flavorValues: { signedAmount: `${total > 0 ? '+' : ''}${total}`, energySpent: Math.max(0, -total) },
       });
       if (this.orgasmPresentation) this.orgasmPresentation.sum(this.player, 'energy', changed, show);
       else show(changed);

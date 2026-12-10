@@ -1935,7 +1935,7 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `5c2d8643717ae289b03eab0a61c826fd59806410d696b02c4fb79450769c6120`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `de5b9ef4d33d297b8cf6683b63777db50908c8db4716276e8a6f8ac4f9f90cda`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -1957,7 +1957,7 @@ const BGM_BINDINGS = {
 | src/data/effectBuilders.ts | a1477c8803209dfbe9977255d011ae6ab7be4cbe10c65c22330ab5c3e49da2ef |
 | src/data/enemies.ts | 01aee63fa641bcb4eb641d5341f325ce57012b81791dc56883d89fb7b7d47447 |
 | src/data/eventBattles.ts | 42b1e741e7974ca1f7b7c99a008c3eed5eed609a5f98817736c40232735af07b |
-| src/data/flavorCatalog.ts | 743b1e9aef4d9b3e4c5cd1449730ee75a1f1224dc46f9a616147dc01eafa4581 |
+| src/data/flavorCatalog.ts | 75990f9bcbd895862803d7a2194e8a6764cfec2af8d5fbfc230838b7a35cc287 |
 | src/data/playerStates.ts | 87ae5f54d08c698d6734b34abd1519f75d2e6fab1b1baf0229a05db313f5917c |
 | src/data/portraitTouch.ts | 7cfb354296094b1c758dc7bae226d9b3c1028538a31a606c6d2f041a4043984b |
 | src/data/relics.ts | f4799ec835e5e6fb10d893888182033d406a5ecbcb0e5c5065878de5f47a2fb1 |
@@ -1973,7 +1973,7 @@ const BGM_BINDINGS = {
 | src/models/statusRestrictions.ts | 2fb5dc9dce6090496f9222f0392472bd08e7ccc4a137026c419937b98fb4ae5c |
 | src/models/statusRuntime.ts | 891eb8733e620380dd3c37bd880cca4b4fef6777e02891344ef33bfa8a93b067 |
 | src/models/types.ts | b36e17f8671b9c8c97e822929ed7ee3a2f3490f55c6ae88afef56b815debbb73 |
-| src/scenes/BattleScene.ts | 389ee2718686e9a621f6ec02cfc5d037ff09d598260690417ba129ee35bb65f4 |
+| src/scenes/BattleScene.ts | 6a9fb71a409f9696ff4b27a2b5e6522e46c32bda63099cef2ddc71e06342cf43 |
 | src/scenes/DefeatEventScene.ts | 985a85c2131be1d2bfe05abb424efe747b7c581a160e6c0263bb3ed5a4a8c69f |
 | src/ui/battleLogStyle.ts | ff5526c7c6a9d7b3a712f394076fd35949b1ffd68782d8df12f269177756d88c |
 | src/ui/conversation.ts | 19f7c73f8d12c9436eebd5a3a2e8323a760c062febef9352474dd20cce4476ec |

@@ -789,7 +789,11 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
     { kind: 'system', text: l('{source}: recover EP reserve', '{source}：EPリセット下限を回復') },
   ],
   [FLAVOR_EVENTS.Effect.EnergyChange]: [
-    { kind: 'system', text: l('{source}: {signedAmount} energy', '{source}：エナジー{signedAmount}') },
+    {
+      conditions: [condition('flavorValue', 'gt', { valueKey: 'energySpent', value: 0 })],
+      lines: [{ kind: 'system', text: l('{source}: {signedAmount} energy', '{source}：エナジー消耗 {energySpent}') }],
+    },
+    { lines: [{ kind: 'system', text: l('{source}: {signedAmount} energy', '{source}：エナジー{signedAmount}') }] },
   ],
   [FLAVOR_EVENTS.Effect.HpHeal]: [
     { kind: 'system', text: l('{target} heals {amount} HP', '{target}がHPを{amount}回復') },

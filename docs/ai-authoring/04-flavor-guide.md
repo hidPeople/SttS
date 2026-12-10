@@ -378,7 +378,7 @@ Card.ResolvedでplayerCummedだけを条件にする候補や、playerCummedとe
 | Effect.SetEpRatio | 共通。EPを割合指定で設定後 | amount:N（設定後のEP） |
 | Effect.RetainBlock | 共通。Block持越し設定 | 専用値なし |
 | Effect.EpReserveHeal | 共通。EP下限の回復処理 | 専用amountなし |
-| Effect.EnergyChange | 共通。実際にエナジーが変化 | signedAmount:T。符号付き文字列であり数値条件不可 |
+| Effect.EnergyChange | 共通。実際にエナジーが変化 | signedAmount:T は符号付き文字列。energySpent:N は実際の消耗量（増加時は0） |
 | Effect.HpHeal | 共通。HP回復 | target:T、amount:N（回復量） |
 | Effect.EpHeal | 共通。EP減少 | target:T、amount:N（渡された効果量。実減少量と同一とは限らない） |
 | Effect.BlockGain | 共通。Block付与 | target:T、amount:N |
