@@ -1,4 +1,3 @@
-import type Phaser from 'phaser';
 import type { VoiceChoice } from '../models/voiceSelection';
 import type { BattleVoice, VoiceClip } from '../platform/battleVoice';
 import { historyLabel, VoiceHistory } from './voiceHistory';
@@ -7,6 +6,8 @@ import { selectedVoiceConditions, playingSection } from './voiceReadout';
 import { BGM } from '../platform/bgm';
 import { GAME_FONT } from '../ui/fonts';
 import { isDebugMode } from './debugMode';
+import type { BattleScene } from '../scenes/BattleScene';
+import { installPortraitReadout } from './portraitReadout';
 
 // DEBUG_MODE_START
 const width = 252, waveHeight = 36;
@@ -14,8 +15,9 @@ const eventLabels = { base: 'ベース', card: 'カード', touch: 'タッチ', 
   ep: 'EPダメージ', peak: '絶頂', end: '絶頂終了', breath: '余韻消費' };
 const seconds = (ms: number) => (ms / 1000).toFixed(2);
 
-export function installBattleAudioMonitor(scene: Phaser.Scene, voice: BattleVoice): void {
+export function installBattleAudioMonitor(scene: BattleScene, voice: BattleVoice): void {
   if (!isDebugMode()) return;
+  installPortraitReadout(scene);
   const root = scene.add.container(1270 - width, 54).setDepth(5999);
   const waveBg = scene.add.rectangle(0, 0, width, waveHeight, 0x11151e, .88).setOrigin(0);
   const wave = scene.add.graphics();

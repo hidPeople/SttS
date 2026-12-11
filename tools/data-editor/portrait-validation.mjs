@@ -22,12 +22,14 @@ export function validatePortraitModels(root, placements, factors) {
   const node=factors.declarations.find(d=>d.name==='PORTRAIT_FACTORS')?.node;
   const rules=literal(node);
   if (rules) {
-    const array = key => Array.isArray(rules[key]) ? rules[key] : [];
+    const groups = Array.isArray(rules.priority) ? rules.priority : [];
+    const array = key => groups.flatMap(group =>
+      group?.type === key && Array.isArray(group.factors) ? group.factors : []);
     const aliases = placements.declarations.find(d => d.name === 'CHARACTER_PORTRAIT_CARD_ALIASES')?.node.entries ?? [];
     for (const entry of aliases) {
       const target = entry.node.value;
       if (!array('cards').includes(entry.key) || !array('cards').includes(target))
-        add(placements, entry.node, '立ち絵のカード共通参照は、左右ともPORTRAIT_FACTORS.cardsに登録したカードIDを指定してください。');
+        add(placements, entry.node, '立ち絵のカード共通参照は、左右とも優先順の cards グループに登録したカードIDを指定してください。');
       if (aliases.some(other => other.key === target))
         add(placements, entry.node, '立ち絵のカード共通参照は連鎖・循環できません。最終参照先のカードIDを直接指定してください。');
     }

@@ -5,7 +5,7 @@ import { drawPortraitGame, portraitGameRect, previewGamePoint, draggedPlacement 
 import { createCardArtworkEditor } from './card-artwork-editor.js';
 import { createSelectionGlowPreview } from './selection-glow-preview.js';
 import { updateCardArtworkSource } from './card-artwork-edit.js';
-import { referenceFieldRule } from './reference-fields.js';
+import { referenceFieldRule, referenceKey } from './reference-fields.js';
 import { spriteValues as readSpriteValues, literal } from './sprite-values.js';
 import { labels, explain } from './help.js';
 import { createSpriteChecker } from './sprite-checker.js';
@@ -13,7 +13,7 @@ import { updateSpriteSource } from './sprite-edit.js';
 import { createPortraitAnchorEditor, beginPortraitAnchorDrag, previousPortraitAnchors, portraitDetailRect, zoomPortraitDetail, pointInImage, snapshotPlacement, updatePortraitSource } from './portrait-anchors.js';
 import { numericPolicy, numericWarnings, duplicateIdentifierStarts, updateLiteralModel, isColorField } from './field-policy.js';
 import { EditorSession } from './editor-session.js';
-import { createPortraitBranches } from './portrait-branches.js';
+import { createPortraitBranches, groupNames } from './portrait-branches.js';
 import { createVoiceReview } from './voice-review.js';
 const $ = id => document.getElementById(id);
 const token = document.querySelector('meta[name=editor-token]').content;
@@ -299,6 +299,12 @@ function definitionFor(n, key) {
     return rule ? catalog.refs[rule[0]]?.find(r => (r[rule[1]] ?? r.key) === n.value)?.definition : undefined;
 }
 function optionLabel(value, key) {
+    if (declaration === 'PORTRAIT_FACTORS' && key === 'type' && groupNames[value])
+        return `${groupNames[value]} · ${value}`;
+    if (key === 'playerState') {
+        const label = catalog.refs.playerStates?.find(state => state.key === value)?.label;
+        if (label && label !== value) return `${label} (${value})`;
+    }
     const translated = { relic: 'レリック', status: '状態異常', enemyTrait: '敵の性質', bodyPartStatus: '部位の状態', activeCardSelfEpPart: '使用中カードのEP自傷部位', playerState: 'プレイヤー状態', Breathless: '息も絶え絶え', Aroused: '興奮状態', Gagged: '口がふさがれている', BoundOrConnected: '拘束・挿入・侵入のいずれか', insert: '挿入', intruded: '侵入', male: '男性', softBody: '軟体', sexToy: '性玩具', has: '有', notHas: '無', eq: '一致', notEq: '不一致', gt: '超', gte: '以上', lt: '未満', lte: '以下', quote: '台詞', narration: '描写', system: 'システム', player: 'プレイヤー', self: '実行主体', selectedEnemy: 'カード解決対象敵', triggerEnemy: '発火元の敵', allEnemies: '敵全体' };
     if (['kind', 'operator', 'target', 'enemyTrait', 'enemyTraits', 'bodyPartStatusKinds', 'playerState'].includes(key) && translated[value])
         return `${translated[value]} (${value})`;
@@ -411,7 +417,9 @@ function field(n, key, context = {}, property, depth = 0) {
     if (n.requiredByLogic) property = { ...property, optional: false };
     const title = element('div', undefined, 'field-label');
     const fieldLabels = { kind: '種類', target: '対象', amount: '数値', operator: '判定', relicId: 'レリック', status: '状態異常', value: '比較値', en: '英語 (en)', ja: '日本語 (ja)', text: 'テキスト文', flavors: 'フレーバー', conditions: '条件', displayNameRules: '条件付きカード名', enemyTrait: '敵の性質', enemyTraits: '敵の性質（複数）', parts: '対象部位', bodyPartStatusKinds: '状態種別', playerState: 'プレイヤー状態' };
-    title.append(element('span', fieldLabels[key] ?? key));
+    const portraitLabel = declaration === 'PORTRAIT_FACTORS'
+        ? ({ priority: '優先順', type: '分類', ...groupNames })[key] : undefined;
+    title.append(element('span', portraitLabel ?? fieldLabels[key] ?? key));
     const tip = element('span', '?', 'tip');
     tip.tabIndex = 0;
     tip.dataset.help = explain(key, schema(n), property);
@@ -518,7 +526,7 @@ function field(n, key, context = {}, property, depth = 0) {
                         throw Error('登録キーを入力してください。'); const entries = rawEntries(n); entries[i] = { ...e, key: rename.value, keySource: propertyKey(rename.value) }; await replace(n, objectText(n, entries)); });
                     item.append(rename);
                 }
-                item.append(field(e.node, e.key ?? '参照先', ctx, p, depth + 1));
+                item.append(field(e.node, referenceKey(e.key, n, declaration) ?? '参照先', ctx, p, depth + 1));
                 body.append(item);
             });
             const available = (s.properties ?? []).filter(p => !n.entries.some(e => e.key === p.name));
@@ -568,7 +576,18 @@ function field(n, key, context = {}, property, depth = 0) {
             if (itemS?.kind === 'union') {
                 const choice = element('select');
                 choice.setAttribute('aria-label', '追加する形式');
-                itemS.variants.forEach(id => { const opt = element('option', model.schemas[id].name); opt.value = id; choice.append(opt); });
+                itemS.variants.forEach(id => {
+                    const variantSchema = model.schemas[id];
+                    let label = variantSchema.name;
+                    if (declaration === 'PORTRAIT_FACTORS' && key === 'priority') {
+                        const type = variantSchema.properties.find(p => p.name === 'type');
+                        const group = model.schemas[type.schema].values[0];
+                        label = optionLabel(group, 'type');
+                    }
+                    const opt = element('option', label);
+                    opt.value = id;
+                    choice.append(opt);
+                });
                 variant = choice.value;
                 choice.onchange = () => variant = choice.value;
                 addRow.append(choice);

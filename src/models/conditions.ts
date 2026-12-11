@@ -1,5 +1,6 @@
 import type { BattleEventContext, ConditionDefinition, ConditionTarget, EnemyDefinition, EnemyTrait, EpDamagePart, StatusEffect } from './types';
-import { PLAYER_STATE_CONDITIONS } from '../data/playerStates';
+import { PLAYER_STATE_CONDITIONS, type PlayerState, type PlayerStateDefinition } from '../data/playerStates';
+import { STATUS_DESCRIPTIONS } from '../data/statuses';
 
 type StatusHolder = {
   hp: number;
@@ -22,7 +23,35 @@ export function evaluateConditions(
   return conditions.every((condition) => evaluateCondition(condition, context));
 }
 
-function evaluateCondition(condition: ConditionDefinition, context: BattleEventContext): boolean {
+const stateKeys = Object.keys(PLAYER_STATE_CONDITIONS) as PlayerState[];
+
+export function playerStateValues(context: BattleEventContext): Record<PlayerState, number> {
+  const values = {} as Record<PlayerState, number>;
+  for (const key of stateKeys) values[key] = playerStateLevel(key, context);
+  return values;
+}
+
+function playerStateLevel(key: PlayerState, context: BattleEventContext, parents: readonly PlayerState[] = []): number {
+  const definition: PlayerStateDefinition = PLAYER_STATE_CONDITIONS[key];
+  if (!definition || parents.includes(key)) return 0;
+  const path = [...parents, key];
+  const matched = definition.anyOf.some(group => group.every(condition => evaluateCondition(condition, context, path)));
+  const statuses = context.player.statuses;
+  let level = matched ? 1 : 0;
+  if (definition.sumStacks) {
+    const total = definition.sumStacks.reduce((sum, id) => sum + (statuses.get(id) ?? 0), 0);
+    level = Math.max(level, total);
+  }
+  if (definition.rankGroup) {
+    for (const [id, count] of statuses) {
+      const status = STATUS_DESCRIPTIONS[id];
+      if (count > 0 && status?.exclusiveGroup === definition.rankGroup) level = Math.max(level, status.groupRank ?? 1);
+    }
+  }
+  return level;
+}
+
+function evaluateCondition(condition: ConditionDefinition, context: BattleEventContext, parents?: readonly PlayerState[]): boolean {
   if (condition.kind === 'status') {
     return evaluateStatusCondition(condition, context);
   }
@@ -45,9 +74,11 @@ function evaluateCondition(condition: ConditionDefinition, context: BattleEventC
   }
 
   if (condition.kind === 'playerState') {
-    const definition = condition.playerState ? PLAYER_STATE_CONDITIONS[condition.playerState] : undefined;
-    const matched = definition?.anyOf.some((group) => evaluateConditions(group, context)) ?? false;
-    return condition.operator === 'notHas' ? !matched : condition.operator === 'has' && matched;
+    if (!condition.playerState) return false;
+    const level = playerStateLevel(condition.playerState, context, parents);
+    if (condition.operator === 'has') return level > 0;
+    if (condition.operator === 'notHas') return level === 0;
+    return compareValue(level, condition.operator, condition.value);
   }
 
   const value = conditionValue(condition, context);

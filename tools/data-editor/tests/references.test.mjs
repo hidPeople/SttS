@@ -3,7 +3,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import { REFERENCE_FIELDS } from '../public/reference-fields.js';
+import { REFERENCE_FIELDS, referenceKey, referenceFieldRule } from '../public/reference-fields.js';
+
+test('portrait groups use their own factor references without affecting other definitions',()=>{
+ for(const [type,group] of Object.entries({states:'playerStates',statuses:'statuses',cards:'cards',relics:'relics'})){
+  const parent={entries:[{key:'type',node:{value:type}}]};
+  const key=referenceKey('factors',parent,'PORTRAIT_FACTORS');
+  assert.deepEqual(referenceFieldRule(key,'PORTRAIT_FACTORS'),[group,'key']);
+  assert.equal(referenceKey('factors',parent,'OTHER'),'factors');
+ }
+});
 
 const parse=file=>ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
 test('editor reference map serves the same dropdown and validation fields',()=>{

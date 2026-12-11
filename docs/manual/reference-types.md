@@ -623,7 +623,9 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](assets.md)
 
-<code>'Death'</code>
+関連する型: [PlayerState](reference-types.md#playerstate)
+
+<code>'Death' &#124; PlayerState</code>
 
 ## PortraitConnection
 
@@ -631,7 +633,7 @@
 
 <code>'hasInserted' &#124; 'hasIntruded'</code>
 
-## PortraitFactorRules
+## PortraitFactorLists
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](assets.md)
 
@@ -646,8 +648,26 @@
 | <code>events</code> | 必須 | <code>PortraitEvent[]</code> | 前ほど優先。既定では絶頂をEPdamageより前に置く。 |
 | <code>cards</code> | 必須 | <code>string[]</code> | cards.tsのID。そのターン最後に使ったカード。他カード使用または次ターン開始まで有効。 |
 | <code>percentComparisons</code> | 必須 | <code>PortraitPercentStat[]</code> | 有効な割合比較対象。前ほど優先。 |
-| <code>interactions</code> | 必須 | <code>PortraitInteraction[]</code> | マウス操作の要因。優先度はdata側の配列位置で指定。 |
-| <code>ThresholdOrder</code> | 必須 | <code>'stricter' &#124; 'looser'</code> | 同じ要因・同方向の閾値が競合する場合の優先順。配列でない設定の記述位置は優先度に影響しない。 |
+| <code>interactions</code> | 必須 | <code>PortraitInteraction[]</code> | マウス操作の要因。 |
+
+## PortraitPriorityGroup
+
+定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](assets.md)
+
+関連する型: [PortraitFactorLists](reference-types.md#portraitfactorlists)
+
+<code>{ [K in keyof PortraitFactorLists]: { type: K; factors: PortraitFactorLists[K]; }; }[keyof PortraitFactorLists]</code>
+
+## PortraitFactorRules
+
+定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](assets.md)
+
+関連する型: [PortraitPriorityGroup](reference-types.md#portraitprioritygroup)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>priority</code> | 必須 | <code>PortraitPriorityGroup[]</code> | 上のグループほど優先。同じ分類を複数の位置に分けられる。 |
+| <code>ThresholdOrder</code> | 必須 | <code>'stricter' &#124; 'looser'</code> | 同じ要因・同方向の閾値が競合する場合の優先順。 |
 
 ## SpriteDefinition
 
@@ -1157,12 +1177,14 @@
 
 定義: [src/data/playerStates.ts](../../src/data/playerStates.ts) ／ [使い方](effects.md)
 
-関連する型: [LocalizedText](reference-types.md#localizedtext) / [ConditionDefinition](reference-types.md#conditiondefinition)
+関連する型: [LocalizedText](reference-types.md#localizedtext) / [ConditionDefinition](reference-types.md#conditiondefinition) / [StatusEffect](reference-types.md#statuseffect)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
 | <code>name</code> | 必須 | <code>LocalizedText</code> | LocalizedText（l(en, ja)） |
 | <code>anyOf</code> | 必須 | <code>ConditionDefinition[][]</code> |  |
+| <code>rankGroup</code> | 任意 | <code>string</code> |  |
+| <code>sumStacks</code> | 任意 | <code>StatusEffect[]</code> |  |
 
 ## PlayerState
 

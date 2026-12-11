@@ -6,7 +6,7 @@ import { buildVoiceIndex } from '../scripts/voice-index.mjs';
 
 const server = await createServer({ server: { middlewareMode:true, hmr:false, ws:false }, appType:'custom' });
 const { VOICE_TRACKS } = await server.ssrLoadModule('/src/data/voices.ts');
-const { selectVoicePool } = await server.ssrLoadModule('/src/models/voiceSelection.ts');
+const { selectVoicePool, voiceAllowed } = await server.ssrLoadModule('/src/models/voiceSelection.ts');
 const { nextVoiceStop, VoicePieceCache } = await server.ssrLoadModule('/src/platform/voiceStream.ts');
 const {pieceMs, leadMs} = await server.ssrLoadModule('virtual:voice-media');
 const { BattleVoice } = await server.ssrLoadModule('/src/platform/battleVoice.ts');
@@ -70,11 +70,21 @@ test('breath uses remaining stacks per action and fainted voices exclude all low
     assert.deepEqual(choices('breath',facts),[file]);
     assert.deepEqual(choices('breath',{...facts,Gagged:1}),[remaining ? '43' : '09']);
   }
-  const facts = {Fainted:1,Gagged:1,Aftershocks:20,Starvation:1,'touch:head':1,'card:blowjob':1};
+  const facts = {Fainted:1,Aftershocks:20,Starvation:1,'touch:head':1,'card:blowjob':1};
   for (const [event,file] of Object.entries({base:'13',ep:'16',peak:'15',breath:'14',card:null,touch:null,status:null,hp:null})) {
     assert.deepEqual(choices(event,facts),file ? [file] : []);
+    assert.deepEqual(choices(event,{...facts,Gagged:1}),[]);
     assert.deepEqual(choices(event,{...facts,Death:1}),[]);
   }
+});
+
+test('Gagged only permits compatible tracks even for unconditional and touch rules', () => {
+  const allowed = Object.keys(VOICE_TRACKS).filter(file => voiceAllowed({Gagged:1},file));
+  assert.deepEqual(allowed.map(file => file.slice(0,2)),
+    ['03','04','05','06','07','08','09','10','11','12','35','36','37','38','43']);
+  assert.deepEqual(choices('card',{Gagged:1,'card:seduction':1}),[]);
+  assert.deepEqual(choices('touch',{Gagged:1,'touch:head':1}),[]);
+  assert.ok(allowed.every(file => !voiceAllowed({Gagged:1,Death:1},file)));
 });
 
 test('audio clock schedules adjacent phases, enforces hit/action ownership and resumes victory base', async t => {
@@ -208,6 +218,9 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   await flush();
   assert.equal(sequence.playback.event,'base');
   facts.Fainted = 1;
+  sequence.refreshBase();
+  assert.equal(sequence.playback,undefined);
+  facts.Gagged = 0;
   const faintedHit = Symbol();
   const finishPeak = sequence.play('peak',{},faintedHit);
   await flush();
@@ -225,6 +238,14 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   sequence.refreshBase();
   await flush();
   assert.equal(sequence.playback.choice.file.slice(0,2),'13');
+  facts.Death = 1;
+  sequence.refreshBase();
+  assert.equal(sequence.playback,undefined);
+  assert.equal(sequence.victory(),'');
+  const silent = new BattleVoice(() => ({}),files);
+  assert.equal(silent.victory(''),'');
+  assert.equal(silent.playback,undefined);
+  silent.dispose();
   const fallback = new BattleVoice(() => ({}),files);
   assert.equal(fallback.victory(),'13_吐息.mp3');
   fallback.dispose();

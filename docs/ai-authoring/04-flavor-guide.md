@@ -50,6 +50,8 @@ GLOBAL_FLAVORSは外側のflavorsプロパティを持たない共通カタロ�
 
 ### GaggedとInsertM・IntrudedMの関係
 
+共通条件 `playerState` はボイスや立ち絵と共通の定義を参照します。台詞では立ち絵の優先順に登録していない状態も使えます。例えば台詞に `condition('playerState', 'has', { playerState: 'Invasion' })` を指定すれば、挿入・侵入・寄生のどれでも候補になります。満身創痍は `Battered`、欲求の段階指定は `condition('playerState', 'gte', { playerState: 'Desire', value: 3 })` のように書きます。
+
 Gaggedの判定は各イベントの発火時点で行います。Card.PlayだけでなくCard.Resolved、敵絶頂、共通EP反応、状態・敵行動・効果内のquoteも別々に対応します。通常時の発声条件を残した複合条件を置き、無言だった場面に無条件の声を足しません。口が塞がったままの長台詞は短い不明瞭な声か明示した心の声へ切り替え、飢え・脱出・ダメージ強度・連続段階の違いを保ちます。失敗時のsuppressKindsを優先し、quoteだけの差し替えで対象部位に合うnarrationを消しません。接続解除前の引き抜く口上と、解除成功後の発声は区別します。
 
 Gaggedは独立して付与される状態異常ではありません。生存敵のInsertM・IntrudedMまたはカードのM部位EP自傷で成立するplayerStateです。カード由来ならCard.Play後からCard.Resolved直前まで成立します。例えば、ご奉仕セルフイラマが直接起こしたBattle.EnemyOrgasmでは、使用前にMが空いていてもGaggedです。Card.Resolvedでは、その時点で生存敵がMを占有しているかで台詞を選びます。Gaggedだけを根拠に、新たな挿入・侵入を描写しません。

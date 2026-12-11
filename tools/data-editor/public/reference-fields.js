@@ -27,10 +27,20 @@ export const REFERENCE_FIELDS = {
   enemyIds: ['enemies', 'id'],
   defeatEnemyId: ['enemies', 'id'],
   playerState: ['playerStates', 'key'],
+  sumStacks: ['statuses', 'key'],
 };
+
+// The enclosing priority group determines the references in its factors array.
+export function referenceKey(key, parent, declaration) {
+  if (declaration === 'PORTRAIT_FACTORS' && key === 'factors')
+    return parent.entries.find(e => e.key === 'type')?.node.value ?? key;
+  return key;
+}
 
 /** Image references use the enclosing definition's namespace. */
 export function referenceFieldRule(key, declaration) {
+  if (declaration === 'PORTRAIT_FACTORS' && key === 'statuses') return ['statuses', 'key'];
+  if (declaration === 'PORTRAIT_FACTORS' && key === 'states') return ['playerStates', 'key'];
   if (declaration === 'BGM_BINDINGS') return ['bgm', 'key'];
   if (declaration === 'CHARACTER_PORTRAIT_CARD_ALIASES') return ['cards', 'key'];
   if (key === 'pool' && ['STATUS_DESCRIPTIONS', 'RELIC_DEFINITIONS'].includes(declaration)) return ['intentPools', 'key'];

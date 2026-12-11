@@ -233,9 +233,9 @@ CHARACTER_IMAGE_DIRECTORYとCHARACTER_IMAGE_EXTENSIONはパスの共通部分で
 
 要因は [portraitFactors.ts](../../src/data/portraitFactors.ts) のPORTRAIT_FACTORSで有効化します。複数要因はANDです。idleはその区分の通常画像として使用します。
 
-| 配列 | 登録値の参照先・有効な間 |
+| 分類（type） | 登録値（factors）の参照先・有効な間 |
 | --- | --- |
-| states | PortraitState。DeathはHP<=0。HPの割合条件とは独立 |
+| states | DeathはHPが0以下。他はplayerStates.tsの共通状態。初期設定では共通状態のうちDesireを使用。Desiregte3のように段階も指定可能 |
 | statuses | STATUS_DESCRIPTIONSのID。所持中／数量閾値成立中 |
 | connections | hasInserted / hasIntruded。生存敵の誰かとの該当接続中 |
 | relics | RELIC_DEFINITIONSのID。所持中 |
@@ -244,7 +244,9 @@ CHARACTER_IMAGE_DIRECTORYとCHARACTER_IMAGE_EXTENSIONはパスの共通部分で
 | percentComparisons | HP / EP / EPReserve（EPリセット下限）。ファイル名に比較条件を後付け |
 | interactions | hover。不透明部分へのマウスホバー。前面UIは貫通しない |
 
-全配列とThresholdOrderは型上必須。使わない配列は空にできます。優先順位は**実データの項目を上から、各配列も前から**です。型定義の並び順ではありません。priorityという別数値はありません。
+`priority` と `ThresholdOrder` を指定します。**priorityの上のグループほど優先し、各グループのfactorsは先頭ほど優先します。** 各グループには分類を示す `type` と要因の配列 `factors` が必要です。同じ分類は複数箇所に分けられます。例えば快楽渇望までの状態異常を接続より上に、快楽焦燥以下を接続より下に置けます。使わない分類は省略できます。
+
+デバッグモードでは戦闘画面右上の設定ボタンの左に、上段に参照先のPNG名、下段に選択された立ち絵の要因が表示されます。画像を共有している場合、下段は参照元の条件です。
 
 EPdamageは攻撃開始からバー・振動・絶頂解決まで、絶頂は最大EP到達から下限へ戻るまで。AftershockBreathは対応triggerにportraitEventを指定した処理全体です。上位の成立要因に対応画像があれば割り込み、解消後はまだ成立している以前の候補へ戻ります。候補がない要因だけで画像を消すことはありません。
 
@@ -252,7 +254,7 @@ Aftershocksの所持・個数条件で表示されている立ち絵は、ター
 
 ### 閾値の名前
 
-- Aftershocksgte5 または Aftershocks_gte5：その状態のスタック／残りターンが5以上。statuses配列にはAftershocksだけを登録。
+- Aftershocksgte5 または Aftershocks_gte5：その状態のスタック／残りターンが5以上。statusesグループにはAftershocksだけを登録。
 - EPgte50per または EP_gte50：現在EPが有効最大EPの50%以上。perは省略可能ですが数値は常に百分率。
 - EPReservegte50per または EPReserve_gte50：EPリセット下限が有効最大EPの50%以上。現在EPとは別の値です。
 - HP、EP、EPReserve共にgt / gte / lt / lteを使用。eqは非対応。小数の閾値も指定できます。
@@ -294,8 +296,8 @@ hover切り替え中は切り替え前と後の画像の当たり判定を保持
 
 ### カード条件をまとめて共有する立ち絵
 
-`characterPortraits.ts`の`CHARACTER_PORTRAIT_CARD_ALIASES`に、`rubOne: 'rubOneOut'`のように「使用カードID: 立ち絵側のカードID」を登録できます。各組は任意で、未登録カードは自身のIDを使います。左右とも`PORTRAIT_FACTORS.cards`へ登録してください。参照の連鎖・循環は不可です。
+`characterPortraits.ts`の`CHARACTER_PORTRAIT_CARD_ALIASES`に、`rubOne: 'rubOneOut'`のように「使用カードID: 立ち絵側のカードID」を登録できます。各組は任意で、未登録カードは自身のIDを使います。左右とも立ち絵の`cards`グループへ登録してください。参照の連鎖・循環は不可です。
 
-この例では`rubOne`使用中も、ファイル名に`rubOneOut`が入った立ち絵を選択します。全プレイヤー・戦闘区分・状態異常・hover・ダメージ中・番号違いに共通で適用されます。`CHARACTER_PORTRAITS`には`rubOneOut`側の画像と配置だけを書けばよく、組み合わせごとの`rubOne`参照行や画像コピーは不要です。優先度は参照先カードの`PORTRAIT_FACTORS.cards`内の位置を使います。カード自体の効果・履歴は変更しません。
+この例では`rubOne`使用中も、ファイル名に`rubOneOut`が入った立ち絵を選択します。全プレイヤー・戦闘区分・状態異常・hover・ダメージ中・番号違いに共通で適用されます。`CHARACTER_PORTRAITS`には`rubOneOut`側の画像と配置だけを書けばよく、組み合わせごとの`rubOne`参照行や画像コピーは不要です。優先度は参照先カードの立ち絵の`cards`グループ内の位置を使います。カード自体の効果・履歴は変更しません。
 
 ツールでは「キャラクター立ち絵」タブの`CHARACTER_PORTRAIT_CARD_ALIASES`で編集します。項目名が使用カードID、値は参照先カードの選択肢です。配置プレビューと位置調整は`CHARACTER_PORTRAITS`の参照先画像で行います。この設定はカード条件の読み替えであり、会話のportraitに指定する架空の画像IDは生成しません。画像名単位の文字列参照は引き続き使用できます。

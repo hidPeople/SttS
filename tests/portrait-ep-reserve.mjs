@@ -25,10 +25,11 @@ test('reserve thresholds retain data priority, threshold ordering, and zero defa
   assert.equal(new PortraitSelection(ids,PORTRAIT_FACTORS).select(context(.8)),id('EPReservegte75'));
   assert.equal(new PortraitSelection(ids,{...PORTRAIT_FACTORS,ThresholdOrder:'looser'}).select(context(.8)),id('EPReservegte0'));
   assert.equal(new PortraitSelection(ids,PORTRAIT_FACTORS).select(context(undefined)),id('EPReservegte0'));
-  assert.equal(new PortraitSelection(ids,{...PORTRAIT_FACTORS,percentComparisons:['EP','HP']}).select(context(.8)),id('idle'));
+  const withRatios=factors=>({...PORTRAIT_FACTORS,priority:[{type:'percentComparisons',factors}]});
+  assert.equal(new PortraitSelection(ids,withRatios(['EP','HP'])).select(context(.8)),id('idle'));
   const pair = [id('EPgte50'),id('EPReservegte50')];
   assert.equal(new PortraitSelection(pair,PORTRAIT_FACTORS).select(context(.8)),id('EPgte50'));
-  assert.equal(new PortraitSelection(pair,{...PORTRAIT_FACTORS,percentComparisons:['EPReserve','EP','HP']}).select(context(.8)),id('EPReservegte50'));
+  assert.equal(new PortraitSelection(pair,withRatios(['EPReserve','EP','HP'])).select(context(.8)),id('EPReservegte50'));
 });
 test('reserve changes refresh portrait before bar animation finishes', async () => {
   const source = ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),ts.ScriptTarget.Latest,true);

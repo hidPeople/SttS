@@ -13,6 +13,16 @@ const id = suffix => 'Succubus_prologue_'+suffix;
 // Selection fixtures remain independent of user-added/deleted artwork.
 const ids = [...["idle_1", "Starvation_idle_1", "Starvation_EPdamage_1", "Starvation_orgasm_1", "Starvation_EPgte50per_1"].map(id), "Succubus_normal_idle_1", "Succubus_Death_1"];
 const selector = (files=ids,rules=PORTRAIT_FACTORS) => new PortraitSelection(files,rules,()=>0);
+function withFactors(overrides) {
+ const priority=PORTRAIT_FACTORS.priority.filter(g=>!Object.hasOwn(overrides,g.type) || overrides[g.type].length);
+ const seen=new Set();
+ return {...PORTRAIT_FACTORS,priority:priority.flatMap(group=>{
+   if (!Object.hasOwn(overrides,group.type)) return [group];
+   if (seen.has(group.type)) return [];
+   seen.add(group.type);
+   return [{type:group.type,factors:overrides[group.type]}];
+ })};
+}
 test('discovery supplies all provided prologue states, with default-sized independent assets',()=>{
  for(const suffix of ['Starvation_idle_1','Starvation_EPdamage_1','Starvation_orgasm_1']) {
   assert.ok(characterPortraitAssets[id(suffix)]); assert.ok(characterPortraitFiles.includes(id(suffix)+'.png'));
@@ -51,7 +61,7 @@ test('repeated visits vary when two images exist, but HUD refresh and restoratio
  end();assert.equal(s.select(c),idle);
 });
 test('earlier status takes priority, combinations are conjunctive, and active event counters unwind independently',()=>{
- const rules={...PORTRAIT_FACTORS,statuses:['Fainted','Starvation']};
+ const rules=withFactors({statuses:['Fainted','Starvation']});
  const files=['idle_1','Starvation_idle_1','Starvation_EPdamage_1','Fainted_idle_1','Starvation_Fainted_orgasm_1'].map(id);
  const s=selector(files,rules),c=context();
  s.select(c);const damage1=s.begin('EPdamage'),damage2=s.begin('EPdamage');s.select(c);damage1();assert.equal(s.select(c),id('Starvation_EPdamage_1'));
@@ -61,7 +71,7 @@ test('earlier status takes priority, combinations are conjunctive, and active ev
  orgasm();damage2();assert.equal(s.select(c),id('Fainted_idle_1'));
 });
 test('card, relic and inclusive ratio tags can be added entirely through data',()=>{
- const rules={...PORTRAIT_FACTORS,statuses:[],relics:['testRelic'],cards:['testCard'],};
+ const rules=withFactors({statuses:[],relics:['testRelic'],cards:['testCard']});
  const s=selector([id('idle_1'),id('HPlte25per_EPgte50per_idle_1'),id('testRelic_idle_1'),id('testRelic_testCard_idle_1')],rules),c=context({statuses:new Set(),hpRatio:.25,epRatio:.5});
  assert.equal(s.select(c),id('HPlte25per_EPgte50per_idle_1'));c.hpRatio=.26;assert.equal(s.select(c),id('idle_1'));
  c.relics.add('testRelic');assert.equal(s.select(c),id('testRelic_idle_1'));
@@ -97,7 +107,7 @@ test('provided EPgte50per art requires 50% EP and yields to damage and orgasm',(
 test('percent tags are conjunctive and lower priority than statuses, relics, cards and damage',()=>{
  const pair=id('HPgt25per_EPlte50per_idle_1');
  const files=[id('idle_1'),pair,id('Starvation_idle_1'),id('testRelic_idle_1'),id('testCard_idle_1'),id('EPdamage_1')];
- const s=selector(files,{...PORTRAIT_FACTORS,relics:['testRelic'],cards:['testCard']}),c=context({statuses:new Set(),hpRatio:.26,epRatio:.5});
+ const s=selector(files,withFactors({relics:['testRelic'],cards:['testCard']})),c=context({statuses:new Set(),hpRatio:.26,epRatio:.5});
  assert.equal(s.select(c),pair);c.hpRatio=.25;assert.equal(s.select(c),id('idle_1'));
  c.hpRatio=.26;c.epRatio=.51;assert.equal(s.select(c),id('idle_1'));c.epRatio=.5;
  c.statuses.add('Starvation');assert.equal(s.select(c),id('Starvation_idle_1'));c.statuses.clear();
@@ -116,7 +126,7 @@ test('same comparison prefers tighter thresholds, supports zero/100%, and ignore
  const malformed=['EPeq50per','EPgte-1per','EPgteNaNper','EPgte50.5.5per'];
  const s=selector([id('idle_1'),...malformed.map(t=>id(`${t}_idle_1`))]);assert.equal(s.select(context({epRatio:.5})),id('idle_1'));
  for(const tag of malformed) assert.ok(s.issues.has(id(`${tag}_idle_1`)));
- const disabled=selector([id('idle_1'),id('EPgte50per_idle_1')],{...PORTRAIT_FACTORS,percentComparisons:[]});
+ const disabled=selector([id('idle_1'),id('EPgte50per_idle_1')],withFactors({percentComparisons:[]}));
  assert.equal(disabled.select(context({epRatio:1})),id('idle_1'));
 });
 
@@ -133,22 +143,36 @@ test('Death shares image/placement and overrides status, orgasm and percentage a
 });
 
 test('data ordering can lower Death below statuses and change threshold preference',()=>{
- const {states,...otherFactors}=PORTRAIT_FACTORS;
- const rules={...otherFactors,states};
+ const [death,...others]=PORTRAIT_FACTORS.priority;
+ const rules={...PORTRAIT_FACTORS,priority:[...others,death]};
  assert.equal(selector(ids,rules).select(context({hpRatio:0})),id('Starvation_idle_1'));
  const files=[id('idle_1'),id('EPgte50per_1'),id('EPgte75per_1')];
  assert.equal(selector(files,{...PORTRAIT_FACTORS,ThresholdOrder:'looser'}).select(context({epRatio:.8})),id('EPgte50per_1'));
 });
 
-test('object property order and first array entry control all factor priorities',()=>{
+test('ordered groups can split a type, preserving the priority of each group and threshold',()=>{
+ const files=['idle','Faintedgte1','DesperateToCum','hasInserted','hasIntruded','Frustrated','Aftershocksgte6','Desiregte3'].map(tag=>id(tag+'_1'));
+ const s=selector(files);
+ const c=context({statuses:new Set(['Frustrated','Aftershocks']),statusStacks:new Map([['Aftershocks',6]]),
+   stateLevels:{Invasion:1,Desire:3,Battered:1,Gagged:1},hasInserted:true,hasIntruded:true});
+ assert.equal(s.select(c),id('hasInserted_1'));
+ c.hasInserted=false;assert.equal(s.select(c),id('hasIntruded_1'));
+ c.statuses.add('DesperateToCum');assert.equal(s.select(c),id('DesperateToCum_1'));
+ c.statuses.add('Fainted');assert.equal(s.select(c),id('Faintedgte1_1'));
+ c.hasIntruded=false;c.statuses=new Set(['Aftershocks']);
+ assert.equal(s.select(c),id('Aftershocksgte6_1'));
+ c.statuses.clear();assert.equal(s.select(c),id('Desiregte3_1'));
+});
+
+test('group order and first array entry control all factor priorities',()=>{
  const files=[id('Starvation_idle_1'),id('testCard_1'),id('orgasm_1'),id('EPdamage_1'),id('HPgte25per_1'),id('EPgte50per_1')];
- const {percentComparisons,...rest}=PORTRAIT_FACTORS;
- // A non-array setting at the top has no priority; percentages above other arrays do.
- const rules={ThresholdOrder:'stricter',percentComparisons:['HP','EP'],...rest,cards:['testCard']};
+ const rest=withFactors({percentComparisons:[],cards:['testCard']});
+ const percentagesFirst=factors=>({...rest,priority:[{type:'percentComparisons',factors},...rest.priority]});
+ const rules=percentagesFirst(['HP','EP']);
  const c=context({hpRatio:.5,epRatio:.8}),s=selector(files,rules);s.begin('orgasm');c.lastCardId='testCard';
  assert.equal(s.select(c),id('HPgte25per_1'));
- assert.equal(selector(files,{...rules,percentComparisons:['EP','HP']}).select(c),id('EPgte50per_1'));
- const eventsFirst={events:['EPdamage','orgasm'],...Object.fromEntries(Object.entries(PORTRAIT_FACTORS).filter(([key])=>key!=='events'))};
+ assert.equal(selector(files,percentagesFirst(['EP','HP'])).select(c),id('EPgte50per_1'));
+ const eventsFirst={...PORTRAIT_FACTORS,priority:[{type:'events',factors:['EPdamage','orgasm']},...withFactors({events:[]}).priority]};
  const eventSelector=selector(files,eventsFirst);eventSelector.begin('orgasm');eventSelector.begin('EPdamage');
  assert.equal(eventSelector.select(c),id('EPdamage_1'));
 });
@@ -199,7 +223,7 @@ test('equivalent suffix spellings share random/history pool and underscore IDs s
  const c=context({statuses:new Set(['Aftershocks']),statusStacks:new Map([['Aftershocks',5]])});
  assert.equal(s.select(c),a);assert.equal(s.select(c),a);
  c.statuses.clear();s.select(c);c.statuses.add('Aftershocks');assert.equal(s.select(c),b);
- const name='InfestedA_Slime',pose=id(name+'_gte2_1'),rule={...PORTRAIT_FACTORS,statuses:[name]};
+ const name='InfestedA_Slime',pose=id(name+'_gte2_1'),rule=withFactors({statuses:[name]});
  assert.equal(selector([id('idle_1'),pose],rule).select(context({statuses:new Set([name]),statusStacks:new Map([[name,2]])})),pose);
  const repeated=id('Aftershocksgte5_Aftershocks_gte5_1'),invalid=selector([id('idle_1'),repeated]);
  assert.equal(invalid.select(c),id('idle_1'));assert.ok(invalid.issues.has(repeated));

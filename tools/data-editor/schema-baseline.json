@@ -98,9 +98,9 @@
     "PortraitEvent": "export type PortraitEvent = 'HPdamage' | 'EPdamage' | 'orgasm' | 'AftershockBreath';",
     "PortraitInteraction": "export type PortraitInteraction = 'hover';",
     "PortraitPercentStat": "export type PortraitPercentStat = 'HP' | 'EP' | 'EPReserve';",
-    "PortraitState": "export type PortraitState = 'Death';",
+    "PortraitState": "export type PortraitState = 'Death' | PlayerState;",
     "PortraitConnection": "export type PortraitConnection = 'hasInserted' | 'hasIntruded';",
-    "PortraitFactorRules": "export interface PortraitFactorRules { states: PortraitState[]; // 基本状態。前ほど優先。 statuses: StatusEffect[]; // 前ほど優先。ファイル名で個数/残りターン数の閾値を指定可能。 connections: PortraitConnection[]; // 敵全体の接続状態。前ほど優先。 relics: string[]; // relics.tsのID。前ほど優先。 events: PortraitEvent[]; // 前ほど優先。既定では絶頂をEPdamageより前に置く。 cards: string[]; // cards.tsのID。そのターン最後に使ったカード。他カード使用または次ターン開始まで有効。 percentComparisons: PortraitPercentStat[]; // 有効な割合比較対象。前ほど優先。 interactions: PortraitInteraction[]; // マウス操作の要因。優先度はdata側の配列位置で指定。 ThresholdOrder: 'stricter' | 'looser'; // 同じ要因・同方向の閾値が競合する場合の優先順。配列でない設定の記述位置は優先度に影響しない。 }",
+    "PortraitFactorRules": "export interface PortraitFactorRules { priority: PortraitPriorityGroup[]; // 上のグループほど優先。同じ分類を複数の位置に分けられる。 ThresholdOrder: 'stricter' | 'looser'; // 同じ要因・同方向の閾値が競合する場合の優先順。 }",
     "CharacterPortraitDefinition": "export interface CharacterPortraitDefinition extends CharacterPortraitPlacement { textureKey: string; // 全素材で一意のテクスチャID。 source: string; // 任意サイズの画像。幅・高さは読み込み時に自動取得。 displayHeight: number; // 倍率1での基準表示高さ。幅は画像の縦横比から自動計算。 offsetX?: number; // 画像ごとの中心X補正。省略時0、表示倍率を掛ける前の座標。 offsetY?: number; // 画像ごとの上端Y補正。省略時0、表示倍率を掛ける前の座標。 }",
     "SpriteDefinition": "export interface SpriteDefinition { textureKey: string; animationKey: string; source: string; frameWidth: number; frameHeight: number; frameCount: number; frameRate: number; /** Additional plays; -1 loops forever. Omitted means play once. */ repeat?: number; displayWidth: number; displayHeight: number; }",
     "EnemySpriteDefinition": "export interface EnemySpriteDefinition extends SpriteDefinition { bodyOffsetY?: number; attackAnimationTimeScale?: number; opaqueBounds: { left: number; right: number; top: number; bottom: number }; }",
@@ -112,7 +112,9 @@
     "CardConnectionRule": "export interface CardConnectionRule { parts: ('M' | 'V' | 'A')[]; // 優先順。該当Insert状態の生存敵全員を対象にし、接続部位へ自傷。 fallbackPart?: 'M' | 'V' | 'A'; // 未接続時の自傷部位。省略時は接続済みのみ。 }",
     "RelicComboRules": "export interface RelicComboRules { copyCategory?: CardCategory; // 使用後に同じレリック由来でないカードを0コスト一時コピー。 selfOnlyEpDamage?: number; // 自ターンのカード解決時、非レリック由来の実EPダメージが自分のみなら全敵へEP。 discardAttack?: { every: number; damage: number }; // 使用以外の捨て札送りを計数。端数は戦闘中保持。 promotionEnergy?: { group: string; amount: number }; // 排他グループの段階上昇でエナジー。初回付与は段階0からの上昇。 overhealBlockRatio?: number; // HPドレインの余剰回復×比率を毎回切上げてブロック化。 generatedExhaustDamage?: number; // カード効果による生成カード除外1枚毎のランダム敵EP攻撃。 retainAtTurnEnd?: number; // ターン終了に選べる保留枚数。一時カードは選択不可。 }",
     "EnemyIntentOverride": "export interface EnemyIntentOverride { tipExceptStatus?: StatusEffect; // Tipsに明示する、別の行動テーブルを優先させる敵側の状態。 pool: string; // e=誘惑、b=拘束。その他は敵のadditionalIntentPoolsのキー。 priority: number; // 大きいほど優先。同値なら敵の状態、プレイヤーの状態、レリックの順。 requirePoolOnEnemy?: boolean; // 対象敵に候補がなければ状態付与がMISS。 cancelAftershocks?: boolean; // 余韻の強制行動を取り消す。 }",
-    "CardCategoryRestriction": "export interface CardCategoryRestriction { mode: 'allowOnly' | 'forbid'; categories: CardCategory[]; // いずれかの属性を持つカードを許可または禁止。 priority?: number; // 複数の制限が同時に拒否する場合のログ優先度。既定0。 rejectEvent?: BattleFlavorEvent; // 使用不可時の口上。省略時は制限文。 }"
+    "CardCategoryRestriction": "export interface CardCategoryRestriction { mode: 'allowOnly' | 'forbid'; categories: CardCategory[]; // いずれかの属性を持つカードを許可または禁止。 priority?: number; // 複数の制限が同時に拒否する場合のログ優先度。既定0。 rejectEvent?: BattleFlavorEvent; // 使用不可時の口上。省略時は制限文。 }",
+    "PortraitFactorLists": "export interface PortraitFactorLists { states: PortraitState[]; // 基本状態。前ほど優先。 statuses: StatusEffect[]; // 前ほど優先。ファイル名で個数/残りターン数の閾値を指定可能。 connections: PortraitConnection[]; // 敵全体の接続状態。前ほど優先。 relics: string[]; // relics.tsのID。前ほど優先。 events: PortraitEvent[]; // 前ほど優先。既定では絶頂をEPdamageより前に置く。 cards: string[]; // cards.tsのID。そのターン最後に使ったカード。他カード使用または次ターン開始まで有効。 percentComparisons: PortraitPercentStat[]; // 有効な割合比較対象。前ほど優先。 interactions: PortraitInteraction[]; // マウス操作の要因。 }",
+    "PortraitPriorityGroup": "export type PortraitPriorityGroup = { [K in keyof PortraitFactorLists]: { type: K; factors: PortraitFactorLists[K] } }[keyof PortraitFactorLists];"
   },
   "src/data/effectBuilders.ts": {
     "ColoredCardCategory": "type ColoredCardCategory = Exclude<CardCategory, 'noMotion'>;",
@@ -331,8 +333,8 @@
     "const SLIME_OVERLAY_EXCLUSIONS": "{ M: number[]; C: number[]; V: number[]; A: number[]; }"
   },
   "src/data/playerStates.ts": {
-    "PlayerStateDefinition": "export interface PlayerStateDefinition { name: LocalizedText; /** OR groups. Every condition inside one group must match. */ anyOf: ConditionDefinition[][]; }",
-    "const PLAYER_STATE_CONDITIONS": "{ Breathless: PlayerStateDefinition; Aroused: PlayerStateDefinition; Gagged: PlayerStateDefinition; BoundOrConnected: PlayerStateDefinition; }",
+    "PlayerStateDefinition": "export interface PlayerStateDefinition { name: LocalizedText; /** OR groups. Every condition inside one group must match. */ anyOf: ConditionDefinition[][]; /** Optional numeric sources. Use the largest of matching groups (1), rank and stack sum. */ rankGroup?: string; sumStacks?: StatusEffect[]; }",
+    "const PLAYER_STATE_CONDITIONS": "{ Infestation: PlayerStateDefinition; Invasion: { name: LocalizedText; anyOf: (ConditionDefinition[] | { readonly kind: \"playerState\"; readonly operator: \"has\"; readonly playerState: \"Infestation\"; }[])[]; }; Battered: PlayerStateDefinition; Desire: PlayerStateDefinition; Breathless: PlayerStateDefinition; Aroused: PlayerStateDefinition; Gagged: PlayerStateDefinition; BoundOrConnected: PlayerStateDefinition; }",
     "PlayerState": "export type PlayerState = keyof typeof PLAYER_STATE_CONDITIONS;"
   },
   "src/data/portraitTouch.ts": {
@@ -365,7 +367,6 @@
     "const ep": "(...when: VoiceRule[\"when\"]) => VoiceRule",
     "const peak": "(...when: VoiceRule[\"when\"]) => VoiceRule",
     "const card": "(...when: VoiceRule[\"when\"]) => VoiceRule",
-    "const EXCLUSIVE_VOICE_FACTORS": "readonly [\"Death\", \"Fainted\"]",
     "const breathRange": "(...when: VoiceRule[\"when\"]) => VoiceRule",
     "const hpRange": "(minimum: number, gagged: boolean) => VoiceRule",
     "const breath": "(...when: VoiceRule[\"when\"]) => VoiceRule",
@@ -390,6 +391,8 @@
     "const two": "\"inserted>=2\"",
     "const VOICE_TRACKS": "Record<string, VoiceRule[]>",
     "const VICTORY_DEFAULT_VOICE": "\"13_吐息.mp3\"",
-    "const HEAD_TOUCH_VOICE_RULE": "VoiceRule"
+    "const HEAD_TOUCH_VOICE_RULE": "VoiceRule",
+    "const VOICE_RESTRICTIONS": "Record<string, 'explicit' | string[]>",
+    "const VOICE_FACTORS": "string[]"
   }
 }

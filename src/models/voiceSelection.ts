@@ -1,20 +1,18 @@
-import { PORTRAIT_FACTORS } from '../data/portraitFactors';
 import cues from 'virtual:voice-index';
-import { EXCLUSIVE_VOICE_FACTORS, HEAD_TOUCH_VOICE_RULE, VOICE_TRACKS, type VoiceEvent, type VoiceRule } from '../data/voices';
+import { VOICE_FACTORS, VOICE_RESTRICTIONS, HEAD_TOUCH_VOICE_RULE, VOICE_TRACKS, type VoiceEvent, type VoiceRule } from '../data/voices';
 
 export type VoiceFacts = Record<string, number>;
 type Term = { key: string; operator: string; threshold: number; priority: number };
-export function exclusiveVoiceFactor(facts: VoiceFacts) {
-  return EXCLUSIVE_VOICE_FACTORS.find(key => facts[key] > 0);
+const restrictions = Object.entries(VOICE_RESTRICTIONS);
+export function voiceAllowed(facts: VoiceFacts, file: string, rule?: VoiceRule): boolean {
+  return restrictions.every(([key, allowed]) => !(facts[key] > 0)
+    || (allowed === 'explicit' ? rule?.when.includes(key) : allowed.includes(file)));
 }
-const order: string[] = [...EXCLUSIVE_VOICE_FACTORS, 'Gagged', ...PORTRAIT_FACTORS.statuses, 'TurnedOn', 'paid', 'turnHpDamage', 'cause',
-  ...PORTRAIT_FACTORS.connections.map(kind => kind === 'hasInserted' ? 'inserted' : 'intruded'),
-  'infested', 'source', ...PORTRAIT_FACTORS.percentComparisons, 'level', 'part'];
 function term(token: string): Term {
   const [, key, operator = '>=', value = '1'] = /^([^<>=]+)(?:(>=|<=|=|<|>)(\d+))?$/.exec(token)!;
   const group = /^Insert[MVA]$/.test(key) ? 'inserted' : /^Intruded[MVA]$/.test(key) ? 'intruded' : key.split(':')[0];
-  const position = order.indexOf(group);
-  const priority = order.length - (position < 0 ? order.indexOf('cause') : position);
+  const position = VOICE_FACTORS.indexOf(group);
+  const priority = VOICE_FACTORS.length - (position < 0 ? VOICE_FACTORS.indexOf('cause') : position);
   return {key, operator, threshold: Number(value), priority};
 }
 const assignments = [...Object.entries(VOICE_TRACKS),
@@ -56,11 +54,10 @@ export function voiceConditionStrength(token: string, facts: VoiceFacts): number
   return matches(condition, facts) ? strength(condition) : -Infinity;
 }
 export function selectVoicePool(event: VoiceEvent, facts: VoiceFacts, available: (file: string, rule: VoiceRule) => boolean): VoiceChoice[] {
-  const exclusive = exclusiveVoiceFactor(facts);
   let best: number[] | undefined;
   const winners = new Map<string, VoiceChoice>();
   for (const {file, rule, alternatives} of entries) {
-    if (rule.event !== event || (exclusive && !rule.when.includes(exclusive)) || !available(file, rule)) continue;
+    if (rule.event !== event || !voiceAllowed(facts, file, rule) || !available(file, rule)) continue;
     const score: number[] = [];
     for (const group of alternatives) {
       const found = group.filter(t => matches(t, facts));

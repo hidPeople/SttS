@@ -98,7 +98,7 @@ import { idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, relicTextRep
 import { relatedTipCards, relicTipDescription } from '../models/tipTerms';
 import { PART_SENSITIVITY_LEVELS, STATUS_DESCRIPTIONS, sensitivityStatusId, statusTriggersForTiming, type SensitivityLevel } from '../data/statuses';
 import { Enemy, Player } from '../models/Combatants';
-import { evaluateConditions } from '../models/conditions';
+import { evaluateConditions, playerStateValues } from '../models/conditions';
 import { normalDefeatConversation } from '../models/defeatConversation';
 import { Deck } from '../models/Deck';
 import { resolveEnemySpriteKey } from '../models/enemySprites';
@@ -1197,6 +1197,8 @@ export class BattleScene extends Phaser.Scene {
 
   private playerPortraitContext() {
     return {
+      stateLevels: this.portraitSelection?.usesPlayerStates
+        ? playerStateValues(this.battleEventContext({source:'system'})) : undefined,
       playerId: this.player.definition.id, category: RUN_STATE.eventBattleId ?? 'normal',
       statuses: new Set([...this.player.statuses].filter(([, count]) => count > 0).map(([status]) => status)),
       statusStacks: this.player.statuses,
@@ -3017,6 +3019,7 @@ export class BattleScene extends Phaser.Scene {
         }
       }
       if (beforeHp > 0 && this.player.isDefeated) {
+        this.voice?.refreshBase();
         this.defeatFromCardSelfDamage = (context.source === 'card' && context.actor === this.player)
           || (this.resolvingCardSelfEpDamage && (context.source === 'status' || context.source === 'system'));
       }
@@ -5579,6 +5582,8 @@ export class BattleScene extends Phaser.Scene {
       }
       const selfHits = selfEpEffects(effects);
       player.activeCardSelfEpParts = [...new Set(selfHits.flatMap(effect => this.resolvePlayerEpDamageParts(effect, cardContext)))];
+      this.voice?.refreshBase();
+      if (this.portraitSelection?.usesPlayerStates) this.refreshPlayerPortrait();
       this.isResolvingCardEffects = true;
       try {
         if (selfHits.length && enemy.reactionRules.some(rule => rule.timing === 'afterCardPlay')) {
@@ -5613,6 +5618,7 @@ export class BattleScene extends Phaser.Scene {
       }
     } finally {
       player.activeCardSelfEpParts = previousParts;
+      if (this.portraitSelection?.usesPlayerStates) this.refreshPlayerPortrait();
       finishCardVoice?.();
       this.voiceCardId = undefined;
       this.voice?.endAction();
@@ -8688,10 +8694,9 @@ export class BattleScene extends Phaser.Scene {
     facts.paid = this.voiceTurn.paid;
     if (event === 'hp') facts.turnHpDamage = this.voiceTurn.hpDamage;
     if (event === 'base' && this.voiceTurn.continuous) facts[this.voiceTurn.continuous] = 1;
-    facts.infested = 0;
-    for (const [status,count] of this.player.statuses) {
-      if (status.startsWith('Infested')) facts.infested += count;
-    }
+    const states = playerStateValues(this.battleEventContext({source:'system'}));
+    Object.assign(facts, states);
+    facts.infested = states.Infestation;
     const inserted = new Set<EpDamagePart>(), intruded = new Set<EpDamagePart>();
     for (const enemy of this.enemies) {
       if (enemy.isDefeated) continue;
@@ -8704,8 +8709,6 @@ export class BattleScene extends Phaser.Scene {
     }
     facts.inserted = inserted.size;
     facts.intruded = intruded.size;
-    facts.Gagged = Number(evaluateConditions([{kind:'playerState',operator:'has',playerState:'Gagged'}],
-      this.battleEventContext({source:'system', actor:this.player})));
     for (const part of ['M','B','C','V','A'] as const) facts['level:' + part] = this.currentPlayerSensitivityLevel(part);
     return facts;
   }

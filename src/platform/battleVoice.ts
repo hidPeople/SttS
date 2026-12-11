@@ -1,7 +1,7 @@
 import cues from 'virtual:voice-index';
 import { VICTORY_DEFAULT_VOICE, type VoiceEvent } from '../data/voices';
 import { audioGain, USER_SETTINGS } from '../models/userSettings';
-import { exclusiveVoiceFactor, selectVoicePool, type VoiceChoice, type VoiceFacts } from '../models/voiceSelection';
+import { voiceAllowed, selectVoicePool, type VoiceChoice, type VoiceFacts } from '../models/voiceSelection';
 import { gameAudioContext } from './bgm';
 
 import { VoiceStream, VoicePieceCache, voiceMedia, type VoiceMediaTrack } from './voiceStream';
@@ -51,8 +51,10 @@ export class BattleVoice {
     if (this.gain) this.gain.gain.value = this.audible ? audioGain(audio, 'voice') : 0;
   }
   private stopExcludedVoice(facts: VoiceFacts) {
-    const exclusive = exclusiveVoiceFactor(facts);
-    if (exclusive && this.current && !this.current.choice.rule?.when.includes(exclusive)) this.clear();
+    if (this.current && !voiceAllowed(facts, this.current.file, this.current.choice.rule)) {
+      this.clear();
+      this.baseKey = '';
+    }
   }
   holdBase() {
     this.baseHolds++;
@@ -72,9 +74,9 @@ export class BattleVoice {
     if (key === this.baseKey) return;
     this.baseKey = key;
     this.base = selectVoicePool('base', facts, file => !!this.files[file] && !!cues[file]?.starts.length);
-    this.resumeBase();
+    this.resumeBase(facts);
   }
-  private resumeBase() {
+  private resumeBase(currentFacts?: VoiceFacts) {
     if (this.disposed || this.baseHolds || (this.current && this.current.event !== 'base')) return;
     if (this.current) {
       if (!this.current.released && !this.base.some(c => c.file === this.current?.file)) {
@@ -83,16 +85,29 @@ export class BattleVoice {
       }
       return;
     }
-    if (this.base.length) this.start('base', this.base);
+    if (this.base.length) {
+      const facts = currentFacts ?? this.facts('base');
+      const allowed = this.base.filter(choice => voiceAllowed(facts, choice.file, choice.rule));
+      if (allowed.length) this.start('base', allowed);
+    }
   }
   victory(savedFile?: string) {
     this.refreshBase();
     this.frozen = true;
     const continued = this.current?.event === 'base' && this.base.some(c => c.file === this.current?.file)
       ? this.current.file : undefined;
-    const file = savedFile && Object.prototype.hasOwnProperty.call(this.files, savedFile) && cues[savedFile]?.starts.length ? savedFile
-      : continued ?? (this.base.length ? pick(this.base).file : VICTORY_DEFAULT_VOICE);
-    this.base = [this.base.find(choice => choice.file === file) ?? {file}];
+    let file = savedFile;
+    if (file === undefined || (file !== '' && !(Object.prototype.hasOwnProperty.call(this.files, file) && cues[file]?.starts.length))) {
+      file = continued ?? (this.base.length ? pick(this.base).file : VICTORY_DEFAULT_VOICE);
+    }
+    const choice = this.base.find(candidate => candidate.file === file) ?? {file};
+    // Empty string persists a deliberately silent victory through reward save/load.
+    if (!file || !voiceAllowed(this.facts('base'), file, choice.rule)) {
+      this.clear();
+      this.base = [];
+      return '';
+    }
+    this.base = [choice];
     if (this.current?.event !== 'base' || this.current.file !== file) this.clear();
     if (this.files[file] && cues[file]?.starts.length) this.resumeBase();
     return file;

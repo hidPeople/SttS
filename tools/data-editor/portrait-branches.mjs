@@ -59,8 +59,9 @@ export function branchPreview(catalog, category, tokens = [], extraTags = []) {
   const { rules, aliases, assets, player } = catalog;
   const selector = new PortraitSelection(Object.keys(assets), rules, () => 0, aliases);
   const options = new Map();
-  for (const [group, bases] of Object.entries(rules)) {
-    if (!Array.isArray(bases) || group === 'interactions') continue;
+  const enabled = selector.factors;
+  for (const {type:group, factors:bases} of rules.priority) {
+    if (group === 'interactions') continue;
     for (const base of bases) {
       if (group !== 'percentComparisons') options.set(base, { group, base, tag: base });
       for (const t of selector.comparisonFactors.filter(t => t.group === group && t.base === base)) options.set(t.tag, t);
@@ -70,8 +71,8 @@ export function branchPreview(catalog, category, tokens = [], extraTags = []) {
     if (options.has(token)) continue;
     const parts = typeof token === 'string' && /^(.*?)(gte|lte|gt|lt)(\d+(?:\.\d+)?)(per)?$/.exec(token);
     if (!parts) throw Error('未登録の要因です。');
-    const group = parts[4] ? 'percentComparisons' : 'statuses';
-    if (!rules[group].includes(parts[1])) throw Error('未登録の比較要因です。');
+    const group = parts[4] ? 'percentComparisons' : enabled.states.includes(parts[1]) && parts[1] !== 'Death' ? 'states' : 'statuses';
+    if (!enabled[group].includes(parts[1])) throw Error('未登録の比較要因です。');
     const item = comparison(group, parts[1], parts[2], Number(parts[3]));
     if (item.tag !== token) throw Error('比較の表記を確認してください。');
     options.set(token, item);
@@ -80,7 +81,7 @@ export function branchPreview(catalog, category, tokens = [], extraTags = []) {
   // between this boundary and the next registered one, without crossing it.
   function sample(item) {
     const { group, base, operator, value } = item;
-    if (group === 'statuses') return Math.max(1, value + (operator === 'gt' ? 1 : operator === 'lt' ? -1 : 0));
+    if (group !== 'percentComparisons') return Math.max(1, value + (operator === 'gt' ? 1 : operator === 'lt' ? -1 : 0));
     if (operator === 'gte' || operator === 'lte') return value;
     const bounds = [...options.values()].filter(t => t.base === base && t.value !== undefined).map(t => t.value);
     return (value + (operator === 'gt' ? Math.min(100,...bounds.filter(n => n > value)) : Math.max(0,...bounds.filter(n => n < value)))) / 2;
@@ -111,7 +112,7 @@ export function branchPreview(catalog, category, tokens = [], extraTags = []) {
     selected = append(selected, item);
   }
   function missingFactors(list, tags) {
-    return list.filter(t => !tags.includes(canonical(t)) && !(!t.operator && t.group === 'statuses' &&
+    return list.filter(t => !tags.includes(canonical(t)) && !(!t.operator && ['statuses','states'].includes(t.group) &&
       selector.comparisonFactors.some(rule => rule.base === t.base && tags.includes(rule.tag)))).map(t => t.tag);
   }
   // A higher stack requirement can extend an existing condition, but switching
@@ -125,7 +126,7 @@ export function branchPreview(catalog, category, tokens = [], extraTags = []) {
   }
   function resolve(list) {
     selector.clear();
-    const ctx = { playerId: player, category, statuses: new Set(), statusStacks: new Map(), relics: new Set(),
+    const ctx = { playerId: player, category, stateLevels: {}, statuses: new Set(), statusStacks: new Map(), relics: new Set(),
       hpRatio: NaN, epRatio: NaN, epReserveRatio: NaN };
     const events = [];
     selector.observeContext(ctx, events);
@@ -135,6 +136,7 @@ export function branchPreview(catalog, category, tokens = [], extraTags = []) {
       else if (t.group === 'cards') ctx.lastCardId = t.base;
       else if (t.group === 'connections') ctx[t.base] = true;
       else if (t.base === 'Death') ctx.hpRatio = 0;
+      else if (t.group === 'states') ctx.stateLevels[t.base] = t.operator ? sample(t) : 1;
       else if (t.group === 'percentComparisons') {
         if (t.base !== 'HP' || !list.some(item => item.base === 'Death')) {
           ctx[{ HP:'hpRatio', EP:'epRatio', EPReserve:'epReserveRatio' }[t.base]] = sample(t) / 100;
@@ -203,7 +205,8 @@ export function branchPreview(catalog, category, tokens = [], extraTags = []) {
     .filter(p => !p.id.startsWith(player + '_normal_') || category === 'normal')
     .map(p => ({ id: p.id, factors: p.tags.filter(tag => tag !== 'idle' && tag !== 'hover') }))
     .filter(p => p.factors.every(tag => choices.some(choice => choice.tag === tag)));
-  return { player, category, categories:catalog.categories, choices, portraits, comparisonBases:{ statuses:rules.statuses, percentComparisons:rules.percentComparisons },
+  return { player, category, categories:catalog.categories, choices, portraits, priority:rules.priority,
+    comparisonBases:{ states:enabled.states.filter(id => id !== 'Death'), statuses:enabled.statuses, percentComparisons:enabled.percentComparisons },
     selected:selected.map(t=>t.tag), current, branches, matchingFiles, filenames:[filename(false),filename(true)] };
 }
 

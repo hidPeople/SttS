@@ -5,7 +5,7 @@ import { cardArtworkPreviewConfig } from './card-artwork-preview.mjs';
 import { validateCardArtworkReferences } from './card-artwork-reference.mjs';
 import ts from 'typescript';
 import { portraitPreviewConfig, implementationPortraitPlacement, addPortraitPlacement } from './portrait-preview-config.mjs';
-import { referenceFieldRule } from './public/reference-fields.js';
+import { referenceFieldRule, referenceKey } from './public/reference-fields.js';
 import { statusReferenceOptions, validateStatusIconReferences, validateRelicIconReferences } from './status-icon-references.mjs';
 import http from 'node:http';
 import fs from 'node:fs/promises';
@@ -163,11 +163,12 @@ function preflight() {
         issues.push(...model.issues);
         function visit(n, key, location, declarationName) {
             const reference = referenceFieldRule(key, declarationName);
-            if (n.kind === 'string' && n.value.trim() && reference) {
+            const death = declarationName === 'PORTRAIT_FACTORS' && key === 'states' && n.value === 'Death';
+            if (n.kind === 'string' && n.value.trim() && reference && !death) {
                 const [group, property] = reference;
                 if (!refs[group].some(r => (r[property] ?? r.key) === n.value)) issues.push({ file, line: model.source.slice(0, n.start).split('\n').length, code: 'CONFIG', message: `${location}: 参照先「${n.value}」が ${group} に登録されていません。` });
             }
-            for (const e of n.entries ?? []) visit(e.node, e.key, `${location}.${e.key}`, declarationName);
+            for (const e of n.entries ?? []) visit(e.node, referenceKey(e.key, n, declarationName), `${location}.${e.key}`, declarationName);
             (n.args ?? []).forEach((arg, i) => visit(arg, n.parameters[i]?.name, `${location}.${n.parameters[i]?.name ?? i}`, declarationName));
             (n.items ?? []).forEach((arg, i) => visit(arg, key, `${location}[${i + 1}]`, declarationName));
             if (n.inner) visit(n.inner, key, location, declarationName);

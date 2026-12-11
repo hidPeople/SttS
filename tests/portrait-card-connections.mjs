@@ -84,9 +84,9 @@ test('connection tags combine with statuses and cards, and obey configured prior
  const s=new PortraitSelection(files,PORTRAIT_FACTORS);
  assert.equal(s.select(c),id('Starvation_hasInserted_seduction'));
  c.lastCardId='other';assert.equal(s.select(c),id('Starvation'));
- const {connections,...rest}=PORTRAIT_FACTORS;
- const reordered=new PortraitSelection(files,{connections:['hasIntruded','hasInserted'],...rest});
+ const rest=PORTRAIT_FACTORS.priority.filter(group=>group.type!=='connections');
+ const reordered=new PortraitSelection(files,{...PORTRAIT_FACTORS,priority:[{type:'connections',factors:['hasIntruded','hasInserted']},...rest]});
  assert.equal(reordered.select(c),id('hasIntruded'));
- const disabled=new PortraitSelection(files,{...PORTRAIT_FACTORS,connections:[]});
+ const disabled=new PortraitSelection(files,{...PORTRAIT_FACTORS,priority:rest});
  assert.equal(disabled.select(c),id('Starvation'));
 });

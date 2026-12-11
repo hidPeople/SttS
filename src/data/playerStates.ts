@@ -1,14 +1,43 @@
-import type { ConditionDefinition } from '../models/types';
+import type { ConditionDefinition, StatusEffect } from '../models/types';
 import { text as l, type LocalizedText } from '../models/localization';
 
 export interface PlayerStateDefinition {
   name: LocalizedText;
   /** OR groups. Every condition inside one group must match. */
   anyOf: ConditionDefinition[][];
+  /** Optional numeric sources. Use the largest of matching groups (1), rank and stack sum. */
+  rankGroup?: string;
+  sumStacks?: StatusEffect[];
 }
 
-/** Named player states used by cards and flavor text. Add another key and OR group to extend it. */
+/** Named player states shared by conditions, portraits and voices. */
 export const PLAYER_STATE_CONDITIONS = {
+  Infestation: {
+    name: l('Infestation', '寄生合計'),
+    anyOf: [],
+    sumStacks: ['InfestedA_Slime', 'InfestedV_Slime', 'InfestedA_AphrodisiacSlime', 'InfestedV_AphrodisiacSlime'],
+  } as PlayerStateDefinition,
+  Invasion: {
+    name: l('Invasion', '侵襲'),
+    anyOf: [
+      [{ kind: 'bodyPartStatus', operator: 'has', parts: ['V', 'A', 'M'], bodyPartStatusKinds: ['insert', 'intruded'] } as ConditionDefinition],
+      [{ kind: 'playerState', operator: 'has', playerState: 'Infestation' } as const],
+    ],
+  },
+  Battered: {
+    name: l('Battered', '満身創痍'),
+    anyOf: [
+      [{ kind: 'status', operator: 'has', target: 'player', statuses: ['Starvation', 'ExtremeFatigue'] }],
+      [{ kind: 'hpPercent', operator: 'lte', target: 'player', value: 10 }],
+    ],
+  } as PlayerStateDefinition,
+  Desire: {
+    name: l('Desire', '欲求'),
+    anyOf: [
+      [{ kind: 'status', operator: 'has', target: 'player', statuses: ['TurnedOn', 'Aphrodisiac'] }],
+    ],
+    rankGroup: 'arousal',
+  } as PlayerStateDefinition,
   Breathless: {
     name: l('Breathless', '息も絶え絶え'),
     anyOf: [

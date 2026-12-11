@@ -8,8 +8,13 @@ import { readBranchCatalog, branchPreview, importBranch, describeUnregistered } 
 import { addPortraitPlacement } from '../portrait-preview-config.mjs';
 
 const rules = {
-  states: ['Death'], statuses: ['A', 'B', 'C'], connections: [], relics: [], events: ['hit'],
-  cards: ['play', 'copy'], percentComparisons: ['HP', 'EP'], interactions: ['hover'], ThresholdOrder: 'stricter',
+  priority: [
+    {type:'states',factors:['Death']}, {type:'statuses',factors:['A','B']},
+    {type:'connections',factors:['hasInserted']}, {type:'statuses',factors:['C']},
+    {type:'events',factors:['hit']}, {type:'cards',factors:['play','copy']},
+    {type:'percentComparisons',factors:['HP','EP']}, {type:'interactions',factors:['hover']},
+  ],
+  ThresholdOrder: 'stricter',
 };
 test('unregistered list checks physical filenames against implementation and draft keys on each request', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'stts-unregistered-'));
@@ -54,6 +59,15 @@ function catalog(...ids) {
     reserved: new Set(ids.map(id => id.toLowerCase())) };
 }
 
+test('shared state thresholds can be selected and previewed', () => {
+  const c = catalog('P_normal_idle_1', 'P_normal_Desire_1', 'P_normal_Desiregte3_1');
+  c.rules = {...rules, priority:[...rules.priority,{type:'states',factors:['Desire']}]};
+  assert.equal(branchPreview(c, 'normal', ['Desire']).current.normal[0].id, 'P_normal_Desire_1');
+  const preview = branchPreview(c, 'normal', ['Desiregte3']);
+  assert.deepEqual(preview.comparisonBases.states, ['Desire']);
+  assert.equal(preview.current.normal[0].id, 'P_normal_Desiregte3_1');
+});
+
 test('derived placements follow the whole parent family while new normal variants precede hover', () => {
   const ids = ['P_event_A_idle_1','P_event_A_hover_1','P_event_A_hover_2','P_event_B_1'];
   const source = 'const DEFAULT_CHARACTER_PLACEMENT = { displayHeight:700 };\nconst CHARACTER_PORTRAITS = {\n'
@@ -93,7 +107,7 @@ test('branches require the old and new factors on the same winning image, includ
 
 test('branches can tighten a stack condition, but cannot drop it or replace a previous card', () => {
   const c = catalog('P_normal_A_1', 'P_normal_Agte2_1', 'P_normal_Agte4_1', 'P_normal_play_1', 'P_normal_other_1');
-  c.rules = { ...rules, cards: [...rules.cards, 'other'] };
+  c.rules = { ...rules, priority:[...rules.priority,{type:'cards',factors:['other']}] };
   const tags = selected => branchPreview(c, 'normal', [selected]).branches.map(b => b.tag);
   assert.deepEqual(tags('Agte2'), ['Agte4']);
   assert.deepEqual(tags('play'), []);

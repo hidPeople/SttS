@@ -6,8 +6,37 @@ export interface VoiceRule {
   when: (string | readonly string[])[];
   intervals?: 'headTouch' | 'aftershockBreath' | 'hpDamage' | 'normalCue'; // normalCueは通常の開始点から処理中は継続し、完了後の次の区切りで停止。他の指定は同名の登録区間。
 }
-// 有効な間はその要因を明記したルールだけを使う。先頭ほど優先。
-export const EXCLUSIVE_VOICE_FACTORS = ['Death', 'Fainted'] as const;
+/** ボイス専用の比較順。上位から照合し、未登録の条件は cause と同順位で扱う。 */
+export const VOICE_FACTORS: string[] = [
+  'Death', 'Fainted', 'Gagged',
+  'Starvation', 'MultipleOrgasmsTorture', 'OrgasmsHell', 'MultipleOrgasms',
+  'DesperateToCum', 'Frustrated', 'InHeat', 'Horny', 'Aftershocks', 'Hunger',
+  'TurnedOn', 'paid', 'turnHpDamage', 'cause',
+  'inserted', 'intruded', 'infested', 'source', 'EP', 'HP', 'EPReserve', 'level', 'part',
+];
+
+// 成立中の制約をすべて満たす音源だけを許可する。空配列は無音。explicitはその状態を必須条件にした用途のみ。
+export const VOICE_RESTRICTIONS: Record<string, 'explicit' | string[]> = {
+  Death: [],
+  Fainted: 'explicit',
+  Gagged: [
+    '03_フェラ音.mp3',
+    '04_フェラ音.mp3',
+    '05_フェラ音.mp3',
+    '06_フェラ音.mp3',
+    '07_フェラ音(激しめ).mp3',
+    '08_フェラ音(咥えて吸う激しめ).mp3',
+    '09_フェラ音(イマラチオ).mp3',
+    '10_フェラ音(イマラチオ).mp3',
+    '11_フェラ音(イマラチオ).mp3',
+    '12_フェラ音(イマラチオ).mp3',
+    '35_喘ぎ声(3P).mp3',
+    '36_喘ぎ声(3P).mp3',
+    '37_喘ぎ声(3P).mp3',
+    '38_喘ぎ声(3P).mp3',
+    '43_セリフ(3Pで絶頂).mp3',
+  ],
+};
 const rule = (event: VoiceEvent) => (...when: VoiceRule['when']): VoiceRule => ({event, when});
 const base = rule('base'), ep = rule('ep'), peak = rule('peak'), card = rule('card');
 const breath = rule('breath');

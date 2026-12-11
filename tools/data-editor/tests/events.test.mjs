@@ -22,9 +22,9 @@ test('portrait configuration validates files, unique tags and fractional bounds 
   assert.ok(check({[placement]:read(placement).replace(alias,"Succubus_Death_1: 'Succubus_Death_1'")}).some(i=>i.message.includes('循環')));
   assert.ok(check({[placement]:read(placement).replace(alias,"Succubus_Death_1: 'Succubus_Missing_1'")}).some(i=>i.message.includes('画像がありません')));
   assert.ok(check({[placement]:read(placement).replace('Succubus_normal_idle_1:', 'Succubus_normal_idle_999:')}).some(i=>i.message.includes('画像がありません')));
-  assert.ok(check({[file]:read(file).replace('relics: []',"relics: ['Starvation']")}).some(i=>i.message.includes('一意')));
-  assert.ok(check({[file]:read(file).replace("states: ['Death']", "states: ['Death', 'Death']")}).some(i=>i.message.includes('一意')));
-  assert.ok(check({[file]:read(file).replace('  relics: [],','')}).some(i=>i.message.includes('必須')));
+  assert.ok(check({[file]:read(file).replace("factors: []","factors: ['Starvation']")}).some(i=>i.message.includes('一意')));
+  assert.ok(check({[file]:read(file).replace("['Desire']", "['Death', 'Desire']")}).some(i=>i.message.includes('一意')));
+  assert.ok(check({[file]:read(file).replace("type: 'relics', factors: []","type: 'relics'")}).some(i=>i.message.includes('必須')));
 });
 function validate(overrides = {}) {
   const program = programFor(root, overrides);

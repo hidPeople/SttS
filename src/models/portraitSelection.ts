@@ -1,8 +1,9 @@
-import type { PortraitFactorRules } from './types';
+import type { PortraitFactorLists, PortraitFactorRules } from './types';
 
 export interface PortraitContext {
   playerId: string;
   category: string;
+  stateLevels?: Readonly<Record<string, number>>;
   statuses: ReadonlySet<string>;
   statusStacks?: ReadonlyMap<string, number>; // スタック数、または状態異常で管理している残りターン数。
   relics: ReadonlySet<string>;
@@ -15,14 +16,16 @@ export interface PortraitContext {
   hasIntruded?: boolean;
 }
 type Candidate = { id: string; tags: string[]; key: string };
-type ThresholdTag = { tag: string; base: string; group: 'statuses' | 'percentComparisons'; operator: 'gt' | 'gte' | 'lt' | 'lte'; value: number };
+type ThresholdTag = { tag: string; base: string; group: 'states' | 'statuses' | 'percentComparisons'; operator: 'gt' | 'gte' | 'lt' | 'lte'; value: number };
 
 function matchesThreshold(rule: ThresholdTag, context: PortraitContext): boolean {
   if (rule.group === 'statuses' && !context.statuses.has(rule.base)) return false;
-  const value = rule.group === 'statuses' ? context.statusStacks?.get(rule.base) ?? 1
+  if (rule.group === 'states' && !context.stateLevels?.[rule.base]) return false;
+  const value = rule.group === 'states' ? context.stateLevels![rule.base]
+    : rule.group === 'statuses' ? context.statusStacks?.get(rule.base) ?? 1
     : rule.base === 'HP' ? context.hpRatio
     : rule.base === 'EPReserve' ? context.epReserveRatio ?? 0 : context.epRatio;
-  const threshold = rule.group === 'statuses' ? rule.value : rule.value / 100;
+  const threshold = rule.group === 'percentComparisons' ? rule.value / 100 : rule.value;
   switch (rule.operator) {
     case 'gt': return value > threshold;
     case 'gte': return value >= threshold;
@@ -73,12 +76,24 @@ export class PortraitSelection {
   private activationOrder = new Map<string, number>();
   private activationSequence = 0;
   private orderedGroups = new Set<string>();
-  constructor(private ids: readonly string[], private rules: PortraitFactorRules, private random = Math.random,
+  // Collect all enabled tags for matching. Priority stays in the original group order.
+  readonly factors: PortraitFactorLists = {
+    states: [], statuses: [], connections: [], relics: [], events: [], cards: [], percentComparisons: [], interactions: [],
+  };
+  private readonly priority: string[] = [];
+  readonly usesPlayerStates: boolean;
+  constructor(private ids: readonly string[], rules: PortraitFactorRules, private random = Math.random,
     private cardAliases: Readonly<Record<string, string>> = {}) {
+    for (const {type, factors} of rules.priority) {
+      const enabled: string[] = this.factors[type];
+      enabled.push(...factors);
+    }
     // Match registered bases as a whole (including IDs containing underscores).
     // Attached and separate suffixes share a canonical tag, hence the same random/history pool.
     const found = new Map<string, ThresholdTag>();
-    for (const group of ['statuses', 'percentComparisons'] as const) for (const base of rules[group]) {
+    this.usesPlayerStates = this.factors.states.some(key => key !== 'Death' && ids.some(id => id.includes('_' + key)));
+    for (const group of ['states', 'statuses', 'percentComparisons'] as const) for (const base of this.factors[group]) {
+      if (group === 'states' && base === 'Death') continue;
       const pattern = new RegExp('(?:^|_)' + base + '_?(gte|lte|gt|lt)([0-9]+(?:\\.[0-9]+)?)' + (group === 'percentComparisons' ? '(?:per)?' : '') + '(?=_|$)', 'g');
       for (const id of ids) for (const match of id.matchAll(pattern)) {
         const value = Number(match[2]);
@@ -89,6 +104,14 @@ export class PortraitSelection {
       }
     }
     this.thresholdTags = [...found.values()].sort((a, b) => compareThresholds(a, b, rules.ThresholdOrder));
+    for (const {type, factors} of rules.priority) {
+      for (const base of factors) {
+        for (const threshold of this.thresholdTags) {
+          if (threshold.group === type && threshold.base === base) this.priority.push(threshold.tag);
+        }
+        if (type !== 'percentComparisons') this.priority.push(base);
+      }
+    }
   }
 
   begin(tag: string): () => void {
@@ -117,7 +140,7 @@ export class PortraitSelection {
   recordCardUse(context: PortraitContext): void {
     this.observeActivation(this.activeTags(context));
     const cardId = this.cardTag(context.lastCardId);
-    if (cardId && this.rules.cards.includes(cardId)) this.activationOrder.set(cardId, ++this.activationSequence);
+    if (cardId && this.factors.cards.includes(cardId)) this.activationOrder.set(cardId, ++this.activationSequence);
   }
 
   private cardTag(id: string | undefined): string | undefined {
@@ -181,13 +204,14 @@ export class PortraitSelection {
       context = { ...context, statuses, statusStacks };
     }
     const active = new Set(['idle', ...this.active.values(), ...events]);
-    if (this.rules.states.includes('Death') && context.hpRatio <= 0) active.add('Death');
-    if (this.rules.interactions.includes('hover') && context.hovered) active.add('hover');
-    for (const tag of this.rules.connections) if (context[tag]) active.add(tag);
+    if (this.factors.states.includes('Death') && context.hpRatio <= 0) active.add('Death');
+    for (const key of this.factors.states) if (context.stateLevels?.[key]) active.add(key);
+    if (this.factors.interactions.includes('hover') && context.hovered) active.add('hover');
+    for (const tag of this.factors.connections) if (context[tag]) active.add(tag);
     const cardId = this.cardTag(context.lastCardId);
-    if (cardId && this.rules.cards.includes(cardId)) active.add(cardId);
-    for (const id of this.rules.statuses) if (context.statuses.has(id)) active.add(id);
-    for (const id of this.rules.relics) if (context.relics.has(id)) active.add(id);
+    if (cardId && this.factors.cards.includes(cardId)) active.add(cardId);
+    for (const id of this.factors.statuses) if (context.statuses.has(id)) active.add(id);
+    for (const id of this.factors.relics) if (context.relics.has(id)) active.add(id);
     for (const rule of this.thresholdTags) if (matchesThreshold(rule, context)) active.add(rule.tag);
     return active;
   }
@@ -195,10 +219,6 @@ export class PortraitSelection {
   private matchingCandidates(context: PortraitContext, events: readonly string[] = [], observe = false): Candidate[] {
     const active = this.activeTags(context, events);
     if (observe) this.observeActivation(active);
-    // Object entry order is the data-authored priority. Non-array settings are not factors.
-    const priority: string[] = Object.entries(this.rules).flatMap(([group, values]) => !Array.isArray(values) ? []
-      : group === 'percentComparisons' || group === 'statuses'
-        ? values.flatMap(base => [...this.thresholdTags.filter(rule => rule.group === group && rule.base === base).map(rule => rule.tag), ...(group === 'statuses' ? [base] : [])]) : values);
     let candidates: Candidate[] = [];
     for (const category of [...new Set([context.category, 'normal'])]) {
       candidates = this.candidates(context.playerId, category).filter(c => c.tags.every(tag => active.has(tag)));
@@ -207,7 +227,7 @@ export class PortraitSelection {
     candidates.push(...this.candidates(context.playerId, '').filter(c => c.tags.every(tag => active.has(tag))));
     if (!candidates.length) return [];
     const compare = (a: Candidate, b: Candidate) => {
-      for (const tag of priority) {
+      for (const tag of this.priority) {
         const delta = Number(b.tags.includes(tag)) - Number(a.tags.includes(tag));
         if (delta) return delta;
       }
@@ -249,15 +269,15 @@ export class PortraitSelection {
   private candidates(playerId: string, category: string): Candidate[] {
     const prefix = category ? `${playerId}_${category}_` : `${playerId}_`;
     if (this.cache.has(prefix)) return this.cache.get(prefix)!;
-    const dictionary = [...new Set(['idle', ...this.rules.states, ...this.rules.statuses, ...this.rules.relics, ...this.rules.cards,
-      ...this.rules.events, ...this.rules.interactions, ...this.rules.connections,
+    const dictionary = [...new Set(['idle', ...this.factors.states, ...this.factors.statuses, ...this.factors.relics, ...this.factors.cards,
+      ...this.factors.events, ...this.factors.interactions, ...this.factors.connections,
       ...this.thresholdTags.map(rule => rule.tag), ...this.thresholdAliases.keys()])];
     const result: Candidate[] = [];
     for (const id of this.ids) {
       if (!id.startsWith(prefix)) continue;
       const match = id.slice(prefix.length).match(/^(.+)_([1-9]\d*)$/);
       const tags = match && parsePortraitTags(match[1], dictionary, this.thresholdAliases);
-      if (!tags || (tags.includes('idle') && this.rules.events.some(tag => tags.includes(tag)))) {
+      if (!tags || (tags.includes('idle') && this.factors.events.some(tag => tags.includes(tag)))) {
         if (category) this.issues.set(id, '状態タグが未登録・曖昧・重複、または番号/idleとの組合せが不正です。');
         continue;
       }

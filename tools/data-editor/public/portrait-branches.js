@@ -1,4 +1,4 @@
-const groupNames = { states:'状態', statuses:'状態異常', connections:'接続', relics:'レリック', events:'演出・行動', cards:'最後に使ったカード', percentComparisons:'割合条件' };
+export const groupNames = { states:'状態', statuses:'状態異常', connections:'接続', relics:'レリック', events:'演出・行動', cards:'最後に使ったカード', percentComparisons:'割合条件', interactions:'マウス操作' };
 const folderPageSize = 60;
 function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -161,7 +161,7 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
         return q;
     }
     function label(t) {
-        const localized = refs()?.[t.group]?.find(r => r.key === t.base || r.id === t.base)?.label;
+        const localized = refs()?.[t.group === 'states' ? 'playerStates' : t.group]?.find(r => r.key === t.base || r.id === t.base)?.label;
         return localized && localized !== t.base ? localized + ' · ' + t.tag : t.tag;
     }
     function toggle(t) {
@@ -248,11 +248,11 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
         const controls = element('div',undefined,'branch-tools branch-filter-bar');
         controls.append(top,lookupLabel);
         filters.append(controls, element('p','要因を発動順に選択してください。最後に使ったカードや、同じ要因の閾値は選び直せます。', 'hint'));
-        for (const [group,title] of Object.entries(groupNames)) {
-            const choices = data.choices.filter(c => c.group === group);
+        for (const {type:group, factors} of data.priority) {
+            const choices = data.choices.filter(c => c.group === group && factors.includes(c.base));
             if (!choices.length) continue;
             const line = element('div',undefined,'branch-tools branch-factors');
-            line.append(element('strong',title));
+            line.append(element('strong',groupNames[group]));
             for (const t of choices) {
                 const b = button(label(t),()=>toggle(t)); b.setAttribute('aria-pressed', String(selected.includes(t.tag)));
                 line.append(b);

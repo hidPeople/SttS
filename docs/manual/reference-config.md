@@ -835,6 +835,12 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>Infestation</code> | 必須 | <code>PlayerStateDefinition</code> |  |
+| <code>Invasion</code> | 必須 | <code>{ name: LocalizedText; anyOf: (ConditionDefinition[] &#124; { readonly kind: "playerState"; readonly operator: "has"; readonly playerState: "Infestation"; }[])[]; }</code> |  |
+| <code>Invasion.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>Invasion.anyOf</code> | 親を設定時必須 | <code>(ConditionDefinition[] &#124; { readonly kind: "playerState"; readonly operator: "has"; readonly playerState: "Infestation"; }[])[]</code> |  |
+| <code>Battered</code> | 必須 | <code>PlayerStateDefinition</code> |  |
+| <code>Desire</code> | 必須 | <code>PlayerStateDefinition</code> |  |
 | <code>Breathless</code> | 必須 | <code>PlayerStateDefinition</code> |  |
 | <code>Aroused</code> | 必須 | <code>PlayerStateDefinition</code> |  |
 | <code>Gagged</code> | 必須 | <code>PlayerStateDefinition</code> |  |
@@ -848,15 +854,8 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
-| <code>states</code> | 必須 | <code>"Death"[]</code> | 基本状態。前ほど優先。 |
-| <code>statuses</code> | 必須 | <code>import("C:/Git/repos/SttS/src/data/statuses").StatusEffect[]</code> | 前ほど優先。ファイル名で個数/残りターン数の閾値を指定可能。 |
-| <code>connections</code> | 必須 | <code>PortraitConnection[]</code> | 敵全体の接続状態。前ほど優先。 |
-| <code>relics</code> | 必須 | <code>string[]</code> | relics.tsのID。前ほど優先。 |
-| <code>events</code> | 必須 | <code>PortraitEvent[]</code> | 前ほど優先。既定では絶頂をEPdamageより前に置く。 |
-| <code>cards</code> | 必須 | <code>string[]</code> | cards.tsのID。そのターン最後に使ったカード。他カード使用または次ターン開始まで有効。 |
-| <code>percentComparisons</code> | 必須 | <code>PortraitPercentStat[]</code> | 有効な割合比較対象。前ほど優先。 |
-| <code>interactions</code> | 必須 | <code>"hover"[]</code> | マウス操作の要因。優先度はdata側の配列位置で指定。 |
-| <code>ThresholdOrder</code> | 必須 | <code>"stricter" &#124; "looser"</code> | 同じ要因・同方向の閾値が競合する場合の優先順。配列でない設定の記述位置は優先度に影響しない。 |
+| <code>priority</code> | 必須 | <code>PortraitPriorityGroup[]</code> | 上のグループほど優先。同じ分類を複数の位置に分けられる。 |
+| <code>ThresholdOrder</code> | 必須 | <code>"stricter" &#124; "looser"</code> | 同じ要因・同方向の閾値が競合する場合の優先順。 |
 
 ## portraitTouch.ts
 
@@ -1252,9 +1251,14 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 [src/data/voices.ts](../../src/data/voices.ts) ／ [意味・単位・手順](audio.md)
 
-### EXCLUSIVE_VOICE_FACTORS
+### VOICE_FACTORS
 
-型: <code>readonly ["Death", "Fainted"]</code>
+型: <code>string[]</code>
+
+### VOICE_RESTRICTIONS
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
 
 ### TURN_START_VOICE_STATUSES
 

@@ -144,6 +144,16 @@ flavors: {
 
 [playerStates.ts](../../src/data/playerStates.ts) の `PLAYER_STATE_CONDITIONS` は、複数の条件を名前付きのプレイヤー状態へまとめます。カードの使用条件とフレーバーの条件で共通して参照できます。`anyOf` の外側はOR、各グループ内はANDです。新しい状態は同じオブジェクトへキーを追加すれば `condition('playerState', 'has', { playerState: '状態キー' })` の候補にも反映されます。
 
+ボイスや台詞でも同じ値を参照できます。立ち絵で使う共通状態だけを `PORTRAIT_FACTORS.priority` の `states` に登録します。成立した条件群は1、`sumStacks` は指定した状態のスタック合計、`rankGroup` は排他グループ内の最高Lvを返し、これらの最大値が共通状態の段階です。共通状態を別の共通状態の条件に含める場合は循環させないでください。
+
+| 条件キー | 成立条件と段階 |
+| --- | --- |
+| Invasion（侵襲） | 生存中の敵が挿入・侵入中、またはプレイヤーが寄生中なら1。寄生の内訳は Infestation の一覧で管理する |
+| Battered（満身創痍） | 飢餓、極限疲労、残りHPが最大の10%以下のいずれかで1 |
+| Desire（欲求） | 欲情Lv、発情の1、媚薬の1の最大値。どの条件もなければ0 |
+
+例えば `condition('playerState', 'gte', { playerState: 'Desire', value: 3 })` は欲求3以上で成立します。
+
 | 状態 | 成立条件（いずれか） |
 | --- | --- |
 | Breathless | 連続絶頂系状態あり / Aftershocks 10以上 |
