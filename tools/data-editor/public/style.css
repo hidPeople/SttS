@@ -127,6 +127,11 @@ main.checker-mode{grid-template-columns:215px minmax(0,1fr)}.checker-mode .code-
 .voice-scale {color:var(--muted);font-size:12px;margin:7px 0 12px}
 .voice-pan:not([hidden]) {display:block;width:100%;height:20px;margin:3px 0 0;padding:0;accent-color:#83d9c3;cursor:ew-resize}
 .voice-controls input[type=number] {width:95px}
+.voice-tempo {margin-left:auto;display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 8px;background:#24263b;border-left:3px solid #c8acff;border-radius:5px}
+.voice-tempo strong {color:#d5c0ff}
+.voice-tempo output {white-space:nowrap}
+.voice-tempo small {display:block;color:#c5c9dc;margin-top:3px}
+.voice-tempo button {font-size:12px;padding:6px 8px}
 #voice-review output,.voice-table {font-variant-numeric:tabular-nums}
 .voice-columns {display:grid;grid-template-columns:minmax(0,3fr) minmax(185px,1fr);gap:16px}
 .voice-columns h2 {font-size:16px;margin:18px 0 8px}

@@ -28,6 +28,7 @@ export async function loadVoiceReview(root, name) {
     return { durationMs: track.durationMs, sha256: track.sha256, segments, mapRevision, revision: revision(saved), stale,
         enabled: saved && !stale ? saved.enabled : segments.filter(p => p.recommended).map(p => p.start),
         stopOnly: saved && !stale ? saved.stopOnly ?? [] : [],
+        baseTempo: saved && !stale ? saved.baseTempo ?? null : null,
         peaks: saved && !stale ? saved.peaks : [],
         peakEnds: saved && !stale ? saved.peakEnds ?? [] : [],
         headTouch: saved && !stale ? saved.headTouch ?? [] : [],
@@ -71,6 +72,12 @@ export async function saveVoiceReview(root, data) {
     const peaks = validateIntervals(data.peaks, boundaries, '絶頂区間');
     const peakEnds = validateIntervals(data.peakEnds === undefined ? current.peakEnds : data.peakEnds, boundaries, '絶頂終了区間');
     const saved = { mapRevision: current.mapRevision, enabled: [...new Set(data.enabled)].sort((a, b) => a - b), peaks };
+    const tempo = data.baseTempo === undefined ? current.baseTempo : data.baseTempo;
+    if (tempo !== null) {
+        if (deleted.has(tempo.start) || deleted.has(tempo.end))
+            throw Error('ベーステンポに削除済みの区切りは指定できません。');
+        [saved.baseTempo] = validateIntervals([tempo], boundaries, 'ベーステンポ');
+    }
     if (stopOnly.length) saved.stopOnly = [...new Set(stopOnly)].sort((a,b) => a-b);
     const headTouch = validateIntervals(data.headTouch === undefined ? current.headTouch : data.headTouch, boundaries, '頭タッチ区間');
     if (headTouch.length) saved.headTouch = headTouch;

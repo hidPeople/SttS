@@ -1961,17 +1961,17 @@ const BGM_BINDINGS = {
 
 ## 参照元と更新
 
-ソース指紋: `ef46e3cfa5a16f8f30093f53327e0371a9803dd7296feec2174e82c8159ba6f2`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `52acf26f468bfd0fa9d42ab0bd675c8bd695a2aaecc5a63d844e983148592192`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
 | 参照元 | SHA256 |
 | --- | --- |
 | docs/manual/assets.md | 635d9c1c130b2eb6cc6c45db43fb9e3b2d50bd0af768fe1377ded86d646ce4b3 |
-| docs/manual/audio.md | fda8225931c3206969f0892528a86004def7e07fe865b70a51bec36fbfc61092 |
+| docs/manual/audio.md | 46ea43ee8400aaace3a7e60fb633db50133c5f231897f417b379a15b6e08489d |
 | docs/manual/cards.md | 443a04edc82931771ddde857b6a3ee6f432a693468dfaedce2fe7280e7bc718f |
 | docs/manual/combatants.md | 874c8620f35037e849c884872d711a1dc61d4132e6909ecb1978385309fdd66f |
-| docs/manual/editor.md | a5b2c4509400920535ba4dfd3b62bfddc92546950bd8f513f9a8e06070100a8b |
+| docs/manual/editor.md | 16c93ffbd5688ba0b2770edc23b62c974e5572d349ffcda6ee9b9af7078d627c |
 | docs/manual/effects.md | 9bae70e5b3170e7a8351df688dbafcc4a3e5b184a6825f7bb955702ff2b34758 |
 | docs/manual/events.md | 7c44759c61595aabedd8a52a46b45ce40108753d1b50de77adc83a06f2b891c6 |
 | docs/manual/presentation.md | bba40039eff27ea200d06da3a24ab7943f70bd34476cf91dd749db03214f5efc |
@@ -1979,7 +1979,7 @@ const BGM_BINDINGS = {
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
 | src/data/cards.ts | 018381f19c3a8c642c54c1710aeaabed39b0ced6088ffed449607ba554bea168 |
 | src/data/conversationTransitions.ts | 667208a22271c04c8f7c6fab3bbd04f5ff117daba974a8e7bdadc50443ea9aae |
-| src/data/conversations.ts | 1150c9f7f8543cb7475c7a55b63c6027ce7b69960f69780b25c4fe8962f9e76e |
+| src/data/conversations.ts | 03015060e5cc213a630db5002c2097b195a6851e9e9509949504017880cd6774 |
 | src/data/effectBuilders.ts | a1477c8803209dfbe9977255d011ae6ab7be4cbe10c65c22330ab5c3e49da2ef |
 | src/data/enemies.ts | 01aee63fa641bcb4eb641d5341f325ce57012b81791dc56883d89fb7b7d47447 |
 | src/data/eventBattles.ts | 42b1e741e7974ca1f7b7c99a008c3eed5eed609a5f98817736c40232735af07b |

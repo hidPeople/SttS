@@ -9,6 +9,20 @@ export function selectedIntervals(segments, selected) {
     return runs;
 }
 
+// Every checked start contributes one cycle. As in cueRuns, the final cue can
+// reach the first checked point of the next lap. Preview controls don't affect it.
+export function baseTempoMs({baseTempo, durationMs, enabled, stopOnly}) {
+    if (baseTempo) return baseTempo.end - baseTempo.start;
+    const starts = new Set(enabled);
+    if (!starts.size) return null;
+    const points = [...new Set([...starts, ...stopOnly])].sort((a,b) => a-b);
+    let total = 0;
+    for (const [i, start] of points.entries()) {
+        if (starts.has(start)) total += (points[i+1] ?? durationMs + points[0]) - start;
+    }
+    return total / starts.size;
+}
+
 // Keep deleted boundaries available to the editor while active intervals cover the entire file.
 export function reviewIntervals(original, manual, removed, duration) {
     const rows = [...original, ...manual.map(start => ({start, manual:true, silence:true, recommended:false}))]

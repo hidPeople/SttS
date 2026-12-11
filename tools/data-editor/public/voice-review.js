@@ -1,4 +1,4 @@
-import { cueRuns, reviewIntervals, segmentAt, selectedIntervals, selectedRuns } from './voice-segments.js';
+import { baseTempoMs, cueRuns, reviewIntervals, segmentAt, selectedIntervals, selectedRuns } from './voice-segments.js';
 
 const rangeTypes = {
     peaks: {label: '絶頂区間', color: '#e6a8cc'},
@@ -39,7 +39,13 @@ export function createVoiceReview(panel, api, token) {
       <div class="voice-scale"><span data-id="extent"></span><label>波形の拡大 <select data-id="zoom"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option><option>32</option><option>64</option></select> 倍</label></div>
       <div class="voice-controls"><button data-id="play">▶ 選択区間を再生</button><button data-id="loop">↻ 指定位置から連続再生</button><label><input data-id="repeat" type="checkbox" checked>ループ</label>
         <button data-id="stop">■ 停止</button><label>開始位置（秒） <input data-id="time" type="number" min="0" step="0.001" value="0"></label>
-        <output data-id="clock"></output><button data-id="split">区切りを追加</button></div></div>
+        <output data-id="clock"></output><button data-id="split">区切りを追加</button>
+        <div class="voice-tempo" role="group" aria-label="ベーステンポ">
+          <div><strong>ベーステンポ</strong> <output data-id="tempo"></output><small data-id="tempoRange"></small></div>
+          <button data-id="setTempo">選択区間を1周期に設定</button>
+          <button data-id="playTempo" aria-label="ベーステンポの区間を再生" title="設定した1周期を試聴">▶</button>
+          <button data-id="resetTempo">自動に戻す</button>
+        </div></div></div>
       <div class="voice-columns"><section><h2>試聴区間</h2>
       <p>時刻をクリックして一区間を試聴。ドラッグで範囲選択、Ctrl＋クリックで追加・解除できます。▶ は次のランダム開始地点または終了点まで再生します。ループがOFFなら末尾で停止します。</p>
       <div class="voice-controls"><button data-id="all" class="danger">開始地点を全てON</button><button data-id="none" class="danger">全てOFF</button><span data-id="counts"></span></div>
@@ -72,7 +78,8 @@ export function createVoiceReview(panel, api, token) {
         }
     };
     function hasChanges(draft) {
-        return draft.enabled.size !== draft.savedEnabled.size || [...draft.enabled].some(ms => !draft.savedEnabled.has(ms))
+        return draft.baseTempo?.start !== draft.savedTempo?.start || draft.baseTempo?.end !== draft.savedTempo?.end
+            || draft.enabled.size !== draft.savedEnabled.size || [...draft.enabled].some(ms => !draft.savedEnabled.has(ms))
             || draft.stopOnly.size !== draft.savedStopOnly.size || [...draft.stopOnly].some(ms => !draft.savedStopOnly.has(ms))
             || rangeKeys.some(key => JSON.stringify(draft[key]) !== JSON.stringify(draft.savedRanges[key]))
             || JSON.stringify(draft.manual) !== JSON.stringify(draft.savedManual)
@@ -140,6 +147,10 @@ export function createVoiceReview(panel, api, token) {
         }
         g.fillStyle = '#e3e8ec';
         for (const ms of data.savedEnabled) g.fillRect(x(ms), 0, 2, 4);
+        if (data.baseTempo) {
+            g.fillStyle = '#c8acff';
+            g.fillRect(x(data.baseTempo.start), 11, Math.max(1, x(data.baseTempo.end) - x(data.baseTempo.start)), 4);
+        }
         g.fillStyle = '#bedde4';
         for (let i = 0; i < w; i++) {
             const a = (viewStart + i * length / w) * envelope.length / data.durationMs;
@@ -175,6 +186,14 @@ export function createVoiceReview(panel, api, token) {
         }
         cursor(position);
     }
+    function showTempo() {
+        const ms = baseTempoMs(data);
+        const range = data.baseTempo;
+        el.tempo.value = ms === null ? '未計測' : `${(ms / 1000).toFixed(3)} 秒 ／ ${(60000 / ms).toFixed(1)} BPM`;
+        el.tempoRange.textContent = range ? `指定　${fmt(range.start)} – ${fmt(range.end)}`
+            : ms === null ? '自動　開始地点を選択してください' : `自動　開始地点 ${data.enabled.size} 件から次の区切りまでの平均`;
+        el.playTempo.disabled = el.resetTempo.disabled = !range;
+    }
     function sync(selectionOnly = false) {
         data.segments.forEach((s, i) => {
             const row = rowControls[i];
@@ -193,6 +212,9 @@ export function createVoiceReview(panel, api, token) {
         if (!selectionOnly) for (const [ms, cell] of deletedSavedCells) cell.textContent = data.savedEnabled.has(ms) ? '開始' : data.savedStopOnly.has(ms) ? '終了' : '—';
         el.counts.textContent = `試聴 ${selected.size}区間 ／ 有効 ${data.enabled.size}地点`;
         el.play.disabled = !selected.size;
+        if (!selectionOnly) showTempo();
+        el.setTempo.disabled = selectedIntervals(data.segments, selected).length !== 1;
+        el.setTempo.title = el.setTempo.disabled ? '連続した区間を選択してください' : '選択範囲の長さをこの音源の1周期として登録します';
         for (const key of rangeKeys) el['add-' + key].disabled = !selected.size;
         draw();
     }
@@ -328,6 +350,10 @@ export function createVoiceReview(panel, api, token) {
         }
     }
     function changeBoundary(ms, action) {
+        if (action === 'remove' && (data.baseTempo?.start === ms || data.baseTempo?.end === ms)) {
+            message('ベーステンポの端点です。別の区間を設定するか、自動に戻してから削除してください。');
+            return;
+        }
         stop(); endDrag();
         if (action === 'remove') {
             data.removed.push({start:ms, enabled:data.enabled.delete(ms), ...(data.stopOnly.delete(ms) ? {stopOnly:true} : {})});
@@ -429,6 +455,7 @@ export function createVoiceReview(panel, api, token) {
         deletedSavedCells.clear();
         for (const key of rangeKeys) el[key].replaceChildren();
         el.clock.value = ''; el.extent.textContent = ''; el.counts.textContent = '';
+        el.tempo.value = ''; el.tempoRange.textContent = '';
         el.wave.width = el.wave.width; el.cursor.hidden = true;
         el.work.disabled = true; el.save.disabled = true; el.pan.hidden = true;
     }
@@ -457,7 +484,7 @@ export function createVoiceReview(panel, api, token) {
             if (pending?.dirty && (pending.mapRevision !== raw.mapRevision || pending.revision !== raw.revision))
                 throw Error('この音源の保存内容が別の画面で変更されました。再読み込みして確認してください。');
             data = pending?.dirty ? pending : {...raw, original:raw.segments, enabled:new Set(raw.enabled), savedEnabled:new Set(raw.enabled),
-                stopOnly:new Set(raw.stopOnly), savedStopOnly:new Set(raw.stopOnly),
+                stopOnly:new Set(raw.stopOnly), savedStopOnly:new Set(raw.stopOnly), savedTempo:raw.baseTempo,
                 savedManual:[...raw.manual], savedRemoved:structuredClone(raw.removed), savedRanges:copyRanges(raw), dirty:false};
             drafts.set(name, data);
             buffer = decoded; envelope = makeEnvelope(buffer);
@@ -540,6 +567,21 @@ export function createVoiceReview(panel, api, token) {
         if (data.segments.some(s => s.start === ms)) { message('この位置にはすでに区切りがあります。'); return; }
         changeBoundary(ms, data.removed.some(p => p.start === ms) ? 'restore' : 'add');
     };
+    function setTempo(range) {
+        data.baseTempo = range;
+        changed(); showTempo(); draw();
+    }
+    el.setTempo.onclick = () => {
+        const ranges = selectedIntervals(data.segments, selected);
+        if (ranges.length === 1) setTempo(ranges[0]);
+    };
+    el.resetTempo.onclick = () => setTempo(null);
+    el.playTempo.onclick = () => {
+        if (!data.baseTempo) return;
+        place(data.baseTempo.start);
+        draw();
+        play(false, [data.baseTempo]);
+    };
     function addRanges(key, label) {
         const additions = selectedIntervals(data.segments, selected)
             .filter(r => !data[key].some(p => r.start === p.start && r.end === p.end));
@@ -556,20 +598,22 @@ export function createVoiceReview(panel, api, token) {
         if (draft !== data) { drafts.delete(name); load(name); return; }
         draft.stopOnly = new Set(draft.savedStopOnly);
         draft.enabled = new Set(draft.savedEnabled);
+        draft.baseTempo = draft.savedTempo;
         Object.assign(draft, copyRanges(draft.savedRanges));
         draft.manual = [...draft.savedManual]; draft.removed = structuredClone(draft.savedRemoved);
         stop(); endDrag(); renderRows(true); changed(); message('下書きを破棄し、保存値に戻しました。');
     };
     el.save.onclick = async () => {
         const draft = data, enabled = [...draft.enabled], stopOnly = [...draft.stopOnly], ranges = copyRanges(draft);
-        const manual = [...draft.manual], removed = structuredClone(draft.removed);
+        const manual = [...draft.manual], removed = structuredClone(draft.removed), baseTempo = draft.baseTempo;
         try {
             draft.saving = api('voice-review', {name, mapRevision:draft.mapRevision, revision:draft.revision,
-                enabled, stopOnly, ...ranges, manual, removed});
+                enabled, stopOnly, ...ranges, manual, removed, baseTempo});
             marked();
             const result = await draft.saving;
             draft.revision = result.revision;
             draft.savedStopOnly = new Set(stopOnly);
+            draft.savedTempo = baseTempo;
             draft.savedEnabled = new Set(enabled); draft.savedRanges = ranges;
             draft.savedManual = manual; draft.savedRemoved = removed;
             draft.dirty = hasChanges(draft);

@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
-import { cueRuns, reviewIntervals, segmentAt, selectedIntervals, selectedRuns } from '../public/voice-segments.js';
+import { baseTempoMs, cueRuns, reviewIntervals, segmentAt, selectedIntervals, selectedRuns } from '../public/voice-segments.js';
 import { buildVoiceIndex } from '../../../scripts/voice-index.mjs';
 import { voiceSegments } from '../../../src/models/voiceSegments.mjs';
 import { loadVoiceReview, saveVoiceReview, voiceBytes } from '../voice-review.mjs';
@@ -25,6 +25,18 @@ test('voice review partitions the entire file, retaining short gaps and the fina
     assert.deepEqual(selectedRuns(parts,new Set([760,360])), [{start:360,end:960}]);
     assert.deepEqual(selectedRuns(parts,new Set(parts.map(s=>s.start))), [{start:960,end:1000},{start:0,end:960}]);
     assert.deepEqual(selectedRuns(parts,new Set()), []);
+});
+
+test('base tempo averages starts only, wraps to checked cues and accepts a manual cycle', () => {
+    const voice = {durationMs:1000, enabled:new Set([800,100,300]), stopOnly:new Set([450,600])};
+    // 100→300, 300→450, 800→100 on the next lap.
+    assert.equal(baseTempoMs(voice), (200 + 150 + 300) / 3);
+    voice.stopOnly.add(0);
+    assert.equal(baseTempoMs(voice), (200 + 150 + 200) / 3);
+    assert.equal(baseTempoMs({...voice, enabled:[100], stopOnly:[]}),1000);
+    voice.enabled.clear();
+    assert.equal(baseTempoMs(voice),null);
+    assert.equal(baseTempoMs({...voice, baseTempo:{start:100,end:800}}),700);
 });
 
 test('loop previews cross the file boundary unless zero is a checked cue', () => {
@@ -89,6 +101,8 @@ test('per-file voice choices survive reload, reject stale edits and remain indep
     const map = {settings:{leadInMs:40}, tracks:{[name]:{...track,sha256},'second.mp3':{...track,sha256}}};
     await fs.writeFile(mapFile,JSON.stringify(map));
     const first = await loadVoiceReview(root,name);
+    assert.equal(first.baseTempo,null);
+    assert.equal(baseTempoMs(first),500);
     assert.deepEqual(first.enabled,[160,760]);
     assert.deepEqual(first.aftershockBreath,[]);
     assert.deepEqual(first.hpDamage,[]);
@@ -141,6 +155,16 @@ test('per-file voice choices survive reload, reject stale edits and remain indep
     assert.deepEqual(hidden.hpDamage,overlapping);
     await saveVoiceReview(root,{...hidden,name,enabled:[444],removed:[],peakEnds:[],aftershockBreath:[],hpDamage:[]});
     const restored = await loadVoiceReview(root,name);
+    const baseTempo = {start:444,end:1000};
+    await assert.rejects(saveVoiceReview(root,{...restored,name,baseTempo:{start:160,end:161}}),/ベーステンポ/);
+    await assert.rejects(saveVoiceReview(root,{...restored,name,baseTempo,enabled:[],removed}),/削除済み/);
+    await saveVoiceReview(root,{...restored,name,baseTempo});
+    const timed = await loadVoiceReview(root,name);
+    assert.deepEqual(timed.baseTempo,baseTempo);
+    assert.equal(baseTempoMs(timed),556);
+    assert.deepEqual(timed.enabled,restored.enabled);
+    await saveVoiceReview(root,{...timed,name,baseTempo:null});
+    assert.equal((await loadVoiceReview(root,name)).baseTempo,null);
     assert.deepEqual(restored.peakEnds,[]); assert.deepEqual(restored.peaks,additions.peaks);
     assert.deepEqual(restored.aftershockBreath,[]);
     assert.deepEqual(restored.hpDamage,[]);
