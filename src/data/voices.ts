@@ -71,7 +71,7 @@ export const VOICE_TRACKS: Record<string, VoiceRule[]> = {
   '09_フェラ音(イマラチオ).mp3': [card('Gagged', oral), breathRange('Gagged', 'Aftershocks=0')],
   '10_フェラ音(イマラチオ).mp3': [ep('Gagged', 'InsertM', 'part:M')],
   '11_フェラ音(イマラチオ).mp3': [ep('Gagged'), card('Gagged', deep), hpRange(1, true)],
-  '12_フェラ音(イマラチオ).mp3': [peak('Gagged'), hpRange(5, true)], // 喉奥まで埋まった絶頂(小)
+  '12_フェラ音(イマラチオ).mp3': [peak('Gagged'), hpRange(5, true)], // 喉奥まで埋まった絶頂
   '13_吐息.mp3': [base(['TurnedOn', 'Horny', 'paid>=1', 'infested']), base('Fainted')], // 遅いが深めの呼吸
   '14_吐息.mp3': [base(['InHeat', 'paid>=2', 'infested>=2']), breath('Aftershocks=0'), breath('Fainted')], // 荒めの呼吸
   '15_息.mp3': [base(['HP<20', 'Frustrated', 'paid>=3', 'infested>=3']), {...peak('Fainted'), intervals:'normalCue'},
@@ -104,7 +104,7 @@ export const VOICE_TRACKS: Record<string, VoiceRule[]> = {
   '40_喘ぎ声(泣き).mp3': [ep('Starvation')], // かなり荒い呼吸と喘ぎ(中)、身体反応寄り
   '41_喘ぎ声(泣き).mp3': [ep('Starvation', ['InsertV', 'InsertA']), ep(multiple)], // テンポの速い辛そうな喘ぎ(中)、身体反応寄り
   '42_喘ぎ声(泣き).mp3': [ep([hell, torture])], // テンポの速い辛そうな喘ぎ(大)、快感(苦痛)寄り
-  '43_セリフ(3Pで絶頂).mp3': [peak('Gagged'), breathRange('Gagged', after(1)), hpRange(10, true)], // 喉奥まで埋まった絶頂(大)
+  '43_セリフ(3Pで絶頂).mp3': [peak('Gagged'), breathRange('Gagged', after(1)), hpRange(10, true)], // 喉奥まで埋まった絶頂
   '44_セリフ(可愛い感じで絶頂).mp3': [peak(multiple)], // 少し嫌がっている絶頂
   '45_セリフ(普通に感じて絶頂).mp3': [peak()], // 平場の絶頂
   '46_セリフ(激しく感じて絶頂).mp3': [peak(specialPeak)],
