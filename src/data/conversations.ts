@@ -219,10 +219,10 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
   prologueDefeat2: [
     { speaker: 'narration', text: l(
       'She finally managed to drain the soldiers who had only been using her.',
-      'されるがまだった兵士から、ようやく精気を搾れた。'), portrait: '', background: 'event/prologue_badend2_1.png' },
+      'されるがままだった兵士から、ようやく精気を搾れたーー。'), portrait: '', background: 'event/prologue_badend2_1.png' },
     { speaker: 'narration', text: l(
       'Escaping starvation left her off guard, and she got carried away.\nShe ended up seeking the pleasure she had only been enduring.',
-      '飢餓状態を脱したことで気が緩み、調子に乗ってしまった。\n耐えるだけだった快感を、自分から求めてしまったのだ。'), portrait: '', background: 'event/prologue_badend2_1.png' },
+      'そうして飢餓状態を脱したことで気が緩み、調子に乗ってしまった。\n耐えるだけだった快感を、自分から求めてしまったのだ。'), portrait: '', background: 'event/prologue_badend2_1.png' },
     { speaker: 'quote', text: l(
       '"...Nn, it feels... good..."',
       '「……んっ、気持ち、いい……」'), portrait: '', background: 'event/prologue_badend2_1.png' },
