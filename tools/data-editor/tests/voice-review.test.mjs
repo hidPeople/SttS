@@ -31,6 +31,7 @@ test('base tempo averages starts only, wraps to checked cues and accepts a manua
     const voice = {durationMs:1000, enabled:new Set([800,100,300]), stopOnly:new Set([450,600])};
     // 100→300, 300→450, 800→100 on the next lap.
     assert.equal(baseTempoMs(voice), (200 + 150 + 300) / 3);
+    assert.equal(baseTempoMs({...voice, baseTempo:false}), null);
     voice.stopOnly.add(0);
     assert.equal(baseTempoMs(voice), (200 + 150 + 200) / 3);
     assert.equal(baseTempoMs({...voice, enabled:[100], stopOnly:[]}),1000);
@@ -163,8 +164,15 @@ test('per-file voice choices survive reload, reject stale edits and remain indep
     assert.deepEqual(timed.baseTempo,baseTempo);
     assert.equal(baseTempoMs(timed),556);
     assert.deepEqual(timed.enabled,restored.enabled);
-    await saveVoiceReview(root,{...timed,name,baseTempo:null});
-    assert.equal((await loadVoiceReview(root,name)).baseTempo,null);
+    await saveVoiceReview(root,{...timed,name,baseTempo:false});
+    const unused = await loadVoiceReview(root,name);
+    assert.equal(unused.baseTempo,false);
+    assert.equal(baseTempoMs(unused),null);
+    assert.deepEqual(unused.enabled,timed.enabled);
+    await saveVoiceReview(root,{...unused,name,baseTempo:null});
+    const auto = await loadVoiceReview(root,name);
+    assert.equal(auto.baseTempo,null);
+    assert.equal(baseTempoMs(auto),1000);
     assert.deepEqual(restored.peakEnds,[]); assert.deepEqual(restored.peaks,additions.peaks);
     assert.deepEqual(restored.aftershockBreath,[]);
     assert.deepEqual(restored.hpDamage,[]);

@@ -44,6 +44,7 @@ export function createVoiceReview(panel, api, token) {
           <div><strong>ベーステンポ</strong> <output data-id="tempo"></output><small data-id="tempoRange"></small></div>
           <button data-id="setTempo">選択区間を1周期に設定</button>
           <button data-id="playTempo" aria-label="ベーステンポの区間を再生" title="設定した1周期を試聴">▶</button>
+          <button data-id="noTempo" title="ベース音声として使わない目印を付けます">設定なし（-）</button>
           <button data-id="resetTempo">自動に戻す</button>
         </div></div></div>
       <div class="voice-columns"><section><h2>試聴区間</h2>
@@ -78,7 +79,7 @@ export function createVoiceReview(panel, api, token) {
         }
     };
     function hasChanges(draft) {
-        return draft.baseTempo?.start !== draft.savedTempo?.start || draft.baseTempo?.end !== draft.savedTempo?.end
+        return JSON.stringify(draft.baseTempo) !== JSON.stringify(draft.savedTempo)
             || draft.enabled.size !== draft.savedEnabled.size || [...draft.enabled].some(ms => !draft.savedEnabled.has(ms))
             || draft.stopOnly.size !== draft.savedStopOnly.size || [...draft.stopOnly].some(ms => !draft.savedStopOnly.has(ms))
             || rangeKeys.some(key => JSON.stringify(draft[key]) !== JSON.stringify(draft.savedRanges[key]))
@@ -187,12 +188,19 @@ export function createVoiceReview(panel, api, token) {
         cursor(position);
     }
     function showTempo() {
-        const ms = baseTempoMs(data);
         const range = data.baseTempo;
+        el.playTempo.disabled = !range;
+        el.resetTempo.disabled = range === null;
+        el.noTempo.disabled = range === false;
+        if (range === false) {
+            el.tempo.value = '-';
+            el.tempoRange.textContent = '設定なし　ベース音声に使用しない';
+            return;
+        }
+        const ms = baseTempoMs(data);
         el.tempo.value = ms === null ? '未計測' : `${(ms / 1000).toFixed(3)} 秒 ／ ${(60000 / ms).toFixed(1)} BPM`;
         el.tempoRange.textContent = range ? `指定　${fmt(range.start)} – ${fmt(range.end)}`
             : ms === null ? '自動　開始地点を選択してください' : `自動　開始地点 ${data.enabled.size} 件から次の区切りまでの平均`;
-        el.playTempo.disabled = el.resetTempo.disabled = !range;
     }
     function sync(selectionOnly = false) {
         data.segments.forEach((s, i) => {
@@ -575,6 +583,7 @@ export function createVoiceReview(panel, api, token) {
         const ranges = selectedIntervals(data.segments, selected);
         if (ranges.length === 1) setTempo(ranges[0]);
     };
+    el.noTempo.onclick = () => setTempo(false);
     el.resetTempo.onclick = () => setTempo(null);
     el.playTempo.onclick = () => {
         if (!data.baseTempo) return;

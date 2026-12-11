@@ -73,7 +73,8 @@ export async function saveVoiceReview(root, data) {
     const peakEnds = validateIntervals(data.peakEnds === undefined ? current.peakEnds : data.peakEnds, boundaries, '絶頂終了区間');
     const saved = { mapRevision: current.mapRevision, enabled: [...new Set(data.enabled)].sort((a, b) => a - b), peaks };
     const tempo = data.baseTempo === undefined ? current.baseTempo : data.baseTempo;
-    if (tempo !== null) {
+    if (tempo === false) saved.baseTempo = false;
+    else if (tempo !== null) {
         if (deleted.has(tempo.start) || deleted.has(tempo.end))
             throw Error('ベーステンポに削除済みの区切りは指定できません。');
         [saved.baseTempo] = validateIntervals([tempo], boundaries, 'ベーステンポ');

@@ -12,6 +12,7 @@ export function selectedIntervals(segments, selected) {
 // Every checked start contributes one cycle. As in cueRuns, the final cue can
 // reach the first checked point of the next lap. Preview controls don't affect it.
 export function baseTempoMs({baseTempo, durationMs, enabled, stopOnly}) {
+    if (baseTempo === false) return null;
     if (baseTempo) return baseTempo.end - baseTempo.start;
     const starts = new Set(enabled);
     if (!starts.size) return null;
