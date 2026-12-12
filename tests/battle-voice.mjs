@@ -6,7 +6,8 @@ import { buildVoiceIndex } from '../scripts/voice-index.mjs';
 
 const server = await createServer({ server: { middlewareMode:true, hmr:false, ws:false }, appType:'custom' });
 const { VOICE_TRACKS } = await server.ssrLoadModule('/src/data/voices.ts');
-const { selectVoicePool, voiceAllowed } = await server.ssrLoadModule('/src/models/voiceSelection.ts');
+const { selectVoicePool, selectBaseVoices, voiceAllowed } = await server.ssrLoadModule('/src/models/voiceSelection.ts');
+const { BASE_VOICE_PROFILES } = await server.ssrLoadModule('/src/data/baseVoice.ts');
 const { nextVoiceStop, VoicePieceCache } = await server.ssrLoadModule('/src/platform/voiceStream.ts');
 const {pieceMs, leadMs} = await server.ssrLoadModule('virtual:voice-media');
 const { BattleVoice } = await server.ssrLoadModule('/src/platform/battleVoice.ts');
@@ -19,8 +20,13 @@ const choices = (event, facts) => selectVoicePool(event, facts, () => true).map(
 
 test('the catalog covers the silence map and every assigned event has usable segments', () => {
   assert.deepEqual(Object.keys(VOICE_TRACKS).sort(), Object.keys(index).sort());
+  assert.deepEqual(Object.keys(BASE_VOICE_PROFILES).sort(), Object.keys(index).sort());
   for (const [file,rules] of Object.entries(VOICE_TRACKS)) {
     const {starts, peaks, ends} = index[file];
+    const profile = BASE_VOICE_PROFILES[file];
+    if (profile.bpm !== null && profile.requires !== 'eventOnly') {
+      assert.ok(profile.bpm > 0 && Number.isFinite(profile.lufs) && Number.isFinite(profile.intensity) && starts.length, file);
+    }
     const reserved = [...peaks,...ends].map(r => r.start);
     assert.ok(starts.every(ms => !reserved.includes(ms)), file);
     for (const rule of rules) {
@@ -43,11 +49,26 @@ test('mouth state, hit part, specific card cause, thresholds and identical assig
   assert.deepEqual(choices('ep',{Gagged:1,InsertM:1,'part:M':1}), ['10']);
   assert.deepEqual(choices('ep',{Gagged:1,'part:M':1}), ['11']);
   assert.deepEqual(choices('ep',{Starvation:1,InsertV:1,'card:pullout':1}), ['18']);
-  assert.deepEqual(choices('base',{Gagged:1,InsertM:1,Horny:1}), ['06']);
-  assert.deepEqual(choices('base',{paid:3}), ['15']);
+  assert.deepEqual(choices('base',{Gagged:1,InsertM:1,Horny:1}), ['07']);
+  assert.deepEqual(choices('base',{paid:3}), []);
   assert.deepEqual(choices('base',{MultipleOrgasmsTorture:1}), ['30']);
   assert.deepEqual(choices('card',{'card:blowjob':1}), ['04']);
   assert.deepEqual(choices('card',{'card:blowjob':1,Gagged:1}), ['09']);
+});
+
+test('base formula follows prologue transitions, EP thresholds and mouth restrictions', () => {
+  const base = facts => choices('base', facts);
+  assert.deepEqual(base({Starvation:1}), ['15']);
+  for (const part of ['InsertV','InsertA']) assert.deepEqual(base({Starvation:1,[part]:1}), ['17']);
+  assert.deepEqual(base({Starvation:1,InsertV:1,InsertA:1,Horny:1}), ['39']);
+  assert.deepEqual(base({EP:79}), []);
+  assert.deepEqual(base({EP:80}), ['13']);
+  assert.deepEqual(base({Gagged:1,InsertM:1,lastOralCard:1}), ['03']);
+  assert.ok(base({Gagged:1,IntrudedM:1,lastOralCard:1}).every(id => +id > 8));
+  const from = previous => selectBaseVoices({Aftershocks:3}, () => true, previous).choices.map(c=>c.file.slice(0,2));
+  assert.deepEqual(from(undefined), ['17','18']);
+  assert.deepEqual(from(26), ['18']);
+  assert.deepEqual(from(30), ['17']);
 });
 
 test('HP hits use the reviewed range for mouth state and cumulative damage', () => {

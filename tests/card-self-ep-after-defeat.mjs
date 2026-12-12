@@ -20,6 +20,7 @@ const code=ts.transpileModule(`class Harness {${names.map(name=>cls.members.find
 const Harness=new Function('connectedTargets','connectedParts','canCopyCard','RELIC_DEFINITIONS','Enemy','FLAVOR_EVENTS','EP_DAMAGE_PARTS','evaluateConditions','localize',code+';return Harness;')(connectedTargets,connectedParts,canCopyCard,RELIC_DEFINITIONS,Enemy,FLAVOR_EVENTS,EP_DAMAGE_PARTS,evaluateConditions,x=>x);
 function setup(statuses){
  const h=new Harness(); h.flushComboActions=async()=>{}; h.queueComboEvent=()=>{};h.player=new Player(PLAYER_DEFINITION);h.enemyOrgasmsThisBattle=0;
+ h.voiceTurn={paid:0,hpDamage:0};
  h.enemies=statuses.map(status=>{const e=new Enemy(ENEMY_DEFINITIONS.grunt);if(status)e.addStatus(status);return e;});h.enemy=h.enemies[0];
  h.battleEventContext=c=>({player:h.player,enemies:h.enemies,actor:h.player,source:'card',...c});
  h.counterCardTargetEnemy=()=>undefined;h.cardDisplayName=()=>'';h.cardPlayerEpDamagePreview=()=>0;h.cardWillCauseEnemyOrgasm=()=>false;h.playerEffectiveMaxEp=()=>h.player.maxEp;
@@ -64,6 +65,7 @@ test('M self EP gag lasts only between Play and Resolved; only the charmed male 
   };
   await h.applyCardEffect({definition:CARD_DEFINITIONS[id]},h.enemy);
   assert.deepEqual(seen,expected);
+  assert.equal(h.voiceTurn.lastOralCard,id==='blowjob');
   assert.equal(h.enemy.hasStatus('InsertM'),initial==='InsertM'||id==='blowjob'&&charmed&&!initial);
   assert.equal(h.enemies[1].hasStatus('InsertM'),false);
  }

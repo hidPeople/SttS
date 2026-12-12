@@ -1,4 +1,5 @@
 import cues from 'virtual:voice-index';
+import { baseVoiceState, chooseBaseVoice } from './baseVoice';
 import { VOICE_FACTORS, VOICE_RESTRICTIONS, HEAD_TOUCH_VOICE_RULE, VOICE_TRACKS, type VoiceEvent, type VoiceRule } from '../data/voices';
 
 export type VoiceFacts = Record<string, number>;
@@ -47,6 +48,14 @@ export interface VoiceChoice {
   file: string;
   rule?: VoiceRule;
   facts?: VoiceFacts;
+  baseTarget?: {intensity:number; bpm:number; lufs:number};
+}
+
+export function selectBaseVoices(facts: VoiceFacts, available: (file:string, rule:VoiceRule) => boolean, previous?:number) {
+  const rule: VoiceRule = {event:'base', when:facts.Fainted ? ['Fainted'] : []};
+  const {target, files} = chooseBaseVoice(baseVoiceState(facts), previous,
+    file => voiceAllowed(facts, file, rule) && available(file, rule));
+  return {intensity:target.intensity, choices:files.map(file => ({file, rule, facts, baseTarget:target}))};
 }
 
 export function voiceConditionStrength(token: string, facts: VoiceFacts): number {
@@ -54,6 +63,7 @@ export function voiceConditionStrength(token: string, facts: VoiceFacts): number
   return matches(condition, facts) ? strength(condition) : -Infinity;
 }
 export function selectVoicePool(event: VoiceEvent, facts: VoiceFacts, available: (file: string, rule: VoiceRule) => boolean): VoiceChoice[] {
+  if (event === 'base') return selectBaseVoices(facts, available).choices;
   let best: number[] | undefined;
   const winners = new Map<string, VoiceChoice>();
   for (const {file, rule, alternatives} of entries) {

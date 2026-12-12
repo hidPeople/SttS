@@ -61,6 +61,7 @@ try {
   const voiceTurn = {paid:2, continuous:'OrgasmsHell', hpDamage:5};
   const loadVoiceTurn = state => normalizeSave({...saved, sceneState:{...saved.sceneState, voiceTurn:state}});
   assert.deepEqual(loadVoiceTurn(voiceTurn).save.sceneState.voiceTurn, voiceTurn);
+  assert.equal(loadVoiceTurn({...voiceTurn,lastOralCard:true}).save.sceneState.voiceTurn.lastOralCard,true);
   const legacy = loadVoiceTurn({paid:2, continuous:'OrgasmsHell'});
   assert.equal(legacy.repaired, false);
   assert.deepEqual(legacy.save.sceneState.voiceTurn, {...voiceTurn, hpDamage:0});

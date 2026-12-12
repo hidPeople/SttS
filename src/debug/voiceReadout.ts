@@ -2,6 +2,16 @@ import { voiceConditionStrength, type VoiceChoice } from '../models/voiceSelecti
 import type { BattleVoice } from '../platform/battleVoice';
 
 export function selectedVoiceConditions(choice: VoiceChoice): string[] {
+  if (choice.baseTarget) {
+    const t = choice.baseTarget;
+    const facts = choice.facts ?? {};
+    const conditions = ['Fainted','Gagged','Starvation','InsertM','IntrudedM','InsertV','InsertA','IntrudedV','IntrudedA',
+      'lastOralCard','Horny','InHeat','Frustrated','DesperateToCum','TurnedOn','MultipleOrgasms','OrgasmsHell',
+      'MultipleOrgasmsTorture','Aftershocks','infested','EP','EPReserve']
+      .filter(key => facts[key] > 0)
+      .map(key => facts[key] === 1 ? key : key+' '+Number(facts[key].toFixed(1)));
+    return [`指数 ${t.intensity.toFixed(1)} ／ ${Math.round(t.bpm)} BPM ／ ${t.lufs.toFixed(1)} LUFS`, ...conditions];
+  }
   if (!choice.rule || !choice.facts) return [];
   const facts = choice.facts;
   return choice.rule.when.map(group => {

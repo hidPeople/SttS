@@ -5,9 +5,13 @@
   "type": "module",
   "scripts": {
     "test": "node --test --test-concurrency=4 \"tests/*.mjs\" \"tools/data-editor/tests/*.test.mjs\" \"tools/ui-competition/*.test.mjs\"",
+    "pretest": "npm run voice:catalog -- --check",
     "test:battle-browser": "node scripts/test-battle-browser.mjs",
     "test:editor": "node --test --test-concurrency=4 \"tools/data-editor/tests/*.test.mjs\"",
     "dev": "vite --host 127.0.0.1",
+    "voice:catalog": "node scripts/sync-base-voice-catalog.mjs",
+    "predev": "npm run voice:catalog",
+    "prebuild": "npm run voice:catalog",
     "build": "tsc && vite build",
     "release:windows": "node scripts/release-windows.mjs",
     "gallery-thumbnails": "node tools/generate-gallery-thumbnails.mjs",

@@ -22,6 +22,7 @@ const Harness=new Function('evaluateConditions','FLAVOR_EVENTS','receivedEpDamag
 const ids=['handjob','blowjob','titjob','cowgirlRiding'];
 function setup(id='handjob'){
  const h=new Harness(),player=new Player(PLAYER_DEFINITION),enemy=new Enemy(ENEMY_DEFINITIONS.grunt);
+ h.voiceTurn={paid:0,hpDamage:0};
  h.player=player;h.enemy=enemy;h.enemies=[enemy];h.enemyOrgasmsThisBattle=0;h.battleEventContext=c=>c;
  const context={source:'card',actor:player,player,enemies:[enemy],selectedEnemy:enemy,card:CARD_DEFINITIONS[id]};
  return {h,player,enemy,context};

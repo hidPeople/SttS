@@ -16,6 +16,7 @@ const deps = {...m, BATTLE_ACTION_TIMING: {minStartIntervalMs: 1000}, makeEffect
 const Harness = new Function(...Object.keys(deps),js+';return Harness;')(...Object.values(deps));
 function fresh(ids=[]) {
  const h=new Harness();h.player=new Player({...PLAYER_DEFINITION,relics:ids,maxHp:100});h.player.hp=100;
+ h.voiceTurn={paid:0,hpDamage:0};
  h.enemies=[new Enemy(ENEMY_DEFINITIONS.grunt),new Enemy(ENEMY_DEFINITIONS.grunt)];h.enemy=h.enemies[0];
  h.deck=new Deck([]);h.comboRelics=new ComboRelics();h.comboActions=[];h.events=[];h.flavors=[];h.exitingCardUids=new Set();
  h.deck.onDiscard=cards=>h.queueComboEvent({kind:'discard',count:cards.length});

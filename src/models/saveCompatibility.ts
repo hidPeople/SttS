@@ -154,6 +154,7 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
           paid: int(object(s.voiceTurn).paid ?? 0),
           hpDamage: int(object(s.voiceTurn).hpDamage ?? 0),
           continuous: TURN_START_VOICE_STATUSES.find(id => id === object(s.voiceTurn).continuous),
+          ...(object(s.voiceTurn).lastOralCard === true ? {lastOralCard:true} : {}),
         },
         ...(Array.isArray(s.portraitMarks) ? { portraitMarks: savedPortraitMarks(s.portraitMarks) } : {}),
         comboCounters: Object.fromEntries(Object.entries(object(s.comboCounters)).filter(([id]) => RELIC_DEFINITIONS[id]?.comboRules?.discardAttack).map(([id, value]) => [id, int(value, 0, 0, Math.max(0, (RELIC_DEFINITIONS[id].comboRules?.discardAttack?.every ?? 1) - 1))])),

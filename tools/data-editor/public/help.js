@@ -2,8 +2,10 @@ export const labels = { intentPools: '特殊行動テーブル名', ruleTipText:
 labels.cardAppearance = 'カード画像・レアリティ縁';
 labels.epPresentation = 'EPハート・立ち絵淫紋演出';
 labels.voices = '戦闘ボイスの割り当て';
+labels.baseVoice = 'ベースボイスの指標式';
 export const help = {
-    VOICE_TRACKS: '拡張子込みの音源名に、再生タイミングと条件を割り当てます。区間の選定は「ボイス試聴」で編集します。',
+    VOICE_TRACKS: 'ベース以外の再生タイミングと条件を音源ごとに割り当てます。再生区間は「ボイス試聴」で編集します。',
+    BASE_VOICE_PROFILES: 'ベース選定用の音源別設定。intensityは聴感による指数、bpmは代表テンポ（nullで対象外）、lufsは全体の声量です。',
     VOICE_FACTORS: 'ボイスの条件を比較する順序。先頭が最優先で、未登録の条件はcauseと同順位です。立ち絵の選択順には影響しません。',
     VOICE_RESTRICTIONS: '同時に成立する制約を全て満たす音源だけ再生します。空配列は無音、explicitは状態を必須条件にした用途、配列は許可する音源名です。',
     HEAD_TOUCH_VOICE_RULE: '「ボイス試聴」で頭タッチ区間を登録した音源に適用する共通ルールです。',

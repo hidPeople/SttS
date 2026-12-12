@@ -5582,6 +5582,7 @@ export class BattleScene extends Phaser.Scene {
       }
       const selfHits = selfEpEffects(effects);
       player.activeCardSelfEpParts = [...new Set(selfHits.flatMap(effect => this.resolvePlayerEpDamageParts(effect, cardContext)))];
+      this.voiceTurn.lastOralCard = player.activeCardSelfEpParts.includes('M');
       this.voice?.refreshBase();
       if (this.portraitSelection?.usesPlayerStates) this.refreshPlayerPortrait();
       this.isResolvingCardEffects = true;
@@ -8694,6 +8695,7 @@ export class BattleScene extends Phaser.Scene {
     facts.paid = this.voiceTurn.paid;
     if (event === 'hp') facts.turnHpDamage = this.voiceTurn.hpDamage;
     if (event === 'base' && this.voiceTurn.continuous) facts[this.voiceTurn.continuous] = 1;
+    if (event === 'base' && this.voiceTurn.lastOralCard) facts.lastOralCard = 1;
     const states = playerStateValues(this.battleEventContext({source:'system'}));
     Object.assign(facts, states);
     facts.infested = states.Infestation;

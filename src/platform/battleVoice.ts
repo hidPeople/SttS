@@ -1,7 +1,7 @@
 import cues from 'virtual:voice-index';
 import { VICTORY_DEFAULT_VOICE, type VoiceEvent } from '../data/voices';
 import { audioGain, USER_SETTINGS } from '../models/userSettings';
-import { voiceAllowed, selectVoicePool, type VoiceChoice, type VoiceFacts } from '../models/voiceSelection';
+import { voiceAllowed, selectBaseVoices, selectVoicePool, type VoiceChoice, type VoiceFacts } from '../models/voiceSelection';
 import { gameAudioContext } from './bgm';
 
 import { VoiceStream, VoicePieceCache, voiceMedia, type VoiceMediaTrack } from './voiceStream';
@@ -27,6 +27,7 @@ export class BattleVoice {
   private baseHolds = 0;
   private base: VoiceChoice[] = [];
   private baseKey = '';
+  private baseIntensity?: number;
   private action = 0;
   private canInterruptPeak = false;
   private frozen = false;
@@ -73,7 +74,9 @@ export class BattleVoice {
     const key = JSON.stringify(facts);
     if (key === this.baseKey) return;
     this.baseKey = key;
-    this.base = selectVoicePool('base', facts, file => !!this.files[file] && !!cues[file]?.starts.length);
+    const result = selectBaseVoices(facts, file => !!this.files[file] && !!cues[file]?.starts.length, this.baseIntensity);
+    this.base = result.choices;
+    this.baseIntensity = result.intensity;
     this.resumeBase(facts);
   }
   private resumeBase(currentFacts?: VoiceFacts) {
