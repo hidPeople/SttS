@@ -38,6 +38,7 @@
 | [入力・速度設計](input-and-speed-design-ja.md) | 入力の優先順位、選択、ゲーム時計と実時間 |
 | [ユーザー設定設計](user-settings-design-ja.md) | 端末設定の保存・検証、進捗セーブとの分離、配布先の保存アダプター |
 | [音声設計](audio-design-ja.md) | 選曲・ループ・音量・非アクティブ休止・exe出力境界 |
+| [ベースボイスの設計・更新手順](voice-intensity-catalog-ja.md) ／ [試聴カタログ](outputs/voice-intensity-proposal.html) | 状態やゲージの重み、音源の指数、変更前後の試聴、採用時の旧版保存 |
 | [ランセーブ設計](run-save-design-ja.md) | 100枠の進捗セーブ、画面別スナップショット、ロードと戦闘再開 |
 | [UI描画設計](ui-style-ja.md) | クレヨン、Tips、表示レイヤ、演出 |
 | [データ編集ツール設計](data-editor-design-ja.md) | スキーマ抽出、ソース編集、適用トランザクション |
