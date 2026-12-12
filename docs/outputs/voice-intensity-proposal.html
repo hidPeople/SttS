@@ -2,17 +2,34 @@
 <html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ベースボイス選択の比較 ｜ SttS</title>
 <style>
-*{box-sizing:border-box}body{background:#f4f5f8;color:#222b3d;font:15px/1.65 "Yu Gothic UI",Meiryo,sans-serif;margin:0}main{max-width:1220px;margin:auto;padding:32px 22px 60px}h1,h2,p{margin:0 0 12px}h2{font-size:21px}h1{font-size:clamp(24px,4vw,34px);letter-spacing:.04em}section{margin-top:22px;padding:24px;background:white;border:1px solid #dee3eb;border-radius:16px}header b,small{color:#576885;letter-spacing:.06em}small{font-size:13px}label{display:grid;gap:4px;font-weight:bold;font-size:13px}.flex{display:flex;gap:10px;flex-wrap:wrap;align-items:center}select,input,button{font:inherit;border:1px solid #ccd5e2;background:#fafbfe;color:#152138;border-radius:7px;padding:8px 12px;max-width:100%}button{cursor:pointer;font-size:13px;color:#424c81}button:hover,button:focus{background:#eeeefa}button.sel{color:white;background:#5347a3}table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}td,th{border-bottom:1px solid #e4e8ed;padding:9px 12px}th{font-size:13px;color:#53617b;background:#f1f4f9;position:sticky;top:0;z-index:1}.scroll{overflow:auto;margin:15px 0 8px;max-height:600px}td.diff{color:#6732a1;background:#f3eeff;font-weight:bold}td.yes{color:#05685a;background:#e6f7f4;font-weight:bold}td.note{white-space:normal;min-width:170px;font-size:14px}td.short{width:105px}details{margin-top:4px;white-space:normal}summary{font-size:12px;cursor:pointer;color:#5f6281}details p{white-space:pre-line;font-size:13px;color:#394461}b.num{color:#225f67}i{display:block;background:#e6edf0;border-radius:8px;width:86px;height:5px}i u{display:block;height:100%;background:#219187;border-radius:8px}.presets{margin:15px 0}.notice{background:#edf6f6;padding:12px 16px;border-left:3px solid #21817a;margin:12px 0}.ctrl{margin-top:15px}#compare td{font-size:15px}#compare td:first-child{font-weight:bold}a{color:#574c9a}h3{font-size:16px;margin:20px 0 8px}footer{margin-top:20px;color:#65718a;font-size:13px}@media(max-width:650px){main,section{padding:12px}td,th{padding:7px}}
+*{box-sizing:border-box}body{background:#f4f5f8;color:#222b3d;font:15px/1.65 "Yu Gothic UI",Meiryo,sans-serif;margin:0}main{padding:24px clamp(12px,1.6vw,32px) 60px}h1,h2,p{margin:0 0 12px}h2{font-size:21px}h1{font-size:clamp(24px,4vw,34px);letter-spacing:.04em}section{margin-top:22px;padding:24px;background:white;border:1px solid #dee3eb;border-radius:16px}header b,small{color:#576885;letter-spacing:.06em}small{font-size:13px}label{display:grid;gap:4px;font-weight:bold;font-size:13px}.flex{display:flex;gap:10px;flex-wrap:wrap;align-items:center}select,input,button{font:inherit;border:1px solid #ccd5e2;background:#fafbfe;color:#152138;border-radius:7px;padding:8px 12px;max-width:100%}button{cursor:pointer;font-size:13px;color:#424c81}button:hover,button:focus{background:#eeeefa}button.sel{color:white;background:#5347a3}table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}td,th{border-bottom:1px solid #e4e8ed;padding:9px 12px}th{font-size:13px;color:#53617b;background:#f1f4f9;position:sticky;top:0;z-index:1}.scroll{overflow:auto;margin:15px 0 8px;max-height:600px}td.diff{color:#6732a1;background:#f3eeff;font-weight:bold}td.yes{color:#05685a;background:#e6f7f4;font-weight:bold}td.note{white-space:normal;min-width:170px;font-size:14px}td.short{width:105px}details{margin-top:4px;white-space:normal}summary{font-size:12px;cursor:pointer;color:#5f6281}details p{white-space:pre-line;font-size:13px;color:#394461}b.num{color:#225f67}i{display:block;background:#e6edf0;border-radius:8px;width:86px;height:5px}i u{display:block;height:100%;background:#219187;border-radius:8px}.presets{margin:15px 0}.notice{background:#edf6f6;padding:12px 16px;border-left:3px solid #21817a;margin:12px 0}.ctrl{margin-top:15px}#compare td{font-size:15px}#compare td:first-child{font-weight:bold}a{color:#574c9a}h3{font-size:16px;margin:20px 0 8px}footer{margin-top:20px;color:#65718a;font-size:13px}@media(max-width:650px){main,section{padding:12px}td,th{padding:7px}}
 .field{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:7px 0}.field strong{width:9em;color:#465570}.chips{display:flex;gap:4px;flex-wrap:wrap}.chips button,.presets button{padding:4px 10px}.chips button[aria-pressed=true],.kind[aria-pressed=true]{background:#464781;color:white;border-color:#464781}button:disabled{opacity:.4;cursor:not-allowed}.facts{display:flex;gap:6px;flex-wrap:wrap}.facts span{border:1px solid #d5ddeb;background:#f8faff;border-radius:6px;padding:3px 8px}.facts b{margin-left:6px}.selectedRow th,.selectedRow td{border-top:2px solid #716cb0;border-bottom:2px solid #716cb0}.voice{font-weight:600;font-size:14px;padding:4px 8px;margin:2px;white-space:normal;text-align:left}.voice.playing{background:#d5f4e7;color:#174c3c}.player{position:sticky;bottom:0;z-index:3;padding:8px 14px;background:#f5f9ff;border:1px solid #ced8e7;border-radius:10px;box-shadow:0 -2px 8px #25355015}.player audio{height:34px;max-width:100%}#compare{white-space:normal}#compare td{vertical-align:top}#compare td:first-child{min-width:85px}.warning{background:#fff2db;color:#76491a}#filters{margin:14px 0}#selected{margin-bottom:8px}#presets{margin:8px 0}#explain{white-space:pre-line}
 .player{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px)}main{padding-bottom:125px}.player span{overflow-wrap:anywhere}@media(max-width:650px){.player{gap:4px 10px}.player audio{width:100%}}
 </style>
 <style>
-#weight-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:12px;align-items:start}
+#weight-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:12px;align-items:start}
 #weight-details article{padding:12px 16px;background:#f8f9fc;border:1px solid #dee3eb;border-radius:10px;min-width:0}
 #weight-details h4{font-size:1rem;margin:0 0 8px}
 #weight-details dl{margin:0}
 #weight-details dt{font-weight:bold;color:#465570;margin-top:8px}
 #weight-details dd{margin:0;white-space:normal;overflow-wrap:anywhere}
+.workspace{display:grid;gap:16px;align-items:start}
+.workspace>*{min-width:0}
+.controls{background:#f8f9fc;border:1px solid #dee3eb;border-radius:10px;padding:12px 16px}
+.controls .ctrl{margin-top:0}
+.controls .field{display:grid;gap:3px}
+.controls .field strong{width:auto;font-size:13px}
+.controls #q{flex:1 1 12rem;min-width:0}
+#reverse-controls label{min-width:0}
+#reverse-controls .flex{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));margin:10px 0}
+.results>h3,.results>.scroll:first-child{margin-top:0}
+.results .scroll{max-height:70vh}
+@media(min-width:64rem){
+  .workspace{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:clamp(16px,1.6vw,32px)}
+  #catalog .workspace{grid-template-columns:clamp(17rem,24vw,30rem) minmax(0,1fr)}
+  .controls .field{grid-template-columns:6em minmax(0,1fr);gap:8px;align-items:baseline}
+}
+@media(min-width:100rem){#weight-details{grid-template-columns:repeat(5,minmax(0,1fr))}}
 </style>
 <main><header><b>SttS　 /　VOICE DESIGN　 /　2026.12.12</b><h1>ボイスの激しさと選択結果</h1>
 <p>状態を選び、ゲーム本体が選ぶベースボイスを試聴できます。</p>
@@ -22,15 +39,19 @@
 <div class="chips" id="transitions"></div>
 <p id="transition-facts"></p>
 <div class="scroll"><table id="transition-table"></table></div>
-<h3>条件を選んで比較</h3><div id="comparison-pool"></div>
+<h3>条件を選んで比較</h3>
+<div class="workspace"><div class="controls">
+<div id="comparison-pool"></div>
 <small>確認例</small><div class="flex presets" id="presets"></div>
 <div id="filters"></div>
-<h3>選択中の組み合わせ</h3><div class="facts" id="selected"></div>
 <div id="tie-direction"></div>
+</div><div class="results">
+<h3>選択中の組み合わせ</h3><div class="facts" id="selected"></div>
 <small>選択中の行を枠で強調します。他の行は「比較する要因」だけを変更した場合の候補です。行見出しを押すとその組み合わせに切り替わります。</small>
 <div class="scroll"><table id="compare"></table></div>
 <small>音源名を押すと元のMP3を試聴できます。同じ音源をもう一度押すと一時停止します。複数の音源が並ぶ欄は同率抽選です。</small>
 <p id="comparison-scope">通常用はHP100%、余韻のエナジー消費回数0で試算。挿入・侵入はV単独またはV＋A、寄生は合計数です。</p>
+</div></div>
 </section>
 <div class="flex player"><strong>試聴</strong><span id="now" aria-live="polite">音源を選んでください</span><audio id="audio" controls preload="none" aria-label="試聴プレイヤー"></audio></div>
 <section id="rules"><h2>共通の指標式</h2>
@@ -44,13 +65,16 @@
 </section>
 <section id="catalog"><h2>音源別の指数と用途</h2>
 <p>BPMが定義された音源のうち、発声条件に合うものがベース候補です。「全音源」ではベースに使わない音源も試聴できます。カードやダメージ時の割り当ては「ベース以外の特殊パターン」で確認できます。</p>
+<div class="workspace"><div class="controls">
 <div class="flex ctrl">
   <span class="chips" role="group" aria-label="発声条件"><button data-pool="normal" aria-pressed="true">通常用</button><button data-pool="gagged" aria-pressed="false">Gagged用</button></span>
   <span class="chips" id="kind" role="group" aria-label="表示する音源"><button data-kind="bpm" aria-pressed="true">BPM定義あり</button><button data-kind="all" aria-pressed="false">全音源</button></span>
-  <input id="q" placeholder="番号・音源名・所感で検索" aria-label="検索"><select id="sort" aria-label="並び順"><option>番号順</option><option>指数が高い順</option><option>テンポが速い順</option><option>声量が大きい順</option></select><small id="count"></small></div>
+  <input id="q" placeholder="番号・音源名・所感で検索" aria-label="検索"><select id="sort" aria-label="並び順"><option>番号順</option><option>指数が高い順</option><option>テンポが速い順</option><option>声量が大きい順</option></select></div>
 <p id="oral-note" hidden>03～08のベース候補は挿入M専用です。フェラチオ後には03～05も候補に加わります。カード使用時の割り当ては「ベース以外の特殊パターン」で確認できます。</p>
 <div id="catalog-views"></div><div id="reverse-controls"></div>
-<div class="scroll"><table id="catalogue"></table></div><small>テンポは設定した周期または自動平均をBPM換算。－ は設定なし。声量はファイル全体の統合LUFSで、0に近いほど大きくなります。声質の違いは所感と用途から推定しています。</small></section>
+</div><div class="results"><small id="count"></small>
+<div class="scroll"><table id="catalogue"></table></div><small>テンポは設定した周期または自動平均をBPM換算。－ は設定なし。声量はファイル全体の統合LUFSで、0に近いほど大きくなります。声質の違いは所感と用途から推定しています。</small>
+</div></div></section>
 <footer>参照　assets/voice/トラックリスト.xlsx　｜　src/data/voices.ts　｜　src/data/baseVoice.ts　｜　src/models/baseVoice.ts　｜　src/data/voiceReview.json<br>ゲーム本体の指標式から生成。音声ファイルは含みません。ネットワーク接続は不要です。</footer></main><script src="./voice-intensity-model.js"></script><script>const $=id=>document.getElementById(id);
 const {BASE_VOICE_PROFILES, FAINTED_BASE_VOICE, weights, afters, reserves, epThresholds, oralProfiles, chooseBaseVoice, gaggedFiles, VOICE_TRACKS, headTouchFiles, VICTORY_DEFAULT_VOICE}=SttsBaseVoice;
 const notes={
