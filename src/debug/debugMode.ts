@@ -360,11 +360,16 @@ function showStatusDebugPanel(scene: DebugScene, targetId = 'player'): void {
     const x = 210 + (index % 3) * 305;
     const y = startY + Math.floor(index / 3) * DEBUG_COMPACT_ROW_HEIGHT;
     const statusDefinition = STATUS_DESCRIPTIONS[status];
-    const derivedPlayerStatus = target.owner === 'player' && statusDefinition.sharesReceivedEp;
+    const derivedPlayerStatus = target.owner === 'player' && (statusDefinition.sharesReceivedEp || statusDefinition.groupRank === 0);
     const disabled = target.disabled || !statusDefinition.allowedOwners.includes(target.owner) || Boolean(derivedPlayerStatus);
     const stacks = target.value.statuses.get(status) ?? 0;
     scrollArea.content.add(scene.add.text(x, y, `${localize(statusDefinition.name)} (${stacks})`, debugTextStyle(15, disabled)));
     scrollArea.content.add(createDebugButton(scene, x + 190, y + 10, 50, 40, '+', () => {
+      if (statusDefinition.exclusiveGroup) {
+        for (const id of target.value.statuses.keys() as Iterable<StatusEffect>) {
+          if (STATUS_DESCRIPTIONS[id]?.exclusiveGroup === statusDefinition.exclusiveGroup) target.value.statuses.delete(id);
+        }
+      }
       target.value.addStatus(status, 1);
       scene.statusLabels?.add(target.value, status);
       refreshBattleScene(scene);
@@ -372,6 +377,7 @@ function showStatusDebugPanel(scene: DebugScene, targetId = 'player'): void {
     }, { disabled: disabled || Boolean(statusDefinition.requiresEp && target.value.maxEp <= 0) }));
     scrollArea.content.add(createDebugButton(scene, x + 240, y + 10, 50, 40, '消', () => {
       target.value.statuses.delete(status);
+      if (target.owner === 'player' && statusDefinition.exclusiveGroup) scene.player.restoreGroupDefaults();
       refreshBattleScene(scene);
       showStatusDebugPanel(scene, target.id);
     }, { disabled: disabled || stacks <= 0 }));

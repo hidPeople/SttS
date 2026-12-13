@@ -1,6 +1,6 @@
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import { RELIC_DEFINITIONS } from '../data/relics';
-import { CARD_SYSTEM_TERMS } from '../data/cardText';
+import { CARD_SYSTEM_TERMS, TIP_PLAIN_PHRASES } from '../data/cardText';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { cardTermDescription, type CardTerm } from './cardDescription';
 import { localizeGameText } from './gameText';
@@ -40,7 +40,7 @@ export function tipSpans(body: string, excluded: ReadonlySet<string>, language =
       const card = CARD_DEFINITIONS[id];
       if (card) names.set(localizeGameText(card.name, language).toLowerCase(), 'card:' + id);
     }
-    const words = [...names.keys()].sort((a, b) => b.length - a.length)
+    const words = [...names.keys(), ...TIP_PLAIN_PHRASES.filter(Boolean)].sort((a, b) => b.length - a.length)
       .map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     dictionary = { names, pattern: new RegExp(`(?<![a-z])(?:${words.join('|')})(?![a-z])`, 'gi') };
     dictionaries.set(key, dictionary);
@@ -49,8 +49,8 @@ export function tipSpans(body: string, excluded: ReadonlySet<string>, language =
   let pos = 0;
   for (const match of body.matchAll(dictionary.pattern)) {
     const name = match[0].toLowerCase();
-    const term = dictionary.names.get(name)!;
-    if (excluded.has(term)) continue;
+    const term = dictionary.names.get(name);
+    if (!term || excluded.has(term)) continue;
     if (match.index! > pos) result.push({ text: body.slice(pos, match.index) });
     result.push({ text: match[0], term });
     pos = match.index! + match[0].length;

@@ -593,6 +593,7 @@ export class BattleScene extends Phaser.Scene {
         this.player.statuses.set(status.effect, status.stacks);
       }
     }
+    this.player.restoreGroupDefaults();
     this.player.ep = Phaser.Math.Clamp(RUN_STATE.playerEp, 0, this.playerEffectiveMaxEp());
     // Restore levels before the first HUD/card preview or battle-start hook.
     for (const part of EP_DAMAGE_PARTS) {
@@ -775,6 +776,7 @@ export class BattleScene extends Phaser.Scene {
   private restorePlayerSnapshot(saved: PlayerBattleSnapshot): void {
     this.player.hp = saved.hp; this.player.ep = saved.ep; this.player.block = saved.block; this.player.energy = saved.energy;
     this.player.statuses = new Map(saved.statuses);
+    this.player.restoreGroupDefaults();
     this.player.orgasmCount = saved.orgasmCount;
     this.player.orgasmsThisBattle = saved.orgasmsThisBattle;
     this.player.epDamageByPart = { ...saved.epDamageByPart };
@@ -3728,18 +3730,22 @@ export class BattleScene extends Phaser.Scene {
     if (effect.statusGroup) {
       const removedStatuses: StatusEffect[] = [];
       for (const [status, definition] of Object.entries(STATUS_DESCRIPTIONS) as [StatusEffect, StatusDefinition][]) {
-        if (definition.exclusiveGroup === effect.statusGroup && target.hasStatus(status)) {
+        if (definition.exclusiveGroup === effect.statusGroup && definition.groupRank !== 0 && target.hasStatus(status)) {
           target.statuses.delete(status);
           removedStatuses.push(status);
         }
       }
+      if (removedStatuses.length && target === this.player) this.player.restoreGroupDefaults();
       return removedStatuses;
     }
 
     const status = effect.status ?? fallbackStatus;
+    const definition = STATUS_DESCRIPTIONS[status];
+    if (definition?.exclusiveGroup && definition.groupRank === 0) return [];
     const changed = target.hasStatus(status);
     if (changed) {
       target.statuses.delete(status);
+      if (definition?.exclusiveGroup && target === this.player) this.player.restoreGroupDefaults();
     }
     return changed ? [status] : [];
   }
@@ -6986,7 +6992,7 @@ export class BattleScene extends Phaser.Scene {
 
   private highestStatusInGroup(target: Player | Enemy, group: string): StatusEffect | undefined {
     let selected: StatusEffect | undefined;
-    let selectedRank = 0;
+    let selectedRank = -1;
     for (const [status, stacks] of target.statuses.entries()) {
       const definition = STATUS_DESCRIPTIONS[status];
       if (stacks > 0 && definition?.exclusiveGroup === group && (definition.groupRank ?? 0) > selectedRank) {
@@ -9335,7 +9341,8 @@ export class BattleScene extends Phaser.Scene {
   private bodyPartPrefixes(part: BodyPartToken, language: Language, sensitivityLevel: BodyPartNameLevel): string[] {
     const prefixes: string[] = [];
     const statPart = bodyPartStatPart(part);
-    if (this.currentPlayerArousalStatus()) {
+    const arousal = this.currentPlayerArousalStatus();
+    if (arousal && STATUS_DESCRIPTIONS[arousal].groupRank !== 0) {
       prefixes.push(language === 'ja' ? '発情した、' : 'aroused ');
     }
 

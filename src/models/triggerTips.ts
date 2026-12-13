@@ -96,7 +96,7 @@ function actionText(e: EffectDefinition, catalog: TipCatalog, lang: Language, ow
   } else if (e.kind === 'addCardToHand') {
     action = choose('add ' + amount + ' ' + card + (e.amount === 1 ? ' card' : ' cards') + ' to your hand.', card + 'を' + amount + '枚手札に加える。');
   } else if (e.kind === 'removeStatus') {
-    const removed = e.statusGroup ? Object.values(catalog.statuses).filter(s => s?.exclusiveGroup === e.statusGroup)
+    const removed = e.statusGroup ? Object.values(catalog.statuses).filter(s => s?.exclusiveGroup === e.statusGroup && s?.groupRank !== 0)
       .map(s => localize(s!.name, lang)).join(choose(' / ', '・')) || e.statusGroup : name;
     action = status === ownerId && !e.statusGroup ? choose('this status clears.', '解除される。')
       : choose('remove ' + removed + ' from ' + target + '.', target + 'の' + removed + 'を解除する。');

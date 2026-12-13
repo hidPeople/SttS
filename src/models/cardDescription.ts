@@ -145,7 +145,7 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
   const times = ignoresTimes ? 1 : preview?.times ?? effect.times;
   const effectiveStatus = preview?.status ?? effect.status;
   const status = effectiveStatus ? term(effectiveStatus) : effect.statusGroup
-    ? Object.entries(STATUS_DESCRIPTIONS).filter(([, value]) => value.exclusiveGroup === effect.statusGroup).flatMap(([id], i) => [...segments(i ? '／' : ''), ...term(id as StatusEffect)]) : [];
+    ? Object.entries(STATUS_DESCRIPTIONS).filter(([, value]) => value.exclusiveGroup === effect.statusGroup && value.groupRank !== 0).flatMap(([id], i) => [...segments(i ? '／' : ''), ...term(id as StatusEffect)]) : [];
   const stackAmounts = effect.stacks !== undefined ? [effect.stacks] : preview?.amounts ?? (effect.randomAmount ? [Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)] : [effect.amount]);
   const stackValue = range(stackAmounts, effect.stacks !== undefined ? undefined : preview?.baseAmounts);
   if(effect.kind === 'status' && effect.stacks !== undefined) amount = segments(formatNumber(effect.stacks));

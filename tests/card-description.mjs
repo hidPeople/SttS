@@ -115,6 +115,11 @@ test('battle arousal projection uses actual group rank rules and leaves live sta
   const result = b.cardEffectDisplay(cards.rubOneOut).lines;
   assert.match(text(result), /自身のムラムラが火照りに変化する/);
   assert.deepEqual([...b.player.statuses], [['Horny', 1]]);
+  b.player.statuses = new Map([['KeepingItTogether', 1]]);
+  const initial = b.cardEffectDisplay(cards.rubOne).lines;
+  assert.match(text(initial), /自身のヤセ我慢がムラムラに変化する。/);
+  assert.deepEqual(initial[0].filter(s => s.term).map(s => s.term), ['KeepingItTogether', 'Horny']);
+  assert.deepEqual([...b.player.statuses], [['KeepingItTogether', 1]]);
 });
 
 test('custom prose retains later added probability and repetitions', () => {

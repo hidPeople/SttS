@@ -427,6 +427,14 @@
     },
     {
       "kind": "Status",
+      "id": "KeepingItTogether",
+      "variant": "B",
+      "source": "assets/image/icon/candidates/KeepingItTogether/Status/KeepingItTogether/B/icon.png",
+      "target": "assets/image/icon/Status/KeepingItTogether.png",
+      "sha256": "6d310dbfdddd7db308c87064626deddbfb076b026e7191f2b4f7b3f95b488401"
+    },
+    {
+      "kind": "Status",
       "id": "Horny",
       "variant": "B",
       "source": "assets/image/icon/candidates/2026-10-02-revision1/Status/Horny/B/icon.png",

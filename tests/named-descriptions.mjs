@@ -194,13 +194,15 @@ test('related terms use localized names, link through multiple levels and exclud
       assert.deepEqual(termsIn('TurnedOn', path), ['arousalLevel']);
       path.push('arousalLevel');
       const stages = ['Horny', 'InHeat', 'Frustrated', 'DesperateToCum'];
-      assert.deepEqual(termsIn('arousalLevel', path), stages);
+      assert.deepEqual(termsIn('arousalLevel', path), ['KeepingItTogether', ...stages]);
+      assert.deepEqual(termsIn('KeepingItTogether', [...path, 'KeepingItTogether']), ['Horny']);
       for (const [i, status] of stages.slice(0, -1).entries()) {
         assert.deepEqual(termsIn(status, [...path, status]), ['card:rubOne', stages[i + 1]]);
       }
       assert.ok(!termsIn('TurnedOn', path).includes('arousalLevel'));
     }
     SETTINGS_STATE.language = 'ja';
+    assert.match(relatedTip('KeepingItTogether', context), /^欲情 Lv\.0 ｜ ヤセ我慢：\n淫紋の奥から広がる疼きになんとか耐えている……\s+・欲情Lvが上がると、ムラムラに変化する。$/);
     assert.match(relatedTip('Horny', context), /^欲情 Lv\.1 ｜ ムラムラ：\n/);
     assert.match(relatedTip('CSensitivityLv1', context), /^クリの感度 Lv\.1：\n/);
     assert.deepEqual(termsIn('pheromones', ['pheromones']), ['Charm']);

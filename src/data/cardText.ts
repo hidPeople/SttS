@@ -1,13 +1,16 @@
 import { text as l, type LocalizedText } from '../models/localization';
 import type { EffectKind, EffectTarget, EffectTiming, EffectPercentOf, EpRatioBase, ConditionKind, ConditionOperator } from '../models/types';
 
+// Longer phrases take precedence over status names embedded in ordinary prose.
+export const TIP_PLAIN_PHRASES: string[] = ['集中できない'];
+
 export const CARD_SYSTEM_TERMS = {
   charmActions: { name: l('Charm actions', '誘惑時の行動'), description: l('Actions vary by enemy. Many try to arouse you through penetration or intrusion, or hold you in place.', '敵によって異なる。挿入や侵入で快感を与えたり、こちらの体を拘束したりする敵が多い。') },
   bindingActions: { name: l('Binding actions', '拘束時の行動'), description: l('Actions vary by enemy. Many use powerful moves while holding you in place.', '敵によって異なる。強力な行動をとる敵が多い。') },
   multipleOrgasmStates: { name: l('Multiple-orgasm state', '連続絶頂系'), description: l('Any of the following statuses:\n{groupStatuses}', '次のいずれかの状態。\n{groupStatuses}') },
   mucosalContact: { name: l('Mucosal contact', '粘膜接触'), description: l('1. While the enemy has any of these statuses:\n{contactStatuses}.\n\n2. When a card damages an enemy and then deals EP damage to your {contactParts}.', '① 敵に次のいずれかが付与されている間。\n{contactStatuses}\n\n② カードで敵にダメージを与え、そのカードの反動で自身の{contactParts}のいずれかにEPダメージを受けるとき。') },
   cardCategory: { name: l('Category', '属性'), description: l('Categories are shown at the bottom of the card. Some cards have more than one.', 'カード下部に表示される分類。複数の属性を持つカードもある。') },
-  arousalLevel: { name: l('Arousal Level', '欲情Lv'), description: l('Each increase advances you one stage.\nHorny → In Heat → Frustrated → Desperate to Cum', '欲情Lvが1段階上がるごとに、次の状態へ進む。\nムラムラ → 火照り → 快楽焦燥 → 快楽渇望') },
+  arousalLevel: { name: l('Arousal Level', '欲情Lv'), description: l('Each increase advances you one stage.\nKeeping It Together → Horny → In Heat → Frustrated → Desperate to Cum', '欲情Lvが1段階上がるごとに、次の状態へ進む。\nヤセ我慢 → ムラムラ → 火照り → 快楽焦燥 → 快楽渇望') },
   block: { name: l('Block', 'ブロック'), description: l('Reinforces clothing to prevent HP damage by the indicated amount. Resets at the start of your turn.', '衣類を強化して、HPへの攻撃を数値の分だけ防ぐ。ターン開始時にリセットされる。') },
   noMotion: { name: l('Motionless', '不動'), description: l('Can be played while bound.', '拘束中でも使用できる。') },
   temporary: { name: l('Temporary', '一時カード'), description: l('These cards Vanish after you play or discard them.', '使った後、または手札から捨てた時に消滅する。') },

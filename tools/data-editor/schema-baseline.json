@@ -153,7 +153,7 @@
     "epMaxMultiplier()": "function epMaxMultiplier(amount: number): StatusModifierDefinition ",
     "const STATUS_DESCRIPTIONS": "Record<StatusEffect, StatusDefinition>",
     "statusTriggersForTiming()": "export function statusTriggersForTiming(status: StatusEffect, timing: EffectTiming) ",
-    "StatusEffect": "export type StatusEffect = | 'PleasureReflection' | 'SharedSensation' | 'SensitivityTransfer' | 'SuccubusFluid' | 'Starvation' | 'Hunger' | 'ExtremeFatigue' | 'Charm' | 'Aphrodisiac' | 'TurnedOn' | 'InfestedA_AphrodisiacSlime' | 'InfestedV_AphrodisiacSlime' | 'Aftershocks' | 'Horny' | 'InHeat' | 'Frustrated' | 'DesperateToCum' | 'IntrudedA' | 'IntrudedV' | 'IntrudedM' | 'InsertA' | 'InsertV' | 'InsertM' | 'InfestedA_Slime' | 'InfestedV_Slime' | 'MultipleOrgasms' | 'OrgasmsHell' | 'MultipleOrgasmsTorture' | 'Fainted' | 'Focused' | 'Bound' | 'Escaping' | 'Binding' | 'ASensitivityLv1' | 'ASensitivityLv2' | 'ASensitivityLv3' | 'ASensitivityLv4' | 'ASensitivityLv5' | 'BSensitivityLv1' | 'BSensitivityLv2' | 'BSensitivityLv3' | 'BSensitivityLv4' | 'BSensitivityLv5' | 'CSensitivityLv1' | 'CSensitivityLv2' | 'CSensitivityLv3' | 'CSensitivityLv4' | 'CSensitivityLv5' | 'VSensitivityLv1' | 'VSensitivityLv2' | 'VSensitivityLv3' | 'VSensitivityLv4' | 'VSensitivityLv5' | 'MSensitivityLv1' | 'MSensitivityLv2' | 'MSensitivityLv3' | 'MSensitivityLv4' | 'MSensitivityLv5';",
+    "StatusEffect": "export type StatusEffect = | 'PleasureReflection' | 'SharedSensation' | 'SensitivityTransfer' | 'SuccubusFluid' | 'Starvation' | 'Hunger' | 'ExtremeFatigue' | 'Charm' | 'Aphrodisiac' | 'TurnedOn' | 'InfestedA_AphrodisiacSlime' | 'InfestedV_AphrodisiacSlime' | 'Aftershocks' | 'KeepingItTogether' | 'Horny' | 'InHeat' | 'Frustrated' | 'DesperateToCum' | 'IntrudedA' | 'IntrudedV' | 'IntrudedM' | 'InsertA' | 'InsertV' | 'InsertM' | 'InfestedA_Slime' | 'InfestedV_Slime' | 'MultipleOrgasms' | 'OrgasmsHell' | 'MultipleOrgasmsTorture' | 'Fainted' | 'Focused' | 'Bound' | 'Escaping' | 'Binding' | 'ASensitivityLv1' | 'ASensitivityLv2' | 'ASensitivityLv3' | 'ASensitivityLv4' | 'ASensitivityLv5' | 'BSensitivityLv1' | 'BSensitivityLv2' | 'BSensitivityLv3' | 'BSensitivityLv4' | 'BSensitivityLv5' | 'CSensitivityLv1' | 'CSensitivityLv2' | 'CSensitivityLv3' | 'CSensitivityLv4' | 'CSensitivityLv5' | 'VSensitivityLv1' | 'VSensitivityLv2' | 'VSensitivityLv3' | 'VSensitivityLv4' | 'VSensitivityLv5' | 'MSensitivityLv1' | 'MSensitivityLv2' | 'MSensitivityLv3' | 'MSensitivityLv4' | 'MSensitivityLv5';",
     "StatusDefinitionInput": "type StatusDefinitionInput = Omit<StatusDefinition, 'description'> & { description?: StatusDefinition['description'] };",
     "const TIP_CATALOG": "TipCatalog"
   },
@@ -274,7 +274,8 @@
     "const CARD_CONDITION_OPERATORS": "Record<ConditionOperator, LocalizedText>",
     "const CARD_BOOLEAN_CONDITIONS": "Partial<Record<ConditionKind, { yes: LocalizedText; no: LocalizedText }>>",
     "const ENEMY_STATUS_TARGETS": "Record<EffectTarget, LocalizedText>",
-    "const ENEMY_STATUS_TIMINGS": "Record<EffectTiming, LocalizedText>"
+    "const ENEMY_STATUS_TIMINGS": "Record<EffectTiming, LocalizedText>",
+    "const TIP_PLAIN_PHRASES": "string[]"
   },
   "src/data/cardCategories.ts": {
     "ColoredCardCategory": "export type ColoredCardCategory = Exclude<CardCategory, 'noMotion'>;",

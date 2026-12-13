@@ -411,6 +411,10 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 [src/data/cardText.ts](../../src/data/cardText.ts) ／ [意味・単位・手順](cards.md)
 
+### TIP_PLAIN_PHRASES
+
+型: <code>string[]</code>
+
 ### CARD_SYSTEM_TERMS
 
 | 設定パス | 必須／任意 | 型 | 注記 |

@@ -32,6 +32,35 @@ function fresh() {
   return s;
 }
 
+test('rank zero is a silent default after load and removal, and promotes normally', () => {
+  const s = fresh(), p = s.player, base = 'KeepingItTogether';
+  const promotions = [];
+  s.queueComboEvent = event => promotions.push(event);
+  p.restoreGroupDefaults();
+  assert.equal(s.highestStatusInGroup(p, 'arousal'), base);
+  assert.deepEqual(STATUS_DESCRIPTIONS[base].triggers, []);
+  assert.deepEqual(s.remainingPlayerStatuses(), []);
+  const first = s.applyExclusiveStatus(p, 'Horny', 'arousal');
+  assert.equal(first.upgradeFrom, base);
+  assert.equal(first.upgradeTo, 'Horny');
+  assert.equal(promotions.length, 1);
+  assert.equal(p.hasStatus(base), false);
+  for (const id of ['Horny', 'InHeat', 'Frustrated', 'DesperateToCum']) {
+    p.statuses = new Map([[id, 1]]);
+    p.restoreGroupDefaults();
+    assert.deepEqual([...p.statuses], [[id, 1]]);
+    const remove = statusTriggersForTiming(id, EFFECT_TIMINGS.PlayerOrgasm).flatMap(t => t.effects).find(e => e.kind === 'removeStatus');
+    assert.deepEqual(s.removeStatusByEffect(p, remove, id), [id]);
+    assert.deepEqual([...p.statuses], [[base, 1]]);
+  }
+  assert.equal(promotions.length, 1);
+  assert.deepEqual(s.removeStatusByEffect(p, {statusGroup:'arousal'}, base), []);
+  p.statuses.set('InHeat', 1);
+  p.restoreGroupDefaults();
+  assert.deepEqual(s.removeStatusByEffect(p, {statusGroup:'arousal'}, base), ['InHeat']);
+  assert.deepEqual([...p.statuses], [[base, 1]]);
+});
+
 test('turn start spreads a carried status to each susceptible connected enemy without refreshing its duration', async () => {
   const s = fresh(), carrier = 'Aphrodisiac';
   const contacts = STATUS_DESCRIPTIONS[carrier].spreadRule.appliedStatuses;

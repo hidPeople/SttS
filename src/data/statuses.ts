@@ -28,6 +28,7 @@ export type StatusEffect =
   | 'InfestedA_AphrodisiacSlime'
   | 'InfestedV_AphrodisiacSlime'
   | 'Aftershocks'
+  | 'KeepingItTogether'
   | 'Horny'
   | 'InHeat'
   | 'Frustrated'
@@ -295,6 +296,227 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
   ...defineSensitivityStatuses(),
 // ===================================================================
+  TurnedOn: defineStatus({
+    visuals: { applied: { effect: 'love', count: 1, owners: ['player'] } },
+    name: l('Turned on', '発情状態'),
+// ===================================================================
+    tipFlavor: l('The Contract Sigil forces her into heat.', '契約の淫紋の効果で、無理やり発情させられている。'),
+    remain: 1,
+    consumeEachTurn: 0,
+    allowedOwners: ['player'],
+    singleStack: true,
+    // アイコン画像: TurnedOn.png / デザイン案: 赤いハートが脈動するように多重になった背景に白文字で「発情」と書く。
+    iconText: '発',
+    iconColor: 0xc45c94,
+    triggers: [
+      { timing: EFFECT_TIMINGS.TurnStart, effects: [effect('status', 'player', 1, { status: 'Horny' })] },
+      { timing: EFFECT_TIMINGS.PlayerOrgasm, effects: [effect('removeStatus', 'player', 0, { status: 'TurnedOn' })] },
+    ],
+  }),
+// ===================================================================
+  KeepingItTogether: defineStatus({
+    visuals: { appliedLabel: 'hidden' },
+    name: l('Keeping It Together', 'ヤセ我慢'),
+// ===================================================================
+    tipFlavor: l('Barely holding back the ache spreading from deep within the sigil…', '淫紋の奥から広がる疼きになんとか耐えている……'),
+    remain: 0,
+    consumeEachTurn: 0,
+    allowedOwners: ['player'],
+    singleStack: true,
+    // アイコン画像: KeepingItTogether.png / デザイン案: 青い角丸四角に白文字で「欲情」、右下にLv0。
+    iconText: 'Lv0',
+    iconColor: 0x4088c9,
+    exclusiveGroup: 'arousal',
+    groupRank: 0,
+    triggers: [],
+  }),
+// ===================================================================
+  Horny: defineStatus({
+    visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
+    name: l('Horny', 'ムラムラ'),
+// ===================================================================
+    tipFlavor: l('The ache deep inside makes it hard to concentrate…', '身体の奥が疼いて集中できない……'),
+    remain: 1,
+    consumeEachTurn: 0,
+    allowedOwners: ['player'],
+    applyConditions: [condition('status', 'notHas', { target: 'player', status: 'Fainted' })],
+    // アイコン画像: Horny.png / デザイン案: ピンク背景の角丸四角に白文字で「欲情」、右下に小さくLv1を付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
+    iconText: 'Ho',
+    iconColor: 0xef5da8,
+    exclusiveGroup: 'arousal',
+    groupRank: 1,
+    triggers: [
+      {
+        timing: EFFECT_TIMINGS.DamageCalculation,
+        effects: [],
+        modifiers: [epDamageTakenMultiplier(1.5)],
+      },
+      {
+        timing: EFFECT_TIMINGS.PlayerOrgasm,
+        effects: [
+          effect('energyGain', 'player', 1, { onlyDuringPlayerTurn: true }),
+          effect('removeStatus', 'player', 1, { status: 'Horny' }),
+        ],
+        flavors: {
+          [FLAVOR_EVENTS.Status.Trigger]: [
+            { kind: 'narration', text: l('The desire is satisfied.', '欲求が満たされ満足した。') },
+          ],
+        },
+      },
+      {
+        timing: EFFECT_TIMINGS.TurnStart,
+        order: 30,
+        effects: [
+          effect('addCardToHand', 'player', 1, { cardId: 'rubOne' }),
+        ],
+        visuals: ['addCardFromPlayerFadeIn'],
+      },
+    ],
+  }),
+// ===================================================================
+  InHeat: defineStatus({
+    visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
+    name: l('In Heat', '火照り'),
+// ===================================================================
+    tipFlavor: l('The ache has spread through her whole body, and she can barely stand it…', '全身に広がった疼きを持て余している……'),
+    remain: 1,
+    consumeEachTurn: 0,
+    allowedOwners: ['player'],
+    // アイコン画像: InHeat.png / デザイン案: ピンク背景の角丸四角に白文字で「欲情」、右下に小さくLv2を付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
+    iconText: 'Ht',
+    iconColor: 0xf26b4f,
+    exclusiveGroup: 'arousal',
+    groupRank: 2,
+    triggers: [
+      {
+        timing: EFFECT_TIMINGS.DamageCalculation,
+        effects: [],
+        modifiers: [epDamageTakenMultiplier(2)],
+      },
+      {
+        timing: EFFECT_TIMINGS.PlayerOrgasm,
+        effects: [
+          effect('energyGain', 'player', 1, { onlyDuringPlayerTurn: true }),
+          effect('removeStatus', 'player', 1, { status: 'InHeat' }),
+        ],
+        flavors: {
+          [FLAVOR_EVENTS.Status.Trigger]: [
+            { kind: 'narration', text: l('The desire is satisfied.', '欲求が満たされ満足した。') },
+          ],
+        },
+      },
+      {
+        timing: EFFECT_TIMINGS.TurnStart,
+        order: 30,
+        effects: [
+          effect('addCardToHand', 'player', 2, { cardId: 'rubOne' }),
+        ],
+        visuals: ['addCardFromPlayerFadeIn'],
+      },
+    ],
+  }),
+// ===================================================================
+  Frustrated: defineStatus({
+    visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
+    name: l('Frustrated', '快楽焦燥'),
+// ===================================================================
+    tipFlavor: l('She aches for pleasure…', '快感が欲しくてたまらない……'),
+    remain: 1,
+    consumeEachTurn: 0,
+    allowedOwners: ['player'],
+    // アイコン画像: Frustrated.png / デザイン案: ピンク背景の角丸四角に白文字で「欲情」、右下に小さくLv3を付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
+    iconText: 'Fr',
+    iconColor: 0xd9466f,
+    exclusiveGroup: 'arousal',
+    groupRank: 3,
+    triggers: [
+      {
+        timing: EFFECT_TIMINGS.DamageCalculation,
+        effects: [],
+        modifiers: [epDamageTakenMultiplier(3)],
+      },
+      {
+        timing: EFFECT_TIMINGS.PlayerOrgasm,
+        effects: [
+          effect('energyGain', 'player', 1, { onlyDuringPlayerTurn: true }),
+          effect('removeStatus', 'player', 1, { status: 'Frustrated' }),
+        ],
+        flavors: {
+          [FLAVOR_EVENTS.Status.Trigger]: [
+            { kind: 'narration', text: l('The desire is satisfied.', '欲求が満たされ満足した。') },
+          ],
+        },
+      },
+      {
+        timing: EFFECT_TIMINGS.TurnStart,
+        order: 30,
+        effects: [
+          effect('addCardToHand', 'player', 3, { cardId: 'rubOne' }),
+        ],
+        visuals: ['addCardFromPlayerFadeIn'],
+        flavors: {
+          [FLAVOR_EVENTS.Status.Trigger]: [
+            { kind: 'narration', text: l('She can think of nothing but orgasm.', 'イく事以外考えられない。') },
+          ],
+        },
+      },
+    ],
+  }),
+// ===================================================================
+  DesperateToCum: defineStatus({
+    cardRestriction: { mode: 'allowOnly', categories: ['lust', 'physiology'], rejectEvent: FLAVOR_EVENTS.Card.RejectCraving },
+    visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
+    name: l('Desperate to Cum', '快楽渇望'),
+// ===================================================================
+    tipFlavor: l('All reason is gone. All she can think about is climaxing…', '理性が飛ばされ絶頂の事以外考えられない……'),
+    remain: 1,
+    consumeEachTurn: 0,
+    allowedOwners: ['player'],
+    noticeLevel: 'important',
+    // アイコン画像: DesperateToCum.png / デザイン案: ピンク背景の角丸四角に白文字で「欲情」、右下に小さくLvMAXを付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
+    iconText: 'CP',
+    iconColor: 0xbe185d,
+    exclusiveGroup: 'arousal',
+    groupRank: 4,
+    triggers: [
+      {
+        timing: EFFECT_TIMINGS.DamageCalculation,
+        effects: [],
+        modifiers: [epDamageTakenMultiplier(3)],
+      },
+      {
+        timing: EFFECT_TIMINGS.PlayerOrgasm,
+        chance: 0.1,
+        guaranteedWhen: [condition('status', 'has', { target: 'player', statuses: ['MultipleOrgasms', 'OrgasmsHell', 'MultipleOrgasmsTorture'] })],
+        effects: [
+          effect('removeStatus', 'player', 0, { status: 'DesperateToCum' }),
+          effect('energyGain', 'player', 1, { onlyDuringPlayerTurn: true }),
+        ],
+        flavors: {
+          [FLAVOR_EVENTS.Effect.ChanceSuccess]: [
+            { kind: 'narration', text: l('The desire is satisfied.', '欲求が満たされ満足した。') },
+          ],
+          [FLAVOR_EVENTS.Effect.ChanceFailure]: [
+            { kind: 'narration', text: l('The craving for orgasms is not satisfied.', '絶頂への渇望は満たされない。') },
+          ],
+        },
+      },
+      {
+        timing: EFFECT_TIMINGS.TurnStart,
+        order: 30,
+        effects: [
+          effect('addCardToHand', 'player', 4, { cardId: 'rubOne' }),
+        ],
+        visuals: ['addCardFromPlayerFadeIn'],
+        flavors: {
+          [FLAVOR_EVENTS.Status.Trigger]: [
+            { kind: 'narration', text: l('She can think of nothing but orgasm.', 'イく事以外考えられない。') },
+          ],
+        },
+      },
+    ],
+  }),
+// ===================================================================
   Charm: defineStatus({
     enemyIntentOverride: { pool: 'e', priority: 30, requirePoolOnEnemy: true, cancelAftershocks: true },
     visuals: { appliedLabel: 'pink', applied: { effect: 'love', count: 'addedStacks', owners: ['enemy'] } },
@@ -339,23 +561,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
         visuals: ['breathAndEnergyPulse'],
         portraitEvent: 'AftershockBreath',
       },
-    ],
-  }),
-// ===================================================================
-  TurnedOn: defineStatus({
-    visuals: { applied: { effect: 'love', count: 1, owners: ['player'] } },
-    name: l('Turned on', '発情状態'),
-// ===================================================================
-    remain: 1,
-    consumeEachTurn: 0,
-    allowedOwners: ['player'],
-    singleStack: true,
-    // アイコン画像: TurnedOn.png / デザイン案: 赤いハートが脈動するように多重になった背景に白文字で「発情」と書く。
-    iconText: '発',
-    iconColor: 0xc45c94,
-    triggers: [
-      { timing: EFFECT_TIMINGS.TurnStart, effects: [effect('status', 'player', 1, { status: 'Horny' })] },
-      { timing: EFFECT_TIMINGS.PlayerOrgasm, effects: [effect('removeStatus', 'player', 0, { status: 'TurnedOn' })] },
     ],
   }),
 // ===================================================================
@@ -413,188 +618,6 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
         { kind: 'epDamageTakenMultiplier', target: 'statusOwner', amount: 1.5 },
       ],
     }],
-  }),
-// ===================================================================
-  Horny: defineStatus({
-    visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
-    name: l('Horny', 'ムラムラ'),
-// ===================================================================
-    remain: 1,
-    consumeEachTurn: 0,
-    allowedOwners: ['player'],
-    applyConditions: [condition('status', 'notHas', { target: 'player', status: 'Fainted' })],
-    // アイコン画像: Horny.png / デザイン案: ピンク背景の角丸四角に白文字で「欲情」、右下に小さくLv1を付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
-    iconText: 'Ho',
-    iconColor: 0xef5da8,
-    exclusiveGroup: 'arousal',
-    groupRank: 1,
-    triggers: [
-      {
-        timing: EFFECT_TIMINGS.DamageCalculation,
-        effects: [],
-        modifiers: [epDamageTakenMultiplier(1.5)],
-      },
-      {
-        timing: EFFECT_TIMINGS.PlayerOrgasm,
-        effects: [
-          effect('energyGain', 'player', 1, { onlyDuringPlayerTurn: true }),
-          effect('removeStatus', 'player', 1, { status: 'Horny' }),
-        ],
-        flavors: {
-          [FLAVOR_EVENTS.Status.Trigger]: [
-            { kind: 'narration', text: l('The desire is satisfied.', '欲求が満たされ満足した。') },
-          ],
-        },
-      },
-      {
-        timing: EFFECT_TIMINGS.TurnStart,
-        order: 30,
-        effects: [
-          effect('addCardToHand', 'player', 1, { cardId: 'rubOne' }),
-        ],
-        visuals: ['addCardFromPlayerFadeIn'],
-      },
-    ],
-  }),
-// ===================================================================
-  InHeat: defineStatus({
-    visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
-    name: l('In Heat', '火照り'),
-// ===================================================================
-    remain: 1,
-    consumeEachTurn: 0,
-    allowedOwners: ['player'],
-    // アイコン画像: InHeat.png / デザイン案: ピンク背景の角丸四角に白文字で「欲情」、右下に小さくLv2を付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
-    iconText: 'Ht',
-    iconColor: 0xf26b4f,
-    exclusiveGroup: 'arousal',
-    groupRank: 2,
-    triggers: [
-      {
-        timing: EFFECT_TIMINGS.DamageCalculation,
-        effects: [],
-        modifiers: [epDamageTakenMultiplier(2)],
-      },
-      {
-        timing: EFFECT_TIMINGS.PlayerOrgasm,
-        effects: [
-          effect('energyGain', 'player', 1, { onlyDuringPlayerTurn: true }),
-          effect('removeStatus', 'player', 1, { status: 'InHeat' }),
-        ],
-        flavors: {
-          [FLAVOR_EVENTS.Status.Trigger]: [
-            { kind: 'narration', text: l('The desire is satisfied.', '欲求が満たされ満足した。') },
-          ],
-        },
-      },
-      {
-        timing: EFFECT_TIMINGS.TurnStart,
-        order: 30,
-        effects: [
-          effect('addCardToHand', 'player', 2, { cardId: 'rubOne' }),
-        ],
-        visuals: ['addCardFromPlayerFadeIn'],
-      },
-    ],
-  }),
-// ===================================================================
-  Frustrated: defineStatus({
-    visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
-    name: l('Frustrated', '快楽焦燥'),
-// ===================================================================
-    remain: 1,
-    consumeEachTurn: 0,
-    allowedOwners: ['player'],
-    // アイコン画像: Frustrated.png / デザイン案: ピンク背景の角丸四角に白文字で「欲情」、右下に小さくLv3を付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
-    iconText: 'Fr',
-    iconColor: 0xd9466f,
-    exclusiveGroup: 'arousal',
-    groupRank: 3,
-    triggers: [
-      {
-        timing: EFFECT_TIMINGS.DamageCalculation,
-        effects: [],
-        modifiers: [epDamageTakenMultiplier(3)],
-      },
-      {
-        timing: EFFECT_TIMINGS.PlayerOrgasm,
-        effects: [
-          effect('energyGain', 'player', 1, { onlyDuringPlayerTurn: true }),
-          effect('removeStatus', 'player', 1, { status: 'Frustrated' }),
-        ],
-        flavors: {
-          [FLAVOR_EVENTS.Status.Trigger]: [
-            { kind: 'narration', text: l('The desire is satisfied.', '欲求が満たされ満足した。') },
-          ],
-        },
-      },
-      {
-        timing: EFFECT_TIMINGS.TurnStart,
-        order: 30,
-        effects: [
-          effect('addCardToHand', 'player', 3, { cardId: 'rubOne' }),
-        ],
-        visuals: ['addCardFromPlayerFadeIn'],
-        flavors: {
-          [FLAVOR_EVENTS.Status.Trigger]: [
-            { kind: 'narration', text: l('She can think of nothing but orgasm.', 'イく事以外考えられない。') },
-          ],
-        },
-      },
-    ],
-  }),
-// ===================================================================
-  DesperateToCum: defineStatus({
-    cardRestriction: { mode: 'allowOnly', categories: ['lust', 'physiology'], rejectEvent: FLAVOR_EVENTS.Card.RejectCraving },
-    visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
-    name: l('Desperate to Cum', '快楽渇望'),
-// ===================================================================
-    remain: 1,
-    consumeEachTurn: 0,
-    allowedOwners: ['player'],
-    noticeLevel: 'important',
-    // アイコン画像: DesperateToCum.png / デザイン案: ピンク背景の角丸四角に白文字で「欲情」、右下に小さくLvMAXを付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
-    iconText: 'CP',
-    iconColor: 0xbe185d,
-    exclusiveGroup: 'arousal',
-    groupRank: 4,
-    triggers: [
-      {
-        timing: EFFECT_TIMINGS.DamageCalculation,
-        effects: [],
-        modifiers: [epDamageTakenMultiplier(3)],
-      },
-      {
-        timing: EFFECT_TIMINGS.PlayerOrgasm,
-        chance: 0.1,
-        guaranteedWhen: [condition('status', 'has', { target: 'player', statuses: ['MultipleOrgasms', 'OrgasmsHell', 'MultipleOrgasmsTorture'] })],
-        effects: [
-          effect('removeStatus', 'player', 0, { status: 'DesperateToCum' }),
-          effect('energyGain', 'player', 1, { onlyDuringPlayerTurn: true }),
-        ],
-        flavors: {
-          [FLAVOR_EVENTS.Effect.ChanceSuccess]: [
-            { kind: 'narration', text: l('The desire is satisfied.', '欲求が満たされ満足した。') },
-          ],
-          [FLAVOR_EVENTS.Effect.ChanceFailure]: [
-            { kind: 'narration', text: l('The craving for orgasms is not satisfied.', '絶頂への渇望は満たされない。') },
-          ],
-        },
-      },
-      {
-        timing: EFFECT_TIMINGS.TurnStart,
-        order: 30,
-        effects: [
-          effect('addCardToHand', 'player', 4, { cardId: 'rubOne' }),
-        ],
-        visuals: ['addCardFromPlayerFadeIn'],
-        flavors: {
-          [FLAVOR_EVENTS.Status.Trigger]: [
-            { kind: 'narration', text: l('She can think of nothing but orgasm.', 'イく事以外考えられない。') },
-          ],
-        },
-      },
-    ],
   }),
 // ===================================================================
   IntrudedA: defineStatus({

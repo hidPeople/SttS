@@ -99,7 +99,7 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingは使�
 | visuals.appliedLabel | 任意 | 付与名は `name` の現在言語。省略時は効果定義から選色。付与中の効果を解除時の効果より優先し、同じ段階では濃いピンク（EPダメージ増加・絶頂時の不利益・欲情Lv上昇など）、赤（HPダメージ増加・エナジーやドローの制限）、青（回復・軽減など）の順。該当効果がなくても青で表示。`pink`・`red`・`blue` で個別指定、`hidden` で非表示。`connection` は濃いピンク固定でプレイヤーの部位座標から出現し、`epDamageParts` の先頭に M・V（左へ）または A（右へ）が必須。 |
 | iconImage | 任意 | 画像を共有するStatusEffectのID（拡張子不要）。省略時は自身のID.png。詳しくは[状態異常アイコン](assets.md#状態異常アイコン) |
 | iconText / iconColor | 任意 | 画像未配置・読込失敗時のアイコン文字／数値色。未指定時はUIの代替表示 |
-| exclusiveGroup / groupRank | 任意 | 同系列の排他・段階管理。高いrankへの強化に利用 |
+| exclusiveGroup / groupRank | 任意 | 同系列の排他・段階管理。正の整数は上昇段階数。プレイヤー用の同一グループに1つだけ、初期状態として0を指定可能。省略時は初期状態なし |
 | singleStack / durationTurns | 任意 | 単一化／残りターン。正の整数は再付与で指定値に更新。敵ターン中に付与した場合、次のプレイヤーターン開始時は残りターンを維持する。`'stacks'` は付与数を加算し、次のプレイヤーターン開始時から1ずつ減らす |
 | noticeLevel | 任意 | normal / important。省略normal。付与・変化・解除の通知種類 |
 | blockedFlavorKinds / flavors | 任意 | 抑制するログ種類／この状態の文章 |

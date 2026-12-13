@@ -99,5 +99,6 @@ test('battle preload restores vitals/statuses before selecting art and only load
  assert.deepEqual(new Set(portraitKeys),new Set(['character:Succubus_prologue_Starvation_idle_1','character:Succubus_prologue_Starvation_hover_1']));
  assert.equal(h.currentPortraitId,'Succubus_prologue_Starvation_idle_1');
  assert.notEqual(h.player.statuses,state.playerStatuses);
+ assert.equal(h.player.statuses.get('KeepingItTogether'),1);
  assert.deepEqual(state.playerStatuses,[{effect:'Starvation',stacks:1},{effect:'ExtremeFatigue',stacks:1}]);
 });

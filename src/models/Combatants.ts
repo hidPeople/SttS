@@ -106,6 +106,24 @@ export class Player extends Combatant {
     }
   }
 
+  /** Rank zero represents an empty group. Restoring it is silent, not a status grant. */
+  restoreGroupDefaults(): void {
+    for (const id of Object.keys(STATUS_DESCRIPTIONS) as StatusEffect[]) {
+      const def = STATUS_DESCRIPTIONS[id];
+      if (def.groupRank !== 0 || !def.exclusiveGroup || !def.allowedOwners.includes('player')) continue;
+      const active = [...this.statuses].some(([other, stacks]) => stacks > 0 && other !== id
+        && STATUS_DESCRIPTIONS[other]?.exclusiveGroup === def.exclusiveGroup);
+      if (active) this.statuses.delete(id);
+      else this.statuses.set(id, 1);
+    }
+  }
+
+  override consumeStatus(status: StatusEffect, stacks = 1): boolean {
+    const changed = super.consumeStatus(status, stacks);
+    if (changed && STATUS_DESCRIPTIONS[status]?.exclusiveGroup && !this.hasStatus(status)) this.restoreGroupDefaults();
+    return changed;
+  }
+
   startTurn(resetBlock = true, recoverEp = true): StatusEffect | undefined {
     if (resetBlock) {
       this.block = 0;

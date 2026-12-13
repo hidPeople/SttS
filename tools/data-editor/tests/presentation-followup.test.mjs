@@ -11,6 +11,16 @@ import { cardTextPreview } from '../card-text-preview.mjs';
 import { inspectModel } from '../semantics.mjs';
 
 const root=process.cwd(),program=programFor(root);
+test('rank zero and plain phrases are editable as data',()=>{
+ const entries=analyze(program,root,'src/data/statuses.ts').declarations.find(d=>d.name==='STATUS_DESCRIPTIONS').node.entries;
+ const base=entries.find(e=>e.key==='KeepingItTogether').node.args[0];
+ assert.equal(base.entries.find(e=>e.key==='groupRank').node.value,0);
+ assert.equal(base.entries.find(e=>e.key==='tipFlavor').node.callee,'l');
+ assert.deepEqual(numericPolicy('groupRank'),{step:1,min:0,integer:true});
+ const plain=analyze(program,root,'src/data/cardText.ts').declarations.find(d=>d.name==='TIP_PLAIN_PHRASES');
+ assert.ok(help[plain.name]);
+ assert.ok(plain.node.items.some(item=>item.value==='集中できない'));
+});
 test('reviewed source contracts and new editable declarations match the baseline',()=>{
  assert.deepEqual(contractChanges(JSON.parse(fs.readFileSync('tools/data-editor/schema-baseline.json','utf8')),contracts(program,root)),[]);
  for(const [file,names] of [['ui',['SELECTION_GLOW','END_TURN_PROMPT','CARD_HOVER','CARD_INSPECTION']],['cardText',['CARD_TEXT_PHRASES','CARD_BOOLEAN_CONDITIONS']],['cardAppearance',['CARD_ARTWORK','CARD_FRAME','CARD_RARITY_FINISH']]]) {

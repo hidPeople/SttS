@@ -48,7 +48,7 @@ class BadgeRevision(Art):
         new_center = [anchor[0]-(new_box[2]-new_box[0])/(2*SCALE),
                       anchor[1]-(new_box[3]-new_box[1])/(2*SCALE)]
         foreground = Art()
-        dark = '#642044' if text.startswith('Lv') else '#672f52'
+        dark = '#163f71' if text == 'Lv0' else '#642044' if text.startswith('Lv') else '#672f52'
         if not self.outlined:
             x, y, right, bottom = self.badge_box
             foreground.roundrect((right-(right-x)*1.5, bottom-(bottom-y)*1.5, right, bottom),
@@ -81,6 +81,8 @@ def badge_icon(id, outlined):
     if match:
         part, level = match.groups()
         tile(art, part+'感', int(level), int(level)-1)
+    elif id == 'KeepingItTogether':
+        tile(art, '欲情', 0)
     elif id in ('Horny', 'InHeat', 'Frustrated', 'DesperateToCum'):
         i = ('Horny', 'InHeat', 'Frustrated', 'DesperateToCum').index(id)
         tile(art, '欲情', 'MAX' if i == 3 else i+1, i)

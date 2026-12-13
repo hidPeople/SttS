@@ -282,7 +282,8 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 
 | 概念 | 使う条件またはID | 注意 |
 | --- | --- | --- |
-| ムラムラ系のいずれか | `statuses: ['Horny','InHeat','Frustrated','DesperateToCum']` | 同じarousal系列の4段階。複数をANDにはしない |
+| 欲情Lv0（ヤセ我慢） | `status: 'KeepingItTogether'` | 欲情Lvが上がっていない状態。発情状態の有無は別判定 |
+| 欲情Lv1以上のいずれか | `statuses: ['Horny','InHeat','Frustrated','DesperateToCum']` | arousal系列のうちLv0を除く4段階。複数をANDにはしない |
 | 特定段階以上 | 対象段階以上の状態IDを列挙 | groupRankは直接条件に指定できない |
 | 発情状態という単独ID | `TurnedOn` | 4段階系列とは別。`Aroused`とも別 |
 | 媚薬状態 | `Aphrodisiac` | player/enemy両対応だが付与制限あり |

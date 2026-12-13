@@ -191,11 +191,12 @@ def tremble(a, color, strength=1, variant=0):
 def tile(a, text, level, shade=0):
     v=a.variant
     colors=['#d673a4','#c2538b','#ad3977','#962764','#7c1d56']
-    fill=colors[shade]
+    fill='#4088c9' if level==0 else colors[shade]
+    edge='#163f71' if level==0 else '#642044'
     radius=[4,7,3][v]
-    a.roundrect((2,2,30,30),radius,fill,'#642044',1)
+    a.roundrect((2,2,30,30),radius,fill,edge,1)
     if v==0:
-        a.line([(6,3.5),(24,3.5)],'#f3a8cc',.6)
+        a.line([(6,3.5),(24,3.5)],'#a6d7ff' if level==0 else '#f3a8cc',.6)
     elif v==1:
         a.roundrect((3.5,3.5,28.5,28.5),5,'#ffffff00','#f4b3d055',.7)
     else:
@@ -464,6 +465,8 @@ def make_art(id, variant):
         if variant==1: a.line([(2,18),(5,15),(7,20),(9,17)],'#f9bad0',.8)
         if variant==2: a.line([(24,4),(28,2.5)],'#e76689',1)
     elif id=='Aphrodisiac': flask(a)
+    elif id=='KeepingItTogether':
+        tile(a,'欲情',0)
     elif id in ('Horny','InHeat','Frustrated','DesperateToCum'):
         index=['Horny','InHeat','Frustrated','DesperateToCum'].index(id)
         tile(a,'欲情','MAX' if index==3 else index+1,index)

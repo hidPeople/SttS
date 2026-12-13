@@ -79,7 +79,7 @@ export function ruleDescription(template: LocalizedText | undefined, definition:
       const marker = /^\{([\w.]+)\}$/.exec(row)?.[1];
       return !marker || (!ruleKeys.includes(marker) && !marker.startsWith('statusConsumptionBonus.'));
     }).join('\n');
-    if (definition.exclusiveGroup === 'arousal' && definition.groupRank) {
+    if (definition.exclusiveGroup === 'arousal' && definition.groupRank !== undefined) {
       const next = Object.values(catalog.statuses).find(s => s?.exclusiveGroup === definition.exclusiveGroup && s.groupRank === definition.groupRank! + 1);
       if (next) line('{promotion}', ja ? '欲情Lvが上がると、' + localize(next.name, language) + 'に変化する。' : 'When your Arousal Level rises, this changes to ' + localize(next.name, language) + '.', tipPriority.transition);
     }
