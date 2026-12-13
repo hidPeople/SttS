@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 import { buildVoiceIndex } from '../scripts/voice-index.mjs';
+import { peakPreview } from '../tools/data-editor/public/voice-review.js';
 
 const server = await createServer({ server: { middlewareMode:true, hmr:false, ws:false }, appType:'custom' });
 const { VOICE_TRACKS } = await server.ssrLoadModule('/src/data/voices.ts');
@@ -11,12 +12,40 @@ const { BASE_VOICE_PROFILES } = await server.ssrLoadModule('/src/data/baseVoice.
 const { nextVoiceStop, VoicePieceCache } = await server.ssrLoadModule('/src/platform/voiceStream.ts');
 const {pieceMs, leadMs} = await server.ssrLoadModule('virtual:voice-media');
 const { BattleVoice } = await server.ssrLoadModule('/src/platform/battleVoice.ts');
-const { peakGroups, peakRiseTail, extraPeakCycle } = await server.ssrLoadModule('/src/models/peakTiming.ts');
+const timing = await server.ssrLoadModule('/src/models/peakTiming.ts');
+const { peakGroups, peakRiseTail, extraPeakCycle } = timing;
+const { EP_HEART_EFFECT } = await server.ssrLoadModule('/src/data/epPresentation.ts');
 const { selectedVoiceConditions, playingSection } = await server.ssrLoadModule('/src/debug/voiceReadout.ts');
 const { VoiceHistory, historyLabel } = await server.ssrLoadModule('/src/debug/voiceHistory.ts');
 await server.close();
 const load = name => JSON.parse(readFileSync(new URL('../src/data/' + name + '.json', import.meta.url)));
 const index = buildVoiceIndex(load('voiceSilence'), load('voiceReview'));
+test('voice review samples one full EP hit on the audio timeline with the battle delay, reversal and flashes', () => {
+  const delay = EP_HEART_EFFECT.travelDuration;
+  const normal = peakPreview({start:1000,end:3000},timing,delay);
+  assert.equal(normal.sample(delay-1).fill,0);
+  assert.equal(normal.maxAt,delay+320);
+  assert.equal(normal.sample(normal.maxAt).fill,1);
+  assert.equal(normal.sample(normal.maxAt+80).alpha,.35);
+  assert.equal(normal.end,normal.maxAt+800);
+  assert.equal(normal.sample(normal.end).fill,0);
+  const long = peakPreview({start:25796,end:30927,climax:{start:29239,end:30927}},timing,delay);
+  assert.equal(long.maxAt,3280);
+  const first = delay+160+780;
+  assert.ok(long.sample(first).fill > long.sample(first+780).fill);
+  assert.ok(long.sample(first+780).fill < long.sample(first+1560).fill);
+  assert.equal(long.end,5376);
+  assert.equal(long.sample(long.end-1).fill,1);
+  assert.equal(long.sample(long.end).fill,0);
+  for (const peak of Object.values(index).flatMap(track=>track.peaks)) {
+    const preview = peakPreview(peak,timing,delay);
+    assert.equal(preview.sample(preview.maxAt).fill,1);
+    for (let ms=0;ms<preview.end;ms+=16) {
+      const {fill,alpha} = preview.sample(ms);
+      assert.ok(fill>=0 && fill<=1 && alpha>=.35 && alpha<=1);
+    }
+  }
+});
 test('peak cuts use inclusive lead preferences and only exactly matching cores share an entry', () => {
   const core = {start:4100,end:5100};
   const cuts = [0,3300,3800].map(start => ({start,end:5600,climax:core}));

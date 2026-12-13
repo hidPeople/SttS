@@ -1,4 +1,11 @@
 /** All times are in ms. Only presentation uses these values. */
+export const PEAK_RISE_DURATION = 320;
+export const ORGASM_FLASH_STEP_DURATION = 80;
+export const ORGASM_FLASH_CYCLE_DURATION = ORGASM_FLASH_STEP_DURATION * 2;
+export const ORGASM_BASE_FLASH_COUNT = 5;
+
+export const peakRiseHead = (t: number) => Math.sin(t * Math.PI / 4) / Math.SQRT1_2;
+
 export const PEAK_TIMING = {
   preferredLead: 800,
   resistanceInitial: 400,

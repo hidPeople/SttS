@@ -109,7 +109,10 @@ import { snapshotRunState, restoreRunState } from '../models/RunState';
 import { retryableBattleAutoSave, RUN_SAVES } from '../models/runSaves';
 import type { BattleSceneSaveState, PlayerBattleSnapshot } from '../models/battleSave';
 import { BattleVoice } from '../platform/battleVoice';
-import { extraPeakCycle, peakRiseTail } from '../models/peakTiming';
+import {
+  ORGASM_BASE_FLASH_COUNT, ORGASM_FLASH_CYCLE_DURATION, ORGASM_FLASH_STEP_DURATION,
+  PEAK_RISE_DURATION, extraPeakCycle, peakRiseHead, peakRiseTail,
+} from '../models/peakTiming';
 import { TURN_START_VOICE_STATUSES, type VoiceEvent } from '../data/voices';
 import type { VoiceFacts } from '../models/voiceSelection';
 import { openSaveLoad } from './SaveLoadScene';
@@ -304,9 +307,6 @@ const HAND_CENTER_X = (HAND_MIN_X + HAND_MAX_X) / 2;
 const HAND_CARD_GAP = 132;
 const BAR_WIDTH = 190;
 const BAR_HEIGHT = 16;
-const ORGASM_FLASH_STEP_DURATION = 80;
-const ORGASM_FLASH_CYCLE_DURATION = ORGASM_FLASH_STEP_DURATION * 2;
-const ORGASM_BASE_FLASH_COUNT = 5;
 const ORGASM_CONTINUOUS_PLAYER_HP_DAMAGE_LIMIT = 10;
 const ORGASM_CONTINUOUS_ONE_FLASH_THRESHOLD = 5;
 const ORGASM_CONTINUOUS_STEP_DURATION = 200;
@@ -6116,7 +6116,7 @@ export class BattleScene extends Phaser.Scene {
               : epHeartCountsByOrigin(hitParts, heartCountPerPart, heartLimit, bHeartsEmitted);
             if (hitParts.includes('B') && !touchBOrigin) bHeartsEmitted += heartCountPerPart;
             const originKeys = portraitEpOriginKeys(hitParts, touchBOrigin);
-            await this.animateEpFillTo(this.playerBars, this.player.ep, maxEp, 'player', pendingContinuousStepDuration ?? 320, Boolean(stopContinuousFlash), {
+            await this.animateEpFillTo(this.playerBars, this.player.ep, maxEp, 'player', pendingContinuousStepDuration ?? PEAK_RISE_DURATION, Boolean(stopContinuousFlash), {
               originKeys,
               origins: originKeys.map(part => portraitEpOrigin(this.playerBody, this.currentPortraitId, part, PORTRAIT_SCREEN_REGION)),
               countPerOrigin: 0,
@@ -7847,7 +7847,7 @@ export class BattleScene extends Phaser.Scene {
           targets: bars.epFill,
           displayWidth: from + (targetWidth - from) * Math.SQRT1_2,
           duration: duration / 2,
-          ease: (t: number) => Math.sin(t * Math.PI / 4) / Math.SQRT1_2,
+          ease: peakRiseHead,
           onStop: settle,
           onComplete: () => {
             const untilCore = this.voice?.peakTiming(peakHit)?.start ?? 0;

@@ -369,9 +369,15 @@ const server = http.createServer(async (req, res) => {
         }
         if (req.method !== 'GET')
             return json(res, { error: '未対応の操作です。' }, 405);
-        const sharedDrawing = { '/shared/cardArtworkCanvas.js': 'src/ui/cardArtworkCanvas.ts', '/shared/cardArtworkGeometry.js': 'src/models/cardArtworkGeometry.ts', '/shared/cardArtworkVariants.js': 'src/models/cardArtworkVariants.ts' };
-        if (sharedDrawing[url.pathname]) {
-            const source = await fs.readFile(path.join(root, sharedDrawing[url.pathname]), 'utf8');
+        const sharedModules = {
+            '/shared/cardArtworkCanvas.js': 'src/ui/cardArtworkCanvas.ts',
+            '/shared/cardArtworkGeometry.js': 'src/models/cardArtworkGeometry.ts',
+            '/shared/cardArtworkVariants.js': 'src/models/cardArtworkVariants.ts',
+            '/shared/peakTiming.js': 'src/models/peakTiming.ts',
+            '/shared/epPresentation.js': 'src/data/epPresentation.ts',
+        };
+        if (Object.hasOwn(sharedModules, url.pathname)) {
+            const source = await fs.readFile(path.join(root, sharedModules[url.pathname]), 'utf8');
             const code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
             res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
             res.end(code);

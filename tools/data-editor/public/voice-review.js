@@ -9,6 +9,45 @@ const rangeTypes = {
 };
 const rangeKeys = Object.keys(rangeTypes);
 const climaxColor = '#ff5099';
+const epMeter = '<div class="voice-ep" title="絶頂区間全体の再生時に、EP 0から10ダメージを受ける動きを表示"><i></i><span>EP 0 / 10</span></div>';
+
+// Sample one hit on the audio clock. The game checks the voice halfway through
+// the rise and at the end of each flash, ahead of the visible ribbon by delay.
+export function peakPreview(peak, timing, delay) {
+    const half = timing.PEAK_RISE_DURATION / 2;
+    const lead = peak.climax ? peak.climax.start - peak.start : 0;
+    const tail = timing.peakRiseTail(half, lead - half, delay);
+    const maxAt = delay + half + tail.duration;
+    const cycle = timing.ORGASM_FLASH_CYCLE_DURATION;
+    const cycles = Array(timing.ORGASM_BASE_FLASH_COUNT).fill(cycle);
+    let end = maxAt + cycle * cycles.length;
+    if (peak.climax) {
+        for (let n = 1; ; n++) {
+            const position = peak.start + end - delay;
+            const next = timing.extraPeakCycle(n, cycle, {
+                start: peak.climax.start - position, end: peak.climax.end - position,
+            }, delay);
+            if (!next) break;
+            cycles.push(next);
+            end += next;
+        }
+    }
+    function sample(ms) {
+        if (ms < delay || ms >= end) return { fill: 0, alpha: 1 };
+        if (ms < delay + half) return { fill: Math.SQRT1_2 * timing.peakRiseHead((ms - delay) / half), alpha: 1 };
+        if (ms < maxAt) return {
+            fill: Math.SQRT1_2 + (1 - Math.SQRT1_2) * tail.ease((ms - delay - half) / tail.duration), alpha: 1,
+        };
+        let elapsed = ms - maxAt;
+        for (const length of cycles) {
+            if (elapsed < length) return { fill: 1, alpha: .35 + .65 * Math.abs(2 * elapsed / length - 1) };
+            elapsed -= length;
+        }
+        return { fill: 0, alpha: 1 };
+    }
+    return { maxAt, end, sample };
+}
+
 const seconds = ms => (ms / 1000).toFixed(3) + '秒';
 const climaxInfo = peak => peak.climax
     ? `開始まで ${seconds(peak.climax.start - peak.start)} ／ 継続 ${seconds(peak.climax.end - peak.climax.start)}`
@@ -43,7 +82,7 @@ export function createVoiceReview(panel, api, token) {
       <div class="voice-controls voice-focus" data-id="focusBar" hidden>
         <button data-id="back">音源全体に戻る</button>
         <button data-id="prevPeak">前へ</button><strong data-id="peakNumber"></strong><button data-id="nextPeak">次へ</button>
-        <button data-id="playPeak">▶ 絶頂区間全体</button>
+        <button data-id="playPeak">▶ 絶頂区間全体</button>${epMeter}
       </div>
       <div class="voice-wave" data-id="plot"><canvas data-id="wave" aria-label="音声波形。クリックで再生位置を指定"></canvas><i data-id="cursor" hidden></i></div>
       <input class="voice-pan" type="range" data-id="pan" min="0" value="0" aria-label="拡大波形の表示位置" hidden>
@@ -66,8 +105,11 @@ export function createVoiceReview(panel, api, token) {
           <input id="voice-minimum" data-id="minimum" type="range" min="0" max="10" step="any" value="0" aria-label="最小再生時間（秒）" aria-valuetext="無効"></label>
         次の区切りまで</th><th aria-label="区切りの削除と復元"></th></tr></thead><tbody data-id="rows"></tbody></table></div>
       <small class="voice-normal">波形上端の白は保存値、緑は編集中の開始地点、青は終了点です。初回の保存値には自動候補を表示します。下端の桃色は絶頂区間、濃いピンクは本絶頂区間、橙色は絶頂終了区間、緑色は頭タッチ区間、水色は余韻消費区間、赤色はHPダメージ区間です。</small>
-      </section><section class="voice-normal">${rangeKeys.map(key => `<h2>${rangeTypes[key].label} ${key === 'peaks' ? '<small data-id="pending"></small>' : ''}</h2>
-        <button data-id="add-${key}">選択区間を${rangeTypes[key].label}として追加</button><ul data-id="${key}"></ul>`).join('')}</section>
+      </section><section class="voice-normal voice-ranges">${rangeKeys.map(key => `<div class="voice-range-group">
+        <div class="voice-range-heading"><h2>${rangeTypes[key].label} ${key === 'peaks' ? '<small data-id="pending"></small>' : ''}</h2>
+          <div class="voice-range-actions"><button data-id="add-${key}">選択区間を${rangeTypes[key].label}として追加</button>
+          ${key === 'peaks' ? epMeter : ''}</div>
+        </div><ul data-id="${key}"></ul></div>`).join('')}</section>
       <section data-id="climaxEditor" hidden>
         <h2>本絶頂区間</h2>
         <p>時刻をクリックして試聴し、連続する範囲をドラッグで選択します。ここで追加した区切りのランダム開始はOFFです。</p>
@@ -80,6 +122,24 @@ export function createVoiceReview(panel, api, token) {
       </section></div>
     </fieldset></div>`;
     const el = Object.fromEntries([...panel.querySelectorAll('[data-id]')].map(n => [n.dataset.id, n]));
+    const listMeter = panel.querySelector('.voice-range-actions .voice-ep');
+    const focusMeter = el.focusBar.querySelector('.voice-ep');
+    // Older editor servers do not serve these modules. Keep normal playback usable until restart.
+    const previewReady = Promise.all([import('./shared/peakTiming.js'), import('./shared/epPresentation.js')])
+        .then(([timing, {EP_HEART_EFFECT}]) => peak => peakPreview(peak, timing, EP_HEART_EFFECT.travelDuration))
+        .catch(() => {
+            for (const meter of [listMeter, focusMeter]) {
+                meter.title = 'ツールで rs を実行してページを再読み込みしてください。';
+                meter.lastElementChild.textContent = 'EP 要再起動';
+            }
+        });
+    function paintMeter({fill, alpha}) {
+        const meter = focusedPeak ? focusMeter : listMeter;
+        meter.firstElementChild.style.transform = 'scaleX(' + fill + ')';
+        meter.firstElementChild.style.opacity = alpha;
+        const label = 'EP ' + Math.floor(fill * 10) + ' / 10';
+        if (meter.lastElementChild.textContent !== label) meter.lastElementChild.textContent = label;
+    }
     const drafts = new Map();
     let name = '', data, buffer, envelope, ctx, controller, generation = 0, rowControls = [];
     const deletedSavedCells = new Map();
@@ -134,6 +194,7 @@ export function createVoiceReview(panel, api, token) {
         el.stop.disabled = true;
         markPlaying(-1);
         if (playingRange) {
+            if (playingRange.preview) paintMeter({fill:0, alpha:1});
             rangeRows.get(playingRange.range)?.removeAttribute('aria-current');
             playingRange = null;
             panel.style.removeProperty('--voice-playing-color');
@@ -364,7 +425,10 @@ export function createVoiceReview(panel, api, token) {
                 draw();
             }
             await ctx.resume();
+            const makePreview = rangeKey === 'peaks' ? await previewReady : undefined;
             if (version !== playback) return;
+            const preview = makePreview?.(runs[0]);
+            if (preview) playingRange.preview = preview;
             const startTime = ctx.currentTime + 0.025, plan = [];
             let when = startTime;
             for (const r of continuous ? [{start: position, end: data.durationMs}] : runs) {
@@ -380,10 +444,24 @@ export function createVoiceReview(panel, api, token) {
                 when += end - offset;
             }
             el.stop.disabled = false;
-            sources.at(-1).onended = () => { stop(); cursor(continuous ? data.durationMs : runs.at(-1).end); };
+            let audioEnded = false;
+            const finish = () => { stop(); cursor(continuous ? data.durationMs : runs.at(-1).end); };
+            sources.at(-1).onended = () => {
+                if (!preview || (ctx.currentTime - startTime) * 1000 >= preview.end) return finish();
+                // The final flash can outlive a short clip. Freeze the audio cursor at its end.
+                audioEnded = true;
+                cursor(runs[0].end);
+                markPlaying(-1);
+            };
             function tick() {
                 if (version !== playback) return;
                 const now = ctx.currentTime;
+                if (preview) {
+                    const elapsed = (now - startTime) * 1000;
+                    if (audioEnded && elapsed >= preview.end) return finish();
+                    paintMeter(preview.sample(elapsed));
+                    if (audioEnded) { frame = requestAnimationFrame(tick); return; }
+                }
                 const section = plan.findLast(p => p.when <= now) ?? plan[0];
                 const t = section.offset + Math.max(0, now - section.when);
                 const ms = (continuous ? t % buffer.duration : Math.min(t, buffer.duration)) * 1000;

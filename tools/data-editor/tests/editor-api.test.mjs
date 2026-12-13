@@ -66,6 +66,8 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
         }
     }
     await checkModule(url + '/app.js');
+    await checkModule(url + '/shared/peakTiming.js');
+    await checkModule(url + '/shared/epPresentation.js');
     assert.ok(visited.has(url + '/portrait-anchors.js'));
     let token = html.match(/name="editor-token" content="([^"]+)"/)[1];
     const api = async (endpoint, data) => {
