@@ -12,22 +12,13 @@ const load=k=>JSON.parse(readFileSync('src/data/'+k+'.json','utf8'));
 const map=load('voiceSilence'), cues=buildVoiceIndex(map,load('voiceReview'));
 const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},optimizeDeps:{noDiscovery:true,include:[]},appType:'custom'});
 const {BASE_VOICE_PROFILES}=await server.ssrLoadModule('/src/data/baseVoice.ts');
-const {gaggedFiles}=await server.ssrLoadModule('/src/models/baseVoice.ts');
+const {cooldownRoute}=await server.ssrLoadModule('/src/models/voiceCooldown.ts');
 const {selectBaseVoices,selectVoicePool}=await server.ssrLoadModule('/src/models/voiceSelection.ts');
 const {PEAK_RISE_DURATION}=await server.ssrLoadModule('/src/models/peakTiming.ts');
 await server.close();
 const files=Object.fromEntries(Object.keys(cues).filter(n=>/^\d\d_/.test(n)).map(n=>[Number(n.slice(0,2)),n]));
 const canPlay=f=>!!cues[f]?.starts.length;
 // All examples end without a base voice. Only the last audible base can trigger a release.
-const releases=Object.entries(files).flatMap(([id,file])=>cues[file].gaggedRelease.map(({start,end},index)=>({
-  id:Number(id),index:index+1,start,end,
-})));
-function releasePool(base,hit,tail){
-  const file=files[base];
-  if(!gaggedFiles.has(file)||hit?.length||!tail.length)return [];
-  const {intensity}=BASE_VOICE_PROFILES[file];
-  return releases.filter(r=>r.id===43?intensity>=50:intensity<=50);
-}
 const examples=[
   {name:'引き抜く · 挿入V',note:'EP 0 → 7 / 10。最初の反応を解除時の反応で上書きし、弱い声から呼吸へ戻す。',facts:{InsertV:1,inserted:1},base:18,hit:[21,19],tail:[16,14]},
   {name:'引き抜く · 挿入M',note:'EP 0 → 7 / 10。ベースの後にEP反応が挟まるので、Gagged解除音は追加しません。',facts:{InsertM:1,inserted:1,Gagged:1},base:35,hit:[10,11],tail:[15,14]},
@@ -102,7 +93,12 @@ const scenarios=examples.map(({name,note,base,hit,tail,facts},i)=>{
       assert.ok(selectVoicePool('ep',event,canPlay).some(c=>c.file===files[id]),name);
     });
   }
-  const pool=releasePool(base,hit,tail);
+  const route=cooldownRoute(files[hit?.at(-1)??base],!hit);
+  assert.deepEqual(route.files,tail.map(id=>files[id]),name);
+  const pool=route.release.map(({file,start,end})=>({
+    id:Number(file.slice(0,2)),start,end,
+    index:1+cues[file].gaggedRelease.findIndex(r=>r.start===start&&r.end===end),
+  })).sort((a,b)=>a.id-b.id||a.start-b.start);
   // Hold the surrounding takes fixed when comparing multiple release intervals.
   const takes=Array.from({length:pool.length>1?pool.length:3},(_,variant)=>{
     const take=pool.length>1?0:variant;

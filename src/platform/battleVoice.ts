@@ -3,23 +3,24 @@ import { BASE_VOICE_PROFILES } from '../data/baseVoice';
 import { VICTORY_DEFAULT_VOICE, type VoiceEvent } from '../data/voices';
 import { audioGain, USER_SETTINGS } from '../models/userSettings';
 import { voiceAllowed, selectBaseVoices, selectVoicePool, type VoiceChoice, type VoiceFacts } from '../models/voiceSelection';
+import { cooldownCuts } from '../models/voiceCooldown';
 import { gameAudioContext } from './bgm';
 import { peakGroups, type PeakCut, type PeakPhase } from '../models/peakTiming';
 
 import { VoiceStream, VoicePieceCache, voiceMedia, type VoiceMediaTrack } from './voiceStream';
 
-const priority = {base:0, breath:1, end:2, touch:3, card:4, status:5, hp:6, ep:6, peak:7};
+const priority = {base:0, cooldown:0, gaggedRelease:0, breath:1, end:2, touch:3, card:4, status:5, hp:6, ep:6, peak:7};
 const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
 type Range = {start:number; end:number};
 export interface VoiceClip {
-  choice: VoiceChoice; event: VoiceEvent; offset: number; range?: PeakCut; ending?: Range;
+  choice: VoiceChoice; event: VoiceEvent | 'cooldown' | 'gaggedRelease'; offset: number; range?: PeakCut; ending?: Range;
 }
 interface VoicePlayback extends VoiceClip {
   elapsed: number; track: VoiceMediaTrack; stops: number[];
 }
 interface Playing extends VoiceClip {
   file: string; action: number; hit?: symbol;
-  stream?: VoiceStream; released: boolean;
+  stream?: VoiceStream; released: boolean; fromBase: boolean;
 }
 
 /** One foreground voice, with the latest eligible base underneath. Game logic never waits for audio. */
@@ -79,7 +80,13 @@ export class BattleVoice {
     const result = selectBaseVoices(facts, file => !!this.files[file] && !!cues[file]?.starts.length, this.baseIntensity);
     this.base = result.choices;
     this.baseIntensity = result.intensity;
+    if ((this.current?.event === 'cooldown' || this.current?.event === 'gaggedRelease')
+        && (this.base.length || !this.canCoolDown(facts))) this.clear();
     this.resumeBase(facts);
+  }
+  private canCoolDown(facts: VoiceFacts) {
+    return !this.frozen && !this.disposed && !this.baseHolds && !this.base.length && this.baseIntensity === 0
+      && !facts.Death && !facts.Fainted && !facts.Gagged;
   }
   private resumeBase(currentFacts?: VoiceFacts) {
     if (this.disposed || this.baseHolds || (this.current && this.current.event !== 'base')) return;
@@ -150,14 +157,17 @@ export class BattleVoice {
       const core = hit && this.peakTiming(hit);
       if (core && core.start <= 0 && core.end > 0) return;
     }
+    // A second EP reaction can replace the first after the connection has already cleared.
+    const fromBase = event === 'ep' && !!active &&
+      (active.event === 'base' ? !!active.stream?.started : active.fromBase && active.action === this.action);
     this.clear();
-    const playback = this.start(event,pool,hit,peakPhase);
+    const playback = this.start(event,pool,hit,peakPhase,fromBase);
     return () => {
       playback.released = true;
       this.scheduleRelease(playback);
     };
   }
-  private start(event: VoiceEvent, pool: VoiceChoice[], hit?: symbol, phase: PeakPhase = 'first') {
+  private start(event: VoiceEvent, pool: VoiceChoice[], hit?: symbol, phase: PeakPhase = 'first', fromBase = false) {
     const previous = this.previousPeak;
     const ranges = (file:string) => peakGroups(cues[file].peaks, phase,
       previous?.file === file && previous.end !== undefined ? {start:previous.start, end:previous.end} : undefined);
@@ -183,13 +193,29 @@ export class BattleVoice {
     } else {
       offset = pick(track.starts);
     }
-    const playback: Playing = {file:choice.file,choice,event,action:this.action,hit,range,ending,
-      released:false,offset};
+    return this.playClip({choice,event,offset,range,ending},hit,fromBase);
+  }
+  private playClip(clip: VoiceClip, hit?: symbol, fromBase = false, remaining: VoiceClip[] = []): Playing {
+    const {choice,event} = clip;
+    const playback: Playing = {...clip,file:choice.file,action:this.action,hit,released:false,fromBase};
     this.current = playback;
     const finished = (error?: unknown) => {
       if (this.current !== playback) return;
       if (error) console.warn('Voice playback failed', playback.file, error);
       this.clear();
+      if (!error && this.canCoolDown(this.facts('base'))) {
+        if (playback.released && (event === 'base' || fromBase)) {
+          const cuts = cooldownCuts(playback.file,event === 'base',file => this.files[file]?.duration);
+          remaining = cuts.map(({event,file,start,end}) => ({
+            event,choice:{file,cooldownFrom:playback.file},offset:start,range:{start,end},
+          }));
+        }
+        const next = remaining.shift();
+        if (next) {
+          this.playClip(next,undefined,false,remaining);
+          return;
+        }
+      }
       if (!error || event !== 'base') this.resumeBase();
     };
     try {
@@ -200,7 +226,7 @@ export class BattleVoice {
         this.gain.connect(ctx.destination);
       }
       const stream = this.createStream(playback, this.gain, () => {
-        this.started?.({choice,event,offset,range,ending});
+        this.started?.(clip);
       }, finished);
       playback.stream = stream;
       void stream.fill();

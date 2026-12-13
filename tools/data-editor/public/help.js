@@ -10,6 +10,10 @@ export const help = {
     VOICE_RESTRICTIONS: '同時に成立する制約を全て満たす音源だけ再生します。空配列は無音、explicitは状態を必須条件にした用途、配列は許可する音源名です。',
     HEAD_TOUCH_VOICE_RULE: '「ボイス試聴」で頭タッチ区間を登録した音源に適用する共通ルールです。',
     VICTORY_DEFAULT_VOICE: '勝利時に状態に対応するベースボイスがない場合の音源名（拡張子込み）。',
+    VOICE_COOLDOWN: 'ベースが無音に変わるときの短い呼吸。直前の音源の指標で選び、次の音声が始まると終了します。',
+    releaseThreshold: 'Gagged専用ベースから直接移るとき、この指標以上はstrongReleaseFile、以下は他の登録区間から選びます。同値は両方が候補です。',
+    strongReleaseFile: '高指標時の解除用音源。ボイス試聴で登録したGagged解除区間から選びます。',
+    minIntensity: '音源の指標がこの値以上のときに使います。上から最初に一致する行を採用します。',
     TURN_START_VOICE_STATUSES: 'ターン開始時の状態をベースボイスに残します。上から最初に一致した状態を採用します。',
     appliedLabel: '付与時の状態名。省略で付与中の効果を優先して自動配色。pink/red/blueで色指定、hiddenで非表示。connectionはepDamagePartsの先頭（M/V/A）から濃いピンクで表示します。',
     BGM_TRACKS: 'bgm直下の音源名（拡張子なし）をキーにループ開始・終了秒を設定。未登録の音源は全体ループ。曲を選ぶと試聴・境目確認ができます。',
@@ -445,6 +449,9 @@ const ribbonHelp = {
     betweenEjections: '敵の1回目と2回目の放出の間に残す収縮の振幅（0～1）。',
 };
 export function explain(key, schema, property, declaration) {
-    const specific = declaration === 'RIBBON_HUD' ? ribbonHelp[key] : undefined;
+    const specific = declaration === 'RIBBON_HUD' ? ribbonHelp[key] : declaration === 'VOICE_COOLDOWN' ? ({
+        bands:'指標の下限が高い順に並べます。どれにも該当しないときは無音になります。',
+        files:'再生順に指定します。同じ音源を続けると、その数だけ連続した区間を流します。',
+    })[key] : undefined;
     return [specific ?? help[key] ?? `${key} を設定します。選択肢・構造は本体の型定義から自動取得しています。`, property?.doc, `型: ${schema?.name ?? 'TypeScript式'}`, property?.origin ? `定義: ${property.origin}` : ''].filter(Boolean).join('\n');
 }

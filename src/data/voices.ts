@@ -114,4 +114,17 @@ export const VOICE_TRACKS: Record<string, VoiceRule[]> = {
 };
 // ツールで頭タッチ区間を登録した全音源に適用する。
 export const HEAD_TOUCH_VOICE_RULE: VoiceRule = { ...rule('touch')('touch:head'), intervals: 'headTouch' };
+
+// ベースから無音に移るときの余白。直前の音源の指標で、上から最初に合う行を使う。
+// 同じ音源を連ねるときは、通常の開始点から続けて指定区間数を流す。
+export const VOICE_COOLDOWN = {
+  releaseThreshold: 50,
+  strongReleaseFile: '43_セリフ(3Pで絶頂).mp3',
+  bands: [
+    { minIntensity: 60, files: ['15_息.mp3', '15_息.mp3', '14_吐息.mp3'] },
+    { minIntensity: 45, files: ['15_息.mp3', '14_吐息.mp3'] },
+    { minIntensity: 35, files: ['16_喘ぎ声(極小).mp3', '14_吐息.mp3'] },
+    { minIntensity: 17, files: ['14_吐息.mp3'] },
+  ],
+};
 export const VICTORY_DEFAULT_VOICE = '13_吐息.mp3';

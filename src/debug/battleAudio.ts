@@ -13,7 +13,7 @@ import { installPortraitReadout } from './portraitReadout';
 const width = 252, waveHeight = 36;
 const peakColor = 0xe6a8cc, climaxColor = 0xff5099;
 const eventLabels = { base: 'ベース', card: 'カード', touch: 'タッチ', status: '状態付与', hp: 'HPダメージ',
-  ep: 'EPダメージ', peak: '絶頂', end: '絶頂終了', breath: '余韻消費' };
+  ep: 'EPダメージ', peak: '絶頂', end: '絶頂終了', breath: '余韻消費', cooldown: 'クールダウン', gaggedRelease: 'Gagged解除' };
 const seconds = (ms: number) => (ms / 1000).toFixed(2);
 
 export function installBattleAudioMonitor(scene: BattleScene, voice: BattleVoice): void {

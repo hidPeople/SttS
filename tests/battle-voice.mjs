@@ -12,6 +12,7 @@ const { BASE_VOICE_PROFILES } = await server.ssrLoadModule('/src/data/baseVoice.
 const { nextVoiceStop, VoicePieceCache } = await server.ssrLoadModule('/src/platform/voiceStream.ts');
 const {pieceMs, leadMs} = await server.ssrLoadModule('virtual:voice-media');
 const { BattleVoice } = await server.ssrLoadModule('/src/platform/battleVoice.ts');
+const { cooldownRoute, cooldownCuts } = await server.ssrLoadModule('/src/models/voiceCooldown.ts');
 const timing = await server.ssrLoadModule('/src/models/peakTiming.ts');
 const { peakGroups, peakRiseTail, extraPeakCycle } = timing;
 const { EP_HEART_EFFECT } = await server.ssrLoadModule('/src/data/epPresentation.ts');
@@ -149,6 +150,26 @@ test('base formula follows prologue transitions, EP thresholds and mouth restric
   assert.deepEqual(from(undefined), ['17','18']);
   assert.deepEqual(from(26), ['18']);
   assert.deepEqual(from(30), ['17']);
+});
+
+test('cooldown matches the comparison routes and uses source intensity for all reviewed release cuts', () => {
+  const file = id => Object.keys(index).find(f => Number(f.slice(0,2)) === id);
+  for (const [id,direct,expected] of [
+    [14,true,[]],[35,true,[14]],[19,false,[16,14]],[11,false,[15,14]],
+    [23,true,[15,14]],[10,true,[15,14]],[8,true,[15,14]],[25,true,[15,15,14]],[37,true,[15,15,14]],
+  ]) {
+    const route = cooldownRoute(file(id),direct);
+    assert.deepEqual(route.files,expected.map(file));
+    const candidates = Object.entries(index).flatMap(([name,t]) => t.gaggedRelease.map(r=>({file:name,...r})));
+    assert.deepEqual(route.release, !direct || ![35,10,8,37].includes(id) ? [] :
+      candidates.filter(c => (c.file === file(43)) === (BASE_VOICE_PROFILES[file(id)].intensity >= 50)));
+  }
+  const tracks = load('voiceSilence').tracks;
+  const cuts = cooldownCuts(file(37),true,f => tracks[f].durationMs);
+  assert.deepEqual(cuts.map(c=>c.file),[43,15,14].map(file));
+  const double = cuts[1];
+  assert.ok(index[double.file].starts.includes(double.start));
+  assert.equal(index[double.file].stops.filter(t=>t>double.start&&t<double.end).length,1);
 });
 
 test('HP hits use the reviewed range for mouth state and cumulative damage', () => {
@@ -379,6 +400,49 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   await flush();
   assert.ok(chain.playback.choice.file.startsWith('49_'));
   chain.dispose();
+
+  const state = {Gagged:1,InsertM:1};
+  const cooling = new BattleVoice(() => state,files);
+  t.after(()=>cooling.dispose());
+  const heardClips = [];
+  cooling.onPlaybackStarted(c=>heardClips.push([c.event,c.choice.file.slice(0,2)]));
+  cooling.refreshBase();await flush();
+  assert.equal(cooling.playback.choice.file.slice(0,2),'35');
+  state.Gagged=state.InsertM=0;
+  cooling.refreshBase();await advance(20);
+  assert.deepEqual(heardClips.map(c=>c[0]),['base','gaggedRelease','cooldown']);
+  assert.equal(heardClips[2][1],'14');
+  assert.equal(cooling.playback,undefined);
+  state.Gagged=state.InsertM=1;
+  cooling.refreshBase();await flush();
+  cooling.beginAction();
+  cooling.play('ep',{'part:M':1})?.();await flush();
+  state.InsertM=0;
+  cooling.refreshBase();
+  cooling.play('ep',{'part:M':1})?.();await flush();
+  state.Gagged=0;
+  cooling.endAction();cooling.refreshBase();await advance(20);
+  assert.deepEqual(heardClips.slice(3),[['base','35'],['ep','10'],['ep','11'],['cooldown','15'],['cooldown','14']]);
+  const beforeSilence=heardClips.length;
+  cooling.play('ep')?.();await flush();await advance(20);
+  assert.equal(heardClips.length,beforeSilence+1,'an isolated reaction without a base has no cooldown');
+  for (const interrupt of ['base','touch','death']) {
+    state.Gagged=state.InsertM=1;
+    cooling.refreshBase();await flush();
+    const p=cooling.playback;
+    state.Gagged=state.InsertM=0;
+    cooling.refreshBase();
+    await advance((nextVoiceStop(p.stops,p.offset,p.track.duration)-p.offset)/1000+.01);
+    assert.equal(cooling.playback.event,'gaggedRelease');
+    const count=heardClips.length;
+    if (interrupt==='touch') cooling.play('touch',{'touch:head':1});
+    else {state.Death=Number(interrupt==='death');state.InsertV=Number(interrupt==='base');cooling.refreshBase();}
+    await flush();await advance(8);
+    assert.ok(!heardClips.slice(count).some(([event])=>event==='cooldown'));
+    assert.equal(cooling.playback?.event,interrupt==='base'?'base':undefined);
+    state.Death=state.InsertV=0;
+  }
+  cooling.dispose();
 
   const cache = new VoicePieceCache(), signal = new AbortController().signal;
   const trackForCache = {directory:'cache-test/',duration:60000};

@@ -442,6 +442,11 @@ function specialRules(file){
   const ranges={hpDamage:'HPダメージ専用区間',aftershockBreath:'余韻消費専用区間',normalCue:'通常の開始点'};
   const rules=(VOICE_TRACKS[file]??[]).map(r=>'【'+events[r.event]+'】'+(r.when.map(g=>Array.isArray(g)?'（'+g.map(label).join(' または ')+'）':label(g)).join(' ＋ ')||'無条件')+(r.intervals?'〔'+(ranges[r.intervals]??r.intervals)+'〕':''));
   if(headTouchFiles.includes(file))rules.push('【タッチ】頭タッチ専用区間');
+  const {releaseFiles,VOICE_COOLDOWN:{bands,releaseThreshold,strongReleaseFile}}=SttsBaseVoice;
+  if(releaseFiles.includes(file))rules.push('【Gagged解除】ベースから直接無音に移るとき、指標'+releaseThreshold+(file===strongReleaseFile?'以上':'以下'));
+  bands.forEach(({files,minIntensity},i)=>{
+    if(files.includes(file))rules.push('【クールダウン】指標'+minIntensity+'以上'+(i?'・'+bands[i-1].minIntensity+'未満':'')+' ／ '+files.map(f=>f.slice(0,2)).join(' → '));
+  });
   if(file===VICTORY_DEFAULT_VOICE)rules.push('【勝利】ベース候補がない時');
   return rules;
 }

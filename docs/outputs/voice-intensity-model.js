@@ -226,6 +226,16 @@ var SttsBaseVoice = (function(exports) {
     "喘ぎパターン3.mp3": [ep(), peak("EPReserve=0")]
   };
   ({ ...rule("touch")("touch:head") });
+  const VOICE_COOLDOWN = {
+    releaseThreshold: 50,
+    strongReleaseFile: "43_セリフ(3Pで絶頂).mp3",
+    bands: [
+      { minIntensity: 60, files: ["15_息.mp3", "15_息.mp3", "14_吐息.mp3"] },
+      { minIntensity: 45, files: ["15_息.mp3", "14_吐息.mp3"] },
+      { minIntensity: 35, files: ["16_喘ぎ声(極小).mp3", "14_吐息.mp3"] },
+      { minIntensity: 17, files: ["14_吐息.mp3"] }
+    ]
+  };
   const VICTORY_DEFAULT_VOICE = "13_吐息.mp3";
   const gaggedFiles = new Set(VOICE_RESTRICTIONS.Gagged);
   const desireStatuses = ["Horny", "InHeat", "Frustrated", "DesperateToCum"];
@@ -322,10 +332,12 @@ var SttsBaseVoice = (function(exports) {
     }
     return { target, files };
   }
+  const releaseFiles = ["02_ディープキス(激しく).mp3", "03_フェラ音.mp3", "04_フェラ音.mp3", "05_フェラ音.mp3", "07_フェラ音(激しめ).mp3", "08_フェラ音(咥えて吸う激しめ).mp3", "09_フェラ音(イマラチオ).mp3", "10_フェラ音(イマラチオ).mp3", "43_セリフ(3Pで絶頂).mp3"];
   const headTouchFiles = ["喘ぎパターン3.mp3"];
   exports.BASE_VOICE_PROFILES = BASE_VOICE_PROFILES;
   exports.FAINTED_BASE_VOICE = FAINTED_BASE_VOICE;
   exports.VICTORY_DEFAULT_VOICE = VICTORY_DEFAULT_VOICE;
+  exports.VOICE_COOLDOWN = VOICE_COOLDOWN;
   exports.VOICE_TRACKS = VOICE_TRACKS;
   exports.afters = afters;
   exports.baseVoiceState = baseVoiceState;
@@ -336,6 +348,7 @@ var SttsBaseVoice = (function(exports) {
   exports.gaggedFiles = gaggedFiles;
   exports.headTouchFiles = headTouchFiles;
   exports.oralProfiles = oralProfiles;
+  exports.releaseFiles = releaseFiles;
   exports.reserves = reserves;
   exports.targetFor = targetFor;
   exports.weights = weights;

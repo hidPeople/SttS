@@ -320,6 +320,17 @@ export function inspectModel(model) {
       if (pulses.items.length && remaining !== 0) issue(pulses, 'RIBBON_HUD.enemyPulses', '最後の放出のremainingは0にしてください。');
     }
   }
+  if (model.file === 'src/data/voices.ts') {
+    const cooldown = fieldsOf(model.declarations.find(d => d.name === 'VOICE_COOLDOWN')?.node);
+    let previous = Infinity;
+    for (const [i,row] of (unwrap(cooldown.bands)?.items ?? []).entries()) {
+      const min = unwrap(fieldsOf(row).minIntensity);
+      if (min?.kind !== 'number') continue;
+      if (min.value >= previous)
+        issue(min, `VOICE_COOLDOWN.bands[${i+1}].minIntensity`, '指標の下限は大きい順に並べてください。');
+      previous = min.value;
+    }
+  }
   if (model.file === 'src/data/portraitTouch.ts') {
     const root = fieldsOf(model.declarations.find(d => d.name === 'PORTRAIT_TOUCH')?.node);
     const nonNegative = (node, path) => {

@@ -1,7 +1,9 @@
 import { voiceConditionStrength, type VoiceChoice } from '../models/voiceSelection';
 import type { BattleVoice } from '../platform/battleVoice';
+import { BASE_VOICE_PROFILES } from '../data/baseVoice';
 
 export function selectedVoiceConditions(choice: VoiceChoice): string[] {
+  if (choice.cooldownFrom) return [`指標 ${BASE_VOICE_PROFILES[choice.cooldownFrom].intensity} ／ ${choice.cooldownFrom}`];
   if (choice.baseTarget) {
     const t = choice.baseTarget;
     const facts = choice.facts ?? {};

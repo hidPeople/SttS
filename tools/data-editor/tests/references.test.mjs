@@ -15,6 +15,12 @@ test('portrait groups use their own factor references without affecting other de
 });
 
 const parse=file=>ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
+test('cooldown files use voice definitions only inside the cooldown settings',()=>{
+ for(const key of ['strongReleaseFile','files']){
+  assert.deepEqual(referenceFieldRule(key,'VOICE_COOLDOWN'),['voices','key']);
+  assert.equal(referenceFieldRule(key,'OTHER'),undefined);
+ }
+});
 test('editor reference map serves the same dropdown and validation fields',()=>{
  const server=parse('tools/data-editor/server.mjs'),app=parse('tools/data-editor/public/app.js');
  for(const source of [server,app]) {

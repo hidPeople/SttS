@@ -128,6 +128,10 @@ function referenceOptions(program) {
                 definition: { file: `src/data/${file}.ts`, declaration: name, entry: e.key, name: e.key } };
         }) ?? [];
     }
+    const voices = analyze(program, root, 'src/data/voices.ts').declarations.find(d => d.name === 'VOICE_TRACKS');
+    result.voices = (voices?.node.entries ?? []).map(({key}) => ({
+        key, label: key, definition: {file:'src/data/voices.ts', declaration:'VOICE_TRACKS', entry:key, name:key},
+    }));
     const availableBgm = new Set(bgmFiles(root).map(file => file.replace(/\.[^.]+$/, '')));
     const trackEntries = analyze(program, root, 'src/data/bgm.ts').declarations.find(d => d.name === 'BGM_TRACKS')?.node.entries ?? [];
     result.bgm = trackEntries.filter(e => availableBgm.delete(e.key)).map(({key}) => ({

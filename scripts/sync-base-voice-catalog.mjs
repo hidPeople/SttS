@@ -7,12 +7,14 @@ const file = new URL('../docs/outputs/voice-intensity-model.js', import.meta.url
 const load = async name => JSON.parse(await readFile(new URL('../src/data/' + name + '.json', import.meta.url), 'utf8'));
 const cues = buildVoiceIndex(await load('voiceSilence'), await load('voiceReview'));
 const headTouchFiles = Object.keys(cues).filter(file => cues[file].headTouch.length);
+const releaseFiles = Object.keys(cues).filter(file => cues[file].gaggedRelease.length);
 const entry = 'virtual:catalog-base';
 const result = await build({configFile:false, logLevel:'silent', plugins:[{
   name:'catalog-entry', resolveId(id) { if (id === entry) return '\0'+id; },
   load(id) {
     if (id === '\0'+entry) return `export * from '/src/models/baseVoice.ts';
-      export { VOICE_TRACKS, VICTORY_DEFAULT_VOICE } from '/src/data/voices.ts';
+      export { VOICE_TRACKS, VOICE_COOLDOWN, VICTORY_DEFAULT_VOICE } from '/src/data/voices.ts';
+      export const releaseFiles = ${JSON.stringify(releaseFiles)};
       export const headTouchFiles = ${JSON.stringify(headTouchFiles)};`;
   },
 }], build:{write:false, minify:false, target:'es2020', rollupOptions:{input:entry},

@@ -1367,6 +1367,16 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>when</code> | 必須 | <code>(string &#124; readonly string[])[]</code> |  |
 | <code>intervals</code> | 任意 | <code>"hpDamage" &#124; "headTouch" &#124; "aftershockBreath" &#124; "normalCue" &#124; undefined</code> | normalCueは通常の開始点から処理中は継続し、完了後の次の区切りで停止。他の指定は同名の登録区間。 |
 
+### VOICE_COOLDOWN
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>releaseThreshold</code> | 必須 | <code>number</code> |  |
+| <code>strongReleaseFile</code> | 必須 | <code>string</code> |  |
+| <code>bands</code> | 必須 | <code>{ minIntensity: number; files: string[]; }[]</code> |  |
+| <code>bands[].minIntensity</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>bands[].files</code> | 親を設定時必須 | <code>string[]</code> |  |
+
 ### VICTORY_DEFAULT_VOICE
 
 型: <code>string</code>

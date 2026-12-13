@@ -5,6 +5,7 @@ export function isColorField(key, declaration) {
         || declaration === 'CARD_FRAME' && key === 'background';
 }
 export function numericPolicy(key, context = {}) {
+    if (context.declaration === 'VOICE_COOLDOWN') return {step:1, min:0, max:100};
     if (key === 'baseVolume' || key === 'defaultBgmBaseVolume') return {step: .001, min: 0, max: 1};
     if (context.declaration === 'BGM_TRACKS') return {step: .001, min: 0};
     if (context.declaration === 'AUDIO_SETTINGS') {
