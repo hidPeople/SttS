@@ -37,25 +37,37 @@ function resistanceLimit(initial: number) {
   return total;
 }
 
+// Progress within the second half of the existing rise tween. Only its
+// displayed width moves back; EP, the reset floor and the hit stay unchanged.
+function resistedProgress(elapsed: number, pass: number) {
+  const pressure = (x: number) => .38 * (.55 * (1 - (1 - x) ** 3) + .45 * x ** 3);
+  if (elapsed <= pass) return pressure(elapsed / pass);
+  // Fold the same movement back once, then forward once. A partial pass
+  // travels only its elapsed fraction, even for a lead just over the limit.
+  const fraction = Math.abs(elapsed / pass - 2);
+  return pressure(fraction * fraction * (3 - 2 * fraction));
+}
+
 /** Called halfway through the rise, after the stream has had time to start.
  * The ribbon is already delayed by the flight of the hearts. */
 export function peakRiseTail(remaining: number, untilCore: number, displayDelay: number) {
-  const extra = Math.min(resistanceLimit(PEAK_TIMING.resistanceInitial),
-    Math.max(0, untilCore - displayDelay - remaining));
+  const limit = resistanceLimit(PEAK_TIMING.resistanceInitial);
+  const extra = Math.min(3 * limit, Math.max(0, untilCore - displayDelay - remaining));
+  const pass = Math.min(extra, limit);
   const duration = remaining + extra;
-  const slow = extra / duration;
+  const releaseFrom = extra ? resistedProgress(extra, pass) : 0;
   // A lead of only a few milliseconds must not cause a visible jump.
   const resistance = Math.min(1, extra / (remaining / 2));
   const ease = (t: number) => {
     const ordinary = (Math.sin((1 + t) * Math.PI / 4) - Math.SQRT1_2) / (1 - Math.SQRT1_2);
     if (resistance === 0) return ordinary;
     let progress: number;
-    if (t < slow) {
-      const x = t / slow;
-      progress = .38 * (.55 * (1 - (1 - x) ** 3) + .45 * x ** 3);
+    const elapsed = t * duration;
+    if (elapsed < extra) {
+      progress = resistedProgress(elapsed, pass);
     } else {
-      const x = (t - slow) / (1 - slow);
-      progress = .38 + .62 * Math.sin(x * Math.PI / 2);
+      const x = (elapsed - extra) / remaining;
+      progress = releaseFrom + (1 - releaseFrom) * Math.sin(x * Math.PI / 2);
     }
     return ordinary + (progress - ordinary) * resistance;
   };

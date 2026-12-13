@@ -30,7 +30,7 @@ test('peak cuts use inclusive lead preferences and only exactly matching cores s
 });
 
 test('rise compensates only the outstanding audio lead and extra flash periods lengthen individually', () => {
-  for (const [lead, duration] of [[-1,160],[780,160],[781,161],[900,280],[4100,940]]) {
+  for (const [lead, duration] of [[-1,160],[780,160],[781,161],[900,280],[1560,940]]) {
     const tail = peakRiseTail(160,lead,620);
     assert.equal(tail.duration,duration);
     let last = 0;
@@ -43,6 +43,29 @@ test('rise compensates only the outstanding audio lead and extra flash periods l
   }
   assert.deepEqual(Array.from({length:7}, (_,i)=>extraPeakCycle(i+1,160,{start:-50,end:9000},620)),[176,192,208,224,240,256,0]);
   for (const core of [undefined,{start:621,end:900},{start:-100,end:620}]) assert.equal(extraPeakCycle(1,160,core,620),0);
+});
+
+test('long leads pull the displayed EP back once and push forward once before the bounded final rise', () => {
+  // Half of the 320 ms rise has elapsed when the audio clock is sampled.
+  for (const [lead, maxTime] of [[1721,1721],[2053,2053],[2500,2500],[2524,2524],
+    [2779,2779],[3280,3280],[3443,3280],[9000,3280]]) {
+    const tail = peakRiseTail(160,lead-160,620);
+    assert.equal(160 + tail.duration + 620, maxTime);
+    const at = ms => tail.ease(ms / tail.duration);
+    const release = tail.duration - 160;
+    const trough = Math.min(1560, release);
+    assert.ok(Math.abs(at(780)-.38)<1e-9);
+    assert.ok(at(trough)<at(780));
+    if (lead === 1721) assert.ok(at(trough)>.379);
+    if (lead > 2500) assert.ok(at(release)>at(trough));
+    for (let ms=1;ms<=tail.duration;ms++) {
+      const value=at(ms), difference=value-at(ms-1);
+      assert.ok(value>=-1e-9 && value<=1+1e-9);
+      assert.ok(Math.abs(difference)<.011, 'no discontinuity when the audio lead runs out');
+      assert.ok(ms>780 && ms<=trough ? difference<=1e-9 : difference>=-1e-9);
+    }
+    assert.equal(at(tail.duration),1);
+  }
 });
 const choices = (event, facts) => selectVoicePool(event, facts, () => true).map(c => c.file.slice(0,2));
 
