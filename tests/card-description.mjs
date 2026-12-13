@@ -52,18 +52,22 @@ test('connection conditions expose status Tips and repeated effects keep separat
   const changed = { ...cards.faint, effects: cards.faint.effects.map(e => e.kind === 'status' ? { ...e, stacks: 3 } : e) };
   assert.match(text(lines(changed, 'ja')), /失神を3ターン付与/);
 });
-test('base percentage remains a formula; battle numbers and promoted status are typed segments with Tips', () => {
+test('arousal gain stays the same in hand and deck while self-damage reflects the battle', () => {
   assert.match(text(lines(cards.rubOneOut, 'ja')), /最大EP.*20%/);
   for(const card of [cards.rubOneOut, cards.rubOne, cards.feverPiston]) {
     assert.match(text(lines(card, 'ja')), /自身の欲情Lvを1段階上げる。/);
     assert.ok(lines(card, 'en').flat().some(s => s.term === 'arousalLevel'));
   }
   assert.match(text(lines(cards.feverPiston, 'ja')), /このカードで自身が絶頂しなかった場合、自身の欲情Lvを1段階上げる。/);
-  assert.match(text(lines(cards.rubOne, 'ja', { preview: e => ({ amounts: [e.amount], baseAmounts: [e.amount], statusBlocked: e.kind === 'status' }) })), /今は欲情Lvを上げられない。/);
-  for(const [current, next, phrase] of [[undefined, 'Horny', '自身にムラムラを付与'], ['Horny', 'InHeat', 'ムラムラが火照りに変化する。'], ['InHeat', 'Frustrated', '火照りが快楽焦燥に変化する。'], ['Frustrated', 'DesperateToCum', '快楽焦燥が快楽渇望に変化する。'], ['DesperateToCum', 'DesperateToCum', '欲情Lvはすでに最大。']]) {
-    const result = lines(cards.rubOneOut, 'ja', { preview: e => e.kind === 'status' ? { amounts: [1], baseAmounts: [1], fromStatus: current, status: next } : { amounts: [30], baseAmounts: [20] } });
-    assert.ok(text(result).includes(phrase)); assert.ok(result.flat().some(s => s.term === (current === next ? 'arousalLevel' : next)));
-    assert.ok(result.flat().some(s => s.text === '30' && s.bold));
+  for (const card of [cards.rubOneOut, cards.rubOne, cards.feverPiston]) {
+    for (const language of ['ja', 'en']) {
+      const gain = rows => rows.find(row => row.some(s => s.term === 'arousalLevel'));
+      const deck = gain(lines(card, language));
+      const hand = lines(card, language, { preview: e => e.kind === 'status'
+        ? { amounts: [1], baseAmounts: [1] } : { amounts: [30], baseAmounts: [20] } });
+      assert.deepEqual(gain(hand), deck);
+      assert.ok(hand.flat().some(s => s.text === '30' && s.bold));
+    }
   }
 });
 test('repeated effects use stable names, reject ambiguous paths, and can be placed in a custom order', () => {
@@ -103,23 +107,25 @@ test('system terms are blue, status terms keep status styling, and block Tips su
   assert.match(cardTermDescription('block', true, 'ja'), /持ち越せる/);
   assert.match(cardTermDescription('block', false, 'ja'), /リセット/);
 });
-test('battle arousal projection uses actual group rank rules and leaves live statuses untouched', () => {
+test('battle displays the deck arousal wording at every level, even when blocked or at maximum', () => {
   const source = ts.createSourceFile('battle.ts', fs.readFileSync('src/scenes/BattleScene.ts', 'utf8'), ts.ScriptTarget.Latest, true);
   const cls = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
-  const keep = ['cardEffectDisplay', 'highestStatusInGroup', 'nextStatusForGroup', 'statusForGroupRank', 'maxStatusGroupRank', 'isArousalStatus', 'cardEffectsInExecutionOrder', 'effectsByPriority'];
+  const keep = ['cardEffectDisplay'];
   const code = ts.transpileModule('class Battle {' + cls.members.filter(n => keep.includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n') + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
   class Player { } class Enemy { }
   const Battle = new Function('Player', 'Enemy', 'STATUS_DESCRIPTIONS', 'SETTINGS_STATE', 'cardDescriptionLines', 'statusTargetAllowed', 'evaluateConditions', 'receivedEpDamage', code + ';return Battle;')(Player, Enemy, STATUS_DESCRIPTIONS, { language: 'ja' }, lines, () => true, () => true, (_p, amount) => ({ amount }));
   const b = new Battle(); b.player = new Player(); b.player.statuses = new Map([['Horny', 1]]);
   Object.assign(b, { cardPrimaryTargetEnemy: () => undefined, battleEventContext: c => c, effectTargets: () => [b.player], effectChance: () => 1, cardPreviewEffectTimes: () => 1, effectAmount: e => e.kind === 'status' ? 1 : 20, modifiedPlayerEpDamageForCard: () => 30, resolvePlayerEpDamageParts: () => [], isEnemyTargetEffect: e => e.target === 'selectedEnemy' });
-  const result = b.cardEffectDisplay(cards.rubOneOut).lines;
-  assert.match(text(result), /自身のムラムラが火照りに変化する/);
-  assert.deepEqual([...b.player.statuses], [['Horny', 1]]);
-  b.player.statuses = new Map([['KeepingItTogether', 1]]);
-  const initial = b.cardEffectDisplay(cards.rubOne).lines;
-  assert.match(text(initial), /自身のヤセ我慢がムラムラに変化する。/);
-  assert.deepEqual(initial[0].filter(s => s.term).map(s => s.term), ['KeepingItTogether', 'Horny']);
-  assert.deepEqual([...b.player.statuses], [['KeepingItTogether', 1]]);
+  for (const id of ['KeepingItTogether', 'Horny', 'InHeat', 'Frustrated', 'DesperateToCum', 'Fainted']) {
+    b.player.statuses = new Map([[id, 1]]);
+    for (const card of [cards.rubOneOut, cards.rubOne, cards.feverPiston]) {
+      const line = rows => rows.find(row => row.some(s => s.term === 'arousalLevel'));
+      const hand = line(b.cardEffectDisplay(card).lines);
+      assert.ok(hand);
+      assert.deepEqual(hand, line(lines(card, 'ja')));
+    }
+    assert.deepEqual([...b.player.statuses], [[id, 1]]);
+  }
 });
 
 test('custom prose retains later added probability and repetitions', () => {

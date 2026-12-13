@@ -319,6 +319,9 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     name: l('Keeping It Together', 'ヤセ我慢'),
 // ===================================================================
     tipFlavor: l('Barely holding back the ache spreading from deep within the sigil…', '淫紋の奥から広がる疼きになんとか耐えている……'),
+    tipFlavorByBattle: [
+      { battleId: 'prologue', text: l('Barely holding back the ache spreading from deep within her body…', '身体の奥から広がる疼きになんとか耐えている……') },
+    ],
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -1535,6 +1538,7 @@ for (const id of Object.keys(STATUS_DESCRIPTIONS) as StatusEffect[]) {
   }
   d.descriptionsByOwner = overrides;
   if (d.tipFlavor) d.tipFlavor = descriptionValues(d.tipFlavor, d);
+  for (const entry of d.tipFlavorByBattle ?? []) entry.text = descriptionValues(entry.text, d);
 }
 
 export function statusTriggersForTiming(status: StatusEffect, timing: EffectTiming) {

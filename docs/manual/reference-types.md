@@ -471,6 +471,9 @@
 | <code>name</code> | 必須 | <code>LocalizedText</code> | LocalizedText（l(en, ja)） |
 | <code>description</code> | 必須 | <code>LocalizedText</code> | LocalizedText（l(en, ja)） |
 | <code>tipFlavor</code> | 任意 | <code>LocalizedText</code> | Tipsで効果説明の前に表示する導入文。 |
+| <code>tipFlavorByBattle</code> | 任意 | <code>オブジェクト配列（下位項目参照）</code> | イベント戦闘別の導入文。該当しなければtipFlavorを使用。 |
+| <code>tipFlavorByBattle[].battleId</code> | 親を設定時必須 | <code>string</code> |  |
+| <code>tipFlavorByBattle[].text</code> | 親を設定時必須 | <code>LocalizedText</code> | LocalizedText（l(en, ja)） |
 | <code>descriptionsByOwner</code> | 任意 | <code>Partial&lt;Record&lt;StatusOwner, LocalizedText&gt;&gt;</code> | 所有者別のTips本文。player/enemyを指定し、省略側はdescriptionを使用。 |
 | <code>remain</code> | 必須 | <code>0 &#124; 1</code> |  |
 | <code>consumeEachTurn</code> | 必須 | <code>0 &#124; 1</code> |  |

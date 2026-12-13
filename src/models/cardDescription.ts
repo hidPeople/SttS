@@ -17,9 +17,6 @@ export interface CardEffectPreview {
   times?: number;
   targetCount?: number;
   chance?: number;
-  fromStatus?: StatusEffect;
-  status?: StatusEffect;
-  statusBlocked?: boolean;
 }
 export interface CardTextContext {
   preview?: (effect: EffectDefinition) => CardEffectPreview;
@@ -32,17 +29,18 @@ export function statusTipHeading(status: StatusEffect, language: Language): stri
   const level = definition.groupRank === 4 ? 'MAX' : definition.groupRank;
   return `${language === 'ja' ? '欲情' : 'Arousal'} Lv.${level} ｜ ${name}`;
 }
-export function statusTipDescription(status: StatusEffect, language: Language, resolve: (text: LocalizedText) => string, owner?: StatusOwner, values?: string, extraTriggers: readonly StatusTriggerDefinition[] = []): string {
+export function statusTipDescription(status: StatusEffect, language: Language, resolve: (text: LocalizedText) => string, owner?: StatusOwner, values?: string, extraTriggers: readonly StatusTriggerDefinition[] = [], eventBattleId?: string): string {
   const definition = STATUS_DESCRIPTIONS[status];
+  const flavor = definition.tipFlavorByBattle?.find(entry => entry.battleId === eventBattleId)?.text ?? definition.tipFlavor;
   const lines = [resolve((owner && definition.descriptionsByOwner?.[owner]) ?? definition.description)];
   for (const line of triggerTipLines(extraTriggers, TIP_CATALOG, language, status)) {
     lines.push((language === 'ja' ? '・' : '• ') + resolve(line.text));
   }
   return formatNamedDescription(statusTipHeading(status, language), lines.join('\n'), language,
-    { flavor: definition.tipFlavor && resolve(definition.tipFlavor), values });
+    { flavor: flavor && resolve(flavor), values });
 }
-export function cardTermDescription(term: CardTerm, carryBlock = false, language: Language = SETTINGS_STATE.language, owner?: StatusOwner, consumptionBonus?: (status: StatusEffect) => number, spreadStatus?: StatusEffect): string {
-  if (!isCardSystemTerm(term)) return statusTipDescription(term, language, text => localizeGameText(text, language, undefined, consumptionBonus), owner);
+export function cardTermDescription(term: CardTerm, carryBlock = false, language: Language = SETTINGS_STATE.language, owner?: StatusOwner, consumptionBonus?: (status: StatusEffect) => number, spreadStatus?: StatusEffect, eventBattleId?: string): string {
+  if (!isCardSystemTerm(term)) return statusTipDescription(term, language, text => localizeGameText(text, language, undefined, consumptionBonus), owner, undefined, undefined, eventBattleId);
   const definition = CARD_SYSTEM_TERMS[term];
   let description = term === 'block' && carryBlock ? CARD_BLOCK_CARRY_DESCRIPTION : definition.description;
   const group = TIP_STATUS_GROUPS.find(group => group.term === term);
@@ -143,8 +141,7 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
   else if(!preview && effect.percentOf) amount = fill(CARD_TEXT_PHRASES.percent, { value: segments(formatNumber(effect.amount * 100)), base: segments(local(CARD_VALUE_BASES[effect.percentOf])) });
   const ignoresTimes = ['status', 'drawCards', 'addCardToHand'].includes(effect.kind);
   const times = ignoresTimes ? 1 : preview?.times ?? effect.times;
-  const effectiveStatus = preview?.status ?? effect.status;
-  const status = effectiveStatus ? term(effectiveStatus) : effect.statusGroup
+  const status = effect.status ? term(effect.status) : effect.statusGroup
     ? Object.entries(STATUS_DESCRIPTIONS).filter(([, value]) => value.exclusiveGroup === effect.statusGroup && value.groupRank !== 0).flatMap(([id], i) => [...segments(i ? '／' : ''), ...term(id as StatusEffect)]) : [];
   const stackAmounts = effect.stacks !== undefined ? [effect.stacks] : preview?.amounts ?? (effect.randomAmount ? [Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)] : [effect.amount]);
   const stackValue = range(stackAmounts, effect.stacks !== undefined ? undefined : preview?.baseAmounts);
@@ -170,7 +167,6 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
         .flatMap((id, i) => [...segments(i ? '・' : ''), ...term(id)]),
     amount, target: segments(local((card ? CARD_TEXT_TARGETS : ENEMY_STATUS_TARGETS)[effect.target])), status,
     each: (preview?.targetCount ?? 1) > 1 ? segments(local(CARD_TEXT_PHRASES.eachTarget)) : [],
-    from: preview?.fromStatus ? term(preview.fromStatus) : [],
     stacks: stackValue,
     stackSuffix: Math.max(...stackAmounts) !== 1 || Math.min(...stackAmounts) !== 1 ? [...segments('×'), ...(effect.randomAmount && effect.stacks === undefined ? fill(CARD_TEXT_PHRASES.random, { value: stackValue }) : stackValue)] : [],
     times: segments(String(times), times !== (ignoresTimes ? 1 : effect.times)),
@@ -190,15 +186,10 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
     if (definition?.sharesReceivedEp && effect.target !== 'player' && effect.target !== 'self') {
       values.target = fill(CARD_TEXT_PHRASES.sharedStatusTarget, { target: values.target });
     }
-    const raisesArousal = definition?.exclusiveGroup === 'arousal';
-    if(raisesArousal) values.arousalLevel = term('arousalLevel');
-    if(preview?.statusBlocked) template = raisesArousal ? CARD_TEXT_PHRASES.arousalBlocked : CARD_TEXT_PHRASES.blocked;
-    else if(raisesArousal && !preview?.status) {
+    if (definition?.exclusiveGroup === 'arousal' && definition.groupRank !== 0) {
       template = CARD_TEXT_PHRASES.arousalGain;
+      values.arousalLevel = term('arousalLevel');
       values.levels = segments(String(definition.groupRank ?? 1));
-    } else if(preview?.fromStatus && preview.status) {
-      if(preview.fromStatus !== preview.status) template = CARD_TEXT_PHRASES.upgrade;
-      else template = raisesArousal ? CARD_TEXT_PHRASES.arousalAtMax : CARD_TEXT_PHRASES.unchanged;
     }
   }
   const line = fill(template, values);

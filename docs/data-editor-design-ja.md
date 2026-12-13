@@ -90,6 +90,8 @@ tests配下で型追従、式保持、参照、意味検証、適用失敗・外
 
 プレイヤーの排他グループでは `groupRank: 0` が初期状態を示す。フォームは数値の0を保持し、状態参照とアイコンの候補は通常の状態と同じ経路で取得する。戦闘での復帰とTipsの昇格文は本体が処理する。
 
+`tipFlavorByBattle` は既存の `battleId` 参照と日英テキスト入力を使う。戦闘IDを受け取ったTipsが表示時に導入文を選び、通常用の定義を保持する。カードの欲情Lv上昇文は手札と編集ツールで同じ生成規則を使う。
+
 `check-contracts.mjs`は本体の現在契約とschema-baselineを比較する読み取り専用CLI。差分の自動承認は行わず、作業対象のフォーム・参照・ヘルプ・単位・制約・保存・プレビューを確認した定義だけbaselineへ反映する。型の形が変わらない意味の変更はAGENT.mdのレビュー手順で補う。
 
 END_TURN_PROMPT、CARD_HOVER、CARD_INSPECTIONは汎用フォームで展開し、配列倍率・入れ子の影・色を編集する。scalesの3要素契約とopenMs > progressStartMsの相互制約は対象ファイルのinspectModelで検証する。範囲・刻みはfield-policy、説明はhelpに置く。専用動作プレビューは持たず、ゲーム内での確認に分離する。

@@ -16,6 +16,10 @@ test('rank zero and plain phrases are editable as data',()=>{
  const base=entries.find(e=>e.key==='KeepingItTogether').node.args[0];
  assert.equal(base.entries.find(e=>e.key==='groupRank').node.value,0);
  assert.equal(base.entries.find(e=>e.key==='tipFlavor').node.callee,'l');
+ const intro=base.entries.find(e=>e.key==='tipFlavorByBattle').node.items[0].entries;
+ assert.equal(intro.find(e=>e.key==='battleId').node.value,'prologue');
+ assert.match(intro.find(e=>e.key==='text').node.args[1].value,/身体の奥/);
+ assert.ok(help.tipFlavorByBattle);
  assert.deepEqual(numericPolicy('groupRank'),{step:1,min:0,integer:true});
  const plain=analyze(program,root,'src/data/cardText.ts').declarations.find(d=>d.name==='TIP_PLAIN_PHRASES');
  assert.ok(help[plain.name]);

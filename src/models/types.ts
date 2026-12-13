@@ -408,6 +408,7 @@ export interface StatusDefinition {
   name: LocalizedText;
   description: LocalizedText;
   tipFlavor?: LocalizedText; // Tipsで効果説明の前に表示する導入文。
+  tipFlavorByBattle?: { battleId: string; text: LocalizedText }[]; // イベント戦闘別の導入文。該当しなければtipFlavorを使用。
   descriptionsByOwner?: Partial<Record<StatusOwner, LocalizedText>>; // 所有者別のTips本文。player/enemyを指定し、省略側はdescriptionを使用。
   remain: 0 | 1;
   consumeEachTurn: 0 | 1;

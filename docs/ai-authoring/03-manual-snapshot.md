@@ -488,6 +488,7 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingは使�
 | --- | --- | --- |
 | name / description | 名称は必須。本文は任意 | 自動で説明される効果のほかに書きたい本文。異なる効果は改行して箇条書きにする |
 | tipFlavor | 任意 | 日英の導入文。Tipsでは見出しの次に表示し、効果の箇条書きとの間に半行分の余白を置く。省略すると見出しの直後に効果説明が続く |
+| tipFlavorByBattle | 任意 | イベント戦闘別の導入文。各要素に `battleId`（`EVENT_BATTLES` のキー）と `text`（日英の文面）を指定。最初の一致を使い、通常戦闘・該当なしでは `tipFlavor` を使用。効果説明には影響しない |
 | remain | 必須 | 0=戦闘後解除、1=引継ぎ |
 | consumeEachTurn | 必須 | 0=通常のターン消費なし、1=通常のターン消費あり |
 | allowedOwners | 必須 | player / enemyの許可配列 |
@@ -685,6 +686,8 @@ sample: defineCard({
 
 `connection`に`fallbackPart`がないカードは、`parts`に対応する挿入状態名を使用条件として表示し、各状態名にTipsを付けます。いずれかの状態があれば接続条件を満たします。`cardsPlayedThisTurn: eq 0`は「このターン、カード未使用」と表示します。`repeatSequence`は消費、子効果、最大繰り返し回数の順に改行して表示し、子効果の予測値・強調・Tipsも保持します。これらの表示変更は実行順や使用可否の判定を変更しません。
 
+欲情Lvを上げる効果は、現在の段階や付与可否にかかわらず、手札でも山札と同じ上昇段階数で表示します。発動条件の文言も共通です。
+
 手札のEP自傷値とフレーバーの`playerWillOrgasm`は、共通の倍率予測を使います。ムラムラ系の付与・強化は、当該自傷より前の実行順で、対象条件・付与条件・ターン制限を満たし、確実に発生するものだけを先取りします。`unlessPlayerOrgasm: true`の付与は通常の自傷より後なので、その自傷の倍率には含めません。使用不可の手札も同じ予測を表示します。
 
 descriptionは任意です。既に効果から書かれる内容を固定文で二重記載しないでください。効果を任意の文章に組み込むには次の参照を使います。
@@ -758,9 +761,7 @@ CARD_TEXT_PHRASESは用途に応じて差し込み値が異なります。
 | random / chance / probability / repetitions / repeat / condition | value |
 | percent | value、base |
 | supplement | target、value |
-| upgrade | target、from、status |
-| unchanged / blocked | target、status |
-| arousalGain / arousalAtMax / arousalBlocked | arousalLevel（共通用語）。arousalGainではlevels（付与する状態のgroupRank）も使用可 |
+| arousalGain | arousalLevel（共通用語）、levels（付与する状態のgroupRank）。手札でも山札と同じ説明を使用 |
 | energyGain / energyLoss | amount、repeat |
 | blockToHpDamageAmount | amount（消費ブロックと同量のHP攻撃）、target。手札の計算済み表示専用 |
 | fractionalSelfEpDamage / keywordSeparator / turnOnly / turnStart / eachTarget / allConnections | 差し込みなし |
@@ -1482,6 +1483,8 @@ TS欄の入力はブラウザに保存するだけで、自動解析しません
 
 状態異常の `exclusiveGroup` で同系列を指定し、`groupRank` を0にすると、その系列の初期状態になります。プレイヤー用に各系列1つまで設定してください。戦闘開始時、ロード時、上位の解除時にその系列が空なら自動で戻ります。欲情Lvの説明には次の段階名が自動で入るので、導入文は `tipFlavor` に入力します。戦闘中の段階変化はゲームで確認してください。
 
+特定のイベント戦闘でのみ状態異常の導入文を変えるには、`tipFlavorByBattle` に要素を追加して `battleId` を選び、`text` に日英の導入文を入力します。戦闘ごとの表示は本体の状態アイコンと関連Tipsで確認できます。
+
 必須欄の未入力、無効な参照、効果に必要な下位項目不足などは「入力内容整合チェック」「ビルドして適用」の検証対象です。「ビルドせず適用」はこれらを省略します。たとえばkindをstatusにすると状態選択欄が必要になります。ドロップダウンは型と登録データを参照します。
 
 英語欄の日本語文字、台詞以外の括弧、文頭空白、範囲外数値等は警告として表示される場合があります。**警告がないことは、意図した動作を保証しません**。確率などは小数刻みで操作できます。一意性の範囲はデータごとに異なります。
@@ -1585,7 +1588,7 @@ EPハートの扇角度・曲線幅・放射終了時点のばらつきは「EP�
 
 カード表示文の`CARD_BOOLEAN_CONDITIONS`は条件IDごとのyes/noを汎用日英フォームで編集できます。カードプレビューにも下書きを反映します。`CARD_TEXT_PHRASES.blockToHpDamageAmount`は手札での計算済み量の文です。ツールのカードプレビューには戦闘中のブロック値がないため、`CARD_EFFECT_TEXT.blockToHpDamage`の基本説明を表示します。
 
-欲情Lvの共通Tipsはカード表示文の `CARD_SYSTEM_TERMS.arousalLevel` で編集します。カードの基本説明・ツールのカードプレビューは `CARD_TEXT_PHRASES.arousalGain`、手札で最大に達したときの表示は `arousalAtMax` を使います。各段階のTipsに表示する次の状態名は、その状態の本文で編集できます。
+欲情Lvの共通Tipsはカード表示文の `CARD_SYSTEM_TERMS.arousalLevel` で編集します。手札・山札・ツールのカードプレビューは共通の `CARD_TEXT_PHRASES.arousalGain` を使います。各段階のTipsでは、同じ `exclusiveGroup` の次の `groupRank` の状態名を自動で表示します。
 
 `targetOccupancy`は汎用フォームで編集できます。parts（M/V/A）とkinds（insert/intruded）は必須の配列で、空配列・重複を整合チェックで検出します。requireFreePartは任意の真偽値、既定falseです。部位・種別に外部ID参照や数値単位はなく、通常のオブジェクトとして保存します。使用可否・対象切り替え・拒否ログの戦闘中プレビューは提供しません。設定の意味は[カード](../manual/cards.md)を参照してください。
 

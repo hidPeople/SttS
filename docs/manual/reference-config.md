@@ -512,8 +512,6 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>blockToHpDamageAmount</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>noPlayerOrgasm</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>arousalGain</code> | 必須 | <code>LocalizedText</code> |  |
-| <code>arousalAtMax</code> | 必須 | <code>LocalizedText</code> |  |
-| <code>arousalBlocked</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>recallFromDiscard</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>connectionRequired</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>connectionFallback</code> | 必須 | <code>LocalizedText</code> |  |
@@ -529,9 +527,6 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>probability</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>repetitions</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>supplement</code> | 必須 | <code>LocalizedText</code> |  |
-| <code>upgrade</code> | 必須 | <code>LocalizedText</code> |  |
-| <code>unchanged</code> | 必須 | <code>LocalizedText</code> |  |
-| <code>blocked</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>turnStart</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>condition</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>energyGain</code> | 必須 | <code>LocalizedText</code> |  |

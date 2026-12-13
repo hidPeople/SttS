@@ -64,6 +64,8 @@ sample: defineCard({
 
 `connection`に`fallbackPart`がないカードは、`parts`に対応する挿入状態名を使用条件として表示し、各状態名にTipsを付けます。いずれかの状態があれば接続条件を満たします。`cardsPlayedThisTurn: eq 0`は「このターン、カード未使用」と表示します。`repeatSequence`は消費、子効果、最大繰り返し回数の順に改行して表示し、子効果の予測値・強調・Tipsも保持します。これらの表示変更は実行順や使用可否の判定を変更しません。
 
+欲情Lvを上げる効果は、現在の段階や付与可否にかかわらず、手札でも山札と同じ上昇段階数で表示します。発動条件の文言も共通です。
+
 手札のEP自傷値とフレーバーの`playerWillOrgasm`は、共通の倍率予測を使います。ムラムラ系の付与・強化は、当該自傷より前の実行順で、対象条件・付与条件・ターン制限を満たし、確実に発生するものだけを先取りします。`unlessPlayerOrgasm: true`の付与は通常の自傷より後なので、その自傷の倍率には含めません。使用不可の手札も同じ予測を表示します。
 
 descriptionは任意です。既に効果から書かれる内容を固定文で二重記載しないでください。効果を任意の文章に組み込むには次の参照を使います。
@@ -137,9 +139,7 @@ CARD_TEXT_PHRASESは用途に応じて差し込み値が異なります。
 | random / chance / probability / repetitions / repeat / condition | value |
 | percent | value、base |
 | supplement | target、value |
-| upgrade | target、from、status |
-| unchanged / blocked | target、status |
-| arousalGain / arousalAtMax / arousalBlocked | arousalLevel（共通用語）。arousalGainではlevels（付与する状態のgroupRank）も使用可 |
+| arousalGain | arousalLevel（共通用語）、levels（付与する状態のgroupRank）。手札でも山札と同じ説明を使用 |
 | energyGain / energyLoss | amount、repeat |
 | blockToHpDamageAmount | amount（消費ブロックと同量のHP攻撃）、target。手札の計算済み表示専用 |
 | fractionalSelfEpDamage / keywordSeparator / turnOnly / turnStart / eachTarget / allConnections | 差し込みなし |

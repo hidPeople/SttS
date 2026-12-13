@@ -69,7 +69,7 @@ import { StatusRuntime, sharedEpRecipients, sharedStatusTurns, syncSharedStatuse
 import { KeyboardNavigation, type Direction, type NavigationItem } from '../ui/keyboardNavigation';
 import { statusInitialFreeStacks, statusStacksPerEnergy } from '../models/statusConsumption';
 import Phaser from 'phaser';
-import { cardDescriptionLines, cardTermDescription, statusTipDescription, type CardTerm, type CardEffectPreview } from '../models/cardDescription';
+import { cardDescriptionLines, cardTermDescription, statusTipDescription, type CardTerm } from '../models/cardDescription';
 import { bindCardTermHover } from '../ui/cardTermHover';
 import { renderCardText } from '../ui/cardText';
 import { CARD_WIDTH, CARD_HEIGHT, createCardShell, fitCardName } from '../ui/cardPresentation';
@@ -3905,6 +3905,7 @@ export class BattleScene extends Phaser.Scene {
     this.statusTooltip = new TipPanel(this, () => {
       const enemy = this.enemyViews.find(view => view.statusIcons === this.statusTooltipOwner)?.enemy;
       return {
+        eventBattleId: RUN_STATE.eventBattleId,
         orgasms: this.player.orgasmCount, carryBlock: this.player.relicIds.includes('livingClothes'),
         consumptionBonus: status => relicStatusConsumptionBonus(this.player, status),
         owner: this.statusTooltipOwner === this.playerStatusIcons ? 'player' : enemy ? 'enemy' : undefined,
@@ -4365,12 +4366,12 @@ export class BattleScene extends Phaser.Scene {
     if (countText) values.push(countText);
     const extraTriggers = enemy?.definition.statusTriggers?.[status];
     this.showStatusTooltipText(statusTipDescription(status, SETTINGS_STATE.language,
-      text => this.localizeDisplayText(text), ownerType, values.join('\n'), extraTriggers), x, y, false, status, extraTriggers);
+      text => this.localizeDisplayText(text), ownerType, values.join('\n'), extraTriggers, RUN_STATE.eventBattleId), x, y, false, status, extraTriggers);
   }
 
   private cardTermDescription(term: CardTerm): string {
     return cardTermDescription(term, this.player.relicIds.includes('livingClothes'), SETTINGS_STATE.language, undefined,
-      status => relicStatusConsumptionBonus(this.player, status));
+      status => relicStatusConsumptionBonus(this.player, status), undefined, RUN_STATE.eventBattleId);
   }
 
   private bindCardTermTooltip(view: CardView): void {
@@ -4642,6 +4643,7 @@ export class BattleScene extends Phaser.Scene {
     });
     this.tutorialTips = new TutorialTips(this, definitions, {
       tipContext: () => ({
+        eventBattleId: RUN_STATE.eventBattleId,
         orgasms: this.player.orgasmCount, carryBlock: this.player.relicIds.includes('livingClothes'),
         consumptionBonus: status => relicStatusConsumptionBonus(this.player, status),
       }),
@@ -5216,22 +5218,6 @@ export class BattleScene extends Phaser.Scene {
   private cardEffectDisplay(definition: CardDefinition): { lines: CardEffectLine[] } {
     const selectedEnemy = this.cardPrimaryTargetEnemy(definition, this.enemy);
     const context = this.battleEventContext({ source: 'card', actor: this.player, card: definition, selectedEnemy, triggerEnemy: selectedEnemy, status: definition.purgeStatus });
-    // Resolve group promotion without mutating combat state, using the same rank rules as execution.
-    const promotions = new Map<EffectDefinition, Pick<CardEffectPreview, 'fromStatus' | 'status' | 'statusBlocked'>>();
-    const projected = new Map<Player | Enemy, StatusEffect | undefined>();
-    for (const effect of this.cardEffectsInExecutionOrder(definition)) {
-      if (effect.kind !== 'status' || !effect.status || !this.isArousalStatus(effect.status)) continue;
-      const targets = this.effectTargets(effect, context);
-      if (targets.length !== 1) continue;
-      const target = targets[0];
-      const current = projected.has(target) ? projected.get(target) : this.highestStatusInGroup(target, 'arousal');
-      const statusDefinition = STATUS_DESCRIPTIONS[effect.status];
-      const allowed = statusTargetAllowed(target, effect.status, target instanceof Enemy ? target : undefined)
-        && (!statusDefinition.applyConditions || evaluateConditions(statusDefinition.applyConditions, this.battleEventContext({ ...context, actor: target, target, statusOwner: target })));
-      const next = this.nextStatusForGroup(current, effect.status, 'arousal');
-      promotions.set(effect, { fromStatus: allowed ? current : undefined, status: allowed ? next : effect.status, statusBlocked: !allowed });
-      if (allowed && this.effectChance(effect, context) === 1) projected.set(target, next);
-    }
     return { lines: cardDescriptionLines(definition, SETTINGS_STATE.language, {
       preview: effect => {
         const targets = this.effectTargets(effect, context);
@@ -5250,7 +5236,7 @@ export class BattleScene extends Phaser.Scene {
           }
         }
         if (!amounts.length) { amounts.push(effect.amount); baseAmounts.push(effect.amount); }
-        return { amounts, baseAmounts, targetCount: targets.length, times: this.cardPreviewEffectTimes(definition, effect), chance: this.effectChance(effect, context), ...promotions.get(effect) };
+        return { amounts, baseAmounts, targetCount: targets.length, times: this.cardPreviewEffectTimes(definition, effect), chance: this.effectChance(effect, context) };
       },
     }) };
   }

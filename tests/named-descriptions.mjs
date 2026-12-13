@@ -21,6 +21,26 @@ const { triggerTipLines } = await server.ssrLoadModule('/src/models/triggerTips.
 const { descriptionValues, ruleDescription } = await server.ssrLoadModule('/src/models/descriptionValues.ts');
 await server.close();
 
+test('the prologue changes only the rank zero introduction, including nested Tips', () => {
+  const previous = SETTINGS_STATE.language;
+  try {
+    for (const language of ['ja', 'en']) {
+      SETTINGS_STATE.language = language;
+      const id = 'KeepingItTogether';
+      const direct = battle => statusTipDescription(id, language, value => localize(value, language), 'player', '', [], battle);
+      const normal = direct();
+      const intro = direct('prologue');
+      assert.match(normal, language === 'ja' ? /淫紋の奥から/ : /within the sigil/);
+      assert.equal(intro, language === 'ja' ? normal.replace('淫紋', '身体') : normal.replace('the sigil', 'her body'));
+      const context = { eventBattleId: 'prologue', orgasms: 0, carryBlock: false };
+      assert.equal(relatedTip(id, childTipContext(id, childTipContext('arousalLevel', context))), intro);
+      assert.equal(direct('anotherBattle'), normal);
+      assert.equal(relatedTip('Horny', context), cardTermDescription('Horny', false, language));
+      assert.equal(direct(), normal);
+    }
+  } finally { SETTINGS_STATE.language = previous; }
+});
+
 test('all player-facing Tips resolve references in both languages and keep implementation terms out of Japanese', () => {
   for (const lang of ['en', 'ja']) {
     const check = (id, rendered) => {
@@ -112,7 +132,8 @@ test('status icon tips keep name, owner-specific body, growth and stacks togethe
   const cls = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
   const method = cls.members.find(n => n.name?.getText(source) === 'showStatusTooltip').getText(source);
   const code = ts.transpileModule(`class Harness { ${method} }`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-  const Harness = new Function('statusTipDescription', 'statusTipCount', 'STATUS_DESCRIPTIONS', 'SETTINGS_STATE', 'localize', 'l', code + ';return Harness;')(statusTipDescription, statusTipCount, statuses, SETTINGS_STATE, localize, l);
+  const run = {};
+  const Harness = new Function('RUN_STATE', 'statusTipDescription', 'statusTipCount', 'STATUS_DESCRIPTIONS', 'SETTINGS_STATE', 'localize', 'l', code + ';return Harness;')(run, statusTipDescription, statusTipCount, statuses, SETTINGS_STATE, localize, l);
   const h = new Harness(); h.playerStatusIcons = {}; const enemyIcons = {};
   h.player = {}; h.enemyViews = [{ statusIcons: enemyIcons, enemy: { definition: enemies.slime } }];
   h.localizeDisplayText = value => localizeGameText(value);
@@ -122,6 +143,12 @@ test('status icon tips keep name, owner-specific body, growth and stacks togethe
   try {
     for (const lang of ['ja', 'en']) {
       SETTINGS_STATE.language = lang;
+      run.eventBattleId = 'prologue';
+      h.showStatusTooltip('KeepingItTogether', 1, 0, 0, h.playerStatusIcons);
+      assert.match(h.result, lang === 'ja' ? /身体の奥/ : /within her body/);
+      run.eventBattleId = undefined;
+      h.showStatusTooltip('KeepingItTogether', 1, 0, 0, h.playerStatusIcons);
+      assert.match(h.result, lang === 'ja' ? /淫紋の奥/ : /within the sigil/);
       for (const owner of [h.playerStatusIcons, enemyIcons]) {
         h.showStatusTooltip('Aphrodisiac', 1, 0, 0, owner);
         const expectedBody = owner === enemyIcons ? statuses.Aphrodisiac.descriptionsByOwner.enemy : statuses.Aphrodisiac.description;

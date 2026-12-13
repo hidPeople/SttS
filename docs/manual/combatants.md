@@ -88,6 +88,7 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingは使�
 | --- | --- | --- |
 | name / description | 名称は必須。本文は任意 | 自動で説明される効果のほかに書きたい本文。異なる効果は改行して箇条書きにする |
 | tipFlavor | 任意 | 日英の導入文。Tipsでは見出しの次に表示し、効果の箇条書きとの間に半行分の余白を置く。省略すると見出しの直後に効果説明が続く |
+| tipFlavorByBattle | 任意 | イベント戦闘別の導入文。各要素に `battleId`（`EVENT_BATTLES` のキー）と `text`（日英の文面）を指定。最初の一致を使い、通常戦闘・該当なしでは `tipFlavor` を使用。効果説明には影響しない |
 | remain | 必須 | 0=戦闘後解除、1=引継ぎ |
 | consumeEachTurn | 必須 | 0=通常のターン消費なし、1=通常のターン消費あり |
 | allowedOwners | 必須 | player / enemyの許可配列 |
