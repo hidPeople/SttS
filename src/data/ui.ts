@@ -167,7 +167,9 @@ export const RIBBON_HUD = {
   epColors: ['#b43b9c', '#e975c0', '#ffc4e9'],
   // EP中央の片側の変位px。振幅1での値。両端と数値、入力領域は固定。
   epFlex: {
-    frame: 1.4, liquid: 3.5, idleMin: .07, idleMax: .29, idleSpread: 1.8,
+    frame: 1.4, frameContraction: 1.55, liquid: 3.5,
+    idleMin: .07, idleMax: .29, idleSpread: 1.8,
+    idleTempo: { slow: 1.4, fast: .9, fastBpm: 170 }, // BPMに応じて指標別の振幅を線形に減衰。170以上は下限で固定。
     idleVariation: .30, // 拍ごとに縦の収縮と右への伸びを同じ割合で最大30%弱める。
     rise: .74, tremor: .22, tremorPeriod: 135, resetDuration: 85,
     flashDip: .38, firstEjection: .72, betweenEjections: .24,

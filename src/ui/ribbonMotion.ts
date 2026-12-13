@@ -10,7 +10,9 @@ export function idleCompression(beat?:BaseRhythm):number {
   if(!beat || beat.bpm<=0)return 0;
   const phase=(beat.elapsed*beat.bpm/60000)%1;
   const wave=phase<.38?ease(phase/.38):1-ease((phase-.38)/.62);
-  return mix(flex.idleMin,flex.idleMax,clamp(beat.intensity/100))*wave;
+  const {slow,fast,fastBpm}=flex.idleTempo;
+  const amplitude=mix(flex.idleMin,flex.idleMax,clamp(beat.intensity/100));
+  return amplitude*mix(slow,fast,clamp(beat.bpm/fastBpm))*wave;
 }
 
 // Signed bend: negative narrows the bar, positive expands it. The tail follows

@@ -210,7 +210,7 @@ export class RibbonHud {
     const idle=idleCompression(beat);
     const bend=frame.releaseElapsed!==undefined?ejectionBend(frame.releaseElapsed):frame.bend-idle*this.idleScale;
     // Scale after capping the width so even near MAX both movements vary together.
-    const spread=idle&&ep>floor?Math.min((1-ep)*.5,STYLE.epFlex.idleSpread*idle/STYLE.epFlex.idleMax/w)*this.idleScale:0;
+    const spread=idle&&ep>floor?Math.min((1-ep)*.5,STYLE.epFlex.idleSpread*clamp(idle/STYLE.epFlex.idleMax)/w)*this.idleScale:0;
     // Empty, unchanged bars have no liquid motion. Repeated HUD updates within
     // the same liquid-animation frame also reuse the uploaded texture.
     const animated=frame.visible&&ep>0;

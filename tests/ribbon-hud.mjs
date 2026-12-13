@@ -13,7 +13,7 @@ const load=(file,names,dependencies={})=>{
 const {RIBBON_HUD:STYLE}=load('src/data/ui.ts',['RIBBON_HUD']);
 const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','createPlayerOverflow','clamp','mix','idleCompression','ejectionBend','flashBend','riseBend'],{RIBBON_HUD:STYLE});
 const {peakRiseTail}=load('src/models/peakTiming.ts',['peakRiseTail']);
-const {ribbonPath}=load('src/ui/ribbonDrawing.ts',['ribbonPath'],{RIBBON_HUD:STYLE,...motion});
+const {ribbonPath,frameBend}=load('src/ui/ribbonDrawing.ts',['ribbonPath','frameBend'],{RIBBON_HUD:STYLE,...motion});
 
 test('frame and liquid keep fixed ends and a visible rim at full expansion',()=>{
  function edges(pad,bend){
@@ -25,14 +25,28 @@ test('frame and liquid keep fixed ends and a visible rim at full expansion',()=>
   return curves.map(([a,b,c,d])=>t=>a*(1-t)**3+3*b*t*(1-t)**2+3*c*t*t*(1-t)+d*t**3);
  }
  for(const sign of [-1,1]){
-  const outer=edges(4,sign*STYLE.epFlex.frame),inner=edges(0,sign*STYLE.epFlex.liquid);
+  const outer=edges(4,frameBend(sign)),inner=edges(0,sign*STYLE.epFlex.liquid);
   for(let i=0;i<2;i++){
    const neutral=edges(0,0)[i];
    assert.equal(inner[i](0),neutral(0));assert.equal(inner[i](1),neutral(1));
-   assert.ok(Math.abs(inner[i](.5)-neutral(.5))>STYLE.epFlex.frame);
+   assert.ok(Math.abs(inner[i](.5)-neutral(.5))>Math.abs(frameBend(sign)));
    for(let j=0;j<=100;j++)assert.ok((inner[i](j/100)-outer[i](j/100))*(i===0?1:-1)>1);
   }
  }
+});
+
+test('slower beats deepen the idle motion while track 34 keeps its former frame travel',()=>{
+ const {BASE_VOICE_PROFILES}=load('src/data/baseVoice.ts',['BASE_VOICE_PROFILES']);
+ const peak=({bpm,intensity})=>motion.idleCompression({bpm,intensity,elapsed:.38*60000/bpm});
+ const track=id=>BASE_VOICE_PROFILES[Object.keys(BASE_VOICE_PROFILES).find(file=>file.startsWith(id+'_'))];
+ const high=peak(track('34'));
+ assert.ok(high<=.29&&high>=.29*.89);
+ assert.ok(Math.abs(frameBend(-high)+.29*1.4)<.01);
+ assert.ok(frameBend(-1)<-1.4);
+ assert.equal(frameBend(1),1.4);
+ assert.ok(peak(track('29'))>peak(track('28'))); // Same intensity, 55.1 vs 126.9 BPM.
+ assert.ok(peak(track('30'))>high);
+ assert.ok(peak({bpm:300,intensity:100})>0);
 });
 
 test('EP pressure follows the timed retreat, flash cadence and the two ejection stages',()=>{
@@ -118,11 +132,13 @@ test('each base beat scales both axes together, even where horizontal spread is 
  const beat={bpm:60,elapsed:380,intensity:100};
  const {hud,sources,tick}=fresh(()=>false,0,()=>beat);
  t.after(()=>hud.destroy());
+ sources.epFill.displayWidth=95;tick(40);
+ assert.ok(Math.abs(calls.at(-1)[3]*190-95-STYLE.epFlex.idleSpread)<1e-9);
  sources.epFill.displayWidth=189;
  const measure=()=>{
   tick(40);
   const args=calls.at(-1);
-  return [-args[9]/STYLE.epFlex.idleMax,(args[3]*190-189)/.5];
+  return [-args[9]/motion.idleCompression(beat),(args[3]*190-189)/.5];
  };
  assert.deepEqual(measure(),[1,1]);
  random.mock.mockImplementation(()=>1);

@@ -11,8 +11,12 @@ export function ribbonPath(ctx: CanvasRenderingContext2D,x: number,y: number,w: 
   ctx.beginPath();ctx.moveTo(x,y+2);ctx.bezierCurveTo(x+w*.35,y-2-dy,x+w*.7,y+3-dy,x+w,y);
   ctx.lineTo(x+w-3,y+h);ctx.bezierCurveTo(x+w*.7,y+h-1+dy,x+w*.35,y+h+3+dy,x+2,y+h);ctx.closePath();
 }
+export function frameBend(bend:number):number {
+  const {frame,frameContraction}=RIBBON_HUD.epFlex;
+  return bend*(bend<0?frameContraction:frame);
+}
 export function ribbon(ctx: CanvasRenderingContext2D,w: number,h: number,value: number,colors: string[],time: number,liquid=false,fromRight=false,alpha=1,bend=0): void {
-  const outer=bend*RIBBON_HUD.epFlex.frame,inner=bend*RIBBON_HUD.epFlex.liquid;
+  const outer=frameBend(bend),inner=bend*RIBBON_HUD.epFlex.liquid;
   ribbonPath(ctx,-4,-4,w+8,h+8,outer);ctx.fillStyle='#161721';ctx.fill();
   ctx.beginPath();ctx.moveTo(-4,h+5);ctx.quadraticCurveTo(w/2,h+9+2*outer,w+4,h+4);ctx.strokeStyle='#c5a5c16b';ctx.lineWidth=1;ctx.stroke();
   if(value<=0)return;
@@ -42,7 +46,7 @@ export function reserve(ctx: CanvasRenderingContext2D,w: number,h: number,value:
 }
 /** Competition marker without its separate floor caption/underline. */
 export function reserveMarker(ctx: CanvasRenderingContext2D,w: number,h: number,value: number,bend=0): void {
-  const t=clamp(value),x=w*t,dy=4*t*(1-t)*bend*RIBBON_HUD.epFlex.frame;
+  const t=clamp(value),x=w*t,dy=4*t*(1-t)*frameBend(bend);
   ctx.save();ctx.shadowBlur=3;ctx.shadowColor='#171022';ctx.strokeStyle='#ffedd4';ctx.lineWidth=1.5;
   ctx.beginPath();ctx.moveTo(x,-3-dy);ctx.lineTo(x,h+3+dy);ctx.stroke();
   ctx.beginPath();ctx.moveTo(x,h+7+dy);ctx.lineTo(x-3,h+3+dy);ctx.lineTo(x+3,h+3+dy);ctx.closePath();
