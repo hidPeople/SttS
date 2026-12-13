@@ -15,9 +15,13 @@ const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','createPlayerOverflow
 const {peakRiseTail}=load('src/models/peakTiming.ts',['peakRiseTail']);
 class Path2D {
  curves=[];
- moveTo(x,y){this.start=[x,y];}
- closePath(){}
- quadraticCurveTo(cx,cy,x,y){
+ flares=[];
+ moveTo(x,y){this.start=[x,y];this.segments=[];}
+ quadraticCurveTo(...args){this.segments.push(args);}
+ lineTo(...args){this.segments.push(args);}
+ closePath(){
+  if(this.segments.length>1){this.flares.push(this.segments);return;}
+  const [cx,cy,x,y]=this.segments[0];
   const [left,top]=this.start;
   this.curves.push({left,width:x-left,tip:(top+2*cy+y)/4,center:(left+2*cx+x)/4});
  }
@@ -29,11 +33,24 @@ test('streaks mix broad and fine marks with shallow tips, clipped tips and overl
  const math=Object.create(Math);
  math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);
  const {residuePattern}=load('src/ui/ribbonDrawing.ts',['residuePattern'],{RIBBON_HUD:STYLE,Path2D,Math:math});
- const {streaks,wisps}=residuePattern(190,16);
- const marks=[...streaks.curves,...wisps.curves];
+ const patterns=Array.from({length:100},()=>residuePattern(190,16));
+ const layers=patterns.flatMap(p=>[p.streaks,p.wisps]);
+ const marks=layers.flatMap(p=>p.curves);
  assert.ok(marks.some(m=>m.width<3)&&marks.some(m=>m.width>12));
  assert.ok(marks.some(m=>m.tip<6)&&marks.some(m=>m.tip>22));
- assert.ok(streaks.curves.some(a=>wisps.curves.some(b=>Math.abs(a.center-b.center)<1)));
+ assert.ok(patterns.some(({streaks,wisps})=>streaks.curves.some(a=>wisps.curves.some(b=>Math.abs(a.center-b.center)<1))));
+ const flares=layers.flatMap(p=>p.flares);
+ const total=marks.length+flares.length;
+ assert.ok(Math.abs(flares.length/total-.2)<.025);
+ const heights=new Set();
+ for(const [left,baseLeft,baseRight,right] of flares){
+  assert.equal(left[3],right[3]);
+  heights.add(Math.floor(left[3]));
+  assert.ok(baseLeft[2]<left[2]&&baseRight[0]>right[2]);
+  assert.equal(baseLeft[3],baseRight[1]);
+  assert.ok(baseLeft[3]>16+STYLE.epFlex.liquid+1);
+ }
+ assert.ok(heights.size>=6);
 });
 
 test('three coats share fixed parabolas and the beads follow half the lip displacement',()=>{

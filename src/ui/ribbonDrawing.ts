@@ -22,10 +22,25 @@ function residueStreaks(w:number,h:number,widthRange:number,gapRange:number) {
   const top=-RIBBON_HUD.epFlex.liquid-2;
   for(let x=-Math.random()*widthRange;x<w;){
     const width=2+Math.random()**1.5*widthRange;
-    const tip=h*(.12+Math.random()*1.8);
     const center=x+width*(.35+Math.random()*.3);
     path.moveTo(x,top);
-    path.quadraticCurveTo(center,2*tip-top,x+width,top);
+    if(Math.random()<RIBBON_HUD.epResidue.flareChance){
+      // Both sides narrow to a vertical tangent, then fan out beyond the
+      // most expanded rim so the bottom of the path always stays clipped.
+      const neck=h*(.2+Math.random()*.48),bottom=h-top;
+      const half=width*(.14+Math.random()*.14);
+      const left=center-half,right=center+half;
+      const upper=(top+neck)/2,lower=neck+(h-neck)*.55;
+      const spread=()=>2+Math.random()*(width*.6+3);
+      path.quadraticCurveTo(left,upper,left,neck);
+      path.quadraticCurveTo(left,lower,left-spread(),bottom);
+      path.lineTo(right+spread(),bottom);
+      path.quadraticCurveTo(right,lower,right,neck);
+      path.quadraticCurveTo(right,upper,x+width,top);
+    }else{
+      const tip=h*(.12+Math.random()*1.8);
+      path.quadraticCurveTo(center,2*tip-top,x+width,top);
+    }
     path.closePath();
     x+=width+Math.random()**2*gapRange;
   }
