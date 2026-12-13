@@ -152,6 +152,19 @@ test('base formula follows prologue transitions, EP thresholds and mouth restric
   assert.deepEqual(from(30), ['17']);
 });
 
+test('08 requires both mouth insertion and max desire only for base playback',()=>{
+  const base = facts => choices('base',{Gagged:1,...facts});
+  for(const status of ['Horny','InHeat','Frustrated','TurnedOn','none']){
+    for(const lastOralCard of [0,1])for(const Aftershocks of [0,6,10,12]){
+      const options=base({InsertM:1,[status]:1,lastOralCard,Aftershocks});
+      assert.ok(options.length && !options.includes('08'));
+    }
+  }
+  assert.ok(base({InsertM:1,DesperateToCum:1,lastOralCard:1}).includes('08'));
+  assert.ok(!base({IntrudedM:1,DesperateToCum:1,lastOralCard:1}).includes('08'));
+  assert.ok(choices('card',{'card:noHandsDeepthroat':1}).includes('08'));
+  assert.ok(cooldownRoute('35_喘ぎ声(3P).mp3',true).release.some(c=>c.file.startsWith('08_')));
+});
 test('cooldown matches the comparison routes and uses source intensity for all reviewed release cuts', () => {
   const file = id => Object.keys(index).find(f => Number(f.slice(0,2)) === id);
   for (const [id,direct,expected] of [

@@ -1,6 +1,7 @@
 /** Measured tempo and integrated loudness, with the reviewed perceptual intensity. */
 export const FAINTED_BASE_VOICE = '13_吐息.mp3';
-export const BASE_VOICE_PROFILES: Record<string, { intensity:number; bpm:number|null; lufs:number; requires?:"eventOnly"|"oralCard"|"mouthInsertion"|"starvation"|"maxDesire" }> = {
+type BaseRequirement = "eventOnly"|"oralCard"|"mouthInsertion"|"starvation"|"maxDesire";
+export const BASE_VOICE_PROFILES: Record<string, { intensity:number; bpm:number|null; lufs:number; requires?:BaseRequirement | BaseRequirement[] }> = {
   "01_ディープキス.mp3": { intensity:12, bpm:8.2, lufs:-40.6, requires:"eventOnly" },
   "02_ディープキス(激しく).mp3": { intensity:28, bpm:13.9, lufs:-34, requires:"eventOnly" },
   "03_フェラ音.mp3": { intensity:14, bpm:10.9, lufs:-39.6, requires:"oralCard" },
@@ -8,7 +9,7 @@ export const BASE_VOICE_PROFILES: Record<string, { intensity:number; bpm:number|
   "05_フェラ音.mp3": { intensity:17, bpm:10, lufs:-37.8, requires:"oralCard" },
   "06_フェラ音.mp3": { intensity:20, bpm:12, lufs:-36.9, requires:"mouthInsertion" },
   "07_フェラ音(激しめ).mp3": { intensity:30, bpm:43.6, lufs:-34.6, requires:"mouthInsertion" },
-  "08_フェラ音(咥えて吸う激しめ).mp3": { intensity:53, bpm:13.9, lufs:-28.2, requires:"mouthInsertion" },
+  "08_フェラ音(咥えて吸う激しめ).mp3": { intensity:53, bpm:13.9, lufs:-28.2, requires:["mouthInsertion","maxDesire"] },
   "09_フェラ音(イマラチオ).mp3": { intensity:35, bpm:60.6, lufs:-33 },
   "10_フェラ音(イマラチオ).mp3": { intensity:49, bpm:81.3, lufs:-33.3 },
   "11_フェラ音(イマラチオ).mp3": { intensity:56, bpm:null, lufs:-30 },

@@ -68,8 +68,10 @@ export function targetFor(s: BaseVoiceState) {
   return {intensity,bpm,lufs};
 }
 
-const candidates = Object.entries(BASE_VOICE_PROFILES).flatMap(([file, profile]) =>
-  profile.bpm !== null && profile.requires !== 'eventOnly' ? [{...profile, file, bpm:profile.bpm}] : []);
+const candidates = Object.entries(BASE_VOICE_PROFILES).flatMap(([file, profile]) => {
+  const required = new Set(Array.isArray(profile.requires) ? profile.requires : [profile.requires]);
+  return profile.bpm !== null && !required.has('eventOnly') ? [{...profile, file, bpm:profile.bpm, required}] : [];
+});
 
 export type BaseDirection = 'none' | 'up' | 'down';
 export function chooseBaseVoice(state: BaseVoiceState, previous?: number | BaseDirection,
@@ -84,10 +86,10 @@ export function chooseBaseVoice(state: BaseVoiceState, previous?: number | BaseD
   for (const track of candidates) {
     if (gaggedFiles.has(track.file) !== state.gagged || !available(track.file)) continue;
     if (state.hungry && track.intensity > weights.starvation.max) continue;
-    if (track.requires === 'starvation' && !state.hungry) continue;
-    if (track.requires === 'maxDesire' && state.desire !== 4) continue;
-    if ((track.requires === 'mouthInsertion' || track.requires === 'oralCard') && state.mouth !== 'insert') continue;
-    if (track.requires === 'oralCard' && !state.oral) continue;
+    if (track.required.has('starvation') && !state.hungry) continue;
+    if (track.required.has('maxDesire') && state.desire !== desireStatuses.length) continue;
+    if ((track.required.has('mouthInsertion') || track.required.has('oralCard')) && state.mouth !== 'insert') continue;
+    if (track.required.has('oralCard') && !state.oral) continue;
     const distance = Math.abs(track.intensity-target.intensity)/5 + Math.abs(Math.log2(track.bpm/target.bpm))
       + Math.abs(track.lufs-target.lufs)/5;
     const band = Math.round(distance*2);

@@ -6,6 +6,7 @@ labels.baseVoice = 'ベースボイスの指標式';
 export const help = {
     VOICE_TRACKS: 'ベース以外の再生タイミングと条件を音源ごとに割り当てます。再生区間は「ボイス試聴」で編集します。',
     BASE_VOICE_PROFILES: 'ベース選定用の音源別設定。intensityは聴感による指数、bpmは代表テンポ（nullで対象外）、lufsは全体の声量です。',
+    requires: 'ベースの候補に入る条件。省略時は追加条件なし。複数指定するとすべて必要です。mouthInsertionは挿入M、maxDesireは快楽渇望、oralCardは挿入Mかつ直前に口を使ったカード、starvationは飢餓、eventOnlyはベース対象外です。',
     VOICE_FACTORS: 'ボイスの条件を比較する順序。先頭が最優先で、未登録の条件はcauseと同順位です。立ち絵の選択順には影響しません。',
     VOICE_RESTRICTIONS: '同時に成立する制約を全て満たす音源だけ再生します。空配列は無音、explicitは状態を必須条件にした用途、配列は許可する音源名です。',
     HEAD_TOUCH_VOICE_RULE: '「ボイス試聴」で頭タッチ区間を登録した音源に適用する共通ルールです。',

@@ -390,11 +390,12 @@
   },
   "src/data/baseVoice.ts": {
     "const FAINTED_BASE_VOICE": "\"13_吐息.mp3\"",
-    "const BASE_VOICE_PROFILES": "Record<string, { intensity:number; bpm:number|null; lufs:number; requires?:\"eventOnly\"|\"oralCard\"|\"mouthInsertion\"|\"starvation\"|\"maxDesire\" }>",
+    "const BASE_VOICE_PROFILES": "Record<string, { intensity:number; bpm:number|null; lufs:number; requires?:BaseRequirement | BaseRequirement[] }>",
     "const weights": "{ desire: number[]; turnedOn: number; blendGain: number; blendLimit: number; desireLoudness: number; epBreath: number; epBonus: number[]; floorBonus: number[]; after: number[]; chain: number[]; chainMotion: number[]; chainSecond: number[]; chainResidual: number[]; insertion: number; intrusion: number; parasiteCap: number; parasiteHalf: number; starvation: { base: number[]; desireGain: number; afterBonus: number; max: number; bpm: number[]; }; }",
     "const oralProfiles": "number[][]",
     "const afters": "number[]",
     "const epThresholds": "number[]",
-    "const reserves": "number[]"
+    "const reserves": "number[]",
+    "BaseRequirement": "type BaseRequirement = \"eventOnly\"|\"oralCard\"|\"mouthInsertion\"|\"starvation\"|\"maxDesire\";"
   }
 }

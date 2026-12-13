@@ -10,7 +10,7 @@ var SttsBaseVoice = (function(exports) {
     "05_フェラ音.mp3": { intensity: 17, bpm: 10, lufs: -37.8, requires: "oralCard" },
     "06_フェラ音.mp3": { intensity: 20, bpm: 12, lufs: -36.9, requires: "mouthInsertion" },
     "07_フェラ音(激しめ).mp3": { intensity: 30, bpm: 43.6, lufs: -34.6, requires: "mouthInsertion" },
-    "08_フェラ音(咥えて吸う激しめ).mp3": { intensity: 53, bpm: 13.9, lufs: -28.2, requires: "mouthInsertion" },
+    "08_フェラ音(咥えて吸う激しめ).mp3": { intensity: 53, bpm: 13.9, lufs: -28.2, requires: ["mouthInsertion", "maxDesire"] },
     "09_フェラ音(イマラチオ).mp3": { intensity: 35, bpm: 60.6, lufs: -33 },
     "10_フェラ音(イマラチオ).mp3": { intensity: 49, bpm: 81.3, lufs: -33.3 },
     "11_フェラ音(イマラチオ).mp3": { intensity: 56, bpm: null, lufs: -30 },
@@ -300,7 +300,10 @@ var SttsBaseVoice = (function(exports) {
     const lufs = oralDominates ? mouthTarget[2] : Math.min(-22, -43 + intensity * 0.245 + weights.desireLoudness * desire / weights.desire[weights.desire.length - 1]);
     return { intensity, bpm, lufs };
   }
-  const candidates = Object.entries(BASE_VOICE_PROFILES).flatMap(([file, profile]) => profile.bpm !== null && profile.requires !== "eventOnly" ? [{ ...profile, file, bpm: profile.bpm }] : []);
+  const candidates = Object.entries(BASE_VOICE_PROFILES).flatMap(([file, profile]) => {
+    const required = new Set(Array.isArray(profile.requires) ? profile.requires : [profile.requires]);
+    return profile.bpm !== null && !required.has("eventOnly") ? [{ ...profile, file, bpm: profile.bpm, required }] : [];
+  });
   function chooseBaseVoice(state, previous, available = () => true) {
     const target = targetFor(state);
     let files = [];
@@ -312,10 +315,10 @@ var SttsBaseVoice = (function(exports) {
     for (const track of candidates) {
       if (gaggedFiles.has(track.file) !== state.gagged || !available(track.file)) continue;
       if (state.hungry && track.intensity > weights.starvation.max) continue;
-      if (track.requires === "starvation" && !state.hungry) continue;
-      if (track.requires === "maxDesire" && state.desire !== 4) continue;
-      if ((track.requires === "mouthInsertion" || track.requires === "oralCard") && state.mouth !== "insert") continue;
-      if (track.requires === "oralCard" && !state.oral) continue;
+      if (track.required.has("starvation") && !state.hungry) continue;
+      if (track.required.has("maxDesire") && state.desire !== desireStatuses.length) continue;
+      if ((track.required.has("mouthInsertion") || track.required.has("oralCard")) && state.mouth !== "insert") continue;
+      if (track.required.has("oralCard") && !state.oral) continue;
       const distance = Math.abs(track.intensity - target.intensity) / 5 + Math.abs(Math.log2(track.bpm / target.bpm)) + Math.abs(track.lufs - target.lufs) / 5;
       const band = Math.round(distance * 2);
       if (band < best) {

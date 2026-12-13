@@ -56,7 +56,7 @@
 <div class="flex player"><strong>試聴</strong><span id="now" aria-live="polite">音源を選んでください</span><audio id="audio" controls preload="none" aria-label="試聴プレイヤー"></audio></div>
 <section id="rules"><h2>共通の指標式</h2>
 <p>発声できる音源を絞り、状態から求めた激しさ・テンポ・声量に近い音源を選びます。各行に表示する数値はその状態の目標です。</p>
-<ul><li>死亡は無音、失神のベースは13。通常とGaggedを分け、03～08は挿入Mで使用します。03～05には直前の口を使うカードが必要です。喘ぎパターン2は快楽渇望中のみ。泣き声は飢餓中のみ許可し、そのうち指数48未満の音源がベース候補になります。</li>
+<ul><li>死亡は無音、失神のベースは13。通常とGaggedを分け、03～08は挿入Mで使用します。03～05には直前の口を使うカードが必要です。08と喘ぎパターン2は快楽渇望中のみ。泣き声は飢餓中のみ許可し、そのうち指数48未満の音源がベース候補になります。</li>
 <li>身体側は余韻・連続絶頂系・接続の最大値を取り、欲情と組み合わせます。EPには独立した呼吸の基準があります。寄生は個数が増えても、侵入1か所より弱い値で頭打ちになります。</li>
 <li>体の揺れが大きいほど目標テンポを上げます。目標の声量は主に激しさで決まり、テンポと別に計算します。</li>
 <li>音源との距離は、指数差を5で割った値、テンポ比の差（2倍で1点）、声量差を5 LUFSで割った値の合計です。距離を0.5点刻みに丸め、最小の組を候補にします。遷移後は目標の激しさが上昇なら組の最小指数、下降なら最大指数を優先します。同指数は同率です。目標指数が変わらず、再生中の音源が候補に残れば継続します。</li></ul>
@@ -70,7 +70,7 @@
   <span class="chips" role="group" aria-label="発声条件"><button data-pool="normal" aria-pressed="true">通常用</button><button data-pool="gagged" aria-pressed="false">Gagged用</button></span>
   <span class="chips" id="kind" role="group" aria-label="表示する音源"><button data-kind="bpm" aria-pressed="true">BPM定義あり</button><button data-kind="all" aria-pressed="false">全音源</button></span>
   <input id="q" placeholder="番号・音源名・所感で検索" aria-label="検索"><select id="sort" aria-label="並び順"><option>番号順</option><option>指数が高い順</option><option>テンポが速い順</option><option>声量が大きい順</option></select></div>
-<p id="oral-note" hidden>03～08のベース候補は挿入M専用です。フェラチオ後には03～05も候補に加わります。カード使用時の割り当ては「ベース以外の特殊パターン」で確認できます。</p>
+<p id="oral-note" hidden>03～08のベース候補は挿入M専用です。フェラチオ後には03～05も候補に加わります。08は快楽渇望中のみです。カード使用時の割り当ては「ベース以外の特殊パターン」で確認できます。</p>
 <div id="catalog-views"></div><div id="reverse-controls"></div>
 </div><div class="results"><small id="count"></small>
 <div class="scroll"><table id="catalogue"></table></div><small>テンポは設定した周期または自動平均をBPM換算。－ は設定なし。声量はファイル全体の統合LUFSで、0に近いほど大きくなります。声質の違いは所感と用途から推定しています。</small>
@@ -156,7 +156,11 @@ cases.push(
 );
 let tieDirection='none';
 let catalogPool='normal';
-function insertionBaseOnly(name){return ['oralCard','mouthInsertion'].includes(BASE_VOICE_PROFILES[name+'.mp3'].requires)}
+function requirementText(tag,intensity){
+  const labels={oralCard:'挿入M・口を使うカードの後',mouthInsertion:'挿入M専用',maxDesire:'快楽渇望中のみ',eventOnly:'イベント専用',
+    starvation:intensity<=weights.starvation.max?'泣き声・飢餓中のベース候補':'泣き声・飢餓の上限を超えるためベース対象外'};
+  return tag?[tag].flat().map(t=>labels[t]).join(' ／ '):'通常の選定条件';
+}
 const indexByFile=new Map(tracks.map(([name],i)=>[name+'.mp3',i]));
 const voice=(i,score=true)=>'<button type="button" data-voice="'+i+'" class="voice'+(playing===i?' playing':'')+'" aria-pressed="'+(playing===i)+'">▶ '+esc(tracks[i][0])+(score?' <small>指数 '+idx[i+1]+'</small>':'')+'</button>';
 const display=v=>v==='-'?'無音':v.split('+').map(index=>voice(Number(index))).join(' ');
@@ -589,9 +593,9 @@ function catalog(){
     byTrack=baseListing(modes,selectedFilters);
   }else $('reverse-controls').innerHTML='';
   const q=$('q').value.toLowerCase(),sort=$('sort').selectedIndex;
-  const rows=tracks.map((t,i)=>({t,i})).filter(({t})=>
+  const rows=tracks.map((t,i)=>({t,i})).filter(({t,i})=>
     gaggedFiles.has(t[0]+'.mp3')===(catalogPool==='gagged') &&
-    (kind==='all'||Number.isFinite(t[3])) && [...t,insertionBaseOnly(t[0])?'挿入M専用':''].join(' ').toLowerCase().includes(q));
+    (kind==='all'||Number.isFinite(t[3])) && [...t,requirementText(t[5],idx[i+1])].join(' ').toLowerCase().includes(q));
   $('oral-note').hidden=catalogPool!=='gagged';
   if(sort){const value=({t,i})=>[0,idx[i+1],Number.isFinite(t[3])?t[3]:-Infinity,t[4]][sort];rows.sort((a,b)=>value(b)-value(a))}
   $('count').textContent=rows.length+' 音源';
@@ -600,7 +604,7 @@ function catalog(){
   $('catalogue').innerHTML=table(headings,rows.map(({t:[f,uses,note,bpm,lufs,tag],i})=>{
     const name='<td class="note">'+voice(i,false)+'</td>';
     if(catalogView==='metrics')return [name,Number.isFinite(bpm)?idx[i+1]:'－',bpm,lufs.toFixed(1),
-      '<td class="note">'+esc(note||'－')+'</td>','<td class="note">'+esc(insertionBaseOnly(f)?'挿入M用（03～05は口を使うカードの後）':tag==='starvation'?(idx[i+1]<=weights.starvation.max?'泣き声・飢餓中のベース候補':'泣き声・飢餓の上限を超えるためベース対象外'):({eventOnly:'イベント専用',maxDesire:'快楽渇望中のみ'})[tag]||'通常の選定条件')+'</td>'];
+      '<td class="note">'+esc(note||'－')+'</td>','<td class="note">'+esc(requirementText(tag,idx[i+1]))+'</td>'];
     if(catalogView==='special')return [name,'<td class="note">'+(uses.split(' ／ ').map(esc).join('<br>')||'設定なし')+'</td>'];
     const code=String(i);
     const {count,groups:all}=byTrack.get(code)||{count:0,groups:[]},open=expanded===i;

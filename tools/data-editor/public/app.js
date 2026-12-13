@@ -599,7 +599,12 @@ function field(n, key, context = {}, property, depth = 0) {
     }
     else {
         const controls = element('div', undefined, 'controls');
-        const options = s.kind === 'enum' ? s.values : refs(key);
+        const voiceRequirement = declaration === 'BASE_VOICE_PROFILES' && key === 'requires';
+        const options = voiceRequirement && schema(n)?.kind === 'union'
+            ? schema(n).variants.flatMap(id => model.schemas[id]?.values ?? [])
+            : s.kind === 'enum' ? s.values : refs(key);
+        if (voiceRequirement && property && n.kind === 'string')
+            controls.append(button('複数条件に切替', () => replace(n, `[${n.source}]`), 'small'));
         const notes = warning(n, key, context);
         let input;
         if (key === 'durationTurns' && (n.kind === 'number' || n.kind === 'string')) {
