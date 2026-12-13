@@ -45,8 +45,9 @@ test('EP pressure follows the timed retreat, flash cadence and the two ejection 
  assert.equal(Math.abs(at(tail.pass*2)),0);
  assert.ok(at(tail.pass*3)<at(tail.pass*2.5));
  assert.equal(at(tail.duration),riseBend(1));
- assert.ok(flashBend(.35,false)<flashBend(.675,false));
- assert.ok(flashBend(.35,true)>flashBend(.675,true));
+ assert.equal(flashBend(.35,0),1);
+ assert.ok(flashBend(.35,1)<flashBend(.675,1));
+ assert.ok(flashBend(.35,2)>flashBend(.675,2));
  const [a,b]=STYLE.enemyPulses;
  const release=t=>ejectionBend((t-a.start)*STYLE.enemyReleaseDuration);
  assert.ok(release((a.start+a.end)/2)<release(b.start));
@@ -90,7 +91,8 @@ const ejections=[];
 const drawing={ribbon:(...args)=>calls.push(args),ribbonPath:noop,reserve:noop,reserveMarker:noop,shield:noop,gradient:()=>'',playerDrain:noop,enemyEjection:(...args)=>ejections.push(args)};
 const {PresentationDelay}=load('src/models/presentationDelay.ts',['PresentationDelay']);
 const {ignorePortraitHoverOcclusion,portraitIsExposed}=load('src/ui/portraitHover.ts',['ignorePortraitHoverOcclusion','portraitIsExposed']);
-const {RibbonHud}=load('src/ui/ribbonHud.ts',['RibbonHud'],{STYLE,PresentationDelay,ignorePortraitHoverOcclusion,GAME_FONT:'sans-serif',paintCanvasText:noop,...motion,...drawing});
+const hudMath=Object.create(Math);
+const {RibbonHud}=load('src/ui/ribbonHud.ts',['RibbonHud'],{Math:hudMath,STYLE,PresentationDelay,ignorePortraitHoverOcclusion,GAME_FONT:'sans-serif',paintCanvasText:noop,...motion,...drawing});
 function fresh(blocked=()=>false,delay=0,baseRhythm){
  const events=new EventEmitter(),textures=new Map(),tweens=[];
  const scene={events,add:{image:()=>new Shape()},textures:{createCanvas(key,width,height){const t={key,width,height,context,refreshCount:0,refresh(){this.refreshCount++;}};textures.set(key,t);return t;},remove:key=>textures.delete(key)},tweens:{killTweensOf:noop,add:t=>tweens.push(t)}};
@@ -98,6 +100,37 @@ function fresh(blocked=()=>false,delay=0,baseRhythm){
  const hud=new RibbonHud(scene,sources,!!baseRhythm,blocked,delay,baseRhythm);
  return {hud,scene,sources,textures,tweens,tick:delta=>events.emit('update',0,delta)};
 }
+
+test('only continuous flashes can skip a twitch, rerolling once per cycle',t=>{
+ const {hud}=fresh();
+ t.after(()=>hud.destroy());
+ const random=t.mock.method(hudMath,'random',()=>.1);
+ for(const [mode,low,high] of [['normal',2,1],['single',1,1],['continuous',0,1]]){
+  random.mock.mockImplementation(()=>.1);
+  hud.beginFlash(mode);assert.equal(hud.pulses,low);
+  random.mock.mockImplementation(()=>.9);
+  hud.beginFlash(mode);assert.equal(hud.pulses,high);
+ }
+});
+
+test('each base beat scales both axes together, even where horizontal spread is capped',t=>{
+ const random=t.mock.method(hudMath,'random',()=>0);
+ const beat={bpm:60,elapsed:380,intensity:100};
+ const {hud,sources,tick}=fresh(()=>false,0,()=>beat);
+ t.after(()=>hud.destroy());
+ sources.epFill.displayWidth=189;
+ const measure=()=>{
+  tick(40);
+  const args=calls.at(-1);
+  return [-args[9]/STYLE.epFlex.idleMax,(args[3]*190-189)/.5];
+ };
+ assert.deepEqual(measure(),[1,1]);
+ random.mock.mockImplementation(()=>1);
+ assert.deepEqual(measure(),[1,1]);
+ beat.elapsed+=1000;
+ for(const ratio of measure())assert.ok(Math.abs(ratio-.7)<1e-9);
+ assert.equal(random.mock.callCount(),2);
+});
 
 test('idle compression uses live voice time, peak motion follows delayed EP, model width never changes',()=>{
  const beat={bpm:60,elapsed:380,intensity:20};
@@ -115,7 +148,7 @@ test('idle compression uses live voice time, peak motion follows delayed EP, mod
  hud.peakRise(1);tick(40);
  assert.equal(calls.at(-1)[9],0);
  tick(620);assert.equal(calls.at(-1)[9],-STYLE.epFlex.rise);
- hud.peakRise(0);hud.beginFlash(true);sources.epFill.fillColor=0xffd1ea;sources.epFill.displayWidth=190;
+ hud.peakRise(0);hud.beginFlash('single');sources.epFill.fillColor=0xffd1ea;sources.epFill.displayWidth=190;
  tick(40);tick(620);assert.equal(calls.at(-1)[9],1);
  sources.epFill.fillColor=0;tick(100);tick(620);
  assert.equal(calls.at(-1)[9],1,'hold until EP drops');

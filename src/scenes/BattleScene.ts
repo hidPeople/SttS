@@ -7664,7 +7664,7 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.killTweensOf(bars.epFill);
     bars.epFill.setFillStyle(0xffd1ea);
     bars.epFill.setAlpha(1);
-    const pulse = () => bars.ribbon.beginFlash(flashCount === 1 && step === ORGASM_FLASH_STEP_DURATION);
+    const pulse = () => bars.ribbon.beginFlash(flashCount === 1 && step === ORGASM_FLASH_STEP_DURATION ? 'single' : 'normal');
     pulse();
 
     return new Promise((resolve) => {
@@ -8673,9 +8673,10 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.killTweensOf(this.playerBars.epFill);
     this.playerBars.epFill.setFillStyle(0xffd1ea);
     this.playerBars.epFill.setAlpha(1);
-    this.playerBars.ribbon.beginFlash(true);
-
-    const pulse = () => { void this.playerPortraitFlash.orgasm(1, ORGASM_FLASH_CYCLE_DURATION); };
+    const pulse = () => {
+      this.playerBars.ribbon.beginFlash('continuous');
+      void this.playerPortraitFlash.orgasm(1, ORGASM_FLASH_CYCLE_DURATION);
+    };
     pulse();
     this.tweens.add({
       targets: this.playerBars.epFill,

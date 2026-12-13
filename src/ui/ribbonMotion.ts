@@ -29,9 +29,10 @@ export function riseBend(progress:number,tail?:{duration:number;extra:number;pas
     (flex.rise+flex.tremor*twitch)*pressure;
   return -mix(held,flex.rise,release);
 }
-export function flashBend(alpha:number,double:boolean):number {
+export function flashBend(alpha:number,pulses:0|1|2):number {
+  if(pulses===0)return 1;
   const phase=clamp((1-alpha)/.65);
-  return 1-flex.flashDip*(double?Math.sin(phase*Math.PI)**2:ease(phase));
+  return 1-flex.flashDip*(pulses===2?Math.sin(phase*Math.PI)**2:ease(phase));
 }
 
 // The two pressure peaks align with the middle of each stream.

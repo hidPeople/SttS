@@ -51,7 +51,9 @@ export class RibbonHud {
   private epText?: EpFrame['text'];
   private paintedText?: string;
   private rise=0;
-  private doublePulse=false;
+  private pulses:0|1|2=1;
+  private idleBeat=-1;
+  private idleScale=1;
   private resetStart=-Infinity;
 
   constructor(private scene: Phaser.Scene,private sources: Sources,private player=false,private overflowBlocked=()=>false,private epDelay=0,
@@ -79,14 +81,15 @@ export class RibbonHud {
   peakRise(progress:number,tail?:Parameters<typeof riseBend>[1]):void {
     this.rise=riseBend(progress,tail);
   }
-  beginFlash(rapid:boolean):void {
-    this.doublePulse=!rapid&&Math.random()<.5;
+  beginFlash(mode:'normal'|'single'|'continuous'):void {
+    if(mode==='continuous')this.pulses=Math.random()<.5?0:1;
+    else this.pulses=mode==='normal'&&Math.random()<.5?2:1;
   }
   private playerBend():number {
     const fill=this.sources.epFill;
     if(fill.fillColor===0xffd1ea){
       this.resetStart=Infinity;
-      return flashBend(fill.alpha,this.doublePulse);
+      return flashBend(fill.alpha,this.pulses);
     }
     // Effects can hold MAX after the last flash. Recoil with the actual reset.
     if(this.resetStart===Infinity){
@@ -198,9 +201,16 @@ export class RibbonHud {
     const bright=frame.color===0xffd1ea;
     const floor=frame.floor;
     // Peak and release motion travels with the delayed fill. Breathing follows live audio.
-    const idle=this.player&&!frame.bend?idleCompression(this.baseRhythm?.()):0;
-    const bend=frame.releaseElapsed!==undefined?ejectionBend(frame.releaseElapsed):frame.bend-idle;
-    const spread=idle&&ep>floor?Math.min((1-ep)*.5,STYLE.epFlex.idleSpread*idle/STYLE.epFlex.idleMax/w):0;
+    const beat=this.player&&!frame.bend?this.baseRhythm?.():undefined;
+    const beatIndex=beat?Math.floor(beat.elapsed*beat.bpm/60000):-1;
+    if(beatIndex!==this.idleBeat){
+      this.idleBeat=beatIndex;
+      if(beat)this.idleScale=1-Math.random()*STYLE.epFlex.idleVariation;
+    }
+    const idle=idleCompression(beat);
+    const bend=frame.releaseElapsed!==undefined?ejectionBend(frame.releaseElapsed):frame.bend-idle*this.idleScale;
+    // Scale after capping the width so even near MAX both movements vary together.
+    const spread=idle&&ep>floor?Math.min((1-ep)*.5,STYLE.epFlex.idleSpread*idle/STYLE.epFlex.idleMax/w)*this.idleScale:0;
     // Empty, unchanged bars have no liquid motion. Repeated HUD updates within
     // the same liquid-animation frame also reuse the uploaded texture.
     const animated=frame.visible&&ep>0;
