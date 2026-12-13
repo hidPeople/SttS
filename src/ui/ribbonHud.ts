@@ -6,7 +6,7 @@ import { GAME_FONT } from './fonts';
 import { paintCanvasText } from './canvasUiText';
 import {
   clamp, mix, createPlayerOverflow, enemyRelease, ejectionBend, idleCompression, riseBend, flashBend,
-  ageResidue, stainRim, type RimState, type Residue, type ResidueBand, type BaseRhythm, type Outlet,
+  ageResidue, stainRim, settleRim, type RimState, type Residue, type ResidueBand, type BaseRhythm, type Outlet,
 } from './ribbonMotion';
 import { ribbon, ribbonPath, reserve, reserveMarker, shield, gradient, playerDrain, enemyEjection, paintRimDrops } from './ribbonDrawing';
 
@@ -169,13 +169,15 @@ export class RibbonHud {
   }
   startOverflow(duration: number,mode:'once'|'continuous'|'last'='once'): () => void {
     this.finishOverflow();
+    const runDuration=Math.max(1,duration,STYLE.playerDrain.minDuration);
     // Keep snapshots immutable: the visible ribbon can still be showing the previous hit.
     if(this.rim?.drops.length&&!this.rim.release){
       const pan=clamp((this.clock-this.rim.start)/STYLE.epRim.appearMs);
-      this.rim={...this.rim,start:this.clock,release:{duration:Math.max(1,duration),outward:this.outward,pan}};
+      const moveMs=Math.max(1,Math.min(duration,runDuration-STYLE.epRim.fallMs));
+      this.rim={...this.rim,start:this.clock,release:{duration:moveMs,outward:this.outward,pan}};
     }
     this.outward=0;
-    const run={elapsed:0,duration:Math.max(1,duration,STYLE.playerDrain.minDuration),repeat:mode!=='once',
+    const run={elapsed:0,duration:runDuration,repeat:mode!=='once',
       last:mode==='last',outlets:createPlayerOverflow(),floor:clamp(this.sources.epReserveFill.scaleX)};
     this.overflow=run;
     // Ending the flash stops repetition, not the in-flight overflow. A newer
@@ -206,7 +208,7 @@ export class RibbonHud {
       }
     }
     if(this.rim?.release&&this.clock-this.rim.start>=this.rim.release.duration+STYLE.epRim.fallMs){
-      this.rim={marks:this.rim.marks,drops:[],start:this.clock-STYLE.epRim.appearMs};
+      this.rim=settleRim(this.rim,this.width);
     }
     if(this.blockHit){
       const hit=this.blockHit;hit.elapsed+=delta;

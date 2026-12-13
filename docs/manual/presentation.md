@@ -126,6 +126,10 @@ PLAYER_PORTRAIT_FLASHはdamageColor、damageCycleDuration、damageFlashCount、o
 | resolution / fps | 内部描画倍率（1以上）／描画頻度（正の整数）。Canvasを再利用。Ctrl早送り対象 |
 | nameGap | 名前本文下端とHP本体上端の間隔px（外側筆跡を除く）。バー・立ち絵の位置は変えない |
 | hpColors / lowHpColors / epColors | 暗部・基色・光沢の順の3色。各色#RRGGBB。lowHpColorsはHP1/3未満 |
+| epResidue.fresh / faded / faint / fadeMs | 枠内の液跡の3段階の濃さ（0～1）と各段階の変化時間（正のms）。下端の雫の濃さは固定 |
+| epResidue.dropSpacing / dropFollow / flareChance | 枠内の雫の間隔（正のpx）、縁の変形に追従する割合と液跡が下端で広がる確率（各0～1）。雫はEPが再び覆った部分だけ配置を更新 |
+| epRim.appearMs / fallMs / outward | 黒枠下の雫が現れる時間と落下時間（正のms）、収縮で外側へ動く距離（非負px） |
+| epRim.travel / height | 中央への移動距離の抽選範囲（バー幅に対する比率、0超～0.5）と雫の高さ（正のpx）。各々 `[最小, 最大]`。中央付近に届かなかった雫は移動先に残り、次の膨張で再び動く |
 | reserveColors | EPリセット下限領域の上・中・下の3色。各色#RRGGBB |
 | blockColors / retainedBlockColors | 通常／持ち越しブロックの光沢・基色・暗部の3色。各色#RRGGBB |
 | blockTextColor / retainedBlockTextColor | 通常／持ち越しブロック数値の色、#RRGGBB。淡い縁取り付き |

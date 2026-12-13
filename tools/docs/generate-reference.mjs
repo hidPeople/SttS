@@ -7,7 +7,7 @@ import ts from 'typescript';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const check = process.argv.includes('--check');
 const chapters = {
-  bgm: 'audio', voices: 'audio',
+  bgm: 'audio', voices: 'audio', baseVoice: 'audio',
   battlePresentation: 'presentation', blockPresentation: 'presentation', bodyParts: 'effects',
   cardCategories: 'cards', cards: 'cards', cardText: 'cards', cardTacticsUi: 'cards', cardAppearance: 'assets', characterPortraits: 'assets',
   conversationAppearance: 'presentation', conversations: 'events', conversationTransitions: 'events',

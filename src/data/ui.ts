@@ -170,9 +170,9 @@ export const RIBBON_HUD = {
     fresh: .18, faded: .11, faint: .06, fadeMs: 1500, dropSpacing: 16, dropFollow: .5,
     flareChance: .2, // 途中から左右に広がって下端まで流れる液跡の割合。
   },
-  // EPバー汚れ（黒枠）。跡は戦闘中残り、垂れた雫は次の膨張で落ちる。
+  // EPバー汚れ（黒枠）。中央に寄り切れない雫は次の膨張まで残る。
   epRim: {
-    appearMs: 230, fallMs: 300, outward: 3.5, travel: [.26, .32], height: [2.2, 4.1],
+    appearMs: 230, fallMs: 300, outward: 3.5, travel: [.14, .32], height: [2.2, 4.1],
   },
   // EP中央の片側の変位px。振幅1での値。両端と数値、入力領域は固定。
   epFlex: {

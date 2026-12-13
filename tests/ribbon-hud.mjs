@@ -11,7 +11,7 @@ const load=(file,names,dependencies={})=>{
  return new Function(...Object.keys(dependencies),js+';return {'+names.join(',')+'};')(...Object.values(dependencies));
 };
 const {RIBBON_HUD:STYLE}=load('src/data/ui.ts',['RIBBON_HUD']);
-const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','createPlayerOverflow','clamp','mix','idleCompression','ejectionBend','flashBend','riseBend','ageResidue','residueAlpha','outletMouth','stainRim','rimDropPose'],{RIBBON_HUD:STYLE});
+const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','createPlayerOverflow','clamp','mix','idleCompression','ejectionBend','flashBend','riseBend','ageResidue','residueAlpha','outletMouth','stainRim','settleRim','rimDropPose'],{RIBBON_HUD:STYLE});
 const {peakRiseTail}=load('src/models/peakTiming.ts',['peakRiseTail']);
 class Path2D {
  curves=[];
@@ -32,7 +32,7 @@ test('streaks mix broad and fine marks with shallow tips, clipped tips and overl
  let seed=42;
  const math=Object.create(Math);
  math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);
- const {residuePattern}=load('src/ui/ribbonDrawing.ts',['residuePattern'],{RIBBON_HUD:STYLE,Path2D,Math:math});
+ const {residuePattern}=load('src/ui/ribbonDrawing.ts',['residuePattern'],{RIBBON_HUD:STYLE,...motion,Path2D,Math:math});
  const patterns=Array.from({length:100},()=>residuePattern(190,16));
  const layers=patterns.flatMap(p=>[p.streaks,p.wisps]);
  const marks=layers.flatMap(p=>p.curves);
@@ -82,7 +82,35 @@ test('three coats share fixed parabolas and the beads follow half the lip displa
  assert.ok(beads.some((b,i)=>before[i][1]-b[1]>.75*STYLE.epFlex.liquid*.45));
  rects.length=0;
  ribbon(pen,190,16,.5,STYLE.epColors,0,true,true,1,0,{wet:1,bands:[],fade:1});
- assert.deepEqual(rects,[[0,95]]);
+ assert.deepEqual(rects,[[0,95],[0,95]]);
+});
+
+test('inner beads ignore fading and idle stretch, changing only where the fill rose',()=>{
+ const {ribbon,residuePatterns}=load('src/ui/ribbonDrawing.ts',['ribbon','residuePatterns'],{RIBBON_HUD:STYLE,...motion,Path2D});
+ const alphas=[];
+ const pen=new Proxy({}, {get:(target,key)=>{
+  if(key==='createLinearGradient')return ()=>({addColorStop:noop});
+  if(key==='ellipse')return ()=>alphas.push(pen.globalAlpha);
+  return target[key]??noop;
+ }});
+ const draw=(level,fade=0,spread=0)=>ribbon(pen,190,16,level+spread,STYLE.epColors,0,true,false,1,0,{
+  width:level*190,wet:level,fade,bands:[{end:1,age:3,from:.18,to:.06}]
+ });
+ draw(0);
+ const beads=residuePatterns.get(pen).beads,before=beads.slice(),first=alphas.splice(0);
+ draw(0,1);
+ assert.ok(first.length>0);
+ assert.deepEqual(alphas,first);
+ draw(0,1,.09);draw(0,1);
+ assert.deepEqual(beads,before);
+ draw(.25);draw(.5);draw(.3);draw(0);
+ for(const [i,b] of beads.entries()){
+  assert.equal(b!==before[i],before[i].t<=.5);
+  if(b!==before[i])assert.ok(b.t<=.5);
+ }
+ const partial=beads.slice();
+ draw(1);draw(0);
+ assert.ok(beads.every((b,i)=>b!==partial[i]));
 });
 
 test('frame and liquid keep fixed ends and a visible rim at full expansion',()=>{
@@ -354,14 +382,16 @@ test('only the last overflow leaves rim drops, with the same four mouths and the
  assert.ok(hud.rim.release.outward>0);
  assert.equal(rim.release,undefined,'delayed frames are immutable');
  tick(160+STYLE.epRim.fallMs);
- assert.equal(hud.rim.drops.length,0);
+ const kept=rim.drops.filter(d=>!d.falls);
+ assert.deepEqual(hud.rim.drops.map(d=>d.x),kept.map(d=>d.target));
  assert.equal(hud.rim.marks,rim.marks);
  hud.setVitals(50,50,0,false,false,8);
  sources.epReserveFill.scaleX=0;
  const finish=hud.startOverflow(800,'last');
+ const stillHeld=hud.rim.drops.filter(d=>!d.falls);
  hud.overflow.outlets=motion.createPlayerOverflow(()=>.5);
  finish();tick(800);
- assert.equal(hud.rim.drops.length,4);
+ assert.equal(hud.rim.drops.length,4+stillHeld.length);
  assert.ok(hud.rim.marks.length>rim.marks.length);
  assert.deepEqual(hud.rim.marks.slice(0,rim.marks.length),rim.marks);
  hud.destroy();
@@ -378,7 +408,7 @@ test('rim drops pan out, move away from center, ease inward and detach within th
   const far=pose(500,.8);
   assert.ok(Math.abs(far.x-95)>Math.abs(d.x-95));
   const release={duration:160,outward:.8,pan:1};
-  const at=t=>pose(t*release.duration*d.speed,0,release);
+  const at=t=>pose(t*release.duration*d.moveFraction,0,release);
   assert.equal(at(0).x,far.x);
   assert.ok(at(.25).pull<.25&&at(.75).pull>.75);
   assert.ok(Math.abs(at(1).x-95)<Math.abs(d.x-95));
@@ -390,6 +420,43 @@ test('rim drops pan out, move away from center, ease inward and detach within th
  let state=rim;
  for(let n=1;n<=200;n++)state=motion.stainRim(state,outlets,w,n/220,n,()=>.5);
  assert.ok(state.marks.length<=w);
+});
+
+test('outer drops stagger their fall and short pulls recover at the new position across batches',()=>{
+ const w=190,release={duration:500,outward:1,pan:1};
+ const outlets=[0,.47,.68,1].map(position=>({position,radius:4,drift:0,delay:0,cycle:1}));
+ const rim=motion.stainRim(undefined,outlets,w,0,0,()=>.1);
+ const [left,near,far,right]=rim.drops;
+ assert.equal(near.falls&&far.falls,true);
+ const t=(near.moveFraction+far.moveFraction)*release.duration/2;
+ const pose=(d,ms)=>motion.rimDropPose(d,w,ms,0,release);
+ assert.ok(pose(near,t).fall>0&&pose(far,t).fall===0);
+ for(const d of [left,right]){
+  assert.equal(d.falls,false);
+  assert.equal(pose(d,d.moveFraction*release.duration).pull,1);
+  assert.deepEqual(pose(d,800),{x:d.target,pan:1,pull:0,fall:0});
+ }
+ const next=motion.stainRim({...rim,release},outlets,w,0,800,()=>.1);
+ assert.equal(next.drops.length,6);
+ assert.deepEqual(next.drops.slice(0,2).map(d=>d.x),[left.target,right.target]);
+ assert.deepEqual(next.drops.map(d=>motion.rimDropPose(d,w,0,0).pan),[1,1,0,0,0,0]);
+ assert.deepEqual(next.drops.slice(0,2).map(d=>d.height),[left.height,right.height]);
+});
+
+test('about 30% of real outlets in each outer tenth leave beads behind',()=>{
+ let seed=42;
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);
+ const edges=[{count:0,kept:0},{count:0,kept:0}];
+ for(let i=0;i<25000;i++){
+  const outlets=motion.createPlayerOverflow(random);
+  for(const d of motion.stainRim(undefined,outlets,190,0,0,random).drops){
+   const edge=d.x<=19?edges[0]:d.x>=171?edges[1]:null;
+   if(edge){edge.count++;if(!d.falls)edge.kept++;}
+  }
+ }
+ for(const {count,kept} of edges){
+  assert.ok(count>1000&&Math.abs(kept/count-.30)<.02,kept+'/'+count);
+ }
 });
 
 test('a one-flash overflow outlives the flash and EP reset without blocking; next climax replaces it',()=>{

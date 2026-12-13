@@ -76,34 +76,54 @@ export function outletMouth(outlet:Outlet,w:number,floor:number,liquid=true) {
   return {x:mix(min+margin,w-margin,outlet.position),radius};
 }
 interface RimMark { x:number; radius:number }
-interface RimDrop extends RimMark { height:number; travel:number; speed:number; drift:number }
+interface RimDrop extends RimMark {
+  height:number; drift:number; target:number; moveFraction:number; falls:boolean; retained:boolean;
+}
 export interface RimState {
   marks:readonly RimMark[]; drops:readonly RimDrop[]; start:number;
   release?:{duration:number; outward:number; pan:number};
 }
 const rim=RIBBON_HUD.epRim;
+function planRimDrop(drop:RimMark & {height:number;drift:number},w:number,retained:boolean,random:()=>number):RimDrop {
+  const distance=Math.abs(drop.x-w/2);
+  // Reaching the middle 40% breaks the neck. In the outermost 10% on
+  // either side, put the 30th percentile of travel exactly at that boundary.
+  const reach=w*.20;
+  const min=w*rim.travel[0],max=w*rim.travel[1];
+  const threshold=Math.min(max,Math.max(min,reach,distance-reach));
+  const roll=random();
+  const budget=roll<.30?mix(min,threshold,roll/.30):mix(threshold,max,(roll-.30)/.70);
+  const travel=Math.min(distance*(.78+.20*random()),budget);
+  const target=drop.x-Math.sign(drop.x-w/2)*travel;
+  const moveFraction=(.12+.86*travel/max)*(.85+.15*random());
+  return {...drop,target,moveFraction,falls:distance-travel<=reach,retained};
+}
+export function settleRim(state:RimState,w:number,random=Math.random):RimState {
+  if(!state.release)return state;
+  const drops=state.drops.filter(d=>!d.falls).map(d=>planRimDrop({...d,x:d.target},w,true,random));
+  return {marks:state.marks,drops,start:state.start};
+}
 export function stainRim(previous:RimState|undefined,outlets:Outlet[],w:number,floor:number,clock:number,random=Math.random):RimState {
   const marks=previous?.marks.slice()??[];
-  const drops:RimDrop[]=[];
+  const drops=previous?settleRim(previous,w,random).drops.filter(d=>d.retained):[];
   for(const outlet of outlets){
     const {x,radius}=outletMouth(outlet,w,floor);
     if(!radius)continue;
     // Merge subpixel repeats to bound the permanent layer even in long battles.
     if(!marks.some(mark=>Math.abs(mark.x-x)<1))marks.push({x,radius});
-    drops.push({x,radius,drift:outlet.drift,height:mix(rim.height[0],rim.height[1],random()),
-      travel:Math.min(Math.abs(x-w/2)*(.78+.2*random()),w*mix(rim.travel[0],rim.travel[1],random())),
-      speed:.76+.22*random()});
+    drops.push(planRimDrop({x,radius,drift:outlet.drift,height:mix(rim.height[0],rim.height[1],random())},w,false,random));
   }
   return {marks,drops,start:clock};
 }
 export function rimDropPose(drop:RimDrop,w:number,elapsed:number,outward:number,release?:RimState['release']){
-  const duration=release?release.duration*drop.speed:0;
-  const pull=release?ease(elapsed/duration):0;
-  const fall=release?clamp((elapsed-duration)/rim.fallMs):0;
+  const duration=release?release.duration*drop.moveFraction:0;
+  const movement=release?ease(elapsed/duration):0;
+  const fall=release&&drop.falls?clamp((elapsed-duration)/rim.fallMs):0;
+  const pull=drop.falls?movement:movement*(1-ease((elapsed-duration)/(rim.fallMs*.5)));
   const side=Math.sign(drop.x-w/2);
   const shift=Math.min(rim.outward*(release?.outward??outward),Math.max(0,Math.min(drop.x,w-drop.x)-drop.radius));
-  const x=drop.x+side*mix(shift,-drop.travel,pull)+drop.drift*fall;
-  const pan=release?.pan??clamp(elapsed/rim.appearMs);
+  const x=mix(drop.x+side*shift,drop.target,movement)+drop.drift*fall;
+  const pan=drop.retained?1:release?.pan??clamp(elapsed/rim.appearMs);
   return {x,pan:ease(pan),pull,fall};
 }
 export function createPlayerOverflow(random=Math.random): Outlet[] {

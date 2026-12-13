@@ -123,6 +123,63 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 } as const
 ~~~
 
+## baseVoice.ts
+
+[src/data/baseVoice.ts](../../src/data/baseVoice.ts) ／ [意味・単位・手順](audio.md)
+
+### FAINTED_BASE_VOICE
+
+型: <code>string</code>
+
+### BASE_VOICE_PROFILES
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+
+### weights
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>desire</code> | 必須 | <code>number[]</code> |  |
+| <code>turnedOn</code> | 必須 | <code>number</code> |  |
+| <code>blendGain</code> | 必須 | <code>number</code> |  |
+| <code>blendLimit</code> | 必須 | <code>number</code> |  |
+| <code>desireLoudness</code> | 必須 | <code>number</code> |  |
+| <code>epBreath</code> | 必須 | <code>number</code> |  |
+| <code>epBonus</code> | 必須 | <code>number[]</code> |  |
+| <code>floorBonus</code> | 必須 | <code>number[]</code> |  |
+| <code>after</code> | 必須 | <code>number[]</code> |  |
+| <code>chain</code> | 必須 | <code>number[]</code> |  |
+| <code>chainMotion</code> | 必須 | <code>number[]</code> |  |
+| <code>chainSecond</code> | 必須 | <code>number[]</code> |  |
+| <code>chainResidual</code> | 必須 | <code>number[]</code> |  |
+| <code>insertion</code> | 必須 | <code>number</code> |  |
+| <code>intrusion</code> | 必須 | <code>number</code> |  |
+| <code>parasiteCap</code> | 必須 | <code>number</code> |  |
+| <code>parasiteHalf</code> | 必須 | <code>number</code> |  |
+| <code>starvation</code> | 必須 | <code>{ base: number[]; desireGain: number; afterBonus: number; max: number; bpm: number[]; }</code> |  |
+| <code>starvation.base</code> | 親を設定時必須 | <code>number[]</code> |  |
+| <code>starvation.desireGain</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>starvation.afterBonus</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>starvation.max</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>starvation.bpm</code> | 親を設定時必須 | <code>number[]</code> |  |
+
+### oralProfiles
+
+型: <code>number[][]</code>
+
+### afters
+
+型: <code>number[]</code>
+
+### epThresholds
+
+型: <code>number[]</code>
+
+### reserves
+
+型: <code>number[]</code>
+
 ## battlePresentation.ts
 
 [src/data/battlePresentation.ts](../../src/data/battlePresentation.ts) ／ [意味・単位・手順](presentation.md)
@@ -1213,6 +1270,39 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>hpColors</code> | 必須 | <code>string[]</code> | 暗部・基色・ハイライト。 |
 | <code>lowHpColors</code> | 必須 | <code>string[]</code> |  |
 | <code>epColors</code> | 必須 | <code>string[]</code> |  |
+| <code>epResidue</code> | 必須 | <code>{ fresh: number; faded: number; faint: number; fadeMs: number; dropSpacing: number; dropFollow: number; flareChance: number; }</code> |  |
+| <code>epResidue.fresh</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epResidue.faded</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epResidue.faint</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epResidue.fadeMs</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epResidue.dropSpacing</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epResidue.dropFollow</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epResidue.flareChance</code> | 親を設定時必須 | <code>number</code> | 途中から左右に広がって下端まで流れる液跡の割合。 |
+| <code>epRim</code> | 必須 | <code>{ appearMs: number; fallMs: number; outward: number; travel: number[]; height: number[]; }</code> |  |
+| <code>epRim.appearMs</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epRim.fallMs</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epRim.outward</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epRim.travel</code> | 親を設定時必須 | <code>number[]</code> |  |
+| <code>epRim.height</code> | 親を設定時必須 | <code>number[]</code> |  |
+| <code>epFlex</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>epFlex.frame</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.frameContraction</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.liquid</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.idleMin</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.idleMax</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.idleSpread</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.idleTempo</code> | 親を設定時必須 | <code>{ slow: number; fast: number; fastBpm: number; }</code> | BPMに応じて指標別の振幅を線形に減衰。170以上は下限で固定。 |
+| <code>epFlex.idleTempo.slow</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.idleTempo.fast</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.idleTempo.fastBpm</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.idleVariation</code> | 親を設定時必須 | <code>number</code> | 拍ごとに縦の収縮と右への伸びを同じ割合で最大30%弱める。 |
+| <code>epFlex.rise</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.tremor</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.tremorPeriod</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.resetDuration</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.flashDip</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.firstEjection</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>epFlex.betweenEjections</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>reserveColors</code> | 必須 | <code>string[]</code> |  |
 | <code>blockColors</code> | 必須 | <code>string[]</code> |  |
 | <code>retainedBlockColors</code> | 必須 | <code>string[]</code> | EPとリセット下限の中間の紫。 |
