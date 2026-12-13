@@ -1,4 +1,5 @@
 import cues from 'virtual:voice-index';
+import { BASE_VOICE_PROFILES } from '../data/baseVoice';
 import { VICTORY_DEFAULT_VOICE, type VoiceEvent } from '../data/voices';
 import { audioGain, USER_SETTINGS } from '../models/userSettings';
 import { voiceAllowed, selectBaseVoices, selectVoicePool, type VoiceChoice, type VoiceFacts } from '../models/voiceSelection';
@@ -208,6 +209,12 @@ export class BattleVoice {
   }
   createStream(clip:VoiceClip, gain:GainNode, started:()=>void, ended:(error?:unknown)=>void) {
     return new VoiceStream(clip,this.files[clip.choice.file],this.cache,gameAudioContext(),gain,started,ended);
+  }
+  get baseRhythm() {
+    const p = this.current;
+    if (p?.event !== 'base' || !p.stream?.started) return;
+    const profile = BASE_VOICE_PROFILES[p.file];
+    if (profile?.bpm) return { bpm:profile.bpm, intensity:profile.intensity, elapsed:p.stream.elapsed };
   }
   get playback(): VoicePlayback | undefined {
     const p = this.current;

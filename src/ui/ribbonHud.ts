@@ -4,7 +4,10 @@ import { ignorePortraitHoverOcclusion } from './portraitHover';
 import { RIBBON_HUD as STYLE } from '../data/ui';
 import { GAME_FONT } from './fonts';
 import { paintCanvasText } from './canvasUiText';
-import { clamp, mix, createPlayerOverflow, enemyRelease, type Outlet } from './ribbonMotion';
+import {
+  clamp, mix, createPlayerOverflow, enemyRelease, ejectionBend, idleCompression, riseBend, flashBend,
+  type BaseRhythm, type Outlet,
+} from './ribbonMotion';
 import { ribbon, ribbonPath, reserve, reserveMarker, shield, gradient, playerDrain, enemyEjection } from './ribbonDrawing';
 
 interface Sources {
@@ -15,6 +18,7 @@ interface Sources {
 let serial=0;
 interface EpFrame {
   visible: boolean; width: number; color: number; alpha: number; floor: number;
+  bend: number;
   releaseElapsed?: number; releaseFromMax: boolean;
   overflow?: { elapsed: number; duration: number; outlets: Outlet[] };
   text?: { key: string; apply: () => void };
@@ -46,8 +50,12 @@ export class RibbonHud {
   private epFrame?: EpFrame;
   private epText?: EpFrame['text'];
   private paintedText?: string;
+  private rise=0;
+  private doublePulse=false;
+  private resetStart=-Infinity;
 
-  constructor(private scene: Phaser.Scene,private sources: Sources,private player=false,private overflowBlocked=()=>false,private epDelay=0) {
+  constructor(private scene: Phaser.Scene,private sources: Sources,private player=false,private overflowBlocked=()=>false,private epDelay=0,
+    private baseRhythm?:()=>BaseRhythm|undefined) {
     this.epHistory=new PresentationDelay(epDelay);
     this.width=sources.hpBg.width;this.height=sources.hpBg.height;
     const id=++serial;
@@ -68,9 +76,30 @@ export class RibbonHud {
     if(this.paintedText===undefined||this.epDelay<=0){apply();this.paintedText=key;}
   }
   get epEntryX(): number {return this.sources.epBg.x+(this.epFrame?.floor??clamp(this.sources.epReserveFill.scaleX))*this.width;}
+  peakRise(progress:number,tail?:Parameters<typeof riseBend>[1]):void {
+    this.rise=riseBend(progress,tail);
+  }
+  beginFlash(rapid:boolean):void {
+    this.doublePulse=!rapid&&Math.random()<.5;
+  }
+  private playerBend():number {
+    const fill=this.sources.epFill;
+    if(fill.fillColor===0xffd1ea){
+      this.resetStart=Infinity;
+      return flashBend(fill.alpha,this.doublePulse);
+    }
+    // Effects can hold MAX after the last flash. Recoil with the actual reset.
+    if(this.resetStart===Infinity){
+      if(fill.displayWidth>=this.width-.01&&!this.rise)return 1;
+      this.resetStart=this.clock;
+    }
+    const reset=clamp((this.clock-this.resetStart)/STYLE.epFlex.resetDuration);
+    return mix(this.rise,1,(1-reset)**2);
+  }
   private sampleEp(): EpFrame {
     const s=this.sources;
     return {visible:s.epBg.visible,width:s.epFill.displayWidth,color:s.epFill.fillColor,alpha:s.epFill.alpha,
+      bend:this.player?this.playerBend():0,
       floor:clamp(s.epReserveFill.scaleX),releaseElapsed:this.releaseElapsed,releaseFromMax:this.releaseFromMax,
       overflow:this.overflow?{...this.overflow}:undefined,text:this.epText};
   }
@@ -168,24 +197,28 @@ export class RibbonHud {
     const ep=frame.releaseFromMax&&release?release.value:clamp(frame.width/w);
     const bright=frame.color===0xffd1ea;
     const floor=frame.floor;
+    // Peak and release motion travels with the delayed fill. Breathing follows live audio.
+    const idle=this.player&&!frame.bend?idleCompression(this.baseRhythm?.()):0;
+    const bend=frame.releaseElapsed!==undefined?ejectionBend(frame.releaseElapsed):frame.bend-idle;
+    const spread=idle&&ep>floor?Math.min((1-ep)*.5,STYLE.epFlex.idleSpread*idle/STYLE.epFlex.idleMax/w):0;
     // Empty, unchanged bars have no liquid motion. Repeated HUD updates within
     // the same liquid-animation frame also reuse the uploaded texture.
     const animated=frame.visible&&ep>0;
-    const epSignature=JSON.stringify([frame.visible,ep,bright,floor,frame.alpha,frame.releaseFromMax,
+    const epSignature=JSON.stringify([frame.visible,ep,bright,floor,frame.alpha,bend,spread,frame.releaseFromMax,
       release?.complete?undefined:frame.releaseElapsed,frame.overflow?.elapsed,frame.overflow?.duration,
       animated?Math.floor(this.clock*Math.max(1,STYLE.fps)/1000):0]);
     if(epSignature===this.lastEpPaint&&this.lastEpOutlets===frame.overflow?.outlets)return;
     this.lastEpPaint=epSignature;this.lastEpOutlets=frame.overflow?.outlets;
     const ctx=this.prepare(this.epTexture);
     if(frame.visible){
-      ribbon(ctx,w,h,ep,bright?['#ffc0e0','#ffd1ea','#fff1f9']:STYLE.epColors,this.clock/1000,true,Boolean(release)&&frame.releaseFromMax,frame.alpha);
-      reserve(ctx,w,h,floor);
+      ribbon(ctx,w,h,ep+spread,bright?['#ffc0e0','#ffd1ea','#fff1f9']:STYLE.epColors,this.clock/1000,true,Boolean(release)&&frame.releaseFromMax,frame.alpha,bend);
+      reserve(ctx,w,h,floor,bend);
       if(this.player)this.paintLabel(ctx,'EP','#ffc9eb');
-      if(frame.overflow)playerDrain(ctx,0,0,w,h,frame.overflow.elapsed/frame.overflow.duration,floor,true,frame.overflow.outlets);
+      if(frame.overflow)playerDrain(ctx,0,0,w,h,frame.overflow.elapsed/frame.overflow.duration,floor,true,frame.overflow.outlets,bend);
     }
     if(release)enemyEjection(ctx,0,0,w,h,release.pulses,true);
     // Keep the boundary above droplets. No floor caption or extra vertical lane.
-    if(frame.visible&&this.player)reserveMarker(ctx,w,h,floor);
+    if(frame.visible&&this.player)reserveMarker(ctx,w,h,floor,bend);
     this.epTexture.refresh();
   }
   private paintLabel(ctx: CanvasRenderingContext2D,text: string,color: string): void {

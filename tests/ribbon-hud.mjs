@@ -11,7 +11,48 @@ const load=(file,names,dependencies={})=>{
  return new Function(...Object.keys(dependencies),js+';return {'+names.join(',')+'};')(...Object.values(dependencies));
 };
 const {RIBBON_HUD:STYLE}=load('src/data/ui.ts',['RIBBON_HUD']);
-const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','createPlayerOverflow','clamp','mix'],{RIBBON_HUD:STYLE});
+const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','createPlayerOverflow','clamp','mix','idleCompression','ejectionBend','flashBend','riseBend'],{RIBBON_HUD:STYLE});
+const {peakRiseTail}=load('src/models/peakTiming.ts',['peakRiseTail']);
+const {ribbonPath}=load('src/ui/ribbonDrawing.ts',['ribbonPath'],{RIBBON_HUD:STYLE,...motion});
+
+test('frame and liquid keep fixed ends and a visible rim at full expansion',()=>{
+ function edges(pad,bend){
+  const curves=[];
+  let y;
+  const line=(_,v)=>{y=v;};
+  ribbonPath({beginPath(){},moveTo:line,lineTo:line,closePath(){},
+    bezierCurveTo:(_,a,_x,b,_end,c)=>curves.push([y,a,b,c])},-pad,-pad,190+2*pad,16+2*pad,bend);
+  return curves.map(([a,b,c,d])=>t=>a*(1-t)**3+3*b*t*(1-t)**2+3*c*t*t*(1-t)+d*t**3);
+ }
+ for(const sign of [-1,1]){
+  const outer=edges(4,sign*STYLE.epFlex.frame),inner=edges(0,sign*STYLE.epFlex.liquid);
+  for(let i=0;i<2;i++){
+   const neutral=edges(0,0)[i];
+   assert.equal(inner[i](0),neutral(0));assert.equal(inner[i](1),neutral(1));
+   assert.ok(Math.abs(inner[i](.5)-neutral(.5))>STYLE.epFlex.frame);
+   for(let j=0;j<=100;j++)assert.ok((inner[i](j/100)-outer[i](j/100))*(i===0?1:-1)>1);
+  }
+ }
+});
+
+test('EP pressure follows the timed retreat, flash cadence and the two ejection stages',()=>{
+ const {riseBend,flashBend,ejectionBend}=motion;
+ const tail=peakRiseTail(160,3500,620);
+ const at=ms=>riseBend(ms/tail.duration,tail);
+ assert.equal(riseBend(1),at(0));
+ assert.ok(at(65)<at(0));
+ assert.ok(at(tail.pass)<at(tail.pass*1.5));
+ assert.equal(Math.abs(at(tail.pass*2)),0);
+ assert.ok(at(tail.pass*3)<at(tail.pass*2.5));
+ assert.equal(at(tail.duration),riseBend(1));
+ assert.ok(flashBend(.35,false)<flashBend(.675,false));
+ assert.ok(flashBend(.35,true)>flashBend(.675,true));
+ const [a,b]=STYLE.enemyPulses;
+ const release=t=>ejectionBend((t-a.start)*STYLE.enemyReleaseDuration);
+ assert.ok(release((a.start+a.end)/2)<release(b.start));
+ assert.ok(release((b.start+b.end)/2)<release((a.start+a.end)/2));
+ assert.equal(release(1),0);
+});
 
 test('enemy release starts at MAX, has two separated stages and overlaps the original drain start',()=>{
  const {enemyRelease:release}=motion;
@@ -49,14 +90,40 @@ const ejections=[];
 const drawing={ribbon:(...args)=>calls.push(args),ribbonPath:noop,reserve:noop,reserveMarker:noop,shield:noop,gradient:()=>'',playerDrain:noop,enemyEjection:(...args)=>ejections.push(args)};
 const {PresentationDelay}=load('src/models/presentationDelay.ts',['PresentationDelay']);
 const {ignorePortraitHoverOcclusion,portraitIsExposed}=load('src/ui/portraitHover.ts',['ignorePortraitHoverOcclusion','portraitIsExposed']);
-const {RibbonHud}=load('src/ui/ribbonHud.ts',['RibbonHud'],{STYLE,PresentationDelay,ignorePortraitHoverOcclusion,GAME_FONT:'sans-serif',...motion,...drawing});
-function fresh(blocked=()=>false,delay=0){
+const {RibbonHud}=load('src/ui/ribbonHud.ts',['RibbonHud'],{STYLE,PresentationDelay,ignorePortraitHoverOcclusion,GAME_FONT:'sans-serif',paintCanvasText:noop,...motion,...drawing});
+function fresh(blocked=()=>false,delay=0,baseRhythm){
  const events=new EventEmitter(),textures=new Map(),tweens=[];
  const scene={events,add:{image:()=>new Shape()},textures:{createCanvas(key,width,height){const t={key,width,height,context,refreshCount:0,refresh(){this.refreshCount++;}};textures.set(key,t);return t;},remove:key=>textures.delete(key)},tweens:{killTweensOf:noop,add:t=>tweens.push(t)}};
  const sources={hpBg:new Shape(),hpFill:new Shape(),epBg:new Shape(28,79),epFill:new Shape(),epReserveFill:new Shape()};
- const hud=new RibbonHud(scene,sources,false,blocked,delay);
+ const hud=new RibbonHud(scene,sources,!!baseRhythm,blocked,delay,baseRhythm);
  return {hud,scene,sources,textures,tweens,tick:delta=>events.emit('update',0,delta)};
 }
+
+test('idle compression uses live voice time, peak motion follows delayed EP, model width never changes',()=>{
+ const beat={bpm:60,elapsed:380,intensity:20};
+ const light=motion.idleCompression(beat);
+ beat.intensity=95;
+ assert.ok(motion.idleCompression(beat)>light);
+ assert.equal(motion.idleCompression({...beat,elapsed:1380}),motion.idleCompression(beat));
+ assert.equal(motion.idleCompression({...beat,bpm:120,elapsed:500}),0);
+ const {hud,sources,tick}=fresh(()=>false,620,()=>beat);
+ sources.epFill.displayWidth=95;tick(40);tick(620);
+ assert.ok(calls.at(-1)[3]>.5&&calls.at(-1)[3]<.51);
+ assert.ok(calls.at(-1)[9]<0);
+ beat.elapsed=1000;tick(40);
+ assert.equal(calls.at(-1)[3],.5);
+ hud.peakRise(1);tick(40);
+ assert.equal(calls.at(-1)[9],0);
+ tick(620);assert.equal(calls.at(-1)[9],-STYLE.epFlex.rise);
+ hud.peakRise(0);hud.beginFlash(true);sources.epFill.fillColor=0xffd1ea;sources.epFill.displayWidth=190;
+ tick(40);tick(620);assert.equal(calls.at(-1)[9],1);
+ sources.epFill.fillColor=0;tick(100);tick(620);
+ assert.equal(calls.at(-1)[9],1,'hold until EP drops');
+ sources.epFill.displayWidth=95;tick(40);tick(100);tick(620);
+ assert.equal(calls.at(-1)[9],0);
+ assert.equal(sources.epFill.displayWidth,95);
+ hud.destroy();
+});
 
 test('EP overflow padding exposes the portrait while the gauge and other foreground UI still block it',()=>{
  const {hud}=fresh(),portrait={visible:true};
@@ -147,6 +214,7 @@ test('new EP hits and defeat do not cut off the second ejection; no delay is add
  hud.cancelEnemyRelease();sources.epFill.displayWidth=95;tick(200);
  assert.equal(calls.at(-1)[3],.5);assert.equal(calls.at(-1)[7],false);
  assert.ok(ejections.at(-1)[5].length>0,'second ejection is still active');
+ assert.ok(calls.at(-1)[9]<0,'the frame still contracts with the second stream');
  sources.epBg.visible=false;const count=calls.length;tick(40);
  assert.equal(hud.ep.visible,true);assert.equal(calls.length,count,'only particles remain after defeat');
  tick(STYLE.enemyReleaseDuration);assert.equal(hud.releaseElapsed,undefined);assert.equal(hud.ep.visible,false);

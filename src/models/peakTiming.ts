@@ -78,7 +78,7 @@ export function peakRiseTail(remaining: number, untilCore: number, displayDelay:
     }
     return ordinary + (progress - ordinary) * resistance;
   };
-  return { duration, ease };
+  return { duration, ease, extra, pass };
 }
 
 export function extraPeakCycle(index: number, base: number, core: {start:number; end:number} | undefined, delay: number) {

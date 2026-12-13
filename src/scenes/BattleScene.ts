@@ -3943,7 +3943,8 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const ribbon = new RibbonHud(this, { hpBg, hpFill, epBg, epFill, epReserveFill }, owner === 'player',
-      () => Boolean(this.isModalOpen() || this.conversation), EP_HEART_EFFECT.travelDuration);
+      () => Boolean(this.isModalOpen() || this.conversation), EP_HEART_EFFECT.travelDuration,
+      owner === 'player' ? () => this.voice?.baseRhythm : undefined);
     return { hpBg, hpFill, hpText, ribbon, epBg, epFill, epText, epMaxText, epReserveFill, hasEp, hpX: x, hpY: y, epX: x, epY };
   }
 
@@ -7663,6 +7664,8 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.killTweensOf(bars.epFill);
     bars.epFill.setFillStyle(0xffd1ea);
     bars.epFill.setAlpha(1);
+    const pulse = () => bars.ribbon.beginFlash(flashCount === 1 && step === ORGASM_FLASH_STEP_DURATION);
+    pulse();
 
     return new Promise((resolve) => {
       let settled = false;
@@ -7683,6 +7686,7 @@ export class BattleScene extends Phaser.Scene {
         duration: step,
         yoyo: true,
         repeat: Math.max(0, flashCount - 1),
+        onRepeat: pulse,
         onComplete: settle,
         onStop: settle,
       });
@@ -7825,6 +7829,7 @@ export class BattleScene extends Phaser.Scene {
       this.tweens.killTweensOf(bars.epFill);
     }
     if (hearts) void flyEpHearts(this, hearts);
+    const contract = owner === 'player' && ep >= maxEp && !preserveFlash;
     return new Promise((resolve) => {
       let settled = false;
       const settle = () => {
@@ -7832,6 +7837,7 @@ export class BattleScene extends Phaser.Scene {
           return;
         }
         settled = true;
+        if (contract) bars.ribbon.peakRise(0);
         if (owner === 'player') {
           this.playerOrgasmBarOverride = false;
         } else {
@@ -7848,12 +7854,15 @@ export class BattleScene extends Phaser.Scene {
           displayWidth: from + (targetWidth - from) * Math.SQRT1_2,
           duration: duration / 2,
           ease: peakRiseHead,
+          onUpdate: (tween: Phaser.Tweens.Tween) => bars.ribbon.peakRise(tween.data[0].progress),
           onStop: settle,
           onComplete: () => {
             const untilCore = this.voice?.peakTiming(peakHit)?.start ?? 0;
+            const tail = peakRiseTail(duration / 2, untilCore, EP_HEART_EFFECT.travelDuration);
             this.tweens.add({
               targets: bars.epFill, displayWidth: targetWidth,
-              ...peakRiseTail(duration / 2, untilCore, EP_HEART_EFFECT.travelDuration),
+              duration: tail.duration, ease: tail.ease,
+              onUpdate: (tween: Phaser.Tweens.Tween) => bars.ribbon.peakRise(tween.data[0].progress, tail),
               onComplete: settle, onStop: settle,
             });
           },
@@ -7865,6 +7874,7 @@ export class BattleScene extends Phaser.Scene {
         displayWidth: targetWidth,
         duration,
         ease: 'Sine.easeOut',
+        onUpdate: contract ? (tween: Phaser.Tweens.Tween) => bars.ribbon.peakRise(tween.data[0].progress) : undefined,
         onComplete: settle,
         onStop: settle,
       });
@@ -8663,6 +8673,7 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.killTweensOf(this.playerBars.epFill);
     this.playerBars.epFill.setFillStyle(0xffd1ea);
     this.playerBars.epFill.setAlpha(1);
+    this.playerBars.ribbon.beginFlash(true);
 
     const pulse = () => { void this.playerPortraitFlash.orgasm(1, ORGASM_FLASH_CYCLE_DURATION); };
     pulse();
