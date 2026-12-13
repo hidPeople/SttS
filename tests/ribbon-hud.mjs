@@ -360,19 +360,31 @@ test('ending repeated overflow finishes the current cycle and is token-safe; ful
  hud.impactBlock(5,0,true);assert.equal(hud.blockHit.broken,true);hud.destroy();
 });
 
-test('only the last overflow leaves rim drops, with the same four mouths and the HUD delay',()=>{
+test('all overflow cycles stain the rim, but only the last leaves hanging drops after the HUD delay',()=>{
  const {hud,sources,tick}=fresh(()=>false,620,()=>undefined);
- hud.startOverflow(160);tick(810);
- const stopLoop=hud.startOverflow(800,'continuous');tick(840);stopLoop();tick(800);
- assert.equal(hud.rim,undefined);
+ const cycle=(position,ms=800)=>{
+  const outlet={position,radius:4,drift:0,delay:0,cycle:1};
+  hud.overflow.outlets=[outlet];
+  tick(ms);
+  assert.equal(hud.rim.drops.length,0);
+  return motion.outletMouth(outlet,190,0).x;
+ };
+ hud.startOverflow(160);
+ const marks=[cycle(.1)];
+ const stopLoop=hud.startOverflow(800,'continuous');
+ marks.push(cycle(.2));stopLoop();marks.push(cycle(.3));
  const stop=hud.startOverflow(800,'last');
- tick(810); // extension with a new set of mouths
+ marks.push(cycle(.4)); // extension with a new set of mouths
+ assert.deepEqual(hud.rim.marks.map(m=>m.x),marks);
  const outlets=hud.overflow.outlets;
  sources.epReserveFill.scaleX=.9;
  tick(600);stop();tick(200);
- assert.equal(hud.epFrame.rim,undefined);
+ assert.deepEqual(hud.epFrame.rim.marks.map(m=>m.x),marks);
+ assert.equal(hud.epFrame.rim.drops.length,0);
  tick(620);
  const rim=hud.epFrame.rim;
+ assert.deepEqual(rim.marks.slice(0,4).map(m=>m.x),marks);
+ assert.ok(rim.marks.length>4);
  assert.equal(rim.drops.length,4);
  assert.deepEqual(rim.drops.map(d=>d.x),outlets.map(o=>motion.outletMouth(o,190,.9).x));
  assert.equal(hud.epFrame.rimElapsed,0);
@@ -400,7 +412,7 @@ test('only the last overflow leaves rim drops, with the same four mouths and the
 test('rim drops pan out, move away from center, ease inward and detach within the flash',()=>{
  const w=190;
  const outlets=[0,.45,.55,1].map(position=>({position,radius:4,drift:0,delay:0,cycle:1}));
- const rim=motion.stainRim(undefined,outlets,w,0,0,()=>.5);
+ const rim=motion.stainRim(undefined,outlets,w,0,0,true,()=>.5);
  for(const d of rim.drops){
   const pose=(ms,pull=0,release)=>motion.rimDropPose(d,w,ms,pull,release);
   assert.equal(pose(0).pan,0);
@@ -418,14 +430,14 @@ test('rim drops pan out, move away from center, ease inward and detach within th
   assert.equal(pose(460,0,release).fall,1);
  }
  let state=rim;
- for(let n=1;n<=200;n++)state=motion.stainRim(state,outlets,w,n/220,n,()=>.5);
+ for(let n=1;n<=200;n++)state=motion.stainRim(state,outlets,w,n/220,n,true,()=>.5);
  assert.ok(state.marks.length<=w);
 });
 
 test('outer drops stagger their fall and short pulls recover at the new position across batches',()=>{
  const w=190,release={duration:500,outward:1,pan:1};
  const outlets=[0,.47,.68,1].map(position=>({position,radius:4,drift:0,delay:0,cycle:1}));
- const rim=motion.stainRim(undefined,outlets,w,0,0,()=>.1);
+ const rim=motion.stainRim(undefined,outlets,w,0,0,true,()=>.1);
  const [left,near,far,right]=rim.drops;
  assert.equal(near.falls&&far.falls,true);
  const t=(near.moveFraction+far.moveFraction)*release.duration/2;
@@ -436,7 +448,12 @@ test('outer drops stagger their fall and short pulls recover at the new position
   assert.equal(pose(d,d.moveFraction*release.duration).pull,1);
   assert.deepEqual(pose(d,800),{x:d.target,pan:1,pull:0,fall:0});
  }
- const next=motion.stainRim({...rim,release},outlets,w,0,800,()=>.1);
+ const intermediate=motion.stainRim({...rim,release},outlets,w,.35,250,false);
+ assert.ok(intermediate.marks.length>rim.marks.length);
+ assert.equal(intermediate.drops,rim.drops);
+ assert.equal(intermediate.start,rim.start);
+ assert.equal(intermediate.release,release);
+ const next=motion.stainRim(intermediate,outlets,w,0,800,true,()=>.1);
  assert.equal(next.drops.length,6);
  assert.deepEqual(next.drops.slice(0,2).map(d=>d.x),[left.target,right.target]);
  assert.deepEqual(next.drops.map(d=>motion.rimDropPose(d,w,0,0).pan),[1,1,0,0,0,0]);
@@ -449,7 +466,7 @@ test('about 30% of real outlets in each outer tenth leave beads behind',()=>{
  const edges=[{count:0,kept:0},{count:0,kept:0}];
  for(let i=0;i<25000;i++){
   const outlets=motion.createPlayerOverflow(random);
-  for(const d of motion.stainRim(undefined,outlets,190,0,0,random).drops){
+  for(const d of motion.stainRim(undefined,outlets,190,0,0,true,random).drops){
    const edge=d.x<=19?edges[0]:d.x>=171?edges[1]:null;
    if(edge){edge.count++;if(!d.falls)edge.kept++;}
   }
@@ -462,8 +479,11 @@ test('about 30% of real outlets in each outer tenth leave beads behind',()=>{
 test('a one-flash overflow outlives the flash and EP reset without blocking; next climax replaces it',()=>{
  const {hud,sources,tick}=fresh();hud.startOverflow(160);
  const first=hud.overflow;assert.equal(first.duration,STYLE.playerDrain.minDuration);
+ first.outlets=[.1,.27].map(delay=>({position:delay,radius:4,drift:0,delay,cycle:1}));
  tick(160);sources.epFill.displayWidth=95;tick(40);assert.equal(hud.overflow,first);
  hud.startOverflow(160);assert.notEqual(hud.overflow,first);assert.equal(hud.overflow.elapsed,0);
+ assert.deepEqual(hud.rim.marks,[motion.outletMouth(first.outlets[0],190,0)]);
+ assert.equal(hud.rim.drops.length,0);
  tick(STYLE.playerDrain.minDuration-1);assert.ok(hud.overflow);
  tick(1);assert.equal(hud.overflow,undefined);assert.equal(sources.epFill.displayWidth,95);hud.destroy();
 });
@@ -473,7 +493,10 @@ test('important waits finish existing overflow but suspend new cycles until ever
  tick(100);const resume=hud.pauseOverflowStarts(),resumeNested=hud.pauseOverflowStarts();
  tick(100);assert.equal(run.elapsed,200,'in-flight droplets continue');
  const outlets=run.outlets;tick(run.duration);assert.equal(run.elapsed,run.duration);assert.equal(run.outlets,outlets);
+ const stained=hud.rim;
+ assert.ok(stained.marks.length);
  resume();resume();tick(run.duration);assert.equal(run.outlets,outlets,'nested wait still blocks restart');
+ assert.equal(hud.rim,stained);
  resumeNested();tick(40);assert.equal(run.elapsed,0);assert.notEqual(run.outlets,outlets);hud.destroy();
 });
 

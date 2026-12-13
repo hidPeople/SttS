@@ -159,16 +159,15 @@ export class RibbonHud {
   startEnemyRelease(): void {this.releaseElapsed=0;this.releaseFromMax=true;this.wet=1;}
   // A new EP hit takes over the gauge immediately, but already-emitted liquid finishes.
   cancelEnemyRelease(): void {this.releaseFromMax=false;}
-  private finishOverflow():void {
+  private recordOverflowCycle(leaveDrops:boolean):void {
     const run=this.overflow;
-    if(run?.last){
-      const outlets=run.outlets.filter(o=>o.delay<run.elapsed/run.duration);
-      if(outlets.length)this.rim=stainRim(this.rim,outlets,this.width,run.floor,this.clock);
-    }
-    this.overflow=undefined;
+    if(!run)return;
+    const outlets=run.outlets.filter(o=>o.delay<run.elapsed/run.duration);
+    if(outlets.length)this.rim=stainRim(this.rim,outlets,this.width,run.floor,this.clock,leaveDrops);
   }
   startOverflow(duration: number,mode:'once'|'continuous'|'last'='once'): () => void {
-    this.finishOverflow();
+    // A short flash can be replaced before its overflow completes.
+    if(this.overflow)this.recordOverflowCycle(this.overflow.last);
     const runDuration=Math.max(1,duration,STYLE.playerDrain.minDuration);
     // Keep snapshots immutable: the visible ribbon can still be showing the previous hit.
     if(this.rim?.drops.length&&!this.rim.release){
@@ -198,13 +197,19 @@ export class RibbonHud {
       // visual until the model resets; never flash back to full between the two.
       if(enemyRelease(this.releaseElapsed).complete&&(!this.releaseFromMax||this.sources.epFill.displayWidth<.1))this.releaseElapsed=undefined;
     }
-    if(this.overflow){
-      if(this.overflow.elapsed<this.overflow.duration)this.overflow.floor=clamp(this.sources.epReserveFill.scaleX);
-      this.overflow.elapsed+=delta;
-      if(this.overflow.elapsed>=this.overflow.duration){
-        if(!this.overflow.repeat)this.finishOverflow();
-        else if(this.overflowStartPauses>0||this.overflowBlocked())this.overflow.elapsed=this.overflow.duration;
-        else {this.overflow.elapsed=0;this.overflow.outlets=createPlayerOverflow();}
+    const run=this.overflow;
+    if(run){
+      const advancing=run.elapsed<run.duration;
+      if(advancing)run.floor=clamp(this.sources.epReserveFill.scaleX);
+      run.elapsed=Math.min(run.elapsed+delta,run.duration);
+      if(run.elapsed>=run.duration){
+        // Stamp each set of mouths once, even if the next cycle is paused.
+        const leaveDrops=run.last&&!run.repeat;
+        if(advancing||leaveDrops)this.recordOverflowCycle(leaveDrops);
+        if(!run.repeat)this.overflow=undefined;
+        else if(!this.overflowStartPauses&&!this.overflowBlocked()){
+          run.elapsed=0;run.outlets=createPlayerOverflow();
+        }
       }
     }
     if(this.rim?.release&&this.clock-this.rim.start>=this.rim.release.duration+STYLE.epRim.fallMs){

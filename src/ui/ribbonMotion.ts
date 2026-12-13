@@ -103,16 +103,18 @@ export function settleRim(state:RimState,w:number,random=Math.random):RimState {
   const drops=state.drops.filter(d=>!d.falls).map(d=>planRimDrop({...d,x:d.target},w,true,random));
   return {marks:state.marks,drops,start:state.start};
 }
-export function stainRim(previous:RimState|undefined,outlets:Outlet[],w:number,floor:number,clock:number,random=Math.random):RimState {
+export function stainRim(previous:RimState|undefined,outlets:Outlet[],w:number,floor:number,clock:number,leaveDrops:boolean,random=Math.random):RimState {
   const marks=previous?.marks.slice()??[];
-  const drops=previous?settleRim(previous,w,random).drops.filter(d=>d.retained):[];
+  const drops=leaveDrops&&previous?settleRim(previous,w,random).drops.filter(d=>d.retained):[];
   for(const outlet of outlets){
     const {x,radius}=outletMouth(outlet,w,floor);
     if(!radius)continue;
     // Merge subpixel repeats to bound the permanent layer even in long battles.
     if(!marks.some(mark=>Math.abs(mark.x-x)<1))marks.push({x,radius});
-    drops.push(planRimDrop({x,radius,drift:outlet.drift,height:mix(rim.height[0],rim.height[1],random())},w,false,random));
+    if(leaveDrops) drops.push(planRimDrop({x,radius,drift:outlet.drift,height:mix(rim.height[0],rim.height[1],random())},w,false,random));
   }
+  // Intermediate stains must not restart or settle the previous hanging drops.
+  if(!leaveDrops&&previous)return marks.length===previous.marks.length?previous:{...previous,marks};
   return {marks,drops,start:clock};
 }
 export function rimDropPose(drop:RimDrop,w:number,elapsed:number,outward:number,release?:RimState['release']){
