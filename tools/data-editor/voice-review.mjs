@@ -34,6 +34,7 @@ export async function loadVoiceReview(root, name) {
         headTouch: saved && !stale ? saved.headTouch ?? [] : [],
         aftershockBreath: saved && !stale ? saved.aftershockBreath ?? [] : [],
         hpDamage: saved && !stale ? saved.hpDamage ?? [] : [],
+        gaggedRelease: saved && !stale ? saved.gaggedRelease ?? [] : [],
         manual: saved && !stale ? saved.manual ?? [] : [],
         removed: saved && !stale ? saved.removed ?? [] : [] };
 }
@@ -96,6 +97,8 @@ export async function saveVoiceReview(root, data) {
     if (breath.length) saved.aftershockBreath = breath;
     const hpDamage = validateIntervals(data.hpDamage === undefined ? current.hpDamage : data.hpDamage, boundaries, 'HPダメージ区間');
     if (hpDamage.length) saved.hpDamage = hpDamage;
+    const gaggedRelease = validateIntervals(data.gaggedRelease === undefined ? current.gaggedRelease : data.gaggedRelease, boundaries, 'Gagged解除区間');
+    if (gaggedRelease.length) saved.gaggedRelease = gaggedRelease;
     if (peakEnds.length) saved.peakEnds = peakEnds;
     if (manual.length) saved.manual = [...manual].sort((a,b) => a-b);
     if (removed.length) saved.removed = removed.map(({start,enabled,stopOnly}) =>

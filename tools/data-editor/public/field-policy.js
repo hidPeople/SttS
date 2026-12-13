@@ -53,6 +53,16 @@ export function numericPolicy(key, context = {}) {
         if (key === 'duration') return { step: 10, min: 0, exclusiveMin: true };
     }
     if (context.declaration === 'RIBBON_HUD') {
+        if (['fresh', 'faded', 'faint', 'dropFollow', 'flareChance', 'idleMin', 'idleMax', 'idleVariation',
+            'rise', 'tremor', 'flashDip', 'firstEjection', 'betweenEjections'].includes(key))
+            return { step: .01, min: 0, max: 1, exclusiveMin: key === 'idleMax' };
+        if (['fadeMs', 'appearMs', 'fallMs', 'tremorPeriod', 'resetDuration'].includes(key))
+            return { step: 5, min: 0, exclusiveMin: true };
+        if (key === 'travel') return { step: .01, min: 0, max: .5, exclusiveMin: true };
+        if (['height', 'dropSpacing'].includes(key)) return { step: .1, min: 0, exclusiveMin: true };
+        if (['frame', 'frameContraction', 'liquid', 'outward', 'idleSpread', 'slow', 'fast'].includes(key))
+            return { step: .05, min: 0 };
+        if (key === 'fastBpm') return { step: 1, min: 0, exclusiveMin: true };
         if (['blockTopOffset', 'shieldOffsetX', 'drift'].includes(key)) return { step: .5 };
         if (['start', 'end', 'remaining', 'delay'].includes(key)) return { step: .01, min: 0, max: 1 };
         if (['cycle', 'radius', 'rightBias'].includes(key)) return { step: .01, min: 0, exclusiveMin: true };

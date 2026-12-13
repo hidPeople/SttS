@@ -75,7 +75,7 @@ export const help = {
     reserveColors: 'EPリセット下限領域のグラデーション3色。#RRGGBB。',
     nameGap: '名前本文の下端とHPバー上端の間隔px。ゲージや立ち絵は移動しません。',
     enemyReleaseDuration: '敵の放出速度の基準ms。先頭の待機を省いてMAX到達時から開始し、HPドレインとは並行。',
-    enemyPulses: '敵の放出タイミング。start/endは全体比、remainingは放出後EP比。開始順に並べ、最後のremainingを0にします。',
+    enemyPulses: '敵の放出タイミング。収縮に先頭2回を使用するため2件以上必要です。start/endは全体比、remainingは放出後EP比。開始順に並べ、最後のremainingを0にします。',
     enemyEjection: '敵の右向き放出。streamCount/dropletCountは本数・個数、その他は幅・飛距離・散らばりpx。',
     playerDrain: 'プレイヤーの雫。現在の下限より右に密集させ、開始ごとに位置・量・順序を抽選。minDurationは点滅が短い時も流す最低時間ms。delay/cycle/radius/driftは最小・最大の2値。',
     minDuration: '溢れ演出の最低時間ms。点滅終了後も他の処理と並行して流し切ります。次の絶頂で上書き。正の値。',
@@ -408,4 +408,43 @@ export const help = {
     textureKey: '画像のロードに使うキー。重複させないでください。', animationKey: 'アニメーションの登録キー。重複させないでください。', source: 'assets/spriteまたはassets/image/characterフォルダ内の画像。URL式は本体ソースの相対パスとして保存します。', frameWidth: 'シート内の1コマの横幅（px）。', frameHeight: 'シート内の1コマの縦幅（px）。', frameCount: '左上から横方向に読むコマ数。', frameRate: '1秒当たりのコマ数。', displayWidth: 'ゲーム内の表示幅（px）。', displayHeight: 'ゲーム内の表示高さ（px）。', bodyOffsetY: '表示中心の上下補正（px）。', attackAnimationTimeScale: '攻撃時のアニメーション速度倍率。', opaqueBounds: '全コマを通した不透明領域。right/bottomを含む境界です。', left: '不透明領域の左端（px）。', right: '不透明領域の右端（px、含む）。', top: '不透明領域の上端（px）。', bottom: '不透明領域の下端（px、含む）。', size: 'ゲーム内表示の幅と高さ（px）。',
     temporary: '一時カードとして扱うか。', vanish: '使用時に消滅するか。', playCondition: '互換用の使用条件。新しい複合条件は conditions で設定できます。', counter: 'レリックの初期カウンター。', part: '部位キー。', names: '段階別の部位名。', label: '敵行動などに表示する名称。'
 };
-export function explain(key, schema, property) { return [help[key] ?? `${key} を設定します。選択肢・構造は本体の型定義から自動取得しています。`, property?.doc, `型: ${schema?.name ?? 'TypeScript式'}`, property?.origin ? `定義: ${property.origin}` : ''].filter(Boolean).join('\n'); }
+// Names like height and frame have different meanings in other forms.
+const ribbonHelp = {
+    epResidue: 'EPバー内の液跡と下端の雫。濃さは fresh ≧ faded ≧ faint の順です。',
+    fresh: '付着したターンとその翌ターンの濃さ（0～1）。',
+    faded: '最初のフェード後の濃さ（0～1）。',
+    faint: '2回目のフェード後、戦闘中に残る濃さ（0～1）。',
+    fadeMs: '液跡が1段階薄くなる時間（正のms）。戦闘は止まりません。',
+    dropSpacing: '枠内の雫の間隔の目安（正のpx）。小さいほど雫が増えます。',
+    dropFollow: '枠内の雫が縁の変形に追従する割合（0～1）。0.5で半分。',
+    flareChance: '液跡が途中から左右に広がり、下端まで届く確率（0～1）。',
+    epRim: '黒枠の下に残る雫。膨張時に中央へ寄り、届かない雫は移動先に残ります。',
+    appearMs: '黒枠の裏から雫が現れる時間（正のms）。',
+    fallMs: '中央へ寄った雫が落ちる時間（正のms）。',
+    outward: '収縮時に雫が外側へ動く距離（0以上のpx）。',
+    travel: '中央へ移動できる距離の抽選範囲。バー幅に対する比率で最小・最大の2値（0超～0.5）。',
+    height: '黒枠下の雫の高さ。最小・最大の2値（正のpx）。',
+    epFlex: 'EPバーの収縮・膨張。振幅1での変位は中央で最大になり、両端や数値は動きません。',
+    frame: '膨張時の黒枠の変位（中央の片側、0以上のpx）。',
+    frameContraction: '収縮時の黒枠の変位（中央の片側、0以上のpx）。',
+    liquid: 'ピンクと紫の液体の変位（中央の片側、0以上のpx）。',
+    idleMin: 'ベースボイスの指標0での待機収縮の振幅（0～1）。idleMax以下。',
+    idleMax: '指標100での待機収縮の振幅（0超～1）。テンポ補正前の値です。',
+    idleSpread: '待機収縮時に液面が右へ伸びる最大幅（0以上のpx）。',
+    idleTempo: 'ベースボイスのBPMに応じて、待機収縮の倍率をslowからfastまで直線的に変えます。',
+    slow: '低速側の基準倍率（0以上）。1で等倍。',
+    fast: 'fastBpm以上で使う倍率（0以上）。小さいほど速い拍での収縮が弱まります。',
+    fastBpm: '倍率がfastに到達するテンポ（正のBPM）。',
+    idleVariation: '拍ごとに収縮と右への伸びを同時に弱める最大割合（0～1）。0で変化なし。',
+    rise: 'EP上昇時の収縮の基準振幅（0～1）。絶頂しない場合もダメージ量に応じて使用します。',
+    tremor: '上昇の途中で待つ間に加える収縮の振幅（0～1）。',
+    tremorPeriod: '上昇中の小刻みな収縮1回の周期（正のms）。',
+    resetDuration: 'EPがリセット下限に戻るとき、太さが元に戻る時間（正のms）。',
+    flashDip: '点滅時に膨張を一時的に弱める量（0～1）。',
+    firstEjection: '敵の1回目の放出での収縮の振幅（0～1）。2回目のピークは1です。',
+    betweenEjections: '敵の1回目と2回目の放出の間に残す収縮の振幅（0～1）。',
+};
+export function explain(key, schema, property, declaration) {
+    const specific = declaration === 'RIBBON_HUD' ? ribbonHelp[key] : undefined;
+    return [specific ?? help[key] ?? `${key} を設定します。選択肢・構造は本体の型定義から自動取得しています。`, property?.doc, `型: ${schema?.name ?? 'TypeScript式'}`, property?.origin ? `定義: ${property.origin}` : ''].filter(Boolean).join('\n');
+}

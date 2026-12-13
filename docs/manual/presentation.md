@@ -130,6 +130,12 @@ PLAYER_PORTRAIT_FLASHはdamageColor、damageCycleDuration、damageFlashCount、o
 | epResidue.dropSpacing / dropFollow / flareChance | 枠内の雫の間隔（正のpx）、縁の変形に追従する割合と液跡が下端で広がる確率（各0～1）。雫はEPが再び覆った部分だけ配置を更新 |
 | epRim.appearMs / fallMs / outward | 黒枠下の雫が現れる時間と落下時間（正のms）、収縮で外側へ動く距離（非負px） |
 | epRim.travel / height | 中央への移動距離の抽選範囲（バー幅に対する比率、0超～0.5）と雫の高さ（正のpx）。各々 `[最小, 最大]`。中央付近に届かなかった雫は移動先に残り、次の膨張で再び動く |
+| epFlex.frame / frameContraction / liquid | 振幅1での黒枠の膨張／収縮／液体の変位。バー中央の片側で測った非負px |
+| epFlex.idleMin / idleMax / idleSpread / idleVariation | 指標0／100での待機振幅（0～1、最小≦最大、最大は正）、右への最大伸び幅（非負px）、拍ごとに両方を弱める最大割合（0～1） |
+| epFlex.idleTempo.slow / fast / fastBpm | BPMに応じて低速側倍率から高速側倍率まで直線補間。倍率は非負、1で等倍。fastBpm（正のBPM）以上ではfastで固定 |
+| epFlex.rise / tremor / flashDip | 上昇時の収縮／待機中の追加収縮／点滅時に膨張を弱める量（各0～1） |
+| epFlex.tremorPeriod / resetDuration | 追加収縮の周期／リセット時に太さを戻す時間（正のms） |
+| epFlex.firstEjection / betweenEjections | 敵の初回放出時／次の放出までの収縮振幅（0～1）。2回目のピークは1 |
 | reserveColors | EPリセット下限領域の上・中・下の3色。各色#RRGGBB |
 | blockColors / retainedBlockColors | 通常／持ち越しブロックの光沢・基色・暗部の3色。各色#RRGGBB |
 | blockTextColor / retainedBlockTextColor | 通常／持ち越しブロック数値の色、#RRGGBB。淡い縁取り付き |
@@ -138,7 +144,7 @@ PLAYER_PORTRAIT_FLASHはdamageColor、damageCycleDuration、damageFlashCount、o
 | shieldOffsetX | HPバー左端から盾中心までの横補正px（負で左） |
 | blockDuration / blockBreakDuration | ブロック数値の補間／HUDの盾が割れて消える時間、正のms。立ち絵の金属化・盾演出は別途BLOCK_PRESENTATION |
 | enemyReleaseDuration | 敵の放出速度の基準、正のms。最初の放出前の待機を省略してMAX到達から開始 |
-| enemyPulses[].start / end / remaining | 放出開始／終了の全体比と、その回の放出後残量比。0～1、開始<終了、時間順かつ残量が減る順に並べ、最後の残量は0。配列は1件以上 |
+| enemyPulses[].start / end / remaining | 放出開始／終了の全体比と、その回の放出後残量比。0～1、開始<終了、時間順かつ残量が減る順に並べ、最後の残量は0。収縮の計算に先頭2件を使うため配列は2件以上 |
 | enemyEjection.streamCount / dropletCount | 放出の線／粒の数、正の整数 |
 | enemyEjection.streamWidth / dropletRadius / reach / spread | 線幅／粒半径／右への距離／上下の広がり、非負px |
 | playerDrain.fallDistance / outletCount / rightBias | 落下距離（非負px）／流出口数（正の整数）／右への偏り（正数、1で均等、1超で右寄り） |

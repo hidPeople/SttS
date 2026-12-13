@@ -422,7 +422,7 @@ function field(n, key, context = {}, property, depth = 0) {
     title.append(element('span', portraitLabel ?? fieldLabels[key] ?? key));
     const tip = element('span', '?', 'tip');
     tip.tabIndex = 0;
-    tip.dataset.help = explain(key, schema(n), property);
+    tip.dataset.help = explain(key, schema(n), property, declaration);
     title.append(tip);
     if (property && !property.optional)
         title.append(element('span', '必須', 'required'));
@@ -537,7 +537,7 @@ function field(n, key, context = {}, property, depth = 0) {
                 for (const p of available) {
                     const opt = element('option', `${p.name}${p.optional ? '' : ' (必須)'}`);
                     opt.value = p.name;
-                    opt.title = explain(p.name, model.schemas[p.schema], p);
+                    opt.title = explain(p.name, model.schemas[p.schema], p, declaration);
                     select.append(opt);
                 }
                 if (s.index) {

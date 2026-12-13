@@ -279,16 +279,38 @@ export function inspectModel(model) {
       if (node?.kind === 'array' && (node.items.length !== 3 || node.items.some(n => n.kind === 'string' && !/^#[0-9a-f]{6}$/i.test(n.value))))
         issue(node, `RIBBON_HUD.${key}`, '#RRGGBB形式の色を3個指定してください。');
     }
-    const drain = fieldsOf(ribbon.playerDrain);
-    for (const key of ['delay', 'cycle', 'radius', 'drift']) {
-      const node = unwrap(drain[key]);
-      if (node?.kind === 'array' && (node.items.length !== 2 || node.items[0]?.value > node.items[1]?.value))
-        issue(node, `RIBBON_HUD.playerDrain.${key}`, '最小値・最大値の順に2個指定してください。');
+    for (const [group, keys] of Object.entries({playerDrain:['delay', 'cycle', 'radius', 'drift'], epRim:['travel', 'height']})) {
+      const fields = fieldsOf(ribbon[group]);
+      for (const key of keys) {
+        const node = unwrap(fields[key]);
+        if (node?.kind !== 'array') continue;
+        const values = node.items.map(item => unwrap(item)?.value);
+        if (values.length !== 2 || values[0] > values[1])
+          issue(node, `RIBBON_HUD.${group}.${key}`, '最小値・最大値の順に2個指定してください。');
+        else if (group === 'epRim' && values.some(v => v <= 0 || (key === 'travel' && v > .5)))
+          issue(node, `RIBBON_HUD.epRim.${key}`, key === 'travel' ? 'バー幅に対する比率を0より大きく0.5以下にしてください。' : '雫の高さは正のpxで指定してください。');
+      }
     }
+    const residue = fieldsOf(ribbon.epResidue), flex = fieldsOf(ribbon.epFlex), rim = fieldsOf(ribbon.epRim);
+    const tempo = fieldsOf(flex.idleTempo);
+    for (const [group, fields, keys] of [
+      ['epResidue', residue, ['dropSpacing','fadeMs']], ['epRim', rim, ['appearMs','fallMs']],
+      ['epFlex', flex, ['idleMax','tremorPeriod','resetDuration']], ['epFlex.idleTempo', tempo, ['fastBpm']],
+    ]) {
+      for (const key of keys) {
+        const node = unwrap(fields[key]);
+        if (node?.kind === 'number' && node.value <= 0)
+          issue(node, `RIBBON_HUD.${group}.${key}`, '0より大きい数値を指定してください。');
+      }
+    }
+    if (unwrap(residue.fresh)?.value < unwrap(residue.faded)?.value || unwrap(residue.faded)?.value < unwrap(residue.faint)?.value)
+      issue(ribbon.epResidue, 'RIBBON_HUD.epResidue', '液跡の濃さは fresh ≧ faded ≧ faint の順にしてください。');
+    if (unwrap(flex.idleMin)?.value > unwrap(flex.idleMax)?.value)
+      issue(flex.idleMax, 'RIBBON_HUD.epFlex.idleMax', '待機時の最大振幅はidleMin以上にしてください。');
     const pulses = unwrap(ribbon.enemyPulses);
     if (pulses?.kind === 'array') {
       let end = 0, remaining = 1;
-      if (!pulses.items.length) issue(pulses, 'RIBBON_HUD.enemyPulses', '放出を少なくとも1回指定してください。');
+      if (pulses.items.length < 2) issue(pulses, 'RIBBON_HUD.enemyPulses', '敵のEPバーの収縮に使う放出を少なくとも2回指定してください。');
       pulses.items.forEach((node, i) => {
         const fields = fieldsOf(node), value = key => unwrap(fields[key])?.value;
         if (!(value('start') >= end && value('start') < value('end') && value('end') <= 1 && value('remaining') >= 0 && value('remaining') < remaining))

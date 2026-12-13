@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8">
+<meta http-equiv="refresh" content="0;url=../../docs/outputs/voice-cooldown.html">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ベースボイス試聴 ｜ クールダウン D案</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--text:#f7f4ff;--dim:#b0acbf;--mint:#81e2cf;--pink:#f7a7c2;--line:#3a3849}
+body{margin:0;background:#14141e;color:var(--text);font:15px/1.6 "Yu Gothic UI",Meiryo,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1440px;margin:auto;padding:clamp(16px,3vw,48px)}
+header,.bar,.line,.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:26px}
+h1,h2,p{margin:0} h1{font-size:clamp(21px,2.5vw,32px)} h2{font-size:22px}
+small,.dim,footer{color:var(--dim);font-size:13px} .tag{font:600 12px monospace;letter-spacing:.14em;color:var(--mint)}
+button,.btn{font:inherit;border:1px solid var(--line);background:#2c2b3c;color:inherit;padding:9px 15px;border-radius:9px;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--mint);background:#39374c}
+button:focus-visible,input:focus-visible{outline:2px solid white}
+.layout{display:grid;grid-template-columns:240px 1fr;gap:24px}
+aside{display:flex;flex-direction:column;gap:7px}
+aside button{display:flex;align-items:center;gap:12px;text-align:left;padding:15px 12px;background:transparent;border-color:transparent}
+aside button[aria-pressed=true]{color:var(--mint);background:#223636;border-color:#44766f}
+aside b{font:13px monospace;color:var(--dim)}
+article{min-width:0}
+.card{background:#201f2d;border:1px solid var(--line);border-radius:15px;padding:clamp(14px,2vw,26px)}
+.bar{margin-bottom:8px}
+#takes button{padding:5px 12px;margin-left:4px}
+#takes button[aria-pressed=true]{background:#ddd6fa;color:#211f2c}
+#takes{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+#takes button{margin:0}
+#takes.release button[aria-pressed=true]{background:#ffd58f}
+aside button:has(.release){flex-wrap:wrap;row-gap:2px}
+aside .release{width:100%;padding-left:29px;text-align:left;font-size:12px}
+.release{color:#ffd58f}
+#releaseInfo{margin-top:12px;font-size:14px}
+.toolbar{margin:18px 0 15px;justify-content:flex-start}
+#both{color:#112021;background:var(--mint);font-weight:700}
+audio{display:block;width:100%;height:42px}a{color:var(--mint)}
+input{vertical-align:middle;accent-color:var(--mint)}
+.line{margin:18px 0 8px}.line button{font-weight:700;min-width:135px}
+.line button[aria-pressed=true],#both.active{box-shadow:0 0 0 2px var(--mint)}
+.lane{background:#171720;border-radius:8px;position:relative;overflow:hidden;cursor:pointer}
+canvas{display:block;width:100%;height:74px}
+.pin{position:absolute;top:0;bottom:0;width:1px;background:#fff;display:none;pointer-events:none}
+.lane:before{position:absolute;content:"";top:0;bottom:0;border-left:1px dashed #faf5ffb0;left:var(--split)}
+.route{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:9px 0}
+.route span{padding:2px 8px;border:1px solid currentColor;border-radius:5px;font-size:13px}
+.base{color:#c1b6fe}.hit{color:var(--pink)}.rest{color:var(--mint)}.quiet{color:var(--dim)}
+.route .on{background:currentColor;box-shadow:0 0 0 1px white}.on i{color:#171722}i{font-style:normal}
+#playing{padding:10px 12px;border-radius:8px;background:#171720;color:var(--mint);font-weight:600}
+.legend{display:flex;gap:15px;flex-wrap:wrap;font-size:13px;margin-top:18px}
+footer{margin-top:18px;line-height:1.95}label{white-space:nowrap}
+@media(max-width:950px){.layout{grid-template-columns:1fr;gap:14px}aside{display:grid;grid-template-columns:repeat(3,1fr)}aside button{padding:7px 6px;font-size:13px;gap:6px}}
+@media(max-width:600px){aside{grid-template-columns:repeat(2,1fr)}.toolbar{gap:8px}}
+</style>
+<main>
+<header><div><div class="tag">SttS　/　VOICE LAB</div><h1>無音へ戻るまでの聴き比べ</h1></div>
+<a id="direct" hidden>試聴中のMP3を保存 ↓</a></header>
+<div class="layout"><aside id="menu"></aside>
+<article><div class="card">
+<div class="bar"><h2 id="name"></h2><div id="takes"></div></div>
+<p id="note" class="dim"></p>
+<p id="releaseInfo" class="release" hidden></p>
+<div class="toolbar"><button id="both">▶ 現行 → D案を続けて聴く</button><button id="stop">■ 停止</button>
+<label><input type="checkbox" id="near"> 分岐の1秒前から</label></div>
+<audio id="player" controls preload="metadata" src="/*FIRST*/"></audio>
+<div id="playing" class="line"><span id="status" role="status">再生待ち</span><small id="clock"></small></div>
+<div id="lanes"></div>
+<div class="legend"><span class="base">● ベース</span><span class="hit">● EP反応</span><span class="release">● Gagged解除</span><span class="rest">● クールダウン</span><span class="quiet">┊ 分岐位置</span></div>
+</div>
+<footer>同じテイクでは分岐までの音声と音量が共通です。各例の末尾には1.8秒の無音があります。波形をクリックするとその位置から再生できます。<br>
+Gagged専用のベースから直接クールダウンに入るときだけ、指標50以上で43番、50以下でそれ以外の登録区間を使います。解除区間を選ぶ例では前後の音声を固定しています。<br>
+実音源と登録済みの区切りを使った試聴用の再構成です。引き抜きは1回目の反応から320msで次の反応に切り替えます。BGM・効果音・音量の均一化はありません。</footer>
+</article></div></main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+const $=id=>document.getElementById(id),{silence,scenarios}=JSON.parse($('data').textContent);
+$('data').remove();
+const player=$('player');
+scenarios[0].takes[0].sources.AB=player.getAttribute('src');
+player.volume=.6;
+const sec=ms=>(ms/1000).toFixed(2)+' 秒';
+let scenario=0,take=0,raf,token=0,lanes=[],peaks,span,runs=[],skip=0;
+const colors={base:'#c1b6fe',hit:'#f7a7c2',release:'#ffd58f',rest:'#81e2cf',quiet:'#838190'};
+const releaseId=c=>String(c.id).padStart(2,'0')+'-'+c.index;
+const releaseText=c=>c.name+'　区間'+c.index+'　'+(c.start/1000).toFixed(3)+' ～ '+((c.start+c.ms)/1000).toFixed(3)+' 秒';
+function add(parent,text,fn){
+ const b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b;
+}
+function reset(message='再生待ち'){
+ token++;cancelAnimationFrame(raf);player.pause();
+ if(player.currentTime)player.currentTime=0;
+ $('status').textContent=message;$('clock').textContent='';$('both').classList.remove('active');
+ for(const l of lanes){l.pin.style.display='none';l.button.setAttribute('aria-pressed',false);for(const s of l.labels)s.classList.remove('on')}
+}
+function draw(l){
+ const el=l.canvas, g=el.getContext('2d'),w=el.width=Math.max(300,Math.round(el.clientWidth*devicePixelRatio)),h=el.height=148;
+ let start=0;
+ for(const c of l.clips){
+  const a=Math.round(start*w/span),b=Math.round((start+c.ms)*w/span);
+  g.fillStyle=colors[c.kind]+'14';g.fillRect(a,0,b-a,h);
+  g.fillStyle=colors[c.kind];
+  for(let x=a;x<b;x++){
+   let peak=0;
+   if(c.kind!=='quiet')for(let j=Math.floor(x*span/4/w);j<Math.ceil((x+1)*span/4/w);j++)peak=Math.max(peak,peaks[j]||0);
+   const y=Math.max(1,Math.min(69,peak/255*105));
+   g.fillRect(x,h/2-y,1,2*y);
+  }
+  start+=c.ms;
+ }
+}
+function render(){
+ reset();const s=scenarios[scenario],t=s.takes[take];
+ $('name').textContent=s.name;$('note').textContent=s.note;
+ const release=t.clips.find(c=>c.kind==='release');
+ $('releaseInfo').hidden=!release;
+ $('releaseInfo').textContent=release?'ベース指標 '+t.clips[0].intensity+'　→　解除音 '+releaseText(release):'';
+ for(const id of ['takes','menu'])$(id).querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===(id==='menu'?scenario:take)));
+ peaks=Uint8Array.from(atob(t.peaks),c=>c.charCodeAt(0));
+ span=t.clips.reduce((total,c)=>total+c.ms,silence);
+ $('lanes').replaceChildren();
+ lanes=['現行','D案'].map((name,i)=>{
+  const duration=i?span:t.split+silence;
+  const clips=[...(i?t.clips:t.clips.slice(0,t.commonCount)),{kind:'quiet',name:'無音',ms:silence}];
+  const wrap=document.createElement('div');$('lanes').append(wrap);
+  const added=span-silence-t.split;
+  const summary=i?(added?(release?'解除音と呼吸':'呼吸を追加')+'　＋'+sec(added):'追加なし（現行と同じ）'):'分岐後は無音';
+  wrap.innerHTML='<div class="line"><button>▶ '+name+'を再生</button><small>'+summary+'　 /　全体 '+sec(duration)+'</small></div><div class="lane"><canvas></canvas><div class="pin"></div></div><div class="route"></div>';
+  const q=x=>wrap.querySelector(x),button=q('button'),canvas=q('canvas'),pin=q('.pin');
+  q('.lane').style.setProperty('--split',t.split/span*100+'%');
+  button.onclick=()=>play([i]);
+  canvas.onclick=e=>{const ms=e.offsetX/canvas.clientWidth*span;if(ms<duration)play([i],ms)};
+  const labels=clips.map(c=>{
+   const label=document.createElement('span');label.className=c.kind;
+   const text=document.createElement('i');text.textContent=c.name.replace('_',' ')+(c.count>1?' × '+c.count:'');
+   if(c.kind==='release')text.textContent='解除 '+releaseId(c);
+   label.append(text);label.title=c.kind==='release'?releaseText(c):c.id?'指標 '+c.intensity+'　開始 '+sec(c.start)+'　長さ '+sec(c.ms):sec(c.ms);
+   q('.route').append(label);return label;
+  });
+  return {button,canvas,pin,labels,clips,duration,name};
+ });
+ lanes.forEach(draw);
+ selectTrack([0,1]);
+}
+function selectTrack(order,offset){
+ const t=scenarios[scenario].takes[take];
+ const near=$('near').checked?Math.max(0,t.split-1000):0;
+ runs=order.map(i=>lanes[i]);
+ skip=runs.length===2?near:0;
+ const key=runs.length===2?(skip?'near':'AB'):(order[0]?'B':'A');
+ const url=t.sources[key];
+ $('direct').href=url;
+ $('direct').download=t.stem+'-'+key+'.mp3';
+ $('direct').hidden=false;
+ if(player.getAttribute('src')!==url)player.src=url;
+ if(runs.length===1)player.currentTime=(offset??near)/1000;
+}
+function play(order,offset){
+ reset('読み込み中…');const id=token;
+ selectTrack(order,offset);
+ player.play().catch(e=>{
+   if(id===token&&e.name!=='AbortError')$('status').textContent='再生できませんでした　'+e.message;
+ });
+}
+function frame(){
+   cancelAnimationFrame(raf);
+   let ms=player.currentTime*1000;
+   $('both').classList.toggle('active',runs.length===2&&!player.paused);
+   for(const l of runs){
+    const t=ms+skip,active=ms>=0&&t<l.duration;
+    l.button.setAttribute('aria-pressed',active);l.pin.style.display=active?'block':'none';
+    if(active){l.pin.style.left=t/span*100+'%';$('clock').textContent=sec(t)+' / '+sec(l.duration)}
+    let pos=0;
+    l.clips.forEach((c,k)=>{
+      const on=active&&t>=pos&&t<pos+c.ms;
+      l.labels[k].classList.toggle('on',on);
+      if(on)$('status').textContent=(player.paused?'一時停止　':'')+l.name+'　›　'+c.name+(c.intensity?'　指標 '+c.intensity:'');
+      pos+=c.ms;
+    });
+    ms-=l.duration-skip;
+   }
+   if(!player.paused)raf=requestAnimationFrame(frame);
+}
+player.onplaying=frame;
+player.onpause=()=>{if(player.paused&&player.currentTime&&!player.ended)frame()};
+player.onseeked=()=>{if(player.currentTime&&!player.ended)frame()};
+player.onended=()=>{if(player.ended)reset('再生終了')};
+player.onerror=()=>{if(player.error)reset('音声の読み込みに失敗しました　'+$('direct').download+'（エラー '+player.error.code+'）')};
+$('near').onchange=()=>{reset();selectTrack([0,1])};
+function openScenario(){
+ const index=Number(location.hash.slice(1))-1;
+ scenario=scenarios[index]?index:0;take=0;
+ const s=scenarios[scenario],choose=s.releaseCount>1;
+ const caption=document.createElement('small');
+ caption.textContent=choose?'解除音（音源番号-区間）':'テイク';
+ $('takes').replaceChildren(caption);
+ $('takes').classList.toggle('release',choose);
+ s.takes.forEach((t,i)=>{
+  const c=t.clips.find(clip=>clip.kind==='release');
+  const b=add($('takes'),choose?releaseId(c):String(i+1),()=>{take=i;render()});
+  if(choose)b.title=releaseText(c);
+ });
+ render();
+}
+scenarios.forEach((s,i)=>{
+ const b=add($('menu'),s.name,()=>{location.hash=String(i+1)});
+ const n=document.createElement('b');n.textContent='0'+(i+1);b.prepend(n);
+ if(s.releaseCount){
+  const tag=document.createElement('small');tag.className='release';
+  tag.textContent='指標 '+s.takes[0].clips[0].intensity+' ／ Gagged解除 '+s.releaseCount+'区間';
+  b.append(tag);
+ }
+});
+window.addEventListener('hashchange',openScenario);
+$('both').onclick=()=>play([0,1]);$('stop').onclick=()=>reset('停止中');
+window.addEventListener('resize',()=>lanes.forEach(draw));
+window.addEventListener('keydown',e=>{if(e.key==='Escape')reset('停止中')});
+openScenario();
+</script></html>

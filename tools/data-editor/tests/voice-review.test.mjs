@@ -107,6 +107,7 @@ test('per-file voice choices survive reload, reject stale edits and remain indep
     assert.deepEqual(first.enabled,[160,760]);
     assert.deepEqual(first.aftershockBreath,[]);
     assert.deepEqual(first.hpDamage,[]);
+    assert.deepEqual(first.gaggedRelease,[]);
     assert.deepEqual(first.stopOnly,[]);
     assert.deepEqual(await voiceBytes(root,name,sha256),bytes);
     const edit = { ...first, name, enabled:[360], stopOnly:[760], peaks:[{start:360,end:960}], aftershockBreath:[{start:360,end:760}], hpDamage:[{start:160,end:360}] };
@@ -135,26 +136,29 @@ test('per-file voice choices survive reload, reject stale edits and remain indep
     }
     await assert.rejects(saveVoiceReview(root,{...empty,name,removed:[{start:0,enabled:false}]}),/削除/);
     const overlapping = [{start:160,end:760},{start:160,end:960},{start:360,end:1000},{start:444,end:760}];
-    const additions = {manual:[444], peaks:overlapping, peakEnds:overlapping, headTouch:overlapping, aftershockBreath:overlapping, hpDamage:overlapping};
+    const additions = {manual:[444], peaks:overlapping, peakEnds:overlapping, headTouch:overlapping, aftershockBreath:overlapping, hpDamage:overlapping, gaggedRelease:overlapping};
     await saveVoiceReview(root,{...empty,name,...additions,enabled:[444]});
     const added = await loadVoiceReview(root,name);
     assert.deepEqual(added.peakEnds, additions.peakEnds);
     assert.deepEqual(added.headTouch, additions.headTouch);
-    for (const key of ['peaks','peakEnds','headTouch','aftershockBreath','hpDamage']) {
+    const savedIndex = buildVoiceIndex(map, JSON.parse(await fs.readFile(path.join(dir,'voiceReview.json'),'utf8')));
+    assert.deepEqual(savedIndex[name].gaggedRelease,overlapping);
+    for (const key of ['peaks','peakEnds','headTouch','aftershockBreath','hpDamage','gaggedRelease']) {
         assert.deepEqual(added[key], overlapping);
         await assert.rejects(saveVoiceReview(root,{...added,name,[key]:[...overlapping,overlapping[0]]}),/同じ開始・終了時刻/);
     }
     await assert.rejects(saveVoiceReview(root,{...added,name,peakEnds:[{start:444,end:750}]}),/絶頂終了区間の開始と終了/);
     const removed = [{start:444,enabled:true},{start:760,enabled:false}];
     await assert.rejects(saveVoiceReview(root,{...added,name,removed}),/無効/);
-    await saveVoiceReview(root,{...added,name,enabled:[],removed,peakEnds:undefined,aftershockBreath:undefined,hpDamage:undefined});
+    await saveVoiceReview(root,{...added,name,enabled:[],removed,peakEnds:undefined,aftershockBreath:undefined,hpDamage:undefined,gaggedRelease:undefined});
     const hidden = await loadVoiceReview(root,name);
     assert.deepEqual(hidden.removed,removed); assert.deepEqual(hidden.peaks,additions.peaks);
     assert.deepEqual(hidden.peakEnds,additions.peakEnds);
     assert.deepEqual(hidden.headTouch,additions.headTouch);
     assert.deepEqual(hidden.aftershockBreath,overlapping);
     assert.deepEqual(hidden.hpDamage,overlapping);
-    await saveVoiceReview(root,{...hidden,name,enabled:[444],removed:[],peakEnds:[],aftershockBreath:[],hpDamage:[]});
+    assert.deepEqual(hidden.gaggedRelease,overlapping);
+    await saveVoiceReview(root,{...hidden,name,enabled:[444],removed:[],peakEnds:[],aftershockBreath:[],hpDamage:[],gaggedRelease:[]});
     const restored = await loadVoiceReview(root,name);
     const baseTempo = {start:444,end:1000};
     await assert.rejects(saveVoiceReview(root,{...restored,name,baseTempo:{start:160,end:161}}),/ベーステンポ/);
@@ -176,6 +180,7 @@ test('per-file voice choices survive reload, reject stale edits and remain indep
     assert.deepEqual(restored.peakEnds,[]); assert.deepEqual(restored.peaks,additions.peaks);
     assert.deepEqual(restored.aftershockBreath,[]);
     assert.deepEqual(restored.hpDamage,[]);
+    assert.deepEqual(restored.gaggedRelease,[]);
     assert.deepEqual(restored.manual,[444]); assert.deepEqual(restored.enabled,[444]);
     const peaks = [
         {start:160, end:960, climax:{start:360, end:444}},
