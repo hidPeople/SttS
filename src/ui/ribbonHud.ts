@@ -6,9 +6,9 @@ import { GAME_FONT } from './fonts';
 import { paintCanvasText } from './canvasUiText';
 import {
   clamp, mix, createPlayerOverflow, enemyRelease, ejectionBend, idleCompression, riseBend, flashBend,
-  ageResidue, type Residue, type ResidueBand, type BaseRhythm, type Outlet,
+  ageResidue, stainRim, type RimState, type Residue, type ResidueBand, type BaseRhythm, type Outlet,
 } from './ribbonMotion';
-import { ribbon, ribbonPath, reserve, reserveMarker, shield, gradient, playerDrain, enemyEjection } from './ribbonDrawing';
+import { ribbon, ribbonPath, reserve, reserveMarker, shield, gradient, playerDrain, enemyEjection, paintRimDrops } from './ribbonDrawing';
 
 interface Sources {
   hpBg: Phaser.GameObjects.Rectangle; hpFill: Phaser.GameObjects.Rectangle;
@@ -21,6 +21,7 @@ interface EpFrame extends Residue {
   bend: number;
   releaseElapsed?: number; releaseFromMax: boolean;
   overflow?: { elapsed: number; duration: number; outlets: Outlet[] };
+  rim?: RimState; rimElapsed?: number; outward?: number;
   text?: { key: string; apply: () => void };
 }
 /** Presentation only. Existing hidden fill rectangles remain the tween state and the
@@ -35,6 +36,7 @@ export class RibbonHud {
   private lastEpPaint='';
   private lastEpOutlets?: Outlet[];
   private lastEpBands?: readonly ResidueBand[];
+  private lastRim?: RimState;
   private maxHp=1; private block=0; private blockTarget=0; private retained=false;
   private hpTarget=1; private trail=1; private trailElapsed=1000;
   private hpDamaged=false;
@@ -42,7 +44,9 @@ export class RibbonHud {
   private releaseElapsed: number | undefined;
   private releaseFromMax=false;
   private overflowStartPauses=0;
-  private overflow?: { elapsed: number; duration: number; repeat: boolean; outlets: Outlet[] };
+  private overflow?: { elapsed: number; duration: number; repeat: boolean; last:boolean; outlets: Outlet[]; floor:number };
+  private rim?: RimState;
+  private outward=0;
   private dead=false;
   private readonly left=36; private readonly top=16;
   private readonly width: number; private readonly height: number;
@@ -85,6 +89,7 @@ export class RibbonHud {
   get epEntryX(): number {return this.sources.epBg.x+(this.epFrame?.floor??clamp(this.sources.epReserveFill.scaleX))*this.width;}
   peakRise(progress:number,tail?:Parameters<typeof riseBend>[1]):void {
     this.rise=riseBend(progress,tail);
+    if(this.rise<0)this.outward=-this.rise;
   }
   beginFlash(mode:'normal'|'single'|'continuous'):void {
     if(mode==='continuous')this.pulses=Math.random()<.5?0:1;
@@ -112,7 +117,10 @@ export class RibbonHud {
     // Track the actual fill before idle stretching. Carry the wet areas through
     // the same presentation delay as the liquid that uncovers them.
     this.wet=Math.max(this.wet,clamp(s.epFill.displayWidth/this.width));
+    const rim=this.rim;
+    const rimElapsed=rim?Math.min(this.clock-rim.start,rim.release?rim.release.duration+STYLE.epRim.fallMs:STYLE.epRim.appearMs):undefined;
     return {visible:s.epBg.visible,width:s.epFill.displayWidth,color:s.epFill.fillColor,alpha:s.epFill.alpha,
+      rim,rimElapsed,outward:rim&&!rim.release?this.outward:0,
       wet:this.wet,bands:this.bands,fade:this.residueFade,
       bend:this.player?this.playerBend():0,
       floor:clamp(s.epReserveFill.scaleX),releaseElapsed:this.releaseElapsed,releaseFromMax:this.releaseFromMax,
@@ -151,8 +159,25 @@ export class RibbonHud {
   startEnemyRelease(): void {this.releaseElapsed=0;this.releaseFromMax=true;this.wet=1;}
   // A new EP hit takes over the gauge immediately, but already-emitted liquid finishes.
   cancelEnemyRelease(): void {this.releaseFromMax=false;}
-  startOverflow(duration: number,repeat=false): () => void {
-    const run={elapsed:0,duration:Math.max(1,duration,STYLE.playerDrain.minDuration),repeat,outlets:createPlayerOverflow()};this.overflow=run;
+  private finishOverflow():void {
+    const run=this.overflow;
+    if(run?.last){
+      const outlets=run.outlets.filter(o=>o.delay<run.elapsed/run.duration);
+      if(outlets.length)this.rim=stainRim(this.rim,outlets,this.width,run.floor,this.clock);
+    }
+    this.overflow=undefined;
+  }
+  startOverflow(duration: number,mode:'once'|'continuous'|'last'='once'): () => void {
+    this.finishOverflow();
+    // Keep snapshots immutable: the visible ribbon can still be showing the previous hit.
+    if(this.rim?.drops.length&&!this.rim.release){
+      const pan=clamp((this.clock-this.rim.start)/STYLE.epRim.appearMs);
+      this.rim={...this.rim,start:this.clock,release:{duration:Math.max(1,duration),outward:this.outward,pan}};
+    }
+    this.outward=0;
+    const run={elapsed:0,duration:Math.max(1,duration,STYLE.playerDrain.minDuration),repeat:mode!=='once',
+      last:mode==='last',outlets:createPlayerOverflow(),floor:clamp(this.sources.epReserveFill.scaleX)};
+    this.overflow=run;
     // Ending the flash stops repetition, not the in-flight overflow. A newer
     // climax replaces this run; an older stop callback must not affect it.
     return ()=>{if(this.overflow===run)run.repeat=false;};
@@ -172,12 +197,16 @@ export class RibbonHud {
       if(enemyRelease(this.releaseElapsed).complete&&(!this.releaseFromMax||this.sources.epFill.displayWidth<.1))this.releaseElapsed=undefined;
     }
     if(this.overflow){
+      if(this.overflow.elapsed<this.overflow.duration)this.overflow.floor=clamp(this.sources.epReserveFill.scaleX);
       this.overflow.elapsed+=delta;
       if(this.overflow.elapsed>=this.overflow.duration){
-        if(!this.overflow.repeat)this.overflow=undefined;
+        if(!this.overflow.repeat)this.finishOverflow();
         else if(this.overflowStartPauses>0||this.overflowBlocked())this.overflow.elapsed=this.overflow.duration;
         else {this.overflow.elapsed=0;this.overflow.outlets=createPlayerOverflow();}
       }
+    }
+    if(this.rim?.release&&this.clock-this.rim.start>=this.rim.release.duration+STYLE.epRim.fallMs){
+      this.rim={marks:this.rim.marks,drops:[],start:this.clock-STYLE.epRim.appearMs};
     }
     if(this.blockHit){
       const hit=this.blockHit;hit.elapsed+=delta;
@@ -234,13 +263,15 @@ export class RibbonHud {
     // the same liquid-animation frame also reuse the uploaded texture.
     const animated=frame.visible&&ep>0;
     const epSignature=JSON.stringify([frame.visible,ep,bright,floor,frame.alpha,bend,spread,frame.releaseFromMax,frame.wet,frame.fade,
-      release?.complete?undefined:frame.releaseElapsed,frame.overflow?.elapsed,frame.overflow?.duration,
+      release?.complete?undefined:frame.releaseElapsed,frame.overflow?.elapsed,frame.overflow?.duration,frame.rimElapsed,frame.outward,
       animated?Math.floor(this.clock*Math.max(1,STYLE.fps)/1000):0]);
-    if(epSignature===this.lastEpPaint&&this.lastEpOutlets===frame.overflow?.outlets&&this.lastEpBands===frame.bands)return;
+    if(epSignature===this.lastEpPaint&&this.lastEpOutlets===frame.overflow?.outlets&&this.lastEpBands===frame.bands&&this.lastRim===frame.rim)return;
+    this.lastRim=frame.rim;
     this.lastEpBands=frame.bands;
     this.lastEpPaint=epSignature;this.lastEpOutlets=frame.overflow?.outlets;
     const ctx=this.prepare(this.epTexture);
     if(frame.visible){
+      if(frame.rim?.drops.length)paintRimDrops(ctx,w,h,bend,frame.rim,frame.rimElapsed!,frame.outward!);
       ribbon(ctx,w,h,ep+spread,bright?['#ffc0e0','#ffd1ea','#fff1f9']:STYLE.epColors,this.clock/1000,true,Boolean(release)&&frame.releaseFromMax,frame.alpha,bend,frame);
       reserve(ctx,w,h,floor,bend);
       if(this.player)this.paintLabel(ctx,'EP','#ffc9eb');

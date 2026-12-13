@@ -6213,7 +6213,7 @@ export class BattleScene extends Phaser.Scene {
   private async flashPlayerPeak(count: number, recovery: number, lastHit?: symbol): Promise<void> {
     const cycles = lastHit ? ORGASM_BASE_FLASH_COUNT : count;
     const duration = cycles * ORGASM_FLASH_CYCLE_DURATION;
-    const stopOverflow = this.playerBars.ribbon.startOverflow(duration, !!lastHit);
+    const stopOverflow = this.playerBars.ribbon.startOverflow(duration, lastHit ? 'last' : 'once');
     try {
       await Promise.all([
         this.playerPortraitFlash.orgasm(cycles, ORGASM_FLASH_CYCLE_DURATION),
@@ -8668,7 +8668,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private startContinuousPlayerOrgasmBarFlash(): () => void {
-    const stopOverflow = this.playerBars.ribbon.startOverflow(ORGASM_BASE_FLASH_COUNT * ORGASM_FLASH_CYCLE_DURATION, true);
+    const stopOverflow = this.playerBars.ribbon.startOverflow(ORGASM_BASE_FLASH_COUNT * ORGASM_FLASH_CYCLE_DURATION, 'continuous');
     const releaseProtection = this.protectEpFillTween(this.playerBars);
     this.tweens.killTweensOf(this.playerBars.epFill);
     this.playerBars.epFill.setFillStyle(0xffd1ea);

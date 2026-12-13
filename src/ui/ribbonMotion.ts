@@ -70,6 +70,42 @@ export function ejectionBend(elapsed:number):number {
   return ease((t-b)/(1-b))-1;
 }
 export interface Outlet { position: number; delay: number; cycle: number; radius: number; drift: number }
+export function outletMouth(outlet:Outlet,w:number,floor:number,liquid=true) {
+  const min=w*clamp(floor),radius=Math.min(outlet.radius,(w-min)/3)*(liquid?1:.85);
+  const margin=Math.min(radius*1.6,(w-min)/2);
+  return {x:mix(min+margin,w-margin,outlet.position),radius};
+}
+interface RimMark { x:number; radius:number }
+interface RimDrop extends RimMark { height:number; travel:number; speed:number; drift:number }
+export interface RimState {
+  marks:readonly RimMark[]; drops:readonly RimDrop[]; start:number;
+  release?:{duration:number; outward:number; pan:number};
+}
+const rim=RIBBON_HUD.epRim;
+export function stainRim(previous:RimState|undefined,outlets:Outlet[],w:number,floor:number,clock:number,random=Math.random):RimState {
+  const marks=previous?.marks.slice()??[];
+  const drops:RimDrop[]=[];
+  for(const outlet of outlets){
+    const {x,radius}=outletMouth(outlet,w,floor);
+    if(!radius)continue;
+    // Merge subpixel repeats to bound the permanent layer even in long battles.
+    if(!marks.some(mark=>Math.abs(mark.x-x)<1))marks.push({x,radius});
+    drops.push({x,radius,drift:outlet.drift,height:mix(rim.height[0],rim.height[1],random()),
+      travel:Math.min(Math.abs(x-w/2)*(.78+.2*random()),w*mix(rim.travel[0],rim.travel[1],random())),
+      speed:.76+.22*random()});
+  }
+  return {marks,drops,start:clock};
+}
+export function rimDropPose(drop:RimDrop,w:number,elapsed:number,outward:number,release?:RimState['release']){
+  const duration=release?release.duration*drop.speed:0;
+  const pull=release?ease(elapsed/duration):0;
+  const fall=release?clamp((elapsed-duration)/rim.fallMs):0;
+  const side=Math.sign(drop.x-w/2);
+  const shift=Math.min(rim.outward*(release?.outward??outward),Math.max(0,Math.min(drop.x,w-drop.x)-drop.radius));
+  const x=drop.x+side*mix(shift,-drop.travel,pull)+drop.drift*fall;
+  const pan=release?.pan??clamp(elapsed/rim.appearMs);
+  return {x,pan:ease(pan),pull,fall};
+}
 export function createPlayerOverflow(random=Math.random): Outlet[] {
   const s=RIBBON_HUD.playerDrain,between=(r: number[])=>mix(r[0],r[1],random());
   return Array.from({length:Math.max(1,Math.floor(s.outletCount))},(_,i)=>({

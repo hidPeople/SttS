@@ -1,5 +1,5 @@
 import { RIBBON_HUD } from '../data/ui';
-import { clamp, mix, residueAlpha, type Residue, type Outlet } from './ribbonMotion';
+import { clamp, mix, outletMouth, residueAlpha, rimDropPose, type RimState, type Residue, type Outlet } from './ribbonMotion';
 
 export function gradient(ctx: CanvasRenderingContext2D,x: number,y: number,w: number,h: number,colors: string[],vertical=true): CanvasGradient {
   const g=ctx.createLinearGradient(x,y,vertical?x:x+w,vertical?y+h:y);
@@ -110,9 +110,65 @@ function paintResidue(ctx:CanvasRenderingContext2D,w:number,h:number,inner:numbe
     }
   }
 }
-export function ribbon(ctx: CanvasRenderingContext2D,w: number,h: number,value: number,colors: string[],time: number,liquid=false,fromRight=false,alpha=1,bend=0,trace?:Residue): void {
+// Lower edge of the ribbon, including its asymmetric curve at rest.
+function lip(t:number,offset:number):number {
+  return t*(1-t)*(3*(3-4*t)+4*offset);
+}
+
+// Painted behind the frame. The top of the flattened drop overlaps the rim
+// even when the frame is flexing; only the hanging portion remains visible.
+export function paintRimDrops(ctx:CanvasRenderingContext2D,w:number,h:number,bend:number,rim:RimState,elapsed:number,outward:number):void {
+  ctx.save();
+  for(const drop of rim.drops){
+    const {x,pan,pull,fall}=rimDropPose(drop,w,elapsed,outward,rim.release);
+    if(!pan||fall>=1)continue;
+    const edge=h+4+lip(x/w,frameBend(bend));
+    const width=drop.radius*mix(1.55,.64,pull);
+    const depth=mix(drop.height,drop.radius*3.6,pull);
+    const y=edge-1+(depth+1)*pan+RIBBON_HUD.playerDrain.fallDistance*fall*fall;
+    const radius=mix(drop.height*.8,drop.radius*.87,pull);
+    const paint=gradient(ctx,x,y-2*radius,1,2*radius,['#dc6eaf','#f4a5dc','#ffd1eb']);
+    ctx.globalAlpha=1-fall*fall;
+    if(!fall){
+      const neck=width*(1-.87*pull),top=edge-2.5;
+      ctx.fillStyle=paint;
+      ctx.beginPath();ctx.moveTo(x-neck,top);
+      ctx.bezierCurveTo(x-neck,edge+1,x-width*1.35,y-radius,x-width,y-radius*.52);
+      ctx.bezierCurveTo(x-width*.72,y+radius*.18,x+width*.72,y+radius*.18,x+width,y-radius*.52);
+      ctx.bezierCurveTo(x+width*1.35,y-radius,x+neck,edge+1,x+neck,top);
+      ctx.closePath();ctx.fill();
+    }else{
+      droplet(ctx,x,y-radius,width,paint,1.32-.3*fall);
+      if(fall<.65)droplet(ctx,x-drop.drift,edge+4+(y-edge)*.55,radius*.25,'#ffcae9',1.5);
+    }
+    droplet(ctx,x-width*.24,y-radius*.48,width*.23,'#fff0f8b0',.45+pull*.6);
+  }
+  ctx.restore();
+}
+
+function paintRimMarks(ctx:CanvasRenderingContext2D,w:number,h:number,inner:number,outer:number,rim:RimState):void {
+  ctx.save();
+  ctx.clip(); // Current path is the outside of the black frame.
+  ribbonPath(ctx,0,0,w,h,inner);
+  ctx.rect(-4,h/2,w+8,h);
+  ctx.clip('evenodd'); // Exclude the liquid, including the empty part of the gauge.
+  ctx.beginPath();
+  for(const {x,radius:r} of rim.marks){
+    const top=h+lip(x/w,inner)-1.5,bottom=h+4+lip(x/w,outer)+1;
+    ctx.moveTo(x-r*1.25,top);
+    ctx.quadraticCurveTo(x-r*.54,(top+bottom)/2,x-r*.46,bottom);
+    ctx.lineTo(x+r*.46,bottom);
+    ctx.quadraticCurveTo(x+r*.54,(top+bottom)/2,x+r*1.25,top);
+    ctx.closePath();
+  }
+  ctx.fillStyle='rgba(243,141,200,.54)';ctx.fill();
+  ctx.restore();
+}
+
+export function ribbon(ctx: CanvasRenderingContext2D,w: number,h: number,value: number,colors: string[],time: number,liquid=false,fromRight=false,alpha=1,bend=0,trace?:Residue & {rim?:RimState}): void {
   const outer=frameBend(bend),inner=bend*RIBBON_HUD.epFlex.liquid;
   ribbonPath(ctx,-4,-4,w+8,h+8,outer);ctx.fillStyle='#161721';ctx.fill();
+  if(trace?.rim?.marks.length)paintRimMarks(ctx,w,h,inner,outer,trace.rim);
   ctx.beginPath();ctx.moveTo(-4,h+5);ctx.quadraticCurveTo(w/2,h+9+2*outer,w+4,h+4);ctx.strokeStyle='#c5a5c16b';ctx.lineWidth=1;ctx.stroke();
   const stained=trace&&value<Math.max(trace.wet,trace.bands[trace.bands.length-1]?.end??0);
   if(value<=0&&!stained)return;
@@ -170,9 +226,8 @@ export function playerDrain(ctx: CanvasRenderingContext2D,x: number,y: number,w:
     const phase=((p-outlet.delay)/outlet.cycle)%1;
     const grow=clamp(phase/.45), stretch=clamp((phase-.45)/.23);
     const detached=phase>=.68, fall=clamp((phase-.68)/.32);
-    const radius=Math.min(outlet.radius,(maxX-minX)/3)*(liquid?1:.85);
-    const margin=Math.min(radius*1.6,(maxX-minX)/2);
-    const xx=mix(minX+margin,maxX-margin,outlet.position), t=(xx-x)/w;
+    const {x:offset,radius}=outletMouth(outlet,w,floor,liquid);
+    const xx=x+offset,t=offset/w;
     const yy=y+h-1+4*t*(1-t)*bend*RIBBON_HUD.epFlex.liquid*(1-fall);
     const bulbRadius=radius*(.35+.65*grow);
     const length=2+grow*6+stretch*stretch*12;

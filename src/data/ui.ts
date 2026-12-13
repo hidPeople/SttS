@@ -165,10 +165,14 @@ export const RIBBON_HUD = {
   hpColors: ['#168744', '#52cb78', '#c7f3cb'], // 暗部・基色・ハイライト。
   lowHpColors: ['#9b3048', '#d94a56', '#ffc3cb'],
   epColors: ['#b43b9c', '#e975c0', '#ffc4e9'],
-  // 内壁の液跡。付着した翌ターンまで濃さを維持し、以降2回フェードして戦闘中は残す。
+  // EPバー汚れ（内側）。付着した翌ターンまで濃さを維持し、以降2回フェードして戦闘中は残す。
   epResidue: {
     fresh: .18, faded: .11, faint: .06, fadeMs: 1500, dropSpacing: 16, dropFollow: .5,
     flareChance: .2, // 途中から左右に広がって下端まで流れる液跡の割合。
+  },
+  // EPバー汚れ（黒枠）。跡は戦闘中残り、垂れた雫は次の膨張で落ちる。
+  epRim: {
+    appearMs: 230, fallMs: 300, outward: 3.5, travel: [.26, .32], height: [2.2, 4.1],
   },
   // EP中央の片側の変位px。振幅1での値。両端と数値、入力領域は固定。
   epFlex: {

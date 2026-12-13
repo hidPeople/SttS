@@ -11,7 +11,7 @@ const load=(file,names,dependencies={})=>{
  return new Function(...Object.keys(dependencies),js+';return {'+names.join(',')+'};')(...Object.values(dependencies));
 };
 const {RIBBON_HUD:STYLE}=load('src/data/ui.ts',['RIBBON_HUD']);
-const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','createPlayerOverflow','clamp','mix','idleCompression','ejectionBend','flashBend','riseBend','ageResidue','residueAlpha'],{RIBBON_HUD:STYLE});
+const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','createPlayerOverflow','clamp','mix','idleCompression','ejectionBend','flashBend','riseBend','ageResidue','residueAlpha','outletMouth','stainRim','rimDropPose'],{RIBBON_HUD:STYLE});
 const {peakRiseTail}=load('src/models/peakTiming.ts',['peakRiseTail']);
 class Path2D {
  curves=[];
@@ -172,7 +172,7 @@ const fills=[];
 const context=new Proxy({},{get:(_o,key)=>key==='createLinearGradient'?()=>({addColorStop:noop}):noop,set:(_o,key,value)=>{if(key==='fillStyle')fills.push(value);return true;}});
 const calls=[];
 const ejections=[];
-const drawing={ribbon:(...args)=>calls.push(args),ribbonPath:noop,reserve:noop,reserveMarker:noop,shield:noop,gradient:()=>'',playerDrain:noop,enemyEjection:(...args)=>ejections.push(args)};
+const drawing={ribbon:(...args)=>calls.push(args),ribbonPath:noop,reserve:noop,reserveMarker:noop,shield:noop,gradient:()=>'',playerDrain:noop,paintRimDrops:noop,enemyEjection:(...args)=>ejections.push(args)};
 const {PresentationDelay}=load('src/models/presentationDelay.ts',['PresentationDelay']);
 const {ignorePortraitHoverOcclusion,portraitIsExposed}=load('src/ui/portraitHover.ts',['ignorePortraitHoverOcclusion','portraitIsExposed']);
 const hudMath=Object.create(Math);
@@ -323,13 +323,73 @@ test('presentation clock drains independently, never changes model fills and hol
 });
 
 test('ending repeated overflow finishes the current cycle and is token-safe; full guard does not fracture',()=>{
- const {hud,tick}=fresh();const stopFirst=hud.startOverflow(400,true);
- const stopSecond=hud.startOverflow(600,true);stopFirst();assert.ok(hud.overflow);
+ const {hud,tick}=fresh();const stopFirst=hud.startOverflow(400,'continuous');
+ const stopSecond=hud.startOverflow(600,'continuous');stopFirst();assert.ok(hud.overflow);
  tick(STYLE.playerDrain.minDuration+50);assert.equal(hud.overflow.elapsed,0);stopSecond();assert.ok(hud.overflow);
  tick(STYLE.playerDrain.minDuration);assert.equal(hud.overflow,undefined);
  hud.impactBlock(5,0,false);assert.equal(hud.blockHit.broken,false);
  tick(STYLE.blockDuration+STYLE.blockBreakDuration);assert.equal(hud.block,0);assert.equal(hud.blockHit,undefined);
  hud.impactBlock(5,0,true);assert.equal(hud.blockHit.broken,true);hud.destroy();
+});
+
+test('only the last overflow leaves rim drops, with the same four mouths and the HUD delay',()=>{
+ const {hud,sources,tick}=fresh(()=>false,620,()=>undefined);
+ hud.startOverflow(160);tick(810);
+ const stopLoop=hud.startOverflow(800,'continuous');tick(840);stopLoop();tick(800);
+ assert.equal(hud.rim,undefined);
+ const stop=hud.startOverflow(800,'last');
+ tick(810); // extension with a new set of mouths
+ const outlets=hud.overflow.outlets;
+ sources.epReserveFill.scaleX=.9;
+ tick(600);stop();tick(200);
+ assert.equal(hud.epFrame.rim,undefined);
+ tick(620);
+ const rim=hud.epFrame.rim;
+ assert.equal(rim.drops.length,4);
+ assert.deepEqual(rim.drops.map(d=>d.x),outlets.map(o=>motion.outletMouth(o,190,.9).x));
+ assert.equal(hud.epFrame.rimElapsed,0);
+ tick(620);assert.equal(hud.epFrame.rimElapsed,STYLE.epRim.appearMs);
+ hud.peakRise(1);
+ hud.startOverflow(160);
+ assert.ok(hud.rim.release.outward>0);
+ assert.equal(rim.release,undefined,'delayed frames are immutable');
+ tick(160+STYLE.epRim.fallMs);
+ assert.equal(hud.rim.drops.length,0);
+ assert.equal(hud.rim.marks,rim.marks);
+ hud.setVitals(50,50,0,false,false,8);
+ sources.epReserveFill.scaleX=0;
+ const finish=hud.startOverflow(800,'last');
+ hud.overflow.outlets=motion.createPlayerOverflow(()=>.5);
+ finish();tick(800);
+ assert.equal(hud.rim.drops.length,4);
+ assert.ok(hud.rim.marks.length>rim.marks.length);
+ assert.deepEqual(hud.rim.marks.slice(0,rim.marks.length),rim.marks);
+ hud.destroy();
+});
+
+test('rim drops pan out, move away from center, ease inward and detach within the flash',()=>{
+ const w=190;
+ const outlets=[0,.45,.55,1].map(position=>({position,radius:4,drift:0,delay:0,cycle:1}));
+ const rim=motion.stainRim(undefined,outlets,w,0,0,()=>.5);
+ for(const d of rim.drops){
+  const pose=(ms,pull=0,release)=>motion.rimDropPose(d,w,ms,pull,release);
+  assert.equal(pose(0).pan,0);
+  assert.equal(pose(STYLE.epRim.appearMs).pan,1);
+  const far=pose(500,.8);
+  assert.ok(Math.abs(far.x-95)>Math.abs(d.x-95));
+  const release={duration:160,outward:.8,pan:1};
+  const at=t=>pose(t*release.duration*d.speed,0,release);
+  assert.equal(at(0).x,far.x);
+  assert.ok(at(.25).pull<.25&&at(.75).pull>.75);
+  assert.ok(Math.abs(at(1).x-95)<Math.abs(d.x-95));
+  assert.ok(Math.abs(at(1).x-d.x)<=w*.32);
+  assert.ok((at(1).x-95)*(d.x-95)>0);
+  assert.ok(pose(160,0,release).fall>0);
+  assert.equal(pose(460,0,release).fall,1);
+ }
+ let state=rim;
+ for(let n=1;n<=200;n++)state=motion.stainRim(state,outlets,w,n/220,n,()=>.5);
+ assert.ok(state.marks.length<=w);
 });
 
 test('a one-flash overflow outlives the flash and EP reset without blocking; next climax replaces it',()=>{
@@ -342,7 +402,7 @@ test('a one-flash overflow outlives the flash and EP reset without blocking; nex
 });
 
 test('important waits finish existing overflow but suspend new cycles until every wait ends',()=>{
- const {hud,tick}=fresh();hud.startOverflow(160,true);const run=hud.overflow;
+ const {hud,tick}=fresh();hud.startOverflow(160,'continuous');const run=hud.overflow;
  tick(100);const resume=hud.pauseOverflowStarts(),resumeNested=hud.pauseOverflowStarts();
  tick(100);assert.equal(run.elapsed,200,'in-flight droplets continue');
  const outlets=run.outlets;tick(run.duration);assert.equal(run.elapsed,run.duration);assert.equal(run.outlets,outlets);
@@ -351,7 +411,7 @@ test('important waits finish existing overflow but suspend new cycles until ever
 });
 
 test('modal pauses stop new cycles, and ending continuous mode during a pause does not restart it',()=>{
- let blocked=true;const {hud,tick}=fresh(()=>blocked);const stop=hud.startOverflow(160,true);
+ let blocked=true;const {hud,tick}=fresh(()=>blocked);const stop=hud.startOverflow(160,'continuous');
  tick(STYLE.playerDrain.minDuration);assert.equal(hud.overflow.elapsed,hud.overflow.duration);
  blocked=false;tick(40);assert.equal(hud.overflow.elapsed,0);
  blocked=true;tick(STYLE.playerDrain.minDuration);stop();tick(40);assert.equal(hud.overflow,undefined);
