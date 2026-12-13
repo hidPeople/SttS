@@ -1,5 +1,5 @@
 import { RIBBON_HUD } from '../data/ui';
-import { clamp, mix, type Outlet } from './ribbonMotion';
+import { clamp, mix, residueAlpha, type Residue, type Outlet } from './ribbonMotion';
 
 export function gradient(ctx: CanvasRenderingContext2D,x: number,y: number,w: number,h: number,colors: string[],vertical=true): CanvasGradient {
   const g=ctx.createLinearGradient(x,y,vertical?x:x+w,vertical?y+h:y);
@@ -15,12 +15,96 @@ export function frameBend(bend:number):number {
   const {frame,frameContraction}=RIBBON_HUD.epFlex;
   return bend*(bend<0?frameContraction:frame);
 }
-export function ribbon(ctx: CanvasRenderingContext2D,w: number,h: number,value: number,colors: string[],time: number,liquid=false,fromRight=false,alpha=1,bend=0): void {
+// Separate translucent passes let overlapping streaks darken each other.
+// Both paths stay fixed to the glass, even as the rim bends.
+function residueStreaks(w:number,h:number,widthRange:number,gapRange:number) {
+  const path=new Path2D();
+  const top=-RIBBON_HUD.epFlex.liquid-2;
+  for(let x=-Math.random()*widthRange;x<w;){
+    const width=2+Math.random()**1.5*widthRange;
+    const tip=h*(.12+Math.random()*1.8);
+    const center=x+width*(.35+Math.random()*.3);
+    path.moveTo(x,top);
+    path.quadraticCurveTo(center,2*tip-top,x+width,top);
+    path.closePath();
+    x+=width+Math.random()**2*gapRange;
+  }
+  return path;
+}
+function residuePattern(w:number,h:number) {
+  const streaks=residueStreaks(w,h,14,6);
+  const wisps=residueStreaks(w,h,8,17);
+  const count=Math.ceil(w/RIBBON_HUD.epResidue.dropSpacing);
+  const beads=Array.from({length:count},(_,i)=>({
+    t:(i+.2+.6*Math.random())/count,
+    radius:2.6+Math.random()*4.9,
+    height:1.1+Math.random()**2*2.2,
+  }));
+  return {streaks,wisps,beads};
+}
+const residuePatterns=new WeakMap<CanvasRenderingContext2D,ReturnType<typeof residuePattern>>();
+
+// Normalized cycloid arch, sampled once for all beads.
+const arch=Array.from({length:21},(_,i)=>{
+  const a=i*Math.PI/10;
+  return {x:(a-Math.sin(a))/Math.PI-1,y:(1-Math.cos(a))/2};
+});
+
+function paintResidue(ctx:CanvasRenderingContext2D,w:number,h:number,inner:number,value:number,fromRight:boolean,trace:Residue):void {
+  let pattern=residuePatterns.get(ctx);
+  if(!pattern){
+    pattern=residuePattern(w,h);
+    residuePatterns.set(ctx,pattern);
+  }
+  const {streaks,wisps,beads}=pattern;
+  const {fresh,dropFollow}=RIBBON_HUD.epResidue;
+  const pad=Math.max(0,inner)+2;
+  function coat(left:number,right:number,opacity:number){
+    if(right<=left)return;
+    ctx.save();
+    ctx.beginPath();ctx.rect(left*w,-pad,(right-left)*w,h+2*pad);ctx.clip();
+    ctx.globalAlpha=opacity;
+    ctx.fillStyle='rgba(255,143,199,.38)';ctx.fillRect(0,-pad,w,h+2*pad);
+    ctx.fillStyle='rgba(255,153,207,.35)';ctx.fill(streaks);
+    ctx.strokeStyle='rgba(255,182,215,.26)';ctx.lineWidth=.65;ctx.stroke(streaks);
+    ctx.fillStyle='rgba(255,164,211,.29)';ctx.fill(wisps);
+    for(const {t,radius:r,height} of beads){
+      const x=t*w;
+      if(x+r<=left*w||x-r>=right*w)continue;
+      // The bead follows only part of the motion. The real rim clips the rest.
+      const y=h+t*(1-t)*(3*(3-4*t)+4*inner*dropFollow);
+      ctx.globalAlpha=opacity*2.4;
+      ctx.fillStyle='#fa99ce';
+      ctx.beginPath();ctx.moveTo(x-r,h+pad);
+      for(const point of arch)ctx.lineTo(x+r*point.x,y-height*point.y);
+      ctx.lineTo(x+r,h+pad);ctx.closePath();ctx.fill();
+      ctx.globalAlpha=opacity*1.8;
+      droplet(ctx,x-r*.1,y-height*.72,Math.min(1.2,r*.3),'#ffdeef',.32);
+    }
+    ctx.restore();
+  }
+  // Enemy ejection uncovers the left end instead of the right end.
+  if(fromRight)coat(0,1-value,fresh);
+  else {
+    coat(value,trace.wet,fresh);
+    let left=Math.max(value,trace.wet);
+    for(const band of trace.bands){
+      if(band.end<=left)continue;
+      coat(left,band.end,residueAlpha(band,trace.fade));
+      left=band.end;
+    }
+  }
+}
+export function ribbon(ctx: CanvasRenderingContext2D,w: number,h: number,value: number,colors: string[],time: number,liquid=false,fromRight=false,alpha=1,bend=0,trace?:Residue): void {
   const outer=frameBend(bend),inner=bend*RIBBON_HUD.epFlex.liquid;
   ribbonPath(ctx,-4,-4,w+8,h+8,outer);ctx.fillStyle='#161721';ctx.fill();
   ctx.beginPath();ctx.moveTo(-4,h+5);ctx.quadraticCurveTo(w/2,h+9+2*outer,w+4,h+4);ctx.strokeStyle='#c5a5c16b';ctx.lineWidth=1;ctx.stroke();
-  if(value<=0)return;
-  ctx.save();ribbonPath(ctx,0,0,w,h,inner);ctx.clip();ctx.globalAlpha=alpha;
+  const stained=trace&&value<Math.max(trace.wet,trace.bands[trace.bands.length-1]?.end??0);
+  if(value<=0&&!stained)return;
+  ctx.save();ribbonPath(ctx,0,0,w,h,inner);ctx.clip();
+  if(stained)paintResidue(ctx,w,h,inner,value,fromRight,trace);
+  if(value<=0){ctx.restore();return;}
+  ctx.globalAlpha=alpha;
   if(fromRight){ctx.translate(w,0);ctx.scale(-1,1);}
   const filled=w*clamp(value);
   const bleed=liquid?Math.max(0,inner)+2:0;

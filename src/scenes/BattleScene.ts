@@ -9025,7 +9025,7 @@ export class BattleScene extends Phaser.Scene {
       bars.hpFill.displayWidth = BAR_WIDTH * hpRatio;
     }
     bars.hpFill.setFillStyle(hpRatio < 1 / 3 ? 0xd94a56 : 0x39b769);
-    bars.ribbon.setVitals(hp, maxHp, block, bars === this.playerBars && RIBBON_HUD.retainedBlockRelicIds.some(id => this.player.relicIds.includes(id)), animate);
+    bars.ribbon.setVitals(hp, maxHp, block, bars === this.playerBars && RIBBON_HUD.retainedBlockRelicIds.some(id => this.player.relicIds.includes(id)), animate, this.statusRuntime.turn);
     if (!bars.hasEp || maxEp <= 0) {
       this.tweens.killTweensOf(bars.epFill);
       bars.epBg.setVisible(false);

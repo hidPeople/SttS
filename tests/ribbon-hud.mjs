@@ -11,9 +11,62 @@ const load=(file,names,dependencies={})=>{
  return new Function(...Object.keys(dependencies),js+';return {'+names.join(',')+'};')(...Object.values(dependencies));
 };
 const {RIBBON_HUD:STYLE}=load('src/data/ui.ts',['RIBBON_HUD']);
-const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','createPlayerOverflow','clamp','mix','idleCompression','ejectionBend','flashBend','riseBend'],{RIBBON_HUD:STYLE});
+const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','createPlayerOverflow','clamp','mix','idleCompression','ejectionBend','flashBend','riseBend','ageResidue','residueAlpha'],{RIBBON_HUD:STYLE});
 const {peakRiseTail}=load('src/models/peakTiming.ts',['peakRiseTail']);
-const {ribbonPath,frameBend}=load('src/ui/ribbonDrawing.ts',['ribbonPath','frameBend'],{RIBBON_HUD:STYLE,...motion});
+class Path2D {
+ curves=[];
+ moveTo(x,y){this.start=[x,y];}
+ closePath(){}
+ quadraticCurveTo(cx,cy,x,y){
+  const [left,top]=this.start;
+  this.curves.push({left,width:x-left,tip:(top+2*cy+y)/4,center:(left+2*cx+x)/4});
+ }
+}
+const {ribbonPath,frameBend,ribbon}=load('src/ui/ribbonDrawing.ts',['ribbonPath','frameBend','ribbon'],{RIBBON_HUD:STYLE,...motion,Path2D});
+
+test('streaks mix broad and fine marks with shallow tips, clipped tips and overlapping layers',()=>{
+ let seed=42;
+ const math=Object.create(Math);
+ math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);
+ const {residuePattern}=load('src/ui/ribbonDrawing.ts',['residuePattern'],{RIBBON_HUD:STYLE,Path2D,Math:math});
+ const {streaks,wisps}=residuePattern(190,16);
+ const marks=[...streaks.curves,...wisps.curves];
+ assert.ok(marks.some(m=>m.width<3)&&marks.some(m=>m.width>12));
+ assert.ok(marks.some(m=>m.tip<6)&&marks.some(m=>m.tip>22));
+ assert.ok(streaks.curves.some(a=>wisps.curves.some(b=>Math.abs(a.center-b.center)<1)));
+});
+
+test('three coats share fixed parabolas and the beads follow half the lip displacement',()=>{
+ const rects=[],beads=[],coats=[],paths=[];
+ // Record only the trace passes. Empty bars have no liquid or bubbles on top.
+ const pen=new Proxy({}, {get:(target,key)=>{
+  if(key==='rect')return (x,y,w)=>rects.push([x,w]);
+  if(key==='ellipse')return (x,y)=>beads.push([x,y]);
+  if(key==='fill')return path=>{if(path)paths.push(path);};
+  if(key==='createLinearGradient')return ()=>({addColorStop:noop});
+  if(key==='fillRect')return ()=>coats.push([pen.fillStyle,pen.globalAlpha]);
+  return target[key]??noop;
+ }});
+ const {fresh,faded,faint}=STYLE.epResidue;
+ const paint=bend=>ribbon(pen,190,16,0,STYLE.epColors,0,true,false,1,bend,{
+  wet:.25,fade:1,bands:[{end:.5,age:2,from:fresh,to:faded},{end:1,age:3,from:faded,to:faint}]
+ });
+ paint(0);
+ assert.deepEqual(rects,[[0,47.5],[47.5,47.5],[95,95]]);
+ assert.deepEqual(coats.map(c=>c[1]),[fresh,faded,faint]);
+ const before=beads.splice(0);
+ paint(-.75);
+ assert.equal(paths.length,12,'two passes per coat on both frames');
+ assert.notEqual(paths[0],paths[1]);
+ assert.ok(paths.every((p,i)=>p===paths[i%2]));
+ assert.ok(beads.length>0);
+ assert.deepEqual(beads.map(b=>b[0]),before.map(b=>b[0]));
+ assert.ok(beads.every((b,i)=>b[1]<before[i][1]&&before[i][1]-b[1]<=.75*STYLE.epFlex.liquid*.5));
+ assert.ok(beads.some((b,i)=>before[i][1]-b[1]>.75*STYLE.epFlex.liquid*.45));
+ rects.length=0;
+ ribbon(pen,190,16,.5,STYLE.epColors,0,true,true,1,0,{wet:1,bands:[],fade:1});
+ assert.deepEqual(rects,[[0,95]]);
+});
 
 test('frame and liquid keep fixed ends and a visible rim at full expansion',()=>{
  function edges(pad,bend){
@@ -171,6 +224,45 @@ test('idle compression uses live voice time, peak motion follows delayed EP, mod
  sources.epFill.displayWidth=95;tick(40);tick(100);tick(620);
  assert.equal(calls.at(-1)[9],0);
  assert.equal(sources.epFill.displayWidth,95);
+ hud.destroy();
+});
+
+test('EP residue stays fresh through next turn, fades twice and persists behind re-wetted sections',()=>{
+ const {hud,sources,tick}=fresh(()=>false,620,()=>undefined);
+ const turn=n=>hud.setVitals(50,50,0,false,false,n);
+ const show=width=>{sources.epFill.displayWidth=width;tick(40);tick(620);};
+ const {fresh:full,faded,faint,fadeMs}=STYLE.epResidue;
+ const alpha=x=>{
+  const {wet,bands,fade}=hud.epFrame;
+  if(x<=wet)return full;
+  const band=bands.find(b=>b.end>=x);
+  return band?motion.residueAlpha(band,fade):0;
+ };
+ turn(1);
+ show(190);show(76);
+ assert.equal(alpha(.9),full);
+ turn(2);
+ sources.epFill.displayWidth=57;tick(40);
+ assert.equal(hud.epFrame.width,76);
+ tick(620);
+ assert.equal(hud.epFrame.width,57);
+ turn(2);show(57);
+ assert.equal(alpha(.9),full);
+ turn(3);tick(fadeMs/2);tick(620);
+ assert.ok(alpha(.9)<full&&alpha(.9)>faded);
+ assert.equal(alpha(.35),full);
+ tick(fadeMs);tick(620);
+ assert.equal(alpha(.9),faded);
+ turn(4);tick(fadeMs);tick(620);
+ assert.equal(alpha(.9),faint);
+ assert.equal(alpha(.35),faded);
+ for(let i=5;i<15;i++){turn(i);tick(fadeMs);tick(620);}
+ assert.equal(alpha(.9),faint);
+ assert.equal(alpha(.35),faint);
+ assert.equal(hud.epFrame.bands.length,2);
+ show(114);show(57);
+ assert.equal(alpha(.55),full);
+ assert.equal(alpha(.9),faint);
  hud.destroy();
 });
 

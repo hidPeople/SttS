@@ -5,6 +5,28 @@ const ease=(n: number): number=>{const t=clamp(n);return t*t*(3-2*t);};
 const flex=RIBBON_HUD.epFlex;
 export interface BaseRhythm { bpm:number; intensity:number; elapsed:number }
 
+// A band ends at the furthest point reached during its turn. New liquid
+// replaces older bands from the left. Delayed frames retain the old array.
+export interface ResidueBand { end:number; age:number; from:number; to:number }
+export interface Residue { wet:number; bands:readonly ResidueBand[]; fade:number }
+export function residueAlpha(band:ResidueBand,fade:number):number {
+  return fade>=1?band.to:mix(band.from,band.to,ease(fade));
+}
+export function ageResidue(trace:Residue,turns:number):ResidueBand[] {
+  const {fresh,faded,faint}=RIBBON_HUD.epResidue;
+  const result:ResidueBand[]=[];
+  function add(end:number,age:number,from:number){
+    const previous=result[result.length-1];
+    if(end<=(previous?.end??0))return;
+    const to=age<=1?fresh:age===2?faded:faint;
+    if(previous && previous.age===age && previous.from===from)previous.end=end;
+    else result.push({end,age,from,to});
+  }
+  add(trace.wet,Math.min(3,turns),fresh);
+  for(const band of trace.bands)add(band.end,Math.min(3,band.age+turns),residueAlpha(band,trace.fade));
+  return result;
+}
+
 // One compression per audible beat. Sample the current base clip, not the delayed EP history.
 export function idleCompression(beat?:BaseRhythm):number {
   if(!beat || beat.bpm<=0)return 0;
