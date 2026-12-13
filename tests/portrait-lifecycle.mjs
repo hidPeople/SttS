@@ -10,7 +10,7 @@ await server.close();
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url),'utf8'),ts.ScriptTarget.Latest,true);
 const scene = source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
 const names = ['beginPlayerPortraitFactor','applyEffectEpDamage','resolveRegularPlayerOrgasm','resolveContinuousPlayerOrgasm','resolvePlayerOrgasmEffects'];
-const methods = names.map(name=>scene.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
+const methods = [...names,'flashPlayerPeak'].map(name=>scene.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
 const code = ts.transpileModule(`class Harness { ${methods} }`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 const Harness = new Function('Enemy','receivedEpDamage','EFFECT_TIMINGS','ORGASM_FLASH_CYCLE_DURATION','PLAYER_EFFECT_X',`${code}; return Harness;`)(class Enemy {},()=>({cause:undefined}),{PlayerOrgasm:'orgasm',PlayerOrgasmRecovered:'recovered'},160,145);
 const prefix = 'Succubus_prologue_Starvation_';

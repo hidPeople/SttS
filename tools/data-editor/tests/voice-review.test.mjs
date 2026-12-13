@@ -177,6 +177,22 @@ test('per-file voice choices survive reload, reject stale edits and remain indep
     assert.deepEqual(restored.aftershockBreath,[]);
     assert.deepEqual(restored.hpDamage,[]);
     assert.deepEqual(restored.manual,[444]); assert.deepEqual(restored.enabled,[444]);
+    const peaks = [
+        {start:160, end:960, climax:{start:360, end:444}},
+        {start:160, end:760, climax:{start:444, end:760}},
+        {start:760, end:1000},
+    ];
+    await saveVoiceReview(root, {...auto, name, peaks});
+    const focused = await loadVoiceReview(root, name);
+    assert.deepEqual(focused.peaks, [peaks[1], peaks[0], peaks[2]]);
+    assert.deepEqual(focused.enabled, auto.enabled);
+    for (const climax of [{start:0,end:360}, {start:444,end:1000}, {start:200,end:360}, {start:444,end:444}]) {
+        await assert.rejects(saveVoiceReview(root, {...focused, name, peaks:[{...peaks[0],climax}]}), /本絶頂区間/);
+    }
+    await assert.rejects(saveVoiceReview(root, {...focused,name,enabled:[],removed}), /本絶頂区間に削除済み/);
+    delete focused.peaks[0].climax;
+    await saveVoiceReview(root, {...focused, name});
+    assert.deepEqual((await loadVoiceReview(root,name)).peaks, focused.peaks);
     assert.deepEqual(JSON.parse(await fs.readFile(mapFile,'utf8')),map);
     await fs.writeFile(audio,'replacement'); await assert.rejects(voiceBytes(root,name,sha256),/一致/);
     map.settings.leadInMs = 30; await fs.writeFile(mapFile,JSON.stringify(map));

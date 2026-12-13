@@ -5,32 +5,38 @@ import { onPrimaryClick } from '../ui/pointerActions';
 import { selectedVoiceConditions, playingSection } from './voiceReadout';
 import { BGM } from '../platform/bgm';
 import { GAME_FONT } from '../ui/fonts';
-import { isDebugMode } from './debugMode';
+import { installDebugBarControls, isDebugMode } from './debugMode';
 import type { BattleScene } from '../scenes/BattleScene';
 import { installPortraitReadout } from './portraitReadout';
 
 // DEBUG_MODE_START
 const width = 252, waveHeight = 36;
+const peakColor = 0xe6a8cc, climaxColor = 0xff5099;
 const eventLabels = { base: 'ベース', card: 'カード', touch: 'タッチ', status: '状態付与', hp: 'HPダメージ',
   ep: 'EPダメージ', peak: '絶頂', end: '絶頂終了', breath: '余韻消費' };
 const seconds = (ms: number) => (ms / 1000).toFixed(2);
 
 export function installBattleAudioMonitor(scene: BattleScene, voice: BattleVoice): void {
   if (!isDebugMode()) return;
+  installDebugBarControls(scene);
   installPortraitReadout(scene);
   const root = scene.add.container(1270 - width, 54).setDepth(5999);
   const waveBg = scene.add.rectangle(0, 0, width, waveHeight, 0x11151e, .88).setOrigin(0);
   const wave = scene.add.graphics();
   const highlight = scene.add.rectangle(0, 0, 1, waveHeight, 0x66ddae, .48).setOrigin(0);
   const wrapped = scene.add.rectangle(0, 0, 1, waveHeight, 0x66ddae, .48).setOrigin(0);
+  const climax = scene.add.rectangle(0, 0, 1, waveHeight, climaxColor, .85).setOrigin(0);
   const cursor = scene.add.rectangle(0, 0, 1, waveHeight, 0xffffff).setOrigin(0);
+  // A full track can be over ten minutes long. Show the current cut at a
+  // second scale beside the timestamps, even when its core spans <1 pixel.
+  const detail = scene.add.graphics();
   const style = {fontFamily: GAME_FONT, fontSize: '13px', color: '#fff', stroke: '#171b23', strokeThickness: 3};
   const name = scene.add.text(5, 0, '', style);
   const interval = scene.add.text(5, 18, '', style);
   const condition = scene.add.text(0, waveHeight, '', {...style, backgroundColor: '#252831',
     padding: {x: 4, y: 2}, wordWrap: {width: width - 8, useAdvancedWrap: true}});
   const music = scene.add.text(0, waveHeight, '', {...style, color: '#ffdf98', backgroundColor: '#252831', padding: {x: 4, y: 2}});
-  root.add([waveBg, wave, highlight, wrapped, cursor, name, interval, condition, music]);
+  root.add([waveBg, wave, highlight, wrapped, climax, cursor, name, interval, detail, condition, music]);
   const history = new VoiceHistory(voice);
   scene.events.once('shutdown', () => history.dispose());
   const tooltip = scene.add.text(0, -3, '', {...style, backgroundColor: '#252831',
@@ -103,6 +109,8 @@ export function installBattleAudioMonitor(scene: BattleScene, voice: BattleVoice
       music.y = waveHeight + (p ? condition.height : 0) + 1;
     }
     wrapped.setVisible(!!p && p.start >= p.end);
+    climax.setVisible(!!p?.climax);
+    detail.clear();
     highlight.setVisible(!!p); cursor.setVisible(!!p); interval.setVisible(!!p);
     if (p) {
       const scale = width / p.track.duration;
@@ -110,9 +118,22 @@ export function installBattleAudioMonitor(scene: BattleScene, voice: BattleVoice
       const right = wrapped.visible ? width : p.end * scale;
       highlight.displayWidth = Math.max(1, right - highlight.x);
       if (wrapped.visible) wrapped.displayWidth = Math.max(1, p.end * scale);
-      highlight.setFillStyle(p.event === 'peak' ? 0xf581b3 : p.event === 'end' ? 0xe89b56 : 0x66ddae, .48);
+      highlight.setFillStyle(p.event === 'peak' ? peakColor : p.event === 'end' ? 0xe89b56 : 0x66ddae, .48);
       cursor.x = Math.min(width - 1, p.position * scale);
       interval.setText(seconds(p.start) + ' – ' + seconds(p.end) + ' 秒');
+      if (p.climax) {
+        climax.x = Math.min(p.climax.start * scale, highlight.x + highlight.displayWidth - 1);
+        climax.displayWidth = Math.max(1, p.climax.end * scale - climax.x);
+        const x = interval.x + interval.width + 8, w = width - x - 6;
+        if (w > 0) {
+          const local = w / (p.end - p.start);
+          detail.fillStyle(0x11151e, .95).fillRect(x - 2, 22, w + 4, 12);
+          detail.fillStyle(peakColor).fillRect(x, 24, w, 8);
+          detail.fillStyle(climaxColor).fillRect(x + (p.climax.start - p.start) * local, 24,
+            (p.climax.end - p.climax.start) * local, 8);
+          detail.fillStyle(0xffffff).fillRect(x + (p.position - p.start) * local, 22, 1, 12);
+        }
+      }
     }
     const elapsed = BGM.elapsedSeconds;
     const showMusic = BGM.state.status === 'playing' && elapsed !== undefined && elapsed < 10;

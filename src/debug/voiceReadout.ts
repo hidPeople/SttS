@@ -33,12 +33,13 @@ export function playingSection(source: BattleVoice['playback']) {
     if (!section) return;
     const position = section.start + elapsed - (inEnding ? length : 0);
     if (position >= section.end) return;
-    return {track, choice, event: inEnding ? 'end' as const : event, position, ...section};
+    const climax = event === 'peak' && !inEnding ? range.climax : undefined;
+    return {track, choice, event: inEnding ? 'end' as const : event, position, ...section, climax};
   }
   const duration = track.duration;
   const position = (offset + elapsed) % duration;
   const next = stops.findIndex(stop => stop > position);
   const start = (next <= 0 ? stops[stops.length - 1] : stops[next - 1]) ?? 0;
   const end = next < 0 ? stops[0] || duration : Math.min(stops[next], duration);
-  return {track, choice, event, position, start, end};
+  return {track, choice, event, position, start, end, climax: undefined};
 }

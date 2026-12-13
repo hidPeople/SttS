@@ -5,7 +5,7 @@ import { PLAYER_PORTRAIT_FLASH } from '../data/ui';
 export class PortraitFlash {
   private cancelCurrent?: () => void;
 
-  constructor(private scene: Phaser.Scene, private body: Phaser.GameObjects.Sprite) {
+  constructor(private scene: Phaser.Scene, private body: Phaser.GameObjects.Sprite, private epDelay = 0) {
     scene.events.once('shutdown', () => this.cancel());
   }
 
@@ -18,6 +18,14 @@ export class PortraitFlash {
   }
 
   orgasm(count: number, cycleDuration: number): Promise<void> {
+    // Both the ribbon history and scene timers use simulation time. Let the
+    // ribbon drive combat timing, without adding its presentation delay twice.
+    if (this.epDelay > 0) {
+      this.scene.time.delayedCall(this.epDelay, () => {
+        void this.pulse(PLAYER_PORTRAIT_FLASH.orgasmColor, count, cycleDuration);
+      });
+      return Promise.resolve();
+    }
     return this.pulse(PLAYER_PORTRAIT_FLASH.orgasmColor, count, cycleDuration);
   }
 

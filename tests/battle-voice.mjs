@@ -11,11 +11,39 @@ const { BASE_VOICE_PROFILES } = await server.ssrLoadModule('/src/data/baseVoice.
 const { nextVoiceStop, VoicePieceCache } = await server.ssrLoadModule('/src/platform/voiceStream.ts');
 const {pieceMs, leadMs} = await server.ssrLoadModule('virtual:voice-media');
 const { BattleVoice } = await server.ssrLoadModule('/src/platform/battleVoice.ts');
+const { peakGroups, peakRiseTail, extraPeakCycle } = await server.ssrLoadModule('/src/models/peakTiming.ts');
 const { selectedVoiceConditions, playingSection } = await server.ssrLoadModule('/src/debug/voiceReadout.ts');
 const { VoiceHistory, historyLabel } = await server.ssrLoadModule('/src/debug/voiceHistory.ts');
 await server.close();
 const load = name => JSON.parse(readFileSync(new URL('../src/data/' + name + '.json', import.meta.url)));
 const index = buildVoiceIndex(load('voiceSilence'), load('voiceReview'));
+test('peak cuts use inclusive lead preferences and only exactly matching cores share an entry', () => {
+  const core = {start:4100,end:5100};
+  const cuts = [0,3300,3800].map(start => ({start,end:5600,climax:core}));
+  const overlap = {start:4000,end:5800,climax:{start:4100,end:5300}};
+  const all = [...cuts,overlap];
+  assert.deepEqual(peakGroups(all,'first'), [cuts.slice(0,2)]);
+  assert.deepEqual(peakGroups(all,'repeat'), [cuts.slice(1),[overlap]]);
+  assert.deepEqual(peakGroups(all,'last'), [cuts,[overlap]]);
+  assert.deepEqual(peakGroups(all,'first',core), [[overlap]]);
+  assert.deepEqual(peakGroups([{start:500,end:900}],'first'), [[{start:500,end:900}]]);
+});
+
+test('rise compensates only the outstanding audio lead and extra flash periods lengthen individually', () => {
+  for (const [lead, duration] of [[-1,160],[780,160],[781,161],[900,280],[4100,940]]) {
+    const tail = peakRiseTail(160,lead,620);
+    assert.equal(tail.duration,duration);
+    let last = 0;
+    for (let i=0;i<=100;i++) {
+      const x=tail.ease(i/100);
+      assert.ok(x>=last-1e-9 && x<=1+1e-9);
+      last=x;
+    }
+    assert.ok(Math.abs(last-1)<1e-9);
+  }
+  assert.deepEqual(Array.from({length:7}, (_,i)=>extraPeakCycle(i+1,160,{start:-50,end:9000},620)),[176,192,208,224,240,256,0]);
+  for (const core of [undefined,{start:621,end:900},{start:-100,end:620}]) assert.equal(extraPeakCycle(1,160,core,620),0);
+});
 const choices = (event, facts) => selectVoicePool(event, facts, () => true).map(c => c.file.slice(0,2));
 
 test('the catalog covers the silence map and every assigned event has usable segments', () => {
@@ -172,8 +200,17 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   const hit = Symbol();
   voice.play('peak',{},hit); await flush();
   const main = voice.playback;
+  assert.ok(main.range.climax.start-main.offset>=800);
+  assert.equal(voice.peakTiming(hit).start,main.range.climax.start-main.offset);
+  assert.equal(voice.peakTiming(Symbol()),undefined);
+  voice.setAudible(false);
+  assert.equal(voice.peakTiming(hit),undefined);
+  voice.setAudible(true);
   const section = playingSection(main);
   assert.equal(section.event,'peak');
+  assert.deepEqual(section.climax, main.range.climax);
+  assert.equal(playingSection({...main, event:'hp'}).climax,undefined);
+  assert.equal(playingSection({...main, range:{start:main.range.start,end:main.range.end}}).climax,undefined);
   assert.deepEqual(selectedVoiceConditions(section.choice),['Gagged']);
   const count=nodes.length;
   voice.play('peak',{},hit); voice.play('ep',{}); await flush();
@@ -182,6 +219,7 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   await advance((main.range.end-main.offset)/1000+.01);
   const tail=playingSection(voice.playback);
   assert.equal(tail.event,'end');
+  assert.equal(tail.climax,undefined);
   assert.ok(Math.abs(tail.position-tail.start-10)<.001);
   assert.ok(nodes.some(n=>Math.abs(n.started[0]-(mainAt+(main.range.end-main.offset)/1000))<1e-8),'seamless ending');
   voice.play('peak',{},hit); await flush();
@@ -270,6 +308,25 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   const fallback = new BattleVoice(() => ({}),files);
   assert.equal(fallback.victory(),'13_吐息.mp3');
   fallback.dispose();
+
+  const chain = new BattleVoice(() => ({}),files);
+  t.after(() => chain.dispose());
+  chain.play('peak',{MultipleOrgasms:1},hit,'first');
+  await flush();
+  assert.ok(chain.playback.choice.file.startsWith('44_'));
+  chain.play('peak',{OrgasmsHell:1},hit,'repeat');
+  await flush();
+  assert.ok(chain.playback.choice.file.startsWith('48_'));
+  const lead = chain.peakTiming(hit).start;
+  assert.ok(lead<=800);
+  await advance(lead/1000+.01);
+  assert.equal(chain.play('peak',{MultipleOrgasmsTorture:1},hit,'repeat'),undefined);
+  assert.ok(chain.playback.choice.file.startsWith('48_'));
+  await advance(chain.peakTiming(hit).end/1000+.01);
+  chain.play('peak',{MultipleOrgasmsTorture:1},hit,'repeat');
+  await flush();
+  assert.ok(chain.playback.choice.file.startsWith('49_'));
+  chain.dispose();
 
   const cache = new VoicePieceCache(), signal = new AbortController().signal;
   const trackForCache = {directory:'cache-test/',duration:60000};

@@ -8,6 +8,11 @@ const rangeTypes = {
     hpDamage: {label: 'HPダメージ区間', color: '#f38382'},
 };
 const rangeKeys = Object.keys(rangeTypes);
+const climaxColor = '#ff5099';
+const seconds = ms => (ms / 1000).toFixed(3) + '秒';
+const climaxInfo = peak => peak.climax
+    ? `開始まで ${seconds(peak.climax.start - peak.start)} ／ 継続 ${seconds(peak.climax.end - peak.climax.start)}`
+    : '本絶頂区間 未設定';
 const copyRanges = source => Object.fromEntries(rangeKeys.map(key => [key, structuredClone(source[key] ?? [])]));
 const fmt = ms => {
     const t = Math.max(0, Math.round(ms));
@@ -34,35 +39,55 @@ export function createVoiceReview(panel, api, token) {
     <div class="voice-content"><div class="voice-heading"><strong data-id="title"></strong>
       <button data-id="save" class="primary" disabled>この音源の設定を保存</button><button data-id="discard" disabled>下書きを破棄</button><span data-id="status" role="status"></span></div>
     <fieldset data-id="work" disabled>
-      <div class="voice-monitor"><div class="voice-wave" data-id="plot"><canvas data-id="wave" aria-label="音声波形。クリックで再生位置を指定"></canvas><i data-id="cursor" hidden></i></div>
+      <div class="voice-monitor" data-id="monitor">
+      <div class="voice-controls voice-focus" data-id="focusBar" hidden>
+        <button data-id="back">音源全体に戻る</button>
+        <button data-id="prevPeak">前へ</button><strong data-id="peakNumber"></strong><button data-id="nextPeak">次へ</button>
+        <button data-id="playPeak">▶ 絶頂区間全体</button>
+      </div>
+      <div class="voice-wave" data-id="plot"><canvas data-id="wave" aria-label="音声波形。クリックで再生位置を指定"></canvas><i data-id="cursor" hidden></i></div>
       <input class="voice-pan" type="range" data-id="pan" min="0" value="0" aria-label="拡大波形の表示位置" hidden>
       <div class="voice-scale"><span data-id="extent"></span><label>波形の拡大 <select data-id="zoom"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option><option>32</option><option>64</option></select> 倍</label></div>
-      <div class="voice-controls"><button data-id="play">▶ 選択区間を再生</button><button data-id="loop">↻ 指定位置から連続再生</button><label><input data-id="repeat" type="checkbox" checked>ループ</label>
+      <div class="voice-controls"><button data-id="play">▶ 選択区間を再生</button><button class="voice-normal" data-id="loop">↻ 指定位置から連続再生</button><label class="voice-normal"><input data-id="repeat" type="checkbox" checked>ループ</label>
         <button data-id="stop">■ 停止</button><label>開始位置（秒） <input data-id="time" type="number" min="0" step="0.001" value="0"></label>
         <output data-id="clock"></output><button data-id="split">区切りを追加</button>
-        <div class="voice-tempo" role="group" aria-label="ベーステンポ">
+        <div class="voice-tempo voice-normal" role="group" aria-label="ベーステンポ">
           <div><strong>ベーステンポ</strong> <output data-id="tempo"></output><small data-id="tempoRange"></small></div>
           <button data-id="setTempo">選択区間を1周期に設定</button>
           <button data-id="playTempo" aria-label="ベーステンポの区間を再生" title="設定した1周期を試聴">▶</button>
           <button data-id="noTempo" title="ベース音声として使わない目印を付けます">設定なし（-）</button>
           <button data-id="resetTempo">自動に戻す</button>
         </div></div></div>
-      <div class="voice-columns"><section><h2>試聴区間</h2>
-      <p>時刻をクリックして一区間を試聴。ドラッグで範囲選択、Ctrl＋クリックで追加・解除できます。▶ は次のランダム開始地点または終了点まで再生します。ループがOFFなら末尾で停止します。</p>
-      <div class="voice-controls"><button data-id="all" class="danger">開始地点を全てON</button><button data-id="none" class="danger">全てOFF</button><span data-id="counts"></span></div>
+      <div class="voice-columns"><section class="voice-trials"><h2>試聴区間</h2>
+      <p class="voice-normal">時刻をクリックして一区間を試聴。ドラッグで範囲選択、Ctrl＋クリックで追加・解除できます。▶ は次のランダム開始地点または終了点まで再生します。ループがOFFなら末尾で停止します。</p>
+      <div class="voice-controls"><button data-id="all" class="danger voice-normal">開始地点を全てON</button><button data-id="none" class="danger voice-normal">全てOFF</button><span data-id="counts"></span></div>
       <div class="voice-table" data-id="table"><table><thead><tr><th>区間</th><th>自動候補</th><th>保存値</th><th>ランダム開始</th><th>終了点</th><th>
         <label class="voice-minimum">最小再生時間 <output data-id="minimumLabel" for="voice-minimum">無効</output>
           <input id="voice-minimum" data-id="minimum" type="range" min="0" max="10" step="any" value="0" aria-label="最小再生時間（秒）" aria-valuetext="無効"></label>
         次の区切りまで</th><th aria-label="区切りの削除と復元"></th></tr></thead><tbody data-id="rows"></tbody></table></div>
-      <small>波形上端の白は保存値、緑は編集中の開始地点、青は終了点です。初回の保存値には自動候補を表示します。下端の桃色は絶頂区間、橙色は絶頂終了区間、緑色は頭タッチ区間、水色は余韻消費区間、赤色はHPダメージ区間です。</small>
-      </section><section>${rangeKeys.map(key => `<h2>${rangeTypes[key].label}</h2>
-        <button data-id="add-${key}">選択区間を${rangeTypes[key].label}として追加</button><ul data-id="${key}"></ul>`).join('')}</section></div>
+      <small class="voice-normal">波形上端の白は保存値、緑は編集中の開始地点、青は終了点です。初回の保存値には自動候補を表示します。下端の桃色は絶頂区間、濃いピンクは本絶頂区間、橙色は絶頂終了区間、緑色は頭タッチ区間、水色は余韻消費区間、赤色はHPダメージ区間です。</small>
+      </section><section class="voice-normal">${rangeKeys.map(key => `<h2>${rangeTypes[key].label} ${key === 'peaks' ? '<small data-id="pending"></small>' : ''}</h2>
+        <button data-id="add-${key}">選択区間を${rangeTypes[key].label}として追加</button><ul data-id="${key}"></ul>`).join('')}</section>
+      <section data-id="climaxEditor" hidden>
+        <h2>本絶頂区間</h2>
+        <p>時刻をクリックして試聴し、連続する範囲をドラッグで選択します。ここで追加した区切りのランダム開始はOFFです。</p>
+        <output data-id="selection"></output>
+        <button data-id="setClimax" class="primary">選択区間を本絶頂区間に設定</button>
+        <p data-id="climaxInfo"></p>
+        <button data-id="playClimax">▶ 本絶頂区間のみ</button>
+        <button data-id="unsetClimax">設定を解除</button>
+        <button data-id="backBelow">音源全体に戻る</button>
+      </section></div>
     </fieldset></div>`;
     const el = Object.fromEntries([...panel.querySelectorAll('[data-id]')].map(n => [n.dataset.id, n]));
     const drafts = new Map();
     let name = '', data, buffer, envelope, ctx, controller, generation = 0, rowControls = [];
     const deletedSavedCells = new Map();
     let selected = new Set(), anchor = 0, position = 0, viewStart = 0, displayMs = 0;
+    let focusedPeak, previousView;
+    const viewMin = () => focusedPeak?.start ?? 0;
+    const viewMax = () => focusedPeak?.end ?? data.durationMs;
+    const viewLength = () => (viewMax() - viewMin()) / Number(el.zoom.value);
     let continuousSource;
     let sources = [], playback = 0, frame = 0;
     let playingRange;
@@ -97,7 +122,7 @@ export function createVoiceReview(panel, api, token) {
     function cursor(ms) {
         displayMs = ms;
         el.clock.value = fmt(ms);
-        const ratio = data && (ms - viewStart) / (data.durationMs / Number(el.zoom.value));
+        const ratio = data && (ms - viewStart) / viewLength();
         el.cursor.hidden = !data || ratio < 0 || ratio > 1;
         if (!el.cursor.hidden) el.cursor.style.left = (ratio * 100) + '%';
     }
@@ -134,7 +159,7 @@ export function createVoiceReview(panel, api, token) {
         canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
         const g = canvas.getContext('2d');
         g.scale(dpr, dpr);
-        const length = data.durationMs / Number(el.zoom.value);
+        const length = viewLength();
         const x = ms => (ms - viewStart) * w / length;
         g.fillStyle = '#14303b'; g.fillRect(0, 0, w, h);
         for (const s of data.segments) {
@@ -164,25 +189,40 @@ export function createVoiceReview(panel, api, token) {
         if (playingRange) {
             const {key, range} = playingRange;
             const left = x(range.start), width = Math.max(1, x(range.end) - left);
-            g.fillStyle = rangeTypes[key].color + '55';
+            const color = key === 'climax' ? climaxColor : rangeTypes[key].color;
+            g.fillStyle = color + '55';
             g.fillRect(left, 0, width, h);
-            g.strokeStyle = rangeTypes[key].color;
+            g.strokeStyle = color;
             g.strokeRect(left, 1, width, h - 2);
         }
-        rangeKeys.forEach((key, i) => {
+        if (!focusedPeak) rangeKeys.forEach((key, i) => {
             g.fillStyle = rangeTypes[key].color;
             for (const p of data[key]) g.fillRect(x(p.start), h - 6 * (i + 1), x(p.end) - x(p.start), 5);
         });
+        for (const peak of focusedPeak ? [focusedPeak] : data.peaks) {
+            if (!peak.climax) continue;
+            const left = x(peak.climax.start), width = x(peak.climax.end) - left;
+            g.fillStyle = climaxColor;
+            g.fillRect(left, h - 6, width, 5);
+            if (focusedPeak) {
+                g.fillStyle = climaxColor + '44';
+                g.fillRect(left, 0, width, h);
+            }
+        }
         el.extent.textContent = fmt(viewStart) + ' – ' + fmt(viewStart + length);
         cursor(displayMs);
     }
     new ResizeObserver(draw).observe(el.plot);
+    // Zoom, wrapped controls and the focused editor all change the space above the table.
+    new ResizeObserver(([entry]) => {
+        el.work.style.setProperty('--voice-monitor-height', entry.borderBoxSize[0].blockSize + 'px');
+    }).observe(el.monitor, {box:'border-box'});
     function place(ms) {
-        position = Math.max(0, Math.min(data.durationMs - 1, Math.round(ms)));
+        position = Math.max(viewMin(), Math.min(viewMax() - 1, Math.round(ms)));
         el.time.value = String(position / 1000);
-        const length = data.durationMs / Number(el.zoom.value);
+        const length = viewLength();
         if (position < viewStart || position >= viewStart + length) {
-            viewStart = Math.max(0, Math.min(data.durationMs - length, position - length / 2));
+            viewStart = Math.max(viewMin(), Math.min(viewMax() - length, position - length / 2));
             el.pan.value = String(viewStart);
         }
         cursor(position);
@@ -206,6 +246,8 @@ export function createVoiceReview(panel, api, token) {
         data.segments.forEach((s, i) => {
             const row = rowControls[i];
             row.tr.classList.toggle('selected', selected.has(s.start));
+            const climax = focusedPeak?.climax;
+            row.tr.classList.toggle('voice-climax', !!climax && s.start >= climax.start && s.end <= climax.end);
             const pressed = String(selected.has(s.start));
             if (row.time.getAttribute('aria-pressed') !== pressed) row.time.setAttribute('aria-pressed', pressed);
             if (selectionOnly) return;
@@ -218,10 +260,22 @@ export function createVoiceReview(panel, api, token) {
             row.enableCell.classList.toggle('voice-modified', row.enable.checked !== saved);
         });
         if (!selectionOnly) for (const [ms, cell] of deletedSavedCells) cell.textContent = data.savedEnabled.has(ms) ? '開始' : data.savedStopOnly.has(ms) ? '終了' : '—';
-        el.counts.textContent = `試聴 ${selected.size}区間 ／ 有効 ${data.enabled.size}地点`;
+        el.counts.textContent = focusedPeak ? `選択中 ${selected.size}区間` : `試聴 ${selected.size}区間 ／ 有効 ${data.enabled.size}地点`;
         el.play.disabled = !selected.size;
         if (!selectionOnly) showTempo();
-        el.setTempo.disabled = selectedIntervals(data.segments, selected).length !== 1;
+        const intervals = selectedIntervals(data.segments, selected);
+        el.setTempo.disabled = intervals.length !== 1;
+        if (focusedPeak) {
+            const range = intervals[0];
+            el.selection.textContent = intervals.length === 1
+                ? `選択中　${fmt(range.start)} – ${fmt(range.end)}` : '連続した範囲を1つ選択してください。';
+            el.setClimax.disabled = intervals.length !== 1;
+            const saved = focusedPeak.climax;
+            el.climaxInfo.textContent = saved
+                ? `${fmt(saved.start)} – ${fmt(saved.end)}\n${climaxInfo(focusedPeak)}` : climaxInfo(focusedPeak);
+            el.playClimax.disabled = el.unsetClimax.disabled = !saved;
+            if (saved) rangeRows.set(saved, el.playClimax);
+        }
         el.setTempo.title = el.setTempo.disabled ? '連続した区間を選択してください' : '選択範囲の長さをこの音源の1周期として登録します';
         for (const key of rangeKeys) el['add-' + key].disabled = !selected.size;
         draw();
@@ -304,8 +358,8 @@ export function createVoiceReview(panel, api, token) {
             if (rangeKey) {
                 const range = runs[0];
                 playingRange = {key: rangeKey, range};
-                rangeRows.get(range).setAttribute('aria-current', 'true');
-                panel.style.setProperty('--voice-playing-color', rangeTypes[rangeKey].color);
+                rangeRows.get(range)?.setAttribute('aria-current', 'true');
+                panel.style.setProperty('--voice-playing-color', rangeKey === 'climax' ? climaxColor : rangeTypes[rangeKey].color);
                 place(range.start);
                 draw();
             }
@@ -345,19 +399,116 @@ export function createVoiceReview(panel, api, token) {
     }
     function renderRanges(key) {
         el[key].replaceChildren();
+        if (key === 'peaks') {
+            const pending = data.peaks.filter(p => !p.climax).length;
+            el.pending.textContent = data.peaks.length ? `未設定 ${pending} / ${data.peaks.length}` : '';
+        }
         for (const p of data[key]) {
             const li = document.createElement('li');
             rangeRows.set(p, li);
-            if (playingRange?.range === p) li.setAttribute('aria-current', 'true');
+            if (p.climax) rangeRows.set(p.climax, li);
+            const isPlaying = () => playingRange && (playingRange.range === p || playingRange.range === p.climax);
+            if (isPlaying()) li.setAttribute('aria-current', 'true');
             li.append(fmt(p.start) + ' – ' + fmt(p.end) + ' ',
                 button('▶', () => play(false, [p], key)), button('削除', () => {
-                    if (playingRange?.range === p) stop();
+                    if (isPlaying()) stop();
                     data[key] = data[key].filter(item => item !== p); changed(); renderRanges(key); draw();
                 }));
+            if (key === 'peaks') {
+                const info = document.createElement('small');
+                info.textContent = climaxInfo(p);
+                const actions = document.createElement('div');
+                actions.className = 'voice-climax-actions';
+                actions.append(button(p.climax ? '本絶頂区間を編集' : '本絶頂区間を設定', () => focusPeak(p)));
+                if (p.climax) {
+                    const preview = button('▶', () => play(false, [p.climax], 'climax'));
+                    preview.title = '本絶頂区間のみ再生';
+                    preview.setAttribute('aria-label', preview.title + ' ' + fmt(p.climax.start) + ' – ' + fmt(p.climax.end));
+                    actions.append(preview);
+                }
+                li.append(info, actions);
+            }
             el[key].append(li);
         }
     }
+    function setFocusMode(peak) {
+        focusedPeak = peak;
+        el.work.classList.toggle('editing-climax', !!peak);
+        el.focusBar.hidden = el.climaxEditor.hidden = !peak;
+        el.time.min = String(viewMin() / 1000);
+        el.time.max = String((viewMax() - 1) / 1000);
+    }
+    function focusPeak(peak) {
+        if (!peak) return;
+        if (!data.supportsClimax) {
+            message('本絶頂区間を保存するには、ツールのコマンド画面で rs を実行し、ページを再読み込みしてください。');
+            el.status.scrollIntoView({block:'nearest'});
+            return;
+        }
+        if (data.removed.some(row => row.start === peak.start || row.start === peak.end)) {
+            message('この絶頂区間の端点が削除済みです。区切りを復元してください。');
+            return;
+        }
+        stop(); endDrag();
+        previousView ??= {
+            selected, position, viewStart, zoom:Number(el.zoom.value),
+            tableTop:el.table.scrollTop, tableLeft:el.table.scrollLeft,
+            peak, rowTop:rangeRows.get(peak).getBoundingClientRect().top,
+        };
+        setFocusMode(peak);
+        const index = data.peaks.indexOf(peak);
+        el.peakNumber.textContent = `絶頂区間 ${index + 1} / ${data.peaks.length}　${fmt(peak.start)} – ${fmt(peak.end)}`;
+        el.prevPeak.disabled = index === 0;
+        el.nextPeak.disabled = index === data.peaks.length - 1;
+        zoomTo(1, peak.start, 0);
+        place(peak.climax?.start ?? peak.start);
+        selected = new Set();
+        renderRows();
+        if (peak.climax) {
+            selected = new Set(data.segments.filter(s => s.start >= peak.climax.start && s.end <= peak.climax.end).map(s => s.start));
+            sync(true);
+        }
+        el.table.scrollTop = 0;
+        el.monitor.scrollIntoView({block:'start'});
+    }
+    function leavePeak() {
+        stop(); endDrag();
+        setFocusMode(undefined);
+        const prior = previousView;
+        previousView = undefined;
+        selected = prior.selected;
+        place(prior.position);
+        zoomTo(prior.zoom, prior.viewStart, 0);
+        renderRows();
+        // Restore against the rebuilt row even if earlier entries gained a line of timing information.
+        el.work.style.setProperty('--voice-monitor-height', el.monitor.getBoundingClientRect().height + 'px');
+        el.table.scrollTop = prior.tableTop;
+        el.table.scrollLeft = prior.tableLeft;
+        const row = rangeRows.get(prior.peak);
+        window.scrollBy(0, row.getBoundingClientRect().top - prior.rowTop);
+    }
+    el.back.onclick = el.backBelow.onclick = leavePeak;
+    el.prevPeak.onclick = () => focusPeak(data.peaks[data.peaks.indexOf(focusedPeak) - 1]);
+    el.nextPeak.onclick = () => focusPeak(data.peaks[data.peaks.indexOf(focusedPeak) + 1]);
+    el.playPeak.onclick = () => play(false, [focusedPeak], 'peaks');
+    el.playClimax.onclick = () => play(false, [focusedPeak.climax], 'climax');
+    el.setClimax.onclick = () => {
+        const intervals = selectedIntervals(data.segments, selected);
+        if (intervals.length !== 1) return;
+        stop();
+        focusedPeak.climax = intervals[0];
+        changed(); sync();
+    };
+    el.unsetClimax.onclick = () => {
+        stop();
+        delete focusedPeak.climax;
+        changed(); sync();
+    };
     function changeBoundary(ms, action) {
+        if (action === 'remove' && data.peaks.some(p => p.climax?.start === ms || p.climax?.end === ms)) {
+            message('本絶頂区間の端点です。設定を変更または解除してから削除してください。');
+            return;
+        }
         if (action === 'remove' && (data.baseTempo?.start === ms || data.baseTempo?.end === ms)) {
             message('ベーステンポの端点です。別の区間を設定するか、自動に戻してから削除してください。');
             return;
@@ -374,7 +525,7 @@ export function createVoiceReview(panel, api, token) {
         } else {
             data.manual.push(ms);
             data.manual.sort((a,b) => a-b);
-            data.enabled.add(ms);
+            if (!focusedPeak) data.enabled.add(ms);
         }
         place(ms);
         renderRows(true);
@@ -384,7 +535,8 @@ export function createVoiceReview(panel, api, token) {
         const scroll = el.table.scrollTop;
         el.rows.replaceChildren();
         deletedSavedCells.clear();
-        const rows = reviewIntervals(data.original, data.manual, data.removed, data.durationMs);
+        const rows = reviewIntervals(data.original, data.manual, data.removed, data.durationMs)
+            .filter(row => row.start >= viewMin() && row.start < viewMax());
         data.segments = rows.filter(s => !s.deleted);
         const valid = new Set(data.segments.map(s => s.start));
         anchor = segmentAt(data.segments, position);
@@ -440,11 +592,12 @@ export function createVoiceReview(panel, api, token) {
                 play(false, cueRuns(data.durationMs, data.enabled, s.start, minimumMs(), data.stopOnly, el.repeat.checked));
             });
             preview.setAttribute('aria-label', fmt(s.start) + ' から次の区切りまで再生'); cell(preview);
-            cell(s.start === 0 ? '' : toggle);
+            cell(s.start === viewMin() ? '' : toggle);
             el.rows.append(tr);
             rowControls.push({tr, time, enable, enableCell, stopOnly, stopCell, preview, saved});
         }
-        rangeKeys.forEach(renderRanges);
+        if (focusedPeak) rangeRows.set(focusedPeak, el.playPeak);
+        else rangeKeys.forEach(renderRanges);
         sync();
         el.table.scrollTop = scroll;
         if (focusPosition) {
@@ -457,6 +610,9 @@ export function createVoiceReview(panel, api, token) {
     function release() {
         generation++; controller?.abort(); stop();
         endDrag();
+        if (focusedPeak) setFocusMode(undefined);
+        previousView = undefined;
+        el.pending.textContent = '';
         if (ctx) ctx.close().catch(() => {});
         ctx = buffer = envelope = data = null;
         el.rows.replaceChildren(); rowControls = [];
@@ -497,7 +653,7 @@ export function createVoiceReview(panel, api, token) {
             drafts.set(name, data);
             buffer = decoded; envelope = makeEnvelope(buffer);
             selected = new Set([0]); anchor = 0; viewStart = 0;
-            el.zoom.value = '1'; el.pan.max = '0'; el.pan.value = '0'; el.pan.hidden = true;
+            el.zoom.value = '1'; el.pan.min = '0'; el.pan.max = '0'; el.pan.value = '0'; el.pan.hidden = true;
             el.time.max = String((data.durationMs - 1) / 1000);
             el.work.disabled = false;
             place(0); renderRows(); marked();
@@ -524,7 +680,8 @@ export function createVoiceReview(panel, api, token) {
         el.minimumLabel.value = label;
         el.minimum.setAttribute('aria-valuetext', label);
     };
-    el.play.onclick = () => play(false, selectedRuns(data.segments, selected));
+    el.play.onclick = () => play(false, focusedPeak
+        ? selectedIntervals(data.segments, selected) : selectedRuns(data.segments, selected));
     el.repeat.onchange = () => { if (continuousSource) continuousSource.loop = el.repeat.checked; };
     el.loop.onclick = () => play(true);
     el.stop.onclick = () => { stop(); cursor(position); };
@@ -535,15 +692,16 @@ export function createVoiceReview(panel, api, token) {
     el.wave.onclick = e => {
         if (!buffer) return;
         const rect = el.wave.getBoundingClientRect();
-        const ms = viewStart + (e.clientX - rect.left) / rect.width * data.durationMs / Number(el.zoom.value);
+        const ms = viewStart + (e.clientX - rect.left) / rect.width * viewLength();
         const index = data.segments.findLastIndex(s => s.start <= ms);
         select(Math.max(0, index), e.ctrlKey || e.metaKey, e.shiftKey, ms);
     };
     function zoomTo(value, at, fraction) {
         el.zoom.value = String(value);
-        const length = data.durationMs / Number(el.zoom.value);
-        viewStart = Math.max(0, Math.min(data.durationMs - length, at - fraction * length));
-        el.pan.max = String(Math.floor(data.durationMs - length)); el.pan.value = String(viewStart);
+        const length = viewLength();
+        viewStart = Math.max(viewMin(), Math.min(viewMax() - length, at - fraction * length));
+        el.pan.min = String(viewMin());
+        el.pan.max = String(Math.floor(viewMax() - length)); el.pan.value = String(viewStart);
         el.pan.hidden = value === 1; draw();
     }
     el.zoom.onchange = () => {
@@ -556,7 +714,7 @@ export function createVoiceReview(panel, api, token) {
         if (value !== Number(el.zoom.value)) {
             const rect = el.wave.getBoundingClientRect();
             const fraction = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-            zoomTo(value, viewStart + fraction * data.durationMs / Number(el.zoom.value), fraction);
+            zoomTo(value, viewStart + fraction * viewLength(), fraction);
         }
     }, {passive:false});
     el.pan.oninput = () => { viewStart = el.pan.valueAsNumber; draw(); };
@@ -571,6 +729,9 @@ export function createVoiceReview(panel, api, token) {
     };
     el.split.onclick = () => {
         const ms = Math.round(displayMs);
+        if (focusedPeak && (ms <= focusedPeak.start || ms >= focusedPeak.end)) {
+            message('対象の絶頂区間の内側を選択してください。'); return;
+        }
         if (ms <= 0 || ms >= data.durationMs) { message('ファイルの先頭と末尾の間を選択してください。'); return; }
         if (data.segments.some(s => s.start === ms)) { message('この位置にはすでに区切りがあります。'); return; }
         changeBoundary(ms, data.removed.some(p => p.start === ms) ? 'restore' : 'add');
@@ -605,6 +766,7 @@ export function createVoiceReview(panel, api, token) {
         const draft = drafts.get(name);
         if (!draft?.dirty || draft.saving) return;
         if (draft !== data) { drafts.delete(name); load(name); return; }
+        if (focusedPeak) leavePeak();
         draft.stopOnly = new Set(draft.savedStopOnly);
         draft.enabled = new Set(draft.savedEnabled);
         draft.baseTempo = draft.savedTempo;

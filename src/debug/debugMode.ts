@@ -85,6 +85,70 @@ export function isDebugMode(): boolean {
   return DEBUG_FEATURES_AVAILABLE && DEBUG_STATE.enabled;
 }
 
+type DebugBars = { hpBg: Phaser.GameObjects.Rectangle; epBg: Phaser.GameObjects.Rectangle; hasEp: boolean };
+
+export function installDebugBarControls(scene: DebugScene): void {
+  if (!isDebugMode()) return;
+  // Use the existing interactive Tips backgrounds, including bars recreated by enemy edits.
+  let press: { bar: Phaser.GameObjects.Rectangle; pointer: number; time: number } | undefined;
+  const available = () => isDebugMode() && !scene.isGameOver && !scene.isAnimating
+    && !scene.conversation && !scene.isModalOpen();
+  // Only defer player EP. Applying the first click immediately would temporarily
+  // change the portrait and voice and could also lower the reset floor.
+  const doubleMs = 400;
+  let pending: { pointer: number; x: number; value: number; timer: ReturnType<typeof setTimeout> } | undefined;
+  const finishSingle = () => {
+    if (!pending) return;
+    const { value, timer } = pending;
+    clearTimeout(timer);
+    pending = undefined;
+    if (!available()) return;
+    setPlayerEpForDebug(scene, value);
+    scene.updateHud();
+  };
+  const down = (pointer: Phaser.Input.Pointer, bar: Phaser.GameObjects.Rectangle) => {
+    press = undefined;
+    if (pending && (pointer.button !== 0 || bar !== scene.playerBars.epBg)) finishSingle();
+    if (pointer.button !== 0 || !available()) return;
+    const matches = (bars: DebugBars) => bar === bars.hpBg || (bars.hasEp && bar === bars.epBg);
+    if (matches(scene.playerBars) || scene.enemyViews.some(({ bars }: { bars: DebugBars }) => matches(bars))) {
+      press = { bar, pointer: pointer.id, time: pointer.downTime };
+    }
+  };
+  const up = (pointer: Phaser.Input.Pointer, bar: Phaser.GameObjects.Rectangle) => {
+    const start = press;
+    press = undefined;
+    if (!start || start.bar !== bar || start.pointer !== pointer.id || start.time !== pointer.downTime
+      || pointer.button !== 0 || !bar.visible || !bar.input || !available()) return;
+    const view = scene.enemyViews.find(({ bars }: { bars: DebugBars }) => bar === bars.hpBg || bar === bars.epBg);
+    const bars: DebugBars = view ? view.bars : scene.playerBars;
+    const target: Enemy | Player = view ? view.enemy : scene.player;
+    const hp = bar === bars.hpBg;
+    if ((!hp && (bar !== bars.epBg || !bars.hasEp)) || (view && target.isDefeated)) return;
+    const max = hp ? target.maxHp : view ? target.maxEp : scene.playerEffectiveMaxEp();
+    const value = Math.ceil(Phaser.Math.Clamp(bar.input.localX, 0, bar.width) * max / bar.width);
+    if (hp) target.hp = value;
+    else if (view) target.ep = value;
+    else if (pending && pending.pointer === pointer.id && Math.abs(pending.x - bar.input.localX) <= 6) {
+      clearTimeout(pending.timer);
+      pending = undefined;
+      setPlayerEpFloorForDebug(scene, value);
+    } else {
+      finishSingle();
+      pending = { pointer: pointer.id, x: bar.input.localX, value, timer: setTimeout(finishSingle, doubleMs) };
+      return;
+    }
+    scene.updateHud();
+  };
+  scene.input.on('gameobjectdown', down);
+  scene.input.on('gameobjectup', up);
+  scene.events.once('shutdown', () => {
+    if (pending) clearTimeout(pending.timer);
+    scene.input.off('gameobjectdown', down);
+    scene.input.off('gameobjectup', up);
+  });
+}
+
 export function debugEncounterThreat(defaultThreat: number): number {
   if (!isDebugMode()) {
     return defaultThreat;
@@ -217,20 +281,8 @@ function showStatsDebugPanel(scene: DebugScene): void {
     }),
     statRow('Block', () => player.block, (value) => { player.block = Math.max(0, value); }),
     statRow('最大EP', () => player.maxEp, (value) => setMutableNumber(player, 'maxEp', Math.max(1, value))),
-    statRow('現在EP', () => player.ep, (value) => {
-      const nextEp = Phaser.Math.Clamp(value, 0, scene.playerEffectiveMaxEp());
-      player.ep = nextEp;
-      if (scene.playerEpReserveValue > nextEp) {
-        setPlayerEpReserveForDebug(scene, nextEp);
-      }
-    }),
-    statRow('EPリセット下限', () => scene.playerEpReserveValue, (value) => {
-      const nextReserve = Phaser.Math.Clamp(value, 0, scene.playerEffectiveMaxEp());
-      if (player.ep < nextReserve) {
-        player.ep = nextReserve;
-      }
-      setPlayerEpReserveForDebug(scene, nextReserve);
-    }),
+    statRow('現在EP', () => player.ep, (value) => setPlayerEpForDebug(scene, value)),
+    statRow('EPリセット下限', () => scene.playerEpReserveValue, (value) => setPlayerEpFloorForDebug(scene, value)),
     statRow('最大エナジー', () => player.maxEnergy, (value) => setMutableNumber(player, 'maxEnergy', Math.max(0, value))),
     statRow('現在エナジー', () => player.energy, (value) => { player.energy = Math.max(0, value); }),
     statRow('累計絶頂回数（感度倍率用）', () => player.orgasmCount, (value) => {
@@ -991,6 +1043,18 @@ function clampPlayerAfterStatChange(scene: DebugScene): void {
 
 function setMutableNumber(target: Record<string, number>, key: string, value: number): void {
   target[key] = value;
+}
+
+function setPlayerEpForDebug(scene: DebugScene, value: number): void {
+  const ep = Phaser.Math.Clamp(value, 0, scene.playerEffectiveMaxEp());
+  scene.player.ep = ep;
+  if (scene.playerEpReserveValue > ep) setPlayerEpReserveForDebug(scene, ep);
+}
+
+function setPlayerEpFloorForDebug(scene: DebugScene, value: number): void {
+  const floor = Phaser.Math.Clamp(value, 0, scene.playerEffectiveMaxEp());
+  scene.player.ep = Math.max(scene.player.ep, floor);
+  setPlayerEpReserveForDebug(scene, floor);
 }
 
 function setPlayerEpReserveForDebug(scene: DebugScene, value: number): void {

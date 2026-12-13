@@ -8,13 +8,14 @@ const server = await createServer({ resolve: { preserveSymlinks: true }, optimiz
 const m = {};
 try {
   Object.assign(m, await server.ssrLoadModule('/src/data/voices.ts'));
+  Object.assign(m, await server.ssrLoadModule('/src/models/peakTiming.ts'));
   for (const name of ['models/passiveEffects', 'models/orgasmPresentation', 'models/Deck', 'models/comboRules', 'models/portraitOverlay', 'models/Combatants', 'models/types', 'models/localization', 'models/gameText', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/statusConsumption', 'models/relicRules', 'models/cardDescription', 'data/cards', 'data/relics', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders', 'data/bodyParts']) Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
 } finally { await server.close(); }
 const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, CARD_DEFINITIONS, STATUS_DESCRIPTIONS, EFFECT_TIMINGS, FLAVOR_EVENTS, StatusRuntime, effect: makeEffect } = m;
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['effectAmount', 'intentPlayerEpDamagePreview', 'intentEffectTotal', 'presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'applyExclusiveStatus', 'highestStatusInGroup', 'nextStatusForGroup', 'maxStatusGroupRank', 'statusForGroupRank', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'finalEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
-const methods = [...names, 'resolveFlavorLines'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
+const methods = [...names, 'resolveFlavorLines', 'flashPlayerPeak'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const motionServer = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const { EpHeartBudget } = await motionServer.ssrLoadModule('/src/models/epHeartMotion.ts');
@@ -102,6 +103,8 @@ function fresh(relics = []) {
   s.effectChance = e => e.chance ?? 1;
   s.addEnemyDamage = (result, enemy, amount) => result.damagedEnemies.set(enemy, amount);
   s.resolveRegularPlayerOrgasm = async () => { s.player.recoverFromOrgasm(0); };
+  s.nextPlayerEpRecoveryValue = () => 0;
+  s.playerOrgasmRecoveryValueAfterReserveEffects = value => value;
   s.resolveEnemyOrgasm = async enemy => { enemy.ep = 0; };
   s.consumeStatusWithNotice = async (owner, status, count) => owner.consumeStatus(status, count);
   return s;
@@ -794,7 +797,19 @@ test('one EP hit crossing the continuous threshold flushes once and also dispatc
   const timing = EFFECT_TIMINGS.PlayerOrgasmRecovered;
   const trigger = { timing, effects: [makeEffect('hpDamage', 'player', 1)] };
   s.relicTriggersForTiming = event => event === timing ? [{ relic, trigger }] : [];
+  const phases = [], flashes = [], fills = [];
+  s.voiceCause = () => ({});
+  s.voiceTurn = { hpDamage:0 };
+  s.voice = { play(event, facts, hit, phase) { if (event === 'peak') phases.push(phase); }, peakTiming() {} };
+  s.flashEpFill = async (_, count) => flashes.push(count);
+  s.animateEpFillTo = async (_, ep, max, owner, duration, preserve, hearts, hit) => {
+    if (hearts) fills.push([duration, !!hit]);
+  };
   await s.applyPlayerEpDamage(170, ['V'], context(s), 170);
+  assert.deepEqual(phases, ['first', ...Array(15).fill('repeat'), 'last']);
+  assert.deepEqual(flashes, [1,1,1,1,1,5]);
+  assert.deepEqual(fills, [...Array(5).fill([320,false]), ...Array(11).fill([24,false]), [320,true]]);
+  assert.equal(s.playerOrgasmNextFlashCount, 1);
   assert.equal(s.player.orgasmCount, 17);
   assert.deepEqual(s.hits.map(hit => hit.amount), [1, 1, 1, 1, 1, 10]);
   assert.equal(s.player.hp, 85);

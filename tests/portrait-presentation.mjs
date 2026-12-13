@@ -82,6 +82,20 @@ test('damage pulses preserve image detail and opacity, return to original tint, 
   assert.equal(body.tintTopLeft, 0xeefaff); assert.equal(body.alpha, 0.8);
 });
 
+test('portrait pulses wait for the visible EP frame without delaying damage resolution', async () => {
+  const { PortraitFlash, PLAYER_PORTRAIT_FLASH: config } = runtime(), { scene, tweens } = sceneMock();
+  const body = new Display();
+  let fire;
+  scene.time = { delayedCall(ms, callback) { assert.equal(ms,620); fire=callback; } };
+  const flash = new PortraitFlash(scene,body,620);
+  await flash.orgasm(5,160);
+  assert.equal(tweens.length,0);
+  fire();
+  assert.equal(body.tintTopLeft,config.orgasmColor);
+  assert.equal(tweens[0].config.repeat,4);
+  tweens[0].complete();
+});
+
 test('each accelerated orgasm has a shorter colored interval followed by an uncolored interval', async () => {
   const { PortraitFlash, PLAYER_PORTRAIT_FLASH: config } = runtime(), { scene, tweens } = sceneMock();
   const body = new Display(), flash = new PortraitFlash(scene, body);

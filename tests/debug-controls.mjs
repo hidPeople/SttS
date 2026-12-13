@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { EventEmitter } from 'node:events';
 import ts from 'typescript';
 import { createServer } from 'vite';
 
@@ -12,19 +13,88 @@ try {
   }
 } finally { await server.close(); }
 const source = ts.createSourceFile('debugMode.ts', fs.readFileSync('src/debug/debugMode.ts', 'utf8'), ts.ScriptTarget.Latest, true);
-const names = ['selectDebugStat', 'setSensitivityLevelForDebug', 'sensitivityLevelForDebug', 'setMutableNumber',
+const names = ['installDebugBarControls', 'setPlayerEpForDebug', 'setPlayerEpFloorForDebug', 'setPlayerEpReserveForDebug',
+  'selectDebugStat', 'setSensitivityLevelForDebug', 'sensitivityLevelForDebug', 'setMutableNumber',
   'applyStrongDebugPreset', 'applySensitivityDebugPreset', 'addAllRelicsForDebug', 'refreshBattleScene', 'refreshRelicsForDebug', 'createDebugPanel'];
 const declarations = source.statements.filter(node => names.includes(node.name?.text)
   || (ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(source) === 'DEBUG_PRESETS')));
-const code = ts.transpileModule(declarations.map(node => node.getText(source)).join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+const code = ts.transpileModule(declarations.map(node => node.getText(source).replace(/^export /, '')).join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 let enabled = true;
 const run = { relicIds: [] };
+deps.Phaser = { Math: { Clamp: (value, min, max) => Math.max(min, Math.min(max, value)) } };
 Object.assign(deps, { isDebugMode: () => enabled, RUN_STATE: run, GAME_FONT: 'test', showSettingsMenuFromDebug: scene => scene.showSettingsMenu() });
 const api = new Function(...Object.keys(deps), `${code}; return { ${names.join(',')} };`)(...Object.values(deps));
 const player = () => new deps.Player(deps.PLAYER_DEFINITION);
 const scene = () => ({ player: player() });
 const selection = () => ({ selectedIds: new Set(), entries: new Map(['a', 'b', 'c', 'd', 'e', 'f'].map(id => [id, { setSelected() {} }])) });
 const selected = state => [...state.selectedIds].sort();
+
+test('debug bar clicks round up, respect effective max and floor, and target the current enemy views', t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const rect = () => ({ width:190, input:{localX:0}, visible:true });
+  const bars = () => ({ hpBg:rect(), epBg:rect(), hasEp:true });
+  const enemy = () => ({ enemy:{hp:31,maxHp:31,ep:0,maxEp:7}, bars:bars() });
+  const a = enemy(), b = enemy();
+  let updates = 0;
+  const s = {...scene(), input:new EventEmitter(), events:new EventEmitter(), playerBars:bars(),
+    playerEffectiveMaxEp:()=>20, playerEpReserveValue:12, enemyViews:[a], isModalOpen:()=>false,
+    updateHud:()=>updates++};
+  enabled = false;
+  t.after(()=>{ enabled=true; });
+  api.installDebugBarControls(s);
+  assert.equal(s.input.listenerCount('gameobjectdown'),0);
+  enabled = true;
+  api.installDebugBarControls(s);
+  const click = (bar, localX, button=0, from=bar) => {
+    const pointer = {button,id:1,downTime:111};
+    s.input.emit('gameobjectdown',pointer,from);
+    bar.input.localX = localX;
+    s.input.emit('gameobjectup',pointer,bar);
+  };
+  click(s.playerBars.hpBg,95);
+  assert.equal(s.player.hp,Math.ceil(s.player.maxHp/2));
+  click(s.playerBars.epBg,96);
+  t.mock.timers.tick(401);
+  assert.deepEqual([s.player.ep,s.playerEpReserveValue],[11,11]);
+  click(s.playerBars.epBg,189);
+  t.mock.timers.tick(401);
+  assert.deepEqual([s.player.ep,s.playerEpReserveValue],[20,11]);
+  click(s.playerBars.epBg,51);
+  t.mock.timers.tick(200);
+  assert.deepEqual([s.player.ep,s.playerEpReserveValue],[20,11]);
+  click(s.playerBars.epBg,52);
+  t.mock.timers.tick(401);
+  assert.deepEqual([s.player.ep,s.playerEpReserveValue],[20,6]);
+  click(s.playerBars.epBg,0);
+  t.mock.timers.tick(401);
+  assert.deepEqual([s.player.ep,s.playerEpReserveValue],[0,0]);
+  click(s.playerBars.epBg,95);
+  click(s.playerBars.epBg,95);
+  assert.deepEqual([s.player.ep,s.playerEpReserveValue],[10,10]);
+  s.enemyViews.push(b);
+  click(b.bars.hpBg,95);
+  click(b.bars.epBg,95);
+  assert.deepEqual([a.enemy.hp,a.enemy.ep,b.enemy.hp,b.enemy.ep],[31,0,16,4]);
+  click(a.bars.hpBg,10,2);
+  click(a.bars.hpBg,10,0,b.bars.hpBg);
+  a.bars.hasEp=false;
+  click(a.bars.epBg,96);
+  s.isAnimating=true;
+  click(a.bars.hpBg,10);
+  s.isAnimating=false;
+  s.isModalOpen=()=>true;
+  click(a.bars.hpBg,10);
+  s.isModalOpen=()=>false;
+  enabled=false;
+  click(a.bars.hpBg,10);
+  assert.equal(updates,8);
+  enabled=true;
+  click(s.playerBars.epBg,12);
+  s.events.emit('shutdown');
+  t.mock.timers.tick(401);
+  assert.equal(updates,8);
+  assert.equal(s.input.listenerCount('gameobjectdown')+s.input.listenerCount('gameobjectup'),0);
+});
 
 test('debug panel back action and primary backdrop click both go up exactly one menu level', () => {
   const visits = [];
