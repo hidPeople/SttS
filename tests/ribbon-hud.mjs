@@ -11,7 +11,7 @@ const load=(file,names,dependencies={})=>{
  return new Function(...Object.keys(dependencies),js+';return {'+names.join(',')+'};')(...Object.values(dependencies));
 };
 const {RIBBON_HUD:STYLE}=load('src/data/ui.ts',['RIBBON_HUD']);
-const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','createPlayerOverflow','clamp','mix','idleCompression','ejectionBend','flashBend','riseBend','ageResidue','residueAlpha','outletMouth','stainRim','settleRim','rimDropPose'],{RIBBON_HUD:STYLE});
+const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','createPlayerOverflow','createSoakedRim','clamp','mix','idleCompression','ejectionBend','flashBend','riseBend','damageBend','ageResidue','residueAlpha','outletMouth','stainRim','settleRim','restoreRim','rimDropPose'],{RIBBON_HUD:STYLE});
 const {peakRiseTail}=load('src/models/peakTiming.ts',['peakRiseTail']);
 class Path2D {
  curves=[];
@@ -26,7 +26,7 @@ class Path2D {
   this.curves.push({left,width:x-left,tip:(top+2*cy+y)/4,center:(left+2*cx+x)/4});
  }
 }
-const {ribbonPath,frameBend,ribbon}=load('src/ui/ribbonDrawing.ts',['ribbonPath','frameBend','ribbon'],{RIBBON_HUD:STYLE,...motion,Path2D});
+const {ribbonPath,frameBend,ribbon,beadPositions,restoreBeads}=load('src/ui/ribbonDrawing.ts',['ribbonPath','frameBend','ribbon','beadPositions','restoreBeads'],{RIBBON_HUD:STYLE,...motion,Path2D});
 
 test('streaks mix broad and fine marks with shallow tips, clipped tips and overlapping layers',()=>{
  let seed=42;
@@ -200,7 +200,7 @@ const fills=[];
 const context=new Proxy({},{get:(_o,key)=>key==='createLinearGradient'?()=>({addColorStop:noop}):noop,set:(_o,key,value)=>{if(key==='fillStyle')fills.push(value);return true;}});
 const calls=[];
 const ejections=[];
-const drawing={ribbon:(...args)=>calls.push(args),ribbonPath:noop,reserve:noop,reserveMarker:noop,shield:noop,gradient:()=>'',playerDrain:noop,paintRimDrops:noop,enemyEjection:(...args)=>ejections.push(args)};
+const drawing={beadPositions,restoreBeads,ribbon:(...args)=>calls.push(args),ribbonPath:noop,reserve:noop,reserveMarker:noop,shield:noop,gradient:()=>'',playerDrain:noop,paintRimDrops:noop,enemyEjection:(...args)=>ejections.push(args)};
 const {PresentationDelay}=load('src/models/presentationDelay.ts',['PresentationDelay']);
 const {ignorePortraitHoverOcclusion,portraitIsExposed}=load('src/ui/portraitHover.ts',['ignorePortraitHoverOcclusion','portraitIsExposed']);
 const hudMath=Object.create(Math);
@@ -269,6 +269,88 @@ test('idle compression uses live voice time, peak motion follows delayed EP, mod
  sources.epFill.displayWidth=95;tick(40);tick(100);tick(620);
  assert.equal(calls.at(-1)[9],0);
  assert.equal(sources.epFill.displayWidth,95);
+ hud.destroy();
+});
+
+test('non-peak compression scales from one third to full at 9, then releases on both delayed bars',()=>{
+ const amount=n=>-motion.damageBend(.4,n);
+ assert.ok(amount(9)>0&&amount(9)<-motion.riseBend(1));
+ assert.ok(Math.abs(amount(1)*3-amount(9))<1e-8);
+ for(let i=1;i<9;i++)assert.ok(amount(i)<amount(i+1));
+ assert.equal(amount(15),amount(9));
+ assert.equal(motion.damageBend(1,9),0);
+ for(const player of [true,false]){
+  const {hud,tick}=fresh(()=>false,620,player?()=>undefined:undefined);
+  hud.damageRise(.4,5);tick(40);
+  assert.equal(hud.epFrame.bend,0);
+  hud.damageRise(0,5);tick(620);
+  assert.equal(hud.epFrame.bend,-amount(5));
+  tick(620);assert.equal(hud.epFrame.bend,0);
+  hud.destroy();
+ }
+});
+
+test('opening residue fills the background from the first frame with four drops sampled from twenty marks',()=>{
+ const {hud,sources,tick}=fresh(()=>false,620,()=>undefined);
+ sources.epFill.displayWidth=38;
+ assert.equal(hud.epFrame.rim,undefined);
+ hud.seedFullResidue();
+ const {wet,width,rim,rimElapsed}=hud.epFrame;
+ assert.equal(wet,1);assert.equal(width,38);
+ assert.equal(rimElapsed,STYLE.epRim.appearMs);
+ assert.equal(rim.marks.length,20);
+ assert.equal(new Set(rim.marks.map(m=>m.x)).size,20);
+ assert.equal(new Set(rim.drops.map(d=>d.x)).size,4);
+ assert.ok(rim.drops.every(d=>rim.marks.some(m=>m.x===d.x&&m.radius===d.radius)));
+ hud.setVitals(50,50,0,false,false,1);tick(40);tick(620);
+ assert.equal(hud.epFrame.bands[0].end,1);
+ assert.equal(hud.epFrame.bands[0].to,STYLE.epResidue.fresh);
+ assert.equal(hud.epFrame.rim,rim);
+ assert.equal(sources.epFill.displayWidth,38);
+ hud.destroy();
+});
+
+test('EP residue round-trips through JSON without aging on load or restarting the rim animation',()=>{
+ const make=()=>{
+  const view=fresh(()=>false,620,()=>undefined);
+  view.sources.epFill.displayWidth=38;
+  view.hud.epTexture.context=Object.create(context);
+  return view;
+ };
+ const a=make(),b=make();
+ a.hud.seedFullResidue();
+ const turn=(view,n)=>view.hud.setVitals(50,50,0,false,false,n);
+ turn(a,1);turn(a,2);a.tick(STYLE.epResidue.fadeMs/2);
+ ribbon(a.hud.epTexture.context,190,16,.2,STYLE.epColors,0,true,false,1,0,{wet:1,bands:[],fade:1});
+ const saved=JSON.parse(JSON.stringify(a.hud.snapshotResidue()));
+ assert.equal(saved.fade,.5);
+ assert.equal(saved.marks.length,20);
+ assert.equal(saved.drops.length,4);
+ assert.ok(saved.beads.length>0);
+ b.hud.restoreResidue(saved,2);
+ turn(b,2);
+ assert.equal(b.hud.epFrame.rimElapsed,STYLE.epRim.appearMs);
+ assert.equal(b.hud.epFrame.fade,.5);
+ assert.equal(b.hud.epFrame.width,38);
+ assert.deepEqual(b.hud.snapshotResidue(),saved);
+ assert.notEqual(b.hud.bands,saved.bands);
+ a.tick(900);b.tick(900);
+ turn(a,3);turn(b,3);
+ assert.deepEqual(b.hud.snapshotResidue(),a.hud.snapshotResidue());
+ assert.equal(saved.bands.at(-1).age,2);
+ a.hud.destroy();b.hud.destroy();
+});
+
+test('saving during the trailing overflow records its resting positions without mutating the live HUD',()=>{
+ const {hud,tick}=fresh(()=>false,620,()=>undefined);
+ const finish=hud.startOverflow(160,'last');
+ tick(160);finish();
+ const run=hud.overflow,saved=hud.snapshotResidue();
+ assert.deepEqual(saved.drops.map(d=>d.x),run.outlets.map(o=>motion.outletMouth(o,190,0).x/190));
+ assert.equal(hud.rim,undefined);
+ assert.equal(hud.overflow,run);
+ tick(800);
+ assert.deepEqual(hud.snapshotResidue().marks,saved.marks);
  hud.destroy();
 });
 

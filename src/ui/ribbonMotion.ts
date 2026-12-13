@@ -1,4 +1,5 @@
 import { RIBBON_HUD } from '../data/ui';
+import type { EpResidueSnapshot } from '../models/battleSave';
 export const clamp=(n: number): number=>Math.max(0,Math.min(1,n));
 export const mix=(a: number,b: number,t: number): number=>a+(b-a)*t;
 const ease=(n: number): number=>{const t=clamp(n);return t*t*(3-2*t);};
@@ -35,6 +36,14 @@ export function idleCompression(beat?:BaseRhythm):number {
   const {slow,fast,fastBpm}=flex.idleTempo;
   const amplitude=mix(flex.idleMin,flex.idleMax,clamp(beat.intensity/100));
   return amplitude*mix(slow,fast,clamp(beat.bpm/fastBpm))*wave;
+}
+
+// A non-peak hit releases its pressure as the fill decelerates. Measure the
+// actual damage, independently of max EP, heart count and the animated width.
+export function damageBend(progress:number,damage:number):number {
+  if(damage<=0||progress<=0||progress>=1)return 0;
+  const strength=flex.rise*.8*mix(1/3,1,clamp((damage-1)/8));
+  return -strength*(progress<.4?ease(progress/.4):ease((1-progress)/.6));
 }
 
 // Signed bend: negative narrows the bar, positive expands it. The tail follows
@@ -102,6 +111,28 @@ export function settleRim(state:RimState,w:number,random=Math.random):RimState {
   if(!state.release)return state;
   const drops=state.drops.filter(d=>!d.falls).map(d=>planRimDrop({...d,x:d.target},w,true,random));
   return {marks:state.marks,drops,start:state.start};
+}
+export function createSoakedRim(w:number,random=Math.random):RimState {
+  const {radius,drift}=RIBBON_HUD.playerDrain;
+  const margin=radius[1]*1.6;
+  // Jitter one mark in each slice so that even the closest pair stay distinct.
+  const marks=Array.from({length:20},(_,i)=>({
+    x:mix(margin,w-margin,(i+.1+.8*random())/20),
+    radius:mix(radius[0],radius[1],random()),
+  }));
+  const pool=marks.slice();
+  const drops=Array.from({length:4},()=>{
+    const [mark]=pool.splice(Math.floor(random()*pool.length),1);
+    return planRimDrop({...mark,drift:mix(drift[0],drift[1],random()),
+      height:mix(rim.height[0],rim.height[1],random())},w,false,random);
+  });
+  return {marks,drops,start:-rim.appearMs};
+}
+export function restoreRim(saved:EpResidueSnapshot,w:number):RimState|undefined {
+  if(!saved.marks?.length&&!saved.drops?.length)return undefined;
+  const marks=(saved.marks??[]).map(m=>({...m,x:m.x*w}));
+  const drops=(saved.drops??[]).map(d=>planRimDrop({...d,x:d.x*w},w,false,Math.random));
+  return {marks,drops,start:-rim.appearMs};
 }
 export function stainRim(previous:RimState|undefined,outlets:Outlet[],w:number,floor:number,clock:number,leaveDrops:boolean,random=Math.random):RimState {
   const marks=previous?.marks.slice()??[];

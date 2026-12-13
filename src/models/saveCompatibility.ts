@@ -2,7 +2,7 @@ import { TURN_START_VOICE_STATUSES } from '../data/voices';
 import { enemyIntentPool } from '../data/intentPools';
 import { createInitialRunState, MAX_ENCOUNTER_ENEMIES, type RunStateSnapshot } from './RunState';
 import type { RunSaveSlot } from './runSaves';
-import type { BattleSceneSaveState, SavedCardInstance } from './battleSave';
+import type { BattleSceneSaveState, EpResidueSnapshot, SavedCardInstance } from './battleSave';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { ENEMY_DEFINITIONS } from '../data/enemies';
 import { RELIC_DEFINITIONS } from '../data/relics';
@@ -106,7 +106,33 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
     if (!resumable) { bad(undefined); restartedBattle = true; run.playerHp = Math.max(1, run.playerHp); }
     else {
       const turn = int(s.turn, 1, 1);
-      const combatant = (v: Record<string, unknown>, hp: number) => ({ hp: num(v.hp, hp), ep: num(v.ep), block: num(v.block), statuses: statusMap(v.statuses) });
+      const residue = (value: unknown): EpResidueSnapshot | undefined => {
+        if (value === undefined) return undefined;
+        const r = object(value);
+        if (!Array.isArray(r.bands)) return bad(undefined);
+        const ratio = (v: unknown) => num(v, 0, 0, 1);
+        let end = 0;
+        const bands = r.bands.slice(0, 64).flatMap(item => {
+          const b = object(item), next = ratio(b.end);
+          if (next <= end) return bad([]);
+          end = next;
+          return [{ end, age: int(b.age, 1, 1, 3), from: ratio(b.from), to: ratio(b.to) }];
+        });
+        const mark = (m: Record<string, unknown>) => ({ x: ratio(m.x), radius: num(m.radius, 4, 0, 16) });
+        return {
+          wet: ratio(r.wet), bands, fade: ratio(r.fade),
+          beads: r.beads === undefined ? undefined : arr(r.beads).slice(0, 128).map(ratio),
+          marks: r.marks === undefined ? undefined : arr(r.marks).slice(0, 512).map(m => mark(object(m))),
+          drops: r.drops === undefined ? undefined : arr(r.drops).slice(0, 64).map(item => {
+            const d = object(item);
+            return { ...mark(d), height: num(d.height, 3, 0, 16), drift: num(d.drift, 0, -16, 16) };
+          }),
+        };
+      };
+      const combatant = (v: Record<string, unknown>, hp: number) => ({
+        hp: num(v.hp, hp), ep: num(v.ep), block: num(v.block), statuses: statusMap(v.statuses),
+        epResidue: residue(v.epResidue),
+      });
       const enemies = enemyList.map((v, i) => {
         const e = object(v), def = ENEMY_DEFINITIONS[run.encounterEnemyIds[i]], special = object(e.specialIntent);
         const pool = typeof special.pool === 'string' ? special.pool : '';

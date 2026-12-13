@@ -148,12 +148,20 @@ test('sigil is optional, follows portrait changes, and repeated activation repla
    const code=ts.transpileModule('class Harness {'+method+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
    let flights=0;const pendingFlight=()=>{flights++;return new Promise(()=>{});};
    const Harness=new Function('flyEpHearts','BAR_WIDTH','Phaser',code+';return Harness;')(pendingFlight,190,{Math:{Clamp:(x,a,b)=>Math.max(a,Math.min(b,x))}});
-   for(const duration of [320,45]){
+   for(const [owner,duration] of [['player',320],['enemy',45]]){
      const h=new Harness();let tween;h.tweens={killTweensOf:()=>{},add:c=>tween=c};
-     const bars={epFill:{displayWidth:20},ribbon:{cancelEnemyRelease:()=>{}}};
-     const result=h.animateEpFillTo(bars,7,10,'player',duration,false,{});
+     const bends=[];
+     const bars={epFill:{displayWidth:20},ribbon:{cancelEnemyRelease:()=>{},damageRise:(...args)=>bends.push(args)}};
+     const result=h.animateEpFillTo(bars,7,10,owner,duration,false,{damage:3});
      assert.equal(tween.duration,duration);assert.equal(tween.ease,'Sine.easeOut');assert.equal(tween.displayWidth,133);
-     assert.equal(h.playerOrgasmBarOverride,true);tween.onComplete();await result;assert.equal(h.playerOrgasmBarOverride,false);
+     const override=owner+'OrgasmBarOverride';
+     assert.equal(h[override],true);
+     tween.onUpdate({data:[{progress:.4}]});
+     tween.onComplete();await result;assert.equal(h[override],false);
+     assert.deepEqual(bends,[[.4,3],[0,3]]);
+     const recovery=h.animateEpFillTo(bars,4,10,owner,duration);
+     assert.equal(tween.onUpdate,undefined);
+     tween.onComplete();await recovery;
    }
    assert.equal(flights,2);
  });

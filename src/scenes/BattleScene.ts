@@ -838,6 +838,7 @@ export class BattleScene extends Phaser.Scene {
     this.persistRunVitals();
     const player: PlayerBattleSnapshot = {
       hp: this.player.hp, ep: this.player.ep, block: this.player.block, statuses: [...this.player.statuses],
+      epResidue: this.playerBars.ribbon.snapshotResidue(),
       energy: this.player.energy, orgasmCount: this.player.orgasmCount, orgasmsThisBattle: this.player.orgasmsThisBattle,
       epDamageByPart: { ...this.player.epDamageByPart }, orgasmByPart: { ...this.player.orgasmByPart },
       recentOrgasmByPart: { ...this.player.recentOrgasmByPart }, statusActiveTurns: { ...this.player.statusActiveTurns },
@@ -857,7 +858,12 @@ export class BattleScene extends Phaser.Scene {
       completedTurnEvents: [...this.completedTurnEvents],
       overlayStatusesThisTurn: [...this.overlayStatusesThisTurn],
       touchCounts: { dormantSigil: this.dormantSigilTouchCount, arousedSigil: this.arousedSigilTouchCount, body: this.bodyTouchCount, head: this.headTouchCount },
-      player, enemies: this.enemies.map(enemy => enemy.snapshot()), deck: this.deck.snapshot(definition => {
+      player,
+      enemies: this.enemies.map(enemy => ({
+        ...enemy.snapshot(),
+        epResidue: enemy.maxEp > 0 ? this.enemyViewFor(enemy)?.bars.ribbon.snapshotResidue() : undefined,
+      })),
+      deck: this.deck.snapshot(definition => {
         const enemy = this.counterCardTargetEnemy(definition);
         if (!enemy || !['pullout', 'purge', 'wriggleFree'].includes(definition.id)) return undefined;
         return { enemyIndex: this.enemies.indexOf(enemy), status: definition.purgeStatus,
@@ -1625,6 +1631,15 @@ export class BattleScene extends Phaser.Scene {
 
   private createHud(): void {
     this.playerBars = this.createHudBars(28, 52, 'player');
+    const saved = this.resumeState;
+    if (saved?.player.epResidue) {
+      this.playerBars.ribbon.restoreResidue(saved.player.epResidue, saved.turn);
+    } else if (RUN_STATE.eventBattleId === 'prologue' && (saved?.turn ?? 0) <= 1) {
+      this.playerBars.ribbon.seedFullResidue();
+    }
+    saved?.enemies.forEach(({ epResidue }, index) => {
+      if (epResidue) this.enemyViewFor(this.enemies[index])?.bars.ribbon.restoreResidue(epResidue, saved.turn);
+    });
     this.playerHud = this.add.text(28, 22, '', this.hudStyle(17));
     this.playerHud.setY(this.playerBars.hpY - BAR_HEIGHT / 2 - this.playerHud.height - RIBBON_HUD.nameGap);
     paintBehindLabel(this.playerHud, CRAYON_COLORS.player, 18, 3, { surface: 'label' });
@@ -5961,6 +5976,7 @@ export class BattleScene extends Phaser.Scene {
         remaining -= damageToMax;
         this.updateHud();
         await this.animateEpFillTo(view.bars, enemy.ep, enemy.maxEp, 'enemy', 320, false, {
+          damage: damageToMax,
           origins: [{ x: this.enemyEffectX(enemy), y: this.enemyEffectY(enemy) }],
           countPerOrigin: hearts.take(damageToMax),
           destination: () => ({ x: view.bars.epX, y: view.bars.epY }),
@@ -6118,6 +6134,7 @@ export class BattleScene extends Phaser.Scene {
             if (hitParts.includes('B') && !touchBOrigin) bHeartsEmitted += heartCountPerPart;
             const originKeys = portraitEpOriginKeys(hitParts, touchBOrigin);
             await this.animateEpFillTo(this.playerBars, this.player.ep, maxEp, 'player', pendingContinuousStepDuration ?? PEAK_RISE_DURATION, Boolean(stopContinuousFlash), {
+              damage: damageToMax,
               originKeys,
               origins: originKeys.map(part => portraitEpOrigin(this.playerBody, this.currentPortraitId, part, PORTRAIT_SCREEN_REGION)),
               countPerOrigin: 0,
@@ -7800,7 +7817,7 @@ export class BattleScene extends Phaser.Scene {
     owner: 'player' | 'enemy',
     duration: number,
     preserveFlash = false,
-    hearts?: EpHeartFlight & { originKeys?: readonly string[] },
+    hearts?: EpHeartFlight & { damage: number; originKeys?: readonly string[] },
     peakHit?: symbol,
   ): Promise<void> {
     const burst = this.orgasmPresentation;
@@ -7830,6 +7847,7 @@ export class BattleScene extends Phaser.Scene {
     }
     if (hearts) void flyEpHearts(this, hearts);
     const contract = owner === 'player' && ep >= maxEp && !preserveFlash;
+    const hit = ep < maxEp && !preserveFlash ? hearts?.damage ?? 0 : 0;
     return new Promise((resolve) => {
       let settled = false;
       const settle = () => {
@@ -7838,6 +7856,7 @@ export class BattleScene extends Phaser.Scene {
         }
         settled = true;
         if (contract) bars.ribbon.peakRise(0);
+        if (hit) bars.ribbon.damageRise(0, hit);
         if (owner === 'player') {
           this.playerOrgasmBarOverride = false;
         } else {
@@ -7874,7 +7893,8 @@ export class BattleScene extends Phaser.Scene {
         displayWidth: targetWidth,
         duration,
         ease: 'Sine.easeOut',
-        onUpdate: contract ? (tween: Phaser.Tweens.Tween) => bars.ribbon.peakRise(tween.data[0].progress) : undefined,
+        onUpdate: contract ? (tween: Phaser.Tweens.Tween) => bars.ribbon.peakRise(tween.data[0].progress)
+          : hit ? (tween: Phaser.Tweens.Tween) => bars.ribbon.damageRise(tween.data[0].progress, hit) : undefined,
         onComplete: settle,
         onStop: settle,
       });

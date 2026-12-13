@@ -16,9 +16,20 @@ export interface DeckSnapshot {
   nextUid: number;
 }
 
+/** Battle-local EP bar residue. Horizontal positions and coverage are fractions of the bar. */
+export interface EpResidueSnapshot {
+  wet: number;
+  bands: { end: number; age: number; from: number; to: number }[];
+  fade: number;
+  beads?: number[];
+  marks?: { x: number; radius: number }[];
+  drops?: { x: number; radius: number; height: number; drift: number }[];
+}
+
 export interface CombatantSnapshot {
   hp: number;
   ep: number;
+  epResidue?: EpResidueSnapshot;
   block: number;
   statuses: [StatusEffect, number][];
 }

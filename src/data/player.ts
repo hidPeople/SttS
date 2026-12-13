@@ -15,9 +15,9 @@ export const PLAYER_DEFINITION: PlayerDefinition = {
   maxEnergy: 3,
   initialEpProgress: {
     A: { epDamage: 0, orgasmCount: 0 },
-    B: { epDamage: 0, orgasmCount: 0 },
+    B: { epDamage: 20, orgasmCount: 0 },
     C: { epDamage: 100, orgasmCount: 20 },
-    V: { epDamage: 0, orgasmCount: 0 },
+    V: { epDamage: 50, orgasmCount: 5 },
     M: { epDamage: 0, orgasmCount: 0 },
   },
   relics: ['succubusBlood', 'contractSigil'],

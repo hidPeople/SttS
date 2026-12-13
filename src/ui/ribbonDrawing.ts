@@ -58,6 +58,21 @@ function residuePattern(w:number,h:number) {
   return {streaks,wisps,beads,level:0,low:0,ejecting:false};
 }
 const residuePatterns=new WeakMap<CanvasRenderingContext2D,ReturnType<typeof residuePattern>>();
+export function beadPositions(ctx:CanvasRenderingContext2D):number[]|undefined {
+  return residuePatterns.get(ctx)?.beads.map(bead=>bead.t);
+}
+export function restoreBeads(ctx:CanvasRenderingContext2D,w:number,h:number,level:number,positions:readonly number[]):void {
+  const pattern=residuePattern(w,h);
+  const count=pattern.beads.length;
+  if(positions.length===count){
+    pattern.beads.forEach((bead,i)=>{
+      const t=positions[i];
+      if(t>=(i+.2)/count&&t<=(i+.8)/count)bead.t=t;
+    });
+  }
+  pattern.low=pattern.level=level;
+  residuePatterns.set(ctx,pattern);
+}
 function trackBeads(pattern:ReturnType<typeof residuePattern>,level:number,fromRight:boolean) {
   // Re-seed only the portion submerged on this rise, just before it is
   // uncovered. This also catches a full refill with no visible residue.

@@ -1,14 +1,15 @@
 import Phaser from 'phaser';
 import { PresentationDelay } from '../models/presentationDelay';
+import type { EpResidueSnapshot } from '../models/battleSave';
 import { ignorePortraitHoverOcclusion } from './portraitHover';
 import { RIBBON_HUD as STYLE } from '../data/ui';
 import { GAME_FONT } from './fonts';
 import { paintCanvasText } from './canvasUiText';
 import {
-  clamp, mix, createPlayerOverflow, enemyRelease, ejectionBend, idleCompression, riseBend, flashBend,
-  ageResidue, stainRim, settleRim, type RimState, type Residue, type ResidueBand, type BaseRhythm, type Outlet,
+  clamp, mix, createPlayerOverflow, createSoakedRim, enemyRelease, ejectionBend, idleCompression, damageBend, riseBend, flashBend,
+  ageResidue, stainRim, settleRim, restoreRim, type RimState, type Residue, type ResidueBand, type BaseRhythm, type Outlet,
 } from './ribbonMotion';
-import { ribbon, ribbonPath, reserve, reserveMarker, shield, gradient, playerDrain, enemyEjection, paintRimDrops } from './ribbonDrawing';
+import { ribbon, ribbonPath, reserve, reserveMarker, shield, gradient, playerDrain, enemyEjection, paintRimDrops, beadPositions, restoreBeads } from './ribbonDrawing';
 
 interface Sources {
   hpBg: Phaser.GameObjects.Rectangle; hpFill: Phaser.GameObjects.Rectangle;
@@ -87,6 +88,39 @@ export class RibbonHud {
     if(this.paintedText===undefined||this.epDelay<=0){apply();this.paintedText=key;}
   }
   get epEntryX(): number {return this.sources.epBg.x+(this.epFrame?.floor??clamp(this.sources.epReserveFill.scaleX))*this.width;}
+  seedFullResidue():void {
+    this.wet=1;
+    this.rim=createSoakedRim(this.width);
+    // Replace the initial delayed frame before the first paint.
+    this.epFrame=this.epHistory.sample(this.clock,this.sampleEp());
+  }
+  snapshotResidue():EpResidueSnapshot {
+    // The last overflow can outlive the action. Save its resting result without
+    // advancing the live animation or relying on the delayed frame on screen.
+    const run=this.overflow;
+    let rim=this.rim;
+    if(run)rim=stainRim(rim,run.outlets,this.width,run.floor,this.clock,run.last);
+    if(rim?.release)rim=settleRim(rim,this.width);
+    return {
+      wet:Math.max(this.wet,clamp(this.sources.epFill.displayWidth/this.width)),
+      bands:this.bands.map(b=>({...b})),fade:this.residueFade,
+      beads:beadPositions(this.epTexture.context),
+      marks:rim?.marks.map(({x,radius})=>({x:x/this.width,radius})),
+      drops:rim?.drops.map(({x,radius,height,drift})=>({x:x/this.width,radius,height,drift})),
+    };
+  }
+  restoreResidue(saved:EpResidueSnapshot,turn:number):void {
+    this.turn=turn;
+    this.wet=saved.wet;
+    this.bands=saved.bands.map(b=>({...b}));
+    this.fadeStart=saved.fade>=1?-Infinity:this.clock-saved.fade*STYLE.epResidue.fadeMs;
+    this.rim=restoreRim(saved,this.width);
+    if(saved.beads)restoreBeads(this.epTexture.context,this.width,this.height,clamp(this.sources.epFill.displayWidth/this.width),saved.beads);
+    this.epFrame=this.epHistory.sample(this.clock,this.sampleEp());
+  }
+  damageRise(progress:number,damage:number):void {
+    this.rise=damageBend(progress,damage);
+  }
   peakRise(progress:number,tail?:Parameters<typeof riseBend>[1]):void {
     this.rise=riseBend(progress,tail);
     if(this.rise<0)this.outward=-this.rise;
@@ -122,7 +156,7 @@ export class RibbonHud {
     return {visible:s.epBg.visible,width:s.epFill.displayWidth,color:s.epFill.fillColor,alpha:s.epFill.alpha,
       rim,rimElapsed,outward:rim&&!rim.release?this.outward:0,
       wet:this.wet,bands:this.bands,fade:this.residueFade,
-      bend:this.player?this.playerBend():0,
+      bend:this.player?this.playerBend():this.rise,
       floor:clamp(s.epReserveFill.scaleX),releaseElapsed:this.releaseElapsed,releaseFromMax:this.releaseFromMax,
       overflow:this.overflow?{...this.overflow}:undefined,text:this.epText};
   }

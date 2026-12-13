@@ -58,6 +58,31 @@ try {
   assert.deepEqual(renamed.save.sceneState.relicIds,['essenceBarrier']);
   assert.equal(renamed.save.sceneState.selectedRelicId,'essenceBarrier');
   assert.deepEqual(JSON.parse(JSON.stringify(normalized.save.sceneState)), JSON.parse(JSON.stringify(capture.sceneState)));
+  assert.equal(normalized.save.sceneState.player.epResidue, undefined, 'legacy saves omit EP traces');
+  {
+    const traces = {
+      wet: .3, fade: .5, bands: [{end:1,age:2,from:.18,to:.11}],
+      beads: [.05,.11], marks: [{x:.28,radius:4}], drops: [{x:.28,radius:4,height:3,drift:-1.1}],
+    };
+    const state = structuredClone(capture.sceneState);
+    state.player.epResidue = traces;
+    state.enemies[0].epResidue = {wet:.1, fade:1, bands:[]};
+    state.enemies[1].epResidue = {wet:.8, fade:1, bands:[]};
+    const db=memory(), writer=new RunSaveStore(), reader=new RunSaveStore();
+    await writer.initialize(db);
+    await writer.save(1,{...capture,sceneState:state});
+    await reader.initialize(db);
+    const loaded=reader.get(1);
+    assert.equal(loaded.compatibility,undefined);
+    assert.deepEqual(loaded.sceneState.player.epResidue,traces);
+    assert.deepEqual(loaded.sceneState.enemies.map(e=>e.epResidue.wet),[.1,.8]);
+    state.player.epResidue={wet:2,fade:0,bands:[{end:-1}],drops:[null],marks:[{x:NaN,radius:-5}]};
+    const repaired=normalizeSave({...saved,sceneState:state});
+    assert.equal(repaired.repaired,true);
+    assert.equal(repaired.restartedBattle,false);
+    assert.equal(repaired.save.sceneState.player.epResidue.wet,0);
+    assert.deepEqual(repaired.save.sceneState.player.epResidue.bands,[]);
+  }
   const voiceTurn = {paid:2, continuous:'OrgasmsHell', hpDamage:5};
   const loadVoiceTurn = state => normalizeSave({...saved, sceneState:{...saved.sceneState, voiceTurn:state}});
   assert.deepEqual(loadVoiceTurn(voiceTurn).save.sceneState.voiceTurn, voiceTurn);
