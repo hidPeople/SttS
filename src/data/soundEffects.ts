@@ -1,4 +1,5 @@
-import type { AttackAttribute, BattleEventContext } from '../models/types';
+import type { AttackAttribute, BattleEventContext, StatusDefinition, StatusEffect } from '../models/types';
+import { statusUsesTurns } from '../models/statusCountUnit';
 
 // D案「厚みのある鼓動」。数字は二拍目までの間隔（ミリ秒）。
 const heartbeatFiles = (type: 'sigil' | 'blackLove') =>
@@ -12,6 +13,7 @@ export const SE_FILES = {
   hideText: 'back-D', showText: 'ok-D', save: 'ok-C',
   draw: 'draw-A-soft', handHover: 'lift-A-soft', use: 'use-B', discard: 'discard-A-soft',
   vanish: 'vanish-A-soft', deny: 'deny-B',
+  buff: 'buff-A', strongDebuff: 'shatter-A', debuff: 'shatter-C', miss: 'debuff-D',
   strike: 'strike-B', crescent: 'use-C', slice: 'use-D',
   overflowA: 'epDrops-A', overflow: 'epDrops-C', overflowD: 'epDrops-D',
   sigil: sigilFiles, orgasmSigil: sigilFiles, blackLove: heartbeatFiles('blackLove'),
@@ -24,6 +26,24 @@ export const SE_FILES = {
 export type SoundEffect = keyof typeof SE_FILES;
 type Layer = { sound: SoundEffect; delayMs?: number; gain?: number };
 export type SoundCue = SoundEffect | readonly Layer[];
+
+// 表示色だけでは分からないプラス効果。ピンクで表示する脱出・反撃もバフ音にする。
+const statusSoundOverrides: Partial<Record<StatusEffect, SoundEffect>> = {
+  Escaping: 'buff',
+  PleasureReflection: 'buff',
+};
+
+export function statusApplicationSound(
+  id: StatusEffect,
+  definition: StatusDefinition,
+  tone: 'pink' | 'red' | 'blue',
+): SoundEffect {
+  const override = statusSoundOverrides[id];
+  if (override) return override;
+  if (definition.noticeLevel === 'important' || definition.enemyIntentOverride) return 'strongDebuff';
+  if (tone === 'blue') return 'buff';
+  return statusUsesTurns(definition) ? 'debuff' : 'strongDebuff';
+}
 
 const commonSlime: Record<string, SoundCue> = {
   ramming: 'impact', mucus: 'fizz', jiggle: 'body',
@@ -75,6 +95,8 @@ export const SE_MIX: Partial<Record<SoundEffect, Mix>> = {
   confirm: { gain: 0.30 }, back: { gain: 0.48 }, menu: { gain: 0.32 }, log: { gain: 0.40 },
   hideText: { gain: 0.42 }, showText: { gain: 0.48 }, save: { gain: 0.46 },
   endTurn: { gain: 0.49 }, use: { gain: 0.37 }, deny: { gain: 0.55 },
+  buff: { gain: 0.85 }, strongDebuff: { gain: 0.77 }, debuff: { gain: 0.77 },
+  miss: { gapMs: 85, repeatGain: 0.6 },
   strike: { gain: 0.74 }, crescent: { gain: 0.61 }, slice: { gain: 0.62 },
   splat: { gain: 0.74 }, body: { gain: 0.80 }, acid: { gain: 0.80 }, impact: { gain: 0.85 },
   fizz: { gain: 0.78 }, sweet: { gain: 0.85 }, thick: { gain: 0.75 }, magic: { gain: 0.84 }, squeeze: { gain: 0.76 },

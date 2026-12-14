@@ -8,6 +8,7 @@ import EventEmitter from 'eventemitter3';
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const { statusLabelTone } = await vite.ssrLoadModule('/src/models/statusLabel.ts');
 const { STATUS_DESCRIPTIONS: defs, sensitivityStatusId } = await vite.ssrLoadModule('/src/data/statuses.ts');
+const { statusApplicationSound } = await vite.ssrLoadModule('/src/data/soundEffects.ts');
 await vite.close();
 
 test('every current status uses its gameplay colour or an explicit presentation exception', () => {
@@ -41,11 +42,24 @@ test('new definitions choose active effects before removal and follow nested sta
   assert.equal(statusLabelTone('loop', definitions), 'blue');
 });
 
+test('status cues distinguish beneficial effects, temporary debuffs, important and action-changing effects', () => {
+  for (const [sound, ids] of Object.entries({
+    buff: ['Focused', 'Escaping', 'PleasureReflection'],
+    strongDebuff: ['Starvation', 'ExtremeFatigue', 'Charm', 'Bound', 'Binding', 'Fainted', 'Horny', 'OrgasmsHell'],
+    debuff: ['Aphrodisiac', 'MultipleOrgasms', 'SensitivityTransfer'],
+  })) {
+    for (const id of ids) assert.equal(statusApplicationSound(id, defs[id], statusLabelTone(id)), sound, id);
+  }
+});
+
 test('simultaneous notices are sorted by ID and spaced, with distinct portrait reveal directions', () => {
   const source = ts.transpileModule(readFileSync('src/ui/statusLabels.ts', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
+  const sounds = [];
   const modules = {
+    '../platform/soundEffects': { playSe: sound => sounds.push(sound) },
+    '../data/soundEffects': { statusApplicationSound },
     phaser: { default: { Math: { Clamp: (n, min, max) => Math.max(min, Math.min(max, n)) } } },
     '../data/statuses': { STATUS_DESCRIPTIONS: defs }, '../models/statusLabel': { statusLabelTone },
     '../models/gameText': { localizeGameText: value => value.ja }, './fonts': { BATTLE_EFFECT_FONT: 'icon font' },
@@ -78,6 +92,7 @@ test('simultaneous notices are sorted by ID and spaced, with distinct portrait r
   for (const id of ['InsertV', 'Aftershocks', 'InsertA', 'Charm']) notices.add({}, id);
   scene.events.emit('postupdate');
   assert.deepEqual(labels, ['誘惑']);
+  assert.deepEqual(sounds, ['strongDebuff']);
   assert.equal(chains[0].tweens[0].y, 272);
   assert.equal(chains[0].targets.displayWidth, 282);
   assert.equal(chains[0].tweens[0].x, 145);
@@ -85,6 +100,7 @@ test('simultaneous notices are sorted by ID and spaced, with distinct portrait r
   assert.deepEqual(labels, ['誘惑', '挿入A']);
   timers.shift()();
   assert.deepEqual(labels, ['誘惑', '挿入A', '挿入V']);
+  assert.deepEqual(sounds, ['strongDebuff', 'strongDebuff', 'strongDebuff']);
   assert.deepEqual(masks, [[168, 118], [4, 228]]);
   for (const [i, startX, edge] of [[1, 168, 286], [2, 232, 4]]) {
     const { x, ease, duration } = chains[i].tweens[0];

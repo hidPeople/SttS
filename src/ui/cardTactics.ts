@@ -62,7 +62,13 @@ export class CardTacticsOverlay {
         const x = 640 + (index - (cards.length - 1) / 2) * candidateStep;
         const view = preview(card, x, 485, candidateScale); this.root.add(view);
         const hit = this.scene.add.rectangle(0, 0, CARD_WIDTH, CARD_HEIGHT, 0xffffff, 0).setInteractive({ useHandCursor: true }); view.add(hit);
-        onPrimaryClick(hit, () => { if (ready && !this.finished) { model.toggle(card.uid); refresh(); } });
+        onPrimaryClick(hit, () => {
+          if (!ready || this.finished) return;
+          model.toggle(card.uid);
+          if (model.hand.has(card.uid)) playSe('draw');
+          else if (model.discard.has(card.uid)) playSe('discard');
+          refresh();
+        });
         KeyboardNavigation.for(this.scene).register(hit, { group: 'card-tactic', enabled: () => ready });
         view.setX(-150).setAlpha(0);
         this.scene.tweens.add({ targets: view, x, alpha: 1, duration: UI.revealDuration, delay: index * UI.revealStagger,
@@ -91,13 +97,22 @@ export class CardTacticsOverlay {
       if (!cards.length) { this.cancel = undefined; this.destroy(); resolve(model); }
     });
   }
-  selectHand(onToggleReady: (toggle: (uid: string) => void) => void, mark: (uids: Set<string>) => void, options: { title?: string; limit?: number } = {}): Promise<Set<string>> {
+  selectHand(onToggleReady: (toggle: (uid: string) => void) => void, mark: (uids: Set<string>) => void, options: { title?: string; limit?: number; selectSound?: 'vanish' | 'discard' | 'draw' } = {}): Promise<Set<string>> {
     return new Promise(resolve => {
       const selected = new Set<string>();
       this.cancel = () => resolve(new Set());
       this.label(640, 240, options.title ?? localize(UI.exhaust));
       const count = this.label(640, 280, '0');
-      onToggleReady(uid => { if (selected.has(uid)) selected.delete(uid); else if (selected.size < (options.limit ?? Infinity)) selected.add(uid); count.setText(String(selected.size)); mark(selected); });
+      onToggleReady(uid => {
+        if (this.finished) return;
+        if (!selected.delete(uid)) {
+          if (selected.size >= (options.limit ?? Infinity)) return;
+          selected.add(uid);
+          if (options.selectSound) playSe(options.selectSound);
+        }
+        count.setText(String(selected.size));
+        mark(selected);
+      });
       this.button(640, 344, localize(UI.confirm), () => { this.cancel = undefined; this.destroy(); resolve(selected); });
     });
   }

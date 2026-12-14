@@ -232,3 +232,36 @@ test('card transformation locks the hand through both phases, replaces every tar
   assert.equal(generated.definition.id,'projectileX');assert.equal(original.definition.id,'strike');
   assert.equal(s.deck.exhaustedPile.length,0);
 });
+
+test('selection sounds follow the destination, not deselection or retention', () => {
+  const audio = [], clicks = [];
+  const source = ts.transpileModule(fs.readFileSync('src/ui/cardTactics.ts','utf8'), {
+    compilerOptions: {module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022},
+  }).outputText;
+  const modules = {
+    '../platform/soundEffects': {playSe: name => audio.push(name)},
+    phaser: {default:{Display:{Color:{IntegerToColor:()=>({rgba:'#fff'})}}}},
+    '../data/cardTacticsUi':m, '../models/cardTactics':m, '../models/localization':m,
+    './keyboardNavigation':{KeyboardNavigation:{for:()=>({register(){}})}},
+    './pointerActions':{onPrimaryClick:(_el,fn)=>clicks.push(fn)},
+    './cardPresentation':{CARD_WIDTH:150,CARD_HEIGHT:200},
+  };
+  const { CardTacticsOverlay } = new Function('require','exports',source+';return exports;')(id=>modules[id],{});
+  const element = {
+    add(){}, setInteractive(){return this}, setX(){return this}, setAlpha(){return this},
+    setVisible(){return this}, setText(){return this}, setColor(){return this}, lineStyle(){}, lineBetween(){},
+  };
+  const overlay = Object.assign(Object.create(CardTacticsOverlay.prototype), {
+    scene:{add:{rectangle:()=>element,graphics:()=>element},tweens:{add:t=>t.onComplete?.(),killTweensOf(){}}},
+    label:()=>element, button:()=>element, root:element,
+  });
+  void overlay.inspect([{uid:'one'},{uid:'two'}],1,()=>element);
+  clicks[0](); clicks[1](); clicks[1](); clicks[0](); clicks[1]();
+  assert.deepEqual(audio,['draw','discard','draw']);
+  let toggle;
+  void overlay.selectHand(fn=>toggle=fn,()=>{}, {selectSound:'vanish'});
+  toggle('one'); toggle('one'); toggle('two');
+  void overlay.selectHand(fn=>toggle=fn,()=>{}, {limit:1});
+  toggle('one'); toggle('two');
+  assert.deepEqual(audio,['draw','discard','draw','vanish','vanish']);
+});

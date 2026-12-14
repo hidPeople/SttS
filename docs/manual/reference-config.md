@@ -1015,6 +1015,10 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>discard</code> | 必須 | <code>string</code> |  |
 | <code>vanish</code> | 必須 | <code>string</code> |  |
 | <code>deny</code> | 必須 | <code>string</code> |  |
+| <code>buff</code> | 必須 | <code>string</code> |  |
+| <code>strongDebuff</code> | 必須 | <code>string</code> |  |
+| <code>debuff</code> | 必須 | <code>string</code> |  |
+| <code>miss</code> | 必須 | <code>string</code> |  |
 | <code>strike</code> | 必須 | <code>string</code> |  |
 | <code>crescent</code> | 必須 | <code>string</code> |  |
 | <code>slice</code> | 必須 | <code>string</code> |  |
@@ -1060,6 +1064,10 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>use</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>discard</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>deny</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>buff</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>strongDebuff</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>debuff</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>miss</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>strike</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>crescent</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>overflowA</code> | 任意 | <code>Mix &#124; undefined</code> |  |

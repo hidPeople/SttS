@@ -14,6 +14,8 @@ test('all configured cues have real MP3 assets and the selected softened takes',
   for (const name of Object.values(SE_FILES).flat()) assert.ok(fs.statSync('assets/se/' + name + '.mp3').size > 0, name);
   assert.deepEqual(['hover','handHover','draw','discard','vanish'].map(key => SE_FILES[key]),
     ['hover-B-soft','lift-A-soft','draw-A-soft','discard-A-soft','vanish-A-soft']);
+  assert.deepEqual([SE_FILES.buff,SE_FILES.strongDebuff,SE_FILES.debuff,SE_FILES.miss],
+    ['buff-A','shatter-A','shatter-C','debuff-D']);
   assert.deepEqual([SE_FILES.overflow,SE_FILES.endTurn,SE_FILES.strike],
     ['epDrops-C','end-A2','strike-B']);
 });

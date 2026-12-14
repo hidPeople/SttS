@@ -402,10 +402,12 @@
   "src/data/soundEffects.ts": {
     "const heartbeatFiles": "(type: \"sigil\" | \"blackLove\") => string[]",
     "const sigilFiles": "string[]",
-    "const SE_FILES": "{ hover: string; confirm: string; back: string; menu: string; endTurn: string; tip: string; log: string; galleryStep: string; hideText: string; showText: string; save: string; draw: string; handHover: string; use: string; discard: string; vanish: string; deny: string; strike: string; crescent: string; slice: string; overflowA: string; overflow: string; overflowD: string; sigil: string[]; orgasmSigil: string[]; blackLove: string[]; love: string; loveMany: string; splat: string; body: string; acid: string; impact: string; fizz: string; sweet: string; thick: string; magic: string; squeeze: string; }",
+    "const SE_FILES": "{ hover: string; confirm: string; back: string; menu: string; endTurn: string; tip: string; log: string; galleryStep: string; hideText: string; showText: string; save: string; draw: string; handHover: string; use: string; discard: string; vanish: string; deny: string; buff: string; strongDebuff: string; debuff: string; miss: string; strike: string; crescent: string; slice: string; overflowA: string; overflow: string; overflowD: string; sigil: string[]; orgasmSigil: string[]; blackLove: string[]; love: string; loveMany: string; splat: string; body: string; acid: string; impact: string; fizz: string; sweet: string; thick: string; magic: string; squeeze: string; }",
     "SoundEffect": "export type SoundEffect = keyof typeof SE_FILES;",
     "Layer": "type Layer = { sound: SoundEffect; delayMs?: number; gain?: number };",
     "SoundCue": "export type SoundCue = SoundEffect | readonly Layer[];",
+    "const statusSoundOverrides": "Partial<Record<StatusEffect, SoundEffect>>",
+    "statusApplicationSound()": "export function statusApplicationSound( id: StatusEffect, definition: StatusDefinition, tone: 'pink' | 'red' | 'blue', ): SoundEffect ",
     "const commonSlime": "Record<string, SoundCue>",
     "const intentSounds": "Record<string, Record<string, SoundCue>>",
     "const failedIntentSounds": "Record<string, Record<string, SoundCue>>",

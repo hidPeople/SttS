@@ -1,6 +1,8 @@
 // node tools/audio/ui-card-se/build.mjs [--mp3 | --game]   (ffmpeg with libmp3lame on PATH)
 import {buildSync} from 'esbuild';
-import {families,gestures,turnVariants,softLevels,soften,makeSound,rate,sigilBlends,mixSigil} from './sounds.mjs';
+import {encounterRows} from './encounter.mjs';
+import {battleRows,battleFamilies} from './battle.mjs';
+import {polished,families,gestures,turnVariants,softLevels,soften,makeSound,rate,sigilBlends,mixSigil} from './sounds.mjs';
 import {mkdirSync,readFileSync,writeFileSync,unlinkSync,mkdtempSync,rmdirSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -14,10 +16,14 @@ const game=process.argv.includes('--game');
 const exportMp3=game||process.argv.includes('--mp3');
 const destination=fileURLToPath(new URL(game?'../../../assets/se/':'../../../node_modules/.cache/ui-card-se/',import.meta.url));
 const selected=new Set();
-if(game){
-  const data=buildSync({entryPoints:[fileURLToPath(new URL('../../../src/data/soundEffects.ts',import.meta.url))],
+async function readConfig(file){
+  const data=buildSync({entryPoints:[fileURLToPath(new URL('../../../src/data/'+file+'.ts',import.meta.url))],
     platform:'node',bundle:true,write:false,format:'esm'}).outputFiles[0].text;
-  const {SE_FILES}=await import('data:text/javascript;base64,'+Buffer.from(data).toString('base64'));
+  return import('data:text/javascript;base64,'+Buffer.from(data).toString('base64'));
+}
+const {SE_FILES,SE_MIX}=await readConfig('soundEffects');
+const {BLOCK_PRESENTATION:block}=await readConfig('blockPresentation');
+if(game){
   for(const name of Object.values(SE_FILES).flat())selected.add(name+'.mp3');
 }
 mkdirSync(root,{recursive:true});
@@ -85,7 +91,11 @@ try {
       const meta=j<families.length?gestures[i][j+2]:turnVariants[j-families.length].slice(1,3);
       if(!meta)continue;
       const [title,ms]=meta;
-      const pcm=makeSound(id,j);
+      const pcm=makeSound(id,j,{block});
+      if(!game && polished[id]===j){
+        const before=makeSound(id,j,{previous:true});
+        row.previous=encode(id in softLevels?soften(before,softLevels[id]):before,id+'-'+letter+'-previous.mp3',title,ms);
+      }
       const original=encode(pcm,id+'-'+letter+'.mp3',title,ms);
       if(id in softLevels){
         (row.original??=[]).push(original);
@@ -122,7 +132,12 @@ function buildCatalog(){
     define:{'import.meta.url':'"file:///src/data/sprites.ts"'},
   }).outputFiles[0].text;
   const source=f=>readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n');
-  const html=source('page.html').replace('/*SOUND_DATA*/',()=>JSON.stringify({families,rows,turnVariants,softLevels,sheets})).replace('/*PLAYER*/',()=>renderer+'\n'+source('player.js').replace('/*MIX*/',()=>source('mix.js')+'\n'+source('effects.js')+'\n'+source('slimes.js')));
+  const adopted=['buff','strongDebuff','debuff','miss'].map((key,i)=>{
+    const row=rows.find(r=>r.takes.some(t=>t.name===SE_FILES[key]+'.mp3'));
+    return {id:row.id,j:row.takes.findIndex(t=>t.name===SE_FILES[key]+'.mp3'),gain:SE_MIX[key]?.gain??1,
+      label:['バフ付与','強力なデバフ','汎用デバフ','Miss'][i]};
+  });
+  const html=source('page.html').replace('/*COUNT*/',String(count)).replace('/*SOUND_DATA*/',()=>JSON.stringify({families,rows,turnVariants,softLevels,sheets,adopted,block,encounterIds:encounterRows.map(r=>r[0]),battleFamilies,battleIds:battleRows.map(r=>r[0]),polished})).replace('/*PLAYER*/',()=>renderer+'\n'+source('player.js').replace('/*MIX*/',()=>source('mix.js')+'\n'+source('effects.js')+'\n'+source('slimes.js')));
   const script=html.split('<script>')[1].split('</script>')[0];
   new Function(script);
   assert.equal(html.match(/data:audio\/mpeg;base64,/g).length,count);

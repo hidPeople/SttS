@@ -1,5 +1,5 @@
 'use strict';
-const {families,rows,turnVariants}=session;
+const {families,rows,turnVariants,battleFamilies,battleIds,polished}=session;
 const extraUses=[
   ['tips','Tips表示','hover',3,'Tipsを表示','カードの効果を確認できます。',120],
   ['log','戦闘ログ','open',1,'戦闘ログをアクティブにする','ログをさかのぼれます',260],
@@ -46,7 +46,7 @@ try{
 }catch{}
 let tab='ui', selected='hover';
 const demoMode=()=>tab==='demo';
-const visibleRows=()=>tab==='ui'?rows.slice(0,5):rows.slice(5,11);
+const visibleRows=()=>tab==='encounter'?session.encounterIds.map(id=>byId[id]):tab==='battle'?battleIds.map(id=>byId[id]):tab==='ui'?rows.slice(0,5):rows.slice(5,11);
 const tone=j=>j<4?code(j).toLowerCase():turnVariants[j-4][5];
 const chosen=()=>rows.filter(row=>row.id in picks);
 const mp3=id=>byId[id].takes[picks[id]];
@@ -81,6 +81,7 @@ function mark(text,active){
 }
 function stopPlayback(){
   serial++;
+  $('reflect')?.getAnimations({subtree:true}).forEach(a=>a.cancel());
   touring=false;
   for(const t of timers)clearTimeout(t);
   timers.clear();
@@ -110,7 +111,7 @@ async function run(events,tour=false){
   try{
     await unlock();
     const list=await Promise.all(events.map(async ([at,id,j,card,pitch=1,level=1,original=false,move])=>{
-      const take=(original?byId[id].original:byId[id].takes)[j];
+      const take=original==='previous'?byId[id].previous:(original?byId[id].original:byId[id].takes)[j];
       const [audio]=await Promise.all([take?load(take):null,move?prepareMove(move):tab==='effects'?prepareArt(id):null]);
       const lead=tab==='mix'?({crescent:102,enemySlash:241}[id]||0)/speed:0;
       return {at:at+lead,lead,id,j,card,take,audio,speed:speed*pitch,level,original,move};
@@ -140,6 +141,24 @@ async function run(events,tour=false){
       after((anchor-ctx.currentTime)*1000+at,()=>{
         if(e.move){
           mark(e.move.title+'　'+e.move.sounds,true);
+          return;
+        }
+        if(tab==='encounter'){
+          const sample=$('adopted-'+id+'-'+j);
+          if(sample){
+            mark(sample.dataset.label+'　'+take.title,true);
+            sample.classList.add('lit');
+            after(ms,()=>sample.classList.remove('lit'));
+            return;
+          }
+          if(id==='armor')reflectShield(e.speed);
+        }
+        if(tab==='battle' && polished[id]===j){
+          const version=e.original==='previous'?'old':'new';
+          const btn=$('pair-'+id+'-'+version);
+          mark(take.title+'　'+(version==='old'?'旧版':'調整後'),true);
+          btn.classList.add('lit');
+          after(Math.max(ms,170),()=>btn.classList.remove('lit'));
           return;
         }
         const suffix=(tab==='mix'||tab==='effects') && byId[id].original?(e.original?'元　':'調整後　'):'';
@@ -233,11 +252,26 @@ $('round').onclick=e=>{
 };
 $('originals').onclick=()=>run([0,4,5,1,6,7].map((j,i)=>[i*830,'end',j]));
 $('newTakes').onclick=()=>run(turnOrder.slice(0,4).map((j,i)=>[i*830,'end',j]));
+$('pairs').innerHTML=Object.entries(polished).map(([id,j])=>{
+  const buttons=[['old','旧版'],['new','調整後'],['both','旧 → 新']].map(([kind,text])=>
+    '<button class="pill '+(kind==='old'?'b':'c')+'" id="pair-'+id+'-'+kind+'" data-pair="'+id+'" data-version="'+kind+'">'+icon('play')+text+'</button>');
+  return '<div class="flex"><strong>'+byId[id].takes[j].title+'</strong>'+buttons.join('')+'</div>';
+}).join('');
+$('pairs').onclick=e=>{
+  const btn=e.target.closest('[data-pair]');
+  if(!btn)return;
+  const {pair:id,version}=btn.dataset,j=polished[id];
+  const previous=[0,id,j,0,1,1,'previous'];
+  const gap=byId[id].previous.ms/Number($('rate').value)+320;
+  if(version==='both')run([previous,[gap,id,j]]);
+  else run([version==='old'?previous:[0,id,j]]);
+};
 function render(){
-  const tips={hover:'カーソルを合わせる',ok:'選択を確定',back:'ひとつ前に戻る',open:'設定画面へ',end:'End Turn',draw:'山札から手札へ',lift:'手札を持ち上げる',use:'移動の瞬間だけ',discard:'手札から離れる',vanish:'画面から消える',deny:'使えないとき'};
-  let html='<div class="corner flex"><strong>操作 ／ 音の案</strong><span>横に聴き比べ</span></div>';
-  for(const [letter,title,sub] of families){
-    html+='<div class="head '+letter.toLowerCase()+'"><div class="flex"><span class="letter">'+letter+'</span><h2>'+title+'</h2></div><small>'+sub+'</small>'+icon(letter,'material')+'</div>';
+  const battle=tab==='battle';
+  const tips={buff:'集中など',debuff:'弱体化したとき',cleanse:'効果が解けるとき',guard:'防御を固める',shatter:'盾が砕ける',heal:'体力が戻る',hover:'カーソルを合わせる',ok:'選択を確定',back:'ひとつ前に戻る',open:'設定画面へ',end:'End Turn',draw:'山札から手札へ',lift:'手札を持ち上げる',use:'移動の瞬間だけ',discard:'手札から離れる',vanish:'画面から消える',deny:'使えないとき'};
+  let html='<div class="corner flex"><strong>用途 ／ 音の案</strong><span>横に聴き比べ</span></div>';
+  for(const [letter,title,sub,symbol] of (battle?battleFamilies:families)){
+    html+='<div class="head '+letter.toLowerCase()+'"><div class="flex"><span class="letter">'+letter+'</span><h2>'+title+'</h2></div><small>'+sub+'</small>'+icon(symbol||letter,'material')+'</div>';
   }
   for(const {id,label,takes} of visibleRows()){
     html+='<div class="row-label" data-row="'+id+'"><div><h3><button data-select="'+id+'">'+label+'</button></h3><span class="mini">'+tips[id]+'</span></div><button class="series" data-series="'+id+'" title="'+label+'の4案を再生">'+icon('play')+'A→D</button></div>';
@@ -246,16 +280,62 @@ function render(){
   $('matrix').innerHTML=html;
   updateStars();
   choose(visibleRows()[0].id);
-  const batches=tab==='ui'?[['ui','UI操作を通して再生']]:[['draw','5枚ドロー'],['discard','5枚捨てる']];
+  const batches=battle?[['battle','音色ごとに6種類を再生']]:tab==='ui'?[['ui','UI操作を通して再生']]:[['draw','5枚ドロー'],['discard','5枚捨てる']];
   $('batch').innerHTML=batches.map(([id,title])=>'<strong>'+title+'</strong>'+families.map(([letter],j)=>'<button class="pill '+tone(j)+'" data-batch="'+id+'" data-index="'+j+'">'+icon('play')+letter+'</button>').join('')).join('');
 }
-$('matrix').onclick=e=>{
+const encounterNotes={
+  restore:'小さな輝きが長く残る',
+  dissolve:'風に散る細かい砂',
+  armor:'斜めの反射に合わせて2回',
+  parry:'一撃を弾く金属音',
+  fracture:'ガシャン・パリン・バキッ',
+};
+function reflectShield(speed){
+  const shield=$('reflect'), slant=session.block.reflectionSlant;
+  const skew=' skewX('+(-Math.atan(slant*shield.clientWidth/shield.clientHeight))+'rad)';
+  const position=x=>'translateX('+(x*shield.clientWidth)+'px)'+skew;
+  shield.firstChild.animate([
+    {transform:position(-.35-slant/2),opacity:1},
+    {transform:position(1.35+slant/2),opacity:1},
+  ],{duration:session.block.gainDuration/(2*speed),iterations:2});
+}
+function renderEncounter(){
+  $('adopted').innerHTML=session.adopted.map(({id,j,label},i)=>
+    '<button class="'+tone(i)+'" id="adopted-'+id+'-'+j+'" data-ref="'+i+'" data-label="'+label+'"><span class="play">'+icon('play')+'</span><span>'+label+'<small>'+byId[id].takes[j].title+'</small></span></button>'
+  ).join('');
+  $('newTakes').innerHTML=visibleRows().map(row=>{
+    const {id,label,takes}=row;
+    const shield=id==='armor'?'<span id="reflect" aria-hidden="true"><i></i></span>':'';
+    const heading='<div class="row-label" data-row="'+id+'">'+shield+'<div><h3><button data-select="'+id+'">'+label+'</button></h3><span class="mini">'+encounterNotes[id]+'</span></div><button class="series" data-series="'+id+'" aria-label="'+label+'の3案を再生">'+icon('play')+'A→C</button></div>';
+    return heading+takes.map((t,j)=>cellHtml(row,{...t,title:code(j)+'　'+t.title},j)).join('');
+  }).join('');
+  choose(session.encounterIds[0]);
+  updateStars();
+}
+$('adopted').onclick=e=>{
+  const button=e.target.closest('[data-ref]');
+  if(!button)return;
+  const {id,j,gain}=session.adopted[Number(button.dataset.ref)];
+  run([[0,id,j,0,1,gain]]);
+};
+$('shieldSet').onclick=()=>playSeries(['armor','parry','fracture'].map(id=>[id,picks[id]??0]));
+function playSeries(entries){
+  let next=0;
+  const speed=Number($('rate').value);
+  run(entries.map(([id,j])=>{
+    const at=next;
+    next+=byId[id].takes[j].ms/speed+280;
+    return [at,id,j];
+  }));
+}
+$('newTakes').onclick=$('matrix').onclick=e=>{
   const el=e.target.closest('button');
   if(!el)return;
   const {id,index,series,select}=el.dataset;
   choose(id||series||select);
   if(select)return;
-  if(series)run(families.map((_,j)=>[j*680,series,j]));
+  if(series && (tab==='battle'||tab==='encounter'))playSeries(byId[series].takes.map((_,j)=>[series,j]));
+  else if(series)run(families.map((_,j)=>[j*680,series,j]));
   else if(el.classList.contains('star'))favorite(id,Number(index));
   else run([[0,id,Number(index)]]);
 };
@@ -266,7 +346,8 @@ $('batch').onclick=e=>{
   const el=e.target.closest('button');
   if(!el)return;
   const id=el.dataset.batch,j=Number(el.dataset.index);
-  if(id==='ui')run(['hover','open','ok','back','end'].map((key,i)=>[i*515,key,j]));
+  if(id==='battle')playSeries(battleIds.map(key=>[key,j]));
+  else if(id==='ui')run(['hover','open','ok','back','end'].map((key,i)=>[i*515,key,j]));
   else{choose(id);run(group(id,j))}
 };
 // The mock hand has no dependency on the game, its assets or its save data.
@@ -335,17 +416,23 @@ $('tour').onclick=()=>run([
 function switchTo(next){
   stopPlayback();
   tab=next;
+  $('encounter').hidden=tab!=='encounter';
+  $('newTakes').replaceChildren();
   $('effects').hidden=tab!=='effects';
+  $('polish').hidden=tab!=='battle';
   $('fxGrid').replaceChildren();
   $('mix').hidden=tab!=='mix';
   $('round').hidden=tab!=='round';
   $('trials').replaceChildren();
   $('specials').replaceChildren();
   $('matrix').replaceChildren();
-  $('compare').hidden=demoMode()||tab==='round'||tab==='mix'||tab==='effects';
+  $('compare').hidden=tab==='encounter'||demoMode()||tab==='round'||tab==='mix'||tab==='effects';
   $('demo').hidden=!demoMode();
   all('.tab').forEach(el=>el.setAttribute('aria-selected',el.dataset.tab===tab));
-  if(tab==='effects'){
+  if(tab==='encounter'){
+    renderEncounter();
+    mark('▶ で試聴　☆ で候補に追加',false);
+  }else if(tab==='effects'){
     renderEffects();
     mark('波形を押して試聴　☆で候補に追加',false);
   }else if(tab==='mix'){
@@ -415,7 +502,7 @@ document.addEventListener('keydown',e=>{
   }
   if(/^[1-4]$/.test(e.key)){
     e.preventDefault();
-    if(!e.repeat)run([[0,selected,Number(e.key)-1]]);
+    if(!e.repeat && byId[selected].takes[Number(e.key)-1])run([[0,selected,Number(e.key)-1]]);
   }else if(e.key==='ArrowUp'||e.key==='ArrowDown'){
     e.preventDefault();
     const items=visibleRows(), n=items.indexOf(byId[selected])+(e.key==='ArrowUp'?-1:1);
@@ -424,4 +511,4 @@ document.addEventListener('keydown',e=>{
   }
 });
 /*MIX*/
-switchTo('effects');
+switchTo('encounter');

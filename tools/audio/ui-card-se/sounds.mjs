@@ -1,3 +1,5 @@
+import {encounterRows,makeEncounter} from './encounter.mjs';
+import {battleRows,makeBattle} from './battle.mjs';
 import {effectRows,makeEffect} from './effects.mjs';
 // Original procedural sounds. Times are milliseconds, frequencies Hz.
 export const rate = 44100;
@@ -22,6 +24,8 @@ export const gestures = [
   ['deny','使用不可',['引っかかり',156],['二度打ち',175],['曇った響き',203],['空振り',186],-25],
   ['strike','ストライク',['引っかかり・三連',305],['重い三打目',362],null,null,-23],
   ...effectRows,
+  ...battleRows,
+  ...encounterRows,
 ];
 
 // Attenuate the single files as well as reducing repetition in the player.
@@ -82,6 +86,8 @@ export const turnVariants = [
   ['AB','木軸のクレヨン',286,-26,'小さな木の接触音から三筆。最後は軽く止める。','b']
 ];
 
+// Keep the original takes available for matched comparisons in the catalog.
+export const polished={open:3,vanish:2,lift:2};
 const pi = Math.PI, tau = 2*pi, n = ms => Math.round(ms*rate/1000);
 const limit = x => Math.max(0,Math.min(1,x));
 
@@ -105,7 +111,10 @@ export function makeSound(id, family, options) {
 function synthesize(id, family, options) {
   const row=gestures.find(g=>g[0]===id);
   const variant=id==='end' && turnVariants[family-4];
+  const encounter=encounterRows.includes(row);
   const duration=variant?variant[2]:row[family+2][1];
+  const battle=battleRows.includes(row);
+  const tonal=encounter || battle || (polished[id]===family && !options?.previous);
   let seed=3879+139*gestures.indexOf(row)+family*37;
   const random=()=> (seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296;
   const audio=new Float64Array(n(duration));
@@ -156,13 +165,13 @@ function synthesize(id, family, options) {
   function glass(t,f,g,d,attack=3) {
     for(const [m,v,k] of [[1,1,1],[2.01,.19,.68],[2.74,.097,.55],[4.09,.045,.28]])
       bend(t,d*k,f*m*1.001,f*m,v*g,attack,3.95);
-    swipe(t,Math.min(d/2,24),6100,3300,g*.2,1,.24);
+    if(!tonal)swipe(t,Math.min(d/2,24),6100,3300,g*.2,1,.24);
   }
   function bubble(t,f,g,d=68,up=true) {
     const [a,b]=up?[.5,1.65]:[1.35,.52];
     bend(t,d,f*a,f*b,g,3,4,2.65);
     bend(t,d*.77,2.05*f*a,1.95*f*b,.115*g,3,4,2.25);
-    swipe(t,d*.61,1800,720,g*.32,1,.25);
+    if(!tonal)swipe(t,d*.61,1800,720,g*.32,1,.25);
   }
   function rush(t,d,f0,f1,g) {
     swipe(t,d,f0,f1,g,.87,.43);
@@ -198,6 +207,14 @@ function synthesize(id, family, options) {
       }
     }
   }
+  function risingBubbles(){
+    if(!tonal)swipe(0,270,300,2900,.6,1.5,.65);
+    [350,521,665,902].forEach((f,i)=>bubble(i*48,f,.34+i*.04,118));
+  }
+  function shards(){
+    if(!tonal)rush(4,241,1490,6000,.49);
+    [1568,2093,2637,1175,2349,3136,1568].forEach((f,i)=>glass([0,27,46,93,161,190,237][i],f,.29*(1-i/8),163));
+  }
   const take={
     strike:[()=>threeHits(false),()=>threeHits(true)],
     hover:[
@@ -219,7 +236,7 @@ function synthesize(id, family, options) {
       ()=>{paper(0,105,1140,3690,.63,.93,.6);flick(79,693,.52);paper(76,188,3540,766,.69,.8,.25);rush(4,233,500,1650,.41)},
       ()=>{wood(0,327,.51);swipe(10,185,308,1980,1.1,2,.6,3);wood(167,263,.33,86);flick(175,670,.31)},
       ()=>{rush(0,215,507,4900,.45);glass(0,523,.31,205,9);glass(45,784,.36,255,7);glass(99,1046,.29,273,11)},
-      ()=>{swipe(0,270,300,2900,.6,1.5,.65);[350,521,665,902].forEach((f,i)=>bubble(i*48,f,.34+i*.04,118))}],
+      risingBubbles],
     end:[
       ()=>{paper(1,111,900,2720,.8,2);paper(84,111,3340,1000,.93,1.7);flick(177,561,.59);bend(177,72,264,123,.28)},
       ()=>{rush(0,108,460,1460,.86);wood(62,254,.9,155);wood(89,458,.41,78);bend(62,164,129,93,.46)},
@@ -239,7 +256,7 @@ function synthesize(id, family, options) {
     lift:[
       ()=>{paper(0,69,1830,3760,.76,1.3);flick(29,978,.29)},
       ()=>{swipe(0,62,1060,2270,1,1.6,.67);wood(21,607,.47,49)},
-      ()=>{glass(0,1175,.45,106,6);swipe(0,70,5100,2900,.51)},
+      ()=>{glass(0,1175,.45,106,6);if(!tonal)swipe(0,70,5100,2900,.51)},
       ()=>{swipe(0,78,488,2079,.64);bubble(9,588,.34,80)}],
     use:[
       ()=>{rush(0,122,850,4670,.99);paper(4,95,1500,5360,.68,1.5,.35);flick(33,628,.51)},
@@ -254,7 +271,7 @@ function synthesize(id, family, options) {
     vanish:[
       ()=>{rush(0,245,1130,5240,.49);paper(0,155,970,4850,.77,1.9);for(let i=0;i<24;i++)flick(42+random()*224,750+random()*1800,.23*(1-i/32))},
       ()=>{swipe(0,246,806,3030,.92,1.24,.21,4);[0,25,66,113,168,212].forEach((t,i)=>wood(t,420+i*131,.41*(1-i/7),60))},
-      ()=>{rush(4,241,1490,6000,.49);[1568,2093,2637,1175,2349,3136,1568].forEach((f,i)=>glass([0,27,46,93,161,190,237][i],f,.29*(1-i/8),163))},
+      shards,
       ()=>{rush(0,284,541,3180,.5);[0,26,45,97,153,173,232,264].forEach((t,i)=>bubble(t,346+random()*490+i*46,.44-i*.035,65))}],
     deny:[
       ()=>{paper(0,80,3520,690,1.1,1.6,.38);paper(72,80,1794,741,.81,1.7,.22);flick(4,376,.36)},
@@ -263,6 +280,8 @@ function synthesize(id, family, options) {
       ()=>{bubble(0,362,.6,83,false);bubble(73,284,.58,103,false)}]
   };
   if(take[id])take[id][family]();
+  else if(encounter)makeEncounter(id,family,{bend,glass,random,swipe},options.block);
+  else if(battle)makeBattle(id,family,{bend,bubble,glass,risingBubbles,shards});
   else makeEffect(id,family,{random,bend,swipe,rush,glass,bubble},options);
   // Small early reflections, DC removal, and soft ends. Leave headroom for overlapping draws.
   let previous=0,hp=0,max=0,sum=0,top=0;

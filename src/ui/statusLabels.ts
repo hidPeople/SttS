@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { playSe } from '../platform/soundEffects';
+import { statusApplicationSound } from '../data/soundEffects';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import type { StatusEffect } from '../models/types';
 import { localizeGameText } from '../models/gameText';
@@ -73,6 +75,7 @@ export class StatusLabels<T> {
       const tone = statusLabelTone(id);
       if (!point || !tone) continue;
       const enterMs = point.direction ? CONNECTION_ENTER_MS : ENTER_MS;
+      playSe(statusApplicationSound(id, STATUS_DESCRIPTIONS[id], tone));
       this.show(localizeGameText(STATUS_DESCRIPTIONS[id].name), COLORS[tone], point, enterMs);
       this.spacing = this.scene.time.delayedCall(enterMs + HOLD_MS + EXIT_MS, () => this.next());
       break;
