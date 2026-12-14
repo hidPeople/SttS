@@ -1,3 +1,4 @@
+import { playSe } from '../platform/soundEffects';
 import { BGM } from '../platform/bgm';
 import { conversationBgm, type BgmSelection } from '../models/bgm';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from './layout';
@@ -166,6 +167,7 @@ export class ConversationWindow {
   }
 
   private openLog(): void {
+    if (!this.log) playSe('log');
     this.closeLog();
     this.log = new ConversationLog(this.scene, this.pages.slice(0, this.index + 1).map(page => this.pageEntry(page)), localize(l('Message Log', 'メッセージログ')), () => this.closeLog(), this.surface.design);
   }

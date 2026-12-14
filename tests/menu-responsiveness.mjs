@@ -9,6 +9,7 @@ function compile(code, deps) {
   return new Function(...Object.keys(deps), js)(...Object.values(deps));
 }
 function harness(file, name, members, deps = {}) {
+  deps = { playSe() {}, ...deps };
   const ast = source(file), cls = ast.statements.find(n => ts.isClassDeclaration(n) && n.name.text === name);
   return compile(`class Harness { ${cls.members.filter(n => members.includes(n.name?.getText(ast))).map(n => n.getText(ast)).join('\n')} }; return new Harness();`, deps);
 }

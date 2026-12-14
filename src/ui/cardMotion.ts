@@ -10,7 +10,7 @@ export function handPose(x: number, centerX: number) {
 /** Quadratic flight, with the container as tween target so existing cancellation works. */
 export function flyCard(scene: Phaser.Scene, card: Phaser.GameObjects.Container,
   destination: { x: number; y: number; scale: number; angle: number; alpha?: number },
-  options: { duration: number; delay?: number; arc?: number; onComplete: () => void }) {
+  options: { duration: number; delay?: number; arc?: number; onStart?: () => void; onComplete: () => void }) {
   scene.tweens.killTweensOf(card);
   const start = { x: card.x, y: card.y, scale: card.scaleX, angle: card.angle, alpha: card.alpha };
   // Tween a numeric property on the container; x/y remain controlled by the curve.
@@ -18,6 +18,7 @@ export function flyCard(scene: Phaser.Scene, card: Phaser.GameObjects.Container,
   moving.flightProgress = 0;
   scene.tweens.add({
     targets: moving, flightProgress: 1, duration: options.duration, delay: options.delay ?? 0, ease: 'Cubic.easeInOut',
+    onStart: options.onStart,
     onUpdate: () => {
       const t = moving.flightProgress;
       card.setPosition(Phaser.Math.Linear(start.x, destination.x, t), Phaser.Math.Linear(start.y, destination.y, t) - 4 * (options.arc ?? 60) * t * (1 - t));

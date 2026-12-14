@@ -20,12 +20,13 @@ test('BGM defaults, null stop, empty maps and auto-detected files are valid',()=
 test('invalid loops, unknown scene/asset IDs and audio settings are explained',()=>{
  const bad=source.replace("'Obsidian Veil': { loopStart: 20.980875 }","'Obsidian Veil': { loopStart: 20, loopEnd: 1, baseVolume: 2 }")
   .replace("title: 'Obsidian Veil'","title: 'missing-song'").replace('prologueBeforeBattle:', 'missingConversation:').replace("prologue: 'Frayed Reverie'", "unknownEvent: 'Frayed Reverie'")
-  .replace('defaultBgm: 5','defaultBgm: 90').replace('retryCount: 3','retryCount: -1');
- const issues=validate(bad);for(const text of ['loopEnd','baseVolume','missing-song','missingConversation','unknownEvent','defaultBgm','retryCount']) assert.ok(issues.some(i=>i.message.includes(text)),text);
+  .replace('defaultBgm: 5','defaultBgm: 90').replace('defaultSe: 5','defaultSe: 1.5').replace('retryCount: 3','retryCount: -1');
+ const issues=validate(bad);for(const text of ['loopEnd','baseVolume','missing-song','missingConversation','unknownEvent','defaultBgm','defaultSe','retryCount']) assert.ok(issues.some(i=>i.message.includes(text)),text);
 });
 test('audio fields have ranges and reference destinations',()=>{
  assert.deepEqual(referenceFieldRule('bgm','CONVERSATIONS'),['bgm','key']);
  assert.deepEqual(referenceFieldRule('1','BGM_BINDINGS'),['bgm','key']);
  assert.equal(numericPolicy('loopStart',{declaration:'BGM_TRACKS'}).step,.001);
+ assert.equal(numericPolicy('defaultSe',{declaration:'AUDIO_SETTINGS'}).max,9);
  assert.equal(numericPolicy('defaultBgm',{declaration:'AUDIO_SETTINGS'}).max,9);
 });

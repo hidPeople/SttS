@@ -3,7 +3,7 @@ import { storageErrorMessage, storageOutcomeUnknown, takeStorageFailure, hasStor
 import { localize, SETTINGS_STATE } from '../models/localization';
 import { GAME_FONT } from '../ui/fonts';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
-import { installPointerBack, onPrimaryClick } from '../ui/pointerActions';
+import { installPointerBack, onButtonClick } from '../ui/pointerActions';
 
 /** Separate overlay also reports failures while another modal is open, without replacing that modal. */
 export class StorageErrorScene extends Phaser.Scene {
@@ -29,7 +29,7 @@ export class StorageErrorScene extends Phaser.Scene {
       { fontFamily: GAME_FONT, fontSize: '20px', color: '#ffffff', align: 'center', wordWrap: { width: 670, useAdvancedWrap: true } }).setOrigin(0.5);
     const button = this.add.rectangle(640, 478, 200, 46, 0x46546b).setInteractive({ useHandCursor: true });
     this.add.text(640, 478, 'OK', { fontFamily: GAME_FONT, fontSize: '22px', color: '#ffffff' }).setOrigin(0.5);
-    onPrimaryClick(button, close);
+    onButtonClick(button, close);
     const nav = KeyboardNavigation.for(this); nav.select(nav.register(button));
   }
 }

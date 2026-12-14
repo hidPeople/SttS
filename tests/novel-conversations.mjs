@@ -36,7 +36,8 @@ class Node extends EventEmitter {
   destroy(recursive) { this.active = false; if (recursive) this.children.forEach(n => n.destroy(true)); }
 }
 function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample', context, initialPage = 0) {
-  const deps = { SCREEN_WIDTH:1280, SCREEN_HEIGHT:720, SCREEN_CENTER_X:640, SCREEN_CENTER_Y:360,
+  const sounds = [];
+  const deps = { playSe: key => sounds.push(key), SCREEN_WIDTH:1280, SCREEN_HEIGHT:720, SCREEN_CENTER_X:640, SCREEN_CENTER_Y:360,
     backgroundTransitionSettings: config => ({ duration: config.duration ?? 1800, showText: config.showText ?? true }),
     transitionConversationBackground: (scene,root,previous,next,config,complete) => {
       const record={config,complete:()=>{previous.destroy();complete();},cancel(){this.cancelled=true;}};
@@ -56,7 +57,7 @@ function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample',
   const tweens = [], scene = {events:new EventEmitter(),textures:{exists:()=>true},add:{container:()=>new Node(),rectangle:()=>new Node(),text:()=>new Node(),image:()=>new Node()},tweens:{add:config=>{const tween={...config,stop(){this.stopped=true;}};tweens.push(tween);return tween;}}};
   scene.game={loop:{now:0},scene:{getScenes:()=>[scene]}};
  const c = new Controller(scene,id,()=>false,battle ? new Node() : undefined,presentation,initialPage,context);
-  return {c,scene,tweens,complete:()=>tweens.at(-1).onComplete()};
+  return {c,scene,tweens,sounds,complete:()=>tweens.at(-1).onComplete()};
 }
 
 test('conditional pages use the visible count, log and final-page boundary', async () => {
@@ -73,6 +74,9 @@ test('conditional pages use the visible count, log and final-page boundary', asy
   assert.equal(h.c.snapshot().pageIndex, 5);
   assert.equal(h.c.snapshot().page, CONVERSATIONS.prologueDefeat1[7]);
   h.c.openLog();
+  assert.deepEqual(h.sounds, ['log']);
+  h.c.openLog();
+  assert.deepEqual(h.sounds, ['log'], 'redrawing an open log must be silent');
   assert.equal(h.c.log.entries.length, 6);
   assert.ok(h.c.log.entries.every(e => !e.text.includes('声は')));
   h.c.closeLog();
@@ -264,7 +268,7 @@ test('history backdrop and close button consume only primary clicks; panel click
  }
  const scene={add:{container:()=>new LogNode(),rectangle:()=>new LogNode(),text:()=>new LogNode(),graphics:()=>new LogNode()}};
  const deps={GAME_FONT:'font',SCREEN_CENTER_X:640,SCREEN_CENTER_Y:360,SCREEN_WIDTH:1280,SCREEN_HEIGHT:720,
-  CONVERSATION_THEMES,paintConversationPanel(){},CrayonPatch:LogNode,onPrimaryClick,markPointerActionHandled,setPunctuationAwareWordWrap(){}};
+  CONVERSATION_THEMES,paintConversationPanel(){},CrayonPatch:LogNode,playSe(){},onPrimaryClick,markPointerActionHandled,setPunctuationAwareWordWrap(){}};
  const Log=new Function(...Object.keys(deps),classCode('src/ui/conversationLog.ts','ConversationLog')+';return ConversationLog;')(...Object.values(deps));
  let closed=0;
  const log=new Log(scene,[],'Log',()=>closed++,'paper');

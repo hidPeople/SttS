@@ -8,13 +8,13 @@ function harness(name, names, dependencies = {}) {
   const cls = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === name);
   const methods = names.map(name => cls.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
   const code = ts.transpileModule(`class Harness { ${methods} }`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-  const Class = new Function(...Object.keys(dependencies), `${code};return Harness;`)(...Object.values(dependencies));
+  const Class = new Function('playSe', ...Object.keys(dependencies), `${code};return Harness;`)(() => {}, ...Object.values(dependencies));
   const instance = new Class();
   const setup = cls.members.find(n => n.name?.getText(source) === 'create').body.statements
     .find(n => n.getText(source).startsWith('KeyboardNavigation.for(this).configure'));
   let options;
   const back = cls.members.find(n => n.name?.getText(source) === 'create').body.statements.find(n => n.getText(source).startsWith('const back ='));
-  new Function('KeyboardNavigation', (back?.getText(source) ?? '') + '\n' + setup.getText(source)).call(instance, { for: () => ({ configure: value => { options = value; } }) });
+  new Function('playSe', 'KeyboardNavigation', (back?.getText(source) ?? '') + '\n' + setup.getText(source)).call(instance, () => {}, { for: () => ({ configure: value => { options = value; } }) });
   return { instance, options };
 }
 const textureSet = new Set(['battle-portrait']);

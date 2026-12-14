@@ -1,5 +1,5 @@
 import { KeyboardNavigation } from './keyboardNavigation';
-import { onPrimaryClick } from './pointerActions';
+import { onButtonClick } from './pointerActions';
 import Phaser from 'phaser';
 import { CachedCrayonPatch, CRAYON_COLORS, CrayonPatch } from './crayon';
 import { GAME_FONT } from './fonts';
@@ -18,7 +18,7 @@ export function settingsButton(scene: Phaser.Scene, label: string, action: () =>
   }).setOrigin(0.5);
   bg.setInteractive({ useHandCursor: true });
   bindMenuHover(bg, enabled);
-  onPrimaryClick(bg, action);
+  onButtonClick(bg, action, 'menu', enabled);
   KeyboardNavigation.for(scene).register(bg, { group, enabled });
   root.add([bg, text]);
   return { root, bg };

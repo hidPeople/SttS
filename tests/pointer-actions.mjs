@@ -51,7 +51,7 @@ function sceneClass(name) {
  const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text===name);
  const goBack=cls.members.find(n=>n.name?.getText(source)==='goBack').getText(source);
  const code=ts.transpileModule(`class Harness {${goBack}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
- return {Harness:new Function(code+';return Harness;')(),cls,source};
+ return {Harness:new Function('playSe',code+';return Harness;')(()=>{}),cls,source};
 }
 
 test('Escape and right-click back follow the modal cancel action before closing menus',()=>{

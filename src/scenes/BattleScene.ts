@@ -1,3 +1,5 @@
+import { playSe } from '../platform/soundEffects';
+import { impactSound, intentSound } from '../data/soundEffects';
 import { passiveCardEpBonus } from '../models/passiveEffects';
 import { TipPanel } from '../ui/tipPanel';
 import { BattleLogPaper } from '../ui/battleLogPaper';
@@ -25,7 +27,7 @@ import { playRelicActivation } from '../ui/relicActivation';
 import { CardSelectionGlow, EnemySelectionGlow } from '../ui/selectionGlow';
 import { blockImpact } from '../models/blockImpact';
 import { settingsButton } from '../ui/menuButton';
-import { onPrimaryClick, installPointerBack } from '../ui/pointerActions';
+import { onPrimaryClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
 import { bindPortraitHover, ignorePortraitHoverOcclusion } from '../ui/portraitHover';
 import { bindPortraitTouch } from '../ui/portraitTouch';
@@ -1694,6 +1696,7 @@ export class BattleScene extends Phaser.Scene {
       pointer.event?.stopPropagation();
       if (this.logHistoryMode) return;
       this.logHistoryMode = true;
+      playSe('log');
       this.logPaper.setActive(true);
       this.logScrollOffset = 0;
       this.renderBattleLog();
@@ -1820,7 +1823,7 @@ export class BattleScene extends Phaser.Scene {
       label.setInteractive({useHandCursor:true});
       label.on('pointerover', () => { label.setColor('#ffffff'); paint.setHoverColor(CRAYON_COLORS.hover); });
       label.on('pointerout', () => { label.setColor('#f1f5f9'); paint.setHoverColor(); });
-      onPrimaryClick(label, open);
+      onButtonClick(label, open, 'menu');
       KeyboardNavigation.for(this).register(label, { group: 'piles' });
     };
     bind(this.deckPileText, () => this.showPileOverlay('Deck', this.sortedDrawPileForDisplay()));
@@ -2540,6 +2543,7 @@ export class BattleScene extends Phaser.Scene {
           const selected = await overlay.inspect(cards, effect.takeCount ?? 1, (card, x, y, scale) => this.createCardPreview(cardInstanceDefinition(card), x, y, scale));
           this.cardTactics = undefined;
           if (!this.sys.isActive()) return true;
+          if (selected.discard.size) playSe('discard');
           const drawn = this.deck.resolveInspection(cards, selected.hand, selected.discard, 10);
           await this.renderHand(new Set(drawn.map(card => card.uid)), true);
           if (drawn.length) this.addGlobalFlavorEvent(FLAVOR_EVENTS.Effect.DrawCards, { ...context, flavorValues: { amount: drawn.length } });
@@ -2994,7 +2998,7 @@ export class BattleScene extends Phaser.Scene {
         const damage = useBlock ? target.takeHpDamage(amount) : (target.takeDirectHpDamage(amount), amount);
         const show = (total: number) => {
           this.showHpDamageBarChip(view.bars, beforeHp, target.hp, target.maxHp);
-          this.playDamageEffect(attribute, this.enemyEffectX(target), this.enemyEffectY(target), total);
+          this.playDamageEffect(attribute, this.enemyEffectX(target), this.enemyEffectY(target), total, context);
           const dealt = burst ? total : damage;
           this.showDamageNumber(total, this.enemyEffectX(target), this.enemyEffectY(target), dealt > 0 ? 'hp' : 'block');
           if (dealt > 0) this.flashEnemy(target);
@@ -3044,7 +3048,7 @@ export class BattleScene extends Phaser.Scene {
       this.refreshPlayerPortrait();
       const show = (total: number) => {
         this.showHpDamageBarChip(this.playerBars, beforeHp, this.player.hp, this.player.maxHp);
-        this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), total);
+        this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), total, context);
         this.startOrgasmRelicDamage?.();
         const dealt = burst ? total : damage;
         this.showDamageNumber(total, PLAYER_EFFECT_X, this.playerEffectY(), dealt > 0 ? 'hp' : 'block');
@@ -4091,7 +4095,7 @@ export class BattleScene extends Phaser.Scene {
     this.hidePileOverlay();
     this.modalOverlay.removeAll(true);
     const shade = this.createMenuShade(0.55);
-    onPrimaryClick(shade, () => this.hideModal());
+    onPrimaryClick(shade, () => { playSe('back'); this.hideModal(); });
     const panel = this.add.rectangle(640, 360, 500, 610, 0x242a33, 0.98);
     panel.setStrokeStyle(3, 0x758195, 0.9);
     panel.setInteractive();
@@ -4139,7 +4143,7 @@ export class BattleScene extends Phaser.Scene {
       this.modalBack = () => this.showSettingsMenu();
       this.modalOverlay.add(createAudioSettings(this, () => this.showSettingsMenu(), this.createMenuShade(0.7)));
     });
-    const close = this.createModalButton(640, 560, 180, 38, this.uiText('Close', '閉じる'), () => this.hideModal());
+    const close = this.createModalButton(640, 560, 180, 38, this.uiText('Close', '閉じる'), () => this.hideModal(), true, 'back');
 
     const stats = createPortraitMenuStats(this, this.playerBody, this.playerArea, () => this.currentPortraitId,
       this.player, part => this.currentPlayerSensitivityLevel(part), PORTRAIT_SCREEN_REGION, SETTINGS_STATE.language === 'ja');
@@ -4182,7 +4186,7 @@ export class BattleScene extends Phaser.Scene {
     });
     body.setOrigin(0.5);
     const yes = this.createModalButton(545, 430, 150, 42, this.uiText('Yes', 'はい'), onConfirm);
-    const no = this.createModalButton(735, 430, 150, 42, this.uiText('No', 'いいえ'), () => this.showSettingsMenu());
+    const no = this.createModalButton(735, 430, 150, 42, this.uiText('No', 'いいえ'), () => this.showSettingsMenu(), true, 'back');
     this.modalOverlay.add([shade, panel, title, body, yes, no]);
     this.modalOverlay.setVisible(true);
   }
@@ -4207,7 +4211,7 @@ export class BattleScene extends Phaser.Scene {
     this.modalBack = () => this.showSettingsMenu();
     this.modalOverlay.removeAll(true);
     const shade = this.createMenuShade(0.58);
-    onPrimaryClick(shade, () => this.showSettingsMenu());
+    onPrimaryClick(shade, () => { playSe('back'); this.showSettingsMenu(); });
     const panel = this.add.rectangle(640, 360, 820, 560, 0x242a33, 0.98);
     panel.setStrokeStyle(3, 0x758195, 0.9);
     panel.setInteractive();
@@ -4261,7 +4265,7 @@ export class BattleScene extends Phaser.Scene {
       },
     );
 
-    const back = this.createModalButton(640, 610, 220, 42, this.uiText('Back', '戻る'), () => this.showSettingsMenu());
+    const back = this.createModalButton(640, 610, 220, 42, this.uiText('Back', '戻る'), () => this.showSettingsMenu(), true, 'back');
     this.modalOverlay.add([shade, panel, title, helpText, back]);
     this.modalOverlay.setVisible(true);
   }
@@ -4274,6 +4278,7 @@ export class BattleScene extends Phaser.Scene {
     labelText: string,
     onClick: () => void,
     enabled = true,
+    sound: 'confirm' | 'back' = 'confirm',
   ): Phaser.GameObjects.Container {
     const button = this.add.container(x, y);
     const bg = new CrayonPatch(this, 0, 0, width, height, enabled ? CRAYON_COLORS.button : 0x383e48, 1, { surface: 'button' });
@@ -4288,10 +4293,10 @@ export class BattleScene extends Phaser.Scene {
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerover', () => { if (enabled) bg.setHoverColor(CRAYON_COLORS.hover); });
     bg.on('pointerout', () => bg.setHoverColor());
-    onPrimaryClick(bg, (pointer: Phaser.Input.Pointer) => {
+    onButtonClick(bg, (pointer: Phaser.Input.Pointer) => {
       pointer.event?.stopPropagation();
-      if (enabled) onClick();
-    });
+      onClick();
+    }, sound, () => enabled);
     KeyboardNavigation.for(this).register(bg, { group: 'buttons', enabled: () => enabled });
     if (!enabled) bg.disableInteractive();
     button.setData('setEnabled', (next: boolean) => {
@@ -4328,6 +4333,7 @@ export class BattleScene extends Phaser.Scene {
 
   private goBack(): void {
     if (this.cardTactics) return; // Selection is committed only with its confirm button.
+    playSe(this.modalOverlay?.visible || this.cardInspection?.active || this.tutorialTips?.active || this.pileOverlay?.visible ? 'back' : 'menu');
     if (this.cardInspection?.active) this.cardInspection.close();
     else if (this.modalOverlay?.visible) (this.modalBack ?? (() => this.hideModal()))();
     else if (this.tutorialTips?.active) this.tutorialTips.dismiss();
@@ -4608,6 +4614,7 @@ export class BattleScene extends Phaser.Scene {
     this.endTurnButtonBg.setInteractive({ useHandCursor: true });
     let endTurnHovered = false;
     this.endTurnButtonBg.on('pointerover', () => {
+      if (this.canRequestBattleAction()) playSe('hover');
       endTurnHovered = true;
       this.endTurnButtonBg.clearTint();
       this.endTurnButtonBg.setHovered(true);
@@ -4777,6 +4784,7 @@ export class BattleScene extends Phaser.Scene {
         view.container.setPosition(origin === 'discard' ? CARD_TACTICS_UI.returnFromDiscard.x : origin === 'body' ? PLAYER_EFFECT_X : -120, origin === 'discard' ? CARD_TACTICS_UI.returnFromDiscard.y : origin === 'body' ? this.playerEffectY() : HAND_Y).setAlpha(1).setScale(0.8).setAngle(origin === 'discard' ? CARD_TACTICS_UI.returnFromDiscard.angle : -12).setDepth(1200 + index);
         drawAnimations.push(new Promise((resolve) => {
           flyCard(this, view.container, {x:targetX,y:view.baseY,scale:1,angle:handPose(targetX,HAND_CENTER_X).angle}, {
+            onStart: () => playSe('draw'),
             duration: origin === 'discard' ? CARD_TACTICS_UI.returnFromDiscard.duration : 440,
             delay: index * (origin === 'discard' ? CARD_TACTICS_UI.returnFromDiscard.stagger : 65),
             arc: origin === 'discard' ? CARD_TACTICS_UI.returnFromDiscard.arc : 85,
@@ -4848,6 +4856,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.hoverRelease?.remove(false);
     if (this.hoveredCardUid === uid) return;
+    if (uid) playSe('handHover');
     this.hoveredCardUid = uid;
     this.applyHoverLayout(uid ? 190 : 240, onRestored);
   }
@@ -5077,11 +5086,12 @@ export class BattleScene extends Phaser.Scene {
   private animateCardToDiscard(cardView: Phaser.GameObjects.Container, onComplete: () => void): void {
     cardView.setDepth(2100);
     flyCard(this, cardView, {x:SCREEN_WIDTH + 130,y:HAND_Y,scale:0.8,angle:12,alpha:1}, {
-      duration:360, arc:38, onComplete,
+      duration:360, arc:38, onStart: () => playSe('discard'), onComplete,
     });
   }
 
   private animateCardVanish(cardView: Phaser.GameObjects.Container, onComplete: () => void): void {
+    playSe('vanish');
     this.tweens.killTweensOf(cardView);
     cardView.setDepth(2100);
     cardBurst(this, cardView.x, cardView.y - 20, 0xe5beed);
@@ -5130,7 +5140,7 @@ export class BattleScene extends Phaser.Scene {
         view.container.setPosition(PLAYER_EFFECT_X, this.playerEffectY()).setAlpha(0.25).setScale(0.45).setAngle(-8).setDepth(1600 + index);
         cardBurst(this, PLAYER_EFFECT_X, this.playerEffectY(), 0xc9aedf, 1500);
         flyCard(this, view.container, {x:targetX,y:pose.y,scale:1,angle:pose.angle}, {
-          duration:480,delay:index*65,arc:70,
+          duration:480,delay:index*65,arc:70, onStart: () => playSe('draw'),
           onComplete:() => {
             view.ready = true;
             this.updateHandDepths();
@@ -5298,6 +5308,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private rejectCardPlay(container: Phaser.GameObjects.Container, reason: 'energy' | CardCategoryRestriction | 'condition', definition?: CardDefinition, selectedEnemy = this.enemy): void {
+    playSe('deny');
     const event = reason === 'energy'
       ? FLAVOR_EVENTS.Card.RejectEnergy
       : typeof reason === 'object' && reason.rejectEvent ? reason.rejectEvent : FLAVOR_EVENTS.Card.RejectCondition;
@@ -5328,6 +5339,7 @@ export class BattleScene extends Phaser.Scene {
     if (!this.canRequestCard(view)) return;
     const index = this.queuedCards.findIndex(entry => entry.uid === view.card.uid);
     if (index >= 0) {
+      playSe('back');
       this.queuedCards.splice(index, 1);
       this.refreshQueuedCardBadges();
       this.refreshSaveMenuAvailability();
@@ -5380,6 +5392,7 @@ export class BattleScene extends Phaser.Scene {
   private requestEndTurn(): void {
     if (!this.canRequestBattleAction()) return;
     this.endTurnQueued = !this.endTurnQueued;
+    playSe(this.endTurnQueued ? 'endTurn' : 'back');
     this.setEndTurnEnabled(this.canEndTurn);
     this.refreshSaveMenuAvailability();
     if (this.endTurnQueued) this.processRequestedActions();
@@ -5451,6 +5464,7 @@ export class BattleScene extends Phaser.Scene {
       this.updateHud();
       return false;
     }
+    playSe('use');
     // Track every successful use, including cards with no registered portrait.
     this.lastPortraitCardId = card.definition.id;
     this.portraitSelection?.recordCardUse(this.playerPortraitContext());
@@ -6485,7 +6499,7 @@ export class BattleScene extends Phaser.Scene {
 
   private async registerPlayerOrgasmInCycle(): Promise<void> {
     this.playerOrgasmsThisCycle += 1;
-    if (this.player.relicIds.includes(PORTRAIT_SIGIL_EFFECT.requiredRelic)) this.portraitSigil?.play();
+    if (this.player.relicIds.includes(PORTRAIT_SIGIL_EFFECT.requiredRelic) && this.portraitSigil?.play()) playSe('sigil');
 
     if (this.playerOrgasmsThisCycle >= 20) {
       if (!this.player.hasStatus('MultipleOrgasmsTorture')) {
@@ -7093,6 +7107,7 @@ export class BattleScene extends Phaser.Scene {
       }
       this.deferEnemyIntentPreviewUpdates = true;
       const intentChancePassed = this.enemyIntentChancePassed(intent, intentContext);
+      playSe(intentSound(actingEnemy.definition.id, intent.id, intentChancePassed));
       if (intent.chance !== undefined) {
         this.addFlavorEvent(intent.flavors, intentChancePassed ? FLAVOR_EVENTS.Effect.ChanceSuccess : FLAVOR_EVENTS.Effect.ChanceFailure, intentContext);
       }
@@ -7340,6 +7355,7 @@ export class BattleScene extends Phaser.Scene {
     if (visual) {
       const x = target instanceof Enemy ? this.enemyEffectX(target) : PLAYER_EFFECT_X;
       const y = target instanceof Enemy ? this.enemyEffectY(target) : this.playerEffectY();
+      if (visual.effect === 'love' || visual.effect === 'blackLove') playSe(visual.effect);
       playSpriteEffect(this, DAMAGE_SPRITE_EFFECTS[visual.effect], x, y, 1, visual.count);
     }
     if (status === 'Charm' && target instanceof Enemy) {
@@ -8361,8 +8377,13 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private playDamageEffect(attribute: AttackAttribute, x: number, y: number, amount = 1): void {
+  private playDamageEffect(attribute: AttackAttribute, x: number, y: number, amount = 1, context?: BattleEventContext): void {
     playSpriteEffect(this, DAMAGE_SPRITE_EFFECTS[attribute], x, y, amount);
+    const impact = impactSound(attribute, context);
+    if (!impact) return;
+    const play = () => playSe([{ sound: impact.sound, gain: impact.gain }]);
+    if (impact.delayMs) this.time.delayedCall(impact.delayMs, play);
+    else play();
   }
 
   private showDamageNumber(amount: number, x: number, y: number, type: 'hp' | 'ep' | 'block'): void {

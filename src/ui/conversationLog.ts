@@ -3,6 +3,7 @@ import { CONVERSATION_THEMES, type ConversationDesign } from '../data/conversati
 import type { ConversationPage } from '../data/conversations';
 import { paintConversationPanel } from './conversationPaint';
 import { CrayonPatch } from './crayon';
+import { playSe } from '../platform/soundEffects';
 import { onPrimaryClick, markPointerActionHandled } from './pointerActions';
 import { GAME_FONT } from './fonts';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from './layout';
@@ -39,11 +40,11 @@ export class ConversationLog {
     const closeHit = scene.add.rectangle(0, 0, 38, 34, 0, 0).setInteractive({ useHandCursor: true });
     const closeLog = (pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
       markPointerActionHandled(pointer);
-      event?.stopPropagation(); onClose();
+      event?.stopPropagation(); playSe('back'); onClose();
     };
     onPrimaryClick(shield, closeLog);
     onPrimaryClick(closeHit, closeLog);
-    closeHit.on('pointerover', () => closePaint.setHoverColor(0x57697f));
+    closeHit.on('pointerover', () => { playSe('hover'); closePaint.setHoverColor(0x57697f); });
     closeHit.on('pointerout', () => closePaint.setHoverColor());
     close.add([closePaint, cross, closeHit]);
     this.content = scene.add.container(135, top);

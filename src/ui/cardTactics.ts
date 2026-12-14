@@ -1,3 +1,4 @@
+import { playSe } from '../platform/soundEffects';
 import Phaser from 'phaser';
 import { CARD_TACTICS_UI as UI } from '../data/cardTacticsUi';
 import { DeckInspectionSelection } from '../models/cardTactics';
@@ -5,7 +6,7 @@ import type { CardInstance } from '../models/types';
 import { localize } from '../models/localization';
 import { GAME_FONT } from './fonts';
 import { KeyboardNavigation } from './keyboardNavigation';
-import { onPrimaryClick } from './pointerActions';
+import { onButtonClick, onPrimaryClick } from './pointerActions';
 import { CARD_WIDTH, CARD_HEIGHT } from './cardPresentation';
 
 /** Only confirmation closes selection overlays; selecting the last candidate never commits. */
@@ -22,12 +23,12 @@ export class CardTacticsOverlay {
     const result = this.scene.add.text(x, y, text, { fontFamily: GAME_FONT, fontSize: `${size}px`, color: '#ffffff', align: 'center', wordWrap: { width: 1120 } }).setOrigin(0.5);
     this.root.add(result); return result;
   }
-  private button(x: number, y: number, text: string, click: () => void, width = 250, height = 56): Phaser.GameObjects.Container {
+  private button(x: number, y: number, text: string, click: () => void, width = 250, height = 56, enabled = () => true): Phaser.GameObjects.Container {
     const box = this.scene.add.container(x, y);
     const bg = this.scene.add.rectangle(0, 0, width, height, 0x263e56).setStrokeStyle(2, 0x91bccb).setInteractive({ useHandCursor: true });
     const label = this.scene.add.text(0, 0, text, { fontFamily: GAME_FONT, fontSize: '23px', color: '#ffffff', align: 'center', wordWrap: { width: width - 24 } }).setOrigin(0.5);
     box.add([bg, label]); this.root.add(box);
-    onPrimaryClick(bg, () => { if (!this.finished) click(); });
+    onButtonClick(bg, click, 'confirm', () => !this.finished && enabled());
     KeyboardNavigation.for(this.scene).register(bg, { group: 'card-tactic' });
     return box;
   }
@@ -65,13 +66,13 @@ export class CardTacticsOverlay {
         KeyboardNavigation.for(this.scene).register(hit, { group: 'card-tactic', enabled: () => ready });
         view.setX(-150).setAlpha(0);
         this.scene.tweens.add({ targets: view, x, alpha: 1, duration: UI.revealDuration, delay: index * UI.revealStagger,
+          onStart: () => playSe('draw'),
           onComplete: () => { if (index === cards.length - 1) ready = true; } });
         return { view, card, x };
       });
       const confirm = this.button(640, 659, localize(UI.confirm), () => {
-        if (!ready || !model.valid) return;
         this.cancel = undefined; this.destroy(); resolve(model);
-      });
+      }, 250, 56, () => ready && model.valid);
       const refresh = () => {
         takeLabel.setText(`${localize(UI.take)} ${model.hand.size}/${model.required}`);
         discardLabel.setText(`${localize(UI.discard)} ${model.discard.size}/${cards.length - model.required}(max)`);

@@ -1,3 +1,4 @@
+import { playSe } from '../platform/soundEffects';
 import Phaser from 'phaser';
 import { PresentationDelay } from '../models/presentationDelay';
 import type { EpResidueSnapshot } from '../models/battleSave';
@@ -213,6 +214,7 @@ export class RibbonHud {
     const run={elapsed:0,duration:runDuration,repeat:mode!=='once',
       last:mode==='last',outlets:createPlayerOverflow(),floor:clamp(this.sources.epReserveFill.scaleX)};
     this.overflow=run;
+    playSe('overflow');
     // Ending the flash stops repetition, not the in-flight overflow. A newer
     // climax replaces this run; an older stop callback must not affect it.
     return ()=>{if(this.overflow===run)run.repeat=false;};
@@ -243,6 +245,7 @@ export class RibbonHud {
         if(!run.repeat)this.overflow=undefined;
         else if(!this.overflowStartPauses&&!this.overflowBlocked()){
           run.elapsed=0;run.outlets=createPlayerOverflow();
+          playSe('overflow');
         }
       }
     }

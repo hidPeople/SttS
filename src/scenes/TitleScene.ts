@@ -1,7 +1,8 @@
+import { playSe } from '../platform/soundEffects';
 import { BGM } from '../platform/bgm';
 import { desktopQuitAction } from '../platform/desktopStorage';
 import { createMenuSettings } from '../ui/menuSettings';
-import { onBackdropClick, onPrimaryClick, installPointerBack } from '../ui/pointerActions';
+import { onBackdropClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
 import { GAME_FONT } from '../ui/fonts';
 import { CachedCrayonPatch, CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
@@ -35,11 +36,15 @@ export class TitleScene extends Phaser.Scene {
     BGM.enterMenu();
     this.newGameChoice = undefined;
     this.settings = undefined;
-    const back = () => this.settings ? this.settings.back() : this.closeChoice();
+    const back = () => {
+      if (!this.newGameChoice) return;
+      playSe('back');
+      if (this.settings) this.settings.back(); else this.closeChoice();
+    };
     KeyboardNavigation.for(this).configure({ scope: () => this.newGameChoice, escape: back });
     installPointerBack(this, () => {
       if (this.newGameChoice) back();
-      else this.openSettings();
+      else { playSe('menu'); this.openSettings(); }
       return true;
     });
     // DEBUG_MODE_START
@@ -150,7 +155,7 @@ export class TitleScene extends Phaser.Scene {
     const body = this.createButton(640, 395, 390, 48, this.ui('Use a Saved Body State', 'からだの状態をロードして開始'), () => {
       openSaveLoad(this, { mode: 'body', onOpened: () => this.closeChoice() });
     }, RUN_SAVES.hasEligibleBodySave());
-    const cancel = this.createButton(640, 465, 180, 40, this.ui('Cancel', 'キャンセル'), () => this.closeChoice());
+    const cancel = this.createButton(640, 465, 180, 40, this.ui('Cancel', 'キャンセル'), () => this.closeChoice(), true, 'back');
     overlay.add([shade, panel, title, fresh, body, cancel]);
   }
 
@@ -162,6 +167,7 @@ export class TitleScene extends Phaser.Scene {
     labelText: string,
     onClick: () => void,
     enabled = true,
+    sound: 'confirm' | 'back' = 'confirm',
   ): Phaser.GameObjects.Container {
     const button = this.add.container(x, y);
     const bg = new CrayonPatch(this, 0, 0, width, height, CRAYON_COLORS.button, 1, { surface: 'button' });
@@ -176,7 +182,7 @@ export class TitleScene extends Phaser.Scene {
     if (enabled) {
       bg.setInteractive({ useHandCursor: true });
       bindMenuHover(bg);
-      onPrimaryClick(bg, onClick);
+      onButtonClick(bg, onClick, sound);
       KeyboardNavigation.for(this).register(bg);
     } else {
       bg.setFillStyle(0x454b55); label.setColor('#7a828d'); button.setAlpha(0.72);

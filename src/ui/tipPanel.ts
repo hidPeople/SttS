@@ -1,3 +1,4 @@
+import { playSe } from '../platform/soundEffects';
 import { crayonArtwork, drawTipPaper } from './crayonMaterial';
 import { clipTipReveal, normalTipRevealMs } from './tipReveal';
 import Phaser from 'phaser';
@@ -65,6 +66,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
     }
     this.setVisible(true);
     if (opening) {
+      playSe('tip');
       this.motion?.remove();
       this.draw(0);
       this.motion = this.scene.tweens.addCounter({ from: 0, to: 1, duration: this.light ? 200 : normalTipRevealMs,

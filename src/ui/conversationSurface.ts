@@ -1,3 +1,4 @@
+import { playSe } from '../platform/soundEffects';
 import type Phaser from 'phaser';
 import { CONVERSATION_APPEARANCE, CONVERSATION_THEMES, type ConversationDesign } from '../data/conversationAppearance';
 import { localize, text as l } from '../models/localization';
@@ -95,8 +96,8 @@ export class ConversationSurface {
     const closePaint = new CrayonPatch(scene, 0, 0, 35, 30, 0x26364a, .92, { animateChanges: false, surface: 'button' });
     const cross = scene.add.graphics().lineStyle(1.5, 0xf6ece0).lineBetween(-5, -5, 5, 5).lineBetween(5, -5, -5, 5);
     const closeHit = scene.add.rectangle(0, 0, 38, 34, 0, 0).setInteractive({ useHandCursor: true });
-    onPrimaryClick(closeHit, (_p, _x, _y, event: Phaser.Types.Input.EventData) => { event?.stopPropagation(); if (this.dragging) { this.dragging = false; return; } if (host.enabled()) host.hide(); });
-    closeHit.on('pointerover', () => closePaint.setHoverColor(0x57697f));
+    onPrimaryClick(closeHit, (_p, _x, _y, event: Phaser.Types.Input.EventData) => { event?.stopPropagation(); if (this.dragging) { this.dragging = false; return; } if (host.enabled()) { playSe('back'); host.hide(); } });
+    closeHit.on('pointerover', () => { playSe('hover'); closePaint.setHoverColor(0x57697f); });
     closeHit.on('pointerout', () => closePaint.setHoverColor());
     this.closeButton.add([closePaint, cross, closeHit]);
     this.root.add([hit, this.paint, this.decorations, this.namePlate, this.body, this.progress, this.toolbar, this.closeButton]);
@@ -119,8 +120,8 @@ export class ConversationSurface {
     const icon = this.scene.add.graphics().fillStyle(0xf4eee4);
     for (let i = 0; i < triangles; i++) { const left = x - width / 2 + 22 + i * 7; icon.fillTriangle(left, y - 5, left, y + 5, left + 6, y); }
     const hit = this.scene.add.rectangle(x, y, width, 32, 0, 0).setInteractive({ useHandCursor: true });
-    onPrimaryClick(hit, (_p, _x, _y, event: Phaser.Types.Input.EventData) => { event?.stopPropagation(); if (this.dragging) { this.dragging = false; return; } if (this.host.enabled()) action(); });
-    hit.on('pointerover', () => { this.hoveredButton = id; this.updateButtons(); });
+    onPrimaryClick(hit, (_p, _x, _y, event: Phaser.Types.Input.EventData) => { event?.stopPropagation(); if (this.dragging) { this.dragging = false; return; } if (this.host.enabled()) { if (id !== 'log') playSe('confirm'); action(); } });
+    hit.on('pointerover', () => { if (this.host.enabled()) playSe('hover'); this.hoveredButton = id; this.updateButtons(); });
     hit.on('pointerout', () => { this.hoveredButton = undefined; this.updateButtons(); });
     this.buttons.set(id, { paint, label }); this.toolbar.add([paint, label, icon, hit]);
   }

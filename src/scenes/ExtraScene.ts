@@ -1,3 +1,4 @@
+import { playSe } from '../platform/soundEffects';
 import { BGM, bgmAssets } from '../platform/bgm';
 import { BGM_TRACKS } from '../data/bgm';
 import { createMenuSettings } from '../ui/menuSettings';
@@ -14,7 +15,7 @@ import { SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_HEIGHT, SCREEN_WIDTH } from '.
 import { GAME_FONT } from '../ui/fonts';
 import { settingsButton, bindMenuHover, menuArrow, menuButtonLabel, type MenuButtonLabel } from '../ui/menuButton';
 import { CachedCrayonPatch as CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
-import { onBackdropClick, onPrimaryClick, installPointerBack } from '../ui/pointerActions';
+import { onBackdropClick, onPrimaryClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
 import { KeyboardNavigation, type Direction, type NavigationItem } from '../ui/keyboardNavigation';
 
 type ExtraTab = 'events' | 'portraits' | 'bgm';
@@ -79,6 +80,7 @@ export class ExtraScene extends Phaser.Scene {
     return definitions.every(asset => this.textures.exists(asset.textureKey));
   }
   private goBack(): void {
+    playSe('back');
     if (this.settings) this.settings.back();
     else if (this.dialog) this.closeDialog();
     else if (this.enlargedPortraitId) this.closeEnlargedPortrait();
@@ -195,7 +197,7 @@ export class ExtraScene extends Phaser.Scene {
     this.tabChrome.removeAll(true);
     this.tabChrome.add([
       this.add.text(640, 42, this.ui('Extras', 'Extra'), this.style(34, '#f8fafc')).setOrigin(0.5),
-      this.createButton(80, 38, 130, 38, this.ui('Back', '戻る'), () => this.scene.start('TitleScene'), true, false, false, 'extra-back'),
+      this.createButton(80, 38, 130, 38, this.ui('Back', '戻る'), () => this.scene.start('TitleScene'), true, false, false, 'extra-back', 'back'),
       settingsButton(this, this.ui('Settings', '設定'), () => {
         this.settings = createMenuSettings(this, () => this.showTab(this.tab), () => this.closeDialog());
         this.dialog = this.settings.root;
@@ -232,7 +234,7 @@ export class ExtraScene extends Phaser.Scene {
       const indicator = this.add.graphics().setPosition(x - 170, y);
       indicator.fillStyle(0xffdf9d);
       for (const [i, height] of [9, 19, 13].entries()) indicator.fillRoundedRect(i * 5, -height / 2, 3, height, 1);
-      onPrimaryClick(background, () => { this.selectedMusic = id; BGM.audition(id); });
+      onButtonClick(background, () => { this.selectedMusic = id; BGM.audition(id); });
       bindMenuHover(background);
       background.on('pointerover', () => name.setColor('#ffdf9d'));
       background.on('pointerout', () => name.setColor('#f0f5f8'));
@@ -267,8 +269,8 @@ export class ExtraScene extends Phaser.Scene {
     const hit = this.add.rectangle(x, 608, 106, 92, 0, 0).setInteractive({ useHandCursor: true });
     hit.on('pointerover', () => disc.setFillStyle(0x758b8a));
     hit.on('pointerout', () => disc.setFillStyle(fill));
-    onPrimaryClick(hit, action);
-    KeyboardNavigation.for(this).register(hit, { group: 'music-controls', activate: action });
+    onButtonClick(hit, action);
+    KeyboardNavigation.for(this).register(hit, { group: 'music-controls' });
     this.content.add([disc, icon, caption, hit]);
   }
 
@@ -361,7 +363,7 @@ export class ExtraScene extends Phaser.Scene {
       frame.setInteractive({ useHandCursor: unlocked });
       if (unlocked) {
         bindMenuHover(frame);
-        onPrimaryClick(frame, () => this.scene.start('DefeatEventScene', { conversationId: event.conversationId, completion: 'extra' }));
+        onButtonClick(frame, () => this.scene.start('DefeatEventScene', { conversationId: event.conversationId, completion: 'extra' }));
       }
       KeyboardNavigation.for(this).register(frame);
       this.content.add(root);
@@ -580,7 +582,7 @@ export class ExtraScene extends Phaser.Scene {
     const shade = this.add.rectangle(640, 405, 1280, 630, 0x05070a, 0.84).setInteractive({ useHandCursor: true });
     const sprite = this.add.sprite(640, 385, asset.textureKey).setInteractive({ useHandCursor: true });
     sprite.setScale(Math.min(700 / Math.max(1, sprite.height), 1200 / Math.max(1, sprite.width)));
-    const close = () => this.closeEnlargedPortrait();
+    const close = () => { playSe('back'); this.closeEnlargedPortrait(); };
     onPrimaryClick(shade, close); onPrimaryClick(sprite, close);
     KeyboardNavigation.for(this).register(sprite, { group: 'portrait-close', activate: close });
     overlay.add([shade, sprite]);
@@ -805,7 +807,7 @@ export class ExtraScene extends Phaser.Scene {
     const body = this.add.text(640, 320, message, { ...this.style(20, '#f8fafc'), align: 'center', wordWrap: { width: 560, useAdvancedWrap: true } }).setOrigin(0.5);
     const root = this.add.container(0, 0, [shade, panel, body]).setDepth(8000);
     root.add(this.createButton(540, 425, 170, 42, this.ui('Unlock', '解放する'), action, true, true));
-    root.add(this.createButton(740, 425, 170, 42, this.ui('Cancel', 'キャンセル'), () => this.closeDialog()));
+    root.add(this.createButton(740, 425, 170, 42, this.ui('Cancel', 'キャンセル'), () => this.closeDialog(), true, false, false, 'buttons', 'back'));
     this.dialog = root;
   }
 
@@ -824,7 +826,7 @@ export class ExtraScene extends Phaser.Scene {
   }
 
   private createButton(x: number, y: number, width: number, height: number, label: MenuButtonLabel, action: () => void,
-    enabled = true, danger = false, stamped = false, navigationGroup: string | false = 'buttons'): Phaser.GameObjects.Container {
+    enabled = true, danger = false, stamped = false, navigationGroup: string | false = 'buttons', sound: 'confirm' | 'back' = 'confirm'): Phaser.GameObjects.Container {
     const root = this.add.container(x, y);
     const fill = stamped ? 0x302426 : enabled ? (danger ? 0x562d34 : CRAYON_COLORS.button) : 0x373d47;
     const bg = new CrayonPatch(this, 0, 0, width, height, fill, 1, { surface: 'button' });
@@ -833,7 +835,7 @@ export class ExtraScene extends Phaser.Scene {
     if (enabled) {
       bg.setInteractive({ useHandCursor: true });
       bindMenuHover(bg, undefined, danger ? CRAYON_COLORS.dangerHover : CRAYON_COLORS.hover);
-      onPrimaryClick(bg, action);
+      onButtonClick(bg, action, sound);
       if (navigationGroup) KeyboardNavigation.for(this).register(bg, { group: navigationGroup });
     }
     root.add([bg, text]); return root;

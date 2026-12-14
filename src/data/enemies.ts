@@ -588,6 +588,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
     ],
     intents: [
       defineEnemyIntent({
+        id: 'ramming',
         label: l('Ramming', '飛びつき'),
         effects: [
           effect('hpDamage', 'player', 3, { attackAttribute: 'strike' }),
@@ -612,6 +613,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'mucus',
         label: l('mucus', '粘液'),
         effects: [effect('epDamage', 'player', 4, { attackAttribute: 'mucus', epDamageParts: ['B', 'C'] })],
         conditions: notIntruded,
@@ -633,6 +635,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'cling',
         label: l('Cling', 'まとわりつき'),
         effects: [
           effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['B', 'C'] }),
@@ -644,6 +647,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'jiggle',
         label: l('Jiggle', '蠢き'),
         effects: [effect('epDamage', 'player', 5, { attackAttribute: 'love', epDamageParts: ['B', 'C'], epDamagePartMode: 'actorIntruded' })],
         conditions: hasIntruded,
@@ -652,6 +656,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'acidOoze',
         label: l('AcidOoz', '酸性粘液'),
         effects: [
           effect('hpDamage', 'player', 3, { attackAttribute: 'love' }),
@@ -691,6 +696,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
     ],
     intents_E: [
       defineEnemyIntent({
+        id: 'intrudedV',
         label: l('IntrudedV', '侵入V'),
         effects: [
           effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['V'] }),
@@ -702,6 +708,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'intrudedA',
         label: l('IntrudedA', '侵入A'),
         effects: [
           effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['A'] }),
@@ -713,6 +720,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'jiggle',
         label: l('Jiggle', '蠢き'),
         effects: [effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['B', 'C'], epDamagePartMode: 'actorIntruded' })],
         conditions: hasIntruded,
@@ -721,6 +729,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'acidOoze',
         label: l('AcidOoz', '酸性粘液'),
         effects: [
           effect('hpDamage', 'player', 3, { attackAttribute: 'love' }),
@@ -886,6 +895,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
     },
     intents: [
       defineEnemyIntent({
+        id: 'ramming',
         label: l('Ramming', '飛びつき'),
         effects: [
           effect('hpDamage', 'player', 3, { attackAttribute: 'strike' }),
@@ -911,6 +921,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'mucus',
         label: l('mucus', '粘液'),
         effects: [
           effect('epDamage', 'player', 4, { attackAttribute: 'aphrodisiacMucus', epDamageParts: ['B', 'C'] }),
@@ -935,6 +946,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'cling',
         label: l('Cling', 'まとわりつき'),
         effects: [
           effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['B', 'C'] }),
@@ -960,6 +972,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'jiggle',
         label: l('Jiggle', '蠢き'),
         effects: [
           effect('epDamage', 'player', 5, { attackAttribute: 'love', epDamageParts: ['B', 'C'], epDamagePartMode: 'actorIntruded' }),
@@ -984,6 +997,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'aphrodisiacOoze',
         label: l('AphrodisiacOoz', '媚毒粘液'),
         effects: [
           effect('hpDamage', 'player', 3, { attackAttribute: 'love' }),
@@ -1043,6 +1057,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
     ],
     intents_E: [
       defineEnemyIntent({
+        id: 'intrudedV',
         label: l('IntrudedV', '侵入V'),
         effects: [
           effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['V'] }),
@@ -1068,6 +1083,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'intrudedA',
         label: l('IntrudedA', '侵入A'),
         effects: [
           effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['A'] }),
@@ -1093,6 +1109,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'jiggle',
         label: l('Jiggle', '蠢き'),
         effects: [
           effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['B', 'C'], epDamagePartMode: 'actorIntruded' }),
@@ -1117,6 +1134,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'aphrodisiacOoze',
         label: l('AphrodisiacOoz', '媚毒粘液'),
         effects: [
           effect('hpDamage', 'player', 3, { attackAttribute: 'love' }),
@@ -1271,6 +1289,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'mucus',
         label: l('mucus', '粘液'),
         effects: [effect('epDamage', 'player', 4, { attackAttribute: 'mucus', epDamageParts: ['B', 'C'] })],
       }),
@@ -1349,6 +1368,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'intrudedV',
         label: l('IntrudedV', '侵入V'),
         effects: [
           effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['V'] }),
@@ -1360,6 +1380,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'intrudedA',
         label: l('IntrudedA', '侵入A'),
         effects: [
           effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['A'] }),
@@ -1413,6 +1434,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
     ],
     intents_B: [
       defineEnemyIntent({
+        id: 'intrudedM',
         label: l('IntrudedM', '侵入M'),
         effects: [
           effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['M'] }),
@@ -1426,6 +1448,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'doubleIntrusion',
         label: l('Double intrusion', '両穴侵入'),
         effects: [
           effect('status', 'self', 1, { status: 'IntrudedA', stacks: 1 }),
@@ -1478,6 +1501,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
+        id: 'acidSea',
         label: l('Sea of acidic mucus', '酸性粘液の海'),
         effects: [
           effect('hpDamage', 'player', 10, { attackAttribute: 'love' }),

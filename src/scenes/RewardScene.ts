@@ -1,9 +1,10 @@
+import { playSe } from '../platform/soundEffects';
 import { TipPanel } from '../ui/tipPanel';
 import { battleBgm } from '../models/bgm';
 import { createAudioSettings } from '../ui/audioSettings';
 import { BattleVoice } from '../platform/battleVoice';
 import { BGM } from '../platform/bgm';
-import { onPrimaryClick, installPointerBack } from '../ui/pointerActions';
+import { onPrimaryClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
 import { GAME_FONT } from '../ui/fonts';
 import { createDataIcon } from '../ui/dataIcon';
@@ -257,7 +258,7 @@ export class RewardScene extends Phaser.Scene {
       selectionGlow.set(this.selectedCardId === card.id);
       this.tweens.killTweensOf(container);this.tweens.add({targets:container,y,scale:1,duration:180,ease:'Cubic.easeOut'});
     });
-    onPrimaryClick(bg, () => {
+    onButtonClick(bg, () => {
       this.selectedCardId = this.selectedCardId === card.id ? undefined : card.id;
       this.updateCardRewardSelection();
     });
@@ -307,7 +308,7 @@ export class RewardScene extends Phaser.Scene {
     KeyboardNavigation.for(this).register(bg, { group: 'rewards' });
     bg.on('pointerover', () => bg.setStrokeStyle(3, 0xfff4bd, 1));
     bg.on('pointerout', () => bg.setStrokeStyle(this.selectedRelicId === relic.id ? 3 : 2, this.selectedRelicId === relic.id ? 0x6df090 : 0x8fa0b8, 0.9));
-    onPrimaryClick(bg, () => {
+    onButtonClick(bg, () => {
       this.selectedRelicId = this.selectedRelicId === relic.id ? undefined : relic.id;
       this.updateRelicRewardSelection();
     });
@@ -394,7 +395,7 @@ export class RewardScene extends Phaser.Scene {
     });
     text.setOrigin(0.5);
     const continueButton = this.createButton(600, 405, 160, 42, this.uiText('Continue', '進む'), () => this.confirmRewardsAndContinue());
-    const backButton = this.createButton(800, 405, 160, 42, this.uiText('Back', '戻る'), () => this.hideModal());
+    const backButton = this.createButton(800, 405, 160, 42, this.uiText('Back', '戻る'), () => this.hideModal(), true, 'back');
     this.modalOverlay.add([shade, panel, text, continueButton, backButton]);
     this.modalOverlay.setVisible(true);
   }
@@ -548,7 +549,7 @@ export class RewardScene extends Phaser.Scene {
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerover', () => bg.setHoverColor(CRAYON_COLORS.hover));
     bg.on('pointerout', () => bg.setHoverColor());
-    onPrimaryClick(bg, () => this.showSettingsMenu());
+    onButtonClick(bg, () => this.showSettingsMenu(), 'menu');
     KeyboardNavigation.for(this).register(bg, { group: 'settings' });
     button.add([bg, label]);
   }
@@ -558,7 +559,7 @@ export class RewardScene extends Phaser.Scene {
     this.modalOverlay.removeAll(true);
     const shade = this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x050607, 0.55);
     shade.setInteractive();
-    onPrimaryClick(shade, () => this.hideModal());
+    onPrimaryClick(shade, () => { playSe('back'); this.hideModal(); });
     const panel = this.add.rectangle(640, 360, 500, 610, 0x242a33, 0.98);
     panel.setStrokeStyle(3, 0x758195, 0.9);
     panel.setInteractive();
@@ -591,7 +592,7 @@ export class RewardScene extends Phaser.Scene {
       this.modalBack = () => this.showSettingsMenu();
       this.modalOverlay.add(createAudioSettings(this, () => this.showSettingsMenu()));
     });
-    const close = this.createButton(640, 560, 180, 38, this.uiText('Close', '閉じる'), () => this.hideModal());
+    const close = this.createButton(640, 560, 180, 38, this.uiText('Close', '閉じる'), () => this.hideModal(), true, 'back');
     this.modalOverlay.add([shade, panel, title, language, save, saveQuit, load, retry, help, titleButton, audio, close]);
     this.modalOverlay.setVisible(true);
   }
@@ -601,7 +602,7 @@ export class RewardScene extends Phaser.Scene {
     this.modalOverlay.removeAll(true);
     const shade = this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x050607, 0.58);
     shade.setInteractive();
-    onPrimaryClick(shade, () => this.showSettingsMenu());
+    onPrimaryClick(shade, () => { playSe('back'); this.showSettingsMenu(); });
     const panel = this.add.rectangle(640, 360, 820, 520, 0x242a33, 0.98);
     panel.setStrokeStyle(3, 0x758195, 0.9);
     panel.setInteractive();
@@ -631,7 +632,7 @@ export class RewardScene extends Phaser.Scene {
       wordWrap: { width: 730, useAdvancedWrap: true },
       lineSpacing: 8,
     });
-    const back = this.createButton(640, 590, 220, 42, this.uiText('Back', '戻る'), () => this.showSettingsMenu());
+    const back = this.createButton(640, 590, 220, 42, this.uiText('Back', '戻る'), () => this.showSettingsMenu(), true, 'back');
     this.modalOverlay.add([shade, panel, title, text, back]);
     this.modalOverlay.setVisible(true);
   }
@@ -644,6 +645,7 @@ export class RewardScene extends Phaser.Scene {
     labelText: string | (() => string),
     onClick: () => void,
     enabled = true,
+    sound: 'confirm' | 'back' = 'confirm',
   ): Phaser.GameObjects.Container {
     const button = this.add.container(x, y);
     const bg = new CrayonPatch(this, 0, 0, width, height, CRAYON_COLORS.button, 1, { surface: 'button' });
@@ -658,10 +660,10 @@ export class RewardScene extends Phaser.Scene {
       bg.setInteractive({ useHandCursor: true });
       bg.on('pointerover', () => bg.setHoverColor(CRAYON_COLORS.hover));
       bg.on('pointerout', () => bg.setHoverColor());
-      onPrimaryClick(bg, (pointer: Phaser.Input.Pointer) => {
+      onButtonClick(bg, (pointer: Phaser.Input.Pointer) => {
         pointer.event?.stopPropagation();
         onClick();
-      });
+      }, sound, () => enabled);
       KeyboardNavigation.for(this).register(bg);
     } else {
       bg.setFillStyle(0x454b55);
@@ -692,7 +694,7 @@ export class RewardScene extends Phaser.Scene {
     });
     body.setOrigin(0.5);
     const yes = this.createButton(545, 430, 150, 42, this.uiText('Yes', 'はい'), onConfirm);
-    const no = this.createButton(735, 430, 150, 42, this.uiText('No', 'いいえ'), () => this.showSettingsMenu());
+    const no = this.createButton(735, 430, 150, 42, this.uiText('No', 'いいえ'), () => this.showSettingsMenu(), true, 'back');
     this.modalOverlay.add([shade, panel, title, body, yes, no]);
     this.modalOverlay.setVisible(true);
   }
@@ -724,7 +726,7 @@ export class RewardScene extends Phaser.Scene {
   }
 
   private goBack(): void {
-
+    playSe(this.modalOverlay?.visible ? 'back' : 'menu');
     if (this.modalOverlay?.visible) (this.modalBack ?? (() => this.hideModal()))();
     else this.showSettingsMenu();
   }

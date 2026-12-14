@@ -67,6 +67,7 @@ export const AUDIO_SETTINGS = {
   defaultBgmBaseVolume: 0.1111111111111111, // 1/9。ユーザー音量を掛ける前の基準。
   defaultBgm: 5,
   defaultVoice: 5,
+  defaultSe: 5,
   pauseOnBlur: true,
   maxVolume: 9,
   fadeOutSeconds: 0.3,

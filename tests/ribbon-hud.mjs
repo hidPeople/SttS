@@ -204,7 +204,8 @@ const drawing={beadPositions,restoreBeads,ribbon:(...args)=>calls.push(args),rib
 const {PresentationDelay}=load('src/models/presentationDelay.ts',['PresentationDelay']);
 const {ignorePortraitHoverOcclusion,portraitIsExposed}=load('src/ui/portraitHover.ts',['ignorePortraitHoverOcclusion','portraitIsExposed']);
 const hudMath=Object.create(Math);
-const {RibbonHud}=load('src/ui/ribbonHud.ts',['RibbonHud'],{Math:hudMath,STYLE,PresentationDelay,ignorePortraitHoverOcclusion,GAME_FONT:'sans-serif',paintCanvasText:noop,...motion,...drawing});
+const overflowSounds=[];
+const {RibbonHud}=load('src/ui/ribbonHud.ts',['RibbonHud'],{playSe:key=>overflowSounds.push(key),Math:hudMath,STYLE,PresentationDelay,ignorePortraitHoverOcclusion,GAME_FONT:'sans-serif',paintCanvasText:noop,...motion,...drawing});
 function fresh(blocked=()=>false,delay=0,baseRhythm){
  const events=new EventEmitter(),textures=new Map(),tweens=[];
  const scene={events,add:{image:()=>new Shape()},textures:{createCanvas(key,width,height){const t={key,width,height,context,refreshCount:0,refresh(){this.refreshCount++;}};textures.set(key,t);return t;},remove:key=>textures.delete(key)},tweens:{killTweensOf:noop,add:t=>tweens.push(t)}};
@@ -559,7 +560,9 @@ test('about 30% of real outlets in each outer tenth leave beads behind',()=>{
 });
 
 test('a one-flash overflow outlives the flash and EP reset without blocking; next climax replaces it',()=>{
- const {hud,sources,tick}=fresh();hud.startOverflow(160);
+ const {hud,sources,tick}=fresh();
+ overflowSounds.length=0;hud.startOverflow(160);
+ assert.deepEqual(overflowSounds,['overflow'],'one sound for all outlets');
  const first=hud.overflow;assert.equal(first.duration,STYLE.playerDrain.minDuration);
  first.outlets=[.1,.27].map(delay=>({position:delay,radius:4,drift:0,delay,cycle:1}));
  tick(160);sources.epFill.displayWidth=95;tick(40);assert.equal(hud.overflow,first);

@@ -1,4 +1,5 @@
-import { installBgm } from './platform/bgm';
+import { installSoundEffects } from './platform/soundEffects';
+import { gameAudioContext, installBgm } from './platform/bgm';
 import { desktopStorage, installDesktopCloseHandler } from './platform/desktopStorage';
 import { SCREEN_WIDTH, SCREEN_HEIGHT } from './ui/layout';
 import Phaser from 'phaser';
@@ -20,7 +21,12 @@ import { StorageErrorScene, installStorageNotifications } from './scenes/Storage
 // Phaser 3.90 reads fx.glow in Core.Config but omits it from GameConfig's declaration.
 const config: Phaser.Types.Core.GameConfig & { fx: { glow: { quality: number; distance: number } } } = {
   type: Phaser.AUTO,
-  callbacks: { postBoot: game => { installGameSpeed(game); installStorageNotifications(game); installBgm(game); } },
+  callbacks: { postBoot: game => {
+    installGameSpeed(game);
+    installStorageNotifications(game);
+    installBgm(game);
+    game.events.once('destroy', installSoundEffects(gameAudioContext()));
+  } },
   parent: 'app',
   plugins: { scene: [{ key: 'UiTextRendering', plugin: UiTextRendering }] },
   width: SCREEN_WIDTH,

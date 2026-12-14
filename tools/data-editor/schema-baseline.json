@@ -350,7 +350,7 @@
     "const BGM_TRACKS": "Record<string, BgmTrack>",
     "BgmBindings": "export interface BgmBindings { title: string | null; battleDefault: string | null; battleThreats: Record<number, string | null>; stageBattles: Record<number, Record<number, string | null>>; // ステージ別の脅威度指定。共通設定より優先。 stageRoutes: Record<number, string | null>; // 道中画面用。未指定時は現在曲を継続。 eventBattles: Record<string, string | null>; conversations: Record<string, string | null>; // 会話開始時の曲。ページのbgm指定が優先。 }",
     "const BGM_BINDINGS": "BgmBindings",
-    "const AUDIO_SETTINGS": "{ defaultMaster: number; defaultBgmBaseVolume: number; defaultBgm: number; defaultVoice: number; pauseOnBlur: boolean; maxVolume: number; fadeOutSeconds: number; retryCount: number; retryDelayMs: number; loadTimeoutMs: number; }"
+    "const AUDIO_SETTINGS": "{ defaultMaster: number; defaultBgmBaseVolume: number; defaultBgm: number; defaultVoice: number; defaultSe: number; pauseOnBlur: boolean; maxVolume: number; fadeOutSeconds: number; retryCount: number; retryDelayMs: number; loadTimeoutMs: number; }"
   },
   "src/data/ruleTipText.ts": {
     "const RULE_TIP_TEXT": "{ 'comboRules.copyCategory': import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; 'comboRules.selfOnlyEpDamage': import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; 'comboRules.discardAttack': import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; 'comboRules.promotionEnergy': import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; 'comboRules.overhealBlockRatio': import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; 'comboRules.generatedExhaustDamage': import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; 'comboRules.retainAtTurnEnd': import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; sharesReceivedEp: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; copyPlayerSensitivity: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; epRetaliation: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; epGrowthPerTurn: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; receivedEpDamage: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; preventEnergyRecovery: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; turnStartEnergy: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; preventTurnStartDraw: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; removeAboveHpRatio: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; epDamageTakenMultiplierPerOrgasm: import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText; }",
@@ -398,5 +398,21 @@
     "const epThresholds": "number[]",
     "const reserves": "number[]",
     "BaseRequirement": "type BaseRequirement = \"eventOnly\"|\"oralCard\"|\"mouthInsertion\"|\"starvation\"|\"maxDesire\";"
+  },
+  "src/data/soundEffects.ts": {
+    "const SE_FILES": "{ hover: string; confirm: string; back: string; menu: string; endTurn: string; tip: string; log: string; draw: string; handHover: string; use: string; discard: string; vanish: string; deny: string; strike: string; crescent: string; slice: string; overflow: string; sigil: string; love: string; blackLove: string; splat: string; body: string; acid: string; impact: string; fizz: string; sweet: string; thick: string; magic: string; squeeze: string; }",
+    "SoundEffect": "export type SoundEffect = keyof typeof SE_FILES;",
+    "Layer": "type Layer = { sound: SoundEffect; delayMs?: number; gain?: number };",
+    "SoundCue": "export type SoundCue = SoundEffect | readonly Layer[];",
+    "const commonSlime": "Record<string, SoundCue>",
+    "const intentSounds": "Record<string, Record<string, SoundCue>>",
+    "const failedIntentSounds": "Record<string, Record<string, SoundCue>>",
+    "intentSound()": "export function intentSound(enemyId: string, intentId: string | undefined, success: boolean): SoundCue | undefined ",
+    "const CARD_IMPACTS": "Record<string, Layer>",
+    "const ENEMY_IMPACTS": "Record<string, Layer>",
+    "impactSound()": "export function impactSound(attribute: AttackAttribute, context?: BattleEventContext): Layer | undefined ",
+    "Mix": "type Mix = { group?: string; gapMs?: number; gain?: number; repeatGain?: number };",
+    "const hover": "Mix",
+    "const SE_MIX": "Partial<Record<SoundEffect, Mix>>"
   }
 }

@@ -236,6 +236,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>defaultBgmBaseVolume</code> | 必須 | <code>number</code> | 1/9。ユーザー音量を掛ける前の基準。 |
 | <code>defaultBgm</code> | 必須 | <code>number</code> |  |
 | <code>defaultVoice</code> | 必須 | <code>number</code> |  |
+| <code>defaultSe</code> | 必須 | <code>number</code> |  |
 | <code>pauseOnBlur</code> | 必須 | <code>boolean</code> |  |
 | <code>maxVolume</code> | 必須 | <code>number</code> |  |
 | <code>fadeOutSeconds</code> | 必須 | <code>number</code> |  |
@@ -988,6 +989,78 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>preventTurnStartDraw</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
 | <code>removeAboveHpRatio</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
 | <code>epDamageTakenMultiplierPerOrgasm</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+
+## soundEffects.ts
+
+[src/data/soundEffects.ts](../../src/data/soundEffects.ts) ／ [意味・単位・手順](audio.md)
+
+### SE_FILES
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>hover</code> | 必須 | <code>string</code> |  |
+| <code>confirm</code> | 必須 | <code>string</code> |  |
+| <code>back</code> | 必須 | <code>string</code> |  |
+| <code>menu</code> | 必須 | <code>string</code> |  |
+| <code>endTurn</code> | 必須 | <code>string</code> |  |
+| <code>tip</code> | 必須 | <code>string</code> |  |
+| <code>log</code> | 必須 | <code>string</code> |  |
+| <code>draw</code> | 必須 | <code>string</code> |  |
+| <code>handHover</code> | 必須 | <code>string</code> |  |
+| <code>use</code> | 必須 | <code>string</code> |  |
+| <code>discard</code> | 必須 | <code>string</code> |  |
+| <code>vanish</code> | 必須 | <code>string</code> |  |
+| <code>deny</code> | 必須 | <code>string</code> |  |
+| <code>strike</code> | 必須 | <code>string</code> |  |
+| <code>crescent</code> | 必須 | <code>string</code> |  |
+| <code>slice</code> | 必須 | <code>string</code> |  |
+| <code>overflow</code> | 必須 | <code>string</code> |  |
+| <code>sigil</code> | 必須 | <code>string</code> |  |
+| <code>love</code> | 必須 | <code>string</code> |  |
+| <code>blackLove</code> | 必須 | <code>string</code> |  |
+| <code>splat</code> | 必須 | <code>string</code> |  |
+| <code>body</code> | 必須 | <code>string</code> |  |
+| <code>acid</code> | 必須 | <code>string</code> |  |
+| <code>impact</code> | 必須 | <code>string</code> |  |
+| <code>fizz</code> | 必須 | <code>string</code> |  |
+| <code>sweet</code> | 必須 | <code>string</code> |  |
+| <code>thick</code> | 必須 | <code>string</code> |  |
+| <code>magic</code> | 必須 | <code>string</code> |  |
+| <code>squeeze</code> | 必須 | <code>string</code> |  |
+
+### SE_MIX
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>vanish</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>slice</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>sigil</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>hover</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>confirm</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>back</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>menu</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>endTurn</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>tip</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>log</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>draw</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>handHover</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>use</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>discard</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>deny</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>strike</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>crescent</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>overflow</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>love</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>blackLove</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>splat</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>body</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>acid</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>impact</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>fizz</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>sweet</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>thick</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>magic</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>squeeze</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 
 ## sprites.ts
 

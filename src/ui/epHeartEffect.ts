@@ -114,11 +114,11 @@ export class PortraitSigil {
     scene.events.once('shutdown', () => this.clear());
   }
   private clear(): void { this.tween?.remove(); this.tween = undefined; this.image?.destroy(); this.image = undefined; }
-  play(intensity = 1): void {
+  play(intensity = 1): boolean {
     this.clear();
     const body = this.body, cfg = PORTRAIT_SIGIL_EFFECT;
     const id = this.portraitId();
-    if (!id || !characterPortraitAssets[id]?.sigilPoint || !body.parentContainer || !this.scene.textures.exists(SIGIL_TEXTURE)) return;
+    if (!id || !characterPortraitAssets[id]?.sigilPoint || !body.parentContainer || !this.scene.textures.exists(SIGIL_TEXTURE)) return false;
     const image = this.image = ignorePortraitHoverOcclusion(this.scene.add.image(0, 0, SIGIL_TEXTURE));
     body.parentContainer.add(image);
     const state = { t: 0 };
@@ -136,5 +136,6 @@ export class PortraitSigil {
     };
     update();
     this.tween = this.scene.tweens.add({ targets: state, t: 1, duration: cfg.duration, onUpdate: update, onComplete: () => this.clear() });
+    return image.visible;
   }
 }

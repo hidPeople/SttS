@@ -5,7 +5,7 @@ import { SETTINGS_STATE } from '../models/localization';
 import { GAME_FONT } from './fonts';
 import { CachedCrayonPatch, CRAYON_COLORS } from './crayon';
 import { KeyboardNavigation } from './keyboardNavigation';
-import { onBackdropClick, onPrimaryClick } from './pointerActions';
+import { onBackdropClick, onButtonClick } from './pointerActions';
 
 /** Shared modal contents; caller retains its existing modal/back-navigation scope. */
 export function createAudioSettings(
@@ -16,24 +16,25 @@ export function createAudioSettings(
   onBackdropClick(shade, back);
   const ui = (en: string, ja: string) => SETTINGS_STATE.language === 'ja' ? ja : en;
   const label = (x: number, y: number, value: string, size = 22) => scene.add.text(x, y, value, { fontFamily: GAME_FONT, fontSize: `${size}px`, color: '#f8fafc' }).setOrigin(0.5);
-  const panel = new CachedCrayonPatch(scene, 640, 360, 700, 460, 0x242a33, 1, { menuPaper: true }).setInteractive();
-  root.add([shade, panel, label(640, 175, ui('Audio', '音量設定'), 30)]);
+  const panel = new CachedCrayonPatch(scene, 640, 360, 700, 520, 0x242a33, 1, { menuPaper: true }).setInteractive();
+  root.add([shade, panel, label(640, 144, ui('Audio', '音量設定'), 30)]);
   const nav = KeyboardNavigation.for(scene);
   const button = (x: number, y: number, width: number, value: string, action: () => void) => {
     const bg = new CachedCrayonPatch(scene, x, y, width, 42, CRAYON_COLORS.button, 1, { surface: 'button' }).setInteractive({ useHandCursor: true });
     bg.on('pointerover', () => bg.setHoverColor(CRAYON_COLORS.hover)); bg.on('pointerout', () => bg.setHoverColor());
-    onPrimaryClick(bg, action); nav.register(bg, { group: 'audio', activate: action }); root.add([bg, label(x, y, value)]);
+    onButtonClick(bg, action, 'back'); nav.register(bg, { group: 'audio' }); root.add([bg, label(x, y, value)]);
   };
   const refreshers: Array<() => void> = [];
   const sliders = new Map<Phaser.GameObjects.GameObject, (step: number) => void>();
+  const channelNames = { master: ui('Master', 'マスター'), bgm: 'BGM', voice: ui('Voice', 'ボイス'), se: ui('SFX', '効果音') };
   for (const [index, channel] of AUDIO_CHANNELS.entries()) {
-    const y = 245 + index * 69;
-    root.add(label(435, y - 27, channel === 'master' ? ui('Master', 'マスター') : channel === 'voice' ? ui('Voice', 'ボイス') : 'BGM'));
+    const y = 213 + index * 65;
+    root.add(label(435, y - 27, channelNames[channel]));
     const ink = scene.add.graphics(), value = label(920, y, '');
     const speaker = scene.add.rectangle(450, y, 62, 40, 0, 0).setInteractive({ useHandCursor: true });
     const toggleMute = () => USER_SETTINGS.toggleAudioMute(channel);
-    onPrimaryClick(speaker, toggleMute);
-    nav.register(speaker, { group: 'audio-mute', activate: toggleMute });
+    onButtonClick(speaker, toggleMute);
+    nav.register(speaker, { group: 'audio-mute' });
     const hit = scene.add.rectangle(695, y, 380, 48, 0, 0).setInteractive({ useHandCursor: true });
     scene.input.setDraggable(hit);
     const change = (level: number) => USER_SETTINGS.setVolume(channel, level);
@@ -70,20 +71,20 @@ export function createAudioSettings(
   let parentScope: Phaser.GameObjects.Container | undefined;
   scene.events.once('postupdate', () => { if (root.active && root.parentContainer) { parentScope = root.parentContainer; nav.setScopeMove(parentScope, move); } });
   root.once('destroy', () => { nav.clearScopeMove(root); if (parentScope) nav.clearScopeMove(parentScope); });
-  const caption = label(0, 460, ui('Pause audio when the window is inactive', 'ウインドウ非アクティブ時に再生を止める'), 20).setOrigin(0, 0.5);
+  const caption = label(0, 477, ui('Pause audio when the window is inactive', 'ウインドウ非アクティブ時に再生を止める'), 20).setOrigin(0, 0.5);
   const left = 640 - (caption.width + 36) / 2;
   caption.x = left + 36;
-  const check = scene.add.rectangle(640, 460, caption.width + 60, 46, 0, 0).setInteractive({ useHandCursor: true });
+  const check = scene.add.rectangle(640, 477, caption.width + 60, 46, 0, 0).setInteractive({ useHandCursor: true });
   const box = scene.add.graphics();
   const toggle = () => USER_SETTINGS.update({ audio: { ...USER_SETTINGS.value.audio, pauseOnBlur: !USER_SETTINGS.value.audio.pauseOnBlur } });
-  onPrimaryClick(check, toggle); nav.register(check, { group: 'audio', activate: toggle }); root.add([check, caption, box]);
+  onButtonClick(check, toggle); nav.register(check, { group: 'audio' }); root.add([check, caption, box]);
   refreshers.push(() => {
     const checked = USER_SETTINGS.value.audio.pauseOnBlur;
-    box.clear().fillStyle(checked ? 0x478275 : 0x192431).fillRoundedRect(left, 448, 24, 24, 4);
-    box.lineStyle(2, 0xc3d1df).strokeRoundedRect(left, 448, 24, 24, 4);
-    if (checked) box.lineStyle(3, 0xffffff).beginPath().moveTo(left + 5, 460).lineTo(left + 10, 465).lineTo(left + 19, 454).strokePath();
+    box.clear().fillStyle(checked ? 0x478275 : 0x192431).fillRoundedRect(left, 465, 24, 24, 4);
+    box.lineStyle(2, 0xc3d1df).strokeRoundedRect(left, 465, 24, 24, 4);
+    if (checked) box.lineStyle(3, 0xffffff).beginPath().moveTo(left + 5, 477).lineTo(left + 10, 482).lineTo(left + 19, 471).strokePath();
   });
-  button(640, 535, 200, ui('Back', '戻る'), back);
+  button(640, 551, 200, ui('Back', '戻る'), back);
   const refresh = () => refreshers.forEach(fn => fn());
   const unsubscribe = USER_SETTINGS.subscribe(refresh); root.once('destroy', unsubscribe); refresh();
   return root;

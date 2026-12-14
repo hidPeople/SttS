@@ -1,3 +1,4 @@
+import { playSe } from '../platform/soundEffects';
 import { reportStorageError } from '../models/storageErrors';
 import Phaser from 'phaser';
 import { RUN_SAVES, RUN_SAVE_PAGE_SIZE, type RunSaveSlot } from '../models/runSaves';
@@ -7,7 +8,7 @@ import { SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_HEIGHT, SCREEN_WIDTH } from '.
 import { GAME_FONT } from '../ui/fonts';
 import { bindMenuHover, menuButtonLabel, type MenuButtonLabel } from '../ui/menuButton';
 import { CachedCrayonPatch as CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
-import { onBackdropClick, onPrimaryClick, installPointerBack } from '../ui/pointerActions';
+import { onBackdropClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
 import { SETTINGS_STATE } from '../models/localization';
 import { PLAYER_DEFINITION } from '../data/player';
@@ -80,12 +81,13 @@ export class SaveLoadScene extends Phaser.Scene {
   }
 
   create(): void {
-    KeyboardNavigation.for(this).configure({ scope: () => this.dialog, filter: () => !this.busy, escape: () => this.close() });
+    const back = () => { if (!this.busy) { playSe('back'); this.close(); } };
+    KeyboardNavigation.for(this).configure({ scope: () => this.dialog, filter: () => !this.busy, escape: back });
     this.events.once('shutdown', () => { this.clearPreviewTextures(); this.previewViews.clear(); });
-    installPointerBack(this, () => { this.close(); return true; });
+    installPointerBack(this, () => { back(); return true; });
     this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x090c11, 0.96);
     this.add.text(640, 38, this.heading(), this.textStyle(30, '#f8fafc')).setOrigin(0.5);
-    this.createButton(80, 38, 130, 38, this.ui('Back', '戻る'), () => this.close());
+    this.createButton(80, 38, 130, 38, this.ui('Back', '戻る'), () => this.close(), true, false, 'back');
     this.content = this.add.container(0, 0);
     this.renderPage();
     this.onOpened?.(); this.onOpened = undefined;
@@ -135,7 +137,7 @@ export class SaveLoadScene extends Phaser.Scene {
     if (selectable && (slot || this.mode === 'save')) {
       bg.setInteractive({ useHandCursor: true });
       bindMenuHover(bg, () => !this.busy && !this.dialog);
-      onPrimaryClick(bg, () => this.choose(slotIndex, slot));
+      onButtonClick(bg, () => this.choose(slotIndex, slot), 'confirm', () => !this.busy && !this.dialog);
       KeyboardNavigation.for(this).register(bg);
     }
     if (slot) {
@@ -297,7 +299,7 @@ export class SaveLoadScene extends Phaser.Scene {
     const panel = new CrayonPatch(this, 640, 360, 620, 250, 0x242a33, 1, { menuPaper: true }).setInteractive();
     panel.setStrokeStyle(3, 0xb27676, 0.95);
     const text = this.add.text(640, 320, message, { ...this.textStyle(19, '#f8fafc'), align: 'center', wordWrap: { width: 540, useAdvancedWrap: true } }).setOrigin(0.5);
-    root.add([shade, panel, text, this.createButton(545, 420, 160, 42, yesLabel, () => { if (this.busy) return; this.dialog?.destroy(true); this.dialog = undefined; yesAction(); }), this.createButton(735, 420, 160, 42, this.ui('Cancel', 'キャンセル'), () => { root.destroy(true); this.dialog = undefined; })]);
+    root.add([shade, panel, text, this.createButton(545, 420, 160, 42, yesLabel, () => { if (this.busy) return; this.dialog?.destroy(true); this.dialog = undefined; yesAction(); }), this.createButton(735, 420, 160, 42, this.ui('Cancel', 'キャンセル'), () => { root.destroy(true); this.dialog = undefined; }, true, false, 'back')]);
     this.dialog = root;
   }
 
@@ -332,7 +334,7 @@ export class SaveLoadScene extends Phaser.Scene {
     this.scene.start('TitleScene');
   }
 
-  private createButton(x: number, y: number, width: number, height: number, label: MenuButtonLabel, action: () => void, enabled = true, danger = false): Phaser.GameObjects.Container {
+  private createButton(x: number, y: number, width: number, height: number, label: MenuButtonLabel, action: () => void, enabled = true, danger = false, sound: 'confirm' | 'back' = 'confirm'): Phaser.GameObjects.Container {
     const root = this.add.container(x, y);
     const bg = new CrayonPatch(this, 0, 0, width, height, enabled ? (danger ? 0x562d34 : CRAYON_COLORS.button) : 0x353b45, 1, { surface: 'button' });
     bg.setStrokeStyle(2, danger ? 0xc36b70 : 0x91a0b2, enabled ? 0.9 : 0.45);
@@ -340,7 +342,7 @@ export class SaveLoadScene extends Phaser.Scene {
     if (enabled) {
       bg.setInteractive({ useHandCursor: true });
       bindMenuHover(bg, () => !this.busy, danger ? CRAYON_COLORS.dangerHover : CRAYON_COLORS.hover);
-      onPrimaryClick(bg, () => { if (!this.busy) action(); });
+      onButtonClick(bg, action, sound, () => !this.busy);
       KeyboardNavigation.for(this).register(bg);
     }
     root.add([bg, text]); return root;

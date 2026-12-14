@@ -4,7 +4,7 @@ import { isPrologueEnding } from './prologueEndings';
 import type { Language } from './localization';
 import type { ConversationDesign } from '../data/conversationAppearance';
 
-export const AUDIO_CHANNELS = ['master', 'bgm', 'voice'] as const;
+export const AUDIO_CHANNELS = ['master', 'bgm', 'voice', 'se'] as const;
 export type AudioChannel = typeof AUDIO_CHANNELS[number];
 type AudioPreferences = Record<AudioChannel, number> & { muted: AudioChannel[]; pauseOnBlur: boolean };
 
@@ -58,6 +58,7 @@ export function normalizeUserSettings(value: unknown): UserSettings {
       master: volume(audio.master, AUDIO_SETTINGS.defaultMaster),
       bgm: volume(audio.bgm, AUDIO_SETTINGS.defaultBgm),
       voice: volume(audio.voice, AUDIO_SETTINGS.defaultVoice),
+      se: volume(audio.se, AUDIO_SETTINGS.defaultSe),
       muted: AUDIO_CHANNELS.filter(channel => muted.includes(channel)),
       pauseOnBlur: typeof audio.pauseOnBlur === 'boolean' ? audio.pauseOnBlur : AUDIO_SETTINGS.pauseOnBlur,
     },

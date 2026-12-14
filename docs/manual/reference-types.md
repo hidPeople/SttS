@@ -1219,6 +1219,20 @@
 | <code>sigilIntensity.alphaStep</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>sigilIntensity.maximum</code> | 親を設定時必須 | <code>number</code> |  |
 
+## SoundEffect
+
+定義: [src/data/soundEffects.ts](../../src/data/soundEffects.ts) ／ [使い方](audio.md)
+
+<code>keyof typeof SE_FILES</code>
+
+## SoundCue
+
+定義: [src/data/soundEffects.ts](../../src/data/soundEffects.ts) ／ [使い方](audio.md)
+
+関連する型: [SoundEffect](reference-types.md#soundeffect)
+
+<code>SoundEffect &#124; readonly Layer[]</code>
+
 ## StatusEffect
 
 定義: [src/data/statuses.ts](../../src/data/statuses.ts) ／ [使い方](effects.md)

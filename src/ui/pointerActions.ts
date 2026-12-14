@@ -1,3 +1,4 @@
+import { playSe } from '../platform/soundEffects';
 import type Phaser from 'phaser';
 
 type ClickHandler = (pointer: Phaser.Input.Pointer, ...args: any[]) => void;
@@ -7,6 +8,19 @@ const handledEvents = new WeakSet<object>();
 export function onPrimaryClick(object: Phaser.GameObjects.GameObject, handler: ClickHandler): void {
   object.on('pointerup', (pointer: Phaser.Input.Pointer, ...args: any[]) => {
     if (pointer.button === 0) handler(pointer, ...args);
+  });
+}
+
+export type ButtonSound = 'confirm' | 'menu' | 'back';
+
+/** Keyboard navigation emits the same hover and primary events as pointer input. */
+export function onButtonClick(object: Phaser.GameObjects.GameObject, handler: ClickHandler,
+  sound: ButtonSound = 'confirm', enabled: () => boolean = () => true): void {
+  object.on('pointerover', () => { if (enabled()) playSe('hover'); });
+  onPrimaryClick(object, (pointer, ...args) => {
+    if (!enabled()) return;
+    playSe(sound);
+    handler(pointer, ...args);
   });
 }
 
@@ -23,7 +37,7 @@ export function onBackdropClick(shade: Phaser.GameObjects.GameObject, cancel: ()
   onPrimaryClick(shade, pointer => {
     const clicked = downTime === pointer.downTime;
     downTime = undefined;
-    if (clicked) cancel();
+    if (clicked) { playSe('back'); cancel(); }
   });
 }
 

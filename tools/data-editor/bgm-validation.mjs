@@ -37,7 +37,7 @@ export function validateBgm(root, model, conversations, events) {
   pages(conversations.declarations.find(d => d.name === 'CONVERSATIONS')?.node);
   const settingsNode = find('AUDIO_SETTINGS'), settings = literal(settingsNode) ?? {};
   if (!validVolume(settings.defaultBgmBaseVolume)) add(model, settingsNode, 'defaultBgmBaseVolumeは0～1の数値です。');
-  for (const key of ['defaultMaster', 'defaultBgm', 'defaultVoice']) if (!(Number.isInteger(settings[key]) && settings[key] >= 0 && settings[key] <= settings.maxVolume)) add(model, settingsNode, `${key}は0～maxVolumeの整数です。`);
+  for (const key of ['defaultMaster', 'defaultBgm', 'defaultVoice', 'defaultSe']) if (!(Number.isInteger(settings[key]) && settings[key] >= 0 && settings[key] <= settings.maxVolume)) add(model, settingsNode, `${key}は0～maxVolumeの整数です。`);
   if (!(Number.isInteger(settings.maxVolume) && settings.maxVolume > 0)) add(model, settingsNode, 'maxVolumeは正の整数です。');
   for (const key of ['fadeOutSeconds', 'retryDelayMs', 'retryCount', 'loadTimeoutMs']) if (!(Number.isFinite(settings[key]) && settings[key] >= 0) || key === 'retryCount' && !Number.isInteger(settings[key]) || key === 'loadTimeoutMs' && settings[key] === 0) add(model, settingsNode, `${key}の時間・回数を確認してください。`);
   return issues;

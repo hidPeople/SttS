@@ -1,4 +1,5 @@
-import { onPrimaryClick } from './pointerActions';
+import { playSe } from '../platform/soundEffects';
+import { onButtonClick, onPrimaryClick } from './pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from './layout';
 import { GAME_FONT } from './fonts';
 import { CrayonPatch, CRAYON_COLORS } from './crayon';
@@ -24,7 +25,7 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
   const contentHeight = Math.ceil(cards.length / columns) * rowHeight;
   const maxScroll = Math.max(0, contentHeight - viewport.height);
   const shade = scene.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x080d16, 0.88).setInteractive();
-  onPrimaryClick(shade, options.close);
+  onPrimaryClick(shade, () => { playSe('back'); options.close(); });
   const panel = scene.add.rectangle(640, 360, 1184, 648, 0x171e2a).setStrokeStyle(1, 0x9a8561, 0.85).setInteractive();
   const heading = scene.add.text(88, 67, `${options.title}  /  ${cards.length}`, { fontFamily: GAME_FONT, fontSize: '27px', color: '#f3e6cd', fontStyle: 'bold' });
   const subtitle = scene.add.text(89, 106, options.subtitle, { fontFamily: GAME_FONT, fontSize: '13px', color: '#a4afbf' });
@@ -96,7 +97,7 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
     const text = scene.add.text(x, 79, label, { fontFamily: GAME_FONT, fontSize: '13px', color: '#eee1cb' }).setOrigin(0.5);
     bg.on('pointerover', () => bg.setHoverColor(CRAYON_COLORS.hover));
     bg.on('pointerout', () => bg.setHoverColor());
-    onPrimaryClick(bg, click);
+    onButtonClick(bg, click, click === options.close ? 'back' : 'confirm');
     navigation.register(bg, { group: 'pile-buttons' });
     host.add([bg, text]);
   };

@@ -1,3 +1,4 @@
+import { playSe } from '../platform/soundEffects';
 import type Phaser from 'phaser';
 import { localize, text, toggleLanguage } from '../models/localization';
 import { createAudioSettings } from './audioSettings';
@@ -5,7 +6,7 @@ import { CachedCrayonPatch, CRAYON_COLORS } from './crayon';
 import { GAME_FONT } from './fonts';
 import { KeyboardNavigation } from './keyboardNavigation';
 import { bindMenuHover } from './menuButton';
-import { onPrimaryClick } from './pointerActions';
+import { onPrimaryClick, onButtonClick } from './pointerActions';
 // DEBUG_MODE_START
 import { appendDebugHistoryButtons } from '../debug/galleryHistory';
 // DEBUG_MODE_END
@@ -19,11 +20,11 @@ export function createMenuSettings(scene: Phaser.Scene, refreshScene: () => void
   const label = (y: number, value: string, size: number) => scene.add.text(640, y, value, {
     fontFamily: GAME_FONT, fontSize: `${size}px`, color: '#f8fafc', fontStyle: 'bold',
   }).setOrigin(0.5);
-  const button = (y: number, caption: string, action: () => void, x = 640, width = 330, danger = false, height = 44) => {
+  const button = (y: number, caption: string, action: () => void, x = 640, width = 330, danger = false, height = 44, sound: 'confirm' | 'back' = 'confirm') => {
     const bg = new CachedCrayonPatch(scene, x, y, width, height, danger ? 0x713943 : CRAYON_COLORS.button, 1, { surface: 'button' }).setInteractive({ useHandCursor: true });
     bindMenuHover(bg, undefined, danger ? CRAYON_COLORS.dangerHover : CRAYON_COLORS.hover);
-    onPrimaryClick(bg, action);
-    KeyboardNavigation.for(scene).register(bg, { group: 'settings', activate: action });
+    onButtonClick(bg, action, sound);
+    KeyboardNavigation.for(scene).register(bg, { group: 'settings' });
     root.add([bg, label(y, caption, 20).setX(x)]);
   };
   const openSubmenu = () => {
@@ -35,7 +36,7 @@ export function createMenuSettings(scene: Phaser.Scene, refreshScene: () => void
     root.removeAll(true);
     inSubmenu = false;
     const shade = scene.add.rectangle(640, 360, 1280, 720, 0x050607, 0.7).setInteractive();
-    onPrimaryClick(shade, close);
+    onPrimaryClick(shade, () => { playSe('back'); close(); });
     const panel = new CachedCrayonPatch(scene, 640, quit ? 392 : 360, 500, quit ? 394 : 330, 0x242a33, 1, { menuPaper: true }).setInteractive();
     root.add([shade, panel, label(250, ui('Settings', '設定'), 30)]);
     button(325, ui('Language: English', 'Language / 言語：日本語'), () => {
@@ -50,7 +51,7 @@ export function createMenuSettings(scene: Phaser.Scene, refreshScene: () => void
     if (quit) button(451, ui('Quit Game', 'ゲームを終了'), () => {
       openSubmenu();
       const shade = scene.add.rectangle(640, 360, 1280, 720, 0x050607, 0.7).setInteractive();
-      onPrimaryClick(shade, showMenu);
+      onPrimaryClick(shade, () => { playSe('back'); showMenu(); });
       const panel = new CachedCrayonPatch(scene, 640, 360, 500, 220, 0x242a33, 1, { menuPaper: true }).setInteractive();
       const question = label(320, ui('Quit the game?', '終了しますか？'), 26);
       root.add([shade, panel, question]);
@@ -64,9 +65,9 @@ export function createMenuSettings(scene: Phaser.Scene, refreshScene: () => void
           question.setText(ui('Could not quit. Try again?', '終了できませんでした。再試行しますか？'));
         }
       }, 535, 180, true);
-      button(410, ui('No', 'いいえ'), showMenu, 745, 180);
+      button(410, ui('No', 'いいえ'), showMenu, 745, 180, false, 44, 'back');
     }, 640, 330, true);
-    button(quit ? 523 : 460, ui('Close', '閉じる'), close, 640, 180, false, 38);
+    button(quit ? 523 : 460, ui('Close', '閉じる'), close, 640, 180, false, 38, 'back');
     // DEBUG_MODE_START
     appendDebugHistoryButtons(scene, root, { button, openSubmenu, showMenu, refreshScene });
     // DEBUG_MODE_END
