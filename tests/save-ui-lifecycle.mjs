@@ -21,6 +21,7 @@ const textureSet = new Set(['battle-portrait']);
 const textures = { exists: key => textureSet.has(key), remove: key => textureSet.delete(key) };
 let currentSave = { preview: { image: 'old-image' } };
 const { instance: saves, options: saveNav } = harness('SaveLoadScene', ['close', 'previewTextureKey', 'clearPreviewTextures', 'confirmCompatibility'], {
+  navigate: (_scene, change) => change(),
   RUN_SAVES: { get: () => currentSave },
 });
 Object.assign(saves, { textures, previewRevision: 0, previewKeys: new Map(), ownedPreviewKeys: new Set(), busy: false,
@@ -49,6 +50,7 @@ const physical = { textureKey: 'battle-portrait', source: 'image.png', displayHe
 let finishLoad;
 const { instance: extra, options: extraNav } = harness('ExtraScene',
   ['scopedGalleryAsset', 'galleryPortraitAsset', 'loadGallerySprites', 'closeEnlargedPortrait', 'closeDialog', 'goBack', 'isPortraitUnlocked'], {
+    startScreen: (scene, key) => scene.scene.start(key),
     characterPortraitAssets: { portrait: physical }, USER_SETTINGS: { value: { gallery: { seenPortraitIds: ['alias'] } } },
     ensureSprites: () => new Promise(resolve => { finishLoad = resolve; }),
     portraitGalleryId: id => { calls.push('resolve-alias'); return id === 'alias' ? 'portrait' : id; },

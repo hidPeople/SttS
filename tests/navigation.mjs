@@ -156,3 +156,78 @@ test('restarting the same scene keeps the fade until its new render',()=>{
   step(300);
   assert.deepEqual(calls.slice(-2),[['reveal',1],'clear']);
 });
+
+test('title ignition ends on the fifth beat and only the rear layer jitters for about half the time',()=>{
+  const src=fs.readFileSync('src/ui/titleLogo.ts','utf8').replaceAll('import.meta.url',JSON.stringify(import.meta.url));
+  const code=ts.transpileModule(src,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
+  let seed=52,now=0,lit=0,counter;
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const {playTitleLogo}=new Function('exports','Math',code+';return exports;')({},Object.assign(Object.create(Math),{random}));
+  const layers=[],timers=[];
+  const scene={
+    textures:{exists:()=>true},
+    add:{image(x,y,key){
+      const layer={x,y,key,visible:true,setScale(){return this;},setX(x){this.x=x;return this;},
+        setTexture(key){this.key=key;return this;},setVisible(v){this.visible=v;return this;},setAlpha(a){this.alpha=a;return this;}};
+      layers.push(layer);return layer;
+    }},
+    tweens:{addCounter:t=>counter=t,add(){}},
+    time:{delayedCall:(delay,fn)=>timers.push({at:now+delay,fn})},
+  };
+  playTitleLogo(scene,()=>lit++);
+  const [echo,,main]=layers, {x,y}=main;
+  let peaks=0,bright=false;
+  for(let ms=0;ms<counter.duration;ms++){
+    counter.onUpdate({getValue:()=>ms});
+    if(!bright && main.alpha>.95)peaks++;
+    bright=main.alpha>.95;
+  }
+  assert.equal(peaks,4);
+  assert.equal(lit,0);
+  assert.equal(timers.length,0);
+  counter.onComplete();
+  assert.equal(main.alpha,1);
+  assert.equal(lit,1);
+  let visible=0,strong=0;
+  for(let i=0;i<4000;i++){
+    timers.sort((a,b)=>a.at-b.at);
+    const {at,fn}=timers.shift();
+    if(echo.visible){
+      visible+=at-now;
+      if(echo.key==='title-glitch-strong')strong+=at-now;
+    }
+    now=at;fn();
+    assert.equal(main.x,x);
+    assert.equal(main.y,y);
+    assert.equal(echo.y,y);
+    assert.ok(Math.abs(echo.x-x)<=12);
+  }
+  assert.ok(visible/now>.47 && visible/now<.53);
+  assert.ok(strong/visible>.25 && strong/visible<.35);
+});
+
+test('title buttons finish together before captions and the ending award, keeping an unavailable Load disabled',()=>{
+  const file=fs.readFileSync('src/scenes/TitleScene.ts','utf8');
+  const src=ts.createSourceFile('TitleScene.ts',file,ts.ScriptTarget.Latest,true);
+  const method=src.statements.find(ts.isClassDeclaration).members.find(n=>n.name?.getText(src)==='drawMenu');
+  const code=ts.transpileModule('class Title {'+method.getText(src)+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
+  const Title=new Function('Phaser',code+';return Title;')({Math:{Clamp:(x,l,h)=>Math.min(h,Math.max(l,x))}});
+  const title=new Title(),captions=[];
+  let tween;
+  title.tweens={addCounter:t=>tween=t};
+  title.addCaptions=id=>captions.push(id);
+  const buttons=Array.from({length:5},(_,i)=>({
+    bg:{input:{enabled:i!==2},disableInteractive(){this.input.enabled=false;},setInteractive(){this.input.enabled=true;},drawEntrance(p){this.progress=p;}},
+    text:{setAlpha(a){this.alpha=a;}},
+  }));
+  title.drawMenu(buttons,'ending');
+  for(const p of [0,.5,1]){
+    tween.onUpdate({getValue:()=>p});
+    assert.ok(buttons.every(({bg})=>bg.progress===p && !bg.input.enabled));
+    assert.deepEqual(captions,[]);
+  }
+  tween.onComplete();
+  assert.deepEqual(captions,['ending']);
+  assert.ok(buttons.every(({text})=>text.alpha===1));
+  assert.deepEqual(buttons.map(({bg})=>bg.input.enabled),[true,true,false,true,true]);
+});

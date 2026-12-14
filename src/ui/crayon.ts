@@ -90,6 +90,15 @@ export class CrayonPatch extends Phaser.GameObjects.Image {
     return (mix(16) << 16) | (mix(8) << 8) | mix(0);
   }
 
+  /** Reveal the already generated button without changing its strokes or paper grain. */
+  drawEntrance(progress: number): void {
+    if (!this.artwork) return;
+    const { context, canvas } = this.canvasTexture;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    drawCrayon(this.scene, context, this.artwork, this.resolvedColor(), progress, true);
+    this.canvasTexture.refresh();
+  }
+
   /** Force a fresh shape, including when only the associated intent changed. */
   regenerate(width = this.displayWidth, height = this.displayHeight, color = this.paintColor): this {
     this.paintColor = color;

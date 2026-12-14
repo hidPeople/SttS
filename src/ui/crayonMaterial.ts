@@ -199,7 +199,7 @@ function buttonLayer(ctx: CanvasRenderingContext2D, w: number, h: number) {
 }
 
 export function drawCrayon(scene: Phaser.Scene, ctx: CanvasRenderingContext2D,
-  { strokes, surface, w, h, paperOrigin }: ReturnType<typeof crayonArtwork>, color: number, progress = 1): void {
+  { strokes, surface, w, h, paperOrigin }: ReturnType<typeof crayonArtwork>, color: number, progress = 1, horizontal = false): void {
   if (progress <= 0) return;
   if (!paperOrigin) {
     drawStrokes(ctx, tintedStrokes(scene, color, surface === 'label'), strokes, progress);
@@ -214,7 +214,7 @@ export function drawCrayon(scene: Phaser.Scene, ctx: CanvasRenderingContext2D,
   const layer = buttonLayer(ctx, w, h);
   const brush = layer.getContext('2d')!;
   brush.clearRect(0, 0, layer.width, layer.height);
-  drawStrokes(brush, coverage, strokes, progress);
+  drawStrokes(brush, coverage, strokes, progress, horizontal ? w : undefined);
   brush.save();
   brush.globalCompositeOperation = 'source-atop';
   brush.fillStyle = '#' + color.toString(16).padStart(6, '0');

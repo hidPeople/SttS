@@ -1,3 +1,4 @@
+import { playTitleLogo, preloadTitleLogo } from '../ui/titleLogo';
 import { openPanel, startScreen } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
 import { BGM } from '../platform/bgm';
@@ -27,15 +28,20 @@ export class TitleScene extends Phaser.Scene {
   private settings?: ReturnType<typeof createMenuSettings>;
   private settingsLabel!: Phaser.GameObjects.Text;
   private menu!: Phaser.GameObjects.Container;
+  private opening = false;
   private closeChoice(): void { this.newGameChoice?.destroy(true); this.newGameChoice = undefined; this.settings = undefined; }
   constructor() {
     super('TitleScene');
   }
 
-  preload(): void { preloadCrayonMaterial(this); }
+  preload(): void {
+    preloadCrayonMaterial(this);
+    preloadTitleLogo(this);
+  }
 
   create(data: { newEndingId?: string } = {}): void {
     BGM.enterMenu();
+    this.opening = true;
     this.newGameChoice = undefined;
     this.settings = undefined;
     const back = () => {
@@ -45,6 +51,7 @@ export class TitleScene extends Phaser.Scene {
     };
     KeyboardNavigation.for(this).configure({ scope: () => this.newGameChoice, escape: back });
     installPointerBack(this, () => {
+      if (this.opening) return true;
       if (this.newGameChoice) back();
       else { playSe('menu'); this.openSettings(); }
       return true;
@@ -56,25 +63,40 @@ export class TitleScene extends Phaser.Scene {
     this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x12161d);
     this.add.rectangle(SCREEN_CENTER_X, 465, SCREEN_WIDTH, 410, 0x202631, 0.9);
 
-    const title = this.add.text(640, 230, 'Slave to the Succubus', {
-      fontFamily: GAME_FONT,
-      fontSize: '46px',
-      fontStyle: 'bold',
-      color: '#f8fafc',
-    });
-    title.setOrigin(0.5);
-
-    this.menu = this.add.container(0, 0);
-    this.renderMenu(data.newEndingId);
-    // Rebuilding the translated menu must not destroy its selected launcher.
-    this.settingsLabel = settingsButton(this, this.ui('Settings', '設定'), () => this.openSettings()).text;
-    // Phaser retains scene data when a later start supplies no arguments.
+    const newEndingId = data.newEndingId;
     delete data.newEndingId;
+    this.menu = this.add.container(0, 0);
+    playTitleLogo(this, () => {
+      const buttons = this.renderButtons();
+      // Keep the launcher alive across language changes while settings is open.
+      const settings = settingsButton(this, this.ui('Settings', '設定'), () => this.openSettings());
+      this.settingsLabel = settings.text;
+      this.drawMenu([...buttons, settings], newEndingId);
+    });
   }
 
-  private renderMenu(newEndingId?: string): void {
-    if (this.settingsLabel?.active) this.settingsLabel.setText(this.ui('Settings', '設定'));
-    this.menu.removeAll(true);
+  private drawMenu(buttons: { bg: CrayonPatch; text: Phaser.GameObjects.Text }[], newEndingId?: string): void {
+    const enabled = buttons.filter(({ bg }) => bg.input?.enabled);
+    for (const { bg } of enabled) bg.disableInteractive();
+    const draw = (progress: number) => {
+      for (const { bg, text } of buttons) {
+        bg.drawEntrance(progress);
+        text.setAlpha(Phaser.Math.Clamp((progress - 0.25) * 1.6, 0, 1));
+      }
+    };
+    draw(0);
+    this.tweens.addCounter({
+      from: 0, to: 1, duration: 190,
+      onUpdate: tween => draw(tween.getValue() ?? 0),
+      onComplete: () => {
+        for (const { bg } of enabled) bg.setInteractive({ useHandCursor: true });
+        this.addCaptions(newEndingId);
+        this.opening = false;
+      },
+    });
+  }
+
+  private addCaptions(newEndingId?: string): void {
     const subtitle = this.add.text(640, 286, this.ui('A Roguelike Deckbuilder · Prototype', 'デッキ構築型ローグライク・プロトタイプ'), {
       fontFamily: GAME_FONT,
       fontSize: '22px',
@@ -82,6 +104,10 @@ export class TitleScene extends Phaser.Scene {
     });
     subtitle.setOrigin(0.5);
 
+    this.menu.add([subtitle, this.createPrologueEndStatus(newEndingId)]);
+  }
+
+  private renderButtons() {
     const prologue = this.createButton(640, 340, 320, 52, this.ui('Prologue', 'プロローグ'), () => {
       startEventBattle('prologue');
       const conversationId = EVENT_BATTLES.prologue.introConversationId;
@@ -89,11 +115,14 @@ export class TitleScene extends Phaser.Scene {
         conversationId, eventBattleId: 'prologue', completion: 'battle',
       });
     });
-    this.menu.add([subtitle, prologue, this.createPrologueEndStatus(newEndingId),
+    const buttons = [
+      prologue,
       this.createButton(640, 430, 320, 52, this.ui('New Game', 'ニューゲーム'), () => this.showNewGameChoice()),
       this.createButton(640, 496, 320, 52, this.ui('Load Game', 'セーブデータから続ける'), () => openSaveLoad(this, { mode: 'load' }), RUN_SAVES.list().length > 0),
       this.createButton(640, 562, 320, 52, this.ui('Extras', 'Extra'), () => startScreen(this, 'ExtraScene')),
-    ]);
+    ];
+    this.menu.add(buttons.map(button => button.root));
+    return buttons;
   }
 
   private createPrologueEndStatus(newEndingId?: string): Phaser.GameObjects.Container {
@@ -139,7 +168,12 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private openSettings(): void {
-    this.settings = createMenuSettings(this, () => this.renderMenu(), () => this.closeChoice(), desktopQuitAction());
+    this.settings = createMenuSettings(this, () => {
+      this.settingsLabel.setText(this.ui('Settings', '設定'));
+      this.menu.removeAll(true);
+      this.renderButtons();
+      this.addCaptions();
+    }, () => this.closeChoice(), desktopQuitAction());
     this.newGameChoice = this.settings.root;
   }
 
@@ -161,7 +195,7 @@ export class TitleScene extends Phaser.Scene {
         openSaveLoad(this, { mode: 'body' });
       }, RUN_SAVES.hasEligibleBodySave());
       const cancel = this.createButton(640, 465, 180, 40, this.ui('Cancel', 'キャンセル'), () => this.closeChoice(), true, 'back');
-      overlay.add([shade, panel, title, fresh, body, cancel]);
+      overlay.add([shade, panel, title, fresh.root, body.root, cancel.root]);
     });
   }
 
@@ -174,7 +208,7 @@ export class TitleScene extends Phaser.Scene {
     onClick: () => void,
     enabled = true,
     sound: 'confirm' | 'back' = 'confirm',
-  ): Phaser.GameObjects.Container {
+  ) {
     const button = this.add.container(x, y);
     const bg = new CrayonPatch(this, 0, 0, width, height, CRAYON_COLORS.button, 1, { surface: 'button' });
     bg.setStrokeStyle(2, 0xaeb8c8, 0.95);
@@ -194,7 +228,7 @@ export class TitleScene extends Phaser.Scene {
       bg.setFillStyle(0x454b55); label.setColor('#7a828d'); button.setAlpha(0.72);
     }
     button.add([bg, label]);
-    return button;
+    return { root: button, bg, text: label };
   }
 
   private ui(en: string, ja: string): string { return SETTINGS_STATE.language === 'ja' ? ja : en; }
