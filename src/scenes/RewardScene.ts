@@ -1,3 +1,4 @@
+import { openPanel, startScreen } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
 import { TipPanel } from '../ui/tipPanel';
 import { battleBgm } from '../models/bgm';
@@ -35,7 +36,7 @@ import { SETTINGS_STATE, text as l, toggleLanguage, type LocalizedText } from '.
 import { currentEncounterThreat, addCardToRun, addRelicToRun, advanceRunBattle, resetRunState, RUN_STATE } from '../models/RunState';
 import { snapshotRunState, restoreRunState } from '../models/RunState';
 import { retryableBattleAutoSave, RUN_SAVES } from '../models/runSaves';
-import { openSaveLoad } from './SaveLoadScene';
+import { saveMenuActions } from './SaveLoadScene';
 import type { CardDefinition, Rarity, RelicDefinition } from '../models/types';
 import { BattleScene, overlayFallbackPoint, PLAYER_VISUAL_SCALE, PLAYER_VISUAL_X, PLAYER_VISUAL_Y } from './BattleScene';
 import { PLAYER_DEFINITION } from '../data/player';
@@ -373,31 +374,32 @@ export class RewardScene extends Phaser.Scene {
 
     this.persistPreviousBattleVitals();
     advanceRunBattle();
-    this.scene.stop('BattleScene');
     // Phaser reuses the previous Scene data when start() receives no data. Passing an
     // explicit value prevents the first battle's `freshRun: true` from resetting the run.
-    this.scene.start('BattleScene', { freshRun: false });
+    startScreen(this, 'BattleScene', { freshRun: false }, ['BattleScene']);
   }
 
   private showSkipRewardConfirm(): void {
-    this.modalBack = () => this.hideModal();
-    this.modalOverlay.removeAll(true);
-    const shade = this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x050607, 0.48);
-    const panel = this.add.rectangle(700, 360, 470, 220, 0x242a33, 0.98);
-    panel.setStrokeStyle(3, 0x758195, 0.9);
-    const text = this.add.text(700, 318, this.uiText('Some rewards are not selected.\nContinue without taking them?', '未選択の報酬があります。\n取得せずに進みますか？'), {
-      fontFamily: GAME_FONT,
-      fontSize: '20px',
-      fontStyle: 'bold',
-      color: '#f8fafc',
-      align: 'center',
-      lineSpacing: 6,
+    openPanel(this, () => {
+      this.modalBack = () => this.hideModal();
+      this.modalOverlay.removeAll(true);
+      const shade = this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x050607, 0.48);
+      const panel = this.add.rectangle(700, 360, 470, 220, 0x242a33, 0.98);
+      panel.setStrokeStyle(3, 0x758195, 0.9);
+      const text = this.add.text(700, 318, this.uiText('Some rewards are not selected.\nContinue without taking them?', '未選択の報酬があります。\n取得せずに進みますか？'), {
+        fontFamily: GAME_FONT,
+        fontSize: '20px',
+        fontStyle: 'bold',
+        color: '#f8fafc',
+        align: 'center',
+        lineSpacing: 6,
+      });
+      text.setOrigin(0.5);
+      const continueButton = this.createButton(600, 405, 160, 42, this.uiText('Continue', '進む'), () => this.confirmRewardsAndContinue());
+      const backButton = this.createButton(800, 405, 160, 42, this.uiText('Back', '戻る'), () => this.hideModal(), true, 'back');
+      this.modalOverlay.add([shade, panel, text, continueButton, backButton]);
+      this.modalOverlay.setVisible(true);
     });
-    text.setOrigin(0.5);
-    const continueButton = this.createButton(600, 405, 160, 42, this.uiText('Continue', '進む'), () => this.confirmRewardsAndContinue());
-    const backButton = this.createButton(800, 405, 160, 42, this.uiText('Back', '戻る'), () => this.hideModal(), true, 'back');
-    this.modalOverlay.add([shade, panel, text, continueButton, backButton]);
-    this.modalOverlay.setVisible(true);
   }
 
   private createPlayerOverlay(): void {
@@ -571,9 +573,10 @@ export class RewardScene extends Phaser.Scene {
       this.refreshLanguageAcrossScenes();
       this.showSettingsMenu();
     });
-    const save = this.createButton(640, 198, 360, 42, this.uiText('Save', 'セーブ'), () => { this.hideModal(); openSaveLoad(this, { mode: 'save' }); });
-    const saveQuit = this.createButton(640, 248, 360, 42, this.uiText('Save and Quit', 'セーブして終了'), () => { this.hideModal(); openSaveLoad(this, { mode: 'save', exitAfterSave: true }); });
-    const load = this.createButton(640, 298, 360, 42, this.uiText('Load', 'ロード'), () => { this.hideModal(); openSaveLoad(this, { mode: 'load' }); });
+    const saves = saveMenuActions(this, () => this.hideModal(), () => this.showSettingsMenu());
+    const save = this.createButton(640, 198, 360, 42, this.uiText('Save', 'セーブ'), saves.save);
+    const saveQuit = this.createButton(640, 248, 360, 42, this.uiText('Save and Quit', 'セーブして終了'), saves.saveQuit);
+    const load = this.createButton(640, 298, 360, 42, this.uiText('Load', 'ロード'), saves.load);
     const retry = this.createButton(640, 348, 360, 42, this.uiText('Retry Previous Battle', '直前の戦闘に再挑戦'), () => {
       this.showConfirmDialog(
         l('Retry the previous battle?', '直前の戦闘に再挑戦します。よろしいですか？'),
@@ -587,54 +590,56 @@ export class RewardScene extends Phaser.Scene {
         () => this.returnToTitle(),
       );
     });
-    const audio = this.createButton(640, 498, 360, 42, this.uiText('Audio', '音量設定'), () => {
+    const audio = this.createButton(640, 498, 360, 42, this.uiText('Audio', '音量設定'), () => openPanel(this, () => {
       this.modalOverlay.removeAll(true);
       this.modalBack = () => this.showSettingsMenu();
       this.modalOverlay.add(createAudioSettings(this, () => this.showSettingsMenu()));
-    });
+    }));
     const close = this.createButton(640, 560, 180, 38, this.uiText('Close', '閉じる'), () => this.hideModal(), true, 'back');
     this.modalOverlay.add([shade, panel, title, language, save, saveQuit, load, retry, help, titleButton, audio, close]);
     this.modalOverlay.setVisible(true);
   }
 
   private showHelpPage(): void {
-    this.modalBack = () => this.showSettingsMenu();
-    this.modalOverlay.removeAll(true);
-    const shade = this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x050607, 0.58);
-    shade.setInteractive();
-    onPrimaryClick(shade, () => { playSe('back'); this.showSettingsMenu(); });
-    const panel = this.add.rectangle(640, 360, 820, 520, 0x242a33, 0.98);
-    panel.setStrokeStyle(3, 0x758195, 0.9);
-    panel.setInteractive();
-    onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
-    const title = this.add.text(640, 135, this.uiText('Help', 'ヘルプ'), this.centerTextStyle(32, '#f8fafc'));
-    title.setOrigin(0.5);
-    const text = this.add.text(275, 180, SETTINGS_STATE.language === 'ja'
-      ? [
-          'HPが0になると倒れる。',
-          '自分のEPはEPダメージで上昇する。最大値に達すると絶頂し、EPリセット下限まで下がる。',
-          'エナジーはカード使用に消費する。コスト0カードはエナジー0でも使用できる。',
-          cardTermDescription('block', RUN_STATE.relicIds.includes('livingClothes'), 'ja'),
-          '山札が空の時にカードを引くと、捨て札をシャッフルして新しい山札にする。',
-          '報酬でカードとレリックを現在のランに追加する。',
-        ]
-      : [
-          'A combatant is defeated when their HP reaches zero.',
-          'EP rises from damage. At max, an orgasm effect triggers and EP drops to the reserve value.',
-          'Energy is spent to play cards. Cost 0 cards can be played at 0 energy.',
-          cardTermDescription('block', RUN_STATE.relicIds.includes('livingClothes'), 'en'),
-          'Deck, hand, and discard form the draw loop. If the deck is empty, discard is shuffled back.',
-          'Rewards add cards and relics to the current run for later battles.',
-        ], {
-      fontFamily: GAME_FONT,
-      fontSize: '18px',
-      color: '#e5edf7',
-      wordWrap: { width: 730, useAdvancedWrap: true },
-      lineSpacing: 8,
+    openPanel(this, () => {
+      this.modalBack = () => this.showSettingsMenu();
+      this.modalOverlay.removeAll(true);
+      const shade = this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x050607, 0.58);
+      shade.setInteractive();
+      onPrimaryClick(shade, () => { playSe('back'); this.showSettingsMenu(); });
+      const panel = this.add.rectangle(640, 360, 820, 520, 0x242a33, 0.98);
+      panel.setStrokeStyle(3, 0x758195, 0.9);
+      panel.setInteractive();
+      onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
+      const title = this.add.text(640, 135, this.uiText('Help', 'ヘルプ'), this.centerTextStyle(32, '#f8fafc'));
+      title.setOrigin(0.5);
+      const text = this.add.text(275, 180, SETTINGS_STATE.language === 'ja'
+        ? [
+            'HPが0になると倒れる。',
+            '自分のEPはEPダメージで上昇する。最大値に達すると絶頂し、EPリセット下限まで下がる。',
+            'エナジーはカード使用に消費する。コスト0カードはエナジー0でも使用できる。',
+            cardTermDescription('block', RUN_STATE.relicIds.includes('livingClothes'), 'ja'),
+            '山札が空の時にカードを引くと、捨て札をシャッフルして新しい山札にする。',
+            '報酬でカードとレリックを現在のランに追加する。',
+          ]
+        : [
+            'A combatant is defeated when their HP reaches zero.',
+            'EP rises from damage. At max, an orgasm effect triggers and EP drops to the reserve value.',
+            'Energy is spent to play cards. Cost 0 cards can be played at 0 energy.',
+            cardTermDescription('block', RUN_STATE.relicIds.includes('livingClothes'), 'en'),
+            'Deck, hand, and discard form the draw loop. If the deck is empty, discard is shuffled back.',
+            'Rewards add cards and relics to the current run for later battles.',
+          ], {
+        fontFamily: GAME_FONT,
+        fontSize: '18px',
+        color: '#e5edf7',
+        wordWrap: { width: 730, useAdvancedWrap: true },
+        lineSpacing: 8,
+      });
+      const back = this.createButton(640, 590, 220, 42, this.uiText('Back', '戻る'), () => this.showSettingsMenu(), true, 'back');
+      this.modalOverlay.add([shade, panel, title, text, back]);
+      this.modalOverlay.setVisible(true);
     });
-    const back = this.createButton(640, 590, 220, 42, this.uiText('Back', '戻る'), () => this.showSettingsMenu(), true, 'back');
-    this.modalOverlay.add([shade, panel, title, text, back]);
-    this.modalOverlay.setVisible(true);
   }
 
   private createButton(
@@ -675,37 +680,37 @@ export class RewardScene extends Phaser.Scene {
   }
 
   private showConfirmDialog(message: LocalizedText, onConfirm: () => void): void {
-    this.modalBack = () => this.showSettingsMenu();
-    this.modalOverlay.removeAll(true);
-    const shade = this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x050607, 0.58);
-    shade.setInteractive();
-    const panel = this.add.rectangle(640, 360, 560, 240, 0x242a33, 0.98);
-    panel.setStrokeStyle(3, 0x758195, 0.9);
-    panel.setInteractive();
-    onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
-    const title = this.add.text(640, 285, this.uiText('Confirm', '確認'), this.centerTextStyle(28, '#f8fafc'));
-    title.setOrigin(0.5);
-    const body = this.add.text(640, 350, localize(message), {
-      fontFamily: GAME_FONT,
-      fontSize: '20px',
-      color: '#e5edf7',
-      align: 'center',
-      wordWrap: { width: 480, useAdvancedWrap: true },
+    openPanel(this, () => {
+      this.modalBack = () => this.showSettingsMenu();
+      this.modalOverlay.removeAll(true);
+      const shade = this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x050607, 0.58);
+      shade.setInteractive();
+      const panel = this.add.rectangle(640, 360, 560, 240, 0x242a33, 0.98);
+      panel.setStrokeStyle(3, 0x758195, 0.9);
+      panel.setInteractive();
+      onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
+      const title = this.add.text(640, 285, this.uiText('Confirm', '確認'), this.centerTextStyle(28, '#f8fafc'));
+      title.setOrigin(0.5);
+      const body = this.add.text(640, 350, localize(message), {
+        fontFamily: GAME_FONT,
+        fontSize: '20px',
+        color: '#e5edf7',
+        align: 'center',
+        wordWrap: { width: 480, useAdvancedWrap: true },
+      });
+      body.setOrigin(0.5);
+      const yes = this.createButton(545, 430, 150, 42, this.uiText('Yes', 'はい'), onConfirm);
+      const no = this.createButton(735, 430, 150, 42, this.uiText('No', 'いいえ'), () => this.showSettingsMenu(), true, 'back');
+      this.modalOverlay.add([shade, panel, title, body, yes, no]);
+      this.modalOverlay.setVisible(true);
     });
-    body.setOrigin(0.5);
-    const yes = this.createButton(545, 430, 150, 42, this.uiText('Yes', 'はい'), onConfirm);
-    const no = this.createButton(735, 430, 150, 42, this.uiText('No', 'いいえ'), () => this.showSettingsMenu(), true, 'back');
-    this.modalOverlay.add([shade, panel, title, body, yes, no]);
-    this.modalOverlay.setVisible(true);
   }
 
   private retryBattle(): void {
     const autoSave = retryableBattleAutoSave(RUN_STATE, 'afterBattle');
     if (!autoSave) return;
     restoreRunState(autoSave.run);
-    this.scene.stop('RewardScene');
-    this.scene.stop('BattleScene');
-    this.scene.start('BattleScene', { resumeState: autoSave.sceneState, bgm: autoSave.bgm });
+    startScreen(this, 'BattleScene', { resumeState: autoSave.sceneState, bgm: autoSave.bgm }, ['BattleScene']);
   }
 
   private canRetryAutoSave(): boolean {
@@ -720,9 +725,7 @@ export class RewardScene extends Phaser.Scene {
 
   private returnToTitle(): void {
     resetRunState();
-    this.scene.stop('RewardScene');
-    this.scene.stop('BattleScene');
-    this.scene.start('TitleScene');
+    startScreen(this, 'TitleScene', undefined, ['BattleScene']);
   }
 
   private goBack(): void {

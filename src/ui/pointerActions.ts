@@ -1,4 +1,5 @@
 import { playSe } from '../platform/soundEffects';
+import { activateButton } from './navigation';
 import type Phaser from 'phaser';
 
 type ClickHandler = (pointer: Phaser.Input.Pointer, ...args: any[]) => void;
@@ -19,8 +20,9 @@ export function onButtonClick(object: Phaser.GameObjects.GameObject, handler: Cl
   object.on('pointerover', () => { if (enabled()) playSe('hover'); });
   onPrimaryClick(object, (pointer, ...args) => {
     if (!enabled()) return;
+    markPointerActionHandled(pointer);
     if (sound) playSe(sound);
-    handler(pointer, ...args);
+    activateButton(object, () => handler(pointer, ...args), sound === 'menu');
   });
 }
 

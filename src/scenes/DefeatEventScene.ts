@@ -1,3 +1,4 @@
+import { openPanel, startScreen } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
 import { createAudioSettings } from '../ui/audioSettings';
 import { BGM } from '../platform/bgm';
@@ -16,7 +17,7 @@ import { resetRunState, startEventBattle } from '../models/RunState';
 import { snapshotRunState, restoreRunState, RUN_STATE } from '../models/RunState';
 import { retryableBattleAutoSave, RUN_SAVES } from '../models/runSaves';
 import { USER_SETTINGS } from '../models/userSettings';
-import { openSaveLoad } from './SaveLoadScene';
+import { saveMenuActions } from './SaveLoadScene';
 import { PLAYER_DEFINITION } from '../data/player';
 import type { ConversationContext } from '../models/conversationPages';
 
@@ -155,9 +156,10 @@ export class DefeatEventScene extends Phaser.Scene {
       this.showSettingsMenu();
     });
     const isGalleryReplay = this.completion === 'extra';
-    const save = this.createButton(640, 198, 360, 42, () => this.uiText('Save', 'セーブ'), () => { this.hideModal(); openSaveLoad(this, { mode: 'save' }); }, !isGalleryReplay);
-    const saveQuit = this.createButton(640, 248, 360, 42, () => this.uiText('Save and Quit', 'セーブして終了'), () => { this.hideModal(); openSaveLoad(this, { mode: 'save', exitAfterSave: true }); }, !isGalleryReplay);
-    const load = this.createButton(640, 298, 360, 42, () => this.uiText('Load', 'ロード'), () => { this.hideModal(); openSaveLoad(this, { mode: 'load' }); }, !isGalleryReplay);
+    const saves = saveMenuActions(this, () => this.hideModal(), () => this.showSettingsMenu());
+    const save = this.createButton(640, 198, 360, 42, () => this.uiText('Save', 'セーブ'), saves.save, !isGalleryReplay);
+    const saveQuit = this.createButton(640, 248, 360, 42, () => this.uiText('Save and Quit', 'セーブして終了'), saves.saveQuit, !isGalleryReplay);
+    const load = this.createButton(640, 298, 360, 42, () => this.uiText('Load', 'ロード'), saves.load, !isGalleryReplay);
     const returnButton = isGalleryReplay
       ? this.createButton(640, 348, 360, 42, () => this.uiText('Back to Event List', 'イベント一覧に戻る'), () => this.returnToEventList())
       : this.createButton(640, 348, 360, 42, () => this.uiText('Retry Previous Battle', '直前の戦闘に再挑戦'), () => {
@@ -167,54 +169,56 @@ export class DefeatEventScene extends Phaser.Scene {
     const titleButton = this.createButton(640, 448, 360, 42, () => this.uiText('Return to Title', 'タイトルに戻る'), () => {
       this.showConfirmDialog(l('Return to title?', 'タイトルに戻ります。よろしいですか？'), () => this.returnToTitle());
     });
-    const audio = this.createButton(640, 498, 360, 42, () => this.uiText('Audio', '音量設定'), () => {
+    const audio = this.createButton(640, 498, 360, 42, () => this.uiText('Audio', '音量設定'), () => openPanel(this, () => {
       this.modalOverlay.removeAll(true);
       this.modalBack = () => this.showSettingsMenu();
       this.modalOverlay.add(createAudioSettings(this, () => this.showSettingsMenu()));
-    });
+    }));
     const close = this.createButton(640, 560, 180, 38, () => this.uiText('Close', '閉じる'), () => this.hideModal(), true, 'back');
     this.modalOverlay.add([shade, panel, title, language, save, saveQuit, load, returnButton, help, titleButton, audio, close]);
     this.modalOverlay.setVisible(true);
   }
 
   private showHelpPage(): void {
-    this.modalBack = () => this.showSettingsMenu();
-    this.modalOverlay.removeAll(true);
-    const shade = this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x050607, 0.58);
-    shade.setInteractive();
-    onPrimaryClick(shade, () => { playSe('back'); this.showSettingsMenu(); });
-    const panel = this.add.rectangle(640, 360, 820, 520, 0x242a33, 0.98);
-    panel.setStrokeStyle(3, 0x758195, 0.9);
-    panel.setInteractive();
-    onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
-    const title = this.add.text(640, 135, this.uiText('Help', 'ヘルプ'), this.centerStyle(32));
-    title.setOrigin(0.5);
-    const text = this.add.text(275, 180, SETTINGS_STATE.language === 'ja'
-      ? [
-          '会話の操作方法',
-          '左クリック・ホイール下・進むボタン・Z・Enterで次へ。',
-          'Ctrlを押している間はスキップします。',
-          'ホイール上・戻るボタン・Lでログ。右上の×で閉じます。',
-          '右クリック・Space・Xで窓を隠す／戻す（ログ中はログを閉じる）。',
-          this.completion === 'extra' ? '「イベント一覧に戻る」で再生を終了します。' : '直前の戦闘に再挑戦すると、同じ戦闘をもう一度開始します。',
-        ]
-      : [
-          'Conversation controls',
-          'Advance: left click, wheel down, forward mouse button, Z or Enter.',
-          'Hold Ctrl to skip.',
-          'Log: wheel up, back mouse button or L. Close with the top-right X.',
-          'Hide/restore window (or close log): right click, Space or X.',
-          this.completion === 'extra' ? 'Back to Event List ends the replay.' : 'Retry Previous Battle starts the same battle again.',
-        ], {
-      fontFamily: GAME_FONT,
-      fontSize: '18px',
-      color: '#e5edf7',
-      wordWrap: { width: 730, useAdvancedWrap: true },
-      lineSpacing: 8,
+    openPanel(this, () => {
+      this.modalBack = () => this.showSettingsMenu();
+      this.modalOverlay.removeAll(true);
+      const shade = this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x050607, 0.58);
+      shade.setInteractive();
+      onPrimaryClick(shade, () => { playSe('back'); this.showSettingsMenu(); });
+      const panel = this.add.rectangle(640, 360, 820, 520, 0x242a33, 0.98);
+      panel.setStrokeStyle(3, 0x758195, 0.9);
+      panel.setInteractive();
+      onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
+      const title = this.add.text(640, 135, this.uiText('Help', 'ヘルプ'), this.centerStyle(32));
+      title.setOrigin(0.5);
+      const text = this.add.text(275, 180, SETTINGS_STATE.language === 'ja'
+        ? [
+            '会話の操作方法',
+            '左クリック・ホイール下・進むボタン・Z・Enterで次へ。',
+            'Ctrlを押している間はスキップします。',
+            'ホイール上・戻るボタン・Lでログ。右上の×で閉じます。',
+            '右クリック・Space・Xで窓を隠す／戻す（ログ中はログを閉じる）。',
+            this.completion === 'extra' ? '「イベント一覧に戻る」で再生を終了します。' : '直前の戦闘に再挑戦すると、同じ戦闘をもう一度開始します。',
+          ]
+        : [
+            'Conversation controls',
+            'Advance: left click, wheel down, forward mouse button, Z or Enter.',
+            'Hold Ctrl to skip.',
+            'Log: wheel up, back mouse button or L. Close with the top-right X.',
+            'Hide/restore window (or close log): right click, Space or X.',
+            this.completion === 'extra' ? 'Back to Event List ends the replay.' : 'Retry Previous Battle starts the same battle again.',
+          ], {
+        fontFamily: GAME_FONT,
+        fontSize: '18px',
+        color: '#e5edf7',
+        wordWrap: { width: 730, useAdvancedWrap: true },
+        lineSpacing: 8,
+      });
+      const back = this.createButton(640, 590, 220, 42, () => this.uiText('Back', '戻る'), () => this.showSettingsMenu(), true, 'back');
+      this.modalOverlay.add([shade, panel, title, text, back]);
+      this.modalOverlay.setVisible(true);
     });
-    const back = this.createButton(640, 590, 220, 42, () => this.uiText('Back', '戻る'), () => this.showSettingsMenu(), true, 'back');
-    this.modalOverlay.add([shade, panel, title, text, back]);
-    this.modalOverlay.setVisible(true);
   }
 
   private createButton(
@@ -255,28 +259,30 @@ export class DefeatEventScene extends Phaser.Scene {
   }
 
   private showConfirmDialog(message: LocalizedText, onConfirm: () => void): void {
-    this.modalBack = () => this.showSettingsMenu();
-    this.modalOverlay.removeAll(true);
-    const shade = this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x050607, 0.58);
-    shade.setInteractive();
-    const panel = this.add.rectangle(640, 360, 560, 240, 0x242a33, 0.98);
-    panel.setStrokeStyle(3, 0x758195, 0.9);
-    panel.setInteractive();
-    onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
-    const title = this.add.text(640, 285, this.uiText('Confirm', '確認'), this.centerStyle(28));
-    title.setOrigin(0.5);
-    const body = this.add.text(640, 350, localize(message), {
-      fontFamily: GAME_FONT,
-      fontSize: '20px',
-      color: '#e5edf7',
-      align: 'center',
-      wordWrap: { width: 480, useAdvancedWrap: true },
+    openPanel(this, () => {
+      this.modalBack = () => this.showSettingsMenu();
+      this.modalOverlay.removeAll(true);
+      const shade = this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x050607, 0.58);
+      shade.setInteractive();
+      const panel = this.add.rectangle(640, 360, 560, 240, 0x242a33, 0.98);
+      panel.setStrokeStyle(3, 0x758195, 0.9);
+      panel.setInteractive();
+      onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
+      const title = this.add.text(640, 285, this.uiText('Confirm', '確認'), this.centerStyle(28));
+      title.setOrigin(0.5);
+      const body = this.add.text(640, 350, localize(message), {
+        fontFamily: GAME_FONT,
+        fontSize: '20px',
+        color: '#e5edf7',
+        align: 'center',
+        wordWrap: { width: 480, useAdvancedWrap: true },
+      });
+      body.setOrigin(0.5);
+      const yes = this.createButton(545, 430, 150, 42, () => this.uiText('Yes', 'はい'), onConfirm);
+      const no = this.createButton(735, 430, 150, 42, () => this.uiText('No', 'いいえ'), () => this.showSettingsMenu(), true, 'back');
+      this.modalOverlay.add([shade, panel, title, body, yes, no]);
+      this.modalOverlay.setVisible(true);
     });
-    body.setOrigin(0.5);
-    const yes = this.createButton(545, 430, 150, 42, () => this.uiText('Yes', 'はい'), onConfirm);
-    const no = this.createButton(735, 430, 150, 42, () => this.uiText('No', 'いいえ'), () => this.showSettingsMenu(), true, 'back');
-    this.modalOverlay.add([shade, panel, title, body, yes, no]);
-    this.modalOverlay.setVisible(true);
   }
 
   private goBack(): void {
@@ -293,25 +299,25 @@ export class DefeatEventScene extends Phaser.Scene {
   }
 
   private returnToEventList(): void {
-    this.scene.start('ExtraScene', { tab: 'events', conversationId: this.conversationId });
+    startScreen(this, 'ExtraScene', { tab: 'events', conversationId: this.conversationId });
   }
 
   private returnToTitle(newEndingId?: string): void {
     resetRunState();
-    this.scene.start('TitleScene', { newEndingId });
+    startScreen(this, 'TitleScene', { newEndingId });
   }
 
   private startBattle(): void {
     if (this.completion === 'newGame' || this.nextAction === 'newGame') resetRunState();
     else if (this.eventBattleId) startEventBattle(this.eventBattleId);
-    this.scene.start('BattleScene', { freshRun: false });
+    startScreen(this, 'BattleScene', { freshRun: false });
   }
 
   private retryBattle(): void {
     const autoSave = retryableBattleAutoSave(RUN_STATE, 'afterBattle');
     if (!autoSave) return;
     restoreRunState(autoSave.run);
-    this.scene.start('BattleScene', { resumeState: autoSave.sceneState, bgm: autoSave.bgm });
+    startScreen(this, 'BattleScene', { resumeState: autoSave.sceneState, bgm: autoSave.bgm });
   }
 
   private canRetryAutoSave(): boolean {

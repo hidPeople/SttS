@@ -10,6 +10,7 @@ const { EVENT_BATTLES } = await server.ssrLoadModule('/src/data/eventBattles.ts'
 const { UserSettingsStore } = await server.ssrLoadModule('/src/models/userSettings.ts');
 const { evaluateConditions } = await server.ssrLoadModule('/src/models/conditions.ts');
 const { RUN_STATE, startEventBattle, resetRunState } = await server.ssrLoadModule('/src/models/RunState.ts');
+const {startScreen}=await server.ssrLoadModule('/src/ui/navigation.ts');
 const {pointerActionHandled,markPointerActionHandled,onPrimaryClick}=await server.ssrLoadModule('/src/ui/pointerActions.ts');
 const { NovelPlayback, novelAutoDuration } = await server.ssrLoadModule('/src/models/novelPlayback.ts');
 const { CONVERSATION_THEMES } = await server.ssrLoadModule('/src/data/conversationAppearance.ts');
@@ -150,7 +151,7 @@ test('prologue pages use specified backgrounds and defeat routing reads current 
 });
 
 test('novel completion starts a fresh prologue without replaying the introduction',()=>{
-  const Scene = new Function('startEventBattle',classCode('src/scenes/DefeatEventScene.ts','DefeatEventScene',['startBattle'])+';return DefeatEventScene;')(startEventBattle);
+  const Scene = new Function('startScreen','startEventBattle',classCode('src/scenes/DefeatEventScene.ts','DefeatEventScene',['startBattle'])+';return DefeatEventScene;')(startScreen,startEventBattle);
   startEventBattle('prologue'); RUN_STATE.playerHp=0;RUN_STATE.deckIds=[];RUN_STATE.playerStatuses=[];RUN_STATE.battleIndex=9;
   let target;const scene=new Scene();Object.assign(scene,{eventBattleId:'prologue',scene:{start:id=>target=id}});
   scene.startBattle();assert.equal(target,'BattleScene');assert.equal(RUN_STATE.eventBattleId,'prologue');
@@ -340,7 +341,7 @@ test('prologue endings return to title and announce each newly seen route once',
   assert.equal(EVENT_BATTLES.prologue.victoryConversationId, 'prologueAfterBattle');
   assert.equal(EVENT_BATTLES.prologue.victory, 'title');
   const store = new UserSettingsStore();
-  const Scene = new Function('USER_SETTINGS', 'resetRunState', classCode('src/scenes/DefeatEventScene.ts', 'DefeatEventScene', ['finishConversation', 'returnToTitle']) + ';return DefeatEventScene;')(store, resetRunState);
+  const Scene = new Function('USER_SETTINGS', 'resetRunState', 'startScreen', classCode('src/scenes/DefeatEventScene.ts', 'DefeatEventScene', ['finishConversation', 'returnToTitle']) + ';return DefeatEventScene;')(store, resetRunState, startScreen);
   const scene = new Scene();
   const destinations = [];
   scene.scene = { start: (...args) => destinations.push(args) };
@@ -362,7 +363,7 @@ test('prologue endings return to title and announce each newly seen route once',
 });
 
 test('newGame destination still starts normal battle one with default run values',()=>{
-  const Scene = new Function('resetRunState','startEventBattle',classCode('src/scenes/DefeatEventScene.ts','DefeatEventScene',['startBattle'])+';return DefeatEventScene;')(resetRunState,startEventBattle);
+  const Scene = new Function('resetRunState','startScreen','startEventBattle',classCode('src/scenes/DefeatEventScene.ts','DefeatEventScene',['startBattle'])+';return DefeatEventScene;')(resetRunState,startScreen,startEventBattle);
   resetRunState();
   const defaultHp=RUN_STATE.playerHp, defaultDeck=[...RUN_STATE.deckIds];
   startEventBattle('prologue');

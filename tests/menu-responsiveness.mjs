@@ -18,10 +18,12 @@ const Phaser = { Scenes: { Events: { RENDER: 'render', RESUME: 'resume', SHUTDOW
 // Opening save must not await the screenshot's image decoding. Capture the source
 // render first, then allow the destination to appear with its preview still pending.
 const saveAst = source('src/scenes/SaveLoadScene.ts');
-const openNode = saveAst.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'openSaveLoad');
+const saveActions = saveAst.statements.filter(n => ts.isFunctionDeclaration(n)
+  && ['openSaveLoad','launchSaveLoad','saveMenuActions'].includes(n.name?.text)).map(n => n.getText(saveAst).replace('export ', '')).join('\n');
 let resolvePreview, launchData;
 const events = new EventEmitter(), sourceEvents = new EventEmitter();
-const openSaveLoad = compile(openNode.getText(saveAst).replace('export ', '') + ';return openSaveLoad;', {
+const {openSaveLoad,saveMenuActions} = compile(saveActions + ';return {openSaveLoad,saveMenuActions};', {
+  navigate: (_scene, show, dest) => { assert.equal(dest,'SaveLoadScene'); show(); },
   captureSavePreview: () => new Promise(resolve => { resolvePreview = resolve; }),
 });
 let paused = false;
@@ -32,6 +34,27 @@ events.emit('postrender'); assert.equal(paused, true); assert.equal(launchData.s
 resolvePreview('snapshot'); assert.equal(await launchData.previewPending, 'snapshot');
 launchData = undefined;
 openSaveLoad(scene, { mode: 'body' }); assert.equal(launchData.mode, 'body');
+
+// The launcher removes settings before capture. Back restores it only when
+// the original scene resumes, not while a confirmation dialog is dismissed.
+for (const mode of ['save','saveQuit','load']) {
+  const flow = [];
+  const menu = saveMenuActions(scene, () => flow.push('hide'), () => flow.push('settings'));
+  menu[mode]();
+  if (mode !== 'load') events.emit('postrender');
+  assert.deepEqual(flow, ['hide']);
+  assert.equal(launchData.exitAfterSave, mode === 'saveQuit');
+  const browser = harness('src/scenes/SaveLoadScene.ts','SaveLoadScene',['close'], {navigate: (_scene, back) => back()});
+  Object.assign(browser, launchData, {dialog:{destroy(){}}, scene:{
+    stop:()=>flow.push('stop'), isPaused:()=>true, get:()=>scene, resume:()=>flow.push('resume'),
+  }});
+  browser.close();
+  assert.deepEqual(flow,['hide']);
+  browser.close();
+  assert.deepEqual(flow,['hide','stop','resume']);
+  sourceEvents.emit('resume'); sourceEvents.emit('resume');
+  assert.deepEqual(flow,['hide','stop','resume','settings']);
+}
 
 // Only visible slots are queued. A page switch during loading must update the
 // new page without rebuilding its frame/buttons or waiting on unrelated images.

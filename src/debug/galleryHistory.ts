@@ -40,7 +40,7 @@ function clearHistory(kind: keyof typeof historyActions): void {
 
 export function appendDebugHistoryButtons(scene: Phaser.Scene, root: Phaser.GameObjects.Container, menu: {
   button: (y: number, caption: string, action: () => void, x: number, width: number, danger?: boolean, height?: number, sound?: 'confirm' | 'back') => void;
-  openSubmenu: () => void;
+  openSubmenu: (render: () => void) => void;
   showMenu: () => void;
   refreshScene: () => void;
 }): void {
@@ -53,8 +53,7 @@ export function appendDebugHistoryButtons(scene: Phaser.Scene, root: Phaser.Game
   const keys = Object.keys(historyActions) as (keyof typeof historyActions)[];
   keys.forEach((kind, index) => {
     const action = historyActions[kind];
-    menu.button(325 + index * 63, localize(action.label), () => {
-      menu.openSubmenu();
+    menu.button(325 + index * 63, localize(action.label), () => menu.openSubmenu(() => {
       const shade = scene.add.rectangle(640, 360, 1280, 720, 0x050607, 0.75).setInteractive();
       onBackdropClick(shade, menu.showMenu);
       const panel = new CachedCrayonPatch(scene, 640, 360, 720, 230, 0x242a33).setInteractive();
@@ -65,7 +64,7 @@ export function appendDebugHistoryButtons(scene: Phaser.Scene, root: Phaser.Game
         menu.refreshScene();
         menu.showMenu();
       }, 745, 180, true);
-    }, 1070, 320, true);
+    }), 1070, 320, true);
   });
 }
 // DEBUG_MODE_END

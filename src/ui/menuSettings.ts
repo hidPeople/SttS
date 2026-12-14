@@ -1,3 +1,4 @@
+import { openPanel } from './navigation';
 import { playSe } from '../platform/soundEffects';
 import type Phaser from 'phaser';
 import { localize, text, toggleLanguage } from '../models/localization';
@@ -27,10 +28,11 @@ export function createMenuSettings(scene: Phaser.Scene, refreshScene: () => void
     KeyboardNavigation.for(scene).register(bg, { group: 'settings' });
     root.add([bg, label(y, caption, 20).setX(x)]);
   };
-  const openSubmenu = () => {
+  const openSubmenu = (render: () => void) => openPanel(scene, () => {
     root.removeAll(true);
     inSubmenu = true;
-  };
+    render();
+  });
   const showMenu = () => {
     if (quitting) return;
     root.removeAll(true);
@@ -44,12 +46,10 @@ export function createMenuSettings(scene: Phaser.Scene, refreshScene: () => void
       refreshScene();
       showMenu();
     });
-    button(388, ui('Audio', '音量設定'), () => {
-      openSubmenu();
+    button(388, ui('Audio', '音量設定'), () => openSubmenu(() => {
       root.add(createAudioSettings(scene, showMenu));
-    });
-    if (quit) button(451, ui('Quit Game', 'ゲームを終了'), () => {
-      openSubmenu();
+    }));
+    if (quit) button(451, ui('Quit Game', 'ゲームを終了'), () => openSubmenu(() => {
       const shade = scene.add.rectangle(640, 360, 1280, 720, 0x050607, 0.7).setInteractive();
       onPrimaryClick(shade, () => { playSe('back'); showMenu(); });
       const panel = new CachedCrayonPatch(scene, 640, 360, 500, 220, 0x242a33, 1, { menuPaper: true }).setInteractive();
@@ -66,7 +66,7 @@ export function createMenuSettings(scene: Phaser.Scene, refreshScene: () => void
         }
       }, 535, 180, true);
       button(410, ui('No', 'いいえ'), showMenu, 745, 180, false, 44, 'back');
-    }, 640, 330, true);
+    }), 640, 330, true);
     button(quit ? 523 : 460, ui('Close', '閉じる'), close, 640, 180, false, 38, 'back');
     // DEBUG_MODE_START
     appendDebugHistoryButtons(scene, root, { button, openSubmenu, showMenu, refreshScene });

@@ -1,3 +1,4 @@
+import { navigate, openPanel, startScreen } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
 import { reportStorageError } from '../models/storageErrors';
 import Phaser from 'phaser';
@@ -17,10 +18,23 @@ import { captureSavePreview } from '../ui/savePreview';
 export type SaveLoadMode = 'save' | 'load' | 'body';
 export interface SaveLoadSceneData {
   mode: SaveLoadMode; sourceScene: string; exitAfterSave?: boolean; previewImage?: string;
-  previewPending?: Promise<string | undefined>; onOpened?: () => void;
+  previewPending?: Promise<string | undefined>; onReturn?: () => void;
 }
 
-export function openSaveLoad(scene: Phaser.Scene, data: Omit<SaveLoadSceneData, 'sourceScene'>): void {
+export function saveMenuActions(scene: Phaser.Scene, hide: () => void, restore: () => void) {
+  const open = (mode: SaveLoadMode, exitAfterSave = false) =>
+    openSaveLoad(scene, { mode, exitAfterSave, onReturn: restore }, hide);
+  return { save: () => open('save'), saveQuit: () => open('save', true), load: () => open('load') };
+}
+
+export function openSaveLoad(scene: Phaser.Scene, data: Omit<SaveLoadSceneData, 'sourceScene'>, hideMenu?: () => void): void {
+  navigate(scene, () => {
+    hideMenu?.();
+    launchSaveLoad(scene, data);
+  }, 'SaveLoadScene');
+}
+
+function launchSaveLoad(scene: Phaser.Scene, data: Omit<SaveLoadSceneData, 'sourceScene'>): void {
   const launch = (previewPending?: Promise<string | undefined>) => {
     if (!scene.sys.isActive()) return;
     scene.scene.launch('SaveLoadScene', { ...data, sourceScene: scene.scene.key, previewPending });
@@ -43,7 +57,7 @@ export class SaveLoadScene extends Phaser.Scene {
   private page = 0;
   private previewImage?: string;
   private previewPending?: Promise<string | undefined>;
-  private onOpened?: () => void;
+  private onReturn?: () => void;
   private previewViews = new Map<number, Phaser.GameObjects.Container>();
   private content!: Phaser.GameObjects.Container;
   private dialog?: Phaser.GameObjects.Container;
@@ -70,7 +84,8 @@ export class SaveLoadScene extends Phaser.Scene {
     this.exitAfterSave = Boolean(data.exitAfterSave);
     this.previewImage = data.previewImage;
     this.previewPending = data.previewPending;
-    this.onOpened = data.onOpened;
+    this.onReturn = data.onReturn;
+    delete data.onReturn;
     this.previewViews.clear();
     this.page = RUN_SAVES.lastPage;
     this.dialog = undefined; this.busy = false;
@@ -85,12 +100,17 @@ export class SaveLoadScene extends Phaser.Scene {
     KeyboardNavigation.for(this).configure({ scope: () => this.dialog, filter: () => !this.busy, escape: back });
     this.events.once('shutdown', () => { this.clearPreviewTextures(); this.previewViews.clear(); });
     installPointerBack(this, () => { back(); return true; });
-    this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x090c11, 0.96);
+    this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x090c11, 1);
     this.add.text(640, 38, this.heading(), this.textStyle(30, '#f8fafc')).setOrigin(0.5);
     this.createButton(80, 38, 130, 38, this.ui('Back', '戻る'), () => this.close(), true, false, 'back');
     this.content = this.add.container(0, 0);
     this.renderPage();
-    this.onOpened?.(); this.onOpened = undefined;
+    // The previous screen is paused. Do not keep drawing it through the background.
+    this.scene.setVisible(false, this.sourceScene);
+    this.events.once('shutdown', () => {
+      if (this.scene.isPaused(this.sourceScene)) this.scene.setVisible(true, this.sourceScene);
+      this.onReturn = undefined;
+    });
   }
 
   private heading(): string {
@@ -256,13 +276,9 @@ export class SaveLoadScene extends Phaser.Scene {
   }
 
   private startDestination(scene: RunSaveSlot['scene'], state?: unknown, bgm?: string | null): void {
-    this.scene.stop(this.sourceScene);
-    this.scene.stop('BattleScene');
-    this.scene.stop('RewardScene');
-    this.scene.stop('DefeatEventScene');
-    if (scene === 'novel') this.scene.start('DefeatEventScene', { ...(state as object ?? {}), resume: true, bgm });
-    else if (scene === 'reward') this.scene.start('RewardScene', { resumeState: state, bgm });
-    else this.scene.start('BattleScene', { resumeState: state, bgm });
+    const stop = [this.sourceScene, 'BattleScene', 'RewardScene', 'DefeatEventScene'];
+    if (scene === 'novel') startScreen(this, 'DefeatEventScene', { ...(state as object ?? {}), resume: true, bgm }, stop);
+    else startScreen(this, scene === 'reward' ? 'RewardScene' : 'BattleScene', { resumeState: state, bgm }, stop);
   }
 
   private confirmDelete(slot: RunSaveSlot): void {
@@ -293,15 +309,24 @@ export class SaveLoadScene extends Phaser.Scene {
   }
 
   private confirm(message: string, yesAction: () => void, yesLabel = this.ui('Yes', 'はい'), yesSound: 'confirm' | false = 'confirm'): void {
-    this.dialog?.destroy(true);
-    const root = this.add.container(0, 0).setDepth(5000);
-    const shade = this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.7).setInteractive();
-    onBackdropClick(shade, () => this.close());
-    const panel = new CrayonPatch(this, 640, 360, 620, 250, 0x242a33, 1, { menuPaper: true }).setInteractive();
-    panel.setStrokeStyle(3, 0xb27676, 0.95);
-    const text = this.add.text(640, 320, message, { ...this.textStyle(19, '#f8fafc'), align: 'center', wordWrap: { width: 540, useAdvancedWrap: true } }).setOrigin(0.5);
-    root.add([shade, panel, text, this.createButton(545, 420, 160, 42, yesLabel, () => { if (this.busy) return; this.dialog?.destroy(true); this.dialog = undefined; yesAction(); }, true, false, yesSound), this.createButton(735, 420, 160, 42, this.ui('Cancel', 'キャンセル'), () => { root.destroy(true); this.dialog = undefined; }, true, false, 'back')]);
-    this.dialog = root;
+    openPanel(this, () => {
+      this.dialog?.destroy(true);
+      const root = this.add.container(0, 0).setDepth(5000);
+      const shade = this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.7).setInteractive();
+      onBackdropClick(shade, () => this.close());
+      const panel = new CrayonPatch(this, 640, 360, 620, 250, 0x242a33, 1, { menuPaper: true }).setInteractive();
+      panel.setStrokeStyle(3, 0xb27676, 0.95);
+      const text = this.add.text(640, 320, message, { ...this.textStyle(19, '#f8fafc'), align: 'center', wordWrap: { width: 540, useAdvancedWrap: true } }).setOrigin(0.5);
+      const yes = this.createButton(545, 420, 160, 42, yesLabel, () => {
+        if (this.busy) return;
+        // Navigation needs the button bounds before this dialog is disposed.
+        yesAction();
+        if (this.dialog === root) { root.destroy(true); this.dialog = undefined; }
+      }, true, false, yesSound);
+      const cancel = this.createButton(735, 420, 160, 42, this.ui('Cancel', 'キャンセル'), () => this.close(), true, false, 'back');
+      root.add([shade, panel, text, yes, cancel]);
+      this.dialog = root;
+    });
   }
 
   private changePage(delta: number): void {
@@ -325,14 +350,16 @@ export class SaveLoadScene extends Phaser.Scene {
   private close(): void {
     if (this.busy) return;
     if (this.dialog) { this.dialog.destroy(true); this.dialog = undefined; return; }
-    this.scene.stop();
-    if (this.scene.isPaused(this.sourceScene)) this.scene.resume(this.sourceScene);
+    if (!this.scene.isPaused(this.sourceScene)) { this.scene.stop(); return; }
+    navigate(this, () => {
+      this.scene.stop();
+      if (this.onReturn) this.scene.get(this.sourceScene).events.once('resume', this.onReturn);
+      this.scene.resume(this.sourceScene);
+    }, this.sourceScene);
   }
 
   private goToTitle(): void {
-    this.scene.stop(this.sourceScene);
-    this.scene.stop('BattleScene'); this.scene.stop('RewardScene'); this.scene.stop('DefeatEventScene');
-    this.scene.start('TitleScene');
+    startScreen(this, 'TitleScene', undefined, [this.sourceScene, 'BattleScene', 'RewardScene', 'DefeatEventScene']);
   }
 
   private createButton(x: number, y: number, width: number, height: number, label: MenuButtonLabel, action: () => void, enabled = true, danger = false, sound: 'confirm' | 'back' | false = 'confirm'): Phaser.GameObjects.Container {

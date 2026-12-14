@@ -1,3 +1,4 @@
+import { openPanel, startScreen } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
 import { BGM } from '../platform/bgm';
 import { desktopQuitAction } from '../platform/desktopStorage';
@@ -80,7 +81,7 @@ export class TitleScene extends Phaser.Scene {
     const prologue = this.createButton(640, 340, 320, 52, this.ui('Prologue', 'プロローグ'), () => {
       startEventBattle('prologue');
       const conversationId = EVENT_BATTLES.prologue.introConversationId;
-      this.scene.start(conversationId ? 'DefeatEventScene' : 'BattleScene', {
+      startScreen(this, conversationId ? 'DefeatEventScene' : 'BattleScene', {
         conversationId, eventBattleId: 'prologue', completion: 'battle',
       });
     });
@@ -88,7 +89,7 @@ export class TitleScene extends Phaser.Scene {
       this.createButton(640, 430, 320, 52, this.ui('New Game', 'ニューゲーム'), () => this.showNewGameChoice()),
       this.createButton(640, 496, 320, 52, this.ui('Load Game', 'セーブデータから続ける'), () => openSaveLoad(this, { mode: 'load' }), RUN_SAVES.list().length > 0),
       settingsButton(this, this.ui('Settings', '設定'), () => this.openSettings()).root,
-      this.createButton(640, 562, 320, 52, this.ui('Extras', 'Extra'), () => this.scene.start('ExtraScene')),
+      this.createButton(640, 562, 320, 52, this.ui('Extras', 'Extra'), () => startScreen(this, 'ExtraScene')),
     ]);
   }
 
@@ -140,23 +141,25 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private showNewGameChoice(): void {
-    this.closeChoice();
-    const overlay = this.newGameChoice = this.add.container(0, 0).setDepth(5000);
-    const shade = this.add.rectangle(640, 360, 1280, 720, 0x050607, 0.72).setInteractive();
-    onBackdropClick(shade, () => this.closeChoice());
-    const panel = new CachedCrayonPatch(this, 640, 360, 600, 330, 0x242a33, 1, { menuPaper: true }).setInteractive();
-    panel.setStrokeStyle(3, 0x758195, 0.9);
-    const title = this.add.text(640, 260, this.ui('How would you like to start?', '開始状態を選択してください'), {
-      fontFamily: GAME_FONT, fontSize: '24px', fontStyle: 'bold', color: '#f8fafc',
-    }).setOrigin(0.5);
-    const fresh = this.createButton(640, 330, 390, 48, this.ui('Start Fresh', '初期状態で開始'), () => {
-      resetRunState(); this.scene.start('BattleScene', { freshRun: true });
+    openPanel(this, () => {
+      this.closeChoice();
+      const overlay = this.newGameChoice = this.add.container(0, 0).setDepth(5000);
+      const shade = this.add.rectangle(640, 360, 1280, 720, 0x050607, 0.72).setInteractive();
+      onBackdropClick(shade, () => this.closeChoice());
+      const panel = new CachedCrayonPatch(this, 640, 360, 600, 330, 0x242a33, 1, { menuPaper: true }).setInteractive();
+      panel.setStrokeStyle(3, 0x758195, 0.9);
+      const title = this.add.text(640, 260, this.ui('How would you like to start?', '開始状態を選択してください'), {
+        fontFamily: GAME_FONT, fontSize: '24px', fontStyle: 'bold', color: '#f8fafc',
+      }).setOrigin(0.5);
+      const fresh = this.createButton(640, 330, 390, 48, this.ui('Start Fresh', '初期状態で開始'), () => {
+        resetRunState(); startScreen(this, 'BattleScene', { freshRun: true });
+      });
+      const body = this.createButton(640, 395, 390, 48, this.ui('Use a Saved Body State', 'からだの状態をロードして開始'), () => {
+        openSaveLoad(this, { mode: 'body' });
+      }, RUN_SAVES.hasEligibleBodySave());
+      const cancel = this.createButton(640, 465, 180, 40, this.ui('Cancel', 'キャンセル'), () => this.closeChoice(), true, 'back');
+      overlay.add([shade, panel, title, fresh, body, cancel]);
     });
-    const body = this.createButton(640, 395, 390, 48, this.ui('Use a Saved Body State', 'からだの状態をロードして開始'), () => {
-      openSaveLoad(this, { mode: 'body', onOpened: () => this.closeChoice() });
-    }, RUN_SAVES.hasEligibleBodySave());
-    const cancel = this.createButton(640, 465, 180, 40, this.ui('Cancel', 'キャンセル'), () => this.closeChoice(), true, 'back');
-    overlay.add([shade, panel, title, fresh, body, cancel]);
   }
 
   private createButton(

@@ -74,8 +74,9 @@ test('opacity drag releases are consumed without consuming later independent cli
  const cls=source.statements.find(n=>ts.isClassDeclaration(n));
  const method=cls.members.find(n=>n.name?.getText(source)==='pointerUp').getText(source);
  const code=ts.transpileModule('class Drag {'+method+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
- const Drag=new Function('markPointerActionHandled',code+';return Drag;')(markPointerActionHandled),drag=new Drag();
+ const sounds=[];
+ const Drag=new Function('markPointerActionHandled','playSe',code+';return Drag;')(markPointerActionHandled,key=>sounds.push(key)),drag=new Drag();
  const release={button:0,event:{}};drag.dragging=true;drag.pointerUp(release);
- assert.equal(pointerActionHandled(release),true);assert.equal(drag.dragging,false);
+ assert.equal(pointerActionHandled(release),true);assert.equal(drag.dragging,false);assert.deepEqual(sounds,['controlOff']);
  const click={button:0,event:{}};drag.pointerUp(click);assert.equal(pointerActionHandled(click),false);
 });

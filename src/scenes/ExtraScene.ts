@@ -1,3 +1,4 @@
+import { openPanel, startScreen } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
 import { BGM, bgmAssets } from '../platform/bgm';
 import { BGM_TRACKS } from '../data/bgm';
@@ -84,7 +85,7 @@ export class ExtraScene extends Phaser.Scene {
     if (this.settings) this.settings.back();
     else if (this.dialog) this.closeDialog();
     else if (this.enlargedPortraitId) this.closeEnlargedPortrait();
-    else this.scene.start('TitleScene');
+    else startScreen(this, 'TitleScene');
   }
   private musicPage = 0;
   private selectedMusic?: string;
@@ -197,7 +198,7 @@ export class ExtraScene extends Phaser.Scene {
     this.tabChrome.removeAll(true);
     this.tabChrome.add([
       this.add.text(640, 42, this.ui('Extras', 'Extra'), this.style(34, '#f8fafc')).setOrigin(0.5),
-      this.createButton(80, 38, 130, 38, this.ui('Back', '戻る'), () => this.scene.start('TitleScene'), true, false, false, 'extra-back', 'back'),
+      this.createButton(80, 38, 130, 38, this.ui('Back', '戻る'), () => startScreen(this, 'TitleScene'), true, false, false, 'extra-back', 'back'),
       settingsButton(this, this.ui('Settings', '設定'), () => {
         this.settings = createMenuSettings(this, () => this.showTab(this.tab), () => this.closeDialog());
         this.dialog = this.settings.root;
@@ -363,7 +364,7 @@ export class ExtraScene extends Phaser.Scene {
       frame.setInteractive({ useHandCursor: unlocked });
       if (unlocked) {
         bindMenuHover(frame);
-        onButtonClick(frame, () => this.scene.start('DefeatEventScene', { conversationId: event.conversationId, completion: 'extra' }));
+        onButtonClick(frame, () => startScreen(this, 'DefeatEventScene', { conversationId: event.conversationId, completion: 'extra' }));
       }
       KeyboardNavigation.for(this).register(frame);
       this.content.add(root);
@@ -800,16 +801,18 @@ export class ExtraScene extends Phaser.Scene {
   }
 
   private showConfirm(message: string, action: () => void): void {
-    this.closeDialog();
-    const shade = this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.72).setInteractive();
-    onBackdropClick(shade, () => this.closeDialog());
-    const panel = new CrayonPatch(this, 640, 360, 650, 260, 0x242a33, 1).setInteractive();
-    panel.setStrokeStyle(3, 0xc36b70, 0.95);
-    const body = this.add.text(640, 320, message, { ...this.style(20, '#f8fafc'), align: 'center', wordWrap: { width: 560, useAdvancedWrap: true } }).setOrigin(0.5);
-    const root = this.add.container(0, 0, [shade, panel, body]).setDepth(8000);
-    root.add(this.createButton(540, 425, 170, 42, this.ui('Unlock', '解放する'), action, true, true));
-    root.add(this.createButton(740, 425, 170, 42, this.ui('Cancel', 'キャンセル'), () => this.closeDialog(), true, false, false, 'buttons', 'back'));
-    this.dialog = root;
+    openPanel(this, () => {
+      this.closeDialog();
+      const shade = this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.72).setInteractive();
+      onBackdropClick(shade, () => this.closeDialog());
+      const panel = new CrayonPatch(this, 640, 360, 650, 260, 0x242a33, 1).setInteractive();
+      panel.setStrokeStyle(3, 0xc36b70, 0.95);
+      const body = this.add.text(640, 320, message, { ...this.style(20, '#f8fafc'), align: 'center', wordWrap: { width: 560, useAdvancedWrap: true } }).setOrigin(0.5);
+      const root = this.add.container(0, 0, [shade, panel, body]).setDepth(8000);
+      root.add(this.createButton(540, 425, 170, 42, this.ui('Unlock', '解放する'), action, true, true));
+      root.add(this.createButton(740, 425, 170, 42, this.ui('Cancel', 'キャンセル'), () => this.closeDialog(), true, false, false, 'buttons', 'back'));
+      this.dialog = root;
+    });
   }
 
   private closeDialog(): void { this.dialog?.destroy(true); this.dialog = undefined; this.settings = undefined; }

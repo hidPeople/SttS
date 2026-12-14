@@ -1,3 +1,4 @@
+import { openPanel, startScreen } from '../ui/navigation';
 import { playSe, repeatSe, loopIntentSe } from '../platform/soundEffects';
 import { BLOCK_SOUND_GAP_MS, SE_MIX, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, STATUS_REMOVAL_SOUNDS, impactSound, intentAttackSound, intentSound } from '../data/soundEffects';
 import { passiveCardEpBonus } from '../models/passiveEffects';
@@ -117,7 +118,7 @@ import {
 } from '../models/peakTiming';
 import { TURN_START_VOICE_STATUSES, type VoiceEvent } from '../data/voices';
 import type { VoiceFacts } from '../models/voiceSelection';
-import { openSaveLoad } from './SaveLoadScene';
+import { saveMenuActions } from './SaveLoadScene';
 import { captureSavePreview } from '../ui/savePreview';
 import { EFFECT_TIMINGS, EP_DAMAGE_PARTS, FLAVOR_EVENTS } from '../models/types';
 import type {
@@ -4135,16 +4136,11 @@ export class BattleScene extends Phaser.Scene {
       this.showSettingsMenu();
     });
     const saveReady = this.canCaptureBattleSave();
-    const save = this.createModalButton(640, 198, 360, 42, this.uiText('Save', 'セーブ'), () => {
-      this.hideModal(); openSaveLoad(this, { mode: 'save' });
-    }, saveReady);
-    const saveQuit = this.createModalButton(640, 248, 360, 42, this.uiText('Save and Quit', 'セーブして終了'), () => {
-      this.hideModal(); openSaveLoad(this, { mode: 'save', exitAfterSave: true });
-    }, saveReady);
+    const saves = saveMenuActions(this, () => this.hideModal(), () => this.showSettingsMenu());
+    const save = this.createModalButton(640, 198, 360, 42, this.uiText('Save', 'セーブ'), saves.save, saveReady);
+    const saveQuit = this.createModalButton(640, 248, 360, 42, this.uiText('Save and Quit', 'セーブして終了'), saves.saveQuit, saveReady);
     this.saveMenuButtons = [save, saveQuit];
-    const load = this.createModalButton(640, 298, 360, 42, this.uiText('Load', 'ロード'), () => {
-      this.hideModal(); openSaveLoad(this, { mode: 'load' });
-    });
+    const load = this.createModalButton(640, 298, 360, 42, this.uiText('Load', 'ロード'), saves.load);
     const restart = this.createModalButton(640, 348, 360, 42, this.uiText('Restart Battle', '戦闘をはじめからやり直す'), () => {
       this.showConfirmDialog(
         l('Restart battle from the beginning?', '戦闘をはじめからやり直します。よろしいですか？'),
@@ -4159,11 +4155,11 @@ export class BattleScene extends Phaser.Scene {
         () => this.returnToTitle(),
       );
     });
-    const audio = this.createModalButton(640, 498, 360, 42, this.uiText('Audio', '音量設定'), () => {
+    const audio = this.createModalButton(640, 498, 360, 42, this.uiText('Audio', '音量設定'), () => openPanel(this, () => {
       this.modalOverlay.removeAll(true);
       this.modalBack = () => this.showSettingsMenu();
       this.modalOverlay.add(createAudioSettings(this, () => this.showSettingsMenu(), this.createMenuShade(0.7)));
-    });
+    }));
     const close = this.createModalButton(640, 560, 180, 38, this.uiText('Close', '閉じる'), () => this.hideModal(), true, 'back');
 
     const stats = createPortraitMenuStats(this, this.playerBody, this.playerArea, () => this.currentPortraitId,
@@ -4184,32 +4180,34 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private showConfirmDialog(message: LocalizedText, onConfirm: () => void): void {
-    this.modalBack = () => this.showSettingsMenu();
-    this.modalOverlay.removeAll(true);
-    const shade = this.createMenuShade(0.58);
-    const panel = this.add.rectangle(640, 360, 560, 240, 0x242a33, 0.98);
-    panel.setStrokeStyle(3, 0x758195, 0.9);
-    panel.setInteractive();
-    onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
-    const title = this.add.text(640, 285, this.uiText('Confirm', '確認'), {
-      fontFamily: GAME_FONT,
-      fontSize: '28px',
-      fontStyle: 'bold',
-      color: '#f8fafc',
+    openPanel(this, () => {
+      this.modalBack = () => this.showSettingsMenu();
+      this.modalOverlay.removeAll(true);
+      const shade = this.createMenuShade(0.58);
+      const panel = this.add.rectangle(640, 360, 560, 240, 0x242a33, 0.98);
+      panel.setStrokeStyle(3, 0x758195, 0.9);
+      panel.setInteractive();
+      onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
+      const title = this.add.text(640, 285, this.uiText('Confirm', '確認'), {
+        fontFamily: GAME_FONT,
+        fontSize: '28px',
+        fontStyle: 'bold',
+        color: '#f8fafc',
+      });
+      title.setOrigin(0.5);
+      const body = this.add.text(640, 350, localize(message), {
+        fontFamily: GAME_FONT,
+        fontSize: '20px',
+        color: '#e5edf7',
+        align: 'center',
+        wordWrap: { width: 480, useAdvancedWrap: true },
+      });
+      body.setOrigin(0.5);
+      const yes = this.createModalButton(545, 430, 150, 42, this.uiText('Yes', 'はい'), onConfirm);
+      const no = this.createModalButton(735, 430, 150, 42, this.uiText('No', 'いいえ'), () => this.showSettingsMenu(), true, 'back');
+      this.modalOverlay.add([shade, panel, title, body, yes, no]);
+      this.modalOverlay.setVisible(true);
     });
-    title.setOrigin(0.5);
-    const body = this.add.text(640, 350, localize(message), {
-      fontFamily: GAME_FONT,
-      fontSize: '20px',
-      color: '#e5edf7',
-      align: 'center',
-      wordWrap: { width: 480, useAdvancedWrap: true },
-    });
-    body.setOrigin(0.5);
-    const yes = this.createModalButton(545, 430, 150, 42, this.uiText('Yes', 'はい'), onConfirm);
-    const no = this.createModalButton(735, 430, 150, 42, this.uiText('No', 'いいえ'), () => this.showSettingsMenu(), true, 'back');
-    this.modalOverlay.add([shade, panel, title, body, yes, no]);
-    this.modalOverlay.setVisible(true);
   }
 
   private refreshLocalizedText(): void {
@@ -4229,66 +4227,68 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private showHelpPage(): void {
-    this.modalBack = () => this.showSettingsMenu();
-    this.modalOverlay.removeAll(true);
-    const shade = this.createMenuShade(0.58);
-    onPrimaryClick(shade, () => { playSe('back'); this.showSettingsMenu(); });
-    const panel = this.add.rectangle(640, 360, 820, 560, 0x242a33, 0.98);
-    panel.setStrokeStyle(3, 0x758195, 0.9);
-    panel.setInteractive();
-    onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
-    const title = this.add.text(640, 115, this.uiText('Help', 'ヘルプ'), {
-      fontFamily: GAME_FONT,
-      fontSize: '32px',
-      fontStyle: 'bold',
-      color: '#f8fafc',
-    });
-    title.setOrigin(0.5);
-
-    const helpText = this.add.text(
-      275,
-      160,
-      SETTINGS_STATE.language === 'ja'
-        ? [
-            'プレイヤーHP：体力。0になると敗北する。',
-            `プレイヤーEP：通常はターン開始時に${TURN_START_EP_RECOVERY}下がる。最大値に達すると絶頂し、絶頂余韻が付く。`,
-            'エナジー：カード使用に消費する。コスト0のカードはエナジー0でも使用できる。',
-            cardTermDescription('block', this.player.relicIds.includes('livingClothes'), 'ja'),
-            '',
-            '敵HP：敵の体力。全ての敵HPを0にすると勝利。',
-            '敵EP：最大値に達するとイかせることができる。',
-            'バフ/デバフ：同じ状態はスタック可能。発動時に1スタック消費されるものがある。',
-            cardTermDescription('Charm', false, 'ja'),
-            cardTermDescription('Aftershocks', false, 'ja', undefined, status => relicStatusConsumptionBonus(this.player, status)),
-            '',
-            `山札：通常はターン開始時に${TURN_START_DRAW_COUNT}枚引く。山札が空になると、捨て札をシャッフルして山札に戻す。`,
-          ]
-        : [
-            'Player HP: Your health. If it reaches 0, you lose.',
-            `Player EP normally drops by ${TURN_START_EP_RECOVERY} at turn start. Reaching maximum EP causes an orgasm and applies Orgasm Aftershocks.`,
-            'Energy: Spent to play cards. Cards with cost 0 can be played with 0 energy.',
-            cardTermDescription('block', this.player.relicIds.includes('livingClothes'), 'en'),
-            '',
-            'Enemy HP: Enemy health. If all enemies reach 0 HP, you win.',
-            'Enemy EP: Enemy ecstasy point. If it reaches max, orgasm effects trigger.',
-            'Buffs/Debuffs: The same status can stack. One stack may be consumed when that status takes effect.',
-            cardTermDescription('Charm', false, 'en'),
-            cardTermDescription('Aftershocks', false, 'en', undefined, status => relicStatusConsumptionBonus(this.player, status)),
-            '',
-            `Draw pile: Normally, you draw ${TURN_START_DRAW_COUNT} cards at turn start. When the draw pile runs out, shuffle the discard pile back in.`,
-          ],
-      {
+    openPanel(this, () => {
+      this.modalBack = () => this.showSettingsMenu();
+      this.modalOverlay.removeAll(true);
+      const shade = this.createMenuShade(0.58);
+      onPrimaryClick(shade, () => { playSe('back'); this.showSettingsMenu(); });
+      const panel = this.add.rectangle(640, 360, 820, 560, 0x242a33, 0.98);
+      panel.setStrokeStyle(3, 0x758195, 0.9);
+      panel.setInteractive();
+      onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
+      const title = this.add.text(640, 115, this.uiText('Help', 'ヘルプ'), {
         fontFamily: GAME_FONT,
-        fontSize: '18px',
-        color: '#e5edf7',
-        wordWrap: { width: 730, useAdvancedWrap: true },
-        lineSpacing: 7,
-      },
-    );
+        fontSize: '32px',
+        fontStyle: 'bold',
+        color: '#f8fafc',
+      });
+      title.setOrigin(0.5);
 
-    const back = this.createModalButton(640, 610, 220, 42, this.uiText('Back', '戻る'), () => this.showSettingsMenu(), true, 'back');
-    this.modalOverlay.add([shade, panel, title, helpText, back]);
-    this.modalOverlay.setVisible(true);
+      const helpText = this.add.text(
+        275,
+        160,
+        SETTINGS_STATE.language === 'ja'
+          ? [
+              'プレイヤーHP：体力。0になると敗北する。',
+              `プレイヤーEP：通常はターン開始時に${TURN_START_EP_RECOVERY}下がる。最大値に達すると絶頂し、絶頂余韻が付く。`,
+              'エナジー：カード使用に消費する。コスト0のカードはエナジー0でも使用できる。',
+              cardTermDescription('block', this.player.relicIds.includes('livingClothes'), 'ja'),
+              '',
+              '敵HP：敵の体力。全ての敵HPを0にすると勝利。',
+              '敵EP：最大値に達するとイかせることができる。',
+              'バフ/デバフ：同じ状態はスタック可能。発動時に1スタック消費されるものがある。',
+              cardTermDescription('Charm', false, 'ja'),
+              cardTermDescription('Aftershocks', false, 'ja', undefined, status => relicStatusConsumptionBonus(this.player, status)),
+              '',
+              `山札：通常はターン開始時に${TURN_START_DRAW_COUNT}枚引く。山札が空になると、捨て札をシャッフルして山札に戻す。`,
+            ]
+          : [
+              'Player HP: Your health. If it reaches 0, you lose.',
+              `Player EP normally drops by ${TURN_START_EP_RECOVERY} at turn start. Reaching maximum EP causes an orgasm and applies Orgasm Aftershocks.`,
+              'Energy: Spent to play cards. Cards with cost 0 can be played with 0 energy.',
+              cardTermDescription('block', this.player.relicIds.includes('livingClothes'), 'en'),
+              '',
+              'Enemy HP: Enemy health. If all enemies reach 0 HP, you win.',
+              'Enemy EP: Enemy ecstasy point. If it reaches max, orgasm effects trigger.',
+              'Buffs/Debuffs: The same status can stack. One stack may be consumed when that status takes effect.',
+              cardTermDescription('Charm', false, 'en'),
+              cardTermDescription('Aftershocks', false, 'en', undefined, status => relicStatusConsumptionBonus(this.player, status)),
+              '',
+              `Draw pile: Normally, you draw ${TURN_START_DRAW_COUNT} cards at turn start. When the draw pile runs out, shuffle the discard pile back in.`,
+            ],
+        {
+          fontFamily: GAME_FONT,
+          fontSize: '18px',
+          color: '#e5edf7',
+          wordWrap: { width: 730, useAdvancedWrap: true },
+          lineSpacing: 7,
+        },
+      );
+
+      const back = this.createModalButton(640, 610, 220, 42, this.uiText('Back', '戻る'), () => this.showSettingsMenu(), true, 'back');
+      this.modalOverlay.add([shade, panel, title, helpText, back]);
+      this.modalOverlay.setVisible(true);
+    });
   }
 
   private createModalButton(
@@ -4558,7 +4558,7 @@ export class BattleScene extends Phaser.Scene {
     const autoSave = retryableBattleAutoSave(RUN_STATE, 'battle');
     if (!autoSave) return;
     restoreRunState(autoSave.run);
-    this.scene.restart({ resumeState: autoSave.sceneState, bgm: autoSave.bgm });
+    openPanel(this, () => this.scene.restart({ resumeState: autoSave.sceneState, bgm: autoSave.bgm }));
   }
 
   private hasBattleAutoSave(): boolean {
@@ -4569,8 +4569,7 @@ export class BattleScene extends Phaser.Scene {
     resetRunState();
     this.tweens.killAll();
     this.time.removeAllEvents();
-    this.scene.stop('RewardScene');
-    this.scene.start('TitleScene');
+    startScreen(this, 'TitleScene', undefined, ['RewardScene']);
   }
 
   private moveKeyboardSelection(direction: Direction, current: NavigationItem | undefined, items: NavigationItem[]): NavigationItem | undefined {
