@@ -1085,6 +1085,13 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>deepDoubleGulp</code> | 必須 | <code>string</code> |  |
 | <code>smallPop</code> | 必須 | <code>string</code> |  |
 | <code>wetPop</code> | 必須 | <code>string</code> |  |
+| <code>gulpPop</code> | 必須 | <code>string</code> |  |
+| <code>stickyFilm</code> | 必須 | <code>string</code> |  |
+| <code>lowMurmur</code> | 必須 | <code>string</code> |  |
+| <code>squeak</code> | 必須 | <code>string</code> |  |
+| <code>deepGurgle</code> | 必須 | <code>string</code> |  |
+| <code>risingSwirl</code> | 必須 | <code>string</code> |  |
+| <code>muffledPush</code> | 必須 | <code>string</code> |  |
 | <code>slimeIntrusion</code> | 必須 | <code>string</code> |  |
 | <code>slimeInfestation</code> | 必須 | <code>string</code> |  |
 | <code>slimeWet</code> | 必須 | <code>string[]</code> |  |
@@ -1161,6 +1168,70 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+
+### STATUS_REMOVAL_SOUNDS
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>PleasureReflection</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>SharedSensation</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>SensitivityTransfer</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>SuccubusFluid</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>Starvation</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>Hunger</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>ExtremeFatigue</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>Charm</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>Aphrodisiac</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>TurnedOn</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>InfestedA_AphrodisiacSlime</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>InfestedV_AphrodisiacSlime</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>Aftershocks</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>KeepingItTogether</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>Horny</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>InHeat</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>Frustrated</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>DesperateToCum</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>IntrudedA</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>IntrudedV</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>IntrudedM</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>InsertA</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>InsertV</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>InsertM</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>InfestedA_Slime</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>InfestedV_Slime</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>MultipleOrgasms</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>OrgasmsHell</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>MultipleOrgasmsTorture</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>Fainted</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>Focused</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>Bound</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>Escaping</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>Binding</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>ASensitivityLv1</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>ASensitivityLv2</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>ASensitivityLv3</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>ASensitivityLv4</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>ASensitivityLv5</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>BSensitivityLv1</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>BSensitivityLv2</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>BSensitivityLv3</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>BSensitivityLv4</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>BSensitivityLv5</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>CSensitivityLv1</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>CSensitivityLv2</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>CSensitivityLv3</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>CSensitivityLv4</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>CSensitivityLv5</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>VSensitivityLv1</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>VSensitivityLv2</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>VSensitivityLv3</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>VSensitivityLv4</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>VSensitivityLv5</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>MSensitivityLv1</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>MSensitivityLv2</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>MSensitivityLv3</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>MSensitivityLv4</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>MSensitivityLv5</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 
 ### ENEMY_SELECTION_SOUNDS
 
@@ -1262,6 +1333,13 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>deepDoubleGulp</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>smallPop</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>wetPop</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>gulpPop</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>stickyFilm</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>lowMurmur</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>squeak</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>deepGurgle</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>risingSwirl</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>muffledPush</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>slimeIntrusion</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>slimeInfestation</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>slimeWet</code> | 任意 | <code>Mix &#124; undefined</code> |  |

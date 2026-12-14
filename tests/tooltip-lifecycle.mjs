@@ -22,8 +22,8 @@ const motionCode = ts.transpileModule(fs.readFileSync('src/ui/statusIconMotion.t
 }).outputText;
 const motion = new Function('exports', motionCode + ';return exports;')({});
 const statusSounds = [];
-const Harness = new Function('playSe', 'attachStatusIcon', 'StatusIconLayout', 'STATUS_DESCRIPTIONS', 'KeyboardNavigation', 'PLAYER_STATUS_HUD_LAYOUT', 'ICON_HUD_LAYOUT', `${code};return Harness;`)(
-  cue => statusSounds.push(cue), motion.attachStatusIcon, motion.StatusIconLayout,
+const Harness = new Function('STATUS_REMOVAL_SOUNDS', 'playSe', 'attachStatusIcon', 'StatusIconLayout', 'STATUS_DESCRIPTIONS', 'KeyboardNavigation', 'PLAYER_STATUS_HUD_LAYOUT', 'ICON_HUD_LAYOUT', `${code};return Harness;`)(
+  { InsertM: 'customRemoval' }, cue => statusSounds.push(cue), motion.attachStatusIcon, motion.StatusIconLayout,
   new Proxy({ Horny: { exclusiveGroup: 'arousal' }, InHeat: { exclusiveGroup: 'arousal' } }, { get: (defs, id) => defs[id] ?? {} }),
   { for: () => ({ register() {}, isKeyboardSelected: () => false }) }, { iconSize: 34 }, { enemyStatusSize: 30, statusColumns: 8, gap: 2, statusRowGap: 4 });
 
@@ -141,6 +141,13 @@ test('status HUD refresh reuses targets and updates stacks while preserving visi
   statuses.delete('A'); h.s.renderStatusIcons(area, statuses);
   assert.equal(h.s.tooltipHover.source, undefined); assert.equal(icon.disabled, true);
   h.advance(180); assert.equal(icon.active, false);
+});
+
+test('custom removal sounds replace the default once on dismissal', () => {
+  const h = setup(), area = h.s.playerStatusIcons;
+  statusSounds.length = 0;
+  for (const n of [2, 1, 0, 0]) h.s.renderStatusIcons(area, new Map(n ? [['InsertM', n]] : []));
+  assert.deepEqual(statusSounds, ['customRemoval']);
 });
 
 test('hidden status owners and destroyed hover targets cancel both timers and visible tips', () => {

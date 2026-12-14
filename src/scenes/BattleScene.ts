@@ -1,5 +1,5 @@
 import { playSe, repeatSe, loopIntentSe } from '../platform/soundEffects';
-import { BLOCK_SOUND_GAP_MS, SE_MIX, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, impactSound, intentAttackSound, intentSound } from '../data/soundEffects';
+import { BLOCK_SOUND_GAP_MS, SE_MIX, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, STATUS_REMOVAL_SOUNDS, impactSound, intentAttackSound, intentSound } from '../data/soundEffects';
 import { passiveCardEpBonus } from '../models/passiveEffects';
 import { TipPanel } from '../ui/tipPanel';
 import { BattleLogPaper } from '../ui/battleLogPaper';
@@ -2918,6 +2918,7 @@ export class BattleScene extends Phaser.Scene {
     result.onApplied?.(context);
 
     const show = (amountHealed: number) => {
+      playSe('hpHeal');
       if (target === this.player) {
         this.healingEffect();
         this.showHealNumber(amountHealed, PLAYER_EFFECT_X, this.playerEffectY());
@@ -4483,7 +4484,7 @@ export class BattleScene extends Phaser.Scene {
       if (!displayedStatuses.has(status)) {
         this.tooltipHover.cancelWithin(group);
         iconMap.delete(status);
-        if (group.visible) playSe('statusClear');
+        if (group.visible) playSe(STATUS_REMOVAL_SOUNDS[status] ?? 'statusClear');
         layout.dismiss(this, group);
       }
     }
@@ -8509,7 +8510,6 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    playSe('hpHeal');
     const text = this.add.text(x, y, String(amount), {
       fontFamily: BATTLE_EFFECT_FONT,
       fontSize: '44px',

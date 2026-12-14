@@ -38,6 +38,8 @@ export const SE_FILES = {
   twinSuction: 'twinWet-A', lowTwinSuction: 'twinWet-A-low',
   muffledDoubleGulp: 'twinWet-D-soft', deepDoubleGulp: 'twinWet-D-deep',
   smallPop: 'corrodeWet-A', wetPop: 'spitWet-A',
+  gulpPop: 'gurgleWet-B', stickyFilm: 'adhereWet-A', lowMurmur: 'gurgleWet-A-low', squeak: 'wobbleWet-A',
+  deepGurgle: 'gurgleWet-C-deep', risingSwirl: 'twinWet-B', muffledPush: 'slipWet-C-soft',
   slimeIntrusion: 'se_monster_voice03', slimeInfestation: 'se_monster_slime',
   slimeWet: ['se_kucha02', 'se_kucha03', 'se_kucha06', 'se_kucha07', 'se_kucha10', 'se_kucha11'],
 };
@@ -81,8 +83,19 @@ export function statusApplicationSound(
   return statusUsesTurns(definition) ? 'debuff' : 'strongDebuff';
 }
 
-const pair = (first: SoundEffect, second: SoundEffect, delayMs: number, gain = 0.46): SoundTake =>
-  [{ sound: first }, { sound: second, delayMs, gain }];
+const pair = (first: SoundEffect | Layer, second: SoundEffect, delayMs: number, gain = 0.46): SoundTake =>
+  [typeof first === 'string' ? { sound: first } : first, { sound: second, delayMs, gain }];
+
+// 解除時は敵の種類に関係なく、消える状態アイコンに合わせて鳴らす。
+const intrusionRemoval = pair({ sound: 'muffledPush', gain: 0.62 }, 'splash', 468, 1);
+export const STATUS_REMOVAL_SOUNDS: Partial<Record<StatusEffect, SoundCue>> = {
+  InsertV: pair({ sound: 'gulpPop', gain: 0.59 }, 'stickyFilm', 260, 1),
+  InsertA: pair({ sound: 'lowMurmur', gain: 0.66 }, 'squeak', 113, 1),
+  InsertM: pair('deepGurgle', 'risingSwirl', 155, 0.87),
+  IntrudedV: intrusionRemoval, IntrudedA: intrusionRemoval,
+  IntrudedM: pair({ sound: 'muffledPush', gain: 0.62 }, 'gulpPop', 291, 1),
+};
+
 const parasite: SoundCue = { choices: ['twinVortex', 'deepSoak', 'moltenFilm'] };
 const intrusion = pair('glide', 'pushThrough', 90);
 const commonSlime: Record<string, SoundCue> = {
@@ -202,6 +215,8 @@ export const SE_MIX: Partial<Record<SoundEffect, Mix>> = {
   twinSuction: { gain: 0.8 }, lowTwinSuction: { gain: 0.8 },
   muffledDoubleGulp: { gain: 0.8 }, deepDoubleGulp: { gain: 0.8 },
   smallPop: { gain: 0.8 }, wetPop: { gain: 0.8 },
+  gulpPop: { gain: 0.8 }, stickyFilm: { gain: 0.8 }, lowMurmur: { gain: 0.8 }, squeak: { gain: 0.8 },
+  deepGurgle: { gain: 0.8 }, risingSwirl: { gain: 0.8 }, muffledPush: { gain: 0.8 },
   enemyRelease: { gain: 0.8, orgasmOnly: true },
   swallow: { gain: 0.234, orgasmOnly: true },
   slimeIntrusion: { gain: 0.085 }, slimeInfestation: { gain: 0.23 },

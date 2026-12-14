@@ -24,7 +24,7 @@ const {ENEMY_DEFINITIONS,ENEMY_TRAIT_REACTIONS}=await data('data/enemies');
 const {STATUS_DESCRIPTIONS}=await data('data/statuses');
 const {statusLabelTone}=await data('models/statusLabel');
 const {RIBBON_HUD}=await data('data/ui');
-const {SE_FILES,SE_MIX,intentSound,impactSound,statusApplicationSound,STATUS_TRIGGER_SOUNDS,
+const {SE_FILES,SE_MIX,intentSound,impactSound,statusApplicationSound,STATUS_TRIGGER_SOUNDS,STATUS_REMOVAL_SOUNDS,
   OVERLAY_SOUNDS,ENEMY_SELECTION_SOUNDS}=await data('data/soundEffects');
 const picks=JSON.parse(read('water.js').match(/^const previousPicks=(.*);$/m)[1]
   .replace(/(\w+):/g,'"$1":'));
@@ -165,8 +165,13 @@ const actors=['slime','aphrodisiacSlime','slimeColony','grunt','ForcedOrgasmMach
 const {enemyPulseTimes}=await data('ui/ribbonMotion');
 const pulses=enemyPulseTimes.map(p=>Math.round(p.startMs));
 const afterPulses=enemyPulseTimes.map(p=>Math.round(p.endMs));
-actors.push({id:'common',title:'共通（挿入付与・EP放出・ハート）',moves:[
+actors.push({id:'common',title:'共通（付与・解除・EP放出・ハート）',moves:[
   ...sharedStatuses.values(),
+  ...Object.entries(STATUS_REMOVAL_SOUNDS).map(([id,cue])=>{
+    const title=STATUS_DESCRIPTIONS[id].name.ja+'解除';
+    return {code:'common.remove.'+id,title,modes:['全敵共通'],options:options(cue),kind:'miss',
+      sprite:id.startsWith('Intruded')?'slimeColony':'gruntCharm',notice:title,tone:statusLabelTone(id),removal:true};
+  }),
   {code:'common.release',title:'EP放出（汎用）',modes:['全敵共通'],options:options('enemyRelease'),kind:'release',pulses},
   {code:'common.oral',title:'嚥下（M条件・放出後）',modes:['M自傷カード・挿入M'],options:options('swallow'),kind:'release',pulses:afterPulses},
   ...[1,4].map(n=>({code:'common.heart'+n,title:'ハート（'+(n===1?'1～3個':'4個以上')+'）',

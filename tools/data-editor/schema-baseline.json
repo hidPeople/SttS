@@ -402,7 +402,7 @@
   "src/data/soundEffects.ts": {
     "const heartbeatFiles": "(type: \"sigil\" | \"blackLove\") => string[]",
     "const sigilFiles": "string[]",
-    "const SE_FILES": "{ hover: string; confirm: string; back: string; menu: string; endTurn: string; turnStart: string; tip: string; log: string; galleryStep: string; controlOn: string; controlOff: string; touchHead: string; touchBody: string; gruntSelect: string; machineIdle: string; machinePiston: string; footsteps: string; walk: string; cellStep: string; tvNoise: string; enemyRelease: string[]; swallow: string[]; hideText: string; showText: string; save: string; draw: string; handHover: string; use: string; discard: string; vanish: string; deny: string; queueCard: string; unqueueCard: string; buff: string; strongDebuff: string; debuff: string; miss: string; hpHeal: string; statusClear: string; blockGain: string; blockGuard: string; blockBreak: string; strike: string; crescent: string; slice: string; overflowA: string; overflow: string; overflowD: string; sigil: string[]; orgasmSigil: string[]; blackLove: string[]; love: string; loveMany: string; fizz: string; thick: string; magic: string; splash: string; waterBag: string; heavySplash: string; suction: string; spray: string; acidFoam: string; honey: string; deepSoak: string; moltenFilm: string; slurp: string; glide: string; pushThrough: string; spiral: string; torrent: string; slimyRise: string; waterWall: string; colonyCall: string; twinVortex: string; boilingSea: string; muffledSpray: string; muffledSuction: string; muffledGurgle: string; wetThread: string; lowSuction: string; lowDoubleGulp: string; twinSuction: string; lowTwinSuction: string; muffledDoubleGulp: string; deepDoubleGulp: string; smallPop: string; wetPop: string; slimeIntrusion: string; slimeInfestation: string; slimeWet: string[]; }",
+    "const SE_FILES": "{ hover: string; confirm: string; back: string; menu: string; endTurn: string; turnStart: string; tip: string; log: string; galleryStep: string; controlOn: string; controlOff: string; touchHead: string; touchBody: string; gruntSelect: string; machineIdle: string; machinePiston: string; footsteps: string; walk: string; cellStep: string; tvNoise: string; enemyRelease: string[]; swallow: string[]; hideText: string; showText: string; save: string; draw: string; handHover: string; use: string; discard: string; vanish: string; deny: string; queueCard: string; unqueueCard: string; buff: string; strongDebuff: string; debuff: string; miss: string; hpHeal: string; statusClear: string; blockGain: string; blockGuard: string; blockBreak: string; strike: string; crescent: string; slice: string; overflowA: string; overflow: string; overflowD: string; sigil: string[]; orgasmSigil: string[]; blackLove: string[]; love: string; loveMany: string; fizz: string; thick: string; magic: string; splash: string; waterBag: string; heavySplash: string; suction: string; spray: string; acidFoam: string; honey: string; deepSoak: string; moltenFilm: string; slurp: string; glide: string; pushThrough: string; spiral: string; torrent: string; slimyRise: string; waterWall: string; colonyCall: string; twinVortex: string; boilingSea: string; muffledSpray: string; muffledSuction: string; muffledGurgle: string; wetThread: string; lowSuction: string; lowDoubleGulp: string; twinSuction: string; lowTwinSuction: string; muffledDoubleGulp: string; deepDoubleGulp: string; smallPop: string; wetPop: string; gulpPop: string; stickyFilm: string; lowMurmur: string; squeak: string; deepGurgle: string; risingSwirl: string; muffledPush: string; slimeIntrusion: string; slimeInfestation: string; slimeWet: string[]; }",
     "SoundEffect": "export type SoundEffect = keyof typeof SE_FILES;",
     "Layer": "type Layer = { sound: SoundEffect; delayMs?: number; gain?: number; durationMs?: number };",
     "SoundCue": "export type SoundCue = SoundTake | { choices: readonly SoundTake[] };",
@@ -425,12 +425,14 @@
     "const slimeInfestations": "StatusEffect[]",
     "SoundTake": "export type SoundTake = SoundEffect | readonly Layer[];",
     "const REPEAT_INTENT_UNTIL_APPLIED": "readonly StatusEffect[]",
-    "const pair": "(first: SoundEffect, second: SoundEffect, delayMs: number, gain?: number) => SoundTake",
+    "const pair": "(first: SoundEffect | Layer, second: SoundEffect, delayMs: number, gain?: number) => SoundTake",
     "const parasite": "SoundCue",
     "const intrusion": "SoundTake",
     "IntentLoop": "export type IntentLoop = { startMs: number; endMs: number; crossfadeMs: number; fadeOutMs: number };",
     "const gruntAttacks": "Record<string, SoundCue>",
     "const attackSounds": "Record<string, Record<string, SoundCue>>",
-    "intentAttackSound()": "export function intentAttackSound(context?: Partial<BattleEventContext>): SoundCue | undefined "
+    "intentAttackSound()": "export function intentAttackSound(context?: Partial<BattleEventContext>): SoundCue | undefined ",
+    "const intrusionRemoval": "SoundTake",
+    "const STATUS_REMOVAL_SOUNDS": "Partial<Record<StatusEffect, SoundCue>>"
   }
 }

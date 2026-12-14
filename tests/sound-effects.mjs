@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createServer } from 'vite';
 
 const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
-const { OVERLAY_SOUNDS, SE_FILES, SE_MIX, ENEMY_SELECTION_SOUNDS, intentSound, impactSound, intentAttackSound, statusApplicationSound } = await server.ssrLoadModule('/src/data/soundEffects.ts');
+const { OVERLAY_SOUNDS, STATUS_REMOVAL_SOUNDS, SE_FILES, SE_MIX, ENEMY_SELECTION_SOUNDS, intentSound, impactSound, intentAttackSound, statusApplicationSound } = await server.ssrLoadModule('/src/data/soundEffects.ts');
 const { ENEMY_DEFINITIONS } = await server.ssrLoadModule('/src/data/enemies.ts');
 const { SoundEffects } = await server.ssrLoadModule('/src/platform/soundEffects.ts');
 const { USER_SETTINGS, audioGain } = await server.ssrLoadModule('/src/models/userSettings.ts');
@@ -47,6 +47,15 @@ function assertPair(cue,first,second,delayMs,gain=0.46){
   assert.deepEqual(cue.map(layer=>({...layer,sound:SE_FILES[layer.sound]})),
     [{sound:first},{sound:second,delayMs,gain}]);
 }
+
+test('connection removal cues match both layer levels and the second onset',()=>{
+  const mix=id=>STATUS_REMOVAL_SOUNDS[id].map(l=>[SE_FILES[l.sound],l.gain??1,l.delayMs??0]);
+  assert.deepEqual(mix('InsertV'),[['gurgleWet-B',.59,0],['adhereWet-A',1,260]]);
+  assert.deepEqual(mix('InsertA'),[['gurgleWet-A-low',.66,0],['wobbleWet-A',1,113]]);
+  assert.deepEqual(mix('InsertM'),[['gurgleWet-C-deep',1,0],['twinWet-B',.87,155]]);
+  for(const id of ['IntrudedV','IntrudedA'])assert.deepEqual(mix(id),[['slipWet-C-soft',.62,0],['pounceWet-A',1,468]]);
+  assert.deepEqual(mix('IntrudedM'),[['slipWet-C-soft',.62,0],['gurgleWet-B',1,291]]);
+});
 
 test('grunt moves share one attack cue across both damage types and both guards',()=>{
   for(const id of ['grunt','prologueGrunt']){
