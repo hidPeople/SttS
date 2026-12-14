@@ -123,6 +123,16 @@ export function flyEpHearts(scene: Phaser.Scene, flight: EpHeartFlight): Promise
   });
 }
 
+/** Scale around the image centre and fade out, with matching touch intensity on both screens. */
+export function applySigilFrame(image: Phaser.GameObjects.Image, baseWidth: number, intensity: number, progress: number): void {
+  const cfg = PORTRAIT_SIGIL_EFFECT, touch = PORTRAIT_TOUCH.sigilIntensity;
+  const extra = Math.max(0, Math.min(touch.maximum, intensity) - 1);
+  const width = baseWidth * (1 + extra * touch.scaleStep) * (1 + (cfg.expansion - 1) * progress);
+  const alpha = Math.min(1, cfg.alpha * (1 + extra * touch.alphaStep));
+  image.setDisplaySize(width, width * image.height / image.width)
+    .setAlpha(alpha * Math.min(1, progress / 0.15) * (1 - progress));
+}
+
 /** 現在表示中の画像を基準に毎フレーム追従。連続発動は同じオーバーレイを再始動する。 */
 export class PortraitSigil {
   private image?: Phaser.GameObjects.Image;
@@ -144,12 +154,8 @@ export class PortraitSigil {
       image.setVisible(Boolean(point) && body.visible);
       if (!point) return;
       const local = portraitLocalPoint(point, body), at = body.getLocalTransformMatrix().transformPoint(local.x, local.y);
-      const level = Math.max(1, Math.min(PORTRAIT_TOUCH.sigilIntensity.maximum, intensity));
-      const intensityScale = 1 + (level - 1) * PORTRAIT_TOUCH.sigilIntensity.scaleStep;
-      const intensityAlpha = 1 + (level - 1) * PORTRAIT_TOUCH.sigilIntensity.alphaStep;
-      const width = Math.abs(body.displayWidth) * cfg.widthRatio * intensityScale * (1 + (cfg.expansion - 1) * state.t);
-      image.setPosition(at.x, at.y).setRotation(body.rotation).setDisplaySize(width, width * image.height / image.width)
-        .setAlpha(Math.min(1, cfg.alpha * intensityAlpha) * Math.min(1, state.t / 0.15) * (1 - state.t));
+      image.setPosition(at.x, at.y).setRotation(body.rotation);
+      applySigilFrame(image, Math.abs(body.displayWidth) * cfg.widthRatio, intensity, state.t);
     };
     update();
     this.tween = this.scene.tweens.add({ targets: state, t: 1, duration: cfg.duration, onUpdate: update, onComplete: () => this.clear() });

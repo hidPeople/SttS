@@ -336,6 +336,7 @@ var SttsBaseVoice = (function(exports) {
     return { target, files };
   }
   const releaseFiles = ["02_ディープキス(激しく).mp3", "03_フェラ音.mp3", "04_フェラ音.mp3", "05_フェラ音.mp3", "07_フェラ音(激しめ).mp3", "08_フェラ音(咥えて吸う激しめ).mp3", "09_フェラ音(イマラチオ).mp3", "10_フェラ音(イマラチオ).mp3", "43_セリフ(3Pで絶頂).mp3"];
+  const titleSigilFiles = ["フィニッシュパターン2.mp3"];
   const headTouchFiles = ["喘ぎパターン3.mp3"];
   exports.BASE_VOICE_PROFILES = BASE_VOICE_PROFILES;
   exports.FAINTED_BASE_VOICE = FAINTED_BASE_VOICE;
@@ -354,6 +355,7 @@ var SttsBaseVoice = (function(exports) {
   exports.releaseFiles = releaseFiles;
   exports.reserves = reserves;
   exports.targetFor = targetFor;
+  exports.titleSigilFiles = titleSigilFiles;
   exports.weights = weights;
   Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
   return exports;

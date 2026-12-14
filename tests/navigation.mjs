@@ -231,3 +231,42 @@ test('title buttons finish together before captions and the ending award, keepin
   assert.ok(buttons.every(({text})=>text.alpha===1));
   assert.deepEqual(buttons.map(({bg})=>bg.input.enabled),[true,true,false,true,true]);
 });
+
+test('the title sigil only responds to three unobstructed touches and reveals from the pulse centre',()=>{
+  const raw=fs.readFileSync('src/ui/titleBackground.ts','utf8');
+  const tree=ts.createSourceFile('titleBackground.ts',raw,ts.ScriptTarget.Latest,true);
+  const method=tree.statements.find(n=>n.name?.text==='createTitleBackground');
+  const code=ts.transpileModule(method.getText(tree),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+  let tap, zone, pulse, open=false, disposed=false, cancelled=false;
+  const calls=[], reveals=[], events=new EventEmitter();
+  const inputs={
+    W:1280,H:720,PORTRAIT_SIGIL_EFFECT:{duration:1000},
+    onPrimaryClick:(_,fn)=>tap=fn,playSe:key=>calls.push(key),
+    TitleVoice:class {play(n){calls.push(n)} stop(){} dispose(){disposed=true}},
+    applySigilFrame:(image,width,count)=>calls.push([image.x,image.y,width,count]),
+    transitionConversationBackground:(_,root,prev,next,cfg)=>{
+      reveals.push([prev.key,next.key,cfg]);return {cancel:()=>cancelled=true};
+    },
+  };
+  const scene={events,add:{
+    container:()=>({add(){},addAt(){}}),
+    image:(x,y,key)=>({x,y,key,width:key==='title-sigil'?401:1920,height:key==='title-sigil'?134:1080,
+      setAlpha(){return this},setDisplaySize(){return this}}),
+    zone:(x,y,w,h)=>zone={x,y,w,h,setInteractive(){return this},disableInteractive(){this.disabled=true}},
+  },tweens:{addCounter:t=>pulse={...t,remove(){}}}};
+  const setup=new Function('exports',...Object.keys(inputs),code+';return exports.createTitleBackground;')({},...Object.values(inputs));
+  setup(scene,()=>open);
+  tap();assert.deepEqual(calls,[]);
+  open=true;
+  for(let n=1;n<=3;n++){
+    tap();pulse.onUpdate({getValue:()=>.3});
+    assert.deepEqual(calls.slice(-3),['sigil',n,[686,zone.y,401*1280/1920,n]]);
+    assert.equal(reveals.length,n===3?1:0);
+  }
+  tap();
+  assert.equal(calls.length,9);assert.ok(zone.disabled);
+  assert.deepEqual(reveals,[['title-background','title-turned-on',
+    {type:'radial',originX:zone.x/1280,originY:zone.y/720,duration:1000,feather:.16}]]);
+  assert.ok(Math.abs(zone.y-938*720/1080)<1e-6);
+  events.emit('shutdown');assert.ok(disposed&&cancelled);
+});

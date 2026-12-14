@@ -11,6 +11,7 @@ const { selectVoicePool, selectBaseVoices, voiceAllowed } = await server.ssrLoad
 const { BASE_VOICE_PROFILES } = await server.ssrLoadModule('/src/data/baseVoice.ts');
 const { nextVoiceStop, VoicePieceCache } = await server.ssrLoadModule('/src/platform/voiceStream.ts');
 const {pieceMs, leadMs} = await server.ssrLoadModule('virtual:voice-media');
+const { TitleVoice } = await server.ssrLoadModule('/src/platform/titleVoice.ts');
 const { BattleVoice } = await server.ssrLoadModule('/src/platform/battleVoice.ts');
 const { cooldownRoute, cooldownCuts } = await server.ssrLoadModule('/src/models/voiceCooldown.ts');
 const timing = await server.ssrLoadModule('/src/models/peakTiming.ts');
@@ -274,6 +275,25 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   touch.play('touch',{'touch:head':1}); await flush();
   assert.equal(requests.length,heard,'same piece reuses decoded PCM');
   touch.dispose();
+
+  // Title taps replace the previous line and use their own cuts, including the 4 s piece join.
+  const title = new TitleVoice();
+  const beforeTitle = requests.length;
+  assert.deepEqual(index['フィニッシュパターン2.mp3'].titleSigil,[
+    {start:0,end:1849}, {start:1849,end:3902}, {start:3902,end:6601}
+  ]);
+  const titleNodes = nodes.length;
+  for (const count of [1,2,3]) {
+    title.play(count);
+    await flush();
+  }
+  const lines = nodes.slice(titleNodes);
+  assert.deepEqual(lines.map(n=>n.started.slice(1)), [[0,1.849],[1.849,2.053],[3.902,.098],[.060,2.601]]);
+  assert.deepEqual(lines.slice(0,2).map(n=>n.stopAt),[0,0]);
+  assert.ok(Math.abs(lines[3].started[0]-lines[2].started[0]-.098)<1e-6);
+  assert.equal(requests.length-beforeTitle,2);
+  title.dispose();
+  assert.ok(lines.every(n=>n.onended===null));
 
   const nearJoin = {...head, offset:pieceMs-2, range:{start:pieceMs-2,end:pieceMs+500}};
   const join = voice.createStream(nearJoin,clock.createGain(),()=>{},()=>{});

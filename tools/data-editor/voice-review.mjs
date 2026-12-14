@@ -31,6 +31,7 @@ export async function loadVoiceReview(root, name) {
         baseTempo: saved && !stale ? saved.baseTempo ?? null : null,
         peaks: saved && !stale ? saved.peaks : [],
         peakEnds: saved && !stale ? saved.peakEnds ?? [] : [],
+        titleSigil: saved && !stale ? saved.titleSigil ?? [] : [],
         headTouch: saved && !stale ? saved.headTouch ?? [] : [],
         aftershockBreath: saved && !stale ? saved.aftershockBreath ?? [] : [],
         hpDamage: saved && !stale ? saved.hpDamage ?? [] : [],
@@ -93,6 +94,8 @@ export async function saveVoiceReview(root, data) {
     if (stopOnly.length) saved.stopOnly = [...new Set(stopOnly)].sort((a,b) => a-b);
     const headTouch = validateIntervals(data.headTouch === undefined ? current.headTouch : data.headTouch, boundaries, '頭タッチ区間');
     if (headTouch.length) saved.headTouch = headTouch;
+    const titleSigil = validateIntervals(data.titleSigil === undefined ? current.titleSigil : data.titleSigil, boundaries, 'タイトル淫紋タッチ区間');
+    if (titleSigil.length) saved.titleSigil = titleSigil;
     const breath = validateIntervals(data.aftershockBreath === undefined ? current.aftershockBreath : data.aftershockBreath, boundaries, '余韻消費区間');
     if (breath.length) saved.aftershockBreath = breath;
     const hpDamage = validateIntervals(data.hpDamage === undefined ? current.hpDamage : data.hpDamage, boundaries, 'HPダメージ区間');

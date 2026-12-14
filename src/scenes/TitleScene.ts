@@ -5,7 +5,7 @@ import { BGM } from '../platform/bgm';
 import { desktopQuitAction } from '../platform/desktopStorage';
 import { createMenuSettings } from '../ui/menuSettings';
 import { onBackdropClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
-import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
+import { createTitleBackground, preloadTitleBackground } from '../ui/titleBackground';
 import { GAME_FONT } from '../ui/fonts';
 import { CachedCrayonPatch, CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
 import { preloadCrayonMaterial } from '../ui/crayonMaterial';
@@ -37,9 +37,7 @@ export class TitleScene extends Phaser.Scene {
   preload(): void {
     preloadCrayonMaterial(this);
     preloadTitleLogo(this);
-    if (!this.textures.exists('title-background')) {
-      this.load.image('title-background', new URL('../../assets/image/background/title.png', import.meta.url).href);
-    }
+    preloadTitleBackground(this);
   }
 
   create(data: { newEndingId?: string } = {}): void {
@@ -63,7 +61,7 @@ export class TitleScene extends Phaser.Scene {
     installTitleDebugSequence(this);
     // DEBUG_MODE_END
 
-    this.add.image(SCREEN_CENTER_X, SCREEN_CENTER_Y, 'title-background').setDisplaySize(SCREEN_WIDTH, SCREEN_HEIGHT);
+    createTitleBackground(this, () => !this.opening && !this.newGameChoice);
 
     const newEndingId = data.newEndingId;
     delete data.newEndingId;
