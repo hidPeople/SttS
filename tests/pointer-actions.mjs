@@ -6,6 +6,7 @@ import ts from 'typescript';
 import {createServer} from 'vite';
 const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
 const {onBackdropClick,onPrimaryClick,emitPrimaryClick,installPointerBack,pointerActionHandled,markPointerActionHandled}=await server.ssrLoadModule('/src/ui/pointerActions.ts');
+const {createMenuConfirmation}=await server.ssrLoadModule('/src/ui/menuConfirmation.ts');
 await server.close();
 
 test('only left clicks activate controls; keyboard confirmation ignores the last physical button',()=>{
@@ -49,9 +50,9 @@ test('right click runs one back action, delegates novel input and removes listen
 function sceneClass(name) {
  const file=`src/scenes/${name}.ts`,source=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true);
  const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text===name);
- const goBack=cls.members.find(n=>n.name?.getText(source)==='goBack').getText(source);
+ const goBack=cls.members.filter(n=>['goBack','showConfirmDialog'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n');
  const code=ts.transpileModule(`class Harness {${goBack}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
- return {Harness:new Function('playSe',code+';return Harness;')(()=>{}),cls,source};
+ return {Harness:new Function('playSe','openPanel','createMenuConfirmation',code+';return Harness;')(()=>{},(_scene,show)=>show(),createMenuConfirmation),cls,source};
 }
 
 test('Escape and right-click back follow the modal cancel action before closing menus',()=>{
@@ -61,13 +62,46 @@ test('Escape and right-click back follow the modal cancel action before closing 
   h.goBack();assert.deepEqual(calls,['no']);
   h.modalBack=()=>h.hideModal();h.goBack();assert.deepEqual(calls,['no','close']);
   h.modalOverlay.visible=false;h.goBack();assert.equal(calls.at(-1),'settings');
-  for(const method of ['showConfirmDialog','showHelpPage']) {
-   const body=cls.members.find(n=>n.name?.getText(source)===method).getText(source);
-   assert.match(body,/this\.modalBack = \(\) => this\.showSettingsMenu\(\)/);
-  }
+  const help=cls.members.find(n=>n.name?.getText(source)==='showHelpPage').getText(source);
+  assert.match(help,/this\.modalBack = \(\) => this\.showSettingsMenu\(\)/);
  }
 });
 
+
+test('menu confirmations keep the parent menu on confirm, No, backdrop and back',()=>{
+ for(const name of ['BattleScene','RewardScene','DefeatEventScene']){
+  const {Harness}=sceneClass(name),h=new Harness(),actions=[];
+  const control=()=>Object.assign(new EventEmitter(),{
+   setInteractive(){return this;},setStrokeStyle(){return this;},setOrigin(){return this;},
+  });
+  const menu={scene:h,visible:true,children:['settings'],add(dialog){this.children.push(dialog);}};
+  h.modalOverlay=menu;
+  h.modalBack=()=>actions.push('close settings');
+  h.add={rectangle:control,text:control,container:()=>Object.assign(new EventEmitter(),{
+   add(children){this.children=children;},
+   destroy(){menu.children.splice(menu.children.indexOf(this),1);this.emit('destroy');},
+  })};
+  h.createModalButton=h.createButton=(_x,_y,_w,_h,_label,activate)=>({activate});
+  const open=()=>{
+   h.showConfirmDialog('continue?',()=>actions.push('confirm'));
+   assert.deepEqual(menu.children,['settings',h.confirmation]);
+   return h.confirmation.children;
+  };
+  open().at(-1).activate();
+  assert.equal(h.confirmation,undefined);
+  const shade=open()[0];
+  for(const event of ['pointerdown','pointerup'])shade.emit(event,{button:0,downTime:8});
+  assert.equal(h.confirmation,undefined);
+  open();h.goBack();
+  assert.deepEqual(menu.children,['settings']);
+  assert.deepEqual(actions,[]);
+  open().at(-2).activate();
+  assert.deepEqual(actions,['confirm']);
+  assert.deepEqual(menu.children,['settings',h.confirmation]);
+  h.goBack();h.goBack();
+  assert.deepEqual(actions,['confirm','close settings']);
+ }
+});
 
 test('opacity drag releases are consumed without consuming later independent clicks',()=>{
  const file='src/ui/conversationSurface.ts',source=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true);

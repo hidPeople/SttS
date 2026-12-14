@@ -1,3 +1,4 @@
+import { syncPanelScope } from './navigation';
 import { emitPrimaryClick } from './pointerActions';
 import Phaser from 'phaser';
 
@@ -60,6 +61,7 @@ export class KeyboardNavigation {
       scene.input.off('wheel', this.usePointer, this);
       scene.events.off('postupdate', this.update, this);
       this.items = []; this.selected = undefined;
+      syncPanelScope(scene, undefined);
       instances.delete(scene);
     });
   }
@@ -175,7 +177,7 @@ export class KeyboardNavigation {
   }
   private update(): void {
     const scope = this.options.scope?.();
-    if (scope !== this.scope) { this.clear(); this.scope = scope; }
+    if (scope !== this.scope) { this.clear(); this.scope = scope; syncPanelScope(this.scene, scope); }
     if (this.selected && !this.available(this.selected)) this.clear();
     this.outline.clear();
     if (!this.keyboardMode || !this.topScene() || !this.selected || this.selected.hideOutline) return;

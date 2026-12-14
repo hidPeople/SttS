@@ -1,3 +1,4 @@
+import { createMenuConfirmation } from '../ui/menuConfirmation';
 import { openPanel, startScreen } from '../ui/navigation';
 import { playSe, repeatSe, loopIntentSe } from '../platform/soundEffects';
 import { BLOCK_SOUND_GAP_MS, SE_MIX, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, STATUS_REMOVAL_SOUNDS, impactSound, intentAttackSound, intentSound } from '../data/soundEffects';
@@ -479,6 +480,7 @@ export class BattleScene extends Phaser.Scene {
   private statusTooltipOwner?: Phaser.GameObjects.Container;
   private resultOverlay!: Phaser.GameObjects.Container;
   private modalOverlay!: Phaser.GameObjects.Container;
+  private confirmation?: Phaser.GameObjects.Container;
   private modalBack?: () => void;
   private statusLabels?: StatusLabels<Player | Enemy>;
   private settingsButtonBg?: CrayonPatch;
@@ -646,7 +648,7 @@ export class BattleScene extends Phaser.Scene {
     });
     KeyboardNavigation.for(this).configure({
       filter: item => (!this.cardTactics || item.group === 'card-tactic' || Boolean(this.handSelection && item.group === 'hand')) && !this.cardInspection?.active && (this.tutorialTips?.active ? item.group === 'tutorial-tip' : !this.conversation || this.modalOverlay?.visible || ['settings', 'dialogue'].includes(item.group)),
-      scope: () => this.cardTactics ? (this.handSelection ? undefined : this.cardTactics.root) : this.tutorialTips?.root ?? (this.modalOverlay?.visible ? this.modalOverlay : this.pileOverlay?.visible ? this.pileOverlay : undefined),
+      scope: () => this.confirmation ?? (this.cardTactics ? (this.handSelection ? undefined : this.cardTactics.root) : this.tutorialTips?.root ?? (this.modalOverlay?.visible ? this.modalOverlay : this.pileOverlay?.visible ? this.pileOverlay : undefined)),
       move: (direction, current, items) => this.cardTactics
         ? items[(Math.max(-1, current ? items.indexOf(current) : -1) + (direction === 'left' || direction === 'up' ? -1 : 1) + items.length) % items.length]
         : this.moveKeyboardSelection(direction, current, items),
@@ -4181,32 +4183,8 @@ export class BattleScene extends Phaser.Scene {
 
   private showConfirmDialog(message: LocalizedText, onConfirm: () => void): void {
     openPanel(this, () => {
-      this.modalBack = () => this.showSettingsMenu();
-      this.modalOverlay.removeAll(true);
-      const shade = this.createMenuShade(0.58);
-      const panel = this.add.rectangle(640, 360, 560, 240, 0x242a33, 0.98);
-      panel.setStrokeStyle(3, 0x758195, 0.9);
-      panel.setInteractive();
-      onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
-      const title = this.add.text(640, 285, this.uiText('Confirm', '確認'), {
-        fontFamily: GAME_FONT,
-        fontSize: '28px',
-        fontStyle: 'bold',
-        color: '#f8fafc',
-      });
-      title.setOrigin(0.5);
-      const body = this.add.text(640, 350, localize(message), {
-        fontFamily: GAME_FONT,
-        fontSize: '20px',
-        color: '#e5edf7',
-        align: 'center',
-        wordWrap: { width: 480, useAdvancedWrap: true },
-      });
-      body.setOrigin(0.5);
-      const yes = this.createModalButton(545, 430, 150, 42, this.uiText('Yes', 'はい'), onConfirm);
-      const no = this.createModalButton(735, 430, 150, 42, this.uiText('No', 'いいえ'), () => this.showSettingsMenu(), true, 'back');
-      this.modalOverlay.add([shade, panel, title, body, yes, no]);
-      this.modalOverlay.setVisible(true);
+      this.confirmation = createMenuConfirmation(this.modalOverlay, message, onConfirm, this.createModalButton.bind(this));
+      this.confirmation.once('destroy', () => { this.confirmation = undefined; });
     });
   }
 
@@ -4355,7 +4333,8 @@ export class BattleScene extends Phaser.Scene {
   private goBack(): void {
     if (this.cardTactics) return; // Selection is committed only with its confirm button.
     playSe(this.modalOverlay?.visible || this.cardInspection?.active || this.tutorialTips?.active || this.pileOverlay?.visible ? 'back' : 'menu');
-    if (this.cardInspection?.active) this.cardInspection.close();
+    if (this.confirmation) this.confirmation.destroy();
+    else if (this.cardInspection?.active) this.cardInspection.close();
     else if (this.modalOverlay?.visible) (this.modalBack ?? (() => this.hideModal()))();
     else if (this.tutorialTips?.active) this.tutorialTips.dismiss();
     else if (this.pileOverlay?.visible) this.hidePileOverlay();
@@ -4558,7 +4537,7 @@ export class BattleScene extends Phaser.Scene {
     const autoSave = retryableBattleAutoSave(RUN_STATE, 'battle');
     if (!autoSave) return;
     restoreRunState(autoSave.run);
-    openPanel(this, () => this.scene.restart({ resumeState: autoSave.sceneState, bgm: autoSave.bgm }));
+    startScreen(this, this.scene.key, { resumeState: autoSave.sceneState, bgm: autoSave.bgm });
   }
 
   private hasBattleAutoSave(): boolean {

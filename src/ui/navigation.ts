@@ -3,7 +3,7 @@ import { crayonArtwork, drawCrayon, paintCanvas } from './crayonMaterial';
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from './layout';
 
 const INK = 0xac246d;
-const PAINT_MS = 175, HOLD_MS = 45, REVEAL_MS = 300;
+const PAINT_MS = 175, REVEAL_MS = 300;
 type Button = Phaser.GameObjects.GameObject;
 type Action = () => void;
 const transitioning = new WeakSet<Phaser.Game>();
@@ -36,7 +36,9 @@ export function startScreen(scene: Phaser.Scene, key: string, data?: object, sto
 export function navigate(scene: Phaser.Scene, change: Action, destination?: string): void {
   if (!pressed || pressed.scene !== scene || !('getBounds' in pressed)) { change(); return; }
   const button = pressed as Phaser.GameObjects.Image | Phaser.GameObjects.Text;
-  const target = destination && destination !== scene.scene.key ? scene.scene.get(destination) : undefined;
+  // Restarting a battle also replaces the whole screen, with the same scene key.
+  const target = destination ? scene.scene.get(destination) : undefined;
+  const parent = panelScopes.get(scene);
   const effect = paintSelection(scene, button);
   const game = scene.game;
   transitioning.add(game);
@@ -71,12 +73,17 @@ export function navigate(scene: Phaser.Scene, change: Action, destination?: stri
   };
   scene.events.once('shutdown', finish);
   game.events.once('destroy', finish);
-  const duration = PAINT_MS + (target ? HOLD_MS : 0);
-  animate(duration, progress => {
-    effect.paint(Math.min(1, progress * duration / PAINT_MS), !!target);
+  animate(PAINT_MS, progress => {
+    effect.paint(progress, !!target);
   }, () => {
     if (!scene.sys.isActive()) { finish(); return; }
-    if (!target) { finish(); change(); return; }
+    if (!target) {
+      try {
+        change();
+        if (button.active && button.type === 'Image') effect.hold(parent);
+      } finally { finish(); }
+      return;
+    }
     // Keep the old screen covered through preload and the first real render.
     scene.events.off('shutdown', finish);
     target.events.once('create', created);
@@ -85,9 +92,97 @@ export function navigate(scene: Phaser.Scene, change: Action, destination?: stri
   });
 }
 
+type Scope = Phaser.GameObjects.Container | undefined;
+const panelScopes = new WeakMap<Phaser.Scene, Scope>();
+const panelPaints = new WeakMap<Phaser.Scene, Set<(scope: Scope) => void>>();
+const cancelPaint = new WeakMap<Button, Action>();
+let nextPaint = 0;
+
+// The keyboard and pointer controls share the same modal boundaries. A nested
+// page keeps the outer button selected until its original scope returns.
+export function syncPanelScope(scene: Phaser.Scene, scope: Scope): void {
+  panelScopes.set(scene, scope);
+  for (const update of panelPaints.get(scene) ?? []) update(scope);
+}
+
+// Erase a little ahead of the fresh strokes. Clipping both layers also removes
+// the old, ragged silhouette where it sticks out beyond the new button.
+function repaint(ctx: CanvasRenderingContext2D, old: CanvasImageSource, fresh: CanvasImageSource, progress: number) {
+  const { width, height } = ctx.canvas;
+  ctx.clearRect(0, 0, width, height);
+  const pass = (source: CanvasImageSource, side: number, offset: number) => {
+    const x = (progress * 1.16 - .08 + offset) * width;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(side, 0);
+    ctx.lineTo(x, 0);
+    ctx.lineTo(x - width * .018, height * .23);
+    ctx.lineTo(x + width * .025, height * .46);
+    ctx.lineTo(x - width * .012, height * .78);
+    ctx.lineTo(x, height);
+    ctx.lineTo(side, height);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(source, 0, 0, width, height);
+    ctx.restore();
+  };
+  pass(old, width, .045);
+  pass(fresh, 0, -.045);
+}
+
+// While a panel is open, paint in Phaser at the button's own depth, below the
+// panel shade. Never change a cached texture shared with other buttons.
+function holdPaint(button: Phaser.GameObjects.Image, ink: HTMLCanvasElement, parent: Scope) {
+  const scene = button.scene;
+  const paints = panelPaints.get(scene) ?? new Set<(scope: Scope) => void>();
+  panelPaints.set(scene, paints);
+  // The original is still hidden here, so the return can use fresh strokes
+  // without triggering a second, independent animation on the button.
+  if ('regenerate' in button && typeof button.regenerate === 'function') button.regenerate();
+  const original = button.texture;
+  const texture = scene.textures.createCanvas('panel-paint-' + nextPaint++, ink.width, ink.height)!;
+  texture.context.drawImage(ink, 0, 0);
+  texture.refresh();
+  let tween: Phaser.Tweens.Tween | undefined;
+  const clean = (destroyed?: Button) => {
+    tween?.stop();
+    paints.delete(update);
+    cancelPaint.delete(button);
+    button.off('destroy', clean);
+    if (!destroyed && button.active) button.setTexture(original.key);
+    scene.textures.remove(texture.key);
+  };
+  const update = (scope: Scope) => {
+    if (scope !== parent) {
+      button.setTexture(texture.key);
+      return;
+    }
+    // The settings menu briefly closes for the save screenshot.
+    if (transitioning.has(scene.game)) {
+      button.setTexture(original.key);
+      return;
+    }
+    paints.delete(update);
+    const state = { progress: 0 };
+    tween = scene.tweens.add({
+      targets: state, progress: 1, duration: PAINT_MS,
+      onUpdate: () => {
+        repaint(texture.context, ink, original.getSourceImage() as CanvasImageSource, state.progress);
+        texture.refresh();
+      },
+      onComplete: () => { tween = undefined; clean(); },
+    });
+  };
+  button.setTexture(texture.key);
+  paints.add(update);
+  button.once('destroy', clean);
+  cancelPaint.set(button, clean);
+}
+
 // A short-lived layer above the game canvas survives scene shutdown and stays
 // out of save snapshots. Only the button-sized canvases need any paint work.
 function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | Phaser.GameObjects.Text) {
+  cancelPaint.get(button)?.();
   const bounds = button.getBounds();
   const { x, y, width: w, height: h, centerX: cx, centerY: cy } = bounds;
   const layer = document.createElement('div');
@@ -108,11 +203,26 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
     layer.append(surface);
     return surface;
   };
-  const base = canvas(x, y, w, h);
-  if (button.type === 'Image') base.getContext('2d')!.drawImage(button.frame.source.image as CanvasImageSource, 0, 0, w, h);
-  const ink = canvas(x, y, w, h);
+  const surface = canvas(x, y, w, h);
+  const base = paintCanvas(w, h);
+  const originalAlpha = button.alpha;
+  if (button.type === 'Image') {
+    base.getContext('2d')!.drawImage(button.frame.source.image as CanvasImageSource, 0, 0, w, h);
+    button.setAlpha(0);
+    if ('setHoverColor' in button && typeof button.setHoverColor === 'function') button.setHoverColor();
+  }
+  const ink = paintCanvas(w, h);
   drawCrayon(scene, ink.getContext('2d')!, crayonArtwork(w, h, 'button'), INK);
-  ink.style.clipPath = 'inset(0 100% 0 0)';
+  const context = surface.getContext('2d')!;
+  context.drawImage(base, 0, 0);
+  const preview = button.getData('selectionPreview') as Phaser.GameObjects.Container | undefined;
+  for (const child of preview?.list ?? []) {
+    if (child.type !== 'Image') continue;
+    const image = child as Phaser.GameObjects.Image;
+    const box = image.getBounds();
+    const thumbnail = canvas(box.x, box.y, box.width, box.height);
+    thumbnail.getContext('2d')!.drawImage(image.frame.source.image as CanvasImageSource, 0, 0, thumbnail.width, thumbnail.height);
+  }
   // Text may be a sibling in a shared panel, or the button itself.
   for (const child of button.parentContainer?.list ?? [button]) {
     if (child.type !== 'Text' || !child.active) continue;
@@ -133,11 +243,11 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
   window.addEventListener('keydown', blockKey, true);
   window.addEventListener('resize', fit);
   document.body.append(layer);
+  let held = false;
   const radius = Math.hypot(Math.max(cx, SCREEN_WIDTH - cx), Math.max(cy, SCREEN_HEIGHT - cy));
   return {
     paint(progress: number, darken: boolean) {
-      const edge = progress * 112 - 6;
-      ink.style.clipPath = `polygon(0 0, ${edge + 2}% 0, ${edge}% 22%, ${edge + 4}% 48%, ${edge - 1}% 72%, ${edge + 1}% 100%, 0 100%)`;
+      repaint(context, base, ink, progress);
       if (darken) shade.style.opacity = String(Math.min(1, progress * 1.25));
     },
     reveal(progress: number) {
@@ -145,10 +255,23 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
       const outer = (1 - (1 - progress) ** 2) * (radius * scale + edge);
       layer.style.maskImage = `radial-gradient(circle at ${cx * 100 / SCREEN_WIDTH}% ${cy * 100 / SCREEN_HEIGHT}%, transparent ${outer - edge}px, black ${outer}px)`;
     },
+    hold(parent: Scope) {
+      holdPaint(button as Phaser.GameObjects.Image, ink, parent);
+      held = true;
+    },
     remove() {
+      if (button.active && button.type === 'Image') button.setAlpha(originalAlpha);
       window.removeEventListener('keydown', blockKey, true);
       window.removeEventListener('resize', fit);
-      layer.remove();
+      if (!held) { layer.remove(); return; }
+      // Keep the last painted frame until Phaser presents the same ink under the modal.
+      const detach = () => {
+        scene.events.off('render', detach);
+        scene.events.off('shutdown', detach);
+        layer.remove();
+      };
+      scene.events.once('render', detach);
+      scene.events.once('shutdown', detach);
     },
   };
 }

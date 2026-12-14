@@ -25,6 +25,7 @@ import { openSaveLoad } from './SaveLoadScene';
 export class TitleScene extends Phaser.Scene {
   private newGameChoice?: Phaser.GameObjects.Container;
   private settings?: ReturnType<typeof createMenuSettings>;
+  private settingsLabel!: Phaser.GameObjects.Text;
   private menu!: Phaser.GameObjects.Container;
   private closeChoice(): void { this.newGameChoice?.destroy(true); this.newGameChoice = undefined; this.settings = undefined; }
   constructor() {
@@ -65,11 +66,14 @@ export class TitleScene extends Phaser.Scene {
 
     this.menu = this.add.container(0, 0);
     this.renderMenu(data.newEndingId);
+    // Rebuilding the translated menu must not destroy its selected launcher.
+    this.settingsLabel = settingsButton(this, this.ui('Settings', '設定'), () => this.openSettings()).text;
     // Phaser retains scene data when a later start supplies no arguments.
     delete data.newEndingId;
   }
 
   private renderMenu(newEndingId?: string): void {
+    if (this.settingsLabel?.active) this.settingsLabel.setText(this.ui('Settings', '設定'));
     this.menu.removeAll(true);
     const subtitle = this.add.text(640, 286, this.ui('A Roguelike Deckbuilder · Prototype', 'デッキ構築型ローグライク・プロトタイプ'), {
       fontFamily: GAME_FONT,
@@ -88,7 +92,6 @@ export class TitleScene extends Phaser.Scene {
     this.menu.add([subtitle, prologue, this.createPrologueEndStatus(newEndingId),
       this.createButton(640, 430, 320, 52, this.ui('New Game', 'ニューゲーム'), () => this.showNewGameChoice()),
       this.createButton(640, 496, 320, 52, this.ui('Load Game', 'セーブデータから続ける'), () => openSaveLoad(this, { mode: 'load' }), RUN_SAVES.list().length > 0),
-      settingsButton(this, this.ui('Settings', '設定'), () => this.openSettings()).root,
       this.createButton(640, 562, 320, 52, this.ui('Extras', 'Extra'), () => startScreen(this, 'ExtraScene')),
     ]);
   }

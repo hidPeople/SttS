@@ -1,3 +1,4 @@
+import { createMenuConfirmation } from '../ui/menuConfirmation';
 import { openPanel, startScreen } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
 import { createAudioSettings } from '../ui/audioSettings';
@@ -11,7 +12,6 @@ import { ConversationWindow, preloadConversationAssets } from '../ui/conversatio
 import { DEFEAT_CONVERSATIONS, NOVEL_PRESENTATION } from '../data/conversations';
 import { EVENT_BATTLES } from '../data/eventBattles';
 import Phaser from 'phaser';
-import { localizeGameText as localize } from '../models/gameText';
 import { SETTINGS_STATE, text as l, toggleLanguage, type LocalizedText } from '../models/localization';
 import { resetRunState, startEventBattle } from '../models/RunState';
 import { snapshotRunState, restoreRunState, RUN_STATE } from '../models/RunState';
@@ -36,6 +36,7 @@ type LocalizedTextBinding = { text: Phaser.GameObjects.Text; getText: () => stri
 
 export class DefeatEventScene extends Phaser.Scene {
   private modalOverlay!: Phaser.GameObjects.Container;
+  private confirmation?: Phaser.GameObjects.Container;
   private modalBack?: () => void;
   private conversation?: ConversationWindow;
   private localizedTextBindings: LocalizedTextBinding[] = [];
@@ -75,7 +76,7 @@ export class DefeatEventScene extends Phaser.Scene {
     });
     KeyboardNavigation.for(this).configure({
       filter: () => !this.conversation?.transitioning && !this.conversation?.logActive,
-      scope: () => this.modalOverlay?.visible ? this.modalOverlay : undefined,
+      scope: () => this.confirmation ?? (this.modalOverlay?.visible ? this.modalOverlay : undefined),
       escape: () => this.goBack(),
     });
     this.localizedTextBindings = [];
@@ -260,35 +261,16 @@ export class DefeatEventScene extends Phaser.Scene {
 
   private showConfirmDialog(message: LocalizedText, onConfirm: () => void): void {
     openPanel(this, () => {
-      this.modalBack = () => this.showSettingsMenu();
-      this.modalOverlay.removeAll(true);
-      const shade = this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x050607, 0.58);
-      shade.setInteractive();
-      const panel = this.add.rectangle(640, 360, 560, 240, 0x242a33, 0.98);
-      panel.setStrokeStyle(3, 0x758195, 0.9);
-      panel.setInteractive();
-      onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
-      const title = this.add.text(640, 285, this.uiText('Confirm', '確認'), this.centerStyle(28));
-      title.setOrigin(0.5);
-      const body = this.add.text(640, 350, localize(message), {
-        fontFamily: GAME_FONT,
-        fontSize: '20px',
-        color: '#e5edf7',
-        align: 'center',
-        wordWrap: { width: 480, useAdvancedWrap: true },
-      });
-      body.setOrigin(0.5);
-      const yes = this.createButton(545, 430, 150, 42, () => this.uiText('Yes', 'はい'), onConfirm);
-      const no = this.createButton(735, 430, 150, 42, () => this.uiText('No', 'いいえ'), () => this.showSettingsMenu(), true, 'back');
-      this.modalOverlay.add([shade, panel, title, body, yes, no]);
-      this.modalOverlay.setVisible(true);
+      this.confirmation = createMenuConfirmation(this.modalOverlay, message, onConfirm, this.createButton.bind(this));
+      this.confirmation.once('destroy', () => { this.confirmation = undefined; });
     });
   }
 
   private goBack(): void {
     if (this.conversation?.transitioning) return;
     playSe(this.modalOverlay?.visible ? 'back' : 'menu');
-    if (this.modalOverlay?.visible) (this.modalBack ?? (() => this.hideModal()))();
+    if (this.confirmation) this.confirmation.destroy();
+    else if (this.modalOverlay?.visible) (this.modalBack ?? (() => this.hideModal()))();
     else this.showSettingsMenu();
   }
 

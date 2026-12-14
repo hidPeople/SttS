@@ -208,7 +208,11 @@ export class CachedCrayonPatch extends Phaser.GameObjects.Image {
     this.accentAmount = Math.min(0.22, width * 0.04) * alpha;
     return this.refreshPaint();
   }
-  setHoverColor(color?: number): this { this.hoverColor = color; return this.refreshPaint(); }
+  setHoverColor(color?: number): this {
+    if (this.texture?.key.startsWith('panel-paint-')) return this;
+    this.hoverColor = color;
+    return this.refreshPaint();
+  }
   private refreshPaint(): this {
     const color = this.hoverColor ?? this.paintColor;
     const mix = (shift: number) => Math.round(((color >> shift) & 255) * (1 - this.accentAmount) + ((this.accentColor >> shift) & 255) * this.accentAmount);

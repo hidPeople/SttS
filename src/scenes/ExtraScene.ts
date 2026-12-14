@@ -95,6 +95,7 @@ export class ExtraScene extends Phaser.Scene {
   private eventPage = 0;
   private eventPreviewRefresh = new Map<string, () => void>();
   private tab: ExtraTab = 'events';
+  private settingsLabel!: Phaser.GameObjects.Text;
   private tabChrome!: Phaser.GameObjects.Container;
   private content!: Phaser.GameObjects.Container;
   private portraitCarousel!: Phaser.GameObjects.Container;
@@ -156,6 +157,10 @@ export class ExtraScene extends Phaser.Scene {
       } else this.moveGroup(dy > 0 ? 1 : -1);
     });
     this.showTab(this.tab);
+    this.settingsLabel = settingsButton(this, this.ui('Settings', '設定'), () => {
+      this.settings = createMenuSettings(this, () => this.showTab(this.tab), () => this.closeDialog());
+      this.dialog = this.settings.root;
+    }, 'extra-settings').text;
   }
 
   private showTab(tab: ExtraTab): void {
@@ -195,14 +200,11 @@ export class ExtraScene extends Phaser.Scene {
   }
 
   private renderTabSelector(): void {
+    if (this.settingsLabel?.active) this.settingsLabel.setText(this.ui('Settings', '設定'));
     this.tabChrome.removeAll(true);
     this.tabChrome.add([
       this.add.text(640, 42, this.ui('Extras', 'Extra'), this.style(34, '#f8fafc')).setOrigin(0.5),
       this.createButton(80, 38, 130, 38, this.ui('Back', '戻る'), () => startScreen(this, 'TitleScene'), true, false, false, 'extra-back', 'back'),
-      settingsButton(this, this.ui('Settings', '設定'), () => {
-        this.settings = createMenuSettings(this, () => this.showTab(this.tab), () => this.closeDialog());
-        this.dialog = this.settings.root;
-      }, 'extra-settings').root,
     ]);
     const tabs: Array<{ tab: ExtraTab; x: number; label: string; group: string }> = [
       { tab: 'events', x: 320, label: this.ui('Events', 'イベント一覧'), group: 'extra-tab-events' },
@@ -357,6 +359,7 @@ export class ExtraScene extends Phaser.Scene {
       root.add(frame);
       const preview = this.add.container(0, -10);
       root.add(preview);
+      frame.setData('selectionPreview', preview);
       const refresh = () => this.renderEventPreview(preview, event, unlocked);
       this.eventPreviewRefresh.set(event.conversationId, refresh);
       refresh();

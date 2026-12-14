@@ -21,7 +21,7 @@ export function settingsButton(scene: Phaser.Scene, label: string, action: () =>
   onButtonClick(bg, action, 'menu', enabled);
   KeyboardNavigation.for(scene).register(bg, { group, enabled });
   root.add([bg, text]);
-  return { root, bg };
+  return { root, bg, text };
 }
 
 export type MenuButtonLabel = string | { arrow: 'left' | 'right' };
