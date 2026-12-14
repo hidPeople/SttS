@@ -10,7 +10,7 @@ const {cardHoverPose,nextCardHoverLevel} = await server.ssrLoadModule('/src/mode
 const {CARD_HOVER} = await server.ssrLoadModule('/src/data/ui.ts');
 await server.close();
 
-const audio = {master:7,bgm:5,voice:5,se:5,muted:[],pauseOnBlur:true};
+const audio = {master:7,bgm:5,voice:5,se:5,muted:[],orgasmSe:true,pauseOnBlur:true};
 const gallery = {clearedPrologueEndingIds:[],seenConversationIds:[],seenPortraitIds:[],forcedEventsUnlocked:false,forcedPortraitsUnlocked:false};
 function memory(raw=null) {
  return {raw,writes:[],async read(){return this.raw;},async write(value){this.writes.push(value);this.raw=value;}};
@@ -26,6 +26,14 @@ test('all user choices persist together and restore independently of a new run',
  b.update({conversation:{opacity:1}});await b.flush();assert.equal(b.value.conversation.design,'paper');
  b.update({battleLogHeight:undefined});await b.flush();assert.equal('battleLogHeight' in JSON.parse(storage.raw).settings,false);
 });
+test('the orgasm sound switch is independent of volume and survives a restart',async()=>{
+ const storage=memory(),a=new UserSettingsStore();await a.initialize(storage);
+ a.update({audio:{...a.value.audio,orgasmSe:false}});
+ a.setVolume('se',8);await a.flush();
+ const b=new UserSettingsStore();await b.initialize(storage);
+ assert.deepEqual(b.value.audio,{...audio,se:8,orgasmSe:false});
+});
+
 test('new installs and invalid fields use safe defaults without erasing valid siblings',()=>{
  assert.deepEqual(normalizeUserSettings(null),{language:'ja',cardHoverLevel:0,conversation:{},gallery,audio});
  assert.deepEqual(normalizeUserSettings({language:'xx',cardHoverLevel:99,conversation:{design:'night',opacity:NaN}}),{language:'ja',cardHoverLevel:0,conversation:{design:'night'},gallery,audio});

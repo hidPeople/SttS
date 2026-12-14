@@ -147,14 +147,21 @@ export class ConversationWindow {
     this.surface.setPlayback(this.playback.mode, this.playback.progress(now));
   }
 
+  private setHidden(hidden: boolean): void {
+    if (this.hidden === hidden) return;
+    this.hidden = hidden;
+    this.window.setVisible(!hidden);
+    playSe(hidden ? 'hideText' : 'showText');
+  }
+
   private action(action: NovelAction): void {
     this.setPlaybackMode('off');
     if (!this.ready || this.blocked() || this.done) return;
     if (action === 'hide') {
       if (this.log) { this.closeLog(); return; }
-      this.hidden = !this.hidden; this.window.setVisible(!this.hidden);
+      this.setHidden(!this.hidden);
     } else if (action === 'log') {
-      this.hidden = false; this.window.setVisible(true); this.openLog();
+      this.setHidden(false); this.openLog();
     } else if (!this.log) this.next();
   }
 
@@ -168,11 +175,16 @@ export class ConversationWindow {
 
   private openLog(): void {
     if (!this.log) playSe('log');
-    this.closeLog();
+    this.closeLog(false);
     this.log = new ConversationLog(this.scene, this.pages.slice(0, this.index + 1).map(page => this.pageEntry(page)), localize(l('Message Log', 'メッセージログ')), () => this.closeLog(), this.surface.design);
   }
 
-  private closeLog(): void { this.log?.destroy(); this.log = undefined; }
+  private closeLog(byUser = true): void {
+    if (!this.log) return;
+    if (byUser) playSe('back');
+    this.log.destroy();
+    this.log = undefined;
+  }
 
   private open(): void {
     this.surface.setOpeningProgress(0);
@@ -255,7 +267,7 @@ export class ConversationWindow {
   next(): void {
     if (!this.ready || this.blocked() || this.done) return;
     if (this.log) return;
-    if (this.hidden) { this.hidden = false; this.window.setVisible(true); return; }
+    if (this.hidden) { this.setHidden(false); return; }
     if (this.index + 1 >= this.pages.length) this.close();
     else { this.index++; this.refresh(); }
   }
@@ -285,7 +297,7 @@ export class ConversationWindow {
     this.setPlaybackMode('off');
     this.scene.events.off('update', this.updatePlayback, this);
     this.controls.destroy();
-    this.closeLog();
+    this.closeLog(false);
     this.shade?.destroy();
     this.restorePortrait?.();
     this.scene.events.off('shutdown', this.cancel, this);

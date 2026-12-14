@@ -1,3 +1,4 @@
+import { playSe } from '../platform/soundEffects';
 import type Phaser from 'phaser';
 import { CARD_INSPECTION } from '../data/ui';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from './layout';
@@ -115,6 +116,7 @@ export class CardInspection {
         this.openingRelease = undefined;
         return;
       }
+      playSe('back');
       this.close();
     });
   }
@@ -124,7 +126,7 @@ export class CardInspection {
     if (!this.active) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (!event.repeat) this.close();
+    if (!event.repeat) { playSe('back'); this.close(); }
   };
 
   close(): void {

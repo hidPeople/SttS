@@ -45,6 +45,8 @@ export class RibbonHud {
   private blockHit?: { elapsed: number; before: number; after: number; broken: boolean };
   private releaseElapsed: number | undefined;
   private releaseFromMax=false;
+  private soundedOutlets?: Outlet[];
+  private lastDropSound?: 'overflowA' | 'overflow' | 'overflowD';
   private overflowStartPauses=0;
   private overflow?: { elapsed: number; duration: number; repeat: boolean; last:boolean; outlets: Outlet[]; floor:number };
   private rim?: RimState;
@@ -214,7 +216,6 @@ export class RibbonHud {
     const run={elapsed:0,duration:runDuration,repeat:mode!=='once',
       last:mode==='last',outlets:createPlayerOverflow(),floor:clamp(this.sources.epReserveFill.scaleX)};
     this.overflow=run;
-    playSe('overflow');
     // Ending the flash stops repetition, not the in-flight overflow. A newer
     // climax replaces this run; an older stop callback must not affect it.
     return ()=>{if(this.overflow===run)run.repeat=false;};
@@ -245,7 +246,6 @@ export class RibbonHud {
         if(!run.repeat)this.overflow=undefined;
         else if(!this.overflowStartPauses&&!this.overflowBlocked()){
           run.elapsed=0;run.outlets=createPlayerOverflow();
-          playSe('overflow');
         }
       }
     }
@@ -319,7 +319,18 @@ export class RibbonHud {
       ribbon(ctx,w,h,ep+spread,bright?['#ffc0e0','#ffd1ea','#fff1f9']:STYLE.epColors,this.clock/1000,true,Boolean(release)&&frame.releaseFromMax,frame.alpha,bend,frame);
       reserve(ctx,w,h,floor,bend);
       if(this.player)this.paintLabel(ctx,'EP','#ffc9eb');
-      if(frame.overflow)playerDrain(ctx,0,0,w,h,frame.overflow.elapsed/frame.overflow.duration,floor,true,frame.overflow.outlets,bend);
+      if(frame.overflow){
+        const {elapsed,duration,outlets}=frame.overflow;
+        const progress=elapsed/duration;
+        // The presented EP frame trails the battle clock. Sound the first visible outlet only.
+        if(this.soundedOutlets!==outlets && floor<1 && progress>0 && progress<1 && outlets.some(outlet=>progress>=outlet.delay)){
+          this.soundedOutlets=outlets;
+          const choices=(['overflowA','overflow','overflowD'] as const).filter(id=>id!==this.lastDropSound);
+          this.lastDropSound=choices[Math.floor(Math.random()*choices.length)];
+          playSe(this.lastDropSound);
+        }
+        playerDrain(ctx,0,0,w,h,progress,floor,true,outlets,bend);
+      }
     }
     if(release)enemyEjection(ctx,0,0,w,h,release.pulses,true);
     // Keep the boundary above droplets. No floor caption or extra vertical lane.

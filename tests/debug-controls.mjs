@@ -22,7 +22,7 @@ const code = ts.transpileModule(declarations.map(node => node.getText(source).re
 let enabled = true;
 const run = { relicIds: [] };
 deps.Phaser = { Math: { Clamp: (value, min, max) => Math.max(min, Math.min(max, value)) } };
-Object.assign(deps, { isDebugMode: () => enabled, RUN_STATE: run, GAME_FONT: 'test', showSettingsMenuFromDebug: scene => scene.showSettingsMenu() });
+Object.assign(deps, { playSe() {}, isDebugMode: () => enabled, RUN_STATE: run, GAME_FONT: 'test', showSettingsMenuFromDebug: scene => scene.showSettingsMenu() });
 const api = new Function(...Object.keys(deps), `${code}; return { ${names.join(',')} };`)(...Object.values(deps));
 const player = () => new deps.Player(deps.PLAYER_DEFINITION);
 const scene = () => ({ player: player() });
@@ -106,13 +106,14 @@ test('debug panel back action and primary backdrop click both go up exactly one 
   for (const [parent, destination] of [[undefined, 'settings'], [() => visits.push('enemy'), 'enemy']]) {
     visits.length = 0;
     const { shade, back } = api.createDebugPanel(scene, '', 600, 400, parent);
-    assert.equal(scene.modalBack, back);
+    assert.equal(typeof back, 'function');
     shade.release({ button: 2 }); // The scene handles the right click once.
     shade.release({ button: 1 });
     assert.deepEqual(visits, []);
     scene.modalBack();
     shade.release({ button: 0 });
-    assert.deepEqual(visits, [destination, destination]);
+    back();
+    assert.deepEqual(visits, [destination, destination, destination]);
   }
 });
 

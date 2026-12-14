@@ -20,7 +20,7 @@ const names = ['runTurnStartHooks', 'applyStatusToCombatant', 'removeStatusByEff
   'touchPortraitSigil', 'applyExclusiveStatus', 'highestStatusInGroup', 'nextStatusForGroup', 'statusForGroupRank', 'maxStatusGroupRank'];
 const methods = names.map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join(' ');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-const dependencies = { Enemy, STATUS_DESCRIPTIONS, statusTargetAllowed, EFFECT_TIMINGS, localize, makeEffect, idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, statusTriggersForTiming,
+const dependencies = { playSe() {}, Enemy, STATUS_DESCRIPTIONS, statusTargetAllowed, EFFECT_TIMINGS, localize, makeEffect, idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, statusTriggersForTiming,
   FLAVOR_EVENTS: modules.FLAVOR_EVENTS, PORTRAIT_TOUCH: modules.PORTRAIT_TOUCH, evaluateConditions: modules.evaluateConditions, l: modules.text };
 const Harness = new Function(...Object.keys(dependencies), code + '; return Harness;')(...Object.values(dependencies));
 function fresh() {

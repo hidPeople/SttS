@@ -145,6 +145,36 @@ test('Charm ticks once per acting enemy even when a binding action takes priorit
  assert.equal(grunt.hasStatus('Charm'), false);
 });
 
+test('both slimes keep self-applied Charm for the next action, then spend it', async () => {
+ for (const id of ['slime','aphrodisiacSlime']) {
+   const h = fresh();
+   const slime = new Enemy(ENEMY_DEFINITIONS[id], () => 0);
+   h.enemies = [slime];
+   h.enemyViews = [{enemy:slime}];
+   h.selectEnemyByEnemy = enemy => { h.enemy = enemy; };
+   h.time = {now:0,delayedCall(){}};
+   h.addFlavorEvent = () => new Set(['narration']);
+   h.combatantDisplayName = enemy => enemy.name;
+   h.enemyIntentChancePassed = () => true;
+   for(const key of ['wait','prefetchPlayerPortraitEffects','updateEnemySprite','updateEnemyClickArea','addBattleLogSpacing','selectNextAliveEnemy']) h[key]=()=>{};
+   const cling = slime.definition.intents.find(intent => intent.id === 'cling');
+   const current = slime.currentIntent.bind(slime);
+   slime.currentIntent = () => cling;
+   h.executeEffects = async effects => {
+     for (const effect of effects) if (effect.kind==='status' && effect.target==='self') slime.addStatus(effect.status,effect.stacks);
+   };
+   await h.enemyAction();
+   assert.equal(slime.statuses.get('Charm'),1,id);
+   await h.enemyAction();
+   assert.equal(slime.statuses.get('Charm'),1,'reapplication spends only the previous turn');
+   slime.currentIntent = current;
+   assert.equal(current(h.player,h.enemies).causedByStatus,'Charm');
+   h.executeEffects = async () => {};
+   await h.enemyAction();
+   assert.equal(slime.hasStatus('Charm'),false);
+ }
+});
+
 test('enemy start intervals charge only the remaining simulation time and never delay a long action', async () => {
  for (const [elapsed, expectedGap] of [
    [0, 1000], [550, 450], [350, 650], [1000, 0], [2200, 0],

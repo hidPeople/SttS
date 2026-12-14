@@ -1005,6 +1005,10 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>endTurn</code> | 必須 | <code>string</code> |  |
 | <code>tip</code> | 必須 | <code>string</code> |  |
 | <code>log</code> | 必須 | <code>string</code> |  |
+| <code>galleryStep</code> | 必須 | <code>string</code> |  |
+| <code>hideText</code> | 必須 | <code>string</code> |  |
+| <code>showText</code> | 必須 | <code>string</code> |  |
+| <code>save</code> | 必須 | <code>string</code> |  |
 | <code>draw</code> | 必須 | <code>string</code> |  |
 | <code>handHover</code> | 必須 | <code>string</code> |  |
 | <code>use</code> | 必須 | <code>string</code> |  |
@@ -1014,10 +1018,14 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>strike</code> | 必須 | <code>string</code> |  |
 | <code>crescent</code> | 必須 | <code>string</code> |  |
 | <code>slice</code> | 必須 | <code>string</code> |  |
+| <code>overflowA</code> | 必須 | <code>string</code> |  |
 | <code>overflow</code> | 必須 | <code>string</code> |  |
-| <code>sigil</code> | 必須 | <code>string</code> |  |
+| <code>overflowD</code> | 必須 | <code>string</code> |  |
+| <code>sigil</code> | 必須 | <code>string[]</code> |  |
+| <code>orgasmSigil</code> | 必須 | <code>string[]</code> |  |
+| <code>blackLove</code> | 必須 | <code>string[]</code> |  |
 | <code>love</code> | 必須 | <code>string</code> |  |
-| <code>blackLove</code> | 必須 | <code>string</code> |  |
+| <code>loveMany</code> | 必須 | <code>string</code> |  |
 | <code>splat</code> | 必須 | <code>string</code> |  |
 | <code>body</code> | 必須 | <code>string</code> |  |
 | <code>acid</code> | 必須 | <code>string</code> |  |
@@ -1035,6 +1043,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>vanish</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>slice</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>sigil</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>blackLove</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>hover</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>confirm</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>back</code> | 任意 | <code>Mix &#124; undefined</code> |  |
@@ -1042,6 +1051,10 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>endTurn</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>tip</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>log</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>galleryStep</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>hideText</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>showText</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>save</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>draw</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>handHover</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>use</code> | 任意 | <code>Mix &#124; undefined</code> |  |
@@ -1049,9 +1062,12 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>deny</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>strike</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>crescent</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>overflowA</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>overflow</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>overflowD</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>orgasmSigil</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>love</code> | 任意 | <code>Mix &#124; undefined</code> |  |
-| <code>blackLove</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>loveMany</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>splat</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>body</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>acid</code> | 任意 | <code>Mix &#124; undefined</code> |  |

@@ -3,7 +3,7 @@ import { USER_SETTINGS } from '../models/userSettings';
 import { localize, text } from '../models/localization';
 import { CachedCrayonPatch } from '../ui/crayon';
 import { GAME_FONT } from '../ui/fonts';
-import { onPrimaryClick } from '../ui/pointerActions';
+import { onBackdropClick } from '../ui/pointerActions';
 import { isDebugMode } from './debugMode';
 
 // DEBUG_MODE_START
@@ -39,7 +39,7 @@ function clearHistory(kind: keyof typeof historyActions): void {
 }
 
 export function appendDebugHistoryButtons(scene: Phaser.Scene, root: Phaser.GameObjects.Container, menu: {
-  button: (y: number, caption: string, action: () => void, x: number, width: number, danger?: boolean) => void;
+  button: (y: number, caption: string, action: () => void, x: number, width: number, danger?: boolean, height?: number, sound?: 'confirm' | 'back') => void;
   openSubmenu: () => void;
   showMenu: () => void;
   refreshScene: () => void;
@@ -56,10 +56,10 @@ export function appendDebugHistoryButtons(scene: Phaser.Scene, root: Phaser.Game
     menu.button(325 + index * 63, localize(action.label), () => {
       menu.openSubmenu();
       const shade = scene.add.rectangle(640, 360, 1280, 720, 0x050607, 0.75).setInteractive();
-      onPrimaryClick(shade, menu.showMenu);
+      onBackdropClick(shade, menu.showMenu);
       const panel = new CachedCrayonPatch(scene, 640, 360, 720, 230, 0x242a33).setInteractive();
       root.add([shade, panel, label(640, 322, localize(action.question), 21, '#f8fafc')]);
-      menu.button(415, localize(text('Cancel', 'キャンセル')), menu.showMenu, 535, 180);
+      menu.button(415, localize(text('Cancel', 'キャンセル')), menu.showMenu, 535, 180, false, 44, 'back');
       menu.button(415, localize(text('Delete', '削除する')), () => {
         clearHistory(kind);
         menu.refreshScene();

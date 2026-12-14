@@ -4,18 +4,47 @@ import test from 'node:test';
 import { createServer } from 'vite';
 
 const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
-const { SE_FILES, intentSound, impactSound } = await server.ssrLoadModule('/src/data/soundEffects.ts');
+const { SE_FILES, SE_MIX, intentSound, impactSound } = await server.ssrLoadModule('/src/data/soundEffects.ts');
 const { ENEMY_DEFINITIONS } = await server.ssrLoadModule('/src/data/enemies.ts');
 const { SoundEffects } = await server.ssrLoadModule('/src/platform/soundEffects.ts');
 const { USER_SETTINGS, audioGain } = await server.ssrLoadModule('/src/models/userSettings.ts');
 await server.close();
 
 test('all configured cues have real MP3 assets and the selected softened takes', () => {
-  for (const name of Object.values(SE_FILES)) assert.ok(fs.statSync('assets/se/' + name + '.mp3').size > 0, name);
+  for (const name of Object.values(SE_FILES).flat()) assert.ok(fs.statSync('assets/se/' + name + '.mp3').size > 0, name);
   assert.deepEqual(['hover','handHover','draw','discard','vanish'].map(key => SE_FILES[key]),
     ['hover-B-soft','lift-A-soft','draw-A-soft','discard-A-soft','vanish-A-soft']);
-  assert.deepEqual([SE_FILES.sigil,SE_FILES.overflow,SE_FILES.endTurn,SE_FILES.strike],
-    ['sigil-H','epDrops-C','end-A2','strike-B']);
+  assert.deepEqual([SE_FILES.overflow,SE_FILES.endTurn,SE_FILES.strike],
+    ['epDrops-C','end-A2','strike-B']);
+});
+
+test('Layered heartbeat D randomly selects one of three intervals for touch, sigil and BlackLove', async t => {
+  let random = 0;
+  t.mock.method(Math,'random',()=>random);
+  const played = [], decoded = [];
+  const context = {
+    state:'running', currentTime:1,
+    createGain:()=>({ gain:{value:1}, connect(){}, disconnect(){} }),
+    createBufferSource:()=>({ connect(node){ return node; }, start(){ played.push(this.buffer); } }),
+    async decodeAudioData(data){ const name = Buffer.from(data).toString(); decoded.push(name); return name; },
+  };
+  const urls = Object.fromEntries(Object.values(SE_FILES).flat().map(name=>[name,'data:text/plain,'+name]));
+  const audio = new SoundEffects(context,urls);
+  try {
+    for (const key of ['sigil','orgasmSigil','blackLove']) {
+      const type = key==='blackLove'?'blackLove':'sigil';
+      const names = [160,180,200].map(gap=>type+'-smooth-'+gap);
+      assert.deepEqual(SE_FILES[key],names);
+      const start = played.length;
+      for (const value of [0,0.5,0.999,0.1]) {
+        random = value;
+        context.currentTime += 1;
+        await audio.play(key);
+      }
+      assert.deepEqual(played.slice(start),[...names,names[0]]);
+      for(const name of names)assert.equal(decoded.filter(file=>file===name).length,1);
+    }
+  } finally { audio.dispose(); }
 });
 
 test('every existing slime move resolves by ID in all pools, with no extra generic heart on impact', () => {
@@ -23,9 +52,11 @@ test('every existing slime move resolves by ID in all pools, with no extra gener
     const enemy = ENEMY_DEFINITIONS[id];
     for (const intent of [...enemy.intents, ...enemy.intents_E, ...(enemy.intents_B ?? [])]) {
       assert.ok(intentSound(id, intent.id, true), id + '/' + intent.label.en);
+      assert.equal(impactSound('strike', { source:'enemyIntent', sourceId:id, intent }), undefined);
       assert.equal(impactSound('love', { source:'enemyIntent', sourceId:id, intent }), undefined);
     }
   }
+  assert.deepEqual(impactSound('strike', {source:'enemyIntent',sourceId:'grunt',intent:{id:'attack'}}),{sound:'strike'});
   assert.equal(intentSound('slime','cling',true), 'acid');
   assert.equal(intentSound('aphrodisiacSlime','cling',true), 'thick');
   assert.deepEqual(intentSound('slimeColony','cover',true), [{sound:'impact'},{sound:'splat'}]);
@@ -45,12 +76,12 @@ test('SE uses one decode per asset, shares layer timing, softens bursts and obse
       start(time) { events.push({time, level:this.node.gain.value}); } }),
     async decodeAudioData() { decodes++; return {}; },
   };
-  const urls = Object.fromEntries(Object.values(SE_FILES).map(name => [name,'data:audio/mpeg;base64,AA==']));
+  const urls = Object.fromEntries(Object.values(SE_FILES).flat().map(name => [name,'data:audio/mpeg;base64,AA==']));
   const audio = new SoundEffects(context,urls);
   const saved = USER_SETTINGS.value.audio;
   try {
     await audio.play(intentSound('slimeColony','doubleParasite',true));
-    assert.deepEqual(events,[{time:1,level:1},{time:1.095,level:0.46}]);
+    assert.deepEqual(events,[{time:1,level:SE_MIX.squeeze.gain},{time:1.095,level:SE_MIX.squeeze.gain*0.46}]);
     const count = decodes;
     context.currentTime = 2;
     await audio.play('squeeze');
@@ -71,9 +102,19 @@ test('SE uses one decode per asset, shares layer timing, softens bursts and obse
     USER_SETTINGS.setVolume('se',8);
     await audio.play('confirm');
     assert.equal(events.length,7);
+    USER_SETTINGS.update({audio:{...USER_SETTINGS.value.audio,orgasmSe:false}});
+    await audio.play('orgasmSigil'); await audio.play('overflowA'); await audio.play('overflow'); await audio.play('overflowD'); await audio.play('blackLove');
+    assert.equal(events.length,7);
+    await audio.play('sigil'); // direct touch
+    assert.equal(events.length,8);
+    assert.equal(events.at(-1).level,1.65);
+    USER_SETTINGS.update({audio:{...USER_SETTINGS.value.audio,orgasmSe:true}});
+    context.currentTime += 0.5;
+    await audio.play('orgasmSigil');
+    assert.equal(events.at(-1).level,1);
     USER_SETTINGS.toggleAudioMute('master');
     await audio.play('back');
-    assert.equal(events.length,7);
+    assert.equal(events.length,9);
   } finally {
     USER_SETTINGS.update({audio:saved});
     audio.dispose();

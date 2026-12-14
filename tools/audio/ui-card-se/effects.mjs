@@ -8,7 +8,7 @@ export const effectRows=[
   ['blackLove','BlackLove',['沈む鼓動',490],['ひびの響き',464],['翳る光',611],['吸い込み',532],-27],
 ];
 
-export function makeEffect(id,j,{random,bend,swipe,rush,glass,bubble},{dryHeartbeat=false}={}){
+export function makeEffect(id,j,{random,bend,swipe,rush,glass,bubble},{dryHeartbeat=false,beats}={}){
   // Sparse, upward-bending resonances in a bed of narrow, uneven water noise.
   function drop(at,hz,gain,length=54,sweep=1.95){
     bend(at,length,hz*.68,hz*sweep,gain,1.8,5.2,2.3);
@@ -83,9 +83,8 @@ export function makeEffect(id,j,{random,bend,swipe,rush,glass,bubble},{dryHeartb
     ],
     blackLove:[
       ()=>{
-        bend(0,143,217,83,.72,6,4,4);
-        bend(122,277,178,61,.8,10,4,3);
-        if(!dryHeartbeat)swipe(109,256,1280,230,.61);
+        for(const pulse of beats??[[0,143,217,83,.95,6,4,4],[122,225,178,61,.8,10,4,3]])bend(...pulse);
+        if(!dryHeartbeat)swipe(109,200,1280,230,.13);
       },
       ()=>{glass(19,839,.35,295,4);glass(42,871,.19,224,3);glass(118,444,.23,335,13);swipe(0,236,3190,250,.75,1.1,.23,2)},
       ()=>{halo(8,592,446,227,.47,63);halo(87,490,629,329,.17,71);bend(0,291,238,113,.38,4,6,2)},

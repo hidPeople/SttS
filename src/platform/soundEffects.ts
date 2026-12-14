@@ -21,7 +21,8 @@ export class SoundEffects {
   }
 
   private buffer(key: SoundEffect): Promise<AudioBuffer | undefined> {
-    const name = SE_FILES[key];
+    const files = SE_FILES[key];
+    const name = typeof files === 'string' ? files : files[Math.floor(Math.random() * files.length)];
     let pending = this.buffers.get(name);
     if (!pending) {
       pending = (async () => {
@@ -47,13 +48,14 @@ export class SoundEffects {
     if (!parts.length) return;
     const key = parts[0].sound;
     const mix = SE_MIX[key];
+    if (mix?.orgasmOnly && !USER_SETTINGS.value.audio.orgasmSe) return;
     const group = mix?.group ?? key;
     const at = ctx.currentTime;
     const elapsed = (at - (this.last.get(group) ?? -Infinity)) * 1000;
     // Coalesce same-frame events, but keep intentional layers on one shared clock.
     if (elapsed < (mix?.gapMs ?? 12)) return;
     this.last.set(group, at);
-    const volume = (mix?.gain ?? 1) * (elapsed < 245 ? mix?.repeatGain ?? 1 : 1);
+    const repeat = elapsed < 245 ? mix?.repeatGain ?? 1 : 1;
     const buffers = await Promise.all(parts.map(layer => this.buffer(layer.sound)));
     const now = ctx.currentTime;
     if (ctx.state !== 'running' || now - at > 0.18 || !this.output.gain.value) return;
@@ -63,7 +65,7 @@ export class SoundEffects {
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       const level = ctx.createGain();
-      level.gain.value = volume * (layer.gain ?? 1);
+      level.gain.value = repeat * (SE_MIX[layer.sound]?.gain ?? 1) * (layer.gain ?? 1);
       source.connect(level).connect(this.output);
       source.onended = () => { source.disconnect(); level.disconnect(); };
       source.start(now + (layer.delayMs ?? 0) / 1000);

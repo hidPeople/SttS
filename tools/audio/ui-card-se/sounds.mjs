@@ -37,20 +37,20 @@ export const sigilBlends=[
   {key:'H',title:'鼓動の余韻',tailOnly:true},
 ];
 export function mixSigil({beat,halo,delay,tailOnly}){
-  const heart=makeSound('blackLove',0), light=makeSound('sigil',0);
+  const heart=synthesize('blackLove',0), light=makeSound('sigil',0);
   if(tailOnly){
     // Keep the original attacks. Fade only the noise layer after the
     // second beat, then ease into the decaying part of the halo.
-    const dry=makeSound('blackLove',0,{dryHeartbeat:true});
+    const dry=synthesize('blackLove',0,{dryHeartbeat:true});
     const out=Buffer.alloc(light.length);
     const fade=(k,start,end)=>.5-.5*Math.cos(Math.PI*limit((k-n(start))/(n(end)-n(start))));
     for(let k=0;k<out.length/2;k++){
       const i=k*2, clean=fade(k,150,195);
       const pulse=i<heart.length?heart.readInt16LE(i)*(1-clean)+dry.readInt16LE(i)*clean:0;
-      const tail=light.readInt16LE(i)*fade(k,175,295);
-      out.writeInt16LE(Math.round(pulse+tail),i);
+      const tail=light.readInt16LE(i)*fade(k,175,295)*.38;
+      out.writeInt16LE(Math.round(pulse*1.12+tail),i);
     }
-    return out;
+    return emphasizeBeats(out,dry,1.12);
   }
   const shift=n(delay)*2;
   const mixed=Buffer.alloc(Math.max(heart.length,light.length+shift));
@@ -85,7 +85,24 @@ export const turnVariants = [
 const pi = Math.PI, tau = 2*pi, n = ms => Math.round(ms*rate/1000);
 const limit = x => Math.max(0,Math.min(1,x));
 
+// Add only the two dry beats (0 and 122 ms). Leave the swipe and halo at their original levels.
+export function emphasizeBeats(pcm,dry,level=1) {
+  const start=n(175), end=n(225);
+  for(let k=0;k<end;k++){
+    const extra=1.35*level*(.5+.5*Math.cos(Math.PI*limit((k-start)/(end-start))));
+    const i=2*k;
+    pcm.writeInt16LE(Math.round(pcm.readInt16LE(i)+extra*dry.readInt16LE(i)),i);
+  }
+  return pcm;
+}
+
 export function makeSound(id, family, options) {
+  const pcm=synthesize(id,family,options);
+  return id==='blackLove' && family===0 && !options?.dryHeartbeat
+    ? emphasizeBeats(pcm,synthesize(id,family,{dryHeartbeat:true})) : pcm;
+}
+
+function synthesize(id, family, options) {
   const row=gestures.find(g=>g[0]===id);
   const variant=id==='end' && turnVariants[family-4];
   const duration=variant?variant[2]:row[family+2][1];
@@ -260,6 +277,6 @@ export function makeSound(id, family, options) {
   }
   const gain=Math.min(.57/max,10**((variant?variant[3]:row[6])/20)/Math.sqrt(top/window));
   const samples=Buffer.alloc(audio.length*2);
-  audio.forEach((x,i)=>samples.writeInt16LE(Math.round(gain*x*32767),i*2));
+  audio.forEach((x,i)=>samples.writeInt16LE(Math.round(gain*x*32767*(id==='blackLove' && family===0 ? 1.24 : 1)),i*2));
   return samples;
 }

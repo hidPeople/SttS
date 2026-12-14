@@ -71,20 +71,24 @@ export function createAudioSettings(
   let parentScope: Phaser.GameObjects.Container | undefined;
   scene.events.once('postupdate', () => { if (root.active && root.parentContainer) { parentScope = root.parentContainer; nav.setScopeMove(parentScope, move); } });
   root.once('destroy', () => { nav.clearScopeMove(root); if (parentScope) nav.clearScopeMove(parentScope); });
-  const caption = label(0, 477, ui('Pause audio when the window is inactive', 'ウインドウ非アクティブ時に再生を止める'), 20).setOrigin(0, 0.5);
-  const left = 640 - (caption.width + 36) / 2;
-  caption.x = left + 36;
-  const check = scene.add.rectangle(640, 477, caption.width + 60, 46, 0, 0).setInteractive({ useHandCursor: true });
-  const box = scene.add.graphics();
-  const toggle = () => USER_SETTINGS.update({ audio: { ...USER_SETTINGS.value.audio, pauseOnBlur: !USER_SETTINGS.value.audio.pauseOnBlur } });
-  onButtonClick(check, toggle); nav.register(check, { group: 'audio' }); root.add([check, caption, box]);
-  refreshers.push(() => {
-    const checked = USER_SETTINGS.value.audio.pauseOnBlur;
-    box.clear().fillStyle(checked ? 0x478275 : 0x192431).fillRoundedRect(left, 465, 24, 24, 4);
-    box.lineStyle(2, 0xc3d1df).strokeRoundedRect(left, 465, 24, 24, 4);
-    if (checked) box.lineStyle(3, 0xffffff).beginPath().moveTo(left + 5, 477).lineTo(left + 10, 482).lineTo(left + 19, 471).strokePath();
-  });
-  button(640, 551, 200, ui('Back', '戻る'), back);
+  const checkbox = (key: 'orgasmSe' | 'pauseOnBlur', y: number, text: string) => {
+    const caption = label(0, y, text, 20).setOrigin(0, 0.5);
+    const left = 640 - (caption.width + 36) / 2;
+    caption.x = left + 36;
+    const check = scene.add.rectangle(640, y, caption.width + 60, 42, 0, 0).setInteractive({ useHandCursor: true });
+    const box = scene.add.graphics();
+    const toggle = () => USER_SETTINGS.update({ audio: { ...USER_SETTINGS.value.audio, [key]: !USER_SETTINGS.value.audio[key] } });
+    onButtonClick(check, toggle); nav.register(check, { group: 'audio' }); root.add([check, caption, box]);
+    refreshers.push(() => {
+      const checked = USER_SETTINGS.value.audio[key];
+      box.clear().fillStyle(checked ? 0x478275 : 0x192431).fillRoundedRect(left, y - 12, 24, 24, 4);
+      box.lineStyle(2, 0xc3d1df).strokeRoundedRect(left, y - 12, 24, 24, 4);
+      if (checked) box.lineStyle(3, 0xffffff).beginPath().moveTo(left + 5, y).lineTo(left + 10, y + 5).lineTo(left + 19, y - 6).strokePath();
+    });
+  };
+  checkbox('orgasmSe', 457, ui('Enable sound effects during orgasm', '絶頂時の効果音を有効にする'));
+  checkbox('pauseOnBlur', 505, ui('Pause audio when the window is inactive', 'ウインドウ非アクティブ時に再生を止める'));
+  button(640, 562, 200, ui('Back', '戻る'), back);
   const refresh = () => refreshers.forEach(fn => fn());
   const unsubscribe = USER_SETTINGS.subscribe(refresh); root.once('destroy', unsubscribe); refresh();
   return root;

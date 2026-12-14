@@ -96,7 +96,7 @@ export class ConversationSurface {
     const closePaint = new CrayonPatch(scene, 0, 0, 35, 30, 0x26364a, .92, { animateChanges: false, surface: 'button' });
     const cross = scene.add.graphics().lineStyle(1.5, 0xf6ece0).lineBetween(-5, -5, 5, 5).lineBetween(5, -5, -5, 5);
     const closeHit = scene.add.rectangle(0, 0, 38, 34, 0, 0).setInteractive({ useHandCursor: true });
-    onPrimaryClick(closeHit, (_p, _x, _y, event: Phaser.Types.Input.EventData) => { event?.stopPropagation(); if (this.dragging) { this.dragging = false; return; } if (host.enabled()) { playSe('back'); host.hide(); } });
+    onPrimaryClick(closeHit, (_p, _x, _y, event: Phaser.Types.Input.EventData) => { event?.stopPropagation(); if (this.dragging) { this.dragging = false; return; } if (host.enabled()) host.hide(); });
     closeHit.on('pointerover', () => { playSe('hover'); closePaint.setHoverColor(0x57697f); });
     closeHit.on('pointerout', () => closePaint.setHoverColor());
     this.closeButton.add([closePaint, cross, closeHit]);

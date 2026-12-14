@@ -1,13 +1,21 @@
 import type { AttackAttribute, BattleEventContext } from '../models/types';
 
+// D案「厚みのある鼓動」。数字は二拍目までの間隔（ミリ秒）。
+const heartbeatFiles = (type: 'sigil' | 'blackLove') =>
+  [160, 180, 200].map(gap => `${type}-smooth-${gap}`);
+const sigilFiles = heartbeatFiles('sigil');
+
 // assets/se のファイル名（拡張子なし）。重ねる技も同じ素材を共有する。
 export const SE_FILES = {
   hover: 'hover-B-soft', confirm: 'ok-A', back: 'back-B', menu: 'open-A', endTurn: 'end-A2',
-  tip: 'hover-D', log: 'open-B',
+  tip: 'hover-D', log: 'open-B', galleryStep: 'hover-C-soft',
+  hideText: 'back-D', showText: 'ok-D', save: 'ok-C',
   draw: 'draw-A-soft', handHover: 'lift-A-soft', use: 'use-B', discard: 'discard-A-soft',
   vanish: 'vanish-A-soft', deny: 'deny-B',
   strike: 'strike-B', crescent: 'use-C', slice: 'use-D',
-  overflow: 'epDrops-C', sigil: 'sigil-H', love: 'love-A', blackLove: 'blackLove-A',
+  overflowA: 'epDrops-A', overflow: 'epDrops-C', overflowD: 'epDrops-D',
+  sigil: sigilFiles, orgasmSigil: sigilFiles, blackLove: heartbeatFiles('blackLove'),
+  love: 'love-A', loveMany: 'love-B',
   splat: 'mucus-A', body: 'mucus-B', acid: 'mucus-C', impact: 'mucus-D',
   fizz: 'aphrodisiacMucus-A', sweet: 'aphrodisiacMucus-B', thick: 'aphrodisiacMucus-C',
   magic: 'aphrodisiacMucus-D', squeeze: 'epDrops-B',
@@ -45,6 +53,7 @@ const CARD_IMPACTS: Record<string, Layer> = {
   crescentSlash: { sound: 'crescent', delayMs: 102 },
 };
 const ENEMY_IMPACTS: Record<string, Layer> = {
+  strike: { sound: 'strike' },
   slice: { sound: 'slice', delayMs: 241 },
 };
 
@@ -59,12 +68,23 @@ export function impactSound(attribute: AttackAttribute, context?: BattleEventCon
 }
 
 // 連打時の音量は直前に鳴った同種の音からの経過時間で決める。
-type Mix = { group?: string; gapMs?: number; gain?: number; repeatGain?: number };
+type Mix = { orgasmOnly?: boolean; group?: string; gapMs?: number; gain?: number; repeatGain?: number };
 const hover: Mix = { group: 'hover', gapMs: 100, repeatGain: 0.75 };
 export const SE_MIX: Partial<Record<SoundEffect, Mix>> = {
-  hover, handHover: hover,
+  hover, handHover: hover, galleryStep: { gapMs: 0, repeatGain: 0.8 },
+  confirm: { gain: 0.30 }, back: { gain: 0.48 }, menu: { gain: 0.32 }, log: { gain: 0.40 },
+  hideText: { gain: 0.42 }, showText: { gain: 0.48 }, save: { gain: 0.46 },
+  endTurn: { gain: 0.49 }, use: { gain: 0.37 }, deny: { gain: 0.55 },
+  strike: { gain: 0.74 }, crescent: { gain: 0.61 }, slice: { gain: 0.62 },
+  splat: { gain: 0.74 }, body: { gain: 0.80 }, acid: { gain: 0.80 }, impact: { gain: 0.85 },
+  fizz: { gain: 0.78 }, sweet: { gain: 0.85 }, thick: { gain: 0.75 }, magic: { gain: 0.84 }, squeeze: { gain: 0.76 },
   tip: { gapMs: 110 }, draw: { gain: 0.83, repeatGain: 0.59 },
-  discard: { gain: 0.7, repeatGain: 0.44 }, vanish: { repeatGain: 0.38 },
-  sigil: { gapMs: 420 }, overflow: { gapMs: 380 },
-  love: { gapMs: 110 }, blackLove: { gapMs: 150 },
+  discard: { gain: 0.7, repeatGain: 0.44 }, vanish: { gain: 0.65, repeatGain: 0.38 },
+  sigil: { group: 'sigil', gapMs: 180, gain: 1.65 },
+  orgasmSigil: { group: 'sigil', gapMs: 420, orgasmOnly: true },
+  overflowA: { group: 'drops', orgasmOnly: true, gapMs: 380, gain: 0.50 },
+  overflow: { group: 'drops', orgasmOnly: true, gapMs: 380, gain: 0.32 },
+  overflowD: { group: 'drops', orgasmOnly: true, gapMs: 380, gain: 0.46 },
+  love: { group: 'hearts', gapMs: 110, gain: 0.64 },
+  loveMany: { group: 'hearts', gapMs: 110, gain: 0.64 }, blackLove: { gapMs: 150, orgasmOnly: true },
 };

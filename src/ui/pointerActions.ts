@@ -15,11 +15,11 @@ export type ButtonSound = 'confirm' | 'menu' | 'back';
 
 /** Keyboard navigation emits the same hover and primary events as pointer input. */
 export function onButtonClick(object: Phaser.GameObjects.GameObject, handler: ClickHandler,
-  sound: ButtonSound = 'confirm', enabled: () => boolean = () => true): void {
+  sound: ButtonSound | false = 'confirm', enabled: () => boolean = () => true): void {
   object.on('pointerover', () => { if (enabled()) playSe('hover'); });
   onPrimaryClick(object, (pointer, ...args) => {
     if (!enabled()) return;
-    playSe(sound);
+    if (sound) playSe(sound);
     handler(pointer, ...args);
   });
 }

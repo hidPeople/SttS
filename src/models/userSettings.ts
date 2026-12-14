@@ -6,7 +6,7 @@ import type { ConversationDesign } from '../data/conversationAppearance';
 
 export const AUDIO_CHANNELS = ['master', 'bgm', 'voice', 'se'] as const;
 export type AudioChannel = typeof AUDIO_CHANNELS[number];
-type AudioPreferences = Record<AudioChannel, number> & { muted: AudioChannel[]; pauseOnBlur: boolean };
+type AudioPreferences = Record<AudioChannel, number> & { muted: AudioChannel[]; orgasmSe: boolean; pauseOnBlur: boolean };
 
 export function audioGain(audio: AudioPreferences, channel: Exclude<AudioChannel, 'master'>, maxVolume = AUDIO_SETTINGS.maxVolume): number {
   if (audio.muted.includes('master') || audio.muted.includes(channel)) return 0;
@@ -60,6 +60,7 @@ export function normalizeUserSettings(value: unknown): UserSettings {
       voice: volume(audio.voice, AUDIO_SETTINGS.defaultVoice),
       se: volume(audio.se, AUDIO_SETTINGS.defaultSe),
       muted: AUDIO_CHANNELS.filter(channel => muted.includes(channel)),
+      orgasmSe: audio.orgasmSe !== false,
       pauseOnBlur: typeof audio.pauseOnBlur === 'boolean' ? audio.pauseOnBlur : AUDIO_SETTINGS.pauseOnBlur,
     },
     language: source.language === 'en' ? 'en' : 'ja',

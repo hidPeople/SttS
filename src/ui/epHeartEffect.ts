@@ -1,3 +1,4 @@
+import { playSe } from '../platform/soundEffects';
 import type Phaser from 'phaser';
 import { EP_HEART_EFFECT, PORTRAIT_SIGIL_EFFECT } from '../data/epPresentation';
 import { DEFAULT_PORTRAIT_EP_POINTS } from '../data/characterPortraits';
@@ -58,6 +59,20 @@ export interface EpHeartFlight {
   destination: () => PortraitPoint;
 }
 
+// In a batched presentation each origin launches separately in the same update.
+const pendingHearts = new WeakMap<Phaser.Scene, number>();
+function soundHearts(scene: Phaser.Scene, count: number): void {
+  if (!count) return;
+  const pending = pendingHearts.get(scene) ?? 0;
+  pendingHearts.set(scene, pending + count);
+  if (pending) return;
+  queueMicrotask(() => {
+    const total = pendingHearts.get(scene)!;
+    pendingHearts.delete(scene);
+    playSe(total >= 4 ? 'loveMany' : 'love');
+  });
+}
+
 /** ハートだけを駆動。元のゲージTweenは変更せず、RibbonHudの表示遅延で到着と揃える。 */
 export function flyEpHearts(scene: Phaser.Scene, flight: EpHeartFlight): Promise<void> {
   const cfg = EP_HEART_EFFECT;
@@ -78,6 +93,7 @@ export function flyEpHearts(scene: Phaser.Scene, flight: EpHeartFlight): Promise
         curve: cfg.curveHeight * (0.65 + Math.random() * 0.7), bend: Math.random() * 2 - 1 };
     });
   });
+  soundHearts(scene, particles.length);
   return new Promise(resolve => {
     const state = { progress: 0 };
     let settled = false;

@@ -166,8 +166,20 @@ test('background dim changes over 500 ms and refresh does not restart the transi
  h.c.next();assert.equal(h.c.dimTarget,0);assert.equal(h.tweens.at(-1).duration,500);
  const last=h.tweens.at(-1);h.c.refresh();assert.equal(h.tweens.at(-1),last);
 });
+test('battle and novel windows sound once per hide, restore and log exit',()=>{
+ for(const battle of [false,true]){
+   const h=setup(null,battle); h.complete();
+   h.c.surface.host.hide();h.c.action('advance');
+   h.c.action('log');h.c.log.onClose();
+   h.c.action('log');h.c.action('hide');
+   assert.deepEqual(h.sounds,['hideText','showText','log','back','log','back']);
+   h.scene.events.emit('shutdown');
+ }
+});
+
 test('hidden window restores without advancing, log contains only reached pages, and hide closes log alone',()=>{
  const h=setup(null);h.complete();h.c.action('hide');assert.equal(h.c.window.visible,false);
+ assert.deepEqual(h.sounds,['hideText']);
  h.c.controls.host.skip();assert.equal(h.c.index,0);
  h.c.action('advance');assert.equal(h.c.window.visible,true);assert.equal(h.c.index,0);
  h.c.action('advance');assert.equal(h.c.index,1);
@@ -175,7 +187,9 @@ test('hidden window restores without advancing, log contains only reached pages,
  assert.equal(h.c.log.entries.length,2);assert.equal(h.c.logActive,true);
  h.c.action('advance');h.c.controls.host.skip();assert.equal(h.c.index,1);
  const log=h.c.log;h.c.action('hide');assert.equal(log.root.active,false);assert.equal(h.c.logActive,false);assert.equal(h.c.window.visible,true);
+ assert.deepEqual(h.sounds.slice(-2),['log','back']);
  h.c.action('hide');h.c.action('hide');assert.equal(h.c.window.visible,true);assert.equal(h.c.index,1);
+ assert.deepEqual(h.sounds.slice(-2),['hideText','showText']);
  h.scene.events.emit('shutdown');assert.equal(h.c.controls.destroyed,true);
 });
 

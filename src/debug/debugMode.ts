@@ -1,3 +1,4 @@
+import { playSe } from '../platform/soundEffects';
 import { GAME_FONT } from '../ui/fonts';
 import { onPrimaryClick } from '../ui/pointerActions';
 import Phaser from 'phaser';
@@ -599,8 +600,8 @@ function createDebugPanel(scene: DebugScene, label: string, width: number, heigh
   back: () => void;
 } {
   const shade = scene.createMenuShade(0.62);
-  const back = () => parent(scene);
-  scene.modalBack = back;
+  const back = () => { playSe('back'); parent(scene); };
+  scene.modalBack = () => parent(scene); // goBack already plays the sound for right click / Esc.
   onPrimaryClick(shade, back);
   const panel = scene.add.rectangle(640, 360, width, height, 0x1d2633, 0.98);
   panel.setStrokeStyle(3, 0xfacc15, 0.95);

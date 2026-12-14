@@ -11,6 +11,7 @@ const { characterPortraitAssets } = await server.ssrLoadModule('/src/models/port
 const { EP_HEART_EFFECT } = await server.ssrLoadModule('/src/data/epPresentation.ts');
 const { statusApplicationVisual } = await server.ssrLoadModule('/src/models/statusApplicationVisual.ts');
 const { STATUS_DESCRIPTIONS } = await server.ssrLoadModule('/src/data/statuses.ts');
+const {SoundEffects,installSoundEffects}=await server.ssrLoadModule('/src/platform/soundEffects.ts');
 await server.close();
 
 function sceneFixture(loaded=true) {
@@ -106,6 +107,23 @@ test('static hearts choose supplied textures, retain aspect ratio and finish aft
   tweens[0].complete();await task;
   assert.ok(Math.abs(images[0].setPositionArgs[0]-100)<1e-9);assert.ok(Math.abs(images[0].setPositionArgs[1]-20)<1e-9);assert.ok(images.every(i=>!i.active));assert.equal(scene.events.listenerCount('shutdown'),0);
   assert.deepEqual(heartPosition({x:0,y:0},{x:20,y:30},{x:100,y:50},1,1,.25),{x:100,y:50});
+});
+
+test('EP flights choose A below four and B from four hearts across simultaneous origins',async t=>{
+ const calls=[];
+ t.mock.method(SoundEffects.prototype,'buffer',async()=>undefined);
+ t.mock.method(SoundEffects.prototype,'play',async cue=>{calls.push(cue);});
+ const dispose=installSoundEffects({createGain:()=>({gain:{},connect(){},disconnect(){}})});
+ try {
+   const {scene,tweens}=sceneFixture();
+   const fly=count=>flyEpHearts(scene,{origins:[{x:0,y:0}],countPerOrigin:count,destination:()=>({x:30,y:20})});
+   const tasks=[fly(0),fly(3)];await Promise.resolve();
+   tasks.push(fly(2),fly(2));await Promise.resolve();
+   tasks.push(fly(4));await Promise.resolve();
+   for(const tween of tweens)tween.complete();
+   await Promise.all(tasks);
+   assert.deepEqual(calls,['love','loveMany','loveMany']);
+ } finally {dispose();}
 });
 
 test('missing texture, zero-particle fractional chunk and shutdown settle cleanly',async()=>{

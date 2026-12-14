@@ -40,7 +40,7 @@ export class ConversationLog {
     const closeHit = scene.add.rectangle(0, 0, 38, 34, 0, 0).setInteractive({ useHandCursor: true });
     const closeLog = (pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
       markPointerActionHandled(pointer);
-      event?.stopPropagation(); playSe('back'); onClose();
+      event?.stopPropagation(); onClose();
     };
     onPrimaryClick(shield, closeLog);
     onPrimaryClick(closeHit, closeLog);

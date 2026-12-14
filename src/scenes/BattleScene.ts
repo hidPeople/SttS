@@ -1163,6 +1163,7 @@ export class BattleScene extends Phaser.Scene {
     });
     this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PortraitSigilTouch, context);
 
+    playSe('sigil');
     if (!aroused && count === 3) {
       await this.executeEffects([makeEffect('status', 'player', 1, { status: 'TurnedOn' })], context);
       return;
@@ -1800,6 +1801,7 @@ export class BattleScene extends Phaser.Scene {
       const onRoll = localY >= roll.y && localY < roll.y + roll.displayHeight && localX >= roll.x && localX <= roll.x + roll.displayWidth;
       if (!insideLog && !onRoll) {
         lastTap = undefined;
+        playSe('back');
         this.closeLogHistoryMode();
       }
     });
@@ -3126,7 +3128,7 @@ export class BattleScene extends Phaser.Scene {
               .map(entry => entry.relic.id));
           }
           const show = (total: number) => {
-            if (attribute !== 'love') this.playDamageEffect(attribute, this.enemyEffectX(target), this.enemyEffectY(target), total);
+            if (attribute !== 'love') this.playDamageEffect(attribute, this.enemyEffectX(target), this.enemyEffectY(target), total, context);
             this.showDamageNumber(total, this.enemyEffectX(target), this.enemyEffectY(target), 'ep');
             this.addEpDamageBattleLog(target, total);
           };
@@ -3184,7 +3186,7 @@ export class BattleScene extends Phaser.Scene {
           }
         }
         const show = (total: number) => {
-          if (attribute !== 'love') this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), total);
+          if (attribute !== 'love') this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), total, context);
           this.showDamageNumber(total, PLAYER_EFFECT_X, this.playerEffectY(), 'ep');
           this.addPlayerEpDamageQuote(total, context);
           this.addEpDamageBattleLog(target, total);
@@ -6499,7 +6501,7 @@ export class BattleScene extends Phaser.Scene {
 
   private async registerPlayerOrgasmInCycle(): Promise<void> {
     this.playerOrgasmsThisCycle += 1;
-    if (this.player.relicIds.includes(PORTRAIT_SIGIL_EFFECT.requiredRelic) && this.portraitSigil?.play()) playSe('sigil');
+    if (this.player.relicIds.includes(PORTRAIT_SIGIL_EFFECT.requiredRelic) && this.portraitSigil?.play()) playSe('orgasmSigil');
 
     if (this.playerOrgasmsThisCycle >= 20) {
       if (!this.player.hasStatus('MultipleOrgasmsTorture')) {
@@ -7088,6 +7090,8 @@ export class BattleScene extends Phaser.Scene {
       this.updateEnemySprite(view);
       this.updateEnemyClickArea(view);
       const actingEnemy = this.enemy;
+      // Consume only turns already available for this action. Self-buffs begin with the next one.
+      const statusesAtStart = [...actingEnemy.statuses.keys()];
       const intentContext = this.battleEventContext({
         source: 'enemyIntent',
         sourceName: this.combatantDisplayName(actingEnemy),
@@ -7127,8 +7131,8 @@ export class BattleScene extends Phaser.Scene {
         });
       }
 
-      for (const status of actingEnemy.statuses.keys()) {
-        if (STATUS_DESCRIPTIONS[status].consumeEachTurn) {
+      for (const status of statusesAtStart) {
+        if (STATUS_DESCRIPTIONS[status].consumeEachTurn && actingEnemy.hasStatus(status)) {
           await this.consumeStatusWithNotice(actingEnemy, status);
         }
       }
@@ -7355,7 +7359,8 @@ export class BattleScene extends Phaser.Scene {
     if (visual) {
       const x = target instanceof Enemy ? this.enemyEffectX(target) : PLAYER_EFFECT_X;
       const y = target instanceof Enemy ? this.enemyEffectY(target) : this.playerEffectY();
-      if (visual.effect === 'love' || visual.effect === 'blackLove') playSe(visual.effect);
+      if (visual.effect === 'love') playSe(visual.count >= 4 ? 'loveMany' : 'love');
+      if (visual.effect === 'blackLove') playSe('blackLove');
       playSpriteEffect(this, DAMAGE_SPRITE_EFFECTS[visual.effect], x, y, 1, visual.count);
     }
     if (status === 'Charm' && target instanceof Enemy) {

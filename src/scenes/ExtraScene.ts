@@ -438,8 +438,8 @@ export class ExtraScene extends Phaser.Scene {
     this.portraitChrome.removeAll(true);
     this.portraitChrome.add(this.createDirectionalButton(100, 185, 92, 38, 'W', 'up', () => this.moveGroup(-1)));
     this.portraitChrome.add(this.createDirectionalButton(100, 535, 92, 38, 'S', 'down', () => this.moveGroup(1)));
-    this.portraitChrome.add(this.createDirectionalButton(235, 360, 112, 44, 'A', 'left', () => this.movePortrait(-1)));
-    this.portraitChrome.add(this.createDirectionalButton(1170, 360, 112, 44, 'D', 'right', () => this.movePortrait(1)));
+    this.portraitChrome.add(this.createDirectionalButton(235, 360, 112, 44, 'A', 'left', () => this.movePortrait(-1, false)));
+    this.portraitChrome.add(this.createDirectionalButton(1170, 360, 112, 44, 'D', 'right', () => this.movePortrait(1, false)));
     this.renderPortraitCategoryList();
     this.portraitHintText = this.add.text(PORTRAIT_CENTER_X, 615, '', {
       ...this.style(15, '#d6e0ec'), align: 'center', wordWrap: { width: 850, useAdvancedWrap: true },
@@ -679,10 +679,11 @@ export class ExtraScene extends Phaser.Scene {
     return current;
   }
 
-  private movePortrait(delta: number): void {
+  private movePortrait(delta: number, withSound = true): void {
     const group = this.portraitGroups[this.portraitGroupIndex];
     const motion = this.portraitMotion;
     if (!group?.ids.length || !motion || motion.groupIndex !== this.portraitGroupIndex || delta === 0) return;
+    if (withSound && group.ids.length > 1) playSe('galleryStep');
     if (Math.abs(motion.target + delta) > 8) {
       this.portraitMotionTween?.stop();
       this.portraitMotionTween = undefined;

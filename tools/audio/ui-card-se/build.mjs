@@ -1,4 +1,4 @@
-// node tools/audio/ui-card-se/build.mjs [--mp3]   (ffmpeg with libmp3lame on PATH)
+// node tools/audio/ui-card-se/build.mjs [--mp3 | --game]   (ffmpeg with libmp3lame on PATH)
 import {buildSync} from 'esbuild';
 import {families,gestures,turnVariants,softLevels,soften,makeSound,rate,sigilBlends,mixSigil} from './sounds.mjs';
 import {mkdirSync,readFileSync,writeFileSync,unlinkSync,mkdtempSync,rmdirSync} from 'node:fs';
@@ -10,9 +10,18 @@ import assert from 'node:assert/strict';
 
 const root=fileURLToPath(new URL('../../../docs/outputs/',import.meta.url));
 const scratch=mkdtempSync(join(tmpdir(),'stts-se-'));
-const exportMp3=process.argv.includes('--mp3');
+const game=process.argv.includes('--game');
+const exportMp3=game||process.argv.includes('--mp3');
+const destination=fileURLToPath(new URL(game?'../../../assets/se/':'../../../node_modules/.cache/ui-card-se/',import.meta.url));
+const selected=new Set();
+if(game){
+  const data=buildSync({entryPoints:[fileURLToPath(new URL('../../../src/data/soundEffects.ts',import.meta.url))],
+    platform:'node',bundle:true,write:false,format:'esm'}).outputFiles[0].text;
+  const {SE_FILES}=await import('data:text/javascript;base64,'+Buffer.from(data).toString('base64'));
+  for(const name of Object.values(SE_FILES).flat())selected.add(name+'.mp3');
+}
 mkdirSync(root,{recursive:true});
-if(exportMp3)mkdirSync(join(root,'ui-card-se'),{recursive:true});
+if(exportMp3)mkdirSync(destination,{recursive:true});
 function ffmpeg(args,input) {
   const res=spawnSync('ffmpeg',['-nostdin','-loglevel','error',...args],{input,windowsHide:true});
   if(res.error)throw res.error;
@@ -24,6 +33,7 @@ const turnKeys=originals.concat(turnVariants.map(v=>v[0]));
 const rows=gestures.map(([id,label])=>({id,label,takes:[]}));
 let total=0, highest=0, count=0;
 function encode(pcm,name,title,ms){
+  if(game&&!selected.delete(name))return;
   const file=join(scratch,name);
   try {
     ffmpeg(['-f','s16le','-ar',String(rate),'-ac','1','-i','pipe:0','-c:a','libmp3lame','-b:a','160k','-write_xing','1',file],pcm);
@@ -49,13 +59,25 @@ function encode(pcm,name,title,ms){
       const part=arr.subarray(Math.floor(k*arr.length/56),Math.floor((k+1)*arr.length/56));
       return Math.round(100*(Math.max(...part.map(Math.abs))/peak)**.72);
     });
-    if(exportMp3)writeFileSync(join(root,'ui-card-se',name),mp3);
+    if(exportMp3)writeFileSync(join(destination,name),mp3);
     total+=mp3.length;
     count++;
     return {title,ms,wave,name,src:'data:audio/mpeg;base64,'+mp3.toString('base64')};
   } finally {try{unlinkSync(file)}catch(e){if(e.code!=='ENOENT')throw e}}
 }
 try {
+  if(game){
+    const {renderHeartbeat}=await import('./heartbeatSound.mjs');
+    const rendered=new Map();
+    for(const name of selected){
+      const match=/^(sigil|blackLove)-smooth-(\d+)\.mp3$/.exec(name);
+      if(!match)continue;
+      const gap=Number(match[2]),id=match[1]==='sigil'?'sigil':'black';
+      if(!rendered.has(gap))rendered.set(gap,renderHeartbeat(gap));
+      const pcm=rendered.get(gap)[id];
+      encode(pcm,name,name,Math.round(pcm.length*500/rate));
+    }
+  }
   for(const [i,row] of rows.entries()){
     const {id}=row;
     const keys=id==='end'?turnKeys:originals;
@@ -78,23 +100,32 @@ try {
   }
 } finally {rmdirSync(scratch)}
 console.log('Verified '+count+' MP3s, '+total+' bytes, maximum peak '+(20*Math.log10(highest)).toFixed(2)+' dBFS');
-const sheets={};
-for(const id of ['strike','slash','slice','mucus','aphrodisiac_mucus','love1','love2','love3','love4','love5','blackLove1','blackLove2','blackLove3','slime_idle','aphrodisiac_slime_idle','slime_colony_idle']){
-  const data=readFileSync(new URL('../../../assets/sprite/'+id+'.png',import.meta.url));
-  assert.equal(data.readUInt32BE(16),800);
-  assert.equal(data.readUInt32BE(20),800);
-  sheets[id]='data:image/png;base64,'+data.toString('base64');
+if(game){
+  assert.equal(selected.size,0,'Missing sound recipes: '+[...selected].join(', '));
+  console.log('Updated assets/se');
+} else {
+  buildCatalog();
 }
-sheets.sigil='data:image/png;base64,'+readFileSync(new URL('../../../assets/image/ui/Sigil.png',import.meta.url)).toString('base64');
-const renderer=buildSync({
-  entryPoints:[fileURLToPath(new URL('./preview.ts',import.meta.url))],
-  platform:'browser',bundle:true,write:false,format:'iife',globalName:'preview',
-  define:{'import.meta.url':'"file:///src/data/sprites.ts"'},
-}).outputFiles[0].text;
-const source=f=>readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n');
-const html=source('page.html').replace('/*SOUND_DATA*/',()=>JSON.stringify({families,rows,turnVariants,softLevels,sheets})).replace('/*PLAYER*/',()=>renderer+'\n'+source('player.js').replace('/*MIX*/',()=>source('mix.js')+'\n'+source('effects.js')+'\n'+source('slimes.js')));
-const script=html.split('<script>')[1].split('</script>')[0];
-new Function(script);
-assert.equal(html.match(/data:audio\/mpeg;base64,/g).length,count);
-writeFileSync(join(root,'ui-card-se.html'),html);
-console.log('Created docs/outputs/ui-card-se.html');
+
+function buildCatalog(){
+  const sheets={};
+  for(const id of ['strike','slash','slice','mucus','aphrodisiac_mucus','love1','love2','love3','love4','love5','blackLove1','blackLove2','blackLove3','slime_idle','aphrodisiac_slime_idle','slime_colony_idle']){
+    const data=readFileSync(new URL('../../../assets/sprite/'+id+'.png',import.meta.url));
+    assert.equal(data.readUInt32BE(16),800);
+    assert.equal(data.readUInt32BE(20),800);
+    sheets[id]='data:image/png;base64,'+data.toString('base64');
+  }
+  sheets.sigil='data:image/png;base64,'+readFileSync(new URL('../../../assets/image/ui/Sigil.png',import.meta.url)).toString('base64');
+  const renderer=buildSync({
+    entryPoints:[fileURLToPath(new URL('./preview.ts',import.meta.url))],
+    platform:'browser',bundle:true,write:false,format:'iife',globalName:'preview',
+    define:{'import.meta.url':'"file:///src/data/sprites.ts"'},
+  }).outputFiles[0].text;
+  const source=f=>readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n');
+  const html=source('page.html').replace('/*SOUND_DATA*/',()=>JSON.stringify({families,rows,turnVariants,softLevels,sheets})).replace('/*PLAYER*/',()=>renderer+'\n'+source('player.js').replace('/*MIX*/',()=>source('mix.js')+'\n'+source('effects.js')+'\n'+source('slimes.js')));
+  const script=html.split('<script>')[1].split('</script>')[0];
+  new Function(script);
+  assert.equal(html.match(/data:audio\/mpeg;base64,/g).length,count);
+  writeFileSync(join(root,'ui-card-se.html'),html);
+  console.log('Created docs/outputs/ui-card-se.html');
+}

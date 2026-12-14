@@ -559,13 +559,30 @@ test('about 30% of real outlets in each outer tenth leave beads behind',()=>{
  }
 });
 
+test('drop sounds follow the delayed visible frame and never repeat the previous take',()=>{
+ const {hud,tick}=fresh(()=>false,280);
+ overflowSounds.length=0;
+ tick(40);
+ for(let i=0;i<5;i++){
+   hud.startOverflow(160);
+   for(const outlet of hud.overflow.outlets)outlet.delay=.05;
+   tick(80);tick(120);
+   assert.equal(overflowSounds.length,i);
+   tick(80);tick(80);tick(80);
+   assert.equal(overflowSounds.length,i+1);
+   if(i)assert.notEqual(overflowSounds[i],overflowSounds[i-1]);
+ }
+ hud.destroy();
+});
+
 test('a one-flash overflow outlives the flash and EP reset without blocking; next climax replaces it',()=>{
  const {hud,sources,tick}=fresh();
  overflowSounds.length=0;hud.startOverflow(160);
- assert.deepEqual(overflowSounds,['overflow'],'one sound for all outlets');
+ assert.deepEqual(overflowSounds,[],'no sound before the first outlet is drawn');
  const first=hud.overflow;assert.equal(first.duration,STYLE.playerDrain.minDuration);
  first.outlets=[.1,.27].map(delay=>({position:delay,radius:4,drift:0,delay,cycle:1}));
  tick(160);sources.epFill.displayWidth=95;tick(40);assert.equal(hud.overflow,first);
+ assert.equal(overflowSounds.length,1);assert.ok(['overflowA','overflow','overflowD'].includes(overflowSounds[0]));
  hud.startOverflow(160);assert.notEqual(hud.overflow,first);assert.equal(hud.overflow.elapsed,0);
  assert.deepEqual(hud.rim.marks,[motion.outletMouth(first.outlets[0],190,0)]);
  assert.equal(hud.rim.drops.length,0);
