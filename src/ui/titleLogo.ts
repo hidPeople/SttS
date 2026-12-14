@@ -8,6 +8,7 @@ const logos = {
 // All three files have the same canvas. Preserve the offsets drawn into the artwork.
 const X = 616, Y = 149, SCALE = 0.36;
 const GLOW = 'title-neon-glow';
+export const TITLE_BEATS = [0, 195, 410, 505, 600] as const;
 
 export function preloadTitleLogo(scene: Phaser.Scene): void {
   for (const { key, url } of Object.values(logos)) {
@@ -52,7 +53,7 @@ export function playTitleLogo(scene: Phaser.Scene, onLit: () => void): void {
   const glow = createGlow(scene);
   const main = scene.add.image(X, Y, logos.main.key).setScale(SCALE);
   // Two separate strikes, then three in quick succession. The fifth stays lit.
-  const beats = [0, 195, 410, 505, 600];
+  const beats = TITLE_BEATS;
   const dim = [0.12, 0.22, 0.38, 0.52];
   scene.tweens.addCounter({
     from: 0, to: beats[4], duration: beats[4],

@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ネオン点灯音の比較試聴 ｜ SttS</title>
+<style>
+@font-face{font-family:Kei;src:url("../../assets/font/Kei_Ji-P.ttf")}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 28% 0,#281b30,transparent 61%),#100f17;color:#faf5fa;font:15px/1.5 "Yu Gothic UI",Meiryo,sans-serif;--rose:#ff86c8;--dim:#c3b6ca;--line:#403448}
+main{max-width:1740px;margin:auto;padding:clamp(14px,2vw,36px)}
+header,.bar,.controls,.timing,label,button,.choice{display:flex;align-items:center;gap:12px}
+header,.bar{justify-content:space-between;flex-wrap:wrap}
+header{margin-bottom:18px}
+h1{margin:2px 0;font-size:clamp(20px,2vw,32px);letter-spacing:.07em}
+small,.timing,.hint{font-size:13px;color:var(--dim)}
+.tag,.letter{color:var(--rose);font:bold 12px monospace;letter-spacing:.16em}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,30%,460px);gap:22px}
+section{align-self:start;position:sticky;top:12px;min-width:0}
+canvas{display:block;width:100%;height:auto;border-radius:14px;background:#201b27;cursor:pointer}
+.bar,.controls{margin:14px 0;flex-wrap:wrap}
+#name{font-size:19px}
+button{border:1px solid var(--line);border-radius:10px;cursor:pointer;justify-content:center;background:#221d2b;color:inherit;font:inherit;padding:9px 16px}
+button:hover{border-color:var(--rose);background:#38263b}
+button:focus-visible,canvas:focus-visible{outline:2px solid var(--rose)}
+#again{color:#290f25;background:var(--rose);font-weight:bold;border-color:transparent}
+input{accent-color:var(--rose);cursor:pointer;margin:0}
+.balance{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:14px}
+.balance output{min-width:42px;color:var(--rose);font-variant-numeric:tabular-nums}
+.balance button{padding:5px 10px}
+.balance input,#volume{width:clamp(70px,10vw,148px)}
+label{gap:7px;cursor:pointer}
+.timing{gap:8px}
+.timing i{height:8px;width:8px;border-radius:50%;background:#59475e}
+.timing i.on{background:var(--rose);box-shadow:0 0 10px #ff4aa4}
+#list{display:grid;gap:8px}
+.choice{gap:6px}
+.take{flex:1;justify-content:start;text-align:left;padding:11px 13px;min-height:74px}
+.letter{border-radius:50%;background:#3b293e;min-width:34px;text-align:center;line-height:34px;font-size:16px;letter-spacing:0}
+.take[aria-pressed=true]{background:#3c2339;border-color:var(--rose)}
+.take[aria-pressed=true] .letter{background:var(--rose);color:#2d0e20}
+.take small{display:block;margin-top:2px}
+.star{border:0;background:transparent;font-size:22px;color:#ada0b4;padding:6px}
+.star[aria-pressed=true]{color:#ffc879}
+#status{color:#ffc879}
+@media(max-width:880px){.grid{grid-template-columns:1fr;gap:10px}section{position:static}.hint{display:none}}
+</style>
+<main>
+<header><div><div class="tag">SttS　/　TITLE SOUND　02　・　蛍光灯</div><h1>ネオン点灯音の比較試聴</h1></div>
+<div class="controls"><label>効果音 <input id="volume" type="range" min="0" max="100" value="60"><output id="value">60%</output></label>
+<label><input id="music" type="checkbox">タイトルBGM</label></div></header>
+<div class="grid">
+<section>
+<canvas width="1280" height="720" tabindex="0" role="button" aria-label="選択中の案をもう一度再生"></canvas>
+<div class="bar"><strong id="name">読み込み中…</strong><div class="timing">点灯 <span id="clock"></span></div></div>
+<div class="controls"><button id="again">▶ もう一度</button><button id="all">順に聴く</button><button id="stop">停止</button></div>
+<div class="balance">
+<label>スパーク <input id="spark" type="range" min="0" max="180" step="5" value="100"><output>100%</output></label>
+<label>最後のガラス音 <input id="glass" type="range" min="0" max="180" step="5" value="100"><output>100%</output></label>
+<button id="reset">両方100%に戻す</button>
+</div>
+<div id="status" role="status"></div>
+<div class="hint">A〜G で再生　／　Space または画面クリックで再試聴　／　Esc で停止<br>
+☆ を付けると「順に聴く」で候補だけを比較できます。</div>
+</section>
+<aside id="list" aria-label="点灯音の候補"></aside>
+</div></main>
+<script>
+'use strict';
+/*SOURCE*/
+const $=s=>document.querySelector(s);
+const canvas=$('canvas'), ctx=canvas.getContext('2d');
+const beats=logo.TITLE_BEATS, lit=beats.at(-1);
+const textures=new Map(), pending=[];
+function image(key,url){
+  const pic=new Image();
+  textures.set(key,pic);
+  pending.push(new Promise((resolve,reject)=>{
+    pic.onload=resolve;
+    pic.onerror=()=>reject(Error('素材を読み込めません　'+url));
+    pic.src=url;
+  }));
+}
+const store={
+  exists:key=>textures.has(key),
+  get:key=>({getSourceImage:()=>textures.get(key)}),
+  createCanvas(key,w,h){
+    const c=document.createElement('canvas');
+    c.width=w;c.height=h;textures.set(key,c);
+    return {context:c.getContext('2d'),refresh(){}};
+  }
+};
+logo.preloadTitleLogo({textures:store,load:{image}});
+image('background','../../assets/image/background/title.png');
+image('brush','../../assets/ui/crayon-coverage.webp');
+pending.push(document.fonts.load('24px Kei').catch(()=>{}));
+
+// Drive the actual game intro with the audio clock. Only adapt the Phaser calls it uses.
+function intro(){
+  const layers=[], queue=[];
+  let now=0, counter, fade, menuAt, finished=false;
+  const scene={
+    textures:store,
+    add:{image(x,y,key){
+      const layer={x,y,key,alpha:1,visible:true,
+        setScale(v){this.scale=v;return this},setX(v){this.x=v;return this},
+        setAlpha(v){this.alpha=v;return this},setVisible(v){this.visible=v;return this},
+        setTexture(v){this.key=v;return this},destroy(){this.visible=false}
+      };
+      layers.push(layer);
+      return layer;
+    }},
+    tweens:{addCounter(t){counter=t},add(t){fade={...t,start:now,from:t.targets.alpha}}},
+    time:{delayedCall(delay,fn){queue.push({at:now+delay,fn});queue.sort((a,b)=>a.at-b.at)}}
+  };
+  logo.playTitleLogo(scene,()=>menuAt=now);
+  return ms=>{
+    if(ms>=counter.duration&&!finished){
+      finished=true;now=counter.duration;counter.onComplete();
+    }
+    if(!finished)counter.onUpdate({getValue:()=>ms});
+    if(fade){
+      const u=Math.min(1,(ms-fade.start)/fade.duration);
+      fade.targets.setAlpha(fade.from*(1-u)+fade.alpha*u);
+      if(u===1){fade.onComplete();fade=null}
+    }
+    while(queue.length&&queue[0].at<=ms){
+      const {at,fn}=queue.shift();now=at;fn();
+    }
+    ctx.drawImage(textures.get('background'),0,0,1280,720);
+    for(const layer of layers){
+      if(!layer.visible||layer.alpha<=0)continue;
+      const img=textures.get(layer.key),w=img.width*layer.scale,h=img.height*layer.scale;
+      ctx.globalAlpha=layer.alpha;
+      ctx.drawImage(img,layer.x-w/2,layer.y-h/2,w,h);
+    }
+    ctx.globalAlpha=1;
+    if(finished)menu(Math.min(1,(ms-menuAt)/190));
+    dots.forEach((dot,i)=>dot.classList.toggle('on',ms>=beats[i]));
+    return fade||!finished ? 0 : queue[0].at-ms;
+  };
+}
+
+// The preview menu is decorative. Use the game's brush frames and caption timing.
+const buttons=[[640,340,320,52,'プロローグ'],[640,430,320,52,'ニューゲーム'],
+  [640,496,320,52,'セーブデータから続ける'],[640,562,320,52,'Extra'],[1230,28,94,36,'設定']];
+function caption(text,x,y,size,color){
+  ctx.font='bold '+size+'px Kei, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  if(color){ctx.strokeStyle='#30283f';ctx.lineWidth=2;ctx.lineJoin='round';ctx.strokeText(text,x,y)}
+  ctx.fillStyle=color||'#f8fafc';ctx.fillText(text,x,y);
+}
+function menu(p){
+  if(!p)return;
+  buttons.forEach(([x,y,w,h,label],i)=>{
+    for(let j=0;j<3;j++){
+      const frame=Math.min(7,Math.floor(p*24)-j*8);
+      if(frame<0)break;
+      ctx.save();ctx.translate(x,y+(j-1)*h*.27);
+      if(j===1)ctx.scale(-1,1);
+      ctx.drawImage(textures.get('ink'),frame*96,(3+(i+j)%3)*28,96,28,-w/2,-h*.28,w,h*.56);
+      ctx.restore();
+    }
+    ctx.globalAlpha=Math.max(0,Math.min(1,(p-.25)*1.6));
+    caption(label,x,y,i===4?16:24);ctx.globalAlpha=1;
+  });
+  if(p===1){
+    caption('デッキ構築型ローグライク・プロトタイプ',640,286,22,'#a9bad1');
+    caption('END　/　BAD END 1　/　BAD END 2',640,383,15,'#f3d27b');
+  }
+}
+const dots=beats.map(ms=>{
+  const dot=document.createElement('i');dot.title=ms+' ms';
+  $('.timing').append(dot);return dot;
+});
+$('#clock').textContent=beats.join(' · ')+' ms';
+const ready=Promise.all(pending).then(()=>{
+  const brush=textures.get('brush');
+  const ink=store.createCanvas('ink',brush.width,brush.height).context;
+  ink.drawImage(brush,0,0);ink.globalCompositeOperation='source-in';
+  ink.fillStyle='#344860';ink.fillRect(0,0,brush.width,brush.height);
+  intro()(lit+220);
+  return true;
+}).catch(e=>{$('#status').textContent=e.message;return false});
+
+const bgm=new Audio();
+bgm.preload='none';bgm.loop=true;bgm.volume=.055;
+bgm.src='../../assets/bgm/Obsidian Veil.mp3';
+$('#music').onchange=()=>{
+  if(!$('#music').checked){bgm.pause();return}
+  bgm.play().catch(()=>{$('#music').checked=false;$('#status').textContent='BGMを再生できません。'});
+};
+let audio,mix,source,frame,wake,next,current=0,serial=0;
+const cache=new Map(),stars=new Set(),choices=[];
+const balance=[$('#spark'),$('#glass')];
+function remix(){
+  cache.clear();
+  for(const slider of balance)slider.nextElementSibling.value=slider.value+'%';
+}
+for(const slider of balance){
+  slider.oninput=remix;
+  slider.onchange=()=>play(current);
+}
+$('#reset').onclick=()=>{
+  for(const slider of balance)slider.value=100;
+  remix();play(current);
+};
+function volume(){
+  const v=Number($('#volume').value);
+  $('#value').value=v+'%';
+  if(mix)mix.gain.setTargetAtTime(v/100,audio.currentTime,.008);
+}
+$('#volume').oninput=volume;
+function select(i){
+  current=i;
+  choices.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+  $('#name').textContent=takes[i][0]+'　'+takes[i][1];
+}
+function clear(){
+  serial++;cancelAnimationFrame(frame);clearTimeout(wake);clearTimeout(next);
+  if(source){
+    const node=source;
+    node.gain.gain.setTargetAtTime(0,audio.currentTime,.002);
+    node.src.stop(audio.currentTime+.012);source=null;
+  }
+}
+function stop(){
+  clear();bgm.pause();$('#music').checked=false;
+  ready.then(ok=>{if(ok)intro()(lit+220)});
+}
+async function play(i,rest=[]){
+  clear();select(i);
+  const turn=serial;
+  try {
+    if(!audio){
+      audio=new AudioContext({latencyHint:'interactive'});
+      mix=audio.createGain();mix.gain.value=Number($('#volume').value)/100;
+      mix.connect(audio.destination);
+    }
+    await audio.resume();
+    if(!await ready||turn!==serial)return;
+    if(!cache.has(i)){
+      const wave=renderNeon(takes[i][0],beats,44100,$('#spark').value/100,$('#glass').value/100);
+      const buffer=audio.createBuffer(1,wave.length,44100);
+      buffer.copyToChannel(wave,0);cache.set(i,buffer);
+    }
+    const src=audio.createBufferSource(),gain=audio.createGain();
+    src.buffer=cache.get(i);src.connect(gain).connect(mix);
+    source={src,gain};
+    src.onended=()=>{if(source?.src===src)source=null;gain.disconnect()};
+    const draw=intro();
+    ctx.drawImage(textures.get('background'),0,0,1280,720);
+    dots.forEach(dot=>dot.classList.remove('on'));
+    const start=audio.currentTime+.075;
+    src.start(start);
+    function tick(){
+      const ts=audio.getOutputTimestamp?.();
+      const heard=ts?.performanceTime>0 ? ts.contextTime+(performance.now()-ts.performanceTime)/1000 :
+        audio.currentTime-(audio.outputLatency||0);
+      const elapsed=(heard-start)*1000;
+      const delay=elapsed<0?0:draw(elapsed);
+      const request=()=>{frame=requestAnimationFrame(tick)};
+      if(delay>30)wake=setTimeout(request,delay-15);else request();
+    }
+    tick();
+    if(rest.length)next=setTimeout(()=>play(rest[0],rest.slice(1)),2350);
+  }catch(e){$('#status').textContent='再生に失敗しました　'+e.message}
+}
+function updateStars(){
+  $('#all').textContent=stars.size?'★ '+stars.size+'案を順に聴く':'全案を順に聴く';
+}
+try{for(const i of JSON.parse(localStorage.getItem('titleNeonFluorescentStars')||'[]'))if(takes[i])stars.add(i)}catch{}
+takes.forEach(([letter,name,detail],i)=>{
+  const row=document.createElement('div');row.className='choice';
+  row.innerHTML='<button class="take"><span class="letter">'+letter+'</span><span><b>'+name+
+    '</b><small>'+detail+'</small></span></button><button class="star" aria-label="'+name+'を候補にする"></button>';
+  const [button,star]=row.children;
+  choices.push(button);button.onclick=()=>play(i);
+  const mark=()=>{star.textContent=stars.has(i)?'★':'☆';star.setAttribute('aria-pressed',stars.has(i))};
+  star.onclick=()=>{
+    if(stars.has(i))stars.delete(i);else stars.add(i);
+    mark();updateStars();
+    try{localStorage.setItem('titleNeonFluorescentStars',JSON.stringify([...stars]))}catch{}
+  };
+  mark();$('#list').append(row);
+});
+updateStars();select(0);
+$('#again').onclick=canvas.onclick=()=>play(current);
+$('#stop').onclick=stop;
+$('#all').onclick=()=>{
+  const seq=takes.map((_,i)=>i).filter(i=>!stars.size||stars.has(i));
+  play(seq[0],seq.slice(1));
+};
+document.addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.code==='Escape')stop();
+  else if(e.code==='Space'&&e.target.type!=='checkbox'){e.preventDefault();play(current)}
+  else if(e.key==='Enter'&&e.target===canvas)play(current);
+  else if(/^[a-g]$/i.test(e.key))play(e.key.toUpperCase().charCodeAt(0)-65);
+});
+</script>
+</html>

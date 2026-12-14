@@ -14,6 +14,7 @@ test('all configured cues have real MP3 assets and the selected softened takes',
   for (const name of Object.values(SE_FILES).flat()) assert.ok(fs.statSync('assets/se/' + name + '.mp3').size > 0, name);
   assert.deepEqual(['hover','handHover','draw','discard','vanish'].map(key => SE_FILES[key]),
     ['hover-B-soft','lift-A-soft','draw-A-soft','discard-A-soft','vanish-A-soft']);
+  assert.equal(SE_FILES.titleNeon,'titleNeon-B');
   assert.equal(SE_FILES.slimeIntrusion, 'se_monster_voice03');
   assert.equal(SE_FILES.slimeInfestation, 'se_monster_slime');
   assert.deepEqual(SE_FILES.slimeWet, ['02','03','06','07','10','11'].map(id=>'se_kucha'+id));
@@ -230,7 +231,16 @@ test('SE uses one decode per asset, shares layer timing, softens bursts and obse
     assert.equal(events.at(-1).level,1);
     USER_SETTINGS.toggleAudioMute('master');
     await audio.play('back');
+    await audio.play('titleNeon');
+    USER_SETTINGS.toggleAudioMute('master');
+    context.state = 'suspended';
+    await audio.play('titleNeon');
+    context.state = 'running';
     assert.equal(events.length,9);
+    const warmed = decodes;
+    await audio.play('titleNeon');
+    assert.equal(decodes,warmed,'ignition must be preloaded before the logo starts');
+    assert.equal(events.length,10);
   } finally {
     USER_SETTINGS.update({audio:saved});
     audio.dispose();

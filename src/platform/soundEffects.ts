@@ -19,8 +19,8 @@ export class SoundEffects {
     const refresh = () => { this.output.gain.value = audioGain(USER_SETTINGS.value.audio, 'se'); };
     refresh();
     this.unsubscribe = USER_SETTINGS.subscribe(refresh);
-    // Warm only the tiny menu sounds before the first click.
-    for (const key of ['hover', 'confirm', 'back', 'menu'] as const) void this.buffer(key);
+    // Decode the ignition cue alongside the title artwork, before the first frame.
+    for (const key of ['titleNeon', 'hover', 'confirm', 'back', 'menu'] as const) void this.buffer(key);
   }
 
   private buffer(key: SoundEffect, loop?: IntentLoop): Promise<AudioBuffer | undefined> {

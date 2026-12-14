@@ -8,6 +8,7 @@ const sigilFiles = heartbeatFiles('sigil');
 
 // assets/se のファイル名（拡張子なし）。重ねる技も同じ素材を共有する。
 export const SE_FILES = {
+  titleNeon: 'titleNeon-B',
   hover: 'hover-B-soft', confirm: 'ok-A', back: 'back-B', menu: 'open-A', endTurn: 'end-A2', turnStart: 'turnStart-A',
   tip: 'hover-D', log: 'open-B', galleryStep: 'hover-C-soft',
   controlOn: 'hover-C-soft', controlOff: 'hover-D',

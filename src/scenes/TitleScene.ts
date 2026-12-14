@@ -37,6 +37,9 @@ export class TitleScene extends Phaser.Scene {
   preload(): void {
     preloadCrayonMaterial(this);
     preloadTitleLogo(this);
+    if (!this.textures.exists('title-background')) {
+      this.load.image('title-background', new URL('../../assets/image/background/title.png', import.meta.url).href);
+    }
   }
 
   create(data: { newEndingId?: string } = {}): void {
@@ -60,12 +63,12 @@ export class TitleScene extends Phaser.Scene {
     installTitleDebugSequence(this);
     // DEBUG_MODE_END
 
-    this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x12161d);
-    this.add.rectangle(SCREEN_CENTER_X, 465, SCREEN_WIDTH, 410, 0x202631, 0.9);
+    this.add.image(SCREEN_CENTER_X, SCREEN_CENTER_Y, 'title-background').setDisplaySize(SCREEN_WIDTH, SCREEN_HEIGHT);
 
     const newEndingId = data.newEndingId;
     delete data.newEndingId;
     this.menu = this.add.container(0, 0);
+    playSe('titleNeon');
     playTitleLogo(this, () => {
       const buttons = this.renderButtons();
       // Keep the launcher alive across language changes while settings is open.
@@ -100,7 +103,7 @@ export class TitleScene extends Phaser.Scene {
     const subtitle = this.add.text(640, 286, this.ui('A Roguelike Deckbuilder · Prototype', 'デッキ構築型ローグライク・プロトタイプ'), {
       fontFamily: GAME_FONT,
       fontSize: '22px',
-      color: '#91a4bd',
+      color: '#a9bad1', stroke: '#303246', strokeThickness: 2,
     });
     subtitle.setOrigin(0.5);
 
@@ -133,7 +136,7 @@ export class TitleScene extends Phaser.Scene {
     entries.forEach((entry, index) => {
       const label = this.add.text(x, 0, entry.label, {
         fontFamily: GAME_FONT, fontSize: '15px', fontStyle: seen.has(entry.id) ? 'bold' : 'normal',
-        color: seen.has(entry.id) ? '#f3d27b' : '#697382',
+        color: seen.has(entry.id) ? '#f3d27b' : '#929cad', stroke: '#2d2639', strokeThickness: 2,
       }).setOrigin(0, 0.5);
       if (entry.id === newEndingId && seen.has(entry.id)) {
         const glow = this.add.graphics({ x: x + label.width / 2, y: 0 });
@@ -157,7 +160,7 @@ export class TitleScene extends Phaser.Scene {
       x += label.width + 10;
       if (index < entries.length - 1) {
         const separator = this.add.text(x, 0, '/', {
-          fontFamily: GAME_FONT, fontSize: '15px', fontStyle: 'bold', color: '#f8fafc',
+          fontFamily: GAME_FONT, fontSize: '15px', fontStyle: 'bold', color: '#f8fafc', stroke: '#2d2639', strokeThickness: 2,
         }).setOrigin(0, 0.5);
         status.add(separator);
         x += separator.width + 10;

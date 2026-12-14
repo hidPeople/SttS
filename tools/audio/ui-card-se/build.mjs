@@ -19,7 +19,8 @@ const exportMp3=game||process.argv.includes('--mp3');
 const destination=fileURLToPath(new URL(game?'../../../assets/se/':'../../../node_modules/.cache/ui-card-se/',import.meta.url));
 const selected=new Set();
 async function readConfig(file){
-  const data=buildSync({entryPoints:[fileURLToPath(new URL('../../../src/data/'+file+'.ts',import.meta.url))],
+  const entry=new URL('../../../src/data/'+file+'.ts',import.meta.url);
+  const data=buildSync({entryPoints:[fileURLToPath(entry)],define:{'import.meta.url':JSON.stringify(entry.href)},
     platform:'node',bundle:true,write:false,format:'esm'}).outputFiles[0].text;
   return import('data:text/javascript;base64,'+Buffer.from(data).toString('base64'));
 }
@@ -79,6 +80,15 @@ function encode(pcm,name,title,ms){
 }
 try {
   if(game){
+    const neonName=SE_FILES.titleNeon+'.mp3';
+    if(selected.has(neonName)){
+      const {TITLE_BEATS}=await readConfig('../ui/titleLogo');
+      const {renderNeon}=await import('./titleNeonSound.mjs');
+      const wave=renderNeon('B',TITLE_BEATS,rate,0.30,0.40);
+      const pcm=Buffer.alloc(wave.length*2);
+      for(let i=0;i<wave.length;i++)pcm.writeInt16LE(Math.round(wave[i]*32767),i*2);
+      encode(pcm,neonName,'放電の束',Math.round(wave.length*1000/rate));
+    }
     const {renderHeartbeat}=await import('./heartbeatSound.mjs');
     const rendered=new Map();
     for(const name of selected){
