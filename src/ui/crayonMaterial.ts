@@ -1,10 +1,8 @@
 import type Phaser from 'phaser';
 import dimensions from '../../assets/ui/crayon-strokes.json';
-import strokesUrl from '../../assets/ui/crayon-strokes.webp';
 import coverageUrl from '../../assets/ui/crayon-coverage.webp';
 import paperUrl from '../../assets/ui/menu-paper.webp';
 
-const key = 'shared-crayon-strokes';
 const coverageKey = 'shared-crayon-coverage';
 const paperKey = 'shared-menu-paper';
 const { width, height, frames, enabledVariants } = dimensions;
@@ -12,7 +10,6 @@ const { width, height, frames, enabledVariants } = dimensions;
 const variantRows = enabledVariants.map(number => number - 1);
 
 export function preloadCrayonMaterial(scene: Phaser.Scene): void {
-  if (!scene.textures.exists(key)) scene.load.image(key, strokesUrl);
   if (!scene.textures.exists(coverageKey)) scene.load.image(coverageKey, coverageUrl);
   if (!scene.textures.exists(paperKey)) scene.load.image(paperKey, paperUrl);
 }
@@ -25,22 +22,6 @@ function drawPaperGrain(ctx: CanvasRenderingContext2D, paper: HTMLImageElement, 
   ctx.drawImage(paper, (paper.width - sw) * originX, (paper.height - sh) * originY, sw, sh, 0, 0, w, h);
 }
 
-/** Keep the brushed silhouette and lay a continuous paper texture across its interior. */
-export function finishMenuPaper(scene: Phaser.Scene, ctx: CanvasRenderingContext2D, pigment: number): void {
-  const { width: w, height: h } = ctx.canvas;
-  const color = '#' + pigment.toString(16).padStart(6, '0');
-  ctx.save();
-  ctx.fillStyle = color;
-  // Inside the brushed margin the paper is solid, including where two strokes meet.
-  const margin = 21; // Half the maximum shared stroke height (42 px).
-  ctx.globalCompositeOperation = 'destination-over';
-  ctx.fillRect(margin, margin, w - 2 * margin, h - 2 * margin);
-  ctx.globalCompositeOperation = 'source-atop';
-  ctx.fillRect(0, 0, w, h);
-  drawPaperGrain(ctx, scene.textures.get(paperKey).getSourceImage() as HTMLImageElement, w, h);
-  ctx.restore();
-}
-
 export function paintCanvas(w: number, h: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.ceil(w));
@@ -48,47 +29,14 @@ export function paintCanvas(w: number, h: number): HTMLCanvasElement {
   return canvas;
 }
 
-type Palette = { neutral: ImageData; colors: Map<number, HTMLCanvasElement> };
-const palettes = new WeakMap<HTMLImageElement, Palette>();
-
-function tintedStrokes(scene: Phaser.Scene, color: number, staggeredEdges: boolean): HTMLCanvasElement {
-  const source = scene.textures.get(key).getSourceImage() as HTMLImageElement;
-  let palette = palettes.get(source);
-  if (!palette) {
-    const ctx = paintCanvas(source.width, source.height).getContext('2d')!;
-    ctx.drawImage(source, 0, 0);
-    palette = { neutral: ctx.getImageData(0, 0, source.width, source.height), colors: new Map() };
-    palettes.set(source, palette);
-  }
-  const cacheKey = staggeredEdges ? color + 0x1000000 : color;
-  const cached = palette.colors.get(cacheKey);
-  if (cached) return cached;
-  const canvas = paintCanvas(source.width, source.height);
-  const ctx = canvas.getContext('2d')!;
-  const image = ctx.createImageData(canvas.width, canvas.height);
-  const rgb = [(color >> 16) & 255, (color >> 8) & 255, color & 255];
-  const original = palette.neutral.data;
-  for (let i = 0; i < original.length; i += 4) {
-    const light = (original[i] - 128) * (staggeredEdges ? .68 : 1);
-    image.data[i] = rgb[0] + light;
-    image.data[i + 1] = rgb[1] + light;
-    image.data[i + 2] = rgb[2] + light;
-    image.data[i + 3] = original[i + 3];
-  }
-  ctx.putImageData(image, 0, 0);
-  if (palette.colors.size >= 24) palette.colors.delete(palette.colors.keys().next().value!);
-  palette.colors.set(cacheKey, canvas);
-  return canvas;
-}
-
 type Stroke = { x: number; y: number; w: number; h: number; variant: number };
 
-export type CrayonSurface = 'label' | 'button';
+export type CrayonSurface = 'label' | 'button' | 'panel';
 type PaperOrigin = { x: number; y: number };
 
 /** Place overlapping brush passes at their natural scale even on very wide or tall panels. */
 export function crayonArtwork(w: number, h: number, surface?: CrayonSurface, paperOrigin?: PaperOrigin) {
-  const staggeredEdges = surface !== undefined;
+  const staggeredEdges = surface === 'button' || surface === 'label';
   let seed = crypto.getRandomValues(new Uint32Array(1))[0];
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const brushHeight = Math.min(h, Math.max(13, Math.min(42, h * (staggeredEdges ? .42 + random() * .15 : .35))));
@@ -116,7 +64,8 @@ export function crayonArtwork(w: number, h: number, surface?: CrayonSurface, pap
       strokes.push({ x, y: y + dy, w: passWidth, h: brushHeight, variant });
     }
   }
-  if (surface === 'button') paperOrigin ??= { x: random(), y: random() };
+  // Keep the paper stationary across redraws, even when the brush layout changes.
+  paperOrigin ??= surface === 'panel' ? { x: .5, y: .5 } : { x: random(), y: random() };
   return { strokes, surface, w, h, paperOrigin };
 }
 
@@ -201,27 +150,30 @@ function buttonLayer(ctx: CanvasRenderingContext2D, w: number, h: number) {
 export function drawCrayon(scene: Phaser.Scene, ctx: CanvasRenderingContext2D,
   { strokes, surface, w, h, paperOrigin }: ReturnType<typeof crayonArtwork>, color: number, progress = 1, horizontal = false): void {
   if (progress <= 0) return;
-  if (!paperOrigin) {
-    drawStrokes(ctx, tintedStrokes(scene, color, surface === 'label'), strokes, progress);
-    return;
-  }
   const coverage = scene.textures.get(coverageKey).getSourceImage() as HTMLImageElement;
   if (ctx.globalCompositeOperation === 'destination-out') {
     drawStrokes(ctx, coverage, strokes, progress);
     return;
   }
-  // Isolate this layer: during a wipe the destination may already contain the old button.
-  const layer = buttonLayer(ctx, w, h);
-  const brush = layer.getContext('2d')!;
-  brush.clearRect(0, 0, layer.width, layer.height);
+  // A complete patch is drawn on a cleared canvas. Isolate incoming strokes
+  // during a wipe so the paper never tints the outgoing patch.
+  const layer = progress < 1 && !horizontal ? buttonLayer(ctx, w, h) : undefined;
+  const brush = layer ? layer.getContext('2d')! : ctx;
+  if (layer) brush.clearRect(0, 0, layer.width, layer.height);
   drawStrokes(brush, coverage, strokes, progress, horizontal ? w : undefined);
   brush.save();
-  brush.globalCompositeOperation = 'source-atop';
   brush.fillStyle = '#' + color.toString(16).padStart(6, '0');
+  if (surface === 'panel') {
+    // Keep menu interiors opaque, preserving the outer half-stroke on each edge.
+    const margin = 21;
+    brush.globalCompositeOperation = 'destination-over';
+    brush.fillRect(margin, margin, w - 2 * margin, h - 2 * margin);
+  }
+  brush.globalCompositeOperation = 'source-atop';
   brush.fillRect(0, 0, w, h);
   const paper = scene.textures.get(paperKey).getSourceImage() as HTMLImageElement;
-  brush.globalAlpha = .68;
+  brush.globalAlpha = surface === 'label' || surface === 'button' ? .68 : 1;
   drawPaperGrain(brush, paper, w, h, paperOrigin.x, paperOrigin.y);
   brush.restore();
-  ctx.drawImage(layer, 0, 0);
+  if (layer) ctx.drawImage(layer, 0, 0);
 }

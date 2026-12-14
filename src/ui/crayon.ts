@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { crayonArtwork, drawCrayon, finishMenuPaper, paintCanvas, type CrayonSurface } from './crayonMaterial';
+import { crayonArtwork, drawCrayon, paintCanvas, type CrayonSurface } from './crayonMaterial';
 import { CRAYON_ANIMATION } from '../data/ui';
 
 // Colour choices are shared; every generated patch has its own random strokes.
@@ -160,6 +160,7 @@ export class CrayonPatch extends Phaser.GameObjects.Image {
 
     const state = { progress: 0 };
     const draw = () => {
+      if (state.progress >= 1) return finish();
       ctx.clearRect(0, 0, w, h);
       ctx.save();
       ctx.scale(w / oldWidth, h / oldHeight);
@@ -187,7 +188,6 @@ export class CachedCrayonPatch extends Phaser.GameObjects.Image {
   private static nextButton = 0;
   private readonly artwork: CrayonArtwork;
   get brushArtwork() { return this.artwork; }
-  private readonly menuPaper: boolean;
   private accentColor = 0;
   private accentAmount = 0;
   private hoverColor?: number;
@@ -201,10 +201,9 @@ export class CachedCrayonPatch extends Phaser.GameObjects.Image {
       materials = new Map();
       CachedCrayonPatch.materials.set(scene.textures, materials);
     }
-    const artwork = materials.get(materialKey) ?? crayonArtwork(width, height, options.surface);
+    const artwork = materials.get(materialKey) ?? crayonArtwork(width, height, options.menuPaper ? 'panel' : options.surface);
     materials.set(materialKey, artwork);
     this.artwork = artwork;
-    this.menuPaper = options.menuPaper === true;
     this.setData('materialKey', materialKey);
     scene.add.existing(this);
     this.setSize(width, height).setAlpha(alpha);
@@ -232,8 +231,7 @@ export class CachedCrayonPatch extends Phaser.GameObjects.Image {
     const key = `${materialKey}:${pigment}`;
     if (!this.scene.textures.exists(key)) {
       const texture = this.scene.textures.createCanvas(key, Math.ceil(this.width), Math.ceil(this.height))!;
-      drawCrayon(this.scene, texture.context, this.artwork, this.menuPaper ? 0x808080 : pigment);
-      if (this.menuPaper) finishMenuPaper(this.scene, texture.context, pigment);
+      drawCrayon(this.scene, texture.context, this.artwork, pigment);
       texture.refresh();
     }
     return this.setTexture(key);
