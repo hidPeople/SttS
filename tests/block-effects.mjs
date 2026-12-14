@@ -24,10 +24,14 @@ test('only consumed block causes presentation; equal damage is a full guard and 
 
 const source=ts.createSourceFile('battle.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),ts.ScriptTarget.Latest,true);
 const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
-const code=ts.transpileModule('class Battle {'+cls.members.filter(n=>['applyEffectHpDamage','showBlockResultEffect'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
+const code=ts.transpileModule('class Battle {'+cls.members.filter(n=>['applyEffectHpDamage','showBlockResultEffect','playDamageEffect'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 class Player { hp=30; maxHp=30; block=5; takeHpDamage(amount){const absorbed=Math.min(this.block,amount);this.block-=absorbed;this.hp-=amount-absorbed;return amount-absorbed;} takeDirectHpDamage(amount){this.hp-=amount;} }
 class Enemy extends Player {}
-const Battle=new Function('Player','Enemy','blockImpact','PLAYER_EFFECT_X',code+';return Battle;')(Player,Enemy,blockImpact,145);
+const {impactSound,BLOCK_SOUND_GAP_MS}=load('src/data/soundEffects.ts',['impactSound','BLOCK_SOUND_GAP_MS']);
+const cues=[];
+const dependencies={Player,Enemy,blockImpact,PLAYER_EFFECT_X:145,impactSound,BLOCK_SOUND_GAP_MS,
+ playSpriteEffect(){},DAMAGE_SPRITE_EFFECTS:{},playSe:cue=>cues.push(cue)};
+const Battle=new Function(...Object.keys(dependencies),code+';return Battle;')(...Object.values(dependencies));
 function battle(){
  const b=new Battle(),events=[];b.player=new Player();b.refreshPlayerPortrait=()=>{};
  b.playerBars={ribbon:{impactBlock(before,after,broken){b.blockPresentation={before,after,broken};}}};
@@ -48,6 +52,33 @@ test('self damage bypasses block and scene shutdown cancels the delayed hit safe
  assert.equal(self.b.player.block,5);assert.ok(!self.events.includes('guard'));
  const stopped=battle();const action=stopped.b.applyEffectHpDamage({},stopped.b.player,7,{source:'enemyIntent',actor:new Enemy()},{messages:[]});
  stopped.b.sys.isActive=()=>false;stopped.b.finishBreak();await action;assert.deepEqual(stopped.events,['break','release']);
+});
+
+test('slash starts before either shield sound, including the fracture lead-in',async()=>{
+ for(const [amount,response] of [[5,'blockGuard'],[7,'blockBreak'],[0,undefined]]){
+  cues.length=0;
+  const {b}=battle();
+  const timers=[];
+  delete b.playDamageEffect;
+  b.time={delayedCall:(delay,callback)=>timers.push({delay,callback})};
+  const action=b.applyEffectHpDamage({attackAttribute:'slice'},b.player,amount,{source:'enemyIntent',actor:new Enemy()},{messages:[]});
+  b.finishBreak?.();
+  await action;
+  assert.equal(timers.length,1);
+  assert.equal(timers[0].delay,110);
+  assert.equal(cues.length,0);
+  timers[0].callback();
+  assert.equal(cues.length,1);
+  const offsets=cues[0].map(layer=>[layer.sound,layer.delayMs??0]);
+  assert.deepEqual(offsets,response?[['slice',0],[response,100]]:[['slice',0]]);
+ }
+});
+test('a dedicated enemy cue still allows a shield sound without a duplicate attack',()=>{
+ const {b}=battle();
+ cues.length=0;
+ delete b.playDamageEffect;
+ b.playDamageEffect('strike',0,0,5,{source:'enemyIntent',sourceId:'slime',intent:{id:'ramming'}},'guard');
+ assert.deepEqual(cues,[[{sound:'blockGuard',delayMs:100}]]);
 });
 
 class Shape extends EventEmitter {
@@ -75,13 +106,13 @@ test('successive metallic effects reuse one pipeline, finish disabled, and prese
  const s=scene(),fx=new BlockEffects(s),body=new Sprite();
  sounds.length=0;
  fx.gain(body,0,0);const pipeline=body.postPipelines[1];assert.equal(pipeline.passes,2);assert.equal(pipeline.active,true);
- fx.guard(body,0,0);assert.deepEqual(sounds,['blockGuard']);assert.equal(body.postPipelines.length,2);assert.equal(pipeline.passes,1);
+ fx.guard(body,0,0);assert.deepEqual(sounds,['blockGain']);assert.equal(body.postPipelines.length,2);assert.equal(pipeline.passes,1);
  s.tweenList.findLast(t=>t.config.targets===pipeline).config.onComplete();assert.equal(pipeline.active,false);
  s.events.emit('shutdown');assert.deepEqual(body.postPipelines,[{external:true}]);assert.ok(s.tweenList.every(t=>t.removed));
 });
 test('shutdown resolves pending fracture without spawning shards; destroying a sprite releases its pipeline',async()=>{
  const s=scene(),fx=new BlockEffects(s),body=new Sprite();fx.gain(body,0,0);body.destroy();assert.deepEqual(body.postPipelines,[{external:true}]);
  sounds.length=0;
- const promise=fx.break(undefined,0,0);assert.deepEqual(sounds,['blockBreak']);assert.equal(s.timerList[0].duration,STYLE.breakLeadDuration);
+ const promise=fx.break(undefined,0,0);assert.deepEqual(sounds,[]);assert.equal(s.timerList[0].duration,STYLE.breakLeadDuration);
  s.events.emit('shutdown');await promise;assert.equal(s.timerList[0].removed,true);
 });

@@ -46,9 +46,16 @@ try{
 }catch{}
 let tab='ui', selected='hover';
 const demoMode=()=>tab==='demo';
-const latestIds=['healingTone','wind','steelSweep'];
-let latest=true;
-const visibleRows=()=>tab==='encounter'?session.encounterIds.filter(id=>latestIds.includes(id)===latest).map(id=>byId[id]):tab==='battle'?battleIds.map(id=>byId[id]):tab==='ui'?rows.slice(0,5):rows.slice(5,11);
+const editions={
+  latest:{ids:['turnStart','queueCard','unqueueCard']},
+  applied:{ids:['windChime','sandBubble','steelBlend'],shield:'steelBlend'},
+  recent:{ids:['glints','breeze','steelBlend'],shield:'steelBlend'},
+  prior:{ids:['healingTone','wind','steelSweep'],shield:'steelSweep'},
+  first:{ids:['restore','dissolve','armor','parry','fracture'],shield:'armor'},
+};
+const references={windChime:['restore',0],sandBubble:['breeze',1],glints:['restore',0],breeze:['wind',1],steelBlend:['steelSweep',1]};
+let edition='latest';
+const visibleRows=()=>tab==='encounter'?editions[edition].ids.map(id=>byId[id]):tab==='battle'?battleIds.map(id=>byId[id]):tab==='ui'?rows.slice(0,5):rows.slice(5,11);
 const tone=j=>j<4?code(j).toLowerCase():turnVariants[j-4][5];
 const chosen=()=>rows.filter(row=>row.id in picks);
 const mp3=id=>byId[id].takes[picks[id]];
@@ -115,7 +122,7 @@ async function run(events,tour=false){
     const list=await Promise.all(events.map(async ([at,id,j,card,pitch=1,level=1,original=false,move])=>{
       const take=original==='previous'?byId[id].previous:(original?byId[id].original:byId[id].takes)[j];
       const [audio]=await Promise.all([take?load(take):null,move?prepareMove(move):tab==='effects'?prepareArt(id):null]);
-      const lead=tab==='mix'?({crescent:102,enemySlash:241}[id]||0)/speed:0;
+      const lead=tab==='mix'?(session.attackTiming[id]||0)/speed:0;
       return {at:at+lead,lead,id,j,card,take,audio,speed:speed*pitch,level,original,move};
     }));
     if(key!==serial)return;
@@ -147,13 +154,20 @@ async function run(events,tour=false){
         }
         if(tab==='encounter'){
           const sample=$('adopted-'+id+'-'+j);
-          if(sample && !$('take-'+id+'-'+j)){
+          if(sample && (!$('take-'+id+'-'+j) || e.card==='adopted')){
             mark(sample.dataset.label+'　'+take.title,true);
             sample.classList.add('lit');
             after(ms,()=>sample.classList.remove('lit'));
             return;
           }
-          if((id==='armor'||id==='steelSweep') && $('reflect')?.dataset.cue===id)reflectShield(e.speed);
+          const ref=$('ref-'+id+'-'+j);
+          if(id===editions[edition].shield || (ref && id==='steelSweep'))reflectShield(e.speed);
+          if(ref){
+            mark('比較用　'+take.title,true);
+            ref.classList.add('lit');
+            after(ms,()=>ref.classList.remove('lit'));
+            return;
+          }
         }
         if(tab==='battle' && polished[id]===j){
           const version=e.original==='previous'?'old':'new';
@@ -286,6 +300,14 @@ function render(){
   $('batch').innerHTML=batches.map(([id,title])=>'<strong>'+title+'</strong>'+families.map(([letter],j)=>'<button class="pill '+tone(j)+'" data-batch="'+id+'" data-index="'+j+'">'+icon('play')+letter+'</button>').join('')).join('');
 }
 const encounterNotes={
+  turnStart:'オレンジの塗り直しに合わせて',
+  queueCard:'次のカードを予約する',
+  unqueueCard:'予約済みのカードを外す',
+  windChime:'風で触れ合う管の響き',
+  sandBubble:'前回Bの風に沈む泡を重ねる',
+  glints:'同じ高さで弱く繰り返す',
+  breeze:'前回と同じ風を短く',
+  steelBlend:'銀の刃に鋼の擦過を重ねる',
   healingTone:'ひとつの音を長く響かせる',
   wind:'静かに風が立ち上がる',
   steelSweep:'金属を擦って2回響かせる',
@@ -305,16 +327,28 @@ function reflectShield(speed){
   ],{duration:session.block.gainDuration/(2*speed),iterations:2});
 }
 function renderEncounter(){
-  $('latestTakes').classList.toggle('dark',latest);
-  $('earlierTakes').classList.toggle('dark',!latest);
+  const {shield:shieldId}=editions[edition];
+  $('turnSequence').hidden=!!shieldId;
+  $('blockSequence').hidden=!shieldId;
+  $('shieldHint').textContent=edition==='applied'?'獲得は本体のCです。':'獲得はこのページの☆（未選択時はA）です。';
+  all('[data-edition]').forEach(button=>{
+    const active=edition===button.dataset.edition;
+    button.classList.toggle('dark',active);
+    button.setAttribute('aria-pressed',String(active));
+  });
   $('adopted').innerHTML=session.adopted.map(({id,j,label},i)=>
     '<button class="'+tone(i%4)+'" id="adopted-'+id+'-'+j+'" data-ref="'+i+'" data-label="'+label+'"><span class="play">'+icon('play')+'</span><span>'+label+'<small>'+byId[id].takes[j].title+'</small></span></button>'
   ).join('');
   $('encounterGrid').innerHTML=visibleRows().map(row=>{
     const {id,label,takes}=row;
-    const shield=(id==='armor'||id==='steelSweep')?'<span id="reflect" data-cue="'+id+'" aria-hidden="true"><i></i></span>':'';
-    const heading='<div class="row-label" data-row="'+id+'">'+shield+'<div><h3><button data-select="'+id+'">'+label+'</button></h3><span class="mini">'+encounterNotes[id]+'</span></div><button class="series" data-series="'+id+'" aria-label="'+label+'の3案を再生">'+icon('play')+'A→C</button></div>';
-    return heading+takes.map((t,j)=>cellHtml(row,{...t,title:code(j)+'　'+t.title},j)).join('');
+    const [ref,k]=references[id]??[];
+    const original=ref?'<button class="pill c reference" id="ref-'+ref+'-'+k+'" data-reference="'+id+'">'+icon('play')+'元の「'+byId[ref].takes[k].title+'」</button>':'';
+    const shield=id===editions[edition].shield?'<span id="reflect" data-cue="'+id+'" aria-hidden="true"><i></i></span>':'';
+    const heading='<div class="row-label" data-row="'+id+'">'+shield+'<div><h3><button data-select="'+id+'">'+label+'</button></h3><span class="mini">'+encounterNotes[id]+'</span>'+original+'</div><button class="series" data-series="'+id+'" aria-label="'+label+'の3案を再生">'+icon('play')+'A→C</button></div>';
+    return heading+takes.map((t,j)=>{
+      const suffix=session.adopted.some(item=>item.id===id && item.j===j)?'（採用）':'';
+      return cellHtml(row,{...t,title:code(j)+'　'+t.title+suffix},j);
+    }).join('');
   }).join('');
   choose(visibleRows()[0].id);
   updateStars();
@@ -323,17 +357,26 @@ $('adopted').onclick=e=>{
   const button=e.target.closest('[data-ref]');
   if(!button)return;
   const {id,j,gain}=session.adopted[Number(button.dataset.ref)];
-  run([[0,id,j,0,1,gain]]);
+  run([[0,id,j,'adopted',1,gain]]);
 };
-$('latestTakes').onclick=()=>{latest=true;switchTo('encounter')};
-$('earlierTakes').onclick=()=>{latest=false;switchTo('encounter')};
+all('[data-edition]').forEach(button=>button.onclick=()=>{
+  edition=button.dataset.edition;
+  switchTo('encounter');
+});
+$('turnSet').onclick=()=>{
+  const {id,j,gain}=session.endTurn;
+  playSeries([[id,j,gain],['turnStart',picks.turnStart??0]]);
+};
+$('queueSet').onclick=()=>playSeries([['queueCard',picks.queueCard??0],['unqueueCard',picks.unqueueCard??0]]);
 $('shieldSet').onclick=()=>{
-  const id=latest?'steelSweep':'armor';
+  const id=editions[edition].shield;
   const sequence=['blockGuard','blockBreak'].map(key=>{
     const sound=session.adopted.find(s=>s.key===key);
     return [sound.id,sound.j,sound.gain];
   });
-  playSeries([[id,picks[id]??0],...sequence]);
+  const gain=session.adopted.find(s=>s.key==='blockGain');
+  const first=edition==='applied'?[gain.id,gain.j,gain.gain]:[id,picks[id]??0];
+  playSeries([first,...sequence]);
 };
 function playSeries(entries){
   let next=0;
@@ -347,6 +390,12 @@ function playSeries(entries){
 $('encounterGrid').onclick=$('matrix').onclick=e=>{
   const el=e.target.closest('button');
   if(!el)return;
+  if(el.dataset.reference){
+    const row=el.dataset.reference;
+    choose(row);
+    run([[0,...references[row]]]);
+    return;
+  }
   const {id,index,series,select}=el.dataset;
   choose(id||series||select);
   if(select)return;

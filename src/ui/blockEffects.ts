@@ -77,12 +77,12 @@ export class BlockEffects {
   }
 
   gain(body: Body, x: number, y: number): void {
+    playSe('blockGain');
     this.metal(body, 2, STYLE.gainDuration, STYLE.gainSilver);
     this.rise(x, y);
   }
 
   guard(body: Body, x: number, y: number): void {
-    playSe('blockGuard');
     this.metal(body, 1, STYLE.guardDuration, STYLE.guardSilver);
     const shield = this.shield(x, y);
     shield.setScale(0.82);
@@ -94,7 +94,6 @@ export class BlockEffects {
   }
 
   break(body: Body, x: number, y: number): Promise<void> {
-    playSe('blockBreak');
     if (body instanceof Phaser.GameObjects.Sprite) this.metals.get(body)?.();
     const shield = this.shield(x, y);
     const size = STYLE.shieldSize;

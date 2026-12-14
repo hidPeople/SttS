@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createServer } from 'vite';
 
 const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
-const { SE_FILES, SE_MIX, intentSound, impactSound } = await server.ssrLoadModule('/src/data/soundEffects.ts');
+const { SE_FILES, SE_MIX, ENEMY_SELECTION_SOUNDS, intentSound, impactSound } = await server.ssrLoadModule('/src/data/soundEffects.ts');
 const { ENEMY_DEFINITIONS } = await server.ssrLoadModule('/src/data/enemies.ts');
 const { SoundEffects } = await server.ssrLoadModule('/src/platform/soundEffects.ts');
 const { USER_SETTINGS, audioGain } = await server.ssrLoadModule('/src/models/userSettings.ts');
@@ -19,6 +19,22 @@ test('all configured cues have real MP3 assets and the selected softened takes',
   assert.deepEqual([SE_FILES.blockGuard, SE_FILES.blockBreak], ['parry-B','fracture-B']);
   assert.deepEqual([SE_FILES.overflow,SE_FILES.endTurn,SE_FILES.strike],
     ['epDrops-C','end-A2','strike-B']);
+});
+
+test('selected combat, touch and control sounds use the approved takes', () => {
+  assert.deepEqual(['hpHeal','statusClear','blockGain','turnStart'].map(k=>SE_FILES[k]),
+    ['windChime-B','sandBubble-B','steelBlend-C','turnStart-A']);
+  assert.deepEqual(['touchHead','touchBody','controlOn','controlOff'].map(k=>SE_FILES[k]),
+    ['heal-A','cleanse-A','hover-C-soft','hover-D']);
+  assert.ok(SE_MIX.tip.gain < 0.5);
+  for (const [id,file] of Object.entries({
+    grunt:'fracture-C', prologueGrunt:'fracture-C', slime:'mucus-B',
+    aphrodisiacSlime:'aphrodisiacMucus-B', ForcedOrgasmMachine:'deny-D',
+  })) {
+    assert.ok(ENEMY_DEFINITIONS[id], id);
+    assert.equal(SE_FILES[ENEMY_SELECTION_SOUNDS[id]],file);
+  }
+  assert.deepEqual(ENEMY_SELECTION_SOUNDS.slimeColony, intentSound('slimeColony','acidSea',true));
 });
 
 test('Layered heartbeat D randomly selects one of three intervals for touch, sigil and BlackLove', async t => {
@@ -65,7 +81,7 @@ test('every existing slime move resolves by ID in all pools, with no extra gener
   assert.deepEqual(intentSound('slimeColony','cover',true), [{sound:'impact'},{sound:'splat'}]);
   assert.equal(intentSound('slimeColony','cover',false), 'magic');
   assert.deepEqual(impactSound('slash',{source:'card',card:{id:'crescentSlash'}}), {sound:'crescent',delayMs:102});
-  assert.deepEqual(impactSound('slice',{source:'enemyIntent'}), {sound:'slice',delayMs:241});
+  assert.deepEqual(impactSound('slice',{source:'enemyIntent'}), {sound:'slice',delayMs:110});
   assert.deepEqual(impactSound('blackLove',{source:'status'}), {sound:'blackLove'});
 });
 

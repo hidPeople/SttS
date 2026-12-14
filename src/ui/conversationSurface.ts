@@ -84,11 +84,11 @@ export class ConversationSurface {
     this.sliderValue = scene.add.text(486, 0, '', { fontFamily: GAME_FONT, fontSize: 14, color: '#f3dfb7' }).setOrigin(.5);
     track.on('pointerdown', (pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
       if (pointer.button !== 0 || !host.enabled()) return;
-      event.stopPropagation(); this.dragging = true; this.slide(pointer);
+      event.stopPropagation(); this.dragging = true; playSe('controlOn'); this.slide(pointer);
     });
     track.on('pointerup', (pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
       if (pointer.button === 0) event.stopPropagation();
-      this.dragging = false;
+      this.pointerUp(pointer);
     });
     this.toolbar.add([this.sliderLabel, rail, start, end, this.sliderKnob, this.sliderValue, track]);
     this.progress = scene.add.rectangle(-502, 55, 1004, 2, 0xe3bc8a).setOrigin(0, .5).setScale(0, 1);
@@ -96,7 +96,7 @@ export class ConversationSurface {
     const closePaint = new CrayonPatch(scene, 0, 0, 35, 30, 0x26364a, .92, { animateChanges: false, surface: 'button' });
     const cross = scene.add.graphics().lineStyle(1.5, 0xf6ece0).lineBetween(-5, -5, 5, 5).lineBetween(5, -5, -5, 5);
     const closeHit = scene.add.rectangle(0, 0, 38, 34, 0, 0).setInteractive({ useHandCursor: true });
-    onPrimaryClick(closeHit, (_p, _x, _y, event: Phaser.Types.Input.EventData) => { event?.stopPropagation(); if (this.dragging) { this.dragging = false; return; } if (host.enabled()) host.hide(); });
+    onPrimaryClick(closeHit, (_p, _x, _y, event: Phaser.Types.Input.EventData) => { event?.stopPropagation(); if (this.dragging) { this.pointerUp(_p); return; } if (host.enabled()) host.hide(); });
     closeHit.on('pointerover', () => { playSe('hover'); closePaint.setHoverColor(0x57697f); });
     closeHit.on('pointerout', () => closePaint.setHoverColor());
     this.closeButton.add([closePaint, cross, closeHit]);
@@ -120,7 +120,7 @@ export class ConversationSurface {
     const icon = this.scene.add.graphics().fillStyle(0xf4eee4);
     for (let i = 0; i < triangles; i++) { const left = x - width / 2 + 22 + i * 7; icon.fillTriangle(left, y - 5, left, y + 5, left + 6, y); }
     const hit = this.scene.add.rectangle(x, y, width, 32, 0, 0).setInteractive({ useHandCursor: true });
-    onPrimaryClick(hit, (_p, _x, _y, event: Phaser.Types.Input.EventData) => { event?.stopPropagation(); if (this.dragging) { this.dragging = false; return; } if (this.host.enabled()) { if (id !== 'log') playSe('confirm'); action(); } });
+    onPrimaryClick(hit, (_p, _x, _y, event: Phaser.Types.Input.EventData) => { event?.stopPropagation(); if (this.dragging) { this.pointerUp(_p); return; } if (this.host.enabled()) { if (id !== 'log') playSe('confirm'); action(); } });
     hit.on('pointerover', () => { if (this.host.enabled()) playSe('hover'); this.hoveredButton = id; this.updateButtons(); });
     hit.on('pointerout', () => { this.hoveredButton = undefined; this.updateButtons(); });
     this.buttons.set(id, { paint, label }); this.toolbar.add([paint, label, icon, hit]);
@@ -211,7 +211,12 @@ export class ConversationSurface {
     return true;
   }
   private pointerMove(pointer: Phaser.Input.Pointer): void { if (this.dragging && this.host.enabled()) this.slide(pointer); }
-  private pointerUp(pointer: Phaser.Input.Pointer): void { if (this.dragging) markPointerActionHandled(pointer); this.dragging = false; }
+  private pointerUp(pointer: Phaser.Input.Pointer): void {
+    if (!this.dragging || pointer.button !== 0) return;
+    this.dragging = false;
+    markPointerActionHandled(pointer);
+    playSe('controlOff');
+  }
 
   setPage(text: string, name: string, speaker: ConversationPage['speaker'], index: number, count: number): void {
     if (speaker !== 'narration' && (speaker !== this.speaker || name !== this.name.text)) this.namePaint.regenerate();

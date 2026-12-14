@@ -170,7 +170,7 @@ BattleFlavorLine.conditionsは型から生成する任意のConditionDefinition�
 
 ## BGM
 
-効果音の初期値 defaultSe は他の音量と共通の数値フォーム・検証を使う。soundEffects.ts の発音対応表はコード側で管理し、BGM選択候補・ボイス区間・プレビューの対象には含めない。
+効果音の初期値 defaultSe は他の音量と共通の数値フォーム・検証を使う。soundEffects.ts の音源と敵選択音の対応表（SE_FILES、ENEMY_SELECTION_SOUNDS）と防御音の遅延（BLOCK_SOUND_GAP_MS、ミリ秒）はコード側で管理し、BGM選択候補・ボイス区間・プレビューの対象には含めない。
 
 bgm.tsは汎用フォームで編集する。reference-fieldsのbgm参照はサーバーの音源一覧と共有し、会話ページと場面割当で曲選択・定義移動を提供する。bgm-validationは音源名、場面ID、ループ範囲の大小、音量・時間・回数を検証する。bgm-previewは選択した音源だけをWeb Audioでデコードし、下書きのループ区間と曲別または共通の基準音量を使う。ゲームのBGMインスタンスや設定保存へは接続しない。パネル破棄時に通信・ノード・Contextを解放する。音源長の範囲検証は試聴時に行い、全体解析時に音源を一括読み込みしない。
 

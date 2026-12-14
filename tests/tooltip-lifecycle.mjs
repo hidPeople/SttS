@@ -21,8 +21,9 @@ const motionCode = ts.transpileModule(fs.readFileSync('src/ui/statusIconMotion.t
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText;
 const motion = new Function('exports', motionCode + ';return exports;')({});
-const Harness = new Function('attachStatusIcon', 'StatusIconLayout', 'STATUS_DESCRIPTIONS', 'KeyboardNavigation', 'PLAYER_STATUS_HUD_LAYOUT', 'ICON_HUD_LAYOUT', `${code};return Harness;`)(
-  motion.attachStatusIcon, motion.StatusIconLayout,
+const statusSounds = [];
+const Harness = new Function('playSe', 'attachStatusIcon', 'StatusIconLayout', 'STATUS_DESCRIPTIONS', 'KeyboardNavigation', 'PLAYER_STATUS_HUD_LAYOUT', 'ICON_HUD_LAYOUT', `${code};return Harness;`)(
+  cue => statusSounds.push(cue), motion.attachStatusIcon, motion.StatusIconLayout,
   new Proxy({ Horny: { exclusiveGroup: 'arousal' }, InHeat: { exclusiveGroup: 'arousal' } }, { get: (defs, id) => defs[id] ?? {} }),
   { for: () => ({ register() {}, isKeyboardSelected: () => false }) }, { iconSize: 34 }, { enemyStatusSize: 30, statusColumns: 8, gap: 2, statusRowGap: 4 });
 
@@ -122,6 +123,7 @@ test('hand locking and card exit still cancel their own term, but never another 
 });
 
 test('status HUD refresh reuses targets and updates stacks while preserving visible and pending tips', () => {
+  statusSounds.length = 0;
   const h = setup(), statuses = new Map([['A', 3], ['B', 1]]), area = h.s.playerStatusIcons;
   h.s.renderStatusIcons(area, statuses);
   const group = h.s.statusIconViews.get(area).get('A'), icon = group.list[0];
@@ -132,7 +134,9 @@ test('status HUD refresh reuses targets and updates stacks while preserving visi
   const hides = h.counts().hides;
   statuses.set('A', 1); h.s.renderStatusIcons(area, statuses); h.s.tooltipHover.refreshVisible();
   assert.deepEqual(h.value(), ['A', 1]); assert.equal(h.counts().hides, hides);
+  assert.deepEqual(statusSounds, []);
   statuses.delete('B'); h.s.renderStatusIcons(area, statuses);
+  assert.deepEqual(statusSounds, ['statusClear']);
   assert.equal(h.s.tooltipHover.source, icon, 'removing an unrelated status preserves the tip');
   statuses.delete('A'); h.s.renderStatusIcons(area, statuses);
   assert.equal(h.s.tooltipHover.source, undefined); assert.equal(icon.disabled, true);

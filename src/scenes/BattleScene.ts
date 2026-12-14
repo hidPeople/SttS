@@ -1,5 +1,5 @@
 import { playSe } from '../platform/soundEffects';
-import { impactSound, intentSound } from '../data/soundEffects';
+import { BLOCK_SOUND_GAP_MS, ENEMY_SELECTION_SOUNDS, impactSound, intentSound } from '../data/soundEffects';
 import { passiveCardEpBonus } from '../models/passiveEffects';
 import { TipPanel } from '../ui/tipPanel';
 import { BattleLogPaper } from '../ui/battleLogPaper';
@@ -147,10 +147,13 @@ import type {
 } from '../models/types';
 
 const IMPORTANT_LOG_PAUSE_MS = 1000;
+
 const STATUS_REMOVAL_TRANSITIONS: Partial<Record<StatusEffect, StatusEffect>> = {
   MultipleOrgasms: 'OrgasmsHell',
   OrgasmsHell: 'MultipleOrgasmsTorture',
 };
+
+type BlockImpact = ReturnType<typeof blockImpact>;
 
 type CardView = {
   queueBadge?: Phaser.GameObjects.Text;
@@ -1140,6 +1143,7 @@ export class BattleScene extends Phaser.Scene {
     if (!this.canTouchPlayerPortrait()) return;
     this.portraitTouchBusy = true;
     this.isAnimating = true;
+    if (hit.target !== 'sigil') playSe(hit.target === 'head' ? 'touchHead' : 'touchBody');
     const finishVoice = this.voice?.play('touch', {['touch:' + hit.target]:1});
     try {
       if (hit.target === 'sigil') await this.touchPortraitSigil();
@@ -1530,6 +1534,7 @@ export class BattleScene extends Phaser.Scene {
     if (index >= 0 && !enemy.isDefeated) {
       const changed = this.enemy !== enemy;
       this.selectEnemy(index);
+      if (userSelection) playSe(ENEMY_SELECTION_SOUNDS[enemy.definition.id], 0.45);
       if (userSelection && changed) this.enemySelectionGlow?.play(this.enemyViews[index].body);
       this.updateHud();
     }
@@ -3002,9 +3007,9 @@ export class BattleScene extends Phaser.Scene {
         const beforeBlock = target.block;
         const useBlock = (context.source === 'card' || context.source === 'enemyIntent') && target !== context.actor;
         const damage = useBlock ? target.takeHpDamage(amount) : (target.takeDirectHpDamage(amount), amount);
-        const show = (total: number) => {
+        const show = (total: number, blocked?: BlockImpact) => {
           this.showHpDamageBarChip(view.bars, beforeHp, target.hp, target.maxHp);
-          this.playDamageEffect(attribute, this.enemyEffectX(target), this.enemyEffectY(target), total, context);
+          this.playDamageEffect(attribute, this.enemyEffectX(target), this.enemyEffectY(target), total, context, blocked);
           const dealt = burst ? total : damage;
           this.showDamageNumber(total, this.enemyEffectX(target), this.enemyEffectY(target), dealt > 0 ? 'hp' : 'block');
           if (dealt > 0) this.flashEnemy(target);
@@ -3012,9 +3017,9 @@ export class BattleScene extends Phaser.Scene {
         };
         if (burst && !useBlock) burst.sum(target, 'hp:' + attribute, damage, show);
         else {
-          await this.showBlockResultEffect(target, amount, beforeBlock, damage, useBlock);
+          const blocked = await this.showBlockResultEffect(target, amount, beforeBlock, damage, useBlock);
           if (!this.sys.isActive()) return;
-          show(damage > 0 ? damage : amount);
+          show(damage > 0 ? damage : amount, blocked);
         }
         this.addEnemyDamage(result, target, damage);
         this.runEnemyDamagedHooks({ triggerEnemy: target, card: context.card, amount: damage });
@@ -3052,9 +3057,9 @@ export class BattleScene extends Phaser.Scene {
           || (this.resolvingCardSelfEpDamage && (context.source === 'status' || context.source === 'system'));
       }
       this.refreshPlayerPortrait();
-      const show = (total: number) => {
+      const show = (total: number, blocked?: BlockImpact) => {
         this.showHpDamageBarChip(this.playerBars, beforeHp, this.player.hp, this.player.maxHp);
-        this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), total, context);
+        this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), total, context, blocked);
         this.startOrgasmRelicDamage?.();
         const dealt = burst ? total : damage;
         this.showDamageNumber(total, PLAYER_EFFECT_X, this.playerEffectY(), dealt > 0 ? 'hp' : 'block');
@@ -3063,9 +3068,9 @@ export class BattleScene extends Phaser.Scene {
       };
       if (burst && !useBlock) burst.sum(target, 'hp:' + attribute, damage, show);
       else {
-        await this.showBlockResultEffect(this.player, hpDamage, beforeBlock, damage, useBlock);
+        const blocked = await this.showBlockResultEffect(this.player, hpDamage, beforeBlock, damage, useBlock);
         if (!this.sys.isActive()) return;
-        show(damage > 0 ? damage : hpDamage);
+        show(damage > 0 ? damage : hpDamage, blocked);
       }
       result.messages.push(`${context.sourceName}: ${damage} HP damage`);
     } finally { finishVoice?.(); releasePortrait(); }
@@ -3084,7 +3089,7 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private async showBlockResultEffect(target: Player | Enemy, rawDamage: number, beforeBlock: number, actualDamage: number, usesBlock: boolean): Promise<void> {
+  private async showBlockResultEffect(target: Player | Enemy, rawDamage: number, beforeBlock: number, actualDamage: number, usesBlock: boolean): Promise<BlockImpact> {
     const impact = blockImpact(beforeBlock, rawDamage, actualDamage, usesBlock);
     if (!impact) return;
     const enemy = target instanceof Enemy ? target : undefined;
@@ -3095,6 +3100,7 @@ export class BattleScene extends Phaser.Scene {
     const y = enemy ? this.enemyEffectY(enemy) : this.playerEffectY();
     if (impact === 'break') await this.blockEffects.break(body, x, y);
     else this.blockEffects.guard(body, x, y);
+    return impact;
   }
 
   private async applyEffectEpDamage(
@@ -4469,6 +4475,7 @@ export class BattleScene extends Phaser.Scene {
       if (!displayedStatuses.has(status)) {
         this.tooltipHover.cancelWithin(group);
         iconMap.delete(status);
+        if (group.visible) playSe('statusClear');
         layout.dismiss(this, group);
       }
     }
@@ -7224,6 +7231,7 @@ export class BattleScene extends Phaser.Scene {
     this.setHandInputLocked(false);
     this.isAnimating = false;
     this.setEndTurnEnabled(true);
+    playSe('turnStart');
     this.updateHud();
     this.addPlayerActionReadySpacing();
   }
@@ -8402,12 +8410,16 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private playDamageEffect(attribute: AttackAttribute, x: number, y: number, amount = 1, context?: BattleEventContext): void {
+  private playDamageEffect(attribute: AttackAttribute, x: number, y: number, amount = 1, context?: BattleEventContext, blocked?: BlockImpact): void {
     playSpriteEffect(this, DAMAGE_SPRITE_EFFECTS[attribute], x, y, amount);
     const impact = impactSound(attribute, context);
-    if (!impact) return;
-    const play = () => playSe([{ sound: impact.sound, gain: impact.gain }]);
-    if (impact.delayMs) this.time.delayedCall(impact.delayMs, play);
+    if (!impact && !blocked) return;
+    // Schedule both sounds together so first-use decoding cannot reverse their order.
+    const attack = impact ? [{ sound: impact.sound, gain: impact.gain }] : [];
+    const play = () => playSe(blocked
+      ? [...attack, { sound: blocked === 'break' ? 'blockBreak' : 'blockGuard', delayMs: BLOCK_SOUND_GAP_MS }]
+      : attack);
+    if (impact?.delayMs) this.time.delayedCall(impact.delayMs, play);
     else play();
   }
 
@@ -8457,6 +8469,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
+    playSe('hpHeal');
     const text = this.add.text(x, y, String(amount), {
       fontFamily: BATTLE_EFFECT_FONT,
       fontSize: '44px',

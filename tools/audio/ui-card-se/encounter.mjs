@@ -9,9 +9,80 @@ export const encounterRows = [
   ['healingTone','HP回復',['一粒の光',970],['水晶の余韻',1140],['温かな響き',1220],null,-34],
   ['wind','状態解除',['かすかな風',575],['舞い去る砂',696],['薄い砂煙',632],null,-40],
   ['steelSweep','ブロック獲得',['鋼の擦過',821],['銀の刃',821],['鉄の鳴り',821],null,-31],
+  ['glints','HP回復',['残光 1568Hz',895],['細粒 2349Hz',780],['光の重なり',1020],null,-34],
+  ['breeze','状態解除',['ひと吹き',240],['砂のひと舞い',305],['薄い風',268],null,-40],
+  ['steelBlend','ブロック獲得',['A＋B 同量',821],['A半分＋B',821],['A¼＋B',821],null,-31],
+  ['windChime','HP回復',['風に揺れる小管',1260],['きらめきの雨',1190],['響き合う銀管',1480],null,-34],
+  ['sandBubble','状態解除',['ひと粒の泡',305],['沈む泡を重ねる',305],['遠のく泡',345],null,-42],
+  ['turnStart','ターン開始',['軽い返し塗り',255],['長いひと払い',256],['光を引く線',335],null,-34],
+  ['queueCard','カード予約',['紙の爪',94],['木の留め具',118],['浮かぶしずく',138],null,-36],
+  ['unqueueCard','予約解除',['紙を戻す',113],['木の留め具を外す',112],['ほどけるしずく',146],null,-36],
 ];
 
-export function makeEncounter(id,j,{bend,glass,random,swipe},block){
+export function makeEncounter(id,j,{bend,bubble,crayon,glass,paper,random,swipe,wood},block){
+  if(id==='turnStart'){
+    // The orange repaint takes 250 ms. Finish on an upstroke, opposite to End Turn A2.
+    if(j===0)crayon([0,62,125,188,250],[824,2110,1010,2370,2850],[.6,.84,1,.57],.93);
+    if(j===1)crayon([0,146,249],[940,2540,1570],[.94,.62],.68);
+    if(j===2){
+      crayon([0,92,164,247],[925,2120,1220,2420],[.78,.97,.58],.72);
+      glass(133,1175,.18,198,12);
+    }
+    return;
+  }
+  if(id==='queueCard' || id==='unqueueCard'){
+    const add=id==='queueCard';
+    if(j===0){
+      if(add){
+        paper(0,69,1100,3230,.68,1.25);
+        bend(36,53,698,642,.16,3,4);
+      }else{
+        paper(0,103,2580,874,.53,.92);
+        bend(6,69,610,338,.09,4,5);
+      }
+    }else if(j===1){
+      wood(0,add?480:763,.45,64);
+      wood(add?36:29,add?763:480,.69,77);
+    }else{
+      bubble(0,add?671:573,.63,add?127:136,add);
+    }
+    return;
+  }
+  if(id==='windChime'){
+    // A gust touches neighbouring tubes in clusters. Each tube rings at fixed frequencies.
+    const [length,hits]=[
+      [810,[[0,1556,.55],[34,1866,.81],[52,2067,.4],[104,2343,.58],
+        [181,1866,.45],[204,1556,.32],[338,2067,.28],[434,2343,.14]]],
+      [650,[[0,1525,.37],[19,1694,.44],[46,1788,.62],[54,2048,.51],[70,2138,.39],
+        [108,2332,.75],[130,2528,.53],[136,2734,.58],[167,2953,.43],[192,3120,.32],
+        [249,2734,.35],[263,2953,.26],[312,2528,.28],[388,2332,.2],[408,2138,.16],[517,2528,.1]]],
+      [1030,[[0,1173,.63],[14,1758,.39],[83,1566,.78],[117,2351,.35],
+        [228,1758,.48],[241,1173,.28],[396,2351,.23],[435,1566,.15]]],
+    ][j];
+    for(const [at,hz,g] of hits){
+      const d=length*(1-.16*(hz-1100)/2100);
+      // Slightly split fundamental, then shorter bending modes of the metal tube.
+      bend(at,d,hz,hz,g,4,3.6);
+      bend(at,d*.93,hz*1.002,hz*1.002,g*.23,7,3.5);
+      bend(at,d*.39,hz*2.756,hz*2.756,g*.16,2,4.4);
+      if(hz<2250)bend(at,d*.16,hz*5.404,hz*5.404,g*.043,1.7,5);
+    }
+    return;
+  }
+  if(id==='sandBubble'){
+    // Only the falling notes here. The original sand envelope is mixed in after levelling.
+    if(j===0){
+      bubble(144,506,.56,147,false);
+    }else if(j===1){
+      bubble(113,702,.71,86,false);
+      bubble(172,394,.45,114,false);
+    }else{
+      bubble(124,618,.61,117,false);
+      bubble(194,418,.35,108,false);
+      bubble(247,278,.16,93,false);
+    }
+    return;
+  }
   if(id==='healingTone'){
     // A single sustained pitch per take. No stepped melody, pitch bend or noise bed.
     const note=(t,d,hz,g,attack,decay)=>bend(t,d,hz,hz,g,attack,decay);
@@ -28,6 +99,12 @@ export function makeEncounter(id,j,{bend,glass,random,swipe},block){
       note(110,956,1176,.065,164,3.9);
     }
     return;
+  }
+  if(id==='breeze'){
+    // Shorten the envelopes, not the playback rate. Preserve the bands and the gradual attack.
+    const factor=[240/575,305/696,268/632][j];
+    const shortSwipe=(at,d,...rest)=>swipe(at*factor,d*factor,...rest);
+    return makeEncounter('wind',j,{swipe:shortSwipe,random},block);
   }
   if(id==='wind'){
     // Each layer swells from silence. There are no individual grains in the attack.
@@ -75,6 +152,18 @@ export function makeEncounter(id,j,{bend,glass,random,swipe},block){
   function sparkle(at,hz,level,ms){
     glass(at,hz,level,ms,12);
     bend(at+4,ms*.91,hz*.5,hz*.5,level*.25,22,3.2);
+  }
+  if(id==='glints'){
+    // Reuse the last three pitches of 残るきらめき. Every repeat has the same spectrum.
+    const [gap,repeats,decay,length,partials]=[
+      [142,5,.67,315,[[1568,1]]],
+      [100,6,.69,270,[[2349,1]]],
+      [154,5,.65,396,[[1568,1],[2349,.55],[3136,.45]]],
+    ][j];
+    for(let i=0;i<repeats;i++){
+      for(const [hz,weight] of partials)sparkle(i*gap,hz,weight*decay**i,length);
+    }
+    return;
   }
   if(id==='restore'){
     const phrases=[

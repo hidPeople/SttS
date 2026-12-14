@@ -1,3 +1,4 @@
+import { playSe } from '../platform/soundEffects';
 import type Phaser from 'phaser';
 import { AUDIO_SETTINGS } from '../data/bgm';
 import { AUDIO_CHANNELS, USER_SETTINGS } from '../models/userSettings';
@@ -77,8 +78,12 @@ export function createAudioSettings(
     caption.x = left + 36;
     const check = scene.add.rectangle(640, y, caption.width + 60, 42, 0, 0).setInteractive({ useHandCursor: true });
     const box = scene.add.graphics();
-    const toggle = () => USER_SETTINGS.update({ audio: { ...USER_SETTINGS.value.audio, [key]: !USER_SETTINGS.value.audio[key] } });
-    onButtonClick(check, toggle); nav.register(check, { group: 'audio' }); root.add([check, caption, box]);
+    const toggle = () => {
+      const enabled = !USER_SETTINGS.value.audio[key];
+      USER_SETTINGS.update({ audio: { ...USER_SETTINGS.value.audio, [key]: enabled } });
+      playSe(enabled ? 'controlOn' : 'controlOff');
+    };
+    onButtonClick(check, toggle, false); nav.register(check, { group: 'audio' }); root.add([check, caption, box]);
     refreshers.push(() => {
       const checked = USER_SETTINGS.value.audio[key];
       box.clear().fillStyle(checked ? 0x478275 : 0x192431).fillRoundedRect(left, y - 12, 24, 24, 4);

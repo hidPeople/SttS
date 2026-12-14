@@ -22,7 +22,7 @@ function burst(id,j,at=0,original=false,vary=false,gap=intervals[id]){
 const attackPlan=[
   ['strike','strike','ストライク','0・125・208ms','A は「引っかかり」を三打に。B は最後の一打に低い響きを足しました。'],
   ['crescent','slash','三日月斬り','光の軌跡','カード使用 C。弧が広がる5コマ目に高い音を合わせました。'],
-  ['enemySlash','slice','敵の斬撃','水の弧','カード使用 D。下級兵の斬撃が中心まで届くところに合わせました。']
+  ['enemySlash','slice','敵の斬撃','水の弧','カード使用 D。斬撃の振り始めに音が立ち上がります。']
 ];
 const attackById=Object.fromEntries(attackPlan.map(a=>[a[0],a]));
 const sheets={};
@@ -67,6 +67,14 @@ $('attacks').onclick=e=>{
   else run([[0,id,j]]);
 };
 $('attacksPlay').onclick=()=>run([[0,'strike',0],[1050,'strike',1],[2100,'crescent',2],[3150,'enemySlash',3]]);
+function slashAgainstShield(key){
+  const {enemySlash,blockGap,sliceGain}=session.attackTiming;
+  const shield=session.adopted.find(s=>s.key===key);
+  run([[0,'enemySlash',3,0,1,sliceGain],
+    [(enemySlash+blockGap)/Number($('rate').value),shield.id,shield.j,0,1,shield.gain]]);
+}
+$('sliceGuard').onclick=()=>slashAgainstShield('blockGuard');
+$('sliceBreak').onclick=()=>slashAgainstShield('blockBreak');
 // Draw from the audio playback clock so a delayed render never shifts the following hit.
 function playSheet(id,anchor,speed){
   const key=serial;

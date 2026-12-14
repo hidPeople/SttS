@@ -234,7 +234,7 @@ export class ExtraScene extends Phaser.Scene {
       const indicator = this.add.graphics().setPosition(x - 170, y);
       indicator.fillStyle(0xffdf9d);
       for (const [i, height] of [9, 19, 13].entries()) indicator.fillRoundedRect(i * 5, -height / 2, 3, height, 1);
-      onButtonClick(background, () => { this.selectedMusic = id; BGM.audition(id); });
+      onPrimaryClick(background, () => { this.selectedMusic = id; BGM.audition(id); });
       bindMenuHover(background);
       background.on('pointerover', () => name.setColor('#ffdf9d'));
       background.on('pointerout', () => name.setColor('#f0f5f8'));
@@ -269,7 +269,7 @@ export class ExtraScene extends Phaser.Scene {
     const hit = this.add.rectangle(x, 608, 106, 92, 0, 0).setInteractive({ useHandCursor: true });
     hit.on('pointerover', () => disc.setFillStyle(0x758b8a));
     hit.on('pointerout', () => disc.setFillStyle(fill));
-    onButtonClick(hit, action);
+    onPrimaryClick(hit, action);
     KeyboardNavigation.for(this).register(hit, { group: 'music-controls' });
     this.content.add([disc, icon, caption, hit]);
   }

@@ -41,7 +41,7 @@ export class SoundEffects {
     return pending;
   }
 
-  async play(cue: SoundCue): Promise<void> {
+  async play(cue: SoundCue, gain = 1): Promise<void> {
     const ctx = this.context;
     if (ctx.state !== 'running' || !this.output.gain.value) return;
     const parts = layers(cue);
@@ -65,7 +65,7 @@ export class SoundEffects {
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       const level = ctx.createGain();
-      level.gain.value = repeat * (SE_MIX[layer.sound]?.gain ?? 1) * (layer.gain ?? 1);
+      level.gain.value = gain * repeat * (SE_MIX[layer.sound]?.gain ?? 1) * (layer.gain ?? 1);
       source.connect(level).connect(this.output);
       source.onended = () => { source.disconnect(); level.disconnect(); };
       source.start(now + (layer.delayMs ?? 0) / 1000);
@@ -88,6 +88,6 @@ export function installSoundEffects(context: AudioContext): () => void {
   return () => { player?.dispose(); player = undefined; };
 }
 
-export function playSe(cue?: SoundCue): void {
-  if (cue) void player?.play(cue);
+export function playSe(cue?: SoundCue, gain = 1): void {
+  if (cue) void player?.play(cue, gain);
 }

@@ -21,7 +21,7 @@ async function readConfig(file){
     platform:'node',bundle:true,write:false,format:'esm'}).outputFiles[0].text;
   return import('data:text/javascript;base64,'+Buffer.from(data).toString('base64'));
 }
-const {SE_FILES,SE_MIX}=await readConfig('soundEffects');
+const {SE_FILES,SE_MIX,impactSound,BLOCK_SOUND_GAP_MS}=await readConfig('soundEffects');
 const {BLOCK_PRESENTATION:block}=await readConfig('blockPresentation');
 if(game){
   for(const name of Object.values(SE_FILES).flat())selected.add(name+'.mp3');
@@ -132,12 +132,23 @@ function buildCatalog(){
     define:{'import.meta.url':'"file:///src/data/sprites.ts"'},
   }).outputFiles[0].text;
   const source=f=>readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n');
-  const adopted=['buff','strongDebuff','debuff','miss','blockGuard','blockBreak'].map((key,i)=>{
+  function selectedTake(key){
     const row=rows.find(r=>r.takes.some(t=>t.name===SE_FILES[key]+'.mp3'));
-    return {key,id:row.id,j:row.takes.findIndex(t=>t.name===SE_FILES[key]+'.mp3'),gain:SE_MIX[key]?.gain??1,
-      label:['バフ付与','強力なデバフ','汎用デバフ','Miss','ブロック成功','ブロック破壊'][i]};
-  });
-  const html=source('page.html').replace('/*COUNT*/',String(count)).replace('/*SOUND_DATA*/',()=>JSON.stringify({families,rows,turnVariants,softLevels,sheets,adopted,block,encounterIds:encounterRows.map(r=>r[0]),battleFamilies,battleIds:battleRows.map(r=>r[0]),polished})).replace('/*PLAYER*/',()=>renderer+'\n'+source('player.js').replace('/*MIX*/',()=>source('mix.js')+'\n'+source('effects.js')+'\n'+source('slimes.js')));
+    assert(row,'Missing preview for '+key);
+    return {key,id:row.id,j:row.takes.findIndex(t=>t.name===SE_FILES[key]+'.mp3'),gain:SE_MIX[key]?.gain??1};
+  }
+  const adopted=Object.entries({
+    buff:'バフ付与',strongDebuff:'強力なデバフ',debuff:'汎用デバフ',miss:'Miss',
+    blockGuard:'ブロック成功',blockBreak:'ブロック破壊',hpHeal:'HP回復',
+    statusClear:'状態解除',blockGain:'ブロック獲得',turnStart:'ターン開始',
+  }).map(([key,label])=>({...selectedTake(key),label}));
+  const attackTiming={
+    enemySlash:impactSound('slice',{source:'enemyIntent'}).delayMs,
+    crescent:impactSound('slash',{source:'card',card:{id:'crescentSlash'}}).delayMs,
+    blockGap:BLOCK_SOUND_GAP_MS,
+    sliceGain:SE_MIX.slice.gain,
+  };
+  const html=source('page.html').replace('/*COUNT*/',String(count)).replace('/*SOUND_DATA*/',()=>JSON.stringify({families,rows,turnVariants,softLevels,sheets,adopted,block,attackTiming,endTurn:selectedTake('endTurn'),encounterIds:encounterRows.map(r=>r[0]),battleFamilies,battleIds:battleRows.map(r=>r[0]),polished})).replace('/*PLAYER*/',()=>renderer+'\n'+source('player.js').replace('/*MIX*/',()=>source('mix.js')+'\n'+source('effects.js')+'\n'+source('slimes.js')));
   const script=html.split('<script>')[1].split('</script>')[0];
   new Function(script);
   assert.equal(html.match(/data:audio\/mpeg;base64,/g).length,count);

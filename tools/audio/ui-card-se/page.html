@@ -271,6 +271,8 @@ dialog .hint{margin:7px 0 15px}
 #encounterGrid>*:nth-last-child(-n+4){border:0}
 #encounterGrid .row-label{display:flex;align-items:center;gap:9px}
 #encounterGrid .mini{white-space:normal}
+#encounterGrid .reference{margin-top:5px;padding:3px 7px;font-size:11px}
+#encounterGrid .reference.lit{background:var(--tone);color:white}
 #encounterGrid .caption{font-size:13px}
 #encounterGrid .row-label>div{flex:1}
 #reflect{display:block;position:relative;width:38px;height:46px;overflow:hidden;flex:none;background:linear-gradient(130deg,#50607c,#b9c7db 50%,#687ea2 51%,#384a6a);clip-path:polygon(50% 0%,97% 17%,91% 65%,76% 84%,50% 100%,24% 84%,9% 65%,3% 17%)}
@@ -280,12 +282,12 @@ dialog .hint{margin:7px 0 15px}
 <body>
 <header>
  <div class="wrap flex between">
-  <div class="title"><svg viewBox="0 0 44 44" class="brand"><path d="M3 21v3m5-10v15m5-21v28m5-21v13m5-18v24m5-17v10m5-5v3M33 4q0 8 7 8-7 0-7 7 0-7-7-7 7 0 7-8Z"/></svg><div><div class="cap">SttS &nbsp; / &nbsp; SOUND LAB &nbsp; 08</div><h1>効果音の聴き比べ</h1></div></div>
+  <div class="title"><svg viewBox="0 0 44 44" class="brand"><path d="M3 21v3m5-10v15m5-21v28m5-21v13m5-18v24m5-17v10m5-5v3M33 4q0 8 7 8-7 0-7 7 0-7-7-7 7 0 7-8Z"/></svg><div><div class="cap">SttS &nbsp; / &nbsp; SOUND LAB &nbsp; 11</div><h1>効果音の聴き比べ</h1></div></div>
   <div class="controls knobs">
    <label><span data-icon="speaker"></span><input id="volume" aria-label="試聴音量" type="range" min="0" max="100" value="65"><output id="amount">65%</output></label>
    <label>速度<select id="rate"><option value=".75">0.75×</option><option value=".9">0.9×</option><option value="1" selected>1.0×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option></select></label>
    <button id="stop" class="btn" title="Esc"><span data-icon="stop"></span>停止</button>
-   <button class="btn favs" id="summary"><span data-icon="star"></span>候補 <span id="count">0/37</span></button>
+   <button class="btn favs" id="summary"><span data-icon="star"></span>候補 <span id="count">0/45</span></button>
   </div>
  </div>
 </header>
@@ -305,12 +307,13 @@ dialog .hint{margin:7px 0 15px}
  </div>
  <p id="err" role="alert" hidden></p>
  <section id="encounter" hidden>
-  <div class="flex between roundTitle"><h2>本体に採用した6音</h2><span class="hint">本体の効果音ごとの音量倍率で再生します</span></div>
+  <div class="flex between roundTitle"><h2>本体に採用した10音</h2><span class="hint">本体の効果音ごとの音量倍率で再生します</span></div>
   <div id="adopted"></div>
-  <div class="flex between roundTitle"><div class="flex quick"><h2>用途ごとに聴き比べ</h2><button id="latestTakes" class="btn dark">新作 9音</button><button id="earlierTakes" class="btn">前の 15音</button></div><span class="hint">各行の A → C で順番に試聴　·　☆ で候補に追加</span></div>
+  <div class="flex between roundTitle"><div class="flex quick"><h2>用途ごとに聴き比べ</h2><button data-edition="latest" class="btn dark">新作 9音</button><button data-edition="applied" class="btn">回復・解除・獲得</button><button data-edition="recent" class="btn">第3回 9音</button><button data-edition="prior" class="btn">第2回 9音</button><button data-edition="first" class="btn">初回 15音</button></div><span class="hint">各行の A → C で順番に試聴　·　☆ で候補に追加</span></div>
   <div class="scroll"><div id="encounterGrid"></div></div>
   <div class="under flex between">
-   <div class="flex quick"><button id="shieldSet" class="btn dark"><span data-icon="play"></span>獲得 → 成功 → 破壊</button><span class="hint">獲得はこのページの☆（未選択時はA）、成功と破壊は本体の採用音です。</span></div>
+   <div id="turnSequence" class="flex quick"><button id="turnSet" class="btn dark"><span data-icon="play"></span>ターン終了 → 開始</button><button id="queueSet" class="btn"><span data-icon="play"></span>予約 → 解除</button><span class="hint">☆の音を使用（未選択はA）。予約・解除は試聴のみ。</span></div>
+   <div id="blockSequence" class="flex quick"><button id="shieldSet" class="btn dark"><span data-icon="play"></span>獲得 → 成功 → 破壊</button><span class="hint"><span id="shieldHint"></span>成功と破壊は本体の採用音です。</span></div>
    <span class="hint">選んだ行を <kbd>1</kbd> ～ <kbd>3</kbd> で試聴　<kbd>↑</kbd> <kbd>↓</kbd> で移動</span>
   </div>
  </section>
@@ -336,7 +339,11 @@ dialog .hint{margin:7px 0 15px}
   <div class="scroll" id="repeats"></div>
   <div class="roundTitle flex between">
    <div><h2>攻撃に合わせる</h2><p class="hint">打撃の輪が出る1・4・6コマ目に合わせたストライクと、斬撃の2案。スプライトは本体と同じ24fpsです。</p></div>
-   <button class="btn" id="attacksPlay"><span data-icon="play"></span>4音を通して聴く</button>
+   <div class="flex quick">
+    <button class="btn" id="attacksPlay"><span data-icon="play"></span>4音を通して聴く</button>
+    <button class="btn" id="sliceGuard"><span data-icon="play"></span>斬撃 → 防御</button>
+    <button class="btn" id="sliceBreak"><span data-icon="play"></span>斬撃 → 防御破壊</button>
+   </div>
   </div>
   <div class="combatGrid" id="attacks"></div>
   <p class="hint" style="margin-top:10px">攻撃音はカードの移動音と個別に選べます。UI操作・カード操作・操作で試すには調整後の音量を反映しています。</p>

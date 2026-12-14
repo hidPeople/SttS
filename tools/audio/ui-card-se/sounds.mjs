@@ -103,7 +103,19 @@ export function emphasizeBeats(pcm,dry,level=1) {
 }
 
 export function makeSound(id, family, options) {
+  if(id==='steelBlend'){
+    // Mix the exact two previous takes, including their individual friction textures.
+    const a=synthesize('steelSweep',0,options), b=synthesize('steelSweep',1,options);
+    const weight=[1,.5,.25][family];
+    const mix=Float64Array.from({length:b.length/2},(_,i)=>weight*a.readInt16LE(i*2)+b.readInt16LE(i*2));
+    return normalize(mix,gestures.find(row=>row[0]===id)[6]);
+  }
   const pcm=synthesize(id,family,options);
+  if(id==='sandBubble'){
+    const sand=synthesize('breeze',1,options);
+    for(let i=0;i<sand.length;i+=2)pcm.writeInt16LE(sand.readInt16LE(i)+pcm.readInt16LE(i),i);
+    return pcm;
+  }
   return id==='blackLove' && family===0 && !options?.dryHeartbeat
     ? emphasizeBeats(pcm,synthesize(id,family,{dryHeartbeat:true})) : pcm;
 }
@@ -280,22 +292,30 @@ function synthesize(id, family, options) {
       ()=>{bubble(0,362,.6,83,false);bubble(73,284,.58,103,false)}]
   };
   if(take[id])take[id][family]();
-  else if(encounter)makeEncounter(id,family,{bend,glass,random,swipe},options.block);
+  else if(encounter)makeEncounter(id,family,{bend,bubble,crayon,glass,paper,random,swipe,wood},options.block);
   else if(battle)makeBattle(id,family,{bend,bubble,glass,risingBubbles,shards});
   else makeEffect(id,family,{random,bend,swipe,rush,glass,bubble},options);
   // Small early reflections, DC removal, and soft ends. Leave headroom for overlapping draws.
-  let previous=0,hp=0,max=0,sum=0,top=0;
-  const window=n(40);
+  let previous=0,hp=0;
   for(let i=0;i<audio.length;i++){
     const x=audio[i]+.064*(audio[i-n(8)]||0)+.035*(audio[i-n(15)]||0);
     hp=x-previous+.991*hp;previous=x;
-    const v=audio[i]=hp*limit(i/n(.7))*limit((audio.length-1-i)/n(6));
+    audio[i]=hp*limit(i/n(.7))*limit((audio.length-1-i)/n(6));
+  }
+  return normalize(audio,variant?variant[3]:row[6],id==='blackLove' && family===0 ? 1.24 : 1);
+}
+
+function normalize(audio,db,level=1){
+  let max=0,sum=0,top=0;
+  const window=n(40);
+  for(let i=0;i<audio.length;i++){
+    const v=audio[i];
     max=Math.max(max,Math.abs(v));
     sum+=v*v-(i<window?0:audio[i-window]**2);
     top=Math.max(top,sum);
   }
-  const gain=Math.min(.57/max,10**((variant?variant[3]:row[6])/20)/Math.sqrt(top/window));
+  const gain=Math.min(.57/max,10**(db/20)/Math.sqrt(top/window));
   const samples=Buffer.alloc(audio.length*2);
-  audio.forEach((x,i)=>samples.writeInt16LE(Math.round(gain*x*32767*(id==='blackLove' && family===0 ? 1.24 : 1)),i*2));
+  audio.forEach((x,i)=>samples.writeInt16LE(Math.round(gain*x*32767*level),i*2));
   return samples;
 }
