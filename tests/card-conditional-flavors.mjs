@@ -215,3 +215,19 @@ test('card completion waits for effects, purge and combos and measures only resu
   assert.equal(events.filter(e=>e.event===FLAVOR_EVENTS.Card.Resolved).length,1);
  }
 });
+
+test('enemy ejection uses only the acting M card or InsertM on the releasing enemy',async()=>{
+ const {h,player,enemy,context}=setup('blowjob'), oral=[];
+ h.enemyViewFor=()=>({area:{},body:{},bars:{ribbon:{startEnemyRelease(value){oral.push(!!value);}}}});
+ h.flashOrgasm=h.addEnemyOrgasmLog=h.runEnemyOrgasmHooks=h.resolveMaleEnemyOrgasmAftershocks=h.updateHud=h.setEpFillImmediate=()=>{};
+ player.activeCardSelfEpParts=['M'];
+ await h.resolveEnemyOrgasm(enemy,context);
+ await h.resolveEnemyOrgasm(enemy,{source:'relic'});
+ player.activeCardSelfEpParts=['V'];
+ enemy.addStatus('IntrudedM');
+ await h.resolveEnemyOrgasm(enemy,context);
+ enemy.statuses.clear();
+ enemy.addStatus('InsertM');
+ await h.resolveEnemyOrgasm(enemy,{source:'enemyIntent'});
+ assert.deepEqual(oral,[true,false,false,true]);
+});

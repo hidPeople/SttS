@@ -39,6 +39,7 @@ export function referenceKey(key, parent, declaration) {
 
 /** Image references use the enclosing definition's namespace. */
 export function referenceFieldRule(key, declaration) {
+  if (declaration === 'CONVERSATIONS' && key === 'se') return ['soundEffects', 'key'];
   if (declaration === 'VOICE_COOLDOWN' && ['strongReleaseFile','files'].includes(key)) return ['voices','key'];
   if (declaration === 'PORTRAIT_FACTORS' && key === 'statuses') return ['statuses', 'key'];
   if (declaration === 'PORTRAIT_FACTORS' && key === 'states') return ['playerStates', 'key'];

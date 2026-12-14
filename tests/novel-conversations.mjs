@@ -401,3 +401,22 @@ test('same-background pages play configured transitions once per page and preser
   h.c.next();assert.equal(h.scene.backgroundTransitions.length,2);assert.equal(h.c.window.visible,true);
   h.c.cancel();assert.equal(h.scene.backgroundTransitions[1].cancelled,true);
 });
+
+test('page sound plays once on entry, including auto, but not during button or held skip',()=>{
+ for(const [id,keys,cap] of [['prologueBeforeBattle',['footsteps','walk'],3000],['prologueTurn3',['tvNoise'],undefined]]){
+   const index=CONVERSATIONS[id].findIndex(page=>page.se?.includes(keys[0]));
+   assert.ok(index>0);
+   const expected=[keys.map(sound=>({sound,durationMs:cap}))];
+   const direct=setup(undefined,false,id,{},index);
+   direct.complete();direct.complete();direct.c.refresh();direct.c.next();
+   assert.deepEqual(direct.sounds,expected);
+   for(const mode of ['off','auto','skip','ctrl']){
+     const h=setup(undefined,false,id,{},index-1);
+     h.complete();h.complete();
+     if(mode==='ctrl'){h.c.controls.skipping=true;h.c.controls.host.skip();}
+     else {h.c.setPlaybackMode(mode);h.c.next();}
+     assert.equal(h.c.index,index);
+     assert.deepEqual(h.sounds,['skip','ctrl'].includes(mode)?[]:expected);
+   }
+ }
+});

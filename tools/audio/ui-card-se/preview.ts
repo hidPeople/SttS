@@ -1,6 +1,6 @@
 // Bundled into the offline audition page only. The game does not import the lab.
-import {ribbon, reserve, reserveMarker, playerDrain, paintRimDrops} from '../../../src/ui/ribbonDrawing';
-import {createPlayerOverflow, flashBend, clamp, stainRim} from '../../../src/ui/ribbonMotion';
+import {ribbon, reserve, reserveMarker, playerDrain, paintRimDrops, enemyEjection} from '../../../src/ui/ribbonDrawing';
+import {createPlayerOverflow, flashBend, enemyRelease, ejectionBend, clamp, stainRim} from '../../../src/ui/ribbonMotion';
 import {RIBBON_HUD as style} from '../../../src/data/ui';
 import {ORGASM_FLASH_CYCLE_DURATION as cycle, ORGASM_BASE_FLASH_COUNT as count} from '../../../src/models/peakTiming';
 import {PORTRAIT_SIGIL_EFFECT as sigil} from '../../../src/data/epPresentation';
@@ -112,8 +112,18 @@ function vanish(ctx:Ctx,t:number,n:number,gap:number){
   }
 }
 export {assets};
-// Solo actor and the relevant impact on a neutral background. Failed Cover
-// doesn't execute the hit in BattleScene, so it has no impact sprite here.
+export function releaseFrame(ctx:Ctx,ms:number){
+  const t=Math.max(0,ms);
+  const release=enemyRelease(t);
+  ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+  ctx.save();
+  ctx.scale(ctx.canvas.width/384,ctx.canvas.height/138);
+  ctx.translate(41,62);
+  ribbon(ctx,width,h,release.value,style.epColors,t/1000,true,true,1,ejectionBend(t));
+  enemyEjection(ctx,0,0,width,h,release.pulses,true);
+  ctx.restore();
+}
+
 export function actorSheet(actor:string){
   return ENEMY_SPRITES[actor].source.split('/').pop()!.slice(0,-4);
 }
@@ -122,14 +132,14 @@ export function moveFrame(actor:string,kind:'hp'|'ep'|'miss',effect:SpriteId|und
   const count=effect?effects[effect]?.count:undefined;
   let seed=4321;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const draw=effect?spriteFrame(effect,pics,random,count?Math.ceil(amount/count.amountPerSprite):1):undefined;
+  const draw=effect?spriteFrame(effect,pics,random,effect==='love'?amount:count?Math.ceil(amount/count.amountPerSprite):1):undefined;
   return (ctx:Ctx,ms:number)=>{
     const t=Math.max(0,ms);
     const frame=Math.floor(t*info.frameRate/1000)%info.frameCount;
     const columns=img.naturalWidth/info.frameWidth;
     const dx=kind==='hp'&&t<240?-32*Math.sin(t*Math.PI/240):0;
     const dy=kind==='ep'&&t<560?-7*(1-Math.cos(t*Math.PI/70)):0;
-    const size=actor==='slimeColony'?189:112;
+    const size=actor==='slimeColony'?189:actor==='grunt'||actor==='gruntCharm'||actor==='ForcedOrgasmMachine'?164:112;
     ctx.save();
     ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
     ctx.scale(ctx.canvas.width/512,ctx.canvas.height/184);

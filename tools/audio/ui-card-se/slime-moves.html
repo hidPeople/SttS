@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>スライム・技別の聴き比べ</title>
+<title>敵・技別の比較</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--ink:#183645;--muted:#506e78;--line:#cfdfdf;--teal:#006f69;--tint:#dbf6ee;--orange:#9e4d1b}
@@ -29,6 +29,18 @@ main{padding:12px;display:grid;gap:12px;grid-template-columns:minmax(218px,18fr)
 section{background:white;border-radius:14px;border:1px solid var(--line);padding:14px}
 nav{gap:4px;margin:10px 0}nav button{flex:auto;font-size:13px;padding:8px 5px}
 #moves{display:grid;gap:4px}
+#moves h3{color:var(--teal);grid-column:1/-1;margin:8px 0 2px}
+#actors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#actors button{padding:7px 2px}
+#actors button:nth-child(3),#actors button:last-child{grid-column:1/-1}
+#hint{color:#416373;font-size:12px;margin-top:3px}
+#filters button{font-size:12px}
+#layers span{text-align:left}
+#library .row{grid-column:1}
+#library .take{overflow-wrap:anywhere}
+#library .take small{font-size:10px}
+#library .row+.take{grid-column:2}
+@media(max-width:670px){#library .row{grid-column:1/-1}#library .row+.take{grid-column:1}}
 #moves button{text-align:left;display:grid;gap:2px;padding:7px 9px}
 #moves span{display:flex;justify-content:space-between;align-items:center}
 #moves small{font-weight:400}
@@ -77,7 +89,7 @@ textarea{width:100%;margin:12px 0;height:48vh}
 @media(max-width:670px){main{display:block;padding:6px}section{margin-bottom:8px;padding:10px}#moves{grid-template-columns:1fr 1fr}#library{grid-template-columns:repeat(4,minmax(0,1fr))}.row{grid-column:1/-1;margin-top:6px}.take{font-size:11px}}
 </style>
 <header>
-  <div><h1>スライム・技別の聴き比べ</h1><small id="saved">試聴専用　ゲームの設定には反映されません</small></div>
+  <div><h1>敵・技別の比較</h1><small id="saved">試聴専用　ゲームの設定には反映されません</small></div>
   <div class="flex">
     <label class="flex">試聴音量 <input id="volume" type="range" min="0" max="100" value="55"><output id="level">55%</output></label>
     <button id="stop">■ 停止</button><button id="export">変更一覧</button>
@@ -98,6 +110,7 @@ textarea{width:100%;margin:12px 0;height:48vh}
       <button id="compare">現行 → 設定音</button>
     </div>
     <p class="note" id="baseline"></p>
+    <p id="hint"></p>
     <hr>
     <div class="between">
       <h3>設定音</h3>
@@ -107,7 +120,7 @@ textarea{width:100%;margin:12px 0;height:48vh}
       </div>
     </div>
     <div id="choices" aria-label="設定音の候補"></div>
-    <p class="note">候補を押して個別に試聴・編集。複数あると技の再生時に等確率で1つ選びます。</p>
+    <p class="note">候補を押して個別に試聴・編集。複数あると再生時に等確率で1つ選びます。</p>
     <div id="timeline"><canvas width="900" height="136" id="wave"></canvas><i id="needle" hidden></i></div>
     <div id="layers"></div>
     <div id="controls">
@@ -122,7 +135,7 @@ textarea{width:100%;margin:12px 0;height:48vh}
   </section>
   <section>
     <div class="pinned">
-      <div class="between"><h2 id="target"></h2><input type="search" id="query" placeholder="音名・用途を検索" aria-label="音名・用途を検索"></div>
+      <div class="between"><h2 id="target"></h2><input type="search" id="query" placeholder="音名・用途・ファイル名" aria-label="音名・用途・ファイル名で検索"></div>
       <nav id="filters" aria-label="音源の絞り込み"></nav>
       <div class="between">
         <label><input type="checkbox" id="solo"> 試聴だけする（設定を変更しない）</label>
@@ -133,7 +146,7 @@ textarea{width:100%;margin:12px 0;height:48vh}
   </section>
 </main>
 <dialog id="summary">
-  <div class="between"><h2>変更した技</h2><button id="close">閉じる</button></div>
+  <div class="between"><h2>変更した設定</h2><button id="close">閉じる</button></div>
   <textarea id="result" readonly aria-label="変更内容"></textarea>
   <div class="between"><small id="copyStatus">設定を共有する際にお使いください。</small><button id="copy" class="primary">一覧をコピー</button></div>
 </dialog>

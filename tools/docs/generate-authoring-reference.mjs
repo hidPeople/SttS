@@ -195,6 +195,9 @@ ref += '\n## 会話で指定できる登録BGM\n\n曲IDは拡張子なし。省�
 ref += object(declaration('src/data/bgm.ts', 'BGM_TRACKS').initializer).properties.filter(ts.isPropertyAssignment).map(p => `- \`${propName(p)}\``).join('\n') + '\n';
 ref += code(variable('src/data/bgm.ts', 'BGM_BINDINGS'));
 
+ref += '\n## 会話で指定できる登録効果音ID\n\nse 配列の各要素にIDを指定します。複数は同時再生です。\n\n';
+ref += object(declaration('src/data/soundEffects.ts', 'SE_FILES').initializer).properties.filter(ts.isPropertyAssignment).map(propName).join('、') + '\n';
+
 
 ref += '\n## フレーバー呼出し配置の監査表\n\n';
 ref += '各イベントがどの定義から呼ばれるかを示します。表のローカル変数名はそのまま差し込みキーとして使えません。条件用値の保証範囲はナレッジ本文のイベント表が基準です。`event` などの変数経由は呼出し元の制限に従います。\n\n';

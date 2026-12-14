@@ -686,3 +686,24 @@ test('debug removal and scene shutdown release textures, detached tween targets 
    for(let i=31;i<outputs.length;i++)assert.equal(outputs[i],values[i-31]);
    assert.ok(delay.history.length<=32);
  });
+
+test('oral release follows the displayed pulses once each, including delayed frames',()=>{
+ for(const delay of [0,200]){
+   const {hud,tick}=fresh(()=>false,delay);
+   const start=overflowSounds.length;
+   for(let i=0;i<8;i++)tick(40);
+   hud.startEnemyRelease(true);
+   for(let t=40;t<=1600+delay;t+=40){
+     tick(40);
+     const elapsed=t-delay;
+     const count=overflowSounds.length-start;
+     if(elapsed<60)assert.equal(count,0);
+     if(elapsed>=160 && elapsed<690)assert.equal(count,1);
+     if(elapsed>=840)assert.equal(count,2);
+   }
+   hud.startEnemyRelease();
+   for(let i=0;i<45;i++)tick(40);
+   assert.deepEqual(overflowSounds.slice(start),['swallow','swallow']);
+   hud.destroy();
+ }
+});

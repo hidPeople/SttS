@@ -86,11 +86,15 @@ export class ConversationControls {
   }
   private update(): void {
     if (!this.enabled()) { this.reset(); return; }
-    if (!this.held.size && !isControlKeyHeld(NOVEL_CONTROLS.skip.keys)) return;
+    if (!this.skipping) return;
     const now = this.scene.game.loop.now;
     if (now < this.nextSkip) return;
     this.nextSkip = now + Math.max(16, NOVEL_CONTROLS.skip.intervalMs);
     this.host.skip();
+  }
+
+  get skipping(): boolean {
+    return this.held.size > 0 || isControlKeyHeld(NOVEL_CONTROLS.skip.keys);
   }
   destroy(): void {
     this.reset();

@@ -3,6 +3,8 @@
 会話ページの任意項目 `bgm` は音源ID（拡張子なし）、`null` は停止、省略は現在曲を継続する。同じIDの再指定でも曲を先頭へ戻さない。会話開始曲の共通設定は `src/data/bgm.ts` の `BGM_BINDINGS.conversations`。未指定の曲を創作して登録せず、指定がなければbgmを省略する。
 
 
+会話ページで効果音を指定された場合だけ、02の登録効果音IDを配列で記載します。例は `se: ['footsteps', 'walk'], seDurationMs: 3000` です。複数音は同時に鳴ります。時間指定がなければ seDurationMs を省略します。文字送りでは止まらず、スキップ中は開始しません。
+
 このガイドはCONVERSATIONSの固定ページ列を作るためのものです。人物・日英規約は01-authoring-knowledge.md、既存会話IDは02-current-reference.mdを参照します。フレーバー生成ガイドを読む必要はありません。
 
 ## AIが決める項目
@@ -40,7 +42,7 @@ exampleWarning: [
 
 最低出力単位は `会話ID: [全ページ],` です。本文は非露骨な範囲で書きます。ページ単体や台詞だけで終えず、結末まで含む1つ以上の完成ブロックを出します。上の例は具体的なサンプルで、同じIDや本文を毎回使う指示ではありません。
 
-各ページの項目順は `speaker` → `text` → 固定2欄 → 必要時だけ `backgroundDim`・`showWhen` です。既存importに `text as l` があれば、そのまま使えます。通常、importやCONVERSATIONS全体の宣言を出し直す必要はありません。
+各ページの項目順は `speaker` → `text` → 固定2欄 → 必要時だけ `backgroundDim`・`showWhen`・`bgm`・`se`・`seDurationMs` です。既存importに `text as l` があれば、そのまま使えます。通常、importやCONVERSATIONS全体の宣言を出し直す必要はありません。
 
 ## speakerの選び方
 

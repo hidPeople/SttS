@@ -168,6 +168,8 @@ BattleFlavorLine.conditionsは型から生成する任意のConditionDefinition�
 
 画像からの編集は、最新の配置下書きで参照を解決して配置プレビューを開く。個別配置がない実画像には編集用の行を作る。配置行の登録では他の下書きと元の書式を保持し、画面は返されたソースハッシュで配置モデルのキャッシュを照合する。
 
+会話ページの se は SE_FILES を参照する配列。汎用フォームが候補・定義移動を提供し、保存時に参照先と seDurationMs（音指定時のみ、正の整数ms）を検証する。ページの効果音再生はゲーム側だけで行う。
+
 ## BGM
 
 効果音の初期値 defaultSe は他の音量と共通の数値フォーム・検証を使う。soundEffects.ts のカード予約・解除を含む音源、敵選択音、状態の付与・発動音、汚れの付着音の対応表（SE_FILES、ENEMY_SELECTION_SOUNDS、statusSoundOverrides、STATUS_TRIGGER_SOUNDS、OVERLAY_SOUNDS）、SoundCue の候補抽選と重ね音、REPEAT_INTENT_UNTIL_APPLIED の対象状態、防御音の遅延（BLOCK_SOUND_GAP_MS、ミリ秒）はコード側で管理し、BGM選択候補・ボイス区間・プレビューの対象には含めない。

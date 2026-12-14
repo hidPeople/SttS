@@ -11,7 +11,10 @@ export const SE_FILES = {
   hover: 'hover-B-soft', confirm: 'ok-A', back: 'back-B', menu: 'open-A', endTurn: 'end-A2', turnStart: 'turnStart-A',
   tip: 'hover-D', log: 'open-B', galleryStep: 'hover-C-soft',
   controlOn: 'hover-C-soft', controlOff: 'hover-D',
-  touchHead: 'heal-A', touchBody: 'cleanse-A', gruntSelect: 'fracture-C', machineSelect: 'deny-D',
+  touchHead: 'heal-A', touchBody: 'cleanse-A', gruntSelect: 'fracture-C',
+  machineIdle: 'se_kezuru1', machinePiston: 'se_machine_idle',
+  footsteps: 'se_ashioto01', walk: 'se_walk02', tvNoise: 'se_tv_za-za-',
+  swallow: ['se_gokuri01', 'se_gokuri02'],
   hideText: 'back-D', showText: 'ok-D', save: 'ok-C',
   draw: 'draw-A-soft', handHover: 'lift-A-soft', use: 'use-B', discard: 'discard-A-soft',
   vanish: 'vanish-A-soft', deny: 'deny-B', queueCard: 'queueCard-B', unqueueCard: 'unqueueCard-B',
@@ -34,7 +37,7 @@ export const SE_FILES = {
 };
 
 export type SoundEffect = keyof typeof SE_FILES;
-type Layer = { sound: SoundEffect; delayMs?: number; gain?: number };
+type Layer = { sound: SoundEffect; delayMs?: number; gain?: number; durationMs?: number };
 export type SoundTake = SoundEffect | readonly Layer[];
 export type SoundCue = SoundTake | { choices: readonly SoundTake[] };
 
@@ -82,6 +85,7 @@ const commonSlime: Record<string, SoundCue> = {
 
 // choices は再生ごとに1組を等確率で選び、組内の音は同じ時刻を基準に重ねる。
 const intentSounds: Record<string, Record<string, SoundCue>> = {
+  ForcedOrgasmMachine: { idling: 'machineIdle', forcedOrgasm: 'machinePiston' },
   slime: { ...commonSlime, acidOoze: 'acidFoam', cling: 'suction' },
   aphrodisiacSlime: { ...commonSlime, aphrodisiacOoze: 'thick', cling: 'honey' },
   slimeColony: {
@@ -104,7 +108,7 @@ export const ENEMY_SELECTION_SOUNDS: Partial<Record<string, SoundCue>> = {
   slime: 'waterBag',
   aphrodisiacSlime: pair('waterBag', 'splash', 249),
   slimeColony: pair('colonyCall', 'slimyRise', 0),
-  ForcedOrgasmMachine: 'machineSelect',
+  ForcedOrgasmMachine: 'machineIdle',
 };
 
 const failedIntentSounds: Record<string, Record<string, SoundCue>> = {
@@ -159,6 +163,9 @@ export const SE_MIX: Partial<Record<SoundEffect, Mix>> = {
   torrent: { gain: 0.8 }, slimyRise: { gain: 0.8 },
   waterWall: { gain: 0.79 }, colonyCall: { gain: 0.95 }, twinVortex: { gain: 0.77 }, boilingSea: { gain: 0.78 },
   // 持ち込み音源は合成音より大きいので、原音を維持して再生側で合わせる。
+  machineIdle: { gain: 0.86 }, machinePiston: { gain: 0.055 },
+  footsteps: { gain: 0.12 }, walk: { gain: 0.22 }, tvNoise: { gain: 0.095 },
+  swallow: { gain: 0.09, orgasmOnly: true },
   slimeIntrusion: { gain: 0.085 }, slimeInfestation: { gain: 0.23 },
   slimeWet: { gain: 0.18, repeatGain: 0.65 },
   tip: { gapMs: 110, gain: 0.49 }, draw: { gain: 0.83, repeatGain: 0.59 },

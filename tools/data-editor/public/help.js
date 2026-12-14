@@ -1,4 +1,4 @@
-export const labels = { intentPools: '特殊行動テーブル名', ruleTipText: '専用効果のTips文面', bgm: 'BGM・音量・場面割当', cardTacticsUi: 'カード選択・変換UI', conversationTransitions: '会話背景の切り替え', blockPresentation: 'ブロック演出', cardText: 'カード説明・用語Tips', conversationAppearance: '会話ウインドウ・自動送り', tutorialTips: 'チュートリアルTips', battlePresentation: '戦闘背景・登場演出', characterPortraits: 'キャラクター立ち絵', portraitFactors: '立ち絵の変更要因', portraitTouch: '立ち絵タッチ', playerStates: 'プレイヤー状態条件', conversations: '会話イベント', eventBattles: 'イベント戦闘', cards: 'カード', relics: 'レリック', statuses: '状態異常', enemies: '敵', enemySprites: '敵スプライト', sprites: 'エフェクト・UIスプライト', ui: 'UI演出', player: 'プレイヤー', flavorCatalog: '共通フレーバー', bodyParts: '部位名称', rarities: 'レアリティ', cardCategories: 'カード種別', effectBuilders: 'データ生成処理', types: '型定義・登録候補' };
+export const labels = { soundEffects: '効果音', intentPools: '特殊行動テーブル名', ruleTipText: '専用効果のTips文面', bgm: 'BGM・音量・場面割当', cardTacticsUi: 'カード選択・変換UI', conversationTransitions: '会話背景の切り替え', blockPresentation: 'ブロック演出', cardText: 'カード説明・用語Tips', conversationAppearance: '会話ウインドウ・自動送り', tutorialTips: 'チュートリアルTips', battlePresentation: '戦闘背景・登場演出', characterPortraits: 'キャラクター立ち絵', portraitFactors: '立ち絵の変更要因', portraitTouch: '立ち絵タッチ', playerStates: 'プレイヤー状態条件', conversations: '会話イベント', eventBattles: 'イベント戦闘', cards: 'カード', relics: 'レリック', statuses: '状態異常', enemies: '敵', enemySprites: '敵スプライト', sprites: 'エフェクト・UIスプライト', ui: 'UI演出', player: 'プレイヤー', flavorCatalog: '共通フレーバー', bodyParts: '部位名称', rarities: 'レアリティ', cardCategories: 'カード種別', effectBuilders: 'データ生成処理', types: '型定義・登録候補' };
 labels.cardAppearance = 'カード画像・レアリティ縁';
 labels.epPresentation = 'EPハート・立ち絵淫紋演出';
 labels.voices = '戦闘ボイスの割り当て';
@@ -235,6 +235,8 @@ export const help = {
     feather: '円形の境目のぼかし幅。円半径に対する比率0〜0.9。0はくっきり、大きいほど柔らかい境目です。',
     CONVERSATION_TRANSITIONS: '背景切り替えの共通初期値。durationsはms、flashFramesは全体時間の比率atと白さalphaで短い2回と長い1回を定義します。',
     flashSwitchAt: '背景を交換する時間位置（0〜1）。flashFramesでalphaが1になる長いフラッシュ中に設定してください。',
+    se: 'ページに入ると同時に鳴らす効果音。SE_FILESのIDを1音ずつ追加します。文字送り後も継続し、スキップ中は新たに鳴りません。',
+    seDurationMs: '同時再生する効果音の長さの上限（1以上の整数、ms）。seを先に追加してください。省略時は音源の最後まで再生します。',
     backgroundDim: 'このページの背景の暗さ。0は元の明るさ、1は真っ黒。省略時0。文字や立ち絵の明るさは変えません。',
     CONVERSATION_APPEARANCE: '会話窓の採用デザイン、背景不透明度、A/B/C切替の表示。実行中は窓内の切替・透過つまみで比較できます。',
     CONVERSATION_THEMES: '正式採用した3デザインの配色。graphite=墨の筆跡、paper=画用紙、night=夜の余白。inkは話者ごとの文字色、outlineは透過時にも残る文字の縁色、progressColorはオート経過バーの色。',

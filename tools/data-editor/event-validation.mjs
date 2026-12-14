@@ -30,6 +30,11 @@ export function validateEventModels(root, conversations, battles, sprites) {
           if (value?.kind === 'number' && (value.value < 0 || value.value > max)) add(conversations, value, `backgroundTransition.${key}は0以上${max === Infinity ? '' : max + '以下'}で指定してください。`);
         }
       }
+      if (p.seDurationMs) {
+        if (!p.se?.items?.length) add(conversations, p.seDurationMs, 'seDurationMsには効果音（se）が必要です。');
+        if (p.seDurationMs.kind === 'number' && (!Number.isInteger(p.seDurationMs.value) || p.seDurationMs.value < 1))
+          add(conversations, p.seDurationMs, 'seDurationMsは1以上の整数（ms）で指定してください。');
+      }
       if (p.backgroundDim?.kind === 'number' && (p.backgroundDim.value < 0 || p.backgroundDim.value > 1)) add(conversations, p.backgroundDim, 'backgroundDimは0以上1以下で指定してください。');
       if (p.portrait?.kind === 'string' && p.portrait.value && !portraits.has(p.portrait.value)) add(conversations, p.portrait, `${event.key}: 立ち絵の命名形式と画像ファイルを確認してください: ${p.portrait.value}`);
       if (p.background?.kind === 'string' && p.background.value) {

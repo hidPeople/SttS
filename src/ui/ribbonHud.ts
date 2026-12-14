@@ -21,7 +21,7 @@ let serial=0;
 interface EpFrame extends Residue {
   visible: boolean; width: number; color: number; alpha: number; floor: number;
   bend: number;
-  releaseElapsed?: number; releaseFromMax: boolean;
+  releaseElapsed?: number; releaseFromMax: boolean; releaseSound?: { nextPulse: number };
   overflow?: { elapsed: number; duration: number; outlets: Outlet[] };
   rim?: RimState; rimElapsed?: number; outward?: number;
   text?: { key: string; apply: () => void };
@@ -46,6 +46,7 @@ export class RibbonHud {
   private blockHit?: { elapsed: number; before: number; after: number; broken: boolean };
   private releaseElapsed: number | undefined;
   private releaseFromMax=false;
+  private releaseSound?: EpFrame['releaseSound'];
   private soundedOutlets?: Outlet[];
   private lastDropSound?: 'overflowA' | 'overflow' | 'overflowD';
   private overflowStartPauses=0;
@@ -161,7 +162,7 @@ export class RibbonHud {
       rim,rimElapsed,outward:rim&&!rim.release?this.outward:0,
       wet:this.wet,bands:this.bands,fade:this.residueFade,
       bend:this.player?this.playerBend():this.rise,
-      floor:clamp(s.epReserveFill.scaleX),releaseElapsed:this.releaseElapsed,releaseFromMax:this.releaseFromMax,
+      floor:clamp(s.epReserveFill.scaleX),releaseElapsed:this.releaseElapsed,releaseFromMax:this.releaseFromMax,releaseSound:this.releaseSound,
       overflow:this.overflow?{...this.overflow}:undefined,text:this.epText};
   }
 
@@ -194,7 +195,11 @@ export class RibbonHud {
     this.blockTarget=Math.max(0,after);this.block=before;
     this.blockHit={elapsed:0,before,after:this.blockTarget,broken};
   }
-  startEnemyRelease(): void {this.releaseElapsed=0;this.releaseFromMax=true;this.wet=1;}
+  startEnemyRelease(oral=false): void {
+    this.releaseElapsed=0;this.releaseFromMax=true;this.wet=1;
+    // Delayed frames of one release share its cursor, never the next release's.
+    this.releaseSound=oral?{nextPulse:0}:undefined;
+  }
   // A new EP hit takes over the gauge immediately, but already-emitted liquid finishes.
   cancelEnemyRelease(): void {this.releaseFromMax=false;}
   private recordOverflowCycle(leaveDrops:boolean):void {
@@ -298,6 +303,14 @@ export class RibbonHud {
     const frame=this.epDelay>0&&this.epFrame?this.epFrame:this.sampleEp();
     if(!frame.visible&&!this.hasReleaseParticles(frame))return;
     const release=frame.releaseElapsed===undefined?undefined:enemyRelease(frame.releaseElapsed);
+    if (frame.releaseSound && frame.releaseElapsed !== undefined) {
+      const pulses = STYLE.enemyPulses;
+      const pulse = pulses[frame.releaseSound.nextPulse];
+      if (pulse && frame.releaseElapsed >= (pulse.start - pulses[0].start) * STYLE.enemyReleaseDuration + 60) {
+        frame.releaseSound.nextPulse++;
+        playSe('swallow');
+      }
+    }
     const ep=frame.releaseFromMax&&release?release.value:clamp(frame.width/w);
     const bright=frame.color===0xffd1ea;
     const floor=frame.floor;

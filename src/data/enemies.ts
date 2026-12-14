@@ -437,7 +437,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
     ],
     intents: [
       defineEnemyIntent({
-        label: l('idling', 'アイドリング'),
+        id: 'idling', label: l('idling', 'アイドリング'),
         effects: [effect('status', 'player', 1, { status: 'Horny', stacks: 1 }),],
         conditions: notInserted,
         flavors: {
@@ -528,7 +528,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         },
       }),
       defineEnemyIntent({
-        label: l('forced Orgasm', '強制アクメピストン'),
+        id: 'forcedOrgasm', label: l('forced Orgasm', '強制アクメピストン'),
         effects: [effect('epDamage', 'player', 150, { attackAttribute: 'love', epDamageParts: ['V'], epDamagePartMode: 'actorIntruded' })],
         conditions: hasInserted,
         flavors: {

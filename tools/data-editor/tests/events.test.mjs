@@ -1,3 +1,4 @@
+import { referenceFieldRule } from '../public/reference-fields.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -106,4 +107,14 @@ test('before-draw cardIds is optional in the editor and dialogue-only definition
   const source = read(battleFile).replace(/, cardIds: \['seduction'\]/g, '');
   const draft = analyze(programFor(root, { [battleFile]: source }), root, battleFile);
   assert.deepEqual(draft.issues, []);
+});
+
+test('conversation sounds reference SE_FILES and require a positive cap only when specified', () => {
+  assert.deepEqual(referenceFieldRule('se','CONVERSATIONS'), ['soundEffects','key']);
+  assert.deepEqual(numericPolicy('seDurationMs'), {step:1,min:1,integer:true});
+  const source = read(conversationFile);
+  for (const invalid of ['seDurationMs: 0','seDurationMs: 1.5','se: [], seDurationMs: 3000']) {
+    const updated = source.replace("se: ['footsteps', 'walk'], seDurationMs: 3000", invalid);
+    assert.ok(validate({[conversationFile]:updated}).some(i => i.message.includes('seDurationMs')));
+  }
 });

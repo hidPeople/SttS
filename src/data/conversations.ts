@@ -1,6 +1,7 @@
 import { text as l, type LocalizedText } from '../models/localization';
 import type { ConversationBackgroundTransition } from './conversationTransitions';
 import type { ConditionDefinition } from '../models/types';
+import type { SoundEffect } from './soundEffects';
 
 export interface ConversationPageCondition {
   minBattleTurn?: number; // 表示する戦闘ターンの下限（含む）。0以上の整数。省略時は下限なし。
@@ -9,6 +10,8 @@ export interface ConversationPageCondition {
 
 export interface ConversationPage {
   bgm?: string | null; // 曲ID（拡張子なし）。省略は継続、nullは停止。同じIDは再開せず継続。
+  se?: SoundEffect[]; // ページ表示時に同時再生する効果音ID。スキップ時は鳴らさない。
+  seDurationMs?: number; // 再生時間の上限（ミリ秒）。省略時は最後まで再生。
   showWhen?: ConversationPageCondition; // 会話開始時に判定。省略時は表示。戦闘ターン未提供の一覧再生・旧セーブでは全ページ表示。
   text: LocalizedText;
   speaker: 'quote' | 'narration' | 'user';
@@ -53,7 +56,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
       '水も食事もほとんど与えられず、私の体力はすでに限界に近かった。'), portrait: '', background: 'event/prologue_pre1.png' },
     { speaker: 'narration', text: l(
       '......Footsteps echo through the cold corridor.', 
-      '――冷たい廊下に、足音が響く。'), portrait: '', background: 'event/prologue_pre1.png' },
+      '――冷たい廊下に、足音が響く。'), portrait: '', background: 'event/prologue_pre1.png', se: ['footsteps', 'walk'], seDurationMs: 3000 },
     { speaker: 'narration', text: l(
      'Three men step into the cell.', 
      '男たちが三人、牢の中へと入ってくる。'), portrait: '', background: 'event/prologue_pre2.png' },
@@ -102,7 +105,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
       '「……ぅ……ぁ…」'), portrait: '', background: '' },
     { speaker: 'user', text: l(
       '<<--Do you want power?-->>', 
-      '≪――力が欲しいか？――≫'), portrait: '', background: '', backgroundDim: 0.6 },
+      '≪――力が欲しいか？――≫'), portrait: '', background: '', backgroundDim: 0.6, se: ['tvNoise'] },
     { speaker: 'narration', text: l(
       'A low voice suddenly rings straight into her fading mind.\nShock jolts her thinning thoughts, and, grasping at any straw, the succubus races to make sense of the words.',
       '消えかけた意識へ、突然、低い声が直接響く。\n驚きで薄れかけた思考が跳ね、サキュバスは藁にも縋る思いで、その意味を必死に探った。'), portrait: '', background: '', backgroundDim: 0.6 },

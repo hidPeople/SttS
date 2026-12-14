@@ -187,6 +187,7 @@ export class ConversationWindow {
   }
 
   private open(): void {
+    this.playPageSound();
     this.surface.setOpeningProgress(0);
     this.window.setVisible(true);
     const opening = { fraction: 0 };
@@ -264,12 +265,18 @@ export class ConversationWindow {
     } else previous?.destroy();
   }
 
+  private playPageSound(): void {
+    const page = this.pages[this.index];
+    if (!page?.se?.length || this.playback.mode === 'skip' || this.controls.skipping) return;
+    playSe(page.se.map(sound => ({ sound, durationMs: page.seDurationMs })));
+  }
+
   next(): void {
     if (!this.ready || this.blocked() || this.done) return;
     if (this.log) return;
     if (this.hidden) { this.setHidden(false); return; }
     if (this.index + 1 >= this.pages.length) this.close();
-    else { this.index++; this.refresh(); }
+    else { this.index++; this.refresh(); this.playPageSound(); }
   }
 
   snapshot(): { conversationId: string; pageIndex: number; page: ConversationPage | undefined } {

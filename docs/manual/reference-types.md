@@ -968,11 +968,13 @@
 
 定義: [src/data/conversations.ts](../../src/data/conversations.ts) ／ [使い方](events.md)
 
-関連する型: [ConversationPageCondition](reference-types.md#conversationpagecondition) / [LocalizedText](reference-types.md#localizedtext) / [ConversationBackgroundTransition](reference-types.md#conversationbackgroundtransition)
+関連する型: [SoundEffect](reference-types.md#soundeffect) / [ConversationPageCondition](reference-types.md#conversationpagecondition) / [LocalizedText](reference-types.md#localizedtext) / [ConversationBackgroundTransition](reference-types.md#conversationbackgroundtransition)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
 | <code>bgm</code> | 任意 | <code>string &#124; null</code> | bgm直下の音源ID（拡張子なし）。nullは停止、省略は継続。曲ID（拡張子なし）。省略は継続、nullは停止。同じIDは再開せず継続。 |
+| <code>se</code> | 任意 | <code>SoundEffect[]</code> | ページ表示時に同時再生する効果音ID。スキップ時は鳴らさない。 |
+| <code>seDurationMs</code> | 任意 | <code>number</code> | 再生時間の上限（ミリ秒）。省略時は最後まで再生。 |
 | <code>showWhen</code> | 任意 | <code>ConversationPageCondition</code> | 会話開始時に判定。省略時は表示。戦闘ターン未提供の一覧再生・旧セーブでは全ページ表示。 |
 | <code>text</code> | 必須 | <code>LocalizedText</code> | LocalizedText（l(en, ja)） |
 | <code>speaker</code> | 必須 | <code>'quote' &#124; 'narration' &#124; 'user'</code> |  |

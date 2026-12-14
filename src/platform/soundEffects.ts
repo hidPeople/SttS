@@ -73,8 +73,15 @@ export class SoundEffects {
       level.gain.value = gain * repeat * (SE_MIX[layer.sound]?.gain ?? 1) * (layer.gain ?? 1);
       source.connect(level).connect(this.output);
       source.onended = () => { source.disconnect(); level.disconnect(); };
-      source.start(now + (layer.delayMs ?? 0) / 1000);
-      durationMs = Math.max(durationMs, (layer.delayMs ?? 0) + buffer.duration * 1000);
+      const delay = layer.delayMs ?? 0;
+      const start = now + delay / 1000;
+      const duration = Math.min(buffer.duration, (layer.durationMs ?? Infinity) / 1000);
+      if (duration < buffer.duration) {
+        level.gain.setValueAtTime(level.gain.value, start + Math.max(0, duration - 0.08));
+        level.gain.linearRampToValueAtTime(0, start + duration);
+        source.start(start, 0, duration);
+      } else source.start(start);
+      durationMs = Math.max(durationMs, delay + duration * 1000);
     });
     return durationMs;
   }

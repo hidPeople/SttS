@@ -34,7 +34,7 @@ test('selected combat, touch and control sounds use the approved takes', () => {
   assert.deepEqual([SE_FILES.queueCard,SE_FILES.unqueueCard], ['queueCard-B','unqueueCard-B']);
   assert.ok(SE_MIX.tip.gain < 0.5);
   for (const [id,file] of Object.entries({
-    grunt:'fracture-C', prologueGrunt:'fracture-C', slime:'pounceWet-B', ForcedOrgasmMachine:'deny-D',
+    grunt:'fracture-C', prologueGrunt:'fracture-C', slime:'pounceWet-B', ForcedOrgasmMachine:'se_kezuru1',
   })) {
     assert.ok(ENEMY_DEFINITIONS[id], id);
     assert.equal(SE_FILES[ENEMY_SELECTION_SOUNDS[id]],file);
@@ -186,7 +186,7 @@ test('SE uses one decode per asset, shares layer timing, softens bursts and obse
     await audio.play('confirm');
     assert.equal(events.length,7);
     USER_SETTINGS.update({audio:{...USER_SETTINGS.value.audio,orgasmSe:false}});
-    await audio.play('orgasmSigil'); await audio.play('overflowA'); await audio.play('overflow'); await audio.play('overflowD'); await audio.play('blackLove');
+    await audio.play('orgasmSigil'); await audio.play('overflowA'); await audio.play('overflow'); await audio.play('overflowD'); await audio.play('blackLove'); await audio.play('swallow');
     assert.equal(events.length,7);
     await audio.play('sigil'); // direct touch
     assert.equal(events.length,8);
@@ -202,4 +202,31 @@ test('SE uses one decode per asset, shares layer timing, softens bursts and obse
     USER_SETTINGS.update({audio:saved});
     audio.dispose();
   }
+});
+
+test('machine cues match the actual intent IDs and each swallow draws from both files', () => {
+  const machine = ENEMY_DEFINITIONS.ForcedOrgasmMachine;
+  const sounds = machine.intents.map(intent => intentSound(machine.id, intent.id, true)).filter(Boolean);
+  assert.deepEqual(sounds, ['machineIdle','machinePiston']);
+  assert.deepEqual(sounds.map(k=>SE_FILES[k]), ['se_kezuru1','se_machine_idle']);
+  assert.deepEqual(SE_FILES.swallow, ['se_gokuri01','se_gokuri02']);
+  assert.equal(SE_MIX.swallow.orgasmOnly, true);
+});
+
+test('two simultaneous footsteps fade together at 3s without truncating ordinary sounds', async () => {
+  const starts=[], fades=[];
+  const context = {
+    state:'running', currentTime:1,
+    createGain:()=>({gain:{value:1, setValueAtTime(){}, linearRampToValueAtTime(...args){fades.push(args);}}, connect(){}, disconnect(){}}),
+    createBufferSource:()=>({connect(node){return node;}, start(...args){starts.push(args);}}),
+    async decodeAudioData(){return {duration:4.5};},
+  };
+  const urls = Object.fromEntries(Object.values(SE_FILES).flat().map(name=>[name,'data:text/plain,'+name]));
+  const audio = new SoundEffects(context,urls);
+  try {
+    assert.equal(await audio.play(['footsteps','walk'].map(sound=>({sound,durationMs:3000}))),3000);
+    assert.equal(await audio.play('tvNoise'),4500);
+    assert.deepEqual(starts,[[1,0,3],[1,0,3],[1]]);
+    assert.deepEqual(fades,[[0,4],[0,4]]);
+  } finally { audio.dispose(); }
 });

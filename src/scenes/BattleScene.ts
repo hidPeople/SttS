@@ -5900,7 +5900,8 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this.enemyOrgasmsThisBattle += 1;
-    view.bars.ribbon.startEnemyRelease();
+    const oralCard = context?.source === 'card' && this.player.activeCardSelfEpParts?.includes('M');
+    view.bars.ribbon.startEnemyRelease(enemy.hasStatus('InsertM') || oralCard);
     await this.flashOrgasm(view.area, view.body, 0x8a414d);
 
     this.addEnemyOrgasmLog(enemy, context);

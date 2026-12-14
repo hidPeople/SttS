@@ -5,6 +5,7 @@ export function isColorField(key, declaration) {
         || declaration === 'CARD_FRAME' && key === 'background';
 }
 export function numericPolicy(key, context = {}) {
+    if (key === 'seDurationMs') return { step: 1, min: 1, integer: true };
     if (key === 'groupRank') return {step: 1, min: 0, integer: true};
     if (context.declaration === 'VOICE_COOLDOWN') return {step:1, min:0, max:100};
     if (key === 'baseVolume' || key === 'defaultBgmBaseVolume') return {step: .001, min: 0, max: 1};

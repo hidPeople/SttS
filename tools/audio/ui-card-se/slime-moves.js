@@ -1,6 +1,7 @@
 'use strict';
 {
 const {actors,sounds}=lab;
+// Keep the original filename and storage namespace for existing file:// drafts.
 const $=id=>document.getElementById(id);
 const storageKey='stts.slime.moves.v1';
 const moves=actors.flatMap(a=>a.moves);
@@ -24,9 +25,9 @@ try{
 let actor=actors[0], move=actor.moves[0], candidate=0, slot=0, filter='all';
 const choices=(m=move)=>drafts.get(m.code)??m.options;
 const mix=()=>choices()[candidate];
-const shortName=layers=>layers.map(l=>sounds[l.file].title).join(' ＋ ')+
+const shortName=layers=>!layers.length?'無音':layers.map(l=>sounds[l.file].title).join(' ＋ ')+
   (layers[1]?'　+'+layers[1].delay+'ms':'');
-const describe=layers=>layers.map(({file,delay,volume},i)=>
+const describe=layers=>!layers.length?'無音':layers.map(({file,delay,volume},i)=>
   sounds[file].title+' '+volume+'%'+(i?'（+'+delay+'ms）':'')).join(' ＋ ');
 function save(layers){
   const options=choices().slice();
@@ -78,7 +79,8 @@ async function prepareSprite(){
   const active=move;
   stage.clearRect(0,0,stage.canvas.width,stage.canvas.height);
   try{
-    await Promise.all([preview.actorSheet(actor.id),...preview.assets(active.art)].map(loadImage));
+    if(active.kind==='release'){idle();return;}
+    await Promise.all([preview.actorSheet(active.sprite??actor.id),...preview.assets(active.art)].map(loadImage));
     if(active===move)idle();
   }catch{
     $('warning').hidden=false;
@@ -86,8 +88,23 @@ async function prepareSprite(){
   }
 }
 function sprite(){
-  if(!pics[preview.actorSheet(actor.id)] || preview.assets(move.art).some(k=>!pics[k]))return;
-  return preview.moveFrame(actor.id,move.kind,move.art,move.amount||1,pics);
+  if(move.kind==='release')return preview.releaseFrame;
+  const key=move.sprite??actor.id;
+  if(!pics[preview.actorSheet(key)] || preview.assets(move.art).some(k=>!pics[k]))return;
+  const paint=preview.moveFrame(key,move.kind,move.art,move.amount||1,pics);
+  const {notice,tone}=move;
+  if(!notice)return paint;
+  return (canvas,ms)=>{
+    paint(canvas,ms);
+    if(ms<0)return;
+    canvas.save();
+    canvas.globalAlpha=Math.min(1,ms/150,Math.max(0,(920-ms)/220));
+    canvas.fillStyle=({pink:'#ff8cc7',red:'#ff8888',blue:'#8ed5ff'})[tone];
+    canvas.font='bold 32px "Yu Gothic UI",sans-serif';
+    canvas.textAlign='center';
+    canvas.fillText(notice,canvas.canvas.width*.34,canvas.canvas.height*.5-Math.min(1,ms/220)*28);
+    canvas.restore();
+  };
 }
 function idle(){sprite()?.(stage,-1)}
 function stop(){
@@ -99,11 +116,15 @@ function stop(){
   $('status').textContent='';
   idle();
 }
-const span=layers=>Math.max(...layers.map(l=>l.delay+sounds[l.file].ms));
-function timeline(layers){
+const span=layers=>Math.max(1,...layers.map(l=>l.delay+sounds[l.file].ms));
+function timeline(layers,length=span(layers)){
   const pen=$('wave').getContext('2d'),{width,height}=pen.canvas;
   pen.clearRect(0,0,width,height);
-  const scale=width/span(layers);
+  if(!layers.length){
+    pen.font='24px sans-serif';pen.fillStyle='#506e78';
+    pen.fillText('無音',24,82);return;
+  }
+  const scale=width/length;
   layers.forEach(({file,delay,volume},i)=>{
     const {wave,ms}=sounds[file],base=height*(i+.5)/layers.length;
     const step=ms*scale/wave.length;
@@ -130,19 +151,19 @@ async function play(list){
     const audio=await Promise.all(list.map(({layers})=>Promise.all(layers.map(l=>loadSound(l.file)))));
     if(current!==ticket)return;
     let start=ctx.currentTime+.025;
-    const segments=list.map(({layers,label},index)=>{
+    const segments=list.map(({layers,label,gain:level=1,minMs=0},index)=>{
       const anchor=start;
-      let duration=0;
+      let duration=minMs/1000;
       layers.forEach((layer,i)=>{
         const src=ctx.createBufferSource(),gain=ctx.createGain();
         src.buffer=audio[index][i];
-        gain.gain.value=layer.volume/100*sounds[layer.file].gain;
+        gain.gain.value=level*layer.volume/100*sounds[layer.file].gain;
         src.connect(gain).connect(master);
         src.start(anchor+layer.delay/1000);
         sources.push(src);
         duration=Math.max(duration,src.buffer.duration+layer.delay/1000);
       });
-      start+=Math.max(.62,duration)+.28;
+      start+=Math.max(.8,duration)+.28;
       return {anchor,layers,label,duration};
     });
     let active,paint;
@@ -152,13 +173,13 @@ async function play(list){
       const segment=segments.findLast(s=>s.anchor<=now)??segments[0];
       if(active!==segment){
         active=segment;paint=sprite();
-        timeline(segment.layers);
+        timeline(segment.layers,segment.duration*1000);
         $('status').textContent=segment.label;
       }
       const ms=Math.max(0,now-segment.anchor)*1000;
       if(!paint)paint=sprite();
       paint?.(stage,ms);
-      $('needle').style.left=Math.min(99.8,ms/span(segment.layers)*100)+'%';
+      $('needle').style.left=Math.min(99.8,ms/(segment.duration*1000)*100)+'%';
       $('needle').hidden=ms>segment.duration*1000;
       if(segment===segments.at(-1) && ms>=Math.max(900,segment.duration*1000)){
         stop();timeline(mix());return;
@@ -173,9 +194,21 @@ async function play(list){
     $('warning').textContent='再生できませんでした。'+error.message;
   }
 }
-const original=()=>({layers:move.options[Math.floor(Math.random()*move.options.length)],label:'現行'});
-const draft=(i=candidate)=>({layers:choices()[i],label:choices().length>1?'設定音 '+(i+1):'設定音'});
-const draw=()=>choices().length===1?draft():draft(Math.floor(Math.random()*choices().length));
+// Each EP burst makes its own draw, as in the HUD. The numbered buttons
+// lock the same candidate for both bursts so its timing can be auditioned.
+function sequence(pool,index,baseline=false){
+  const pulses=move.pulses??[move.startMs??0],picked=[];
+  const layers=pulses.flatMap(offset=>{
+    const i=index??Math.floor(Math.random()*pool.length);
+    picked.push(i+1);
+    return pool[i].map(layer=>({...layer,delay:layer.delay+offset}));
+  });
+  const label=(baseline?'現行':'設定音')+(!layers.length?'　無音':pool.length>1?'　'+picked.join(' → '):'');
+  return {layers,label,gain:move.gain??1,minMs:move.pulses?lab.releaseMs:0};
+}
+const original=()=>sequence(move.options,undefined,true);
+const draft=(i=candidate)=>sequence(choices(),i);
+const draw=()=>sequence(choices());
 const listen=()=>play([draft()]);
 $('original').onclick=()=>play([original()]);
 $('draft').onclick=()=>play([draw()]);
@@ -191,33 +224,35 @@ function choose(file){
     play([{label:sounds[file].title,layers:[{file,delay:0,volume:100}]}]);return;
   }
   const layers=copyMix(mix());
-  layers[slot].file=file;
+  if(layers.length)layers[slot].file=file;
+  else layers.push({file,delay:0,volume:100});
   save(layers);listen();
 }
-const filters={all:'すべて',new:'新作 48',previous:'前回 9',current:'その他の現行音'};
+const filters={all:'すべて',new:'元音 48',low:'低め 48',soft:'こもり 48',deep:'低め＋こもり 48',previous:'前回 9',current:'本体の音',legacy:'旧採用音'};
+const used=new Set(moves.flatMap(m=>m.options.flat().map(l=>l.file)));
 function library(){
   $('filters').replaceChildren(...Object.entries(filters).map(([key,label])=>
-    button(label,()=>{filter=key;library()},key===filter)));
+    button(label,()=>{filter=key;library();box.parentElement.scrollTop=0},key===filter)));
   const query=$('query').value.trim().toLowerCase();
   const box=$('library');box.replaceChildren();
-  for(const group of ['new','previous','current']){
-    if(filter!=='all' && filter!==group)continue;
-    const files=Object.entries(sounds).filter(([,s])=>s.group===group &&
-      (s.title+s.label+s.letter).toLowerCase().includes(query));
+  for(const group of Object.keys(filters).slice(1)){
+    if(filter!=='all' && filter!=='current' && filter!==group)continue;
+    const files=Object.entries(sounds).filter(([file,s])=>s.group===group &&
+      (filter!=='current'||used.has(file)) &&
+      (s.title+s.label+s.letter+file).toLowerCase().includes(query));
     if(!files.length)continue;
-    box.append(tag('h3',filters[group]));
+    const heading=group==='current'?'その他の本体音':filters[group].replace(/ [0-9]+$/,'');
+    box.append(tag('h3',heading+'　'+files.length+'件'));
     let last='';
     for(const [file,s] of files){
-      if(s.label!==last){
+      if(s.letter && s.label!==last){
         const row=tag('div',s.label);row.className='row';
-        if(group!=='new')row.style.gridColumn='1/-1';
-        else row.style.gridColumn='1';
-        if(group==='new')box.append(row);
+        box.append(row);
         last=s.label;
       }
       const b=button('',()=>choose(file));
       b.dataset.file=file;b.className='take';
-      b.append(tag('span',s.title),tag('small',(s.letter?s.letter+'  ·  ':'')+s.ms+' ms'));
+      b.append(tag('span',s.letter?s.title.replace(/（低め(?:＋こもり)?）$|（こもり）$/,''):s.title),tag('small',(s.letter?s.letter+'  ·  ':'')+s.ms+' ms'));
       box.append(b);
     }
   }
@@ -242,19 +277,24 @@ function highlight(){
     const {current=[],added=[]}=usage.get(b.dataset.file)??{};
     b.classList.toggle('current',current.length>0);
     b.classList.toggle('added',added.length>0);
-    b.title=[...current.map(s=>'現行　'+s),...added.map(s=>'新規　'+s)].join('\n');
-    b.setAttribute('aria-pressed',String(b.dataset.file===layers[slot].file));
+    b.title=[b.dataset.file,...current.map(s=>'現行　'+s),...added.map(s=>'新規　'+s)].join('\n');
+    b.setAttribute('aria-pressed',String(b.dataset.file===layers[slot]?.file));
     b.classList.toggle('other',b.dataset.file===layers[1-slot]?.file);
   }
 }
-$('query').oninput=library;
+$('query').oninput=()=>{library();$('library').parentElement.scrollTop=0;};
 
-function select(next,hear=true){
-  stop();move=next;candidate=0;slot=0;
+function select(next,hear=true,owner=actor){
+  stop();actor=owner;move=next;candidate=0;slot=0;
   $('title').textContent=move.title;
   $('mode').textContent=actor.title+' ／ '+move.modes.join('・');
   $('baseline').textContent='現行　'+(move.options.length>1?'ランダム '+move.options.length+'候補':describe(move.options[0]));
   $('baseline').title=move.options.map(describe).join('\n');
+  $('hint').textContent=move.pulses?'放出ごとに1回ずつ、合計2回。候補の個別試聴では同じ音を2回鳴らします。':
+    move.gain?'クリック時は本体と同じく基準音量の45%で再生します。':
+    move.startMs?'攻撃開始から '+move.startMs+'ms 後に再生します。':
+    move.art==='love'&&actor.id==='grunt'?'基本ダメージ時のハート数を想定。実際の個数で音が変わります。':
+    move.title.includes('寄生')&&['通常','誘惑','拘束'].includes(move.modes[0])?'試聴では1回分を再生します。':'';
   updateMix();prepareSprite();
   if(hear)play([draw()]);
 }
@@ -262,23 +302,31 @@ function updateMix(){
   const layers=mix();
   const options=choices(),multiple=options.length>1;
   $('actors').replaceChildren(...actors.map(a=>{
-    const b=button(a.title,()=>{actor=a;select(a.moves[0],false)},actor===a);
+    const b=button(a.title,()=>select(a.moves[0],false,a),actor===a);
     b.classList.toggle('changed',a.moves.some(m=>drafts.has(m.code)));
     return b;
   }));
-  $('moves').replaceChildren(...actor.moves.map(m=>{
+  let section;
+  const menu=[];
+  for(const m of actor.moves){
+    const group=m.gain?'選択':m.notice?'状態異常の付与':m.pulses?'EP放出':
+      actor.id==='common'?'EPダメージ':m.modes.includes('汚れ')||m.modes.includes('状態発動')?'発動・付着':'技';
+    if(section!==group){section=group;menu.push(tag('h3',group));}
     const b=button('',()=>select(m),move===m);
     const name=tag('span','▶ '+m.title);
     name.classList.toggle('changed',drafts.has(m.code));
     const assigned=choices(m);
     b.append(name,tag('small',assigned.length>1?'ランダム　'+assigned.length+'候補':shortName(assigned[0])));
-    return b;
-  }));
+    menu.push(b);
+  }
+  $('moves').replaceChildren(...menu);
   $('export').textContent='変更一覧　'+drafts.size+'件';
   $('reset').disabled=!drafts.has(move.code);
   $('draft').textContent=multiple?'▶ ランダム':'▶ 設定音';
   $('compare').textContent=multiple?'現行 → ランダム':'現行 → 設定音';
   $('deleteChoice').hidden=!multiple;
+  $('addChoice').disabled=!layers.length;
+  $('controls').hidden=!layers.length;
   $('choices').replaceChildren(...options.map((option,i)=>{
     const b=button('▶ '+(i+1)+'　'+shortName(option),()=>{
       candidate=i;slot=0;updateMix();listen();
@@ -296,6 +344,10 @@ function updateMix(){
     b.append(name,tag('small',(i?'+'+l.delay+'ms　':'')+l.volume+'%'));
     return b;
   }));
+  if(!layers.length){
+    $('layers').append(tag('p','音源一覧から1音目を選択してください。'));
+    timeline(layers);highlight();return;
+  }
   if(!layers[1])$('layers').append(button('＋ 2音目を重ねる',()=>{
     slot=1;
     save([layers[0],{file:layers[0].file,delay:95,volume:46}]);
