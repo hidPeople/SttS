@@ -183,6 +183,35 @@ test('parasite action sound stops on the first actual application, or when inter
  assert.deepEqual(events,['start','interrupted','stop']);
 });
 
+test('machine sustains one sound through all effects and fades on completion or interruption',async()=>{
+ const events=[];
+ const injected={...deps,playSe:key=>events.push(key),loopIntentSe:(key,config)=>{
+   assert.equal(config,m.SE_MIX.machinePiston.intentLoop);
+   events.push(key);
+   return ()=>events.push('fade');
+ }};
+ const Scene=new Function(...Object.keys(injected),js+';return Harness;')(...Object.values(injected));
+ const h=Object.assign(new Scene(),fresh());
+ const enemy=new Enemy(ENEMY_DEFINITIONS.ForcedOrgasmMachine,()=>0);
+ enemy.currentIntent=()=>enemy.definition.intents.find(i=>i.id==='forcedOrgasm');
+ enemy.advanceIntent=()=>{};
+ h.enemies=[enemy];h.enemyViews=[{enemy}];h.enemy=enemy;
+ h.time={now:0,delayedCall(){}};
+ h.addFlavorEvent=()=>new Set(['narration']);
+ h.combatantDisplayName=()=>enemy.name;
+ h.enemyIntentChancePassed=()=>true;
+ for(const key of ['selectEnemyByEnemy','wait','prefetchPlayerPortraitEffects','updateEnemySprite','updateEnemyClickArea','selectNextAliveEnemy'])h[key]=()=>{};
+ h.executeEffects=async()=>{events.push('start');await Promise.resolve();events.push('end');};
+ await h.enemyAction();
+ assert.deepEqual(events,['machinePiston','start','end','fade']);
+ assert.equal(h.intentAudio,undefined);
+ events.length=0;
+ h.executeEffects=async()=>{throw Error('interrupted')};
+ await assert.rejects(h.enemyAction(),/interrupted/);
+ assert.deepEqual(events,['machinePiston','fade']);
+ assert.equal(h.intentAudio,undefined);
+});
+
 test('both slimes keep self-applied Charm for the next action, then spend it', async () => {
  for (const id of ['slime','aphrodisiacSlime']) {
    const h = fresh();

@@ -1,5 +1,5 @@
-import { playSe, repeatSe } from '../platform/soundEffects';
-import { BLOCK_SOUND_GAP_MS, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, impactSound, intentSound } from '../data/soundEffects';
+import { playSe, repeatSe, loopIntentSe } from '../platform/soundEffects';
+import { BLOCK_SOUND_GAP_MS, SE_MIX, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, impactSound, intentSound } from '../data/soundEffects';
 import { passiveCardEpBonus } from '../models/passiveEffects';
 import { TipPanel } from '../ui/tipPanel';
 import { BattleLogPaper } from '../ui/battleLogPaper';
@@ -395,7 +395,7 @@ export class BattleScene extends Phaser.Scene {
   private voice?: BattleVoice;
   private voiceTurn: NonNullable<BattleSceneSaveState['voiceTurn']> = {paid:0, hpDamage:0};
   private voiceConnectionAdded = false;
-  private stopIntentSound?: () => void;
+  private intentAudio?: { stop: () => void; untilApplied: boolean };
   private voiceCardId?: string;
   private victoryVoice?: string;
   private enemy!: Enemy;
@@ -746,8 +746,8 @@ export class BattleScene extends Phaser.Scene {
     // DEBUG_MODE_END
     this.voice.refreshBase();
     this.events.once('shutdown', () => {
-      this.stopIntentSound?.();
-      this.stopIntentSound = undefined;
+      this.intentAudio?.stop();
+      this.intentAudio = undefined;
       this.voice?.dispose();
       this.voice = undefined;
     });
@@ -6797,10 +6797,10 @@ export class BattleScene extends Phaser.Scene {
     const applied = this.applyStatusToCombatant(target, status, stacks, context);
     this.refreshPlayerPortrait();
     const appliedStatus = applied.appliedStatus ?? applied.upgradeTo ?? status;
-    if (this.stopIntentSound && applied.changed && target === this.player &&
+    if (this.intentAudio?.untilApplied && applied.changed && target === this.player &&
       context?.source === 'enemyIntent' && REPEAT_INTENT_UNTIL_APPLIED.includes(appliedStatus)) {
-      this.stopIntentSound();
-      this.stopIntentSound = undefined;
+      this.intentAudio.stop();
+      this.intentAudio = undefined;
     }
     const showApplication = applied.changed && (!this.orgasmPresentation || this.orgasmPresentation.first(target, 'apply:' + appliedStatus));
     if (showApplication) this.statusLabels?.add(target, appliedStatus);
@@ -7164,7 +7164,8 @@ export class BattleScene extends Phaser.Scene {
       const repeat = cue && intentChancePassed && intent.effects.some(effect =>
         effect.kind === 'status' && effect.target === 'player' && effect.status &&
         REPEAT_INTENT_UNTIL_APPLIED.includes(effect.status));
-      if (!repeat) playSe(cue);
+      const loop = intentChancePassed && typeof cue === 'string' ? SE_MIX[cue]?.intentLoop : undefined;
+      if (!repeat && !loop) playSe(cue);
       if (intent.chance !== undefined) {
         this.addFlavorEvent(intent.flavors, intentChancePassed ? FLAVOR_EVENTS.Effect.ChanceSuccess : FLAVOR_EVENTS.Effect.ChanceFailure, intentContext);
       }
@@ -7175,15 +7176,16 @@ export class BattleScene extends Phaser.Scene {
           (effect.chance ?? 1) === 1 && !effect.targetConditions?.length &&
           !!this.enemyBodyPartStatus(effect.status) && !actingEnemy.hasStatus(effect.status) &&
           this.canApplyEnemyBodyPartStatus(actingEnemy, effect.status));
-        const stop = repeat && cue ? repeatSe(cue, (ms, next) => this.time.delayedCall(ms, next)) : undefined;
-        this.stopIntentSound = stop;
+        const stop = loop && typeof cue === 'string' ? loopIntentSe(cue, loop)
+          : repeat && cue ? repeatSe(cue, (ms, next) => this.time.delayedCall(ms, next)) : undefined;
+        this.intentAudio = stop ? { stop, untilApplied: !loop } : undefined;
         try {
           await this.executeEffects(this.enemyIntentEffectsInExecutionOrder(intent.effects), intentContext);
         } finally {
-          // Also stop if the action ended before application or the target resisted.
-          if (stop && this.stopIntentSound === stop) {
+          // Stop the action loop or any unfinished status repeats before the next actor.
+          if (stop && this.intentAudio?.stop === stop) {
             stop();
-            this.stopIntentSound = undefined;
+            this.intentAudio = undefined;
           }
         }
       } else {

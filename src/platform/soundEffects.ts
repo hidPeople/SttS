@@ -1,4 +1,5 @@
-import { SE_FILES, SE_MIX, type SoundCue, type SoundEffect, type SoundTake } from '../data/soundEffects';
+import { SE_FILES, SE_MIX, type IntentLoop, type SoundCue, type SoundEffect, type SoundTake } from '../data/soundEffects';
+import { prepareIntentLoop, startIntentLoop } from './intentSoundLoop';
 import { audioGain, USER_SETTINGS } from '../models/userSettings';
 
 const layers = (take: SoundTake) => typeof take === 'string' ? [{ sound: take }] : take;
@@ -8,6 +9,7 @@ type Schedule = (delayMs: number, callback: () => void) => { remove(): void };
 export class SoundEffects {
   private readonly buffers = new Map<string, Promise<AudioBuffer | undefined>>();
   private readonly last = new Map<string, number>();
+  private readonly activeLoops = new Set<() => void>();
   private readonly output: GainNode;
   private readonly unsubscribe: () => void;
 
@@ -21,25 +23,54 @@ export class SoundEffects {
     for (const key of ['hover', 'confirm', 'back', 'menu'] as const) void this.buffer(key);
   }
 
-  private buffer(key: SoundEffect): Promise<AudioBuffer | undefined> {
+  private buffer(key: SoundEffect, loop?: IntentLoop): Promise<AudioBuffer | undefined> {
     const files = SE_FILES[key];
     const name = typeof files === 'string' ? files : files[Math.floor(Math.random() * files.length)];
-    let pending = this.buffers.get(name);
+    const cacheKey = loop ? key + ':loop:' + name : name;
+    let pending = this.buffers.get(cacheKey);
     if (!pending) {
       pending = (async () => {
         const url = this.urls[name];
         if (!url) throw new Error('Missing SE asset: ' + name);
         const response = await fetch(url);
         if (!response.ok) throw new Error(name + ': HTTP ' + response.status);
-        return this.context.decodeAudioData(await response.arrayBuffer());
+        const buffer = await this.context.decodeAudioData(await response.arrayBuffer());
+        if (loop) prepareIntentLoop(buffer, loop);
+        return buffer;
       })().catch(error => {
         console.warn('SE playback failed', name, error);
-        this.buffers.delete(name);
+        this.buffers.delete(cacheKey);
         return undefined;
       });
-      this.buffers.set(name, pending);
+      this.buffers.set(cacheKey, pending);
     }
     return pending;
+  }
+
+  loopIntent(key: SoundEffect, loop: IntentLoop): () => void {
+    const ctx = this.context;
+    let stopped = false;
+    let fade: ((at: number) => void) | undefined;
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      this.activeLoops.delete(stop);
+      fade?.(ctx.currentTime);
+    };
+    if (ctx.state === 'running' && this.output.gain.value) {
+      this.activeLoops.add(stop);
+      void this.buffer(key, loop).then(buffer => {
+        if (!buffer || stopped) return;
+        const source = ctx.createBufferSource();
+        const level = ctx.createGain();
+        source.buffer = buffer;
+        level.gain.value = SE_MIX[key]?.gain ?? 1;
+        source.connect(level).connect(this.output);
+        source.onended = () => { source.disconnect(); level.disconnect(); };
+        fade = startIntentLoop(source, level, loop, ctx.currentTime);
+      });
+    }
+    return stop;
   }
 
   async play(cue: SoundCue, gain = 1, signal?: AbortSignal): Promise<number | undefined> {
@@ -106,6 +137,7 @@ export class SoundEffects {
   }
 
   dispose(): void {
+    for (const stop of this.activeLoops) stop();
     this.unsubscribe();
     this.output.disconnect();
     this.buffers.clear();
@@ -123,6 +155,10 @@ export function installSoundEffects(context: AudioContext): () => void {
 
 export function playSe(cue?: SoundCue, gain = 1): void {
   if (cue) void player?.play(cue, gain);
+}
+
+export function loopIntentSe(key: SoundEffect, loop: IntentLoop): (() => void) | undefined {
+  return player?.loopIntent(key, loop);
 }
 
 export function repeatSe(cue: SoundCue, schedule: Schedule): (() => void) | undefined {

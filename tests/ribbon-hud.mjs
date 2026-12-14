@@ -11,7 +11,7 @@ const load=(file,names,dependencies={})=>{
  return new Function(...Object.keys(dependencies),js+';return {'+names.join(',')+'};')(...Object.values(dependencies));
 };
 const {RIBBON_HUD:STYLE}=load('src/data/ui.ts',['RIBBON_HUD']);
-const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','createPlayerOverflow','createSoakedRim','clamp','mix','idleCompression','ejectionBend','flashBend','riseBend','damageBend','ageResidue','residueAlpha','outletMouth','stainRim','settleRim','restoreRim','rimDropPose'],{RIBBON_HUD:STYLE});
+const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','enemyPulseTimes','createPlayerOverflow','createSoakedRim','clamp','mix','idleCompression','ejectionBend','flashBend','riseBend','damageBend','ageResidue','residueAlpha','outletMouth','stainRim','settleRim','restoreRim','rimDropPose'],{RIBBON_HUD:STYLE});
 const {peakRiseTail}=load('src/models/peakTiming.ts',['peakRiseTail']);
 class Path2D {
  curves=[];
@@ -687,23 +687,33 @@ test('debug removal and scene shutdown release textures, detached tween targets 
    assert.ok(delay.history.length<=32);
  });
 
-test('oral release follows the displayed pulses once each, including delayed frames',()=>{
- for(const delay of [0,200]){
-   const {hud,tick}=fresh(()=>false,delay);
+test('swallow follows each stream including the spray tail and the EP display delay',()=>{
+ for(const delay of [0,200,620]){
+   const {hud,tick,sources}=fresh(()=>false,delay);
    const start=overflowSounds.length;
    for(let i=0;i<8;i++)tick(40);
    hud.startEnemyRelease(true);
    for(let t=40;t<=1600+delay;t+=40){
+     if(t===800){hud.cancelEnemyRelease();sources.epFill.displayWidth=0;}
      tick(40);
      const elapsed=t-delay;
-     const count=overflowSounds.length-start;
-     if(elapsed<60)assert.equal(count,0);
-     if(elapsed>=160 && elapsed<690)assert.equal(count,1);
-     if(elapsed>=840)assert.equal(count,2);
+     assert.equal(overflowSounds.length-start,elapsed<462?0:elapsed<1204?1:2);
    }
    hud.startEnemyRelease();
    for(let i=0;i<45;i++)tick(40);
    assert.deepEqual(overflowSounds.slice(start),['swallow','swallow']);
    hud.destroy();
  }
+});
+
+test('another release does not cancel the previous delayed reaction',()=>{
+ const {hud,tick}=fresh(()=>false,620);
+ const start=overflowSounds.length;
+ hud.startEnemyRelease(true);
+ for(let t=40;t<=2800;t+=40){
+   tick(40);
+   if(t===800)hud.startEnemyRelease(true);
+   assert.equal(overflowSounds.length-start,[1082,1824,1882,2624].filter(ms=>ms<=t).length);
+ }
+ hud.destroy();
 });

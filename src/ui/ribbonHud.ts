@@ -7,7 +7,7 @@ import { RIBBON_HUD as STYLE } from '../data/ui';
 import { GAME_FONT } from './fonts';
 import { paintCanvasText } from './canvasUiText';
 import {
-  clamp, mix, createPlayerOverflow, createSoakedRim, enemyRelease, ejectionBend, idleCompression, damageBend, riseBend, flashBend,
+  clamp, mix, createPlayerOverflow, createSoakedRim, enemyRelease, enemyPulseTimes, ejectionBend, idleCompression, damageBend, riseBend, flashBend,
   ageResidue, stainRim, settleRim, restoreRim, type RimState, type Residue, type ResidueBand, type BaseRhythm, type Outlet,
 } from './ribbonMotion';
 import { ribbon, ribbonPath, reserve, reserveMarker, shield, gradient, playerDrain, enemyEjection, paintRimDrops, beadPositions, restoreBeads } from './ribbonDrawing';
@@ -21,7 +21,7 @@ let serial=0;
 interface EpFrame extends Residue {
   visible: boolean; width: number; color: number; alpha: number; floor: number;
   bend: number;
-  releaseElapsed?: number; releaseFromMax: boolean; releaseSound?: { nextPulse: number };
+  releaseElapsed?: number; releaseFromMax: boolean;
   overflow?: { elapsed: number; duration: number; outlets: Outlet[] };
   rim?: RimState; rimElapsed?: number; outward?: number;
   text?: { key: string; apply: () => void };
@@ -46,7 +46,7 @@ export class RibbonHud {
   private blockHit?: { elapsed: number; before: number; after: number; broken: boolean };
   private releaseElapsed: number | undefined;
   private releaseFromMax=false;
-  private releaseSound?: EpFrame['releaseSound'];
+  private readonly swallowTimes: number[] = [];
   private soundedOutlets?: Outlet[];
   private lastDropSound?: 'overflowA' | 'overflow' | 'overflowD';
   private overflowStartPauses=0;
@@ -162,7 +162,7 @@ export class RibbonHud {
       rim,rimElapsed,outward:rim&&!rim.release?this.outward:0,
       wet:this.wet,bands:this.bands,fade:this.residueFade,
       bend:this.player?this.playerBend():this.rise,
-      floor:clamp(s.epReserveFill.scaleX),releaseElapsed:this.releaseElapsed,releaseFromMax:this.releaseFromMax,releaseSound:this.releaseSound,
+      floor:clamp(s.epReserveFill.scaleX),releaseElapsed:this.releaseElapsed,releaseFromMax:this.releaseFromMax,
       overflow:this.overflow?{...this.overflow}:undefined,text:this.epText};
   }
 
@@ -197,8 +197,13 @@ export class RibbonHud {
   }
   startEnemyRelease(oral=false): void {
     this.releaseElapsed=0;this.releaseFromMax=true;this.wet=1;
-    // Delayed frames of one release share its cursor, never the next release's.
-    this.releaseSound=oral?{nextPulse:0}:undefined;
+    // Keep the reaction independent of the stream itself. Its final frame
+    // may be skipped, or the next release may have already started.
+    if (oral) {
+      const start = this.clock + this.epDelay;
+      for (const pulse of enemyPulseTimes) this.swallowTimes.push(start + pulse.endMs);
+      this.swallowTimes.sort((a,b)=>a-b);
+    }
   }
   // A new EP hit takes over the gauge immediately, but already-emitted liquid finishes.
   cancelEnemyRelease(): void {this.releaseFromMax=false;}
@@ -301,16 +306,12 @@ export class RibbonHud {
       this.hpTexture.refresh();
     }
     const frame=this.epDelay>0&&this.epFrame?this.epFrame:this.sampleEp();
+    if (this.swallowTimes.length && this.clock >= this.swallowTimes[0]) {
+      this.swallowTimes.shift();
+      playSe('swallow');
+    }
     if(!frame.visible&&!this.hasReleaseParticles(frame))return;
     const release=frame.releaseElapsed===undefined?undefined:enemyRelease(frame.releaseElapsed);
-    if (frame.releaseSound && frame.releaseElapsed !== undefined) {
-      const pulses = STYLE.enemyPulses;
-      const pulse = pulses[frame.releaseSound.nextPulse];
-      if (pulse && frame.releaseElapsed >= (pulse.start - pulses[0].start) * STYLE.enemyReleaseDuration + 60) {
-        frame.releaseSound.nextPulse++;
-        playSe('swallow');
-      }
-    }
     const ep=frame.releaseFromMax&&release?release.value:clamp(frame.width/w);
     const bright=frame.color===0xffd1ea;
     const floor=frame.floor;

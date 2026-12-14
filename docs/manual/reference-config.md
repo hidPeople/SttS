@@ -1016,6 +1016,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>machinePiston</code> | 必須 | <code>string</code> |  |
 | <code>footsteps</code> | 必須 | <code>string</code> |  |
 | <code>walk</code> | 必須 | <code>string</code> |  |
+| <code>cellStep</code> | 必須 | <code>string</code> |  |
 | <code>tvNoise</code> | 必須 | <code>string</code> |  |
 | <code>swallow</code> | 必須 | <code>string[]</code> |  |
 | <code>hideText</code> | 必須 | <code>string</code> |  |
@@ -1184,6 +1185,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>machinePiston</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>footsteps</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>walk</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>cellStep</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>tvNoise</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>swallow</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>hideText</code> | 任意 | <code>Mix &#124; undefined</code> |  |

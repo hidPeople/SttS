@@ -7,6 +7,8 @@ import {PORTRAIT_SIGIL_EFFECT as sigil} from '../../../src/data/epPresentation';
 import {DAMAGE_SPRITE_EFFECTS as effects, EFFECT_SPRITES as sprites} from '../../../src/data/sprites';
 import {ENEMY_SPRITES} from '../../../src/data/enemySprites';
 
+export { prepareIntentLoop, startIntentLoop } from '../../../src/platform/intentSoundLoop';
+
 type SpriteId=keyof typeof effects;
 type EffectId=SpriteId|'vanish'|'sigil'|'epDrops';
 type Ctx=CanvasRenderingContext2D;

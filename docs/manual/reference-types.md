@@ -1243,6 +1243,17 @@
 
 <code>SoundTake &#124; { choices: readonly SoundTake[]; }</code>
 
+## IntentLoop
+
+定義: [src/data/soundEffects.ts](../../src/data/soundEffects.ts) ／ [使い方](effects.md)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>startMs</code> | 必須 | <code>number</code> |  |
+| <code>endMs</code> | 必須 | <code>number</code> |  |
+| <code>crossfadeMs</code> | 必須 | <code>number</code> |  |
+| <code>fadeOutMs</code> | 必須 | <code>number</code> |  |
+
 ## StatusEffect
 
 定義: [src/data/statuses.ts](../../src/data/statuses.ts) ／ [使い方](effects.md)

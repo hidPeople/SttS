@@ -1,4 +1,4 @@
-import { bgmFiles, validateBgm } from './bgm-validation.mjs';
+import { bgmFiles, validateBgm, validateIntentLoops } from './bgm-validation.mjs';
 import { loadVoiceReview, saveVoiceReview, voiceBytes } from './voice-review.mjs';
 import { cardTextPreview } from './card-text-preview.mjs';
 import { cardArtworkPreviewConfig } from './card-artwork-preview.mjs';
@@ -165,6 +165,7 @@ function preflight() {
     for (const file of dataFiles(root).filter(f => f.startsWith('src/data/'))) {
         const model = analyze(currentProgram, root, file);
         issues.push(...model.issues);
+        if (file === 'src/data/soundEffects.ts') issues.push(...validateIntentLoops(model));
         function visit(n, key, location, declarationName) {
             const reference = referenceFieldRule(key, declarationName);
             const death = declarationName === 'PORTRAIT_FACTORS' && key === 'states' && n.value === 'Death';

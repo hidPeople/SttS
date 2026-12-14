@@ -42,3 +42,18 @@ export function validateBgm(root, model, conversations, events) {
   for (const key of ['fadeOutSeconds', 'retryDelayMs', 'retryCount', 'loadTimeoutMs']) if (!(Number.isFinite(settings[key]) && settings[key] >= 0) || key === 'retryCount' && !Number.isInteger(settings[key]) || key === 'loadTimeoutMs' && settings[key] === 0) add(model, settingsNode, `${key}の時間・回数を確認してください。`);
   return issues;
 }
+
+export function validateIntentLoops(model) {
+  const issues = [];
+  const mix = model.declarations.find(d => d.name === 'SE_MIX')?.node;
+  for (const {key, node} of mix?.entries ?? []) {
+    const loop = node.entries?.find(e => e.key === 'intentLoop')?.node;
+    if (!loop || loop.kind !== 'object') continue;
+    const {startMs, endMs, crossfadeMs, fadeOutMs} = literal(loop);
+    if ([startMs, endMs, crossfadeMs, fadeOutMs].every(v => Number.isInteger(v) && v >= 0)
+        && startMs < endMs && crossfadeMs <= Math.min(startMs, endMs - startMs)) continue;
+    issues.push({file:model.file, start:loop.start, line:model.source.slice(0,loop.start).split('\n').length,
+      code:'CONFIG', message:key + ' の intentLoop は0以上の整数（ms）で、開始は終了より前、重ね時間は開始位置・ループ長以内にしてください。'});
+  }
+  return issues;
+}

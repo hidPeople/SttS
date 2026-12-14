@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { analyze, programFor } from '../schema.mjs';
-import { validateBgm, bgmFiles } from '../bgm-validation.mjs';
+import { validateBgm, bgmFiles, validateIntentLoops } from '../bgm-validation.mjs';
 import { numericPolicy } from '../public/field-policy.js';
 import { referenceFieldRule } from '../public/reference-fields.js';
 const root=process.cwd(), file='src/data/bgm.ts', source=fs.readFileSync(file,'utf8');
@@ -29,4 +29,20 @@ test('audio fields have ranges and reference destinations',()=>{
  assert.equal(numericPolicy('loopStart',{declaration:'BGM_TRACKS'}).step,.001);
  assert.equal(numericPolicy('defaultSe',{declaration:'AUDIO_SETTINGS'}).max,9);
  assert.equal(numericPolicy('defaultBgm',{declaration:'AUDIO_SETTINGS'}).max,9);
+});
+
+test('intent loops have usable crossfades and millisecond controls',()=>{
+ const soundFile='src/data/soundEffects.ts', program=programFor(root);
+ const model=analyze(program,root,soundFile);
+ assert.deepEqual(validateIntentLoops(model),[]);
+ const mix=model.declarations.find(d=>d.name==='SE_MIX').node;
+ const loop=mix.entries.find(e=>e.key==='machinePiston').node.entries.find(e=>e.key==='intentLoop').node;
+ for(const entry of loop.entries){
+   const policy=numericPolicy(entry.key,{declaration:'SE_MIX'});
+   assert.equal(policy.step,1);
+   const prev=entry.node.value;
+   entry.node.value=({startMs:3100,endMs:1100,crossfadeMs:1100,fadeOutMs:-1})[entry.key];
+   assert.equal(validateIntentLoops(model).length,1);
+   entry.node.value=prev;
+ }
 });

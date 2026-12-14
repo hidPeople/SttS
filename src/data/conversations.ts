@@ -59,7 +59,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
       '――冷たい廊下に、足音が響く。'), portrait: '', background: 'event/prologue_pre1.png', se: ['footsteps', 'walk'], seDurationMs: 3000 },
     { speaker: 'narration', text: l(
      'Three men step into the cell.', 
-     '男たちが三人、牢の中へと入ってくる。'), portrait: '', background: 'event/prologue_pre2.png' },
+     '男たちが三人、牢の中へと入ってくる。'), portrait: '', background: 'event/prologue_pre2.png', se: ['cellStep'] },
     { speaker: 'narration', text: l(
       'Remembering the relentless pleasure forced upon me just moments ago, \nthe last of my moisture spills out as tears.', 
       '先ほどまで受けていた強制的な快楽責めを思い出し、\n残り少ない水分が涙として溢れ出てくる。'), portrait: '', background: 'event/prologue_pre2.png' },

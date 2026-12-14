@@ -209,6 +209,7 @@ test('machine cues match the actual intent IDs and each swallow draws from both 
   const sounds = machine.intents.map(intent => intentSound(machine.id, intent.id, true)).filter(Boolean);
   assert.deepEqual(sounds, ['machineIdle','machinePiston']);
   assert.deepEqual(sounds.map(k=>SE_FILES[k]), ['se_kezuru1','se_machine_idle']);
+  assert.equal(SE_FILES.cellStep, 'se_step01');
   assert.deepEqual(SE_FILES.swallow, ['se_gokuri01','se_gokuri02']);
   assert.equal(SE_MIX.swallow.orgasmOnly, true);
 });
@@ -229,4 +230,50 @@ test('two simultaneous footsteps fade together at 3s without truncating ordinary
     assert.deepEqual(starts,[[1,0,3],[1,0,3],[1]]);
     assert.deepEqual(fades,[[0,4],[0,4]]);
   } finally { audio.dispose(); }
+});
+
+test('intent loop crossfades once, sustains on the audio clock and stops after the action fade',async t=>{
+  const sources=[], decoded=[], ramps=[], stops=[];
+  const context={
+    state:'running',currentTime:1,
+    createGain:()=>({gain:{value:1,setValueAtTime(){},linearRampToValueAtTime(...args){ramps.push(args);}},connect(){},disconnect(){}}),
+    createBufferSource:()=>({connect(node){this.level=node;return node;},start(){sources.push(this);},stop(at){stops.push(at);}}),
+    async decodeAudioData(data){
+      const samples=new Float32Array(3657);
+      samples.fill(1,950,1090);
+      decoded.push(Buffer.from(data).toString());
+      return {duration:3.657,length:samples.length,sampleRate:1000,numberOfChannels:1,getChannelData:()=>samples};
+    },
+  };
+  const urls=Object.fromEntries(Object.values(SE_FILES).flat().map(name=>[name,'data:text/plain,'+name]));
+  const audio=new SoundEffects(context,urls);
+  t.after(()=>audio.dispose());
+  const settings=SE_MIX.machinePiston;
+  assert.equal(SE_MIX.machineIdle.intentLoop,undefined);
+  const start=()=>audio.loopIntent('machinePiston',settings.intentLoop);
+  const cancel=start();
+  cancel();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sources.length,0,'no late start on a cancelled first load');
+  const stop=start();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sources.length,1);
+  const source=sources[0],pcm=source.buffer.getChannelData(0);
+  assert.equal(source.loop,true);
+  assert.equal(source.loopStart,1.09);
+  assert.equal(source.loopEnd,3.04);
+  assert.equal(source.level.gain.value,.094);
+  assert.equal(pcm[2900],0);
+  assert.ok(pcm[2970]>.49 && pcm[2970]<.51);
+  assert.equal(pcm[3039],1);
+  assert.deepEqual(stops,[]);
+  context.currentTime=14;
+  stop();stop();
+  assert.deepEqual(ramps,[[0,14.16]]);
+  assert.deepEqual(stops,[14.16]);
+  const second=start();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sources[1].buffer,source.buffer);
+  assert.equal(decoded.filter(n=>n==='se_machine_idle').length,1);
+  second();
 });

@@ -13,7 +13,7 @@ export const SE_FILES = {
   controlOn: 'hover-C-soft', controlOff: 'hover-D',
   touchHead: 'heal-A', touchBody: 'cleanse-A', gruntSelect: 'fracture-C',
   machineIdle: 'se_kezuru1', machinePiston: 'se_machine_idle',
-  footsteps: 'se_ashioto01', walk: 'se_walk02', tvNoise: 'se_tv_za-za-',
+  footsteps: 'se_ashioto01', walk: 'se_walk02', cellStep: 'se_step01', tvNoise: 'se_tv_za-za-',
   swallow: ['se_gokuri01', 'se_gokuri02'],
   hideText: 'back-D', showText: 'ok-D', save: 'ok-C',
   draw: 'draw-A-soft', handHover: 'lift-A-soft', use: 'use-B', discard: 'discard-A-soft',
@@ -141,7 +141,8 @@ export function impactSound(attribute: AttackAttribute, context?: BattleEventCon
 }
 
 // 連打時の音量は直前に鳴った同種の音からの経過時間で決める。
-type Mix = { orgasmOnly?: boolean; group?: string; gapMs?: number; gain?: number; repeatGain?: number };
+export type IntentLoop = { startMs: number; endMs: number; crossfadeMs: number; fadeOutMs: number };
+type Mix = { orgasmOnly?: boolean; group?: string; gapMs?: number; gain?: number; repeatGain?: number; intentLoop?: IntentLoop };
 const hover: Mix = { group: 'hover', gapMs: 100, repeatGain: 0.75 };
 export const SE_MIX: Partial<Record<SoundEffect, Mix>> = {
   hover, handHover: hover, galleryStep: { gapMs: 0, repeatGain: 0.8 },
@@ -163,9 +164,14 @@ export const SE_MIX: Partial<Record<SoundEffect, Mix>> = {
   torrent: { gain: 0.8 }, slimyRise: { gain: 0.8 },
   waterWall: { gain: 0.79 }, colonyCall: { gain: 0.95 }, twinVortex: { gain: 0.77 }, boilingSea: { gain: 0.78 },
   // 持ち込み音源は合成音より大きいので、原音を維持して再生側で合わせる。
-  machineIdle: { gain: 0.86 }, machinePiston: { gain: 0.055 },
-  footsteps: { gain: 0.12 }, walk: { gain: 0.22 }, tvNoise: { gain: 0.095 },
-  swallow: { gain: 0.09, orgasmOnly: true },
+  machineIdle: { gain: 0.86 },
+  machinePiston: {
+    gain: 0.094,
+    // 技の処理中は原音の立ち上がり後、安定した駆動音だけを繰り返す。
+    intentLoop: { startMs: 1090, endMs: 3040, crossfadeMs: 140, fadeOutMs: 160 },
+  },
+  footsteps: { gain: 0.12 }, walk: { gain: 0.22 }, cellStep: { gain: 0.12 }, tvNoise: { gain: 0.095 },
+  swallow: { gain: 0.18, orgasmOnly: true },
   slimeIntrusion: { gain: 0.085 }, slimeInfestation: { gain: 0.23 },
   slimeWet: { gain: 0.18, repeatGain: 0.65 },
   tip: { gapMs: 110, gain: 0.49 }, draw: { gain: 0.83, repeatGain: 0.59 },

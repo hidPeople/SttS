@@ -166,13 +166,23 @@ export function createPlayerOverflow(random=Math.random): Outlet[] {
     delay:between(s.delay),cycle:Math.max(.01,between(s.cycle)),radius:between(s.radius),drift:between(s.drift),
   }));
 }
+
+// Include the trailing spray in the end time. The first stream starts at MAX.
+const sprayTail = 0.11;
+const pulseMs = (position: number) =>
+  (position - RIBBON_HUD.enemyPulses[0].start) * Math.max(1, RIBBON_HUD.enemyReleaseDuration);
+export const enemyPulseTimes = RIBBON_HUD.enemyPulses.map(({start, end}) => ({
+  startMs: pulseMs(start),
+  endMs: pulseMs(clamp(end + sprayTail)),
+}));
+
 export function enemyRelease(elapsed: number): { value: number; pulses: {progress: number}[]; complete: boolean } {
   const p=clamp(RIBBON_HUD.enemyPulses[0].start+elapsed/Math.max(1,RIBBON_HUD.enemyReleaseDuration));
   let value=1,previous=1;
   const pulses: {progress: number}[]=[];
   for(const pulse of RIBBON_HUD.enemyPulses){
     value-=(previous-pulse.remaining)*ease((p-pulse.start)/Math.max(.001,pulse.end-pulse.start));
-    if(p>=pulse.start&&p<pulse.end+.11)pulses.push({progress:(p-pulse.start)/(pulse.end-pulse.start+.11)});
+    if(p>=pulse.start&&p<pulse.end+sprayTail)pulses.push({progress:(p-pulse.start)/(pulse.end-pulse.start+sprayTail)});
     previous=pulse.remaining;
   }
   return {value:clamp(value),pulses,complete:p>=1};

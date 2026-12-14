@@ -129,6 +129,7 @@ const actors=['slime','aphrodisiacSlime','slimeColony','grunt','ForcedOrgasmMach
         add(name+(index?'.'+index:''),title+suffix,mode,cue,{
           art,amount:hit?.amount??1,kind:!hit?'miss':hit.kind==='hpDamage'?'hp':'ep',
           startMs:success?0:impact?.delayMs??0,
+          loop:typeof success==='string'?SE_MIX[success]?.intentLoop:undefined,
           sprite:id==='grunt'&&(part||intent.id||key==='intents_E')?'gruntCharm':id,
         });
       }
@@ -158,11 +159,12 @@ const actors=['slime','aphrodisiacSlime','slimeColony','grunt','ForcedOrgasmMach
   return {id,title:enemy.name.ja+(id==='grunt'?'（当直含む）':''),moves:[...moves.values()]};
 });
 
-const pulses=RIBBON_HUD.enemyPulses.map(p=>
-  Math.round((p.start-RIBBON_HUD.enemyPulses[0].start)*RIBBON_HUD.enemyReleaseDuration)+60);
+const {enemyPulseTimes}=await data('ui/ribbonMotion');
+const pulses=enemyPulseTimes.map(p=>Math.round(p.startMs));
+const afterPulses=enemyPulseTimes.map(p=>Math.round(p.endMs));
 actors.push({id:'common',title:'共通（EP放出・ハート）',moves:[
   {code:'common.release',title:'EP放出（汎用）',modes:['通常時'],options:[[]],kind:'release',pulses},
-  {code:'common.oral',title:'EP放出（M条件）',modes:['M自傷カード・挿入M'],options:options('swallow'),kind:'release',pulses},
+  {code:'common.oral',title:'嚥下（M条件・放出後）',modes:['M自傷カード・挿入M'],options:options('swallow'),kind:'release',pulses:afterPulses},
   ...[1,4].map(n=>({code:'common.heart'+n,title:'ハート（'+(n===1?'1～3個':'4個以上')+'）',
     modes:['EPダメージ'],options:options(n===1?'love':'loveMany'),kind:'ep',art:'love',amount:n,sprite:'grunt'})),
 ]});

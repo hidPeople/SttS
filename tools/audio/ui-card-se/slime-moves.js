@@ -59,12 +59,16 @@ function tag(name,text){
 // All layers in one take share a single Web Audio clock, including short offsets.
 let ctx, master, ticket=0, sources=[], frameId;
 const buffers=new Map(),pics={},images=new Map();
-function loadSound(file){
-  if(!buffers.has(file)){
+function loadSound(file,loop){
+  const key=loop?'loop:'+file:file;
+  if(!buffers.has(key)){
     const bytes=Uint8Array.from(atob(sounds[file].src.split(',')[1]),c=>c.charCodeAt(0));
-    buffers.set(file,ctx.decodeAudioData(bytes.buffer).catch(e=>{buffers.delete(file);throw e}));
+    buffers.set(key,ctx.decodeAudioData(bytes.buffer).then(buffer=>{
+      if(loop)preview.prepareIntentLoop(buffer,loop);
+      return buffer;
+    }).catch(e=>{buffers.delete(key);throw e}));
   }
-  return buffers.get(file);
+  return buffers.get(key);
 }
 function loadImage(key){
   if(!images.has(key)){
@@ -148,7 +152,7 @@ async function play(list){
     }
     await ctx.resume();
     if(current!==ticket)return;
-    const audio=await Promise.all(list.map(({layers})=>Promise.all(layers.map(l=>loadSound(l.file)))));
+    const audio=await Promise.all(list.map(({layers})=>Promise.all(layers.map(l=>loadSound(l.file,l.loop)))));
     if(current!==ticket)return;
     let start=ctx.currentTime+.025;
     const segments=list.map(({layers,label,gain:level=1,minMs=0},index)=>{
@@ -159,9 +163,15 @@ async function play(list){
         src.buffer=audio[index][i];
         gain.gain.value=level*layer.volume/100*sounds[layer.file].gain;
         src.connect(gain).connect(master);
-        src.start(anchor+layer.delay/1000);
+        const at=anchor+layer.delay/1000;
+        let length=src.buffer.duration;
+        if(layer.loop){
+          const fade=preview.startIntentLoop(src,gain,layer.loop,at);
+          fade(at+5);
+          length=5+layer.loop.fadeOutMs/1000;
+        }else src.start(at);
         sources.push(src);
-        duration=Math.max(duration,src.buffer.duration+layer.delay/1000);
+        duration=Math.max(duration,length+layer.delay/1000);
       });
       start+=Math.max(.8,duration)+.28;
       return {anchor,layers,label,duration};
@@ -173,13 +183,15 @@ async function play(list){
       const segment=segments.findLast(s=>s.anchor<=now)??segments[0];
       if(active!==segment){
         active=segment;paint=sprite();
-        timeline(segment.layers,segment.duration*1000);
+        timeline(segment.layers,segment.layers[0]?.loop?span(segment.layers):segment.duration*1000);
         $('status').textContent=segment.label;
       }
       const ms=Math.max(0,now-segment.anchor)*1000;
       if(!paint)paint=sprite();
       paint?.(stage,ms);
-      $('needle').style.left=Math.min(99.8,ms/(segment.duration*1000)*100)+'%';
+      const loop=segment.layers[0]?.loop;
+      const position=loop&&ms>=loop.endMs?loop.startMs+(ms-loop.startMs)%(loop.endMs-loop.startMs):ms;
+      $('needle').style.left=Math.min(99.8,position/(loop?span(segment.layers):segment.duration*1000)*100)+'%';
       $('needle').hidden=ms>segment.duration*1000;
       if(segment===segments.at(-1) && ms>=Math.max(900,segment.duration*1000)){
         stop();timeline(mix());return;
@@ -201,7 +213,8 @@ function sequence(pool,index,baseline=false){
   const layers=pulses.flatMap(offset=>{
     const i=index??Math.floor(Math.random()*pool.length);
     picked.push(i+1);
-    return pool[i].map(layer=>({...layer,delay:layer.delay+offset}));
+    return pool[i].map((layer,j)=>({...layer,delay:layer.delay+offset,
+      loop:j===0&&layer.file===move.options[0][0]?.file?move.loop:undefined}));
   });
   const label=(baseline?'現行':'設定音')+(!layers.length?'　無音':pool.length>1?'　'+picked.join(' → '):'');
   return {layers,label,gain:move.gain??1,minMs:move.pulses?lab.releaseMs:0};
@@ -290,7 +303,8 @@ function select(next,hear=true,owner=actor){
   $('mode').textContent=actor.title+' ／ '+move.modes.join('・');
   $('baseline').textContent='現行　'+(move.options.length>1?'ランダム '+move.options.length+'候補':describe(move.options[0]));
   $('baseline').title=move.options.map(describe).join('\n');
-  $('hint').textContent=move.pulses?'放出ごとに1回ずつ、合計2回。候補の個別試聴では同じ音を2回鳴らします。':
+  $('hint').textContent=move.loop?'本体では行動終了までループ。試聴では現行の1音目を5秒間鳴らし、'+move.loop.fadeOutMs+'msでフェードアウトします。':move.pulses?
+    (move.pulses[0]===0?'放出開始時':'放出完了後')+'に1回ずつ、合計2回。候補の個別試聴では同じ音を2回鳴らします。':
     move.gain?'クリック時は本体と同じく基準音量の45%で再生します。':
     move.startMs?'攻撃開始から '+move.startMs+'ms 後に再生します。':
     move.art==='love'&&actor.id==='grunt'?'基本ダメージ時のハート数を想定。実際の個数で音が変わります。':
