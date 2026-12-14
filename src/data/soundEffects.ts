@@ -121,7 +121,7 @@ export const SE_MIX: Partial<Record<SoundEffect, Mix>> = {
   strike: { gain: 0.74 }, crescent: { gain: 0.61 }, slice: { gain: 0.62 },
   splat: { gain: 0.74 }, body: { gain: 0.80 }, acid: { gain: 0.80 }, impact: { gain: 0.85 },
   fizz: { gain: 0.78 }, sweet: { gain: 0.85 }, thick: { gain: 0.75 }, magic: { gain: 0.84 }, squeeze: { gain: 0.76 },
-  tip: { gapMs: 110, gain: 0.42 }, draw: { gain: 0.83, repeatGain: 0.59 },
+  tip: { gapMs: 110, gain: 0.49 }, draw: { gain: 0.83, repeatGain: 0.59 },
   discard: { gain: 0.7, repeatGain: 0.44 }, vanish: { gain: 0.65, repeatGain: 0.38 },
   sigil: { group: 'sigil', gapMs: 180, gain: 1.65 },
   orgasmSigil: { group: 'sigil', gapMs: 420, orgasmOnly: true },

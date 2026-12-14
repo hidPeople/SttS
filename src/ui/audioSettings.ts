@@ -33,8 +33,11 @@ export function createAudioSettings(
     root.add(label(435, y - 27, channelNames[channel]));
     const ink = scene.add.graphics(), value = label(920, y, '');
     const speaker = scene.add.rectangle(450, y, 62, 40, 0, 0).setInteractive({ useHandCursor: true });
-    const toggleMute = () => USER_SETTINGS.toggleAudioMute(channel);
-    onButtonClick(speaker, toggleMute);
+    // Play through the new mixer state so unmuting SE gives immediate feedback.
+    onButtonClick(speaker, () => {
+      USER_SETTINGS.toggleAudioMute(channel);
+      playSe('confirm');
+    }, false);
     nav.register(speaker, { group: 'audio-mute' });
     const hit = scene.add.rectangle(695, y, 380, 48, 0, 0).setInteractive({ useHandCursor: true });
     scene.input.setDraggable(hit);
@@ -81,7 +84,7 @@ export function createAudioSettings(
     const toggle = () => {
       const enabled = !USER_SETTINGS.value.audio[key];
       USER_SETTINGS.update({ audio: { ...USER_SETTINGS.value.audio, [key]: enabled } });
-      playSe(enabled ? 'controlOn' : 'controlOff');
+      playSe(enabled ? 'controlOn' : 'controlOff', 1.1);
     };
     onButtonClick(check, toggle, false); nav.register(check, { group: 'audio' }); root.add([check, caption, box]);
     refreshers.push(() => {
