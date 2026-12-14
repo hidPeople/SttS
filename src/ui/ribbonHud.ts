@@ -34,6 +34,7 @@ export class RibbonHud {
   readonly ep: Phaser.GameObjects.Image;
   private hpTexture: Phaser.Textures.CanvasTexture;
   private epTexture: Phaser.Textures.CanvasTexture;
+  private epEffectsTexture?: Phaser.Textures.CanvasTexture;
   private clock=0; private frame=0; private lastHpPaint='';
   private lastEpPaint='';
   private lastEpOutlets?: Outlet[];
@@ -75,7 +76,7 @@ export class RibbonHud {
     this.width=sources.hpBg.width;this.height=sources.hpBg.height;
     const id=++serial;
     this.hpTexture=scene.textures.createCanvas(`ribbon-hp-${id}`,(this.width+76)*this.resolution,(this.height+40)*this.resolution)!;
-    this.epTexture=scene.textures.createCanvas(`ribbon-ep-${id}`,(this.width+120)*this.resolution,(this.height+110)*this.resolution)!;
+    this.epTexture=scene.textures.createCanvas(`ribbon-ep-${id}`,(this.width+56)*this.resolution,(this.height+40)*this.resolution)!;
     this.hp=scene.add.image(sources.hpBg.x-this.left,sources.hpBg.y-this.height/2-this.top,this.hpTexture).setOrigin(0).setScale(1/this.resolution).setDepth(2);
     this.ep=scene.add.image(sources.epBg.x-this.left,sources.epBg.y-this.height/2-this.top,this.epTexture).setOrigin(0).setScale(1/this.resolution).setDepth(2);
     // Below the gauge the canvas is reserved for falling droplets; it can overlap the portrait's hair.
@@ -272,6 +273,14 @@ export class RibbonHud {
   private hasReleaseParticles(frame: EpFrame): boolean {
     return frame.releaseElapsed!==undefined&&!enemyRelease(frame.releaseElapsed).complete;
   }
+  // Upload only the narrow strip during ordinary liquid motion. Falling drops
+  // and enemy ejections need the original overscan, including their delayed tails.
+  private epSurface(extended: boolean): Phaser.Textures.CanvasTexture {
+    if (!extended) return this.epTexture;
+    return this.epEffectsTexture ??= this.scene.textures.createCanvas(
+      this.epTexture.key+'-effects', (this.width+120)*this.resolution, (this.height+110)*this.resolution,
+    )!;
+  }
   private paint(): void {
     if(this.dead)return;
     const s=this.sources,w=this.width,h=this.height;
@@ -313,10 +322,12 @@ export class RibbonHud {
     this.lastRim=frame.rim;
     this.lastEpBands=frame.bands;
     this.lastEpPaint=epSignature;this.lastEpOutlets=frame.overflow?.outlets;
-    const ctx=this.prepare(this.epTexture);
+    const texture=this.epSurface(!!frame.overflow || !!frame.rim?.release || !!release && !release.complete);
+    if(this.ep.texture!==texture)this.ep.setTexture(texture.key);
+    const ctx=this.prepare(texture);
     if(frame.visible){
       if(frame.rim?.drops.length)paintRimDrops(ctx,w,h,bend,frame.rim,frame.rimElapsed!,frame.outward!);
-      ribbon(ctx,w,h,ep+spread,bright?['#ffc0e0','#ffd1ea','#fff1f9']:STYLE.epColors,this.clock/1000,true,Boolean(release)&&frame.releaseFromMax,frame.alpha,bend,frame);
+      ribbon(ctx,w,h,ep+spread,bright?['#ffc0e0','#ffd1ea','#fff1f9']:STYLE.epColors,this.clock/1000,true,Boolean(release)&&frame.releaseFromMax,frame.alpha,bend,frame,this.epTexture.context);
       reserve(ctx,w,h,floor,bend);
       if(this.player)this.paintLabel(ctx,'EP','#ffc9eb');
       if(frame.overflow){
@@ -335,7 +346,7 @@ export class RibbonHud {
     if(release)enemyEjection(ctx,0,0,w,h,release.pulses,true);
     // Keep the boundary above droplets. No floor caption or extra vertical lane.
     if(frame.visible&&this.player)reserveMarker(ctx,w,h,floor,bend);
-    this.epTexture.refresh();
+    texture.refresh();
   }
   private paintLabel(ctx: CanvasRenderingContext2D,text: string,color: string): void {
     ctx.save();ctx.font=`500 10px ${GAME_FONT}`;ctx.textAlign='right';ctx.textBaseline='middle';
@@ -371,6 +382,7 @@ export class RibbonHud {
     this.scene.events.off('update',this.update,this);this.scene.events.off('shutdown',this.destroy,this);
     this.sources.hpBg.off('destroy',this.destroy,this);this.scene.tweens.killTweensOf(this);
     this.hp.destroy();this.ep.destroy();
+    if(this.epEffectsTexture)this.scene.textures.remove(this.epEffectsTexture.key);
     this.scene.textures.remove(this.hpTexture.key);this.scene.textures.remove(this.epTexture.key);
     for(const state of [this.sources.hpFill,this.sources.epFill,this.sources.epReserveFill]){this.scene.tweens.killTweensOf(state);state.destroy();}
   }

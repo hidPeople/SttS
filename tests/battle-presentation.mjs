@@ -109,7 +109,7 @@ test('initial hooks and draw finish without waiting for entrance, and cancelled 
  for(const completed of [true,false]) {
   let finishEntrance;
   const calls=[],entrance=new Promise(resolve=>{finishEntrance=resolve;});
-  const Coordinator=new Function('playBattleEntrance','RUN_STATE','EVENT_BATTLES','FLAVOR_EVENTS','blocksTurnStartEpRecovery','turnStartDrawAllowed','TURN_START_DRAW_COUNT',`${code}; return Coordinator;`)(()=>{calls.push('entrance');return entrance;},{},{},{Battle:{PlayerTurnStart:'turnStart'}},()=>false,()=>true,TURN_START_DRAW_COUNT);
+  const Coordinator=new Function('playSe','playBattleEntrance','RUN_STATE','EVENT_BATTLES','FLAVOR_EVENTS','blocksTurnStartEpRecovery','turnStartDrawAllowed','TURN_START_DRAW_COUNT',`${code}; return Coordinator;`)(cue=>assert.equal(cue,'turnStart'),()=>{calls.push('entrance');return entrance;},{},{},{Battle:{PlayerTurnStart:'turnStart'}},()=>false,()=>true,TURN_START_DRAW_COUNT);
   const scene=new Coordinator(),reticle={active:true,setVisible(value){this.visible=value;}};
   scene.enemies=[];scene.sys={isActive:()=>true};scene.setHandInputLocked=()=>{};scene.reticle=reticle;scene.player={statuses:new Map(),startTurn(){calls.push('energy');}};
   for(const name of ['updateHud','setTurnOverlayColor','setEndTurnEnabled','notifyAutomaticStatusChanges','runBattleStartHooks','addBattleLogSpacing','addGlobalFlavorEvent','resetRecentOrgasmsIfNoAftershocksAtTurnStart','startTurnCounters','showEnergyRecoveryBlocked','syncPlayerEpReserveAfterTurnRecovery','runTurnStartHooks','clearPlayerBlockAfterTurnStartHooks','addBindingIntentWarnings','drawCards','runPlayerActionStartHooks','addPlayerActionReadySpacing'])scene[name]=()=>{calls.push(name);};
@@ -135,7 +135,7 @@ test('player action start waits for the complete damage chain, then defeats or e
  const battle=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
  const methods=['presentDefeatedEnemies','finishPlayerTurnStart','canContinueAfterPlayerEffects'].map(name=>battle.members.find(n=>n.name?.getText(source)===name).getText(source));
  const js=ts.transpileModule('class Harness {'+methods.join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
- const Harness=new Function('turnStartDrawAllowed','TURN_START_DRAW_COUNT',js+'; return Harness;')(()=>true,TURN_START_DRAW_COUNT);
+ const Harness=new Function('playSe','turnStartDrawAllowed','TURN_START_DRAW_COUNT',js+'; return Harness;')(cue=>assert.equal(cue,'turnStart'),()=>true,TURN_START_DRAW_COUNT);
  for(const phase of ['turnStart','draw','actionStart','recovered']) {
    const scene=new Harness(), events=[];
    scene.player={hp:phase==='turnStart'?0:1,get isDefeated(){return this.hp<=0;}};

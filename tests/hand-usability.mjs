@@ -29,7 +29,7 @@ function setup(){
  const add=(uid,categories,cost=1)=>{
   const view={card:{uid,definition:{id:uid,name:uid,categories,cost,conditions:[]}},ready:true,
    selectionGlow:{setSteady(color,alpha){Object.assign(this,{steady:true,color,alpha});},set(selected,usable,dimmed){Object.assign(this,{selected,usable,dimmed,steady:false});}},
-   container:{alpha:1,setAlpha(value){this.alpha=value;}},costText:{color:'',setColor(value){this.color=value;}},hitArea:{enabled:true,setInteractive(){this.enabled=true;},disableInteractive(){this.enabled=false;}}};
+   container:{alpha:1,setAlpha(value){this.alpha=value;}},costText:{style:{color:''},paints:0,setColor(value){this.paints++;this.style.color=value;}},hitArea:{enabled:true,setInteractive(){this.enabled=true;},disableInteractive(){this.enabled=false;}}};
   h.cardViews.set(uid,view);h.deck.hand.push(view.card);return view;
  };
  return {h,statuses,attack:add('attack',['attack']),selfEp:add('selfEp',['lust']),add};
@@ -51,9 +51,9 @@ test('HUD refresh retains animation input locks, restores appearance on unlock a
 });
 test('other status restrictions and energy cost colors also stay synchronized',()=>{
  const {h,statuses,attack,add}=setup(),noMotion=add('noMotion',['utility','noMotion'],3);
- statuses.set('Bound',1);h.updateHud();assert.equal(attack.container.alpha,0.45);assert.equal(noMotion.container.alpha,1);assert.equal(noMotion.costText.color,'#ff4d4d');
+ statuses.set('Bound',1);h.updateHud();assert.equal(attack.container.alpha,0.45);assert.equal(noMotion.container.alpha,1);assert.equal(noMotion.costText.style.color,'#ff4d4d');
  assert.equal(noMotion.selectionGlow.usable,false);assert.equal(noMotion.selectionGlow.dimmed,false);
- statuses.delete('Bound');h.player.energy=3;h.updateHud();assert.equal(attack.container.alpha,1);assert.equal(noMotion.costText.color,'#ffffff');
+ statuses.delete('Bound');h.player.energy=3;h.updateHud();assert.equal(attack.container.alpha,1);assert.equal(noMotion.costText.style.color,'#ffffff');
  assert.equal(noMotion.selectionGlow.usable,true);
 });
 
@@ -119,4 +119,14 @@ test('a queued card retains its green glow across hover changes and resumes the 
  }
  h.hoveredCardUid=attack.card.uid;attack.queueBadge.visible=false;h.refreshHandCardUsability(attack);
  assert.equal(attack.selectionGlow.steady,false);assert.equal(attack.selectionGlow.selected,true);
+});
+
+test('unchanged hand cost colors do not rasterize again on repeated HUD updates',()=>{
+ const {h,attack}=setup();
+ h.updateHud();
+ const initial=attack.costText.paints;
+ for(let n=0;n<10;n++)h.updateHud();
+ assert.equal(attack.costText.paints,initial);
+ h.player.energy=0;h.updateHud();h.updateHud();
+ assert.equal(attack.costText.paints,initial+1);
 });

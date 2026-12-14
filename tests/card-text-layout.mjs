@@ -16,3 +16,29 @@ test('short descriptions stay full size and excessive content terminates with a 
  let calls=0;assert.equal(fitCardTextLayout(64,size=>{calls++;return{height:size};}).fontSize,13);assert.equal(calls,1);
  calls=0;assert.equal(fitCardTextLayout(64,()=>{calls++;return{height:1000};}).fontSize,1);assert.ok(calls<=7);
 });
+
+test('card wrapping measures fractional widths with Phaser rounding and reuses font metrics',()=>{
+ const source=fs.readFileSync('src/ui/cardText.ts','utf8');
+ const measureCode=ts.transpileModule(source.slice(source.indexOf('const cardFonts =')),{
+   compilerOptions:{target:ts.ScriptTarget.ES2020}
+ }).outputText;
+ const canvas={font:'',measureText(text){return {width:text.length*(this.font==='bold'?6.3:5.1)};}};
+ const document={createElement:()=>({getContext:()=>canvas})};
+ const widths=(lines,limit,measure)=>lines.map(line=>line.map(measure));
+ const wrap=new Function('document','CARD_FONT','wrapTextSegments',measureCode+';return wrapCardEffectLines;')(document,'test',widths);
+ let created=0,destroyed=0;
+ const scene={make:{text({style},add){
+   assert.equal(add,false);created++;
+   let font=style.fontStyle;
+   return {style:{syncFont(_,ctx){ctx.font=font;}},height:style.fontSize,
+     setFontStyle(value){font=value;this.height=style.fontSize+1;},
+     destroy(){destroyed++;}};
+ }}};
+ const lines=[[{text:'test'},{text:'test',bold:true},{text:'A'}]];
+ for(let i=0;i<10;i++)assert.deepEqual(wrap(scene,lines,130,12.5),{lines:[[21,26,6]],glyphHeight:13.5});
+ assert.equal(created,1);
+ assert.equal(destroyed,1);
+ assert.equal(wrap(scene,lines,130,13).glyphHeight,14);
+ assert.equal(created,2);
+ assert.equal(destroyed,2);
+});

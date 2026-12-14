@@ -80,7 +80,7 @@ export function createCardShell(scene: Phaser.Scene, definition: CardDefinition,
   const selectionGlow = new CardSelectionGlow(scene, container, CARD_WIDTH, CARD_HEIGHT);
   container.setData('refreshCardLabels', refreshCategory);
   container.setData('cardDescription', description);
-  bindCardTextResolution(scene, container);
+  bindCardTextResolution(scene, container, description);
   bindCardSurface(scene, { container, face, description, art, category, nameText, costText });
   return { container, bg, costText, nameText, selectionGlow, description };
 }

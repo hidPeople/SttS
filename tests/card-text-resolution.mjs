@@ -91,3 +91,21 @@ test('scene shutdown also releases card observers and decimal settings are accep
  assert.ok(numericWarnings(0,numericPolicy('cardScale')).length);
  assert.deepEqual(numericWarnings(0.74,numericPolicy('cardScale')),[]);
 });
+
+test('stable card faces skip matrix and text tree work until a rebuild or scale change',()=>{
+ const scene={events:new EventEmitter()},line=text(),body=container([line]),root=container([body]);
+ let visits=0;
+ Object.defineProperty(line,'type',{get(){visits++;return 'Text';}});
+ bindCardTextResolution(scene,root,body);
+ root.getWorldTransformMatrix=()=>assert.fail('uniform parent needs no matrix');
+ root.parentContainer=container();root.parentContainer.scaleY=1;
+ for(let i=0;i<60;i++)scene.events.emit('postupdate');
+ assert.equal(visits,1);
+ root.parentContainer.scaleX=root.parentContainer.scaleY=1.5;
+ scene.events.emit('postupdate');
+ assert.equal(line.style.resolution,3);
+ const replacement=text();body.list=[replacement];
+ scene.events.emit('postupdate');
+ assert.equal(replacement.style.resolution,3);
+ scene.events.emit('shutdown');
+});

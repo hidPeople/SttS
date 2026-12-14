@@ -198,16 +198,17 @@ function paintRimMarks(ctx:CanvasRenderingContext2D,w:number,h:number,inner:numb
   ctx.restore();
 }
 
-export function ribbon(ctx: CanvasRenderingContext2D,w: number,h: number,value: number,colors: string[],time: number,liquid=false,fromRight=false,alpha=1,bend=0,trace?:Residue & {rim?:RimState;width?:number}): void {
+export function ribbon(ctx: CanvasRenderingContext2D,w: number,h: number,value: number,colors: string[],time: number,liquid=false,fromRight=false,alpha=1,bend=0,trace?:Residue & {rim?:RimState;width?:number},residueOwner=ctx): void {
   const outer=frameBend(bend),inner=bend*RIBBON_HUD.epFlex.liquid;
   ribbonPath(ctx,-4,-4,w+8,h+8,outer);ctx.fillStyle='#161721';ctx.fill();
   if(trace?.rim?.marks.length)paintRimMarks(ctx,w,h,inner,outer,trace.rim);
   ctx.beginPath();ctx.moveTo(-4,h+5);ctx.quadraticCurveTo(w/2,h+9+2*outer,w+4,h+4);ctx.strokeStyle='#c5a5c16b';ctx.lineWidth=1;ctx.stroke();
   const stained=trace&&value<Math.max(trace.wet,trace.bands[trace.bands.length-1]?.end??0);
-  let pattern=trace&&residuePatterns.get(ctx);
+  // The gauge and its larger effects surface share one stationary residue pattern.
+  let pattern=trace&&residuePatterns.get(residueOwner);
   if(stained&&!pattern){
     pattern=residuePattern(w,h);
-    residuePatterns.set(ctx,pattern);
+    residuePatterns.set(residueOwner,pattern);
   }
   // Ignore the extra width from the idle breathing animation.
   if(pattern&&trace)trackBeads(pattern,fromRight||trace.width===undefined?value:clamp(trace.width/w),fromRight);

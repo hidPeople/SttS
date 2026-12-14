@@ -4213,7 +4213,7 @@ export class BattleScene extends Phaser.Scene {
       view.displayName = displayNames[index] ?? view.displayName;
     });
     this.updateHud();
-    this.updateCardEffectTexts();
+    if (this.deferCardPreviewUpdates) this.updateCardEffectTexts();
     this.renderBattleLog();
   }
 
@@ -5016,7 +5016,9 @@ export class BattleScene extends Phaser.Scene {
     } else {
       view.selectionGlow.set(this.hoveredCardUid === view.card.uid, !blockReason && hasEnoughEnergy, Boolean(blockReason));
     }
-    view.costText.setColor(!blockReason && !hasEnoughEnergy ? '#ff4d4d' : '#ffffff');
+    // Phaser repaints the text texture even when setColor receives the same value.
+    const costColor = !blockReason && !hasEnoughEnergy ? '#ff4d4d' : '#ffffff';
+    if (view.costText.style.color !== costColor) view.costText.setColor(costColor);
     view.hitArea.setInteractive({ useHandCursor: true });
   }
 
@@ -5308,8 +5310,11 @@ export class BattleScene extends Phaser.Scene {
 
   private updateCardEffectTexts(): void {
     this.cardViews.forEach((view) => {
-      view.nameText.setText(this.localizeDisplayText(this.cardDisplayName(view.card.definition)));
-      fitCardName(view.nameText);
+      const name = this.localizeDisplayText(this.cardDisplayName(view.card.definition));
+      if (name !== view.nameText.text) {
+        view.nameText.setText(name);
+        fitCardName(view.nameText);
+      }
       view.container.getData('refreshCardLabels')?.();
       const renderedEffect = this.cardEffectDisplay(cardInstanceDefinition(view.card));
       this.renderCardEffectText(view.effectText, renderedEffect.lines);
@@ -5506,7 +5511,6 @@ export class BattleScene extends Phaser.Scene {
     this.player.energy -= card.definition.cost;
     this.cardsPlayedThisTurn += 1;
     this.updateHud();
-    this.refreshHandCardUsabilities();
     hitArea.disableInteractive();
     container.setDepth(2000);
 
@@ -9634,20 +9638,33 @@ export class BattleScene extends Phaser.Scene {
 
     this.logResizeHandle.setVisible(this.logHistoryMode);
 
-    this.logTextObjects.forEach((text) => {
-      this.tweens.killTweensOf(text);
-      text.setText('');
-      text.setVisible(false);
-      text.setScale(1);
-      text.setFontStyle('normal');
-      text.setData('logEntryId', undefined);
-    });
+    // Preserve the rasterized text for entries that move when appending or scrolling.
+    // Match by entry, not by the displayed string (duplicates can have different pulses).
+    const endExclusive = this.battleLogEnd() - this.logScrollOffset;
+    const slots = new Map<BattleLogEntry, number>();
+    let slot = this.logTextObjects.length;
+    for (let i = endExclusive - 1; i >= 0 && slot; i--) {
+      const entry = this.battleLogs[i];
+      if ((entry.spacing ?? 0) <= 0) slots.set(entry, --slot);
+    }
+    const ordered = new Array<Phaser.GameObjects.Text>(this.logTextObjects.length);
+    const free: Phaser.GameObjects.Text[] = [];
+    for (const text of this.logTextObjects) {
+      const index = slots.get(text.getData('logEntry'));
+      if (index === undefined) free.push(text);
+      else ordered[index] = text;
+      if (text.getData('logPulse')) {
+        this.tweens.killTweensOf(text);
+        text.setScale(1);
+        text.setData('logPulse', false);
+      }
+    }
+    for (let i = 0; i < ordered.length; i++) ordered[i] ??= free.pop()!;
+    this.logTextObjects = ordered;
 
     let cursorY = panelHeight - bottomMargin;
     let textIndex = this.logTextObjects.length - 1;
     const renderedTexts: Phaser.GameObjects.Text[] = [];
-    const renderedKinds: BattleLogKind[] = [];
-    const endExclusive = this.battleLogEnd() - this.logScrollOffset;
     for (let entryIndex = endExclusive - 1; entryIndex >= 0 && textIndex >= 0; entryIndex -= 1) {
       const entry = this.battleLogs[entryIndex];
       if (entry.spacing && entry.spacing > 0) {
@@ -9656,15 +9673,13 @@ export class BattleScene extends Phaser.Scene {
       }
 
       const text = this.logTextObjects[textIndex];
-      text.setText(this.formatBattleLogEntry(entry));
-      text.setColor(this.logColor(entry.kind));
+      const color = this.logColor(entry.kind);
+      if (text.style.color !== color) text.setColor(color);
       text.setFontStyle(entry.kind === 'important' ? 'bold' : 'normal');
-      text.setScale(1);
-      text.setData('logEntryId', entry.id);
+      text.setText(this.formatBattleLogEntry(entry));
+      text.setData('logEntry', entry);
       const nextY = cursorY - text.height;
       if (nextY < topPadding && renderedTexts.length > 0) {
-        text.setText('');
-        text.setVisible(false);
         break;
       }
 
@@ -9679,19 +9694,19 @@ export class BattleScene extends Phaser.Scene {
       }
       text.setVisible(true);
       renderedTexts.unshift(text);
-      renderedKinds.unshift(entry.kind);
       cursorY = text.y - entryGap;
       textIndex -= 1;
     }
+
+    for (let i = 0; i <= textIndex; i++) ordered[i].setVisible(false);
 
     const oldestVisible = maxOffset > 0 && this.logScrollOffset === maxOffset
       ? renderedTexts.find(text => text.text.trim())
       : undefined;
     const shift = oldestVisible ? oldestVisible.y - topPadding : 0;
-    renderedTexts.forEach((text, index) => {
+    renderedTexts.forEach((text) => {
       if (shift) text.setY(text.y - shift);
       text.setAlpha(this.logLineAlpha(text.y, topPadding, lineHeight));
-      text.setColor(this.logColor(renderedKinds[index]));
     });
 
     this.logScrollbar.setVisible(this.logHistoryMode && maxOffset > 0);
@@ -9719,12 +9734,13 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private pulseBattleLogEntry(entryId: number): void {
-    const text = this.logTextObjects.find((candidate) => candidate.visible && candidate.getData('logEntryId') === entryId);
+    const text = this.logTextObjects.find((candidate) => candidate.visible && candidate.getData('logEntry')?.id === entryId);
     if (!text) {
       return;
     }
 
     this.tweens.killTweensOf(text);
+    text.setData('logPulse', true);
     text.setScale(1.1);
     this.tweens.add({
       targets: text,

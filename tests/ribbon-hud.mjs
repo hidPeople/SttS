@@ -208,7 +208,7 @@ const overflowSounds=[];
 const {RibbonHud}=load('src/ui/ribbonHud.ts',['RibbonHud'],{playSe:key=>overflowSounds.push(key),Math:hudMath,STYLE,PresentationDelay,ignorePortraitHoverOcclusion,GAME_FONT:'sans-serif',paintCanvasText:noop,...motion,...drawing});
 function fresh(blocked=()=>false,delay=0,baseRhythm){
  const events=new EventEmitter(),textures=new Map(),tweens=[];
- const scene={events,add:{image:()=>new Shape()},textures:{createCanvas(key,width,height){const t={key,width,height,context,refreshCount:0,refresh(){this.refreshCount++;}};textures.set(key,t);return t;},remove:key=>textures.delete(key)},tweens:{killTweensOf:noop,add:t=>tweens.push(t)}};
+ const scene={events,add:{image:(_x,_y,texture)=>Object.assign(new Shape(),{texture,setTexture(key){this.texture=textures.get(key);return this;}})},textures:{createCanvas(key,width,height){const t={key,width,height,context,refreshCount:0,refresh(){this.refreshCount++;}};textures.set(key,t);return t;},remove:key=>textures.delete(key)},tweens:{killTweensOf:noop,add:t=>tweens.push(t)}};
  const sources={hpBg:new Shape(),hpFill:new Shape(),epBg:new Shape(28,79),epFill:new Shape(),epReserveFill:new Shape()};
  const hud=new RibbonHud(scene,sources,!!baseRhythm,blocked,delay,baseRhythm);
  return {hud,scene,sources,textures,tweens,tick:delta=>events.emit('update',0,delta)};
@@ -421,6 +421,26 @@ test('idle empty EP textures are reused, while fills, flashes and delayed releas
  assert.deepEqual(calls.at(-1)[4],['#ffc0e0','#ffd1ea','#fff1f9']);
  hud.startEnemyRelease();tick(40);tick(660);assert.ok(ejections.at(-1)[5].length);
  hud.destroy();
+});
+
+test('only overflow and ejection use overscan, reusing both surfaces and the same residue owner',()=>{
+ const {hud,tick,textures}=fresh();
+ tick(40);
+ const strip=hud.ep.texture;
+ assert.equal(textures.size,2);
+ assert.equal(strip.width*strip.height,492*112);
+ hud.startOverflow(800);
+ tick(40);
+ const full=hud.ep.texture;
+ assert.equal(full.width*full.height,620*252);
+ assert.equal(calls.at(-1)[11],strip.context);
+ tick(820);
+ assert.equal(hud.ep.texture,strip);
+ hud.startEnemyRelease();tick(200);
+ assert.equal(hud.ep.texture,full);
+ tick(STYLE.enemyReleaseDuration);
+ assert.equal(hud.ep.texture,strip);
+ hud.destroy();assert.equal(textures.size,0);
 });
 
 test('presentation clock drains independently, never changes model fills and holds empty through a delayed hook',()=>{

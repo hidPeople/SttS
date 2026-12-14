@@ -73,28 +73,42 @@ export function renderCardText(scene: Phaser.Scene, container: Phaser.GameObject
   container.setY(CARD_BODY_Y - CARD_BODY_PANEL_HEIGHT / 2 + topPadding - contentTop * scale);
 }
 
-function wrapCardEffectLines(scene: Phaser.Scene, lines: CardTextSegment[][], maxWidth: number, fontSize = 15): { lines: CardTextSegment[][]; glyphHeight: number } {
-  const ruler = scene.add.text(0, 0, '', { fontFamily: CARD_FONT, fontSize: `${fontSize}px`, resolution: cardTextResolution(1) }).setVisible(false);
-  const widths = new Map<string, number>();
-  try {
-    const measure = (segment: CardTextSegment) => {
-      const key = `${segment.bold ? 'bold' : 'normal'}:${segment.text}`;
-      const cached = widths.get(key);
-      if (cached !== undefined) return cached;
-      ruler.setFontStyle(segment.bold ? 'bold' : 'normal');
-      ruler.setText(segment.text);
-      widths.set(key, ruler.width);
-      return ruler.width;
-    };
-    let glyphHeight = fontSize;
-    for (const style of ['normal', 'bold']) {
-      ruler.setFontStyle(style).setText('国Ag');
-      glyphHeight = Math.max(glyphHeight, ruler.height);
-    }
-    // Keep the keyword footer on one line; the existing width fit scales it if needed.
-    return { lines: lines.flatMap(line => line.length && line.every(segment => segment.noWrap) ? [line] : wrapTextSegments([line], maxWidth, measure)), glyphHeight };
-  } finally {
-    ruler.destroy();
-  }
-}
+// Card faces use single-line, unpadded text without letter spacing or stroke.
+// Cache Phaser's exact font and height once per size. Measuring a candidate
+// with Text.setText would rasterize and upload it for every wrapping step.
+const cardFonts = new Map<number, { normal: string; bold: string; height: number }>();
+let measureContext: CanvasRenderingContext2D | undefined;
 
+function wrapCardEffectLines(scene: Phaser.Scene, lines: CardTextSegment[][], maxWidth: number, fontSize = 15): { lines: CardTextSegment[][]; glyphHeight: number } {
+  const ctx = measureContext ??= document.createElement('canvas').getContext('2d')!;
+  let fonts = cardFonts.get(fontSize);
+  if (!fonts) {
+    const ruler = scene.make.text({ text: '国Ag', style: { fontFamily: CARD_FONT, fontStyle: 'normal', fontSize } }, false);
+    try {
+      ruler.style.syncFont(ctx.canvas, ctx);
+      const normal = ctx.font;
+      const height = ruler.height;
+      ruler.setFontStyle('bold');
+      ruler.style.syncFont(ctx.canvas, ctx);
+      fonts = { normal, bold: ctx.font, height: Math.max(fontSize, height, ruler.height) };
+      cardFonts.set(fontSize, fonts);
+    } finally {
+      ruler.destroy();
+    }
+  }
+  const { normal, bold, height: glyphHeight } = fonts;
+  const widths = new Map<string, number>();
+  const measure = (segment: CardTextSegment) => {
+    const key = (segment.bold ? 'b' : 'n') + segment.text;
+    const cached = widths.get(key);
+    if (cached !== undefined) return cached;
+    const font = segment.bold ? bold : normal;
+    if (ctx.font !== font) ctx.font = font;
+    // Same rounding as Phaser.GameObjects.GetTextSize.
+    const width = Math.ceil(ctx.measureText(segment.text).width);
+    widths.set(key, width);
+    return width;
+  };
+  // Keep the keyword footer on one line; the existing width fit scales it if needed.
+  return { lines: lines.flatMap(line => line.length && line.every(segment => segment.noWrap) ? [line] : wrapTextSegments([line], maxWidth, measure)), glyphHeight };
+}

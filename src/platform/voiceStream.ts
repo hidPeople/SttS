@@ -8,9 +8,17 @@ export function nextVoiceStop(stops: readonly number[], position: number, durati
   return stops.find(ms => ms > position && ms < duration) ?? duration + (stops[0] ?? 0);
 }
 
+interface PieceLoad {
+  controller: AbortController;
+  result: Promise<AudioBuffer>;
+  readers: number;
+  decoding: boolean;
+}
+
 /** Shared by battle playback and its history. Cache only the recently heard compressed-file pieces as PCM. */
 export class VoicePieceCache {
   private buffers = new Map<string, AudioBuffer>();
+  private pending = new Map<string, PieceLoad>();
   private bytes = 0;
   async read(track: VoiceMediaTrack, index: number, signal: AbortSignal) {
     signal.throwIfAborted();
@@ -20,13 +28,52 @@ export class VoicePieceCache {
       this.buffers.delete(url); this.buffers.set(url,cached);
       return cached;
     }
+    let load = this.pending.get(url);
+    if (!load) {
+      const controller = new AbortController();
+      const request: PieceLoad = {
+        controller, readers: 0, decoding: false,
+        result: this.decode(url, controller.signal).finally(() => {
+          if (this.pending.get(url) === request) this.pending.delete(url);
+        }),
+      };
+      this.pending.set(url, request);
+      load = request;
+    }
+    const shared = load;
+    shared.readers++;
+    const cancel = () => {
+      shared.readers--;
+      // A new clip can replace the old one synchronously. Keep its request
+      // through that handoff, but cancel abandoned network reads.
+      queueMicrotask(() => {
+        if (!shared.readers && !shared.decoding && this.pending.get(url) === shared) {
+          this.pending.delete(url);
+          shared.controller.abort();
+        }
+      });
+    };
+    signal.addEventListener('abort', cancel, { once:true });
+    try {
+      const buffer = await shared.result;
+      signal.throwIfAborted();
+      return buffer;
+    } finally {
+      signal.removeEventListener('abort', cancel);
+      if (!signal.aborted) shared.readers--;
+    }
+  }
+  private async decode(url: string, signal: AbortSignal) {
     const response = await fetch(url,{signal});
     if (!response.ok) throw Error('Voice HTTP ' + response.status);
     const bytes = await response.arrayBuffer();
     signal.throwIfAborted();
+    // decodeAudioData itself cannot be aborted. A later reader can still join.
+    const load = this.pending.get(url)!;
+    load.decoding = true;
     const buffer = await gameAudioContext().decodeAudioData(bytes);
     signal.throwIfAborted();
-    if (!this.buffers.has(url)) {
+    if (load.readers > 0) {
       this.buffers.set(url,buffer);
       this.bytes += buffer.length * buffer.numberOfChannels * 4;
       for (const [key,old] of this.buffers) {
@@ -37,7 +84,12 @@ export class VoicePieceCache {
     }
     return buffer;
   }
-  clear() { this.buffers.clear(); this.bytes = 0; }
+  clear() {
+    for (const load of this.pending.values()) load.controller.abort();
+    this.pending.clear();
+    this.buffers.clear();
+    this.bytes = 0;
+  }
 }
 
 type Scheduled = {node:AudioBufferSourceNode; at:number; elapsed:number; length:number};

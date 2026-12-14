@@ -181,8 +181,10 @@ const widget = () => Object.assign(new EventEmitter(), {
   setSizeToFrame() { return this; }, setDisplaySize(width, height) { this.displayWidth = width; this.displayHeight = height; return this; },
   setCrop(...args) { this.crop = args; },
   setVisible(value) { this.visible = value; return this; }, setY(y) { this.y = y; },
-  setText(value) { this.text = value; this.height = value.split('\n').length * 20; },
-  setFontStyle() {}, setScale() {}, setData() {}, setAlpha(alpha) { this.alpha = alpha; }, setColor() {},
+  style: {}, data: {}, paints: 0,
+  setText(value) { if (value !== this.text) this.paints++; this.text = value; this.height = value.split('\n').length * 20; },
+  setFontStyle() {}, setScale() {}, setData(k,v) {this.data[k]=v;}, getData(k){return this.data[k];},
+  setAlpha(alpha) { this.alpha = alpha; }, setColor(c) {this.paints++;this.style.color=c;},
 });
 let refreshCount = 0, paperUploads = 0, wipe;
 Object.assign(log, { add: { rectangle: (_x, _y, width, height) => Object.assign(widget(), {width, height}), text: widget,
@@ -193,7 +195,7 @@ Object.assign(log, { add: { rectangle: (_x, _y, width, height) => Object.assign(
   } }) },
   input: Object.assign(new EventEmitter(), { setDraggable() {} }), battleLogs: Array.from({ length: 40 }, (_, id) => ({ id, text: String(id) })),
   tweens: { killTweensOf() {}, addCounter(config) { wipe = config; return {remove() {}}; } },
-  logColor() {}, formatBattleLogEntry: entry => entry.text, nextBattleLogId: 40 });
+  logColor() {return '#fff';}, formatBattleLogEntry: entry => entry.text, nextBattleLogId: 40 });
 log.createBattleLogPanel();
 log.logHitArea.emit('click', {});
 assert.equal(wipe.duration, 220);
@@ -252,10 +254,15 @@ assert.equal(log.logScrollbar.visible, false);
 
 const line = value => log.logTextObjects.find(text => text.visible && text.text === value);
 const originalY = line('only').y;
+const originalLine = line('only'), originalPaints = originalLine.paints;
+log.renderBattleLog();
+assert.equal(originalLine.paints,originalPaints);
 log.pushBattleLog('system', '', 0.5);
 assert.equal(line('only').y, originalY);
 log.pushBattleLog('system', 'next');
 assert.equal(line('next').y, originalY);
+assert.equal(line('only'),originalLine);
+assert.equal(originalLine.paints,originalPaints,'moving an existing log entry must reuse its texture');
 assert.equal(line('next').y - line('only').y, 20 + 4 + 10);
 
 const edge = log.logResizeHandle;

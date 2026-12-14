@@ -466,9 +466,30 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   await cache.read(trackForCache,0,signal);
   assert.equal(requests.length,warmed+1,'8 MiB limit evicts the oldest PCM');
 
+  const simultaneous = requests.length;
+  const interrupted = new AbortController();
+  const stale = cache.read(trackForCache, 9, interrupted.signal);
+  const active = cache.read(trackForCache, 9, signal);
+  interrupted.abort();
+  await assert.rejects(stale, {name:'AbortError'});
+  const decoded = await active;
+  assert.equal(await cache.read(trackForCache, 9, signal),decoded);
+  assert.equal(requests.length,simultaneous+1,'overlapping voices share a single request');
+
   const cancelled = new BattleVoice(() => ({}),files);
   let finishDecode;
   t.mock.method(clock,'decodeAudioData',() => new Promise(resolve => {finishDecode=resolve;}));
+  const dropped = new AbortController();
+  const duringDecode = cache.read(trackForCache, 10, dropped.signal);
+  await flush();
+  const originalDecode = finishDecode;
+  dropped.abort();
+  const next = cache.read(trackForCache, 10, signal);
+  await flush();
+  assert.equal(finishDecode, originalDecode, 'an in-flight decode is reused even after interruption');
+  originalDecode({length:1,numberOfChannels:1});
+  await assert.rejects(duringDecode,{name:'AbortError'});
+  await next;
   cancelled.play('touch',{'touch:head':1}); await flush();
   const pendingCount = nodes.length;
   cancelled.dispose();
