@@ -28,6 +28,7 @@ export class CrayonPatch extends Phaser.GameObjects.Image {
   private accentAmount = 0;
   private targetColor?: number;
   private artwork?: CrayonArtwork;
+  get brushArtwork() { return this.artwork; }
   private canvasTexture: Phaser.Textures.CanvasTexture;
   private redrawTween?: Phaser.Tweens.Tween;
   private hoverColor?: number;
@@ -176,6 +177,7 @@ export class CachedCrayonPatch extends Phaser.GameObjects.Image {
   private static readonly materials = new WeakMap<Phaser.Textures.TextureManager, Map<string, CrayonArtwork>>();
   private static nextButton = 0;
   private readonly artwork: CrayonArtwork;
+  get brushArtwork() { return this.artwork; }
   private readonly menuPaper: boolean;
   private accentColor = 0;
   private accentAmount = 0;

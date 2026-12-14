@@ -29,9 +29,9 @@ function setup() {
   };
   scene.tweens = {add: config => {returns.push(config);return {stop(){}};}};
 
-  const api = new Function('exports','performance','requestAnimationFrame','cancelAnimationFrame','paintSelection',code+';return {...exports,holdPaint,repaint};')(
+  const api = new Function('exports','performance','requestAnimationFrame','cancelAnimationFrame','paintSelection',code+';return {...exports,holdPaint};')(
     {}, {now:()=>now}, f=>{frames.add(f);return f;}, f=>frames.delete(f),
-    () => ({hold:parent=>hold(button,{width:80,height:40},parent),paint:(p,dark)=>calls.push(['paint',p,dark]),reveal:p=>calls.push(['reveal',p]),remove:()=>calls.push('clear')}));
+    () => ({hold:parent=>hold(button,{width:80,height:40},parent,{strokes:[],w:80}),paint:(p,dark)=>calls.push(['paint',p,dark]),reveal:p=>calls.push(['reveal',p]),remove:()=>calls.push('clear')}));
   const hold = api.holdPaint;
   const step = ms => {now+=ms;for(const f of [...frames]){frames.delete(f);f(now);}};
   return {api,scene,button,target,step,calls,returns,removed};
@@ -112,19 +112,36 @@ test('save preview suspends the settings colour, resume restores it, destruction
   assert.deepEqual(removed,[ink]);
 });
 
-test('left-to-right wipe clears old paint ahead of the new paint',()=>{
-  const {api}=setup();
-  const spans=[];
-  let xs;
-  const ctx={canvas:{width:200,height:40},clearRect(){spans.length=0;},save(){},restore(){},
-    beginPath(){xs=[];},moveTo(x){xs.push(x);},lineTo(x){xs.push(x);},closePath(){},clip(){},
-    drawImage(image){spans.push([image,Math.max(0,Math.min(...xs)),Math.min(200,Math.max(...xs))]);}};
-  api.repaint(ctx,'old','new',0);
-  assert.deepEqual(spans,[['old',0,200],['new',0,0]]);
-  api.repaint(ctx,'old','new',.5);
-  assert.ok(spans[0][1]>spans[1][2]);
-  api.repaint(ctx,'old','new',1);
-  assert.deepEqual(spans,[['old',200,200],['new',0,200]]);
+test('repaint erases the original strokes and reveals the new strokes from left to right',()=>{
+  const file=fs.readFileSync('src/ui/crayonMaterial.ts','utf8');
+  const src=ts.createSourceFile('crayonMaterial.ts',file,ts.ScriptTarget.Latest,true);
+  const logic=src.statements.filter(n=>['drawStrokes','repaintButton'].includes(n.name?.text))
+    .map(n=>n.getText(src)).join('\n');
+  const code=ts.transpileModule(logic,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
+  const draws=[];
+  const context=()=>({
+    canvas:{width:200,height:40}, globalCompositeOperation:'source-over',
+    clearRect(){},save(){},restore(){this.globalCompositeOperation='source-over';},
+    drawImage(image,sx,sy){draws.push([this.globalCompositeOperation,image,sx,sy]);},
+  });
+  const ctx=context(),brush=context(),layer={getContext:()=>brush};
+  const scene={textures:{get:()=>({getSourceImage:()=> 'coverage'})}};
+  const repaint=new Function('exports','buttonLayer','coverageKey','width','height','frames',
+    code+';return exports.repaintButton;')({},()=>layer,'coverage',96,28,8);
+  const stroke=(x,y,variant)=>({x,y,w:100,h:20,variant});
+  const old={image:'old',art:{w:200,strokes:[stroke(0,0,3),stroke(100,0,4),stroke(0,20,5)]}};
+  const fresh={image:'new',art:{w:200,strokes:[stroke(0,0,4),stroke(100,0,5),stroke(0,20,3)]}};
+  repaint(scene,ctx,old,fresh,0);
+  assert.deepEqual(draws.splice(0),[['source-over','old',0,0]]);
+  repaint(scene,ctx,old,fresh,.25);
+  assert.deepEqual(draws.splice(0),[
+    ['source-over','old',0,0],
+    ['destination-out','coverage',384,84],['destination-out','coverage',384,140],
+    ['source-over','coverage',384,112],['source-over','coverage',384,84],
+    ['source-in','new',0,0],['source-over',layer,0,0],
+  ]);
+  repaint(scene,ctx,old,fresh,1);
+  assert.deepEqual(draws,[['source-over','new',0,0]]);
 });
 
 test('restarting the same scene keeps the fade until its new render',()=>{

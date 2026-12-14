@@ -120,11 +120,15 @@ export function crayonArtwork(w: number, h: number, surface?: CrayonSurface, pap
   return { strokes, surface, w, h, paperOrigin };
 }
 
-function drawStrokes(ctx: CanvasRenderingContext2D, sheet: CanvasImageSource, strokes: Stroke[], progress: number) {
+function drawStrokes(ctx: CanvasRenderingContext2D, sheet: CanvasImageSource, strokes: Stroke[], progress: number, sweepWidth?: number) {
   const count = strokes.length * Math.min(1, progress);
-  for (let i = 0; i < count; i++) {
+  const end = sweepWidth ? strokes.length : count;
+  for (let i = 0; i < end; i++) {
     const stroke = strokes[i];
-    const frame = Math.min(frames - 1, Math.floor((count - i) * frames));
+    // Buttons sweep all rows together. End Turn and other effects keep their original stroke order.
+    const amount = sweepWidth ? (progress * sweepWidth - stroke.x) / stroke.w : count - i;
+    if (amount <= 0) continue;
+    const frame = Math.min(frames - 1, Math.floor(amount * frames));
     ctx.drawImage(sheet, frame * width, stroke.variant * height, width, height, stroke.x, stroke.y, stroke.w, stroke.h);
   }
 }
@@ -155,6 +159,45 @@ export function drawTipPaper(scene: Phaser.Scene, ctx: CanvasRenderingContext2D,
 
 const buttonLayers = new WeakMap<CanvasRenderingContext2D, HTMLCanvasElement>();
 
+type PaintedButton = { image: CanvasImageSource; art: ReturnType<typeof crayonArtwork> };
+
+/** Use the actual strokes of each button for both erasing and laying down wax.
+ * The finished texture supplies its original paper grain and hover colour. */
+export function repaintButton(scene: Phaser.Scene, ctx: CanvasRenderingContext2D,
+  old: PaintedButton, fresh: PaintedButton, progress: number): void {
+  const { width: w, height: h } = ctx.canvas;
+  ctx.clearRect(0, 0, w, h);
+  if (progress <= 0 || progress >= 1) {
+    ctx.drawImage(progress <= 0 ? old.image : fresh.image, 0, 0, w, h);
+    return;
+  }
+  const sheet = scene.textures.get(coverageKey).getSourceImage() as HTMLImageElement;
+  ctx.drawImage(old.image, 0, 0, w, h);
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  drawStrokes(ctx, sheet, old.art.strokes, progress, old.art.w);
+  ctx.restore();
+
+  const layer = buttonLayer(ctx, w, h);
+  const brush = layer.getContext('2d')!;
+  brush.clearRect(0, 0, w, h);
+  drawStrokes(brush, sheet, fresh.art.strokes, progress, fresh.art.w);
+  brush.save();
+  brush.globalCompositeOperation = 'source-in';
+  brush.drawImage(fresh.image, 0, 0, w, h);
+  brush.restore();
+  ctx.drawImage(layer, 0, 0);
+}
+
+function buttonLayer(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  let layer = buttonLayers.get(ctx);
+  if (!layer || layer.width !== Math.ceil(w) || layer.height !== Math.ceil(h)) {
+    layer = paintCanvas(w, h);
+    buttonLayers.set(ctx, layer);
+  }
+  return layer;
+}
+
 export function drawCrayon(scene: Phaser.Scene, ctx: CanvasRenderingContext2D,
   { strokes, surface, w, h, paperOrigin }: ReturnType<typeof crayonArtwork>, color: number, progress = 1): void {
   if (progress <= 0) return;
@@ -168,11 +211,7 @@ export function drawCrayon(scene: Phaser.Scene, ctx: CanvasRenderingContext2D,
     return;
   }
   // Isolate this layer: during a wipe the destination may already contain the old button.
-  let layer = buttonLayers.get(ctx);
-  if (!layer || layer.width !== Math.ceil(w) || layer.height !== Math.ceil(h)) {
-    layer = paintCanvas(w, h);
-    buttonLayers.set(ctx, layer);
-  }
+  const layer = buttonLayer(ctx, w, h);
   const brush = layer.getContext('2d')!;
   brush.clearRect(0, 0, layer.width, layer.height);
   drawStrokes(brush, coverage, strokes, progress);

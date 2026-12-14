@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { crayonArtwork, drawCrayon, paintCanvas } from './crayonMaterial';
+import { crayonArtwork, drawCrayon, paintCanvas, repaintButton } from './crayonMaterial';
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from './layout';
 
 const INK = 0xac246d;
@@ -105,34 +105,12 @@ export function syncPanelScope(scene: Phaser.Scene, scope: Scope): void {
   for (const update of panelPaints.get(scene) ?? []) update(scope);
 }
 
-// Erase a little ahead of the fresh strokes. Clipping both layers also removes
-// the old, ragged silhouette where it sticks out beyond the new button.
-function repaint(ctx: CanvasRenderingContext2D, old: CanvasImageSource, fresh: CanvasImageSource, progress: number) {
-  const { width, height } = ctx.canvas;
-  ctx.clearRect(0, 0, width, height);
-  const pass = (source: CanvasImageSource, side: number, offset: number) => {
-    const x = (progress * 1.16 - .08 + offset) * width;
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(side, 0);
-    ctx.lineTo(x, 0);
-    ctx.lineTo(x - width * .018, height * .23);
-    ctx.lineTo(x + width * .025, height * .46);
-    ctx.lineTo(x - width * .012, height * .78);
-    ctx.lineTo(x, height);
-    ctx.lineTo(side, height);
-    ctx.closePath();
-    ctx.clip();
-    ctx.drawImage(source, 0, 0, width, height);
-    ctx.restore();
-  };
-  pass(old, width, .045);
-  pass(fresh, 0, -.045);
-}
+type Artwork = ReturnType<typeof crayonArtwork>;
+type PaintButton = Phaser.GameObjects.Image & { readonly brushArtwork?: Artwork };
 
 // While a panel is open, paint in Phaser at the button's own depth, below the
 // panel shade. Never change a cached texture shared with other buttons.
-function holdPaint(button: Phaser.GameObjects.Image, ink: HTMLCanvasElement, parent: Scope) {
+function holdPaint(button: PaintButton, ink: HTMLCanvasElement, parent: Scope, selectedArt: Artwork) {
   const scene = button.scene;
   const paints = panelPaints.get(scene) ?? new Set<(scope: Scope) => void>();
   panelPaints.set(scene, paints);
@@ -140,6 +118,7 @@ function holdPaint(button: Phaser.GameObjects.Image, ink: HTMLCanvasElement, par
   // without triggering a second, independent animation on the button.
   if ('regenerate' in button && typeof button.regenerate === 'function') button.regenerate();
   const original = button.texture;
+  const returnArt = button.brushArtwork ?? selectedArt;
   const texture = scene.textures.createCanvas('panel-paint-' + nextPaint++, ink.width, ink.height)!;
   texture.context.drawImage(ink, 0, 0);
   texture.refresh();
@@ -167,7 +146,8 @@ function holdPaint(button: Phaser.GameObjects.Image, ink: HTMLCanvasElement, par
     tween = scene.tweens.add({
       targets: state, progress: 1, duration: PAINT_MS,
       onUpdate: () => {
-        repaint(texture.context, ink, original.getSourceImage() as CanvasImageSource, state.progress);
+        repaintButton(scene, texture.context, { image: ink, art: selectedArt },
+          { image: original.getSourceImage() as CanvasImageSource, art: returnArt }, state.progress);
         texture.refresh();
       },
       onComplete: () => { tween = undefined; clean(); },
@@ -212,7 +192,9 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
     if ('setHoverColor' in button && typeof button.setHoverColor === 'function') button.setHoverColor();
   }
   const ink = paintCanvas(w, h);
-  drawCrayon(scene, ink.getContext('2d')!, crayonArtwork(w, h, 'button'), INK);
+  const selectedArt = crayonArtwork(w, h, 'button');
+  const oldArt = (button as PaintButton).brushArtwork ?? selectedArt;
+  drawCrayon(scene, ink.getContext('2d')!, selectedArt, INK);
   const context = surface.getContext('2d')!;
   context.drawImage(base, 0, 0);
   const preview = button.getData('selectionPreview') as Phaser.GameObjects.Container | undefined;
@@ -247,7 +229,7 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
   const radius = Math.hypot(Math.max(cx, SCREEN_WIDTH - cx), Math.max(cy, SCREEN_HEIGHT - cy));
   return {
     paint(progress: number, darken: boolean) {
-      repaint(context, base, ink, progress);
+      repaintButton(scene, context, { image: base, art: oldArt }, { image: ink, art: selectedArt }, progress);
       if (darken) shade.style.opacity = String(Math.min(1, progress * 1.25));
     },
     reveal(progress: number) {
@@ -256,7 +238,7 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
       layer.style.maskImage = `radial-gradient(circle at ${cx * 100 / SCREEN_WIDTH}% ${cy * 100 / SCREEN_HEIGHT}%, transparent ${outer - edge}px, black ${outer}px)`;
     },
     hold(parent: Scope) {
-      holdPaint(button as Phaser.GameObjects.Image, ink, parent);
+      holdPaint(button as PaintButton, ink, parent, selectedArt);
       held = true;
     },
     remove() {
