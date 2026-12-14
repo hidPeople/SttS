@@ -25,8 +25,9 @@ const window=Float64Array.from({length:size},(_,i)=>Math.sin(i*Math.PI/size)**2)
 const cos=window.map((_,i)=>Math.cos(i*2*Math.PI/size));
 const sin=window.map((_,i)=>Math.sin(i*2*Math.PI/size));
 const textures=new Map();
-function texture(key){
-  if(textures.has(key))return textures.get(key);
+function texture(key,pitch=1){
+  const cacheKey=key+':'+pitch;
+  if(textures.has(cacheKey))return textures.get(cacheKey);
   const path=fileURLToPath(new URL('../../../assets/se/se_'+files[key]+'.mp3',import.meta.url));
   const pcm=execFileSync('ffmpeg',['-nostdin','-loglevel','error','-i',path,'-ar',String(rate),'-ac','1','-f','f32le','pipe:1'],{windowsHide:true});
   const x=new Float32Array(pcm.buffer,pcm.byteOffset,pcm.length/4);
@@ -34,22 +35,33 @@ function texture(key){
   let seed=key.charCodeAt(0)*7793;
   for(let start=0;start+size<=x.length;start+=hop){
     const frame=window.map((w,i)=>w*x[start+i]);
+    const energy=pitch===1?null:new Float64Array(size/2);
     for(let k=1;k<size/2;k++){
       let re=0,im=0;
       for(let i=0;i<size;i++){
         const p=(k*i)&255;
         re+=frame[i]*cos[p]; im+=frame[i]*sin[p];
       }
+      if(energy){
+        // Move the spectrum of this instant, not the time of the impact.
+        // Split power between adjacent bins to avoid comb-like gaps.
+        const bin=Math.max(1,k*pitch),lo=Math.floor(bin),f=bin-lo;
+        const power=re*re+im*im;
+        energy[lo]+=power*(1-f);
+        if(f)energy[lo+1]+=power*f;
+      }else addBand(k,Math.hypot(re,im));
+    }
+    if(energy)for(let k=1;k<size/2;k++)addBand(k,Math.sqrt(energy[k]));
+    function addBand(k,amp){
       seed=(Math.imul(seed,1664525)+1013904223)>>>0;
       const phase=seed>>>24;
-      const amp=Math.hypot(re,im);
       for(let i=0;i<size;i++)out[start+i]+=window[i]*amp*cos[(k*i+phase)&255];
     }
   }
   let peak=0;
   for(const value of out)peak=Math.max(peak,Math.abs(value));
   const result=out.map(value=>value/peak);
-  textures.set(key,result);
+  textures.set(cacheKey,result);
   return result;
 }
 
@@ -118,20 +130,32 @@ const scores={
     [[0,'v',98,401,.54,.71],[0,'s',697,131,.82,.87],[135,'c',43,207,.67,.66],[290,'s',151,756,.77,1],[476,'a',37,285,.72,.74],[708,'s',582,198,1.12,.66]]],
 };
 
-export function makeWet(id,j,{random,layer,swipe}){
+export function makeWet(id,j,{random,layer,swipe},{pitch=1,muffle=0}={}){
   const key=id.slice(0,-3);
   const heavy=key==='pounce'||key==='deluge';
   for(const [at,source,start,end,speed,level] of scores[key][j]){
-    const wave=texture(source);
+    const wave=texture(source,pitch);
     const d=Math.abs(end-start)/speed;
     const wobble=.02+.045*random();
+    let low=0,body=0;
     layer(at,d,level,(t,u)=>{
       const pos=(start+(end-start)*(u+wobble*Math.sin(u*Math.PI*2)/6.28))*rate/1000;
       const i=Math.floor(pos), mix=pos-i;
       const fade=Math.min(1,t*1000/(heavy?3:9),(1-u)*d/Math.min(65,d*.36));
-      return (wave[i]*(1-mix)+wave[i+1]*mix)*fade*fade*(3-2*fade);
+      let sample=wave[i]*(1-mix)+wave[i+1]*mix;
+      if(muffle){
+        // Let a little of each new splash through, then close the filter
+        // on its tail. No resonant peak, synthetic reverb or added hiss.
+        const edge=Math.exp(-t/.039);
+        const cutoff=muffle*(1+.94*edge-.32*u);
+        const a=1-Math.exp(-2*Math.PI*cutoff/44100);
+        low+=a*(sample-low);
+        body+=a*(low-body);
+        sample=body+(.025+.11*edge)*(sample-body);
+      }
+      return sample*fade*fade*(3-2*fade);
     });
     // A broad, soft impact under the wet contact, without sustained resonances.
-    swipe(at,Math.min(160,d),heavy?330:580,heavy?80:170,level*(heavy?.58:.17),.59,.12);
+    swipe(at,Math.min(160,d),(heavy?330:580)*pitch,(heavy?80:170)*pitch,level*(heavy?.58:.17),.59,.12);
   }
 }
