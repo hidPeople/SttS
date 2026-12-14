@@ -46,7 +46,9 @@ try{
 }catch{}
 let tab='ui', selected='hover';
 const demoMode=()=>tab==='demo';
-const visibleRows=()=>tab==='encounter'?session.encounterIds.map(id=>byId[id]):tab==='battle'?battleIds.map(id=>byId[id]):tab==='ui'?rows.slice(0,5):rows.slice(5,11);
+const latestIds=['healingTone','wind','steelSweep'];
+let latest=true;
+const visibleRows=()=>tab==='encounter'?session.encounterIds.filter(id=>latestIds.includes(id)===latest).map(id=>byId[id]):tab==='battle'?battleIds.map(id=>byId[id]):tab==='ui'?rows.slice(0,5):rows.slice(5,11);
 const tone=j=>j<4?code(j).toLowerCase():turnVariants[j-4][5];
 const chosen=()=>rows.filter(row=>row.id in picks);
 const mp3=id=>byId[id].takes[picks[id]];
@@ -145,13 +147,13 @@ async function run(events,tour=false){
         }
         if(tab==='encounter'){
           const sample=$('adopted-'+id+'-'+j);
-          if(sample){
+          if(sample && !$('take-'+id+'-'+j)){
             mark(sample.dataset.label+'　'+take.title,true);
             sample.classList.add('lit');
             after(ms,()=>sample.classList.remove('lit'));
             return;
           }
-          if(id==='armor')reflectShield(e.speed);
+          if((id==='armor'||id==='steelSweep') && $('reflect')?.dataset.cue===id)reflectShield(e.speed);
         }
         if(tab==='battle' && polished[id]===j){
           const version=e.original==='previous'?'old':'new';
@@ -284,6 +286,9 @@ function render(){
   $('batch').innerHTML=batches.map(([id,title])=>'<strong>'+title+'</strong>'+families.map(([letter],j)=>'<button class="pill '+tone(j)+'" data-batch="'+id+'" data-index="'+j+'">'+icon('play')+letter+'</button>').join('')).join('');
 }
 const encounterNotes={
+  healingTone:'ひとつの音を長く響かせる',
+  wind:'静かに風が立ち上がる',
+  steelSweep:'金属を擦って2回響かせる',
   restore:'小さな輝きが長く残る',
   dissolve:'風に散る細かい砂',
   armor:'斜めの反射に合わせて2回',
@@ -300,16 +305,18 @@ function reflectShield(speed){
   ],{duration:session.block.gainDuration/(2*speed),iterations:2});
 }
 function renderEncounter(){
+  $('latestTakes').classList.toggle('dark',latest);
+  $('earlierTakes').classList.toggle('dark',!latest);
   $('adopted').innerHTML=session.adopted.map(({id,j,label},i)=>
-    '<button class="'+tone(i)+'" id="adopted-'+id+'-'+j+'" data-ref="'+i+'" data-label="'+label+'"><span class="play">'+icon('play')+'</span><span>'+label+'<small>'+byId[id].takes[j].title+'</small></span></button>'
+    '<button class="'+tone(i%4)+'" id="adopted-'+id+'-'+j+'" data-ref="'+i+'" data-label="'+label+'"><span class="play">'+icon('play')+'</span><span>'+label+'<small>'+byId[id].takes[j].title+'</small></span></button>'
   ).join('');
-  $('newTakes').innerHTML=visibleRows().map(row=>{
+  $('encounterGrid').innerHTML=visibleRows().map(row=>{
     const {id,label,takes}=row;
-    const shield=id==='armor'?'<span id="reflect" aria-hidden="true"><i></i></span>':'';
+    const shield=(id==='armor'||id==='steelSweep')?'<span id="reflect" data-cue="'+id+'" aria-hidden="true"><i></i></span>':'';
     const heading='<div class="row-label" data-row="'+id+'">'+shield+'<div><h3><button data-select="'+id+'">'+label+'</button></h3><span class="mini">'+encounterNotes[id]+'</span></div><button class="series" data-series="'+id+'" aria-label="'+label+'の3案を再生">'+icon('play')+'A→C</button></div>';
     return heading+takes.map((t,j)=>cellHtml(row,{...t,title:code(j)+'　'+t.title},j)).join('');
   }).join('');
-  choose(session.encounterIds[0]);
+  choose(visibleRows()[0].id);
   updateStars();
 }
 $('adopted').onclick=e=>{
@@ -318,17 +325,26 @@ $('adopted').onclick=e=>{
   const {id,j,gain}=session.adopted[Number(button.dataset.ref)];
   run([[0,id,j,0,1,gain]]);
 };
-$('shieldSet').onclick=()=>playSeries(['armor','parry','fracture'].map(id=>[id,picks[id]??0]));
+$('latestTakes').onclick=()=>{latest=true;switchTo('encounter')};
+$('earlierTakes').onclick=()=>{latest=false;switchTo('encounter')};
+$('shieldSet').onclick=()=>{
+  const id=latest?'steelSweep':'armor';
+  const sequence=['blockGuard','blockBreak'].map(key=>{
+    const sound=session.adopted.find(s=>s.key===key);
+    return [sound.id,sound.j,sound.gain];
+  });
+  playSeries([[id,picks[id]??0],...sequence]);
+};
 function playSeries(entries){
   let next=0;
   const speed=Number($('rate').value);
-  run(entries.map(([id,j])=>{
+  run(entries.map(([id,j,gain=1])=>{
     const at=next;
     next+=byId[id].takes[j].ms/speed+280;
-    return [at,id,j];
+    return [at,id,j,0,1,gain];
   }));
 }
-$('newTakes').onclick=$('matrix').onclick=e=>{
+$('encounterGrid').onclick=$('matrix').onclick=e=>{
   const el=e.target.closest('button');
   if(!el)return;
   const {id,index,series,select}=el.dataset;
@@ -417,7 +433,7 @@ function switchTo(next){
   stopPlayback();
   tab=next;
   $('encounter').hidden=tab!=='encounter';
-  $('newTakes').replaceChildren();
+  $('encounterGrid').replaceChildren();
   $('effects').hidden=tab!=='effects';
   $('polish').hidden=tab!=='battle';
   $('fxGrid').replaceChildren();

@@ -63,7 +63,8 @@ class Sprite extends Shape {
  removePostPipeline(pipeline){this.postPipelines=this.postPipelines.filter(p=>p!==pipeline);return this;}
 }
 const Phaser={GameObjects:{Sprite,Rectangle:Shape},Math:{Clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),Vector2:class {constructor(x,y){this.x=x;this.y=y;}}},Renderer:{WebGL:{Pipelines:{PostFXPipeline:class {}}}}};
-const {BlockEffects}=load('src/ui/blockEffects.ts',['BlockEffects'],{Phaser,STYLE});
+const sounds=[];
+const {BlockEffects}=load('src/ui/blockEffects.ts',['BlockEffects'],{Phaser,STYLE,playSe:key=>sounds.push(key)});
 function scene(){
  const tweens=[],timers=[];
  const events=new EventEmitter(); // Phaser EventEmitter accepts listener context.
@@ -72,13 +73,15 @@ function scene(){
 }
 test('successive metallic effects reuse one pipeline, finish disabled, and preserve unrelated effects',()=>{
  const s=scene(),fx=new BlockEffects(s),body=new Sprite();
+ sounds.length=0;
  fx.gain(body,0,0);const pipeline=body.postPipelines[1];assert.equal(pipeline.passes,2);assert.equal(pipeline.active,true);
- fx.guard(body,0,0);assert.equal(body.postPipelines.length,2);assert.equal(pipeline.passes,1);
+ fx.guard(body,0,0);assert.deepEqual(sounds,['blockGuard']);assert.equal(body.postPipelines.length,2);assert.equal(pipeline.passes,1);
  s.tweenList.findLast(t=>t.config.targets===pipeline).config.onComplete();assert.equal(pipeline.active,false);
  s.events.emit('shutdown');assert.deepEqual(body.postPipelines,[{external:true}]);assert.ok(s.tweenList.every(t=>t.removed));
 });
 test('shutdown resolves pending fracture without spawning shards; destroying a sprite releases its pipeline',async()=>{
  const s=scene(),fx=new BlockEffects(s),body=new Sprite();fx.gain(body,0,0);body.destroy();assert.deepEqual(body.postPipelines,[{external:true}]);
- const promise=fx.break(undefined,0,0);assert.equal(s.timerList[0].duration,STYLE.breakLeadDuration);
+ sounds.length=0;
+ const promise=fx.break(undefined,0,0);assert.deepEqual(sounds,['blockBreak']);assert.equal(s.timerList[0].duration,STYLE.breakLeadDuration);
  s.events.emit('shutdown');await promise;assert.equal(s.timerList[0].removed,true);
 });

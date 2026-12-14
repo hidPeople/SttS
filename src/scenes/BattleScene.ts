@@ -7,7 +7,7 @@ import { battleBgm } from '../models/bgm';
 import { createAudioSettings } from '../ui/audioSettings';
 import { BGM } from '../platform/bgm';
 import { ComboRelics, connectedTargets, connectedParts, canRepeatSequence, canCopyCard, targetOccupancyFailure, type ComboEvent, type ComboAction } from '../models/comboRules';
-import { CardTacticsOverlay } from '../ui/cardTactics';
+import { CardTacticsOverlay, type InspectionPose } from '../ui/cardTactics';
 import { animateCardTransformation } from '../ui/cardTransformation';
 import { CARD_TACTICS_UI } from '../data/cardTacticsUi';
 import { choiceEffects, growUnchosenEffects, cardInstanceDefinition, transformCandidates } from '../models/cardTactics';
@@ -2542,11 +2542,16 @@ export class BattleScene extends Phaser.Scene {
       try {
         if (effect.kind === 'inspectDeck') {
           const cards = this.deck.drawPile.slice(0, Math.max(0, Math.floor(effect.amount)));
-          const selected = await overlay.inspect(cards, effect.takeCount ?? 1, (card, x, y, scale) => this.createCardPreview(cardInstanceDefinition(card), x, y, scale));
+          const { selection, origins } = await overlay.inspect(cards, effect.takeCount ?? 1, (card, x, y, scale) => this.createCardPreview(cardInstanceDefinition(card), x, y, scale));
           this.cardTactics = undefined;
           if (!this.sys.isActive()) return true;
-          const drawn = this.deck.resolveInspection(cards, selected.hand, selected.discard, 10);
-          await this.renderHand(new Set(drawn.map(card => card.uid)), true, 'inspection');
+          const drawn = this.deck.resolveInspection(cards, selection.hand, selection.discard, 10);
+          const drawnIds = new Set(drawn.map(card => card.uid));
+          const outgoing = cards.filter(card => origins.has(card.uid) && !drawnIds.has(card.uid));
+          await Promise.all([
+            this.renderHand(drawnIds, true, origins),
+            ...outgoing.map(card => this.animateInspectionExit(card, origins.get(card.uid)!)),
+          ]);
           if (drawn.length) this.addGlobalFlavorEvent(FLAVOR_EVENTS.Effect.DrawCards, { ...context, flavorValues: { amount: drawn.length } });
         } else if (effect.kind === 'exhaustHandDraw') {
           let selected: Set<string>;
@@ -4748,7 +4753,7 @@ export class BattleScene extends Phaser.Scene {
     return drawn;
   }
 
-  private renderHand(animatedDraws = new Set<string>(), animateDraws = false, origin: 'draw' | 'discard' | 'body' | 'inspection' = 'draw'): Promise<void> {
+  private renderHand(animatedDraws = new Set<string>(), animateDraws = false, origin: 'draw' | 'discard' | 'body' | ReadonlyMap<string, InspectionPose> = 'draw'): Promise<void> {
     const wasInputLocked = this.handInputLocked;
     const handUids = new Set(this.deck.hand.map((card) => card.uid));
     this.cardViews.forEach((view, uid) => {
@@ -4782,13 +4787,18 @@ export class BattleScene extends Phaser.Scene {
         view.ready = false;
         view.hitArea.disableInteractive();
         this.tweens.killTweensOf(view.container);
-        view.container.setPosition(origin === 'discard' ? CARD_TACTICS_UI.returnFromDiscard.x : origin === 'body' ? PLAYER_EFFECT_X : -120, origin === 'discard' ? CARD_TACTICS_UI.returnFromDiscard.y : origin === 'body' ? this.playerEffectY() : HAND_Y).setAlpha(1).setScale(0.8).setAngle(origin === 'discard' ? CARD_TACTICS_UI.returnFromDiscard.angle : -12).setDepth(1200 + index);
+        const start = typeof origin === 'string' ? undefined : origin.get(card.uid);
+        const recall = origin === 'discard' ? CARD_TACTICS_UI.returnFromDiscard : undefined;
+        const x = start?.x ?? recall?.x ?? (origin === 'body' ? PLAYER_EFFECT_X : -120);
+        const y = start?.y ?? recall?.y ?? (origin === 'body' ? this.playerEffectY() : HAND_Y);
+        view.container.setPosition(x, y).setAlpha(1).setScale(start?.scale ?? 0.8)
+          .setAngle(start?.angle ?? recall?.angle ?? -12).setDepth(1200 + index);
+        const delay = start ? drawAnimations.length * 35 : index * (recall?.stagger ?? 65);
         drawAnimations.push(new Promise((resolve) => {
           flyCard(this, view.container, {x:targetX,y:view.baseY,scale:1,angle:handPose(targetX,HAND_CENTER_X).angle}, {
-            onStart: origin === 'inspection' ? undefined : () => playSe('draw'),
-            duration: origin === 'discard' ? CARD_TACTICS_UI.returnFromDiscard.duration : 440,
-            delay: index * (origin === 'discard' ? CARD_TACTICS_UI.returnFromDiscard.stagger : 65),
-            arc: origin === 'discard' ? CARD_TACTICS_UI.returnFromDiscard.arc : 85,
+            onStart: start ? undefined : () => playSe('draw'),
+            duration: recall?.duration ?? 440, delay,
+            arc: start ? 30 : recall?.arc ?? 85,
             onComplete:() => {
               view.ready = true;
               this.refreshHandCardUsability(view);
@@ -5084,19 +5094,30 @@ export class BattleScene extends Phaser.Scene {
       easeParams: bounce && growing ? [CARD_HOVER.overshoot] : undefined });
   }
 
-  private animateCardToDiscard(cardView: Phaser.GameObjects.Container, onComplete: () => void): void {
-    cardView.setDepth(2100);
-    flyCard(this, cardView, {x:SCREEN_WIDTH + 130,y:HAND_Y,scale:0.8,angle:12,alpha:1}, {
-      duration:360, arc:38, onStart: () => playSe('discard'), onComplete,
+  private animateInspectionExit(card: CardInstance, origin: InspectionPose): Promise<void> {
+    const view = this.createCardPreview(cardInstanceDefinition(card), origin.x, origin.y, origin.scale);
+    view.setAngle(origin.angle);
+    return new Promise<void>(resolve => {
+      const finish = () => { view.destroy(); resolve(); };
+      // Resolve the actual destination first: overflow and temporary cards can differ from the slot.
+      if (this.deck.exhaustedPile.includes(card)) this.animateCardVanish(view, finish, false, origin.scale);
+      else this.animateCardToDiscard(view, finish, false);
     });
   }
 
-  private animateCardVanish(cardView: Phaser.GameObjects.Container, onComplete: () => void, soundOnRemoval = true): void {
+  private animateCardToDiscard(cardView: Phaser.GameObjects.Container, onComplete: () => void, soundOnRemoval = true): void {
+    cardView.setDepth(2100);
+    flyCard(this, cardView, {x:SCREEN_WIDTH + 130,y:HAND_Y,scale:0.8,angle:12,alpha:1}, {
+      duration:360, arc:38, onStart: soundOnRemoval ? () => playSe('discard') : undefined, onComplete,
+    });
+  }
+
+  private animateCardVanish(cardView: Phaser.GameObjects.Container, onComplete: () => void, soundOnRemoval = true, baseScale = 1): void {
     if (soundOnRemoval) playSe('vanish');
     this.tweens.killTweensOf(cardView);
     cardView.setDepth(2100);
     cardBurst(this, cardView.x, cardView.y - 20, 0xe5beed);
-    this.tweens.add({targets:cardView,y:cardView.y-44,alpha:0,scaleX:0.65,scaleY:1.12,duration:420,ease:'Cubic.easeIn',onComplete});
+    this.tweens.add({targets:cardView,y:cardView.y-44,alpha:0,scaleX:baseScale*0.65,scaleY:baseScale*1.12,duration:420,ease:'Cubic.easeIn',onComplete});
   }
 
   private markCardExiting(cardUid: string): void {

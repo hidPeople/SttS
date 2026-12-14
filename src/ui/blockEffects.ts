@@ -1,3 +1,4 @@
+import { playSe } from '../platform/soundEffects';
 import Phaser from 'phaser';
 import { BLOCK_PRESENTATION as STYLE } from '../data/blockPresentation';
 
@@ -81,6 +82,7 @@ export class BlockEffects {
   }
 
   guard(body: Body, x: number, y: number): void {
+    playSe('blockGuard');
     this.metal(body, 1, STYLE.guardDuration, STYLE.guardSilver);
     const shield = this.shield(x, y);
     shield.setScale(0.82);
@@ -92,6 +94,7 @@ export class BlockEffects {
   }
 
   break(body: Body, x: number, y: number): Promise<void> {
+    playSe('blockBreak');
     if (body instanceof Phaser.GameObjects.Sprite) this.metals.get(body)?.();
     const shield = this.shield(x, y);
     const size = STYLE.shieldSize;

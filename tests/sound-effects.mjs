@@ -16,6 +16,7 @@ test('all configured cues have real MP3 assets and the selected softened takes',
     ['hover-B-soft','lift-A-soft','draw-A-soft','discard-A-soft','vanish-A-soft']);
   assert.deepEqual([SE_FILES.buff,SE_FILES.strongDebuff,SE_FILES.debuff,SE_FILES.miss],
     ['buff-A','shatter-A','shatter-C','debuff-D']);
+  assert.deepEqual([SE_FILES.blockGuard, SE_FILES.blockBreak], ['parry-B','fracture-B']);
   assert.deepEqual([SE_FILES.overflow,SE_FILES.endTurn,SE_FILES.strike],
     ['epDrops-C','end-A2','strike-B']);
 });

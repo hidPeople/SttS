@@ -6,9 +6,71 @@ export const encounterRows = [
   ['armor','ブロック獲得',['銀板の反射',735],['薄鋼の返し',780],['鎧の鳴り',820],null,-31],
   ['parry','ブロック成功',['刃を弾く',320],['鉄盾',378],['硬い反響',278],null,-28],
   ['fracture','ブロック破壊',['盾の破断',496],['水晶の破砕',548],['硬い亀裂',361],null,-28],
+  ['healingTone','HP回復',['一粒の光',970],['水晶の余韻',1140],['温かな響き',1220],null,-34],
+  ['wind','状態解除',['かすかな風',575],['舞い去る砂',696],['薄い砂煙',632],null,-40],
+  ['steelSweep','ブロック獲得',['鋼の擦過',821],['銀の刃',821],['鉄の鳴り',821],null,-31],
 ];
 
 export function makeEncounter(id,j,{bend,glass,random,swipe},block){
+  if(id==='healingTone'){
+    // A single sustained pitch per take. No stepped melody, pitch bend or noise bed.
+    const note=(t,d,hz,g,attack,decay)=>bend(t,d,hz,hz,g,attack,decay);
+    if(j===0){
+      note(0,950,523.25,1,80,3.4);
+    }else if(j===1){
+      note(0,1110,659.25,.83,52,3.5);
+      note(12,900,1318.5,.15,67,3.7);
+      // Faint highlights on a sustained note, always the same harmonic.
+      for(const [at,g] of [[18,.085],[211,.048],[425,.024]])note(at,475,1977.75,g,28,4);
+    }else{
+      note(0,1200,392,1,122,3.1);
+      note(28,1070,784,.31,140,3.4);
+      note(110,956,1176,.065,164,3.9);
+    }
+    return;
+  }
+  if(id==='wind'){
+    // Each layer swells from silence. There are no individual grains in the attack.
+    if(j===0){
+      swipe(0,565,2350,1060,.19,1.3,.46);
+      swipe(37,481,4980,2360,.056,1.6,.37);
+    }else if(j===1){
+      swipe(0,678,1420,2860,.15,1.35,.51);
+      swipe(103,529,3890,1730,.113,1.9,.43);
+      for(let i=0;i<48;i++){
+        const u=random(), f=2300+random()*2800;
+        swipe(172+u*395,29+random()*49,f,f*.73,.035*Math.sin(Math.PI*u)**2,3.8,.47);
+      }
+    }else{
+      swipe(0,607,3110,1630,.19,1.9,.36);
+      swipe(132,480,2440,865,.12,1.4,.46);
+      swipe(28,466,6360,3450,.055,1.6,.46);
+    }
+    return;
+  }
+  if(id==='steelSweep'){
+    // Friction follows the moving highlight. The ringing modes outlast contact.
+    const [base,low,high,pressure,ratios]=[
+      [1068,1240,4210,.58,[1,1.81,2.77,4.07]],
+      [1484,2250,6190,.27,[1,1.57,2.43,3.21]],
+      [784,796,3200,.77,[1,2.21,3.42,4.56]],
+    ][j];
+    for(const pass of [0,1]){
+      const t=block.gainDuration*(pass+.5)/2;
+      const f=base*(pass===0?1:[1.018,1,.974][j]);
+      const level=pass===0 ? .93 : 1;
+      // Two narrow bands of sliding contact, then a short bright release.
+      swipe(t-113,138,low,high,pressure*level,7,.79);
+      swipe(t-76,121,low*1.61,high*.69,pressure*.62*level,12,.66);
+      bend(t-67,87,f*.81,f,.073*level,48,.6,1.4);
+      for(const [i,ratio] of ratios.entries()){
+        const hz=f*ratio;
+        bend(t,([285,326,316][j])*(1-.16*i),hz*1.005,hz,[.51,.42,.19,.086][i]*level,1.35,4.35,19);
+      }
+      if(j===2)bend(t+3,223,f*.52,f*.51,.29*level,1.8,5.6,6);
+    }
+    return;
+  }
   // Healing keeps the little glass notes, but lets them ring into one another.
   function sparkle(at,hz,level,ms){
     glass(at,hz,level,ms,12);

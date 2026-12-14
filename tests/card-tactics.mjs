@@ -233,7 +233,7 @@ test('card transformation locks the hand through both phases, replaces every tar
   assert.equal(s.deck.exhaustedPile.length,0);
 });
 
-test('selection sounds follow the destination, not deselection or retention', () => {
+test('inspection captures only selected positions; deselection and retention are silent', async () => {
   const audio = [], clicks = [];
   const source = ts.transpileModule(fs.readFileSync('src/ui/cardTactics.ts','utf8'), {
     compilerOptions: {module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022},
@@ -251,17 +251,57 @@ test('selection sounds follow the destination, not deselection or retention', ()
     add(){}, setInteractive(){return this}, setX(){return this}, setAlpha(){return this},
     setVisible(){return this}, setText(){return this}, setColor(){return this}, lineStyle(){}, lineBetween(){},
   };
+  let confirm;
   const overlay = Object.assign(Object.create(CardTacticsOverlay.prototype), {
     scene:{add:{rectangle:()=>element,graphics:()=>element},tweens:{add:t=>t.onComplete?.(),killTweensOf(){}}},
-    label:()=>element, button:()=>element, root:element,
+    label:()=>element, button:(_x,_y,_title,fn)=>{confirm=fn;return element}, root:element, destroy(){},
   });
-  void overlay.inspect([{uid:'one'},{uid:'two'}],1,()=>element);
+  const preview={...element,x:320,y:283,scaleX:.72,angle:0};
+  const pending=overlay.inspect([{uid:'one'},{uid:'two'}],1,()=>preview);
   clicks[0](); clicks[1](); clicks[1](); clicks[0](); clicks[1]();
   assert.deepEqual(audio,['draw','discard','draw']);
+  confirm();
+  preview.y=218;
+  const {origins}=await pending;
+  assert.deepEqual([...origins],[['two',{x:320,y:283,scale:.72,angle:0}]]);
   let toggle;
   void overlay.selectHand(fn=>toggle=fn,()=>{}, {selectSound:'vanish'});
   toggle('one'); toggle('one'); toggle('two');
   void overlay.selectHand(fn=>toggle=fn,()=>{}, {limit:1});
   toggle('one'); toggle('two');
   assert.deepEqual(audio,['draw','discard','draw','vanish','vanish']);
+});
+
+test('inspection flights start from confirmed poses and follow the resolved piles without replaying audio', async () => {
+  const methods=['renderHand','animateInspectionExit','animateCardToDiscard','animateCardVanish'];
+  const body=methods.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
+  const js=ts.transpileModule('class Motion {'+body+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
+  const flights=[], removed=[];
+  const deps={
+    HAND_Y:660,HAND_CENTER_X:640,SCREEN_WIDTH:1280,handPose:()=>({y:660,angle:0}),cardInstanceDefinition,
+    cardBurst(){},playSe:()=>assert.fail('selection already sounded'),
+    flyCard(_scene,view,end,opts){
+      flights.push([view.x,view.y,view.scaleX,end.x,opts.delay??0]);
+      opts.onStart?.();opts.onComplete();
+    },
+  };
+  const Motion=new Function(...Object.keys(deps),js+';return Motion;')(...Object.values(deps));
+  const visual=(x,y,scaleX)=>({x,y,scaleX,setPosition(x,y){Object.assign(this,{x,y});return this},
+    setAlpha(){return this},setScale(scaleX){this.scaleX=scaleX;return this},setDepth(){return this},setAngle(){return this},destroy(){}});
+  const deck=new Deck([]);
+  const [draw,discard,vanish]=deck.drawPile=[
+    {uid:'a',definition:cards.strike},{uid:'b',definition:cards.strike},
+    {uid:'c',definition:{...cards.strike,temporary:true}},
+  ];
+  const poses=new Map([draw,discard,vanish].map((c,i)=>[c.uid,{x:300+150*i,y:218,scale:.6,angle:0}]));
+  const s=Object.assign(new Motion(),{deck,cardViews:new Map(),exitingCardUids:new Set(),
+    createCardView:()=>({container:visual(),hitArea:{disableInteractive(){}}}),
+    createCardPreview:(_,x,y,scale)=>visual(x,y,scale),handBasePositions:()=>new Map([['a',640]]),
+    setHandInputLocked(v){this.handInputLocked=v},updateHandDepths(){},refreshHandCardUsability(){},updateHud(){},
+    tweens:{killTweensOf(){},add(t){removed.push([t.targets.x,t.targets.y,t.scaleX]);t.onComplete()}},
+  });
+  deck.resolveInspection([...deck.drawPile],new Set(['a']),new Set(['b','c']),10);
+  await Promise.all([s.renderHand(new Set(['a']),true,poses),s.animateInspectionExit(discard,poses.get('b')),s.animateInspectionExit(vanish,poses.get('c'))]);
+  assert.deepEqual(flights,[[300,218,.6,640,0],[450,218,.6,1410,0]]);
+  assert.deepEqual(removed,[[600,218,.6*.65]]);
 });

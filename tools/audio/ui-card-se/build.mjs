@@ -132,10 +132,10 @@ function buildCatalog(){
     define:{'import.meta.url':'"file:///src/data/sprites.ts"'},
   }).outputFiles[0].text;
   const source=f=>readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n');
-  const adopted=['buff','strongDebuff','debuff','miss'].map((key,i)=>{
+  const adopted=['buff','strongDebuff','debuff','miss','blockGuard','blockBreak'].map((key,i)=>{
     const row=rows.find(r=>r.takes.some(t=>t.name===SE_FILES[key]+'.mp3'));
-    return {id:row.id,j:row.takes.findIndex(t=>t.name===SE_FILES[key]+'.mp3'),gain:SE_MIX[key]?.gain??1,
-      label:['バフ付与','強力なデバフ','汎用デバフ','Miss'][i]};
+    return {key,id:row.id,j:row.takes.findIndex(t=>t.name===SE_FILES[key]+'.mp3'),gain:SE_MIX[key]?.gain??1,
+      label:['バフ付与','強力なデバフ','汎用デバフ','Miss','ブロック成功','ブロック破壊'][i]};
   });
   const html=source('page.html').replace('/*COUNT*/',String(count)).replace('/*SOUND_DATA*/',()=>JSON.stringify({families,rows,turnVariants,softLevels,sheets,adopted,block,encounterIds:encounterRows.map(r=>r[0]),battleFamilies,battleIds:battleRows.map(r=>r[0]),polished})).replace('/*PLAYER*/',()=>renderer+'\n'+source('player.js').replace('/*MIX*/',()=>source('mix.js')+'\n'+source('effects.js')+'\n'+source('slimes.js')));
   const script=html.split('<script>')[1].split('</script>')[0];

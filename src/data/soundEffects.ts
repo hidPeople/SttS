@@ -14,6 +14,7 @@ export const SE_FILES = {
   draw: 'draw-A-soft', handHover: 'lift-A-soft', use: 'use-B', discard: 'discard-A-soft',
   vanish: 'vanish-A-soft', deny: 'deny-B',
   buff: 'buff-A', strongDebuff: 'shatter-A', debuff: 'shatter-C', miss: 'debuff-D',
+  blockGuard: 'parry-B', blockBreak: 'fracture-B',
   strike: 'strike-B', crescent: 'use-C', slice: 'use-D',
   overflowA: 'epDrops-A', overflow: 'epDrops-C', overflowD: 'epDrops-D',
   sigil: sigilFiles, orgasmSigil: sigilFiles, blackLove: heartbeatFiles('blackLove'),

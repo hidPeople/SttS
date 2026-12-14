@@ -9,6 +9,9 @@ import { KeyboardNavigation } from './keyboardNavigation';
 import { onButtonClick, onPrimaryClick } from './pointerActions';
 import { CARD_WIDTH, CARD_HEIGHT } from './cardPresentation';
 
+export type InspectionPose = { x: number; y: number; scale: number; angle: number };
+type InspectionResult = { selection: DeckInspectionSelection; origins: Map<string, InspectionPose> };
+
 /** Only confirmation closes selection overlays; selecting the last candidate never commits. */
 export class CardTacticsOverlay {
   readonly root: Phaser.GameObjects.Container;
@@ -32,10 +35,10 @@ export class CardTacticsOverlay {
     KeyboardNavigation.for(this.scene).register(bg, { group: 'card-tactic' });
     return box;
   }
-  inspect(cards: CardInstance[], takeCount: number, preview: (card: CardInstance, x: number, y: number, scale: number) => Phaser.GameObjects.Container): Promise<DeckInspectionSelection> {
+  inspect(cards: CardInstance[], takeCount: number, preview: (card: CardInstance, x: number, y: number, scale: number) => Phaser.GameObjects.Container): Promise<InspectionResult> {
     const model = new DeckInspectionSelection(cards, takeCount);
     return new Promise(resolve => {
-      this.cancel = () => resolve(new DeckInspectionSelection([], 0));
+      this.cancel = () => resolve({ selection: new DeckInspectionSelection([], 0), origins: new Map() });
       this.label(640, 38, localize(UI.inspect));
       const takeLabel = this.label(235, 94, '').setColor(Phaser.Display.Color.IntegerToColor(UI.takeColor).rgba);
       const discardLabel = this.label(760, 94, '').setColor(Phaser.Display.Color.IntegerToColor(UI.discardColor).rgba);
@@ -77,7 +80,13 @@ export class CardTacticsOverlay {
         return { view, card, x };
       });
       const confirm = this.button(640, 659, localize(UI.confirm), () => {
-        this.cancel = undefined; this.destroy(); resolve(model);
+        // A card can still be moving into its slot when the player confirms.
+        const origins = new Map<string, InspectionPose>();
+        for (const { card, view } of views) {
+          if (!model.hand.has(card.uid) && !model.discard.has(card.uid)) continue;
+          origins.set(card.uid, { x: view.x, y: view.y, scale: view.scaleX, angle: view.angle });
+        }
+        this.cancel = undefined; this.destroy(); resolve({ selection: model, origins });
       }, 250, 56, () => ready && model.valid);
       const refresh = () => {
         takeLabel.setText(`${localize(UI.take)} ${model.hand.size}/${model.required}`);
@@ -94,7 +103,7 @@ export class CardTacticsOverlay {
       // Do not cancel the initial draw animation when writing the first counters.
       takeLabel.setText(`${localize(UI.take)} 0/${model.required}`);
       discardLabel.setText(`${localize(UI.discard)} 0/${cards.length - model.required}(max)`); confirm.setAlpha(0.45);
-      if (!cards.length) { this.cancel = undefined; this.destroy(); resolve(model); }
+      if (!cards.length) { this.cancel = undefined; this.destroy(); resolve({ selection: model, origins: new Map() }); }
     });
   }
   selectHand(onToggleReady: (toggle: (uid: string) => void) => void, mark: (uids: Set<string>) => void, options: { title?: string; limit?: number; selectSound?: 'vanish' | 'discard' | 'draw' } = {}): Promise<Set<string>> {
