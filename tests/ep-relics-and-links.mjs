@@ -9,18 +9,19 @@ const m = {};
 try {
   Object.assign(m, await server.ssrLoadModule('/src/data/voices.ts'));
   Object.assign(m, await server.ssrLoadModule('/src/models/peakTiming.ts'));
-  for (const name of ['models/passiveEffects', 'models/orgasmPresentation', 'models/Deck', 'models/comboRules', 'models/portraitOverlay', 'models/Combatants', 'models/types', 'models/localization', 'models/gameText', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/statusConsumption', 'models/relicRules', 'models/cardDescription', 'data/cards', 'data/relics', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders', 'data/bodyParts']) Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
+  for (const name of ['data/soundEffects', 'data/epPresentation', 'models/passiveEffects', 'models/orgasmPresentation', 'models/Deck', 'models/comboRules', 'models/portraitOverlay', 'models/Combatants', 'models/types', 'models/localization', 'models/gameText', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/statusConsumption', 'models/relicRules', 'models/cardDescription', 'data/cards', 'data/relics', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders', 'data/bodyParts']) Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
 } finally { await server.close(); }
 const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, CARD_DEFINITIONS, STATUS_DESCRIPTIONS, EFFECT_TIMINGS, FLAVOR_EVENTS, StatusRuntime, effect: makeEffect } = m;
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['effectAmount', 'intentPlayerEpDamagePreview', 'intentEffectTotal', 'presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'applyExclusiveStatus', 'highestStatusInGroup', 'nextStatusForGroup', 'maxStatusGroupRank', 'statusForGroupRank', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'finalEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
-const methods = [...names, 'resolveFlavorLines', 'flashPlayerPeak'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
+const methods = [...names, 'registerPlayerOrgasmInCycle', 'resolveFlavorLines', 'flashPlayerPeak'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const motionServer = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const { EpHeartBudget } = await motionServer.ssrLoadModule('/src/models/epHeartMotion.ts');
 await motionServer.close();
-const deps = { ...m, ORGASM_CONTINUOUS_PLAYER_HP_DAMAGE_LIMIT: 10, PORTRAIT_SCREEN_REGION: { x: 0, y: 0, width: 640, height: 720 }, MAX_HAND_SIZE: 10, EpHeartBudget, portraitEpOriginKeys: parts => parts, portraitEpOrigin: () => ({x:0,y:0}), epHeartCountsByOrigin: (parts, count) => parts.map(() => count), EP_HEART_EFFECT: {singlePartMaxCount:20,multiPartMaxCount:10}, l: m.text, makeEffect, PLAYER_EFFECT_X: 0, PLAYER_VISUAL_X: 0, PLAYER_VISUAL_Y: 0, SCREEN_HEIGHT: 720, ORGASM_FLASH_CYCLE_DURATION: 120, ORGASM_BASE_FLASH_COUNT: 5, ORGASM_CONTINUOUS_ONE_FLASH_THRESHOLD: 5, ORGASM_CONTINUOUS_SPEED_MULTIPLIER: 1.1 };
+const sounds = [];
+const deps = { ...m, playSe: key => sounds.push(key), ORGASM_CONTINUOUS_PLAYER_HP_DAMAGE_LIMIT: 10, PORTRAIT_SCREEN_REGION: { x: 0, y: 0, width: 640, height: 720 }, MAX_HAND_SIZE: 10, EpHeartBudget, portraitEpOriginKeys: parts => parts, portraitEpOrigin: () => ({x:0,y:0}), epHeartCountsByOrigin: (parts, count) => parts.map(() => count), EP_HEART_EFFECT: {singlePartMaxCount:20,multiPartMaxCount:10}, l: m.text, makeEffect, PLAYER_EFFECT_X: 0, PLAYER_VISUAL_X: 0, PLAYER_VISUAL_Y: 0, SCREEN_HEIGHT: 720, ORGASM_FLASH_CYCLE_DURATION: 120, ORGASM_BASE_FLASH_COUNT: 5, ORGASM_CONTINUOUS_ONE_FLASH_THRESHOLD: 5, ORGASM_CONTINUOUS_SPEED_MULTIPLIER: 1.1 };
 const Harness = new Function(...Object.keys(deps), code + ';return Harness;')(...Object.values(deps));
 
 test('same-event relics start presentation on application while their effects keep source order', async () => {
@@ -860,4 +861,34 @@ test('EP damage floors each hit only after all multipliers, including percentage
   assert.equal(s.intentEffectTotal(intent, s.enemy, 'epDamage', 'self'), 6);
   assert.equal(s.modifiedEnemyEpDamage(raw, s.enemy, false), 3);
   assert.equal(s.effectAmount({ ...hit, kind: 'hpDamage' }, s.player), 2);
+});
+
+test('infestation pulses sound once per active status, not per stack or subeffect', async () => {
+  const s = fresh();
+  const ids = ['InfestedA_Slime','InfestedV_Slime','InfestedA_AphrodisiacSlime','InfestedV_AphrodisiacSlime'];
+  const pulses = [];
+  s.pulseStatusIcon = async (_, id) => pulses.push(id);
+  s.executeEffects = async () => ({messages:[]});
+  sounds.length = 0;
+  for (const status of ids) {
+    const definition = STATUS_DESCRIPTIONS[status];
+    const entry = { status, owner:s.player, definition, trigger:definition.triggers[0] };
+    await s.executeStatusTriggerEffects(entry);
+    s.player.statuses.set(status, 3);
+    await s.executeStatusTriggerEffects(entry);
+  }
+  assert.deepEqual(pulses, ids);
+  assert.deepEqual(sounds, ids.map(()=>'slimeWet'));
+});
+
+test('one-flash and continuous peaks still show the sigil silently', async () => {
+  const s = fresh(['contractSigil']);
+  s.playerOrgasmsThisCycle = 0;
+  s.applyStatusToCombatantWithTriggers = async () => {};
+  let pulses = 0;
+  s.portraitSigil = {play: () => ++pulses};
+  sounds.length = 0;
+  for (const count of [5,4,3,2,1,1,0,0]) await s.registerPlayerOrgasmInCycle(count);
+  assert.equal(pulses, 8);
+  assert.deepEqual(sounds, Array(4).fill('orgasmSigil'));
 });

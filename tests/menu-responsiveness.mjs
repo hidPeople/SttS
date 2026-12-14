@@ -66,10 +66,11 @@ const count = states.length; battle.handInputLocked = false; assert.equal(states
 battle.isGameOver = true; assert.equal(states.at(-1), false);
 
 // Buffer real hand instances and their original targets, including across modal choices.
+const queueSounds = [];
 const inputQueue = harness('src/scenes/BattleScene.ts', 'BattleScene', [
   'queuedCards', 'canRequestBattleAction', 'canRequestCard', 'requestCard', 'requestEndTurn',
   'processRequestedActions', 'update', 'refreshQueuedCardBadges',
-]);
+], {playSe: sound => queueSounds.push(sound)});
 const enemies = [{}, {}], played = [];
 const hand = ['first', 'second', 'third'].map(uid => ({ uid, definition: { cost: 1, effects: [{ target: 'selectedEnemy' }] } }));
 const views = hand.map(card => ({ card, ready: true, queueBadge: {
@@ -86,6 +87,7 @@ Object.assign(inputQueue, { isPlayerTurn: true, canEndTurn: true, isAnimating: t
 inputQueue.requestCard(views[0]);
 inputQueue.requestCard(views[0]);
 assert.equal(inputQueue.queuedCards.length, 0);
+assert.deepEqual(queueSounds, ['queueCard','unqueueCard']);
 inputQueue.requestCard(views[0]);
 inputQueue.requestCard(views[2]);
 inputQueue.enemy = enemies[1]; inputQueue.requestCard(views[1]);
@@ -93,6 +95,7 @@ assert.deepEqual(views.map(view => view.queueBadge.text), ['1','3','2']);
 inputQueue.requestEndTurn(); assert.equal(inputQueue.endTurnQueued, true);
 inputQueue.requestCard(views[2]); // Cancel the middle card while End Turn is pending.
 assert.equal(views[2].queueBadge.visible, false);
+assert.equal(queueSounds.at(-1), 'unqueueCard');
 assert.deepEqual(views.slice(0,2).map(view => view.queueBadge.text), ['1','2']);
 assert.equal(inputQueue.endTurnQueued, true);
 inputQueue.requestCard(views[2]); assert.equal(inputQueue.queuedCards.length, 2);

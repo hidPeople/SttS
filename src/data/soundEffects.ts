@@ -14,7 +14,7 @@ export const SE_FILES = {
   touchHead: 'heal-A', touchBody: 'cleanse-A', gruntSelect: 'fracture-C', machineSelect: 'deny-D',
   hideText: 'back-D', showText: 'ok-D', save: 'ok-C',
   draw: 'draw-A-soft', handHover: 'lift-A-soft', use: 'use-B', discard: 'discard-A-soft',
-  vanish: 'vanish-A-soft', deny: 'deny-B',
+  vanish: 'vanish-A-soft', deny: 'deny-B', queueCard: 'queueCard-B', unqueueCard: 'unqueueCard-B',
   buff: 'buff-A', strongDebuff: 'shatter-A', debuff: 'shatter-C', miss: 'debuff-D',
   hpHeal: 'windChime-B', statusClear: 'sandBubble-B', blockGain: 'steelBlend-C',
   blockGuard: 'parry-B', blockBreak: 'fracture-B',
@@ -25,14 +25,30 @@ export const SE_FILES = {
   splat: 'mucus-A', body: 'mucus-B', acid: 'mucus-C', impact: 'mucus-D',
   fizz: 'aphrodisiacMucus-A', sweet: 'aphrodisiacMucus-B', thick: 'aphrodisiacMucus-C',
   magic: 'aphrodisiacMucus-D', squeeze: 'epDrops-B',
+  waterWall: 'deluge-A', colonyCall: 'deluge-D', twinVortex: 'twin-B', boilingSea: 'surf-A',
+  slimeIntrusion: 'se_monster_voice03', slimeInfestation: 'se_monster_slime',
+  slimeWet: ['se_kucha02', 'se_kucha03', 'se_kucha06', 'se_kucha07', 'se_kucha10', 'se_kucha11'],
 };
 
 export type SoundEffect = keyof typeof SE_FILES;
 type Layer = { sound: SoundEffect; delayMs?: number; gain?: number };
 export type SoundCue = SoundEffect | readonly Layer[];
 
-// 表示色だけでは分からないプラス効果。ピンクで表示する脱出・反撃もバフ音にする。
+// 状態名の出現、効果の発動、新たな付着は別々のタイミングで鳴らす。
+const slimeInfestations: StatusEffect[] = [
+  'InfestedA_Slime', 'InfestedV_Slime', 'InfestedA_AphrodisiacSlime', 'InfestedV_AphrodisiacSlime',
+];
+export const STATUS_TRIGGER_SOUNDS: Partial<Record<StatusEffect, SoundEffect>> =
+  Object.fromEntries(slimeInfestations.map(id => [id, 'slimeWet']));
+export const OVERLAY_SOUNDS: Partial<Record<string, SoundEffect>> = {
+  slime_blue: 'slimeWet', slime_pink: 'slimeWet',
+  slime_blue_tare: 'slimeWet', slime_pink_tare: 'slimeWet',
+};
+
+// 表示色だけでは分からないプラス効果と、専用の付与音。
 const statusSoundOverrides: Partial<Record<StatusEffect, SoundEffect>> = {
+  ...Object.fromEntries(slimeInfestations.map(id => [id, 'slimeInfestation'])),
+  IntrudedA: 'slimeIntrusion', IntrudedV: 'slimeIntrusion', IntrudedM: 'slimeIntrusion',
   Escaping: 'buff',
   PleasureReflection: 'buff',
 };
@@ -51,7 +67,7 @@ export function statusApplicationSound(
 
 const commonSlime: Record<string, SoundCue> = {
   ramming: 'impact', mucus: 'fizz', jiggle: 'body',
-  parasiteV: 'squeeze', parasiteA: 'squeeze', intrudedV: 'sweet', intrudedA: 'sweet',
+  parasiteV: 'twinVortex', parasiteA: 'twinVortex', intrudedV: 'sweet', intrudedA: 'sweet',
 };
 
 // 行動IDで指定。複数の効果を順に処理する技でも、発音は行動ごとに一度。
@@ -60,9 +76,9 @@ const intentSounds: Record<string, Record<string, SoundCue>> = {
   aphrodisiacSlime: { ...commonSlime, aphrodisiacOoze: 'thick', cling: 'thick' },
   slimeColony: {
     ...commonSlime, intrudedM: 'sweet', doubleIntrusion: 'sweet',
-    cover: [{ sound: 'impact' }, { sound: 'splat' }],
-    doubleParasite: [{ sound: 'squeeze' }, { sound: 'squeeze', delayMs: 95, gain: 0.46 }],
-    acidSea: [{ sound: 'fizz' }, { sound: 'acid', delayMs: 75, gain: 0.85 }],
+    cover: 'waterWall',
+    doubleParasite: [{ sound: 'twinVortex' }, { sound: 'twinVortex', delayMs: 95, gain: 0.46 }],
+    acidSea: 'boilingSea',
   },
 };
 // クリックによる選択音。技と共用する場合も操作音の音量で鳴らす。
@@ -71,7 +87,7 @@ export const ENEMY_SELECTION_SOUNDS: Partial<Record<string, SoundCue>> = {
   prologueGrunt: 'gruntSelect',
   slime: 'body',
   aphrodisiacSlime: 'sweet',
-  slimeColony: intentSounds.slimeColony.acidSea,
+  slimeColony: 'colonyCall',
   ForcedOrgasmMachine: 'machineSelect',
 };
 
@@ -121,6 +137,10 @@ export const SE_MIX: Partial<Record<SoundEffect, Mix>> = {
   strike: { gain: 0.74 }, crescent: { gain: 0.61 }, slice: { gain: 0.62 },
   splat: { gain: 0.74 }, body: { gain: 0.80 }, acid: { gain: 0.80 }, impact: { gain: 0.85 },
   fizz: { gain: 0.78 }, sweet: { gain: 0.85 }, thick: { gain: 0.75 }, magic: { gain: 0.84 }, squeeze: { gain: 0.76 },
+  waterWall: { gain: 0.79 }, colonyCall: { gain: 0.95 }, twinVortex: { gain: 0.77 }, boilingSea: { gain: 0.78 },
+  // 持ち込み音源は合成音より大きいので、原音を維持して再生側で合わせる。
+  slimeIntrusion: { gain: 0.085 }, slimeInfestation: { gain: 0.23 },
+  slimeWet: { gain: 0.18, repeatGain: 0.65 },
   tip: { gapMs: 110, gain: 0.49 }, draw: { gain: 0.83, repeatGain: 0.59 },
   discard: { gain: 0.7, repeatGain: 0.44 }, vanish: { gain: 0.65, repeatGain: 0.38 },
   sigil: { group: 'sigil', gapMs: 180, gain: 1.65 },

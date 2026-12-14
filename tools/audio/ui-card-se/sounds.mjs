@@ -1,3 +1,5 @@
+import {wetRows,makeWet} from './wet.mjs';
+import {waterRows,makeWater} from './water.mjs';
 import {encounterRows,makeEncounter} from './encounter.mjs';
 import {battleRows,makeBattle} from './battle.mjs';
 import {effectRows,makeEffect} from './effects.mjs';
@@ -26,6 +28,8 @@ export const gestures = [
   ...effectRows,
   ...battleRows,
   ...encounterRows,
+  ...waterRows,
+  ...wetRows,
 ];
 
 // Attenuate the single files as well as reducing repetition in the player.
@@ -292,6 +296,8 @@ function synthesize(id, family, options) {
       ()=>{bubble(0,362,.6,83,false);bubble(73,284,.58,103,false)}]
   };
   if(take[id])take[id][family]();
+  else if(wetRows.includes(row))makeWet(id,family,{random,swipe,layer});
+  else if(waterRows.includes(row))makeWater(id,family,{random,swipe,bend,layer});
   else if(encounter)makeEncounter(id,family,{bend,bubble,crayon,glass,paper,random,swipe,wood},options.block);
   else if(battle)makeBattle(id,family,{bend,bubble,glass,risingBubbles,shards});
   else makeEffect(id,family,{random,bend,swipe,rush,glass,bubble},options);

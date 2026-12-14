@@ -37,6 +37,9 @@ function icon(key,cls=''){
   return '<svg class="'+cls+'" aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[key]+'" fill="'+(['play','stop'].includes(key)?'currentColor':'inherit')+'"/></svg>';
 }
 all('[data-icon]').forEach(el=>el.replaceWith(document.createRange().createContextualFragment(icon(el.dataset.icon))));
+for(const {id,base} of session.waterPlan){
+  if(id!==base)rows.find(r=>r.id===id).label+='（新作）';
+}
 const byId=Object.fromEntries(rows.map(row=>[row.id,row]));
 const storageKey='stts.sound-lab.01';
 const picks={};
@@ -55,7 +58,7 @@ const editions={
 };
 const references={windChime:['restore',0],sandBubble:['breeze',1],glints:['restore',0],breeze:['wind',1],steelBlend:['steelSweep',1]};
 let edition='latest';
-const visibleRows=()=>tab==='encounter'?editions[edition].ids.map(id=>byId[id]):tab==='battle'?battleIds.map(id=>byId[id]):tab==='ui'?rows.slice(0,5):rows.slice(5,11);
+const visibleRows=()=>tab==='water'?waterRowsShown().map(({id})=>byId[id]):tab==='encounter'?editions[edition].ids.map(id=>byId[id]):tab==='battle'?battleIds.map(id=>byId[id]):tab==='ui'?rows.slice(0,5):rows.slice(5,11);
 const tone=j=>j<4?code(j).toLowerCase():turnVariants[j-4][5];
 const chosen=()=>rows.filter(row=>row.id in picks);
 const mp3=id=>byId[id].takes[picks[id]];
@@ -102,6 +105,7 @@ function stopPlayback(){
   all('.playing,.lit').forEach(el=>el.classList.remove('playing','lit'));
   $('deck').getAnimations({subtree:true}).forEach(a=>a.cancel());
   resetArt();
+  if(tab==='water')waterIdle.forEach(idle=>idle());
   if(tab==='effects' && sceneGroup==='moves')clearMove();
   mark('停止中',false);
 }
@@ -131,7 +135,7 @@ async function run(events,tour=false){
     for(const e of list){
       const {audio,at,take,id,j,level}=e;
       if(e.move){
-        if(!e.move.layer)animateMove(e.move,anchor+at/1000,speed);
+        if(!e.move.waterId && !e.move.layer)animateMove(e.move,anchor+at/1000,speed);
       }else if(tab==='effects' && (!e.card || id!=='vanish'))playArt(id,anchor+at/1000,speed,j,e.original);
       if(tab==='mix' && attackById[id])playSheet(id,anchor+(at-e.lead)/1000,speed);
       if(audio){
@@ -149,6 +153,7 @@ async function run(events,tour=false){
       end=Math.max(end,at+ms);
       after((anchor-ctx.currentTime)*1000+at,()=>{
         if(e.move){
+          if(e.move.waterId)return animateWater(e.move,anchor+at/1000,speed,j,ms);
           mark(e.move.title+'　'+e.move.sounds,true);
           return;
         }
@@ -367,7 +372,7 @@ $('turnSet').onclick=()=>{
   const {id,j,gain}=session.endTurn;
   playSeries([[id,j,gain],['turnStart',picks.turnStart??0]]);
 };
-$('queueSet').onclick=()=>playSeries([['queueCard',picks.queueCard??0],['unqueueCard',picks.unqueueCard??0]]);
+$('queueSet').onclick=()=>playSeries([['queueCard',picks.queueCard??1],['unqueueCard',picks.unqueueCard??1]]);
 $('shieldSet').onclick=()=>{
   const id=editions[edition].shield;
   const sequence=['blockGuard','blockBreak'].map(key=>{
@@ -481,6 +486,9 @@ $('tour').onclick=()=>run([
 function switchTo(next){
   stopPlayback();
   tab=next;
+  $('water').hidden=tab!=='water';
+  $('waterGrid').replaceChildren();
+  waterIdle.clear();
   $('encounter').hidden=tab!=='encounter';
   $('encounterGrid').replaceChildren();
   $('effects').hidden=tab!=='effects';
@@ -491,10 +499,13 @@ function switchTo(next){
   $('trials').replaceChildren();
   $('specials').replaceChildren();
   $('matrix').replaceChildren();
-  $('compare').hidden=tab==='encounter'||demoMode()||tab==='round'||tab==='mix'||tab==='effects';
+  $('compare').hidden=tab==='water'||tab==='encounter'||demoMode()||tab==='round'||tab==='mix'||tab==='effects';
   $('demo').hidden=!demoMode();
   all('.tab').forEach(el=>el.setAttribute('aria-selected',el.dataset.tab===tab));
-  if(tab==='encounter'){
+  if(tab==='water'){
+    renderWater();
+    mark('スライムの水音　12用途・新旧96音',false);
+  }else if(tab==='encounter'){
     renderEncounter();
     mark('▶ で試聴　☆ で候補に追加',false);
   }else if(tab==='effects'){
@@ -541,7 +552,12 @@ $('picks').onclick=e=>{
 };
 $('close').onclick=()=>{stopPlayback();$('modal').close()};
 $('listen').onclick=()=>{
-  const seq=chosen().map(({id},i)=>[i*710,id,picks[id]]);
+  let at=0;
+  const seq=chosen().map(({id})=>{
+    const event=[at,id,picks[id]];
+    at+=Math.max(710,mp3(id).ms+180)/Number($('rate').value);
+    return event;
+  });
   $('modal').close();
   run(seq);
 };
@@ -565,9 +581,13 @@ document.addEventListener('keydown',e=>{
     if(!e.repeat && /^[1-6]$/.test(e.key))run([[0,'end',turnOrder[Number(e.key)-1]]]);
     return;
   }
+  if(tab==='water' && e.key==='0' && !e.repeat && waterPlans[selected].current.length)return playWater(selected,[-1]);
   if(/^[1-4]$/.test(e.key)){
     e.preventDefault();
-    if(!e.repeat && byId[selected].takes[Number(e.key)-1])run([[0,selected,Number(e.key)-1]]);
+    const j=Number(e.key)-1;
+    if(!e.repeat && byId[selected].takes[j]){
+      if(tab==='water')playWater(selected,[j]);else run([[0,selected,j]]);
+    }
   }else if(e.key==='ArrowUp'||e.key==='ArrowDown'){
     e.preventDefault();
     const items=visibleRows(), n=items.indexOf(byId[selected])+(e.key==='ArrowUp'?-1:1);
@@ -576,4 +596,4 @@ document.addEventListener('keydown',e=>{
   }
 });
 /*MIX*/
-switchTo('encounter');
+switchTo('water');

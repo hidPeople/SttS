@@ -277,24 +277,38 @@ dialog .hint{margin:7px 0 15px}
 #encounterGrid .row-label>div{flex:1}
 #reflect{display:block;position:relative;width:38px;height:46px;overflow:hidden;flex:none;background:linear-gradient(130deg,#50607c,#b9c7db 50%,#687ea2 51%,#384a6a);clip-path:polygon(50% 0%,97% 17%,91% 65%,76% 84%,50% 100%,24% 84%,9% 65%,3% 17%)}
 #reflect i{position:absolute;top:0;bottom:0;width:45%;left:-22.5%;background:linear-gradient(90deg,transparent,#fff 50%,transparent);opacity:0}
+#water .roundTitle{flex-wrap:wrap;gap:10px}
+#waterGrid{grid-template-columns:clamp(242px,22vw,308px) repeat(4,minmax(178px,1fr));min-width:990px}
+#waterGrid .row-label{padding:9px 8px 9px 12px;gap:4px}
+#waterGrid .row-label .flex{gap:4px;margin-top:6px}
+#waterGrid .series{padding:4px 6px}
+#waterGrid .previous{font-size:11px;line-height:1.2;margin-top:3px;text-align:left}
+#waterGrid .series.playing{color:white;background:var(--plum)}
+#waterGrid canvas{max-width:45%;width:132px;aspect-ratio:2.4;object-fit:cover;background:radial-gradient(ellipse at center,#524d69,#2a283e);border-radius:10px}
+#waterGrid .cell{padding:6px 4px}
+#waterGrid .take{gap:6px;padding:6px 3px}
+#waterGrid .caption{flex-wrap:wrap;font-size:13px}
+#waterGrid .play{width:25px;height:25px}
+#waterGrid .bars{height:29px}
 </style>
 </head>
 <body>
 <header>
  <div class="wrap flex between">
-  <div class="title"><svg viewBox="0 0 44 44" class="brand"><path d="M3 21v3m5-10v15m5-21v28m5-21v13m5-18v24m5-17v10m5-5v3M33 4q0 8 7 8-7 0-7 7 0-7-7-7 7 0 7-8Z"/></svg><div><div class="cap">SttS &nbsp; / &nbsp; SOUND LAB &nbsp; 11</div><h1>効果音の聴き比べ</h1></div></div>
+  <div class="title"><svg viewBox="0 0 44 44" class="brand"><path d="M3 21v3m5-10v15m5-21v28m5-21v13m5-18v24m5-17v10m5-5v3M33 4q0 8 7 8-7 0-7 7 0-7-7-7 7 0 7-8Z"/></svg><div><div class="cap">SttS &nbsp; / &nbsp; SOUND LAB &nbsp; 12</div><h1>効果音の聴き比べ</h1></div></div>
   <div class="controls knobs">
    <label><span data-icon="speaker"></span><input id="volume" aria-label="試聴音量" type="range" min="0" max="100" value="65"><output id="amount">65%</output></label>
    <label>速度<select id="rate"><option value=".75">0.75×</option><option value=".9">0.9×</option><option value="1" selected>1.0×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option></select></label>
    <button id="stop" class="btn" title="Esc"><span data-icon="stop"></span>停止</button>
-   <button class="btn favs" id="summary"><span data-icon="star"></span>候補 <span id="count">0/45</span></button>
+   <button class="btn favs" id="summary"><span data-icon="star"></span>候補 <span id="count">0</span></button>
   </div>
  </div>
 </header>
 <main class="wrap">
  <div class="top">
   <nav class="tabs" aria-label="試聴方法">
-   <button class="tab" data-tab="encounter"><span data-icon="shield"></span>用途別の効果音 <small>NEW</small></button>
+   <button class="tab" data-tab="water"><span data-icon="D"></span>スライムの水音 <small>NEW</small></button>
+   <button class="tab" data-tab="encounter"><span data-icon="shield"></span>用途別の効果音</button>
    <button class="tab" data-tab="battle"><span data-icon="moon"></span>前回の比較</button>
    <button class="tab" data-tab="effects"><span data-icon="D"></span>演出と効果音</button>
    <button class="tab" data-tab="mix"><span data-icon="flash"></span>連続操作と攻撃</button>
@@ -306,13 +320,29 @@ dialog .hint{margin:7px 0 15px}
   <div class="flex live"><span data-icon="speaker"></span><span id="now" role="status">▶ で試聴　☆ で候補に追加</span></div>
  </div>
  <p id="err" role="alert" hidden></p>
+ <section id="water" hidden>
+  <div class="roundTitle flex between">
+   <div class="flex quick"><h2>スライムの水音</h2>
+    <button class="btn dark" data-water-set="wet">新作 48音</button>
+    <button class="btn" data-water-set="previous">前回 48音</button>
+    <button class="btn dark" data-water-filter="all">全用途</button>
+    <button class="btn" data-water-filter="voice">泡の声</button>
+    <button class="btn" data-water-filter="motion">動作</button>
+    <button class="btn" data-water-filter="attack">攻撃</button>
+    <button class="btn" data-water-filter="colony">群生体</button>
+   </div>
+   <span class="hint">行の移動 <kbd>↑</kbd> <kbd>↓</kbd>　現行 <kbd>0</kbd>　試聴 <kbd>1</kbd> ～ <kbd>4</kbd>　☆ で候補に追加</span>
+  </div>
+  <p class="hint">新作は左から短い順です。各行の「前回」で好評だった音を、「現行」でゲームの技の音を試聴できます。状態付与音・汚れの音・ボイスは重ねていません。</p>
+  <div class="scroll"><div id="waterGrid" class="grid"></div></div>
+ </section>
  <section id="encounter" hidden>
-  <div class="flex between roundTitle"><h2>本体に採用した10音</h2><span class="hint">本体の効果音ごとの音量倍率で再生します</span></div>
+  <div class="flex between roundTitle"><h2>本体に採用した12音</h2><span class="hint">本体の効果音ごとの音量倍率で再生します</span></div>
   <div id="adopted"></div>
-  <div class="flex between roundTitle"><div class="flex quick"><h2>用途ごとに聴き比べ</h2><button data-edition="latest" class="btn dark">新作 9音</button><button data-edition="applied" class="btn">回復・解除・獲得</button><button data-edition="recent" class="btn">第3回 9音</button><button data-edition="prior" class="btn">第2回 9音</button><button data-edition="first" class="btn">初回 15音</button></div><span class="hint">各行の A → C で順番に試聴　·　☆ で候補に追加</span></div>
+  <div class="flex between roundTitle"><div class="flex quick"><h2>用途ごとに聴き比べ</h2><button data-edition="latest" class="btn dark">ターン開始・予約</button><button data-edition="applied" class="btn">回復・解除・獲得</button><button data-edition="recent" class="btn">第3回 9音</button><button data-edition="prior" class="btn">第2回 9音</button><button data-edition="first" class="btn">初回 15音</button></div><span class="hint">各行の A → C で順番に試聴　·　☆ で候補に追加</span></div>
   <div class="scroll"><div id="encounterGrid"></div></div>
   <div class="under flex between">
-   <div id="turnSequence" class="flex quick"><button id="turnSet" class="btn dark"><span data-icon="play"></span>ターン終了 → 開始</button><button id="queueSet" class="btn"><span data-icon="play"></span>予約 → 解除</button><span class="hint">☆の音を使用（未選択はA）。予約・解除は試聴のみ。</span></div>
+   <div id="turnSequence" class="flex quick"><button id="turnSet" class="btn dark"><span data-icon="play"></span>ターン終了 → 開始</button><button id="queueSet" class="btn"><span data-icon="play"></span>予約 → 解除</button><span class="hint">☆の音を使用。未選択時は本体と同じ開始A・予約B・解除B。</span></div>
    <div id="blockSequence" class="flex quick"><button id="shieldSet" class="btn dark"><span data-icon="play"></span>獲得 → 成功 → 破壊</button><span class="hint"><span id="shieldHint"></span>成功と破壊は本体の採用音です。</span></div>
    <span class="hint">選んだ行を <kbd>1</kbd> ～ <kbd>3</kbd> で試聴　<kbd>↑</kbd> <kbd>↓</kbd> で移動</span>
   </div>

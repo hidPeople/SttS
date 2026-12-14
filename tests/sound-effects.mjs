@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createServer } from 'vite';
 
 const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
-const { SE_FILES, SE_MIX, ENEMY_SELECTION_SOUNDS, intentSound, impactSound } = await server.ssrLoadModule('/src/data/soundEffects.ts');
+const { OVERLAY_SOUNDS, SE_FILES, SE_MIX, ENEMY_SELECTION_SOUNDS, intentSound, impactSound } = await server.ssrLoadModule('/src/data/soundEffects.ts');
 const { ENEMY_DEFINITIONS } = await server.ssrLoadModule('/src/data/enemies.ts');
 const { SoundEffects } = await server.ssrLoadModule('/src/platform/soundEffects.ts');
 const { USER_SETTINGS, audioGain } = await server.ssrLoadModule('/src/models/userSettings.ts');
@@ -14,6 +14,11 @@ test('all configured cues have real MP3 assets and the selected softened takes',
   for (const name of Object.values(SE_FILES).flat()) assert.ok(fs.statSync('assets/se/' + name + '.mp3').size > 0, name);
   assert.deepEqual(['hover','handHover','draw','discard','vanish'].map(key => SE_FILES[key]),
     ['hover-B-soft','lift-A-soft','draw-A-soft','discard-A-soft','vanish-A-soft']);
+  assert.equal(SE_FILES.slimeIntrusion, 'se_monster_voice03');
+  assert.equal(SE_FILES.slimeInfestation, 'se_monster_slime');
+  assert.deepEqual(SE_FILES.slimeWet, ['02','03','06','07','10','11'].map(id=>'se_kucha'+id));
+  for (const id of ['slime_blue','slime_pink','slime_blue_tare','slime_pink_tare']) assert.equal(OVERLAY_SOUNDS[id],'slimeWet');
+  assert.equal(OVERLAY_SOUNDS.milk,undefined);
   assert.deepEqual([SE_FILES.buff,SE_FILES.strongDebuff,SE_FILES.debuff,SE_FILES.miss],
     ['buff-A','shatter-A','shatter-C','debuff-D']);
   assert.deepEqual([SE_FILES.blockGuard, SE_FILES.blockBreak], ['parry-B','fracture-B']);
@@ -26,6 +31,7 @@ test('selected combat, touch and control sounds use the approved takes', () => {
     ['windChime-B','sandBubble-B','steelBlend-C','turnStart-A']);
   assert.deepEqual(['touchHead','touchBody','controlOn','controlOff'].map(k=>SE_FILES[k]),
     ['heal-A','cleanse-A','hover-C-soft','hover-D']);
+  assert.deepEqual([SE_FILES.queueCard,SE_FILES.unqueueCard], ['queueCard-B','unqueueCard-B']);
   assert.ok(SE_MIX.tip.gain < 0.5);
   for (const [id,file] of Object.entries({
     grunt:'fracture-C', prologueGrunt:'fracture-C', slime:'mucus-B',
@@ -34,7 +40,7 @@ test('selected combat, touch and control sounds use the approved takes', () => {
     assert.ok(ENEMY_DEFINITIONS[id], id);
     assert.equal(SE_FILES[ENEMY_SELECTION_SOUNDS[id]],file);
   }
-  assert.deepEqual(ENEMY_SELECTION_SOUNDS.slimeColony, intentSound('slimeColony','acidSea',true));
+  assert.equal(SE_FILES[ENEMY_SELECTION_SOUNDS.slimeColony], 'deluge-D');
 });
 
 test('Layered heartbeat D randomly selects one of three intervals for touch, sigil and BlackLove', async t => {
@@ -78,7 +84,12 @@ test('every existing slime move resolves by ID in all pools, with no extra gener
   assert.deepEqual(impactSound('strike', {source:'enemyIntent',sourceId:'grunt',intent:{id:'attack'}}),{sound:'strike'});
   assert.equal(intentSound('slime','cling',true), 'acid');
   assert.equal(intentSound('aphrodisiacSlime','cling',true), 'thick');
-  assert.deepEqual(intentSound('slimeColony','cover',true), [{sound:'impact'},{sound:'splat'}]);
+  assert.equal(SE_FILES[intentSound('slimeColony','cover',true)], 'deluge-A');
+  assert.equal(SE_FILES[intentSound('slimeColony','acidSea',true)], 'surf-A');
+  for(const id of ['slime','aphrodisiacSlime']){
+    for(const move of ['parasiteA','parasiteV']) assert.equal(SE_FILES[intentSound(id,move,true)], 'twin-B');
+  }
+  assert.deepEqual(intentSound('slimeColony','doubleParasite',true).map(layer=>SE_FILES[layer.sound]),['twin-B','twin-B']);
   assert.equal(intentSound('slimeColony','cover',false), 'magic');
   assert.deepEqual(impactSound('slash',{source:'card',card:{id:'crescentSlash'}}), {sound:'crescent',delayMs:102});
   assert.deepEqual(impactSound('slice',{source:'enemyIntent'}), {sound:'slice',delayMs:110});
@@ -100,10 +111,10 @@ test('SE uses one decode per asset, shares layer timing, softens bursts and obse
   const saved = USER_SETTINGS.value.audio;
   try {
     await audio.play(intentSound('slimeColony','doubleParasite',true));
-    assert.deepEqual(events,[{time:1,level:SE_MIX.squeeze.gain},{time:1.095,level:SE_MIX.squeeze.gain*0.46}]);
+    assert.deepEqual(events,[{time:1,level:SE_MIX.twinVortex.gain},{time:1.095,level:SE_MIX.twinVortex.gain*0.46}]);
     const count = decodes;
     context.currentTime = 2;
-    await audio.play('squeeze');
+    await audio.play('twinVortex');
     assert.equal(decodes, count);
     await audio.play('hover');
     context.currentTime += 0.05;

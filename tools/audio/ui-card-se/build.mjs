@@ -1,9 +1,11 @@
+import {wetRows} from './wet.mjs';
+import {waterRows} from './water.mjs';
 // node tools/audio/ui-card-se/build.mjs [--mp3 | --game]   (ffmpeg with libmp3lame on PATH)
 import {buildSync} from 'esbuild';
 import {encounterRows} from './encounter.mjs';
 import {battleRows,battleFamilies} from './battle.mjs';
 import {polished,families,gestures,turnVariants,softLevels,soften,makeSound,rate,sigilBlends,mixSigil} from './sounds.mjs';
-import {mkdirSync,readFileSync,writeFileSync,unlinkSync,mkdtempSync,rmdirSync} from 'node:fs';
+import {statSync,mkdirSync,readFileSync,writeFileSync,unlinkSync,mkdtempSync,rmdirSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
@@ -21,10 +23,14 @@ async function readConfig(file){
     platform:'node',bundle:true,write:false,format:'esm'}).outputFiles[0].text;
   return import('data:text/javascript;base64,'+Buffer.from(data).toString('base64'));
 }
-const {SE_FILES,SE_MIX,impactSound,BLOCK_SOUND_GAP_MS}=await readConfig('soundEffects');
+const {SE_FILES,SE_MIX,intentSound,impactSound,BLOCK_SOUND_GAP_MS}=await readConfig('soundEffects');
 const {BLOCK_PRESENTATION:block}=await readConfig('blockPresentation');
 if(game){
-  for(const name of Object.values(SE_FILES).flat())selected.add(name+'.mp3');
+  for(const name of Object.values(SE_FILES).flat()){
+    // se_* are supplied masters. Validate their presence without regenerating them.
+    if(name.startsWith('se_'))assert(statSync(join(destination,name+'.mp3')).size>0,name);
+    else selected.add(name+'.mp3');
+  }
 }
 mkdirSync(root,{recursive:true});
 if(exportMp3)mkdirSync(destination,{recursive:true});
@@ -86,6 +92,7 @@ try {
   }
   for(const [i,row] of rows.entries()){
     const {id}=row;
+    if(game && ![...selected].some(name=>name.startsWith(id+'-')))continue;
     const keys=id==='end'?turnKeys:originals;
     for(const [j,letter] of keys.entries()){
       const meta=j<families.length?gestures[i][j+2]:turnVariants[j-families.length].slice(1,3);
@@ -141,6 +148,7 @@ function buildCatalog(){
     buff:'バフ付与',strongDebuff:'強力なデバフ',debuff:'汎用デバフ',miss:'Miss',
     blockGuard:'ブロック成功',blockBreak:'ブロック破壊',hpHeal:'HP回復',
     statusClear:'状態解除',blockGain:'ブロック獲得',turnStart:'ターン開始',
+    queueCard:'カード予約',unqueueCard:'予約解除',
   }).map(([key,label])=>({...selectedTake(key),label}));
   const attackTiming={
     enemySlash:impactSound('slice',{source:'enemyIntent'}).delayMs,
@@ -148,7 +156,29 @@ function buildCatalog(){
     blockGap:BLOCK_SOUND_GAP_MS,
     sliceGain:SE_MIX.slice.gain,
   };
-  const html=source('page.html').replace('/*COUNT*/',String(count)).replace('/*SOUND_DATA*/',()=>JSON.stringify({families,rows,turnVariants,softLevels,sheets,adopted,block,attackTiming,endTurn:selectedTake('endTurn'),encounterIds:encounterRows.map(r=>r[0]),battleFamilies,battleIds:battleRows.map(r=>r[0]),polished})).replace('/*PLAYER*/',()=>renderer+'\n'+source('player.js').replace('/*MIX*/',()=>source('mix.js')+'\n'+source('effects.js')+'\n'+source('slimes.js')));
+  const waterIds=[...waterRows,...wetRows].map(r=>r[0]);
+  // Resolve current sounds from game data, including the colony's two-layer cues.
+  const waterMoves={
+    gurgle:['jiggle'], wobble:['jiggle','jiggle'], adhere:['cling','cling'],
+    soak:['parasite','parasiteV'], slip:['intrusion','intrudedV'],
+    pounce:['jump','ramming'], spit:['mucus','mucus'], corrode:['ooze','acidOoze'],
+    syrup:['ooze','aphrodisiacOoze','aphrodisiacSlime'],
+    deluge:['cover','cover','slimeColony'], twin:['dual','doubleParasite','slimeColony'],
+    surf:['sea','acidSea','slimeColony'],
+  };
+  const waterPlan=waterIds.map(id=>{
+    const base=id.replace(/Wet$/,'');
+    const [move,intent,actor='slime']=waterMoves[base];
+    const cue=intentSound(actor,intent,true);
+    if(intent)assert(cue,'Missing reference '+id);
+    const layers=typeof cue==='string'?[{sound:cue}]:cue??[];
+    const current=layers.map(({sound,delayMs=0,gain=1})=>{
+      const take=selectedTake(sound);
+      return {...take,delayMs,gain:gain*take.gain};
+    });
+    return {id,base,move,actor,current};
+  });
+  const html=source('page.html').replace('/*COUNT*/',String(count)).replace('/*SOUND_DATA*/',()=>JSON.stringify({families,rows,turnVariants,softLevels,sheets,adopted,block,waterPlan,attackTiming,endTurn:selectedTake('endTurn'),encounterIds:encounterRows.map(r=>r[0]),battleFamilies,battleIds:battleRows.map(r=>r[0]),polished})).replace('/*PLAYER*/',()=>renderer+'\n'+source('player.js').replace('/*MIX*/',()=>source('mix.js')+'\n'+source('effects.js')+'\n'+source('slimes.js')+'\n'+source('water.js')));
   const script=html.split('<script>')[1].split('</script>')[0];
   new Function(script);
   assert.equal(html.match(/data:audio\/mpeg;base64,/g).length,count);

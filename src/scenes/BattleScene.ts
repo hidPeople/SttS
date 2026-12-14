@@ -1,5 +1,5 @@
 import { playSe } from '../platform/soundEffects';
-import { BLOCK_SOUND_GAP_MS, ENEMY_SELECTION_SOUNDS, impactSound, intentSound } from '../data/soundEffects';
+import { BLOCK_SOUND_GAP_MS, ENEMY_SELECTION_SOUNDS, STATUS_TRIGGER_SOUNDS, impactSound, intentSound } from '../data/soundEffects';
 import { passiveCardEpBonus } from '../models/passiveEffects';
 import { TipPanel } from '../ui/tipPanel';
 import { BattleLogPaper } from '../ui/battleLogPaper';
@@ -3675,6 +3675,8 @@ export class BattleScene extends Phaser.Scene {
 
     const runnableEffects = this.statusTriggerEffectsForRun(entry.trigger, options);
     if (runnableEffects.length > 0) {
+      const sound = STATUS_TRIGGER_SOUNDS[entry.status];
+      if (sound) playSe(sound);
       await this.pulseStatusIcon(entry.owner, entry.status);
     }
     this.addFlavorEvent(entry.definition.flavors, FLAVOR_EVENTS.Status.Trigger, triggerContext);
@@ -5368,7 +5370,7 @@ export class BattleScene extends Phaser.Scene {
     if (!this.canRequestCard(view)) return;
     const index = this.queuedCards.findIndex(entry => entry.uid === view.card.uid);
     if (index >= 0) {
-      playSe('back');
+      playSe('unqueueCard');
       this.queuedCards.splice(index, 1);
       this.refreshQueuedCardBadges();
       this.refreshSaveMenuAvailability();
@@ -5391,6 +5393,7 @@ export class BattleScene extends Phaser.Scene {
     const target = needsTarget
       ? this.cardPrimaryTargetEnemy(card.definition, this.enemy) : undefined;
     this.queuedCards.push({ uid: card.uid, definition: card.definition, selected: this.enemy, target });
+    playSe('queueCard');
     this.refreshQueuedCardBadges();
     this.refreshSaveMenuAvailability();
   }
@@ -6294,7 +6297,7 @@ export class BattleScene extends Phaser.Scene {
   ): Promise<void> {
     const releasePortrait = this.beginPlayerPortraitFactor('orgasm');
     try {
-      await this.registerPlayerOrgasmInCycle();
+      await this.registerPlayerOrgasmInCycle(flashCount);
       const baseRecoveryEp = this.nextPlayerEpRecoveryValue();
       const recoveryEp = this.playerOrgasmRecoveryValueAfterReserveEffects(baseRecoveryEp);
 
@@ -6345,7 +6348,7 @@ export class BattleScene extends Phaser.Scene {
   private async resolveContinuousPlayerOrgasm(stepDuration: number, burst: OrgasmPresentation, relicHits: OrgasmRelicHit[], lastHit?: symbol): Promise<void> {
     const releasePortrait = this.beginPlayerPortraitFactor('orgasm');
     try {
-      await this.registerPlayerOrgasmInCycle();
+      await this.registerPlayerOrgasmInCycle(0);
       const baseRecoveryEp = this.nextPlayerEpRecoveryValue();
       const recovery = this.playerOrgasmRecoveryValueAfterReserveEffects(baseRecoveryEp);
       if (lastHit) await this.flashPlayerPeak(ORGASM_BASE_FLASH_COUNT, recovery, lastHit);
@@ -6526,9 +6529,12 @@ export class BattleScene extends Phaser.Scene {
     await this.animateEpFillTo(this.playerBars, this.player.ep, this.playerEffectiveMaxEp(), 'player', 320);
   }
 
-  private async registerPlayerOrgasmInCycle(): Promise<void> {
+  private async registerPlayerOrgasmInCycle(flashCount: number): Promise<void> {
     this.playerOrgasmsThisCycle += 1;
-    if (this.player.relicIds.includes(PORTRAIT_SIGIL_EFFECT.requiredRelic) && this.portraitSigil?.play()) playSe('orgasmSigil');
+    // 最終回の点滅延長には影響されず、通常の点滅数が1回になったら音だけ止める。
+    if (this.player.relicIds.includes(PORTRAIT_SIGIL_EFFECT.requiredRelic) && this.portraitSigil?.play()) {
+      if (flashCount > 1) playSe('orgasmSigil');
+    }
 
     if (this.playerOrgasmsThisCycle >= 20) {
       if (!this.player.hasStatus('MultipleOrgasmsTorture')) {

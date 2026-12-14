@@ -1,5 +1,6 @@
 // The move selects the sound. The actor and attack attribute select only the visual.
 const slimeSounds={
+  waterWall:['deluge',0],twinVortex:['twin',1],boilingSea:['surf',0],
   impact:['mucus',3],splat:['mucus',0],body:['mucus',1],acid:['mucus',2],
   fizz:['aphrodisiacMucus',0],sweet:['aphrodisiacMucus',1],thick:['aphrodisiacMucus',2],
   magic:['aphrodisiacMucus',3],squeeze:['epDrops',1]
@@ -10,14 +11,14 @@ const sharedMoves=[
   {id:'cling',title:'まとわりつき'},
   {id:'jiggle',title:'蠢き',first:'body'},
   {id:'ooze',title:'酸性粘液',first:'acid',kind:'hp',art:'love',amount:3},
-  {id:'parasite',title:'寄生 V・A',first:'squeeze'},
+  {id:'parasite',title:'寄生 V・A',first:'twinVortex'},
   {id:'intrusion',title:'侵入 V・A',first:'sweet'}
 ];
 const colonyMoves=[
-  {id:'cover',title:'覆いかぶさる（成功）',first:'impact',second:'splat',delay:0,volume:100,art:'mucus'},
+  {id:'cover',title:'覆いかぶさる（成功）',first:'waterWall',art:'mucus'},
   {id:'fail',title:'覆いかぶさる（失敗）',first:'magic',kind:'miss'},
-  {id:'dual',title:'両穴寄生',first:'squeeze',second:'squeeze',delay:95,volume:46},
-  {id:'sea',title:'酸性粘液の海',first:'fizz',second:'acid',delay:75,volume:85,art:'love',kind:'hp',amount:10}
+  {id:'dual',title:'両穴寄生',first:'twinVortex',second:'twinVortex',delay:95,volume:46},
+  {id:'sea',title:'酸性粘液の海',first:'boilingSea',art:'love',kind:'hp',amount:10}
 ];
 const actorNames={slime:'スライム',aphrodisiacSlime:'媚毒スライム',slimeColony:'スライム群生体'};
 const tuning=Object.fromEntries(colonyMoves.filter(m=>m.second).map(m=>[m.id,{delay:m.delay,volume:m.volume}]));
@@ -30,7 +31,7 @@ const soundName=key=>{
 function availableMoves(){
   const pink=actor==='aphrodisiacSlime';
   const moves=sharedMoves.map(m=>{
-    if(m.id==='cling')return {...m,first:cling};
+    if(m.id==='cling')return {...m,first:cling||(pink?'thick':'acid')};
     if(pink && m.id==='mucus')return {...m,art:'aphrodisiacMucus'};
     if(pink && m.id==='ooze')return {...m,title:'媚毒粘液',first:'thick'};
     return m;
@@ -100,13 +101,13 @@ function selectMove(id){
   $('retryMove').disabled=!m.first;
   const box=$('tune');
   if(m.id==='cling'){
-    box.innerHTML='<label>仮の割り当て <select id="clingSound"><option value="">未決定（無音）</option>'+Object.keys(slimeSounds).map(k=>'<option value="'+k+'">'+soundName(k)+'</option>').join('')+'</select></label><p class="hint">通常種と媚毒種の両方で試せます。再読み込みで未決定に戻ります。</p>';
+    box.innerHTML='<label>仮の割り当て <select id="clingSound"><option value="">本体の設定</option>'+Object.keys(slimeSounds).map(k=>'<option value="'+k+'">'+soundName(k)+'</option>').join('')+'</select></label><p class="hint">通常種と媚毒種の両方で試せます。再読み込みで本体の設定に戻ります。</p>';
     $('clingSound').value=cling;
     $('clingSound').onchange=e=>{
       cling=e.target.value;
-      $('move-cling').outerHTML=moveLine({...m,first:cling});
+      $('move-cling').outerHTML=moveLine(availableMoves().find(move=>move.id===id));
       stopPlayback();selectMove(id);
-      if(cling)playMoves([id]);
+      playMoves([id]);
     };
     return;
   }
@@ -132,7 +133,7 @@ function renderMoves(){
   const list=(key,title,group)=>'<div class="fxBox moveList"><div class="bar flex between"><h2>'+title+'</h2><button class="btn" data-all="'+key+'">'+icon('play')+'順に再生</button></div>'+group.map(moveLine).join('')+'</div>';
   $('fxGrid').innerHTML='<div class="moveCol">'+list('normal',actorNames[actor],moves.filter(m=>m.actor===actor))+list('colony','スライム群生体・専用技',moves.filter(m=>m.actor!==actor))+'</div>'+
     '<div class="fxBox movePreview"><div class="bar flex between"><h2 id="moveName"></h2></div><canvas id="moveCanvas" width="1024" height="368"></canvas><div class="flex between soundtrack"><b id="moveSounds"></b><button id="retryMove" class="btn dark">'+icon('play')+'もう一度</button></div><div id="tune"></div></div>';
-  $('fxNote').textContent='通常種は酸性粘液と媚毒粘液だけ音を変更。群生体の二重再生は技ごとに調整できます。未決定の技は順に再生するときに飛ばします。';
+  $('fxNote').textContent='まとわりつきは通常種と媚毒種で音が変わります。両穴寄生は2音目の遅れと音量を調整できます。';
   selectMove(selectedMove);
   clearMove();
   all('[data-actor]').forEach(b=>b.onclick=()=>{
@@ -148,6 +149,5 @@ $('fxGrid').addEventListener('click',event=>{
   if(!b)return;
   const id=b.dataset.move;
   selectMove(id);
-  if(id==='cling'&&!cling){stopPlayback();$('clingSound').focus()}
-  else playMoves([id]);
+  playMoves([id]);
 });

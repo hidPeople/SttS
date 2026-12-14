@@ -1,3 +1,5 @@
+import { playSe } from '../platform/soundEffects';
+import { OVERLAY_SOUNDS } from '../data/soundEffects';
 import type Phaser from 'phaser';
 import { PORTRAIT_OVERLAY_RULES, PORTRAIT_OVERLAY_STYLE as style, type PortraitOverlayRule } from '../data/epPresentation';
 import { DEFAULT_PORTRAIT_EP_POINTS } from '../data/characterPortraits';
@@ -55,6 +57,9 @@ export class PortraitOverlay {
       const files = chooseOverlayFiles(families.get(material) ?? [], group.map(p => p.part), previous, Math.random, group[0].rule.excludeByPart);
       files.forEach((file, i) => { if (file) selected.set(group[i], file); });
     }
+    // 同時に複数部位へ付く場合も一度。復元や立ち絵の差し替えでは鳴らさない。
+    const sound = [...selected.keys()].map(p => OVERLAY_SOUNDS[p.rule.material]).find(Boolean);
+    if (sound) playSe(sound);
     for (const placement of placements) {
       const file = selected.get(placement);
       if (!file) continue;

@@ -44,6 +44,8 @@ test('new definitions choose active effects before removal and follow nested sta
 
 test('status cues distinguish beneficial effects, temporary debuffs, important and action-changing effects', () => {
   for (const [sound, ids] of Object.entries({
+    slimeIntrusion: ['IntrudedV','IntrudedA','IntrudedM'],
+    slimeInfestation: ['InfestedA_Slime','InfestedV_Slime','InfestedA_AphrodisiacSlime','InfestedV_AphrodisiacSlime'],
     buff: ['Focused', 'Escaping', 'PleasureReflection'],
     strongDebuff: ['Starvation', 'ExtremeFatigue', 'Charm', 'Bound', 'Binding', 'Fainted', 'Horny', 'OrgasmsHell'],
     debuff: ['Aphrodisiac', 'MultipleOrgasms', 'SensitivityTransfer'],
