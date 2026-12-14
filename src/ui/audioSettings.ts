@@ -6,19 +6,19 @@ import { SETTINGS_STATE } from '../models/localization';
 import { GAME_FONT } from './fonts';
 import { CachedCrayonPatch, CRAYON_COLORS } from './crayon';
 import { KeyboardNavigation } from './keyboardNavigation';
-import { onBackdropClick, onButtonClick } from './pointerActions';
+import { openMenuPage } from './menuPage';
+import { onButtonClick } from './pointerActions';
 
-/** Shared modal contents; caller retains its existing modal/back-navigation scope. */
-export function createAudioSettings(
-  scene: Phaser.Scene, back: () => void,
-  shade = scene.add.rectangle(640, 360, 1280, 720, 0x050607, 0.7).setInteractive(),
-): Phaser.GameObjects.Container {
-  const root = scene.add.container(0, 0).setDepth(7000);
-  onBackdropClick(shade, back);
+export function openAudioSettings(menu: Phaser.GameObjects.Container): void {
+  openMenuPage(menu, populateAudioSettings);
+}
+
+function populateAudioSettings(root: Phaser.GameObjects.Container, back: () => void): void {
+  const scene = root.scene;
   const ui = (en: string, ja: string) => SETTINGS_STATE.language === 'ja' ? ja : en;
   const label = (x: number, y: number, value: string, size = 22) => scene.add.text(x, y, value, { fontFamily: GAME_FONT, fontSize: `${size}px`, color: '#f8fafc' }).setOrigin(0.5);
   const panel = new CachedCrayonPatch(scene, 640, 360, 700, 520, 0x242a33, 1, { menuPaper: true }).setInteractive();
-  root.add([shade, panel, label(640, 144, ui('Audio', '音量設定'), 30)]);
+  root.add([panel, label(640, 144, ui('Audio', '音量設定'), 30)]);
   const nav = KeyboardNavigation.for(scene);
   const button = (x: number, y: number, width: number, value: string, action: () => void) => {
     const bg = new CachedCrayonPatch(scene, x, y, width, 42, CRAYON_COLORS.button, 1, { surface: 'button' }).setInteractive({ useHandCursor: true });
@@ -71,10 +71,7 @@ export function createAudioSettings(
     return items[index < 0 ? 0 : (index + (direction === 'left' || direction === 'up' ? -1 : 1) + items.length) % items.length];
   };
   nav.setScopeMove(root, move);
-  // Parent modal is assigned by the caller after construction.
-  let parentScope: Phaser.GameObjects.Container | undefined;
-  scene.events.once('postupdate', () => { if (root.active && root.parentContainer) { parentScope = root.parentContainer; nav.setScopeMove(parentScope, move); } });
-  root.once('destroy', () => { nav.clearScopeMove(root); if (parentScope) nav.clearScopeMove(parentScope); });
+  root.once('destroy', () => nav.clearScopeMove(root));
   const checkbox = (key: 'orgasmSe' | 'pauseOnBlur', y: number, text: string) => {
     const caption = label(0, y, text, 20).setOrigin(0, 0.5);
     const left = 640 - (caption.width + 36) / 2;
@@ -99,5 +96,4 @@ export function createAudioSettings(
   button(640, 562, 200, ui('Back', '戻る'), back);
   const refresh = () => refreshers.forEach(fn => fn());
   const unsubscribe = USER_SETTINGS.subscribe(refresh); root.once('destroy', unsubscribe); refresh();
-  return root;
 }

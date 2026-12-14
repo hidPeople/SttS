@@ -1,9 +1,10 @@
-import { createMenuConfirmation } from '../ui/menuConfirmation';
+import { closeMenuPage, openMenuPage } from '../ui/menuPage';
+import { openMenuConfirmation } from '../ui/menuConfirmation';
 import { openPanel, startScreen } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
 import { TipPanel } from '../ui/tipPanel';
 import { battleBgm } from '../models/bgm';
-import { createAudioSettings } from '../ui/audioSettings';
+import { openAudioSettings } from '../ui/audioSettings';
 import { BattleVoice } from '../platform/battleVoice';
 import { BGM } from '../platform/bgm';
 import { onPrimaryClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
@@ -71,7 +72,6 @@ export class RewardScene extends Phaser.Scene {
   private cardRewardViews: { id: string; container: Phaser.GameObjects.Container; hitArea: Phaser.GameObjects.Rectangle; statusText: Phaser.GameObjects.Text; refreshDescription: () => void; selectionGlow: CardSelectionGlow }[] = [];
   private relicRewardViews: { id: string; container: Phaser.GameObjects.Container; hitArea: Phaser.GameObjects.Rectangle; statusText: Phaser.GameObjects.Text }[] = [];
   private modalOverlay!: Phaser.GameObjects.Container;
-  private confirmation?: Phaser.GameObjects.Container;
   private modalBack?: () => void;
   private tooltip!: TipPanel;
   private relayedTooltip = false;
@@ -109,7 +109,7 @@ export class RewardScene extends Phaser.Scene {
       this.goBack(); return true;
     });
     KeyboardNavigation.for(this).configure({
-      scope: () => this.confirmation ?? (this.modalOverlay?.visible ? this.modalOverlay : undefined),
+      scope: () => this.modalOverlay?.visible ? this.modalOverlay : undefined,
       escape: () => this.goBack(),
     });
     this.tooltipHover = new HoverTooltip(this, () => {
@@ -592,23 +592,14 @@ export class RewardScene extends Phaser.Scene {
         () => this.returnToTitle(),
       );
     });
-    const audio = this.createButton(640, 498, 360, 42, this.uiText('Audio', '音量設定'), () => openPanel(this, () => {
-      this.modalOverlay.removeAll(true);
-      this.modalBack = () => this.showSettingsMenu();
-      this.modalOverlay.add(createAudioSettings(this, () => this.showSettingsMenu()));
-    }));
+    const audio = this.createButton(640, 498, 360, 42, this.uiText('Audio', '音量設定'), () => openAudioSettings(this.modalOverlay));
     const close = this.createButton(640, 560, 180, 38, this.uiText('Close', '閉じる'), () => this.hideModal(), true, 'back');
     this.modalOverlay.add([shade, panel, title, language, save, saveQuit, load, retry, help, titleButton, audio, close]);
     this.modalOverlay.setVisible(true);
   }
 
   private showHelpPage(): void {
-    openPanel(this, () => {
-      this.modalBack = () => this.showSettingsMenu();
-      this.modalOverlay.removeAll(true);
-      const shade = this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x050607, 0.58);
-      shade.setInteractive();
-      onPrimaryClick(shade, () => { playSe('back'); this.showSettingsMenu(); });
+    openMenuPage(this.modalOverlay, (page, close) => {
       const panel = this.add.rectangle(640, 360, 820, 520, 0x242a33, 0.98);
       panel.setStrokeStyle(3, 0x758195, 0.9);
       panel.setInteractive();
@@ -638,9 +629,8 @@ export class RewardScene extends Phaser.Scene {
         wordWrap: { width: 730, useAdvancedWrap: true },
         lineSpacing: 8,
       });
-      const back = this.createButton(640, 590, 220, 42, this.uiText('Back', '戻る'), () => this.showSettingsMenu(), true, 'back');
-      this.modalOverlay.add([shade, panel, title, text, back]);
-      this.modalOverlay.setVisible(true);
+      const back = this.createButton(640, 590, 220, 42, this.uiText('Back', '戻る'), close, true, 'back');
+      page.add([panel, title, text, back]);
     });
   }
 
@@ -682,10 +672,7 @@ export class RewardScene extends Phaser.Scene {
   }
 
   private showConfirmDialog(message: LocalizedText, onConfirm: () => void): void {
-    openPanel(this, () => {
-      this.confirmation = createMenuConfirmation(this.modalOverlay, message, onConfirm, this.createButton.bind(this));
-      this.confirmation.once('destroy', () => { this.confirmation = undefined; });
-    });
+    openMenuConfirmation(this.modalOverlay, message, onConfirm, this.createButton.bind(this));
   }
 
   private retryBattle(): void {
@@ -712,8 +699,8 @@ export class RewardScene extends Phaser.Scene {
 
   private goBack(): void {
     playSe(this.modalOverlay?.visible ? 'back' : 'menu');
-    if (this.confirmation) this.confirmation.destroy();
-    else if (this.modalOverlay?.visible) (this.modalBack ?? (() => this.hideModal()))();
+    if (closeMenuPage(this.modalOverlay)) return;
+    if (this.modalOverlay?.visible) (this.modalBack ?? (() => this.hideModal()))();
     else this.showSettingsMenu();
   }
 

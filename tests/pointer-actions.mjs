@@ -6,7 +6,8 @@ import ts from 'typescript';
 import {createServer} from 'vite';
 const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
 const {onBackdropClick,onPrimaryClick,emitPrimaryClick,installPointerBack,pointerActionHandled,markPointerActionHandled}=await server.ssrLoadModule('/src/ui/pointerActions.ts');
-const {createMenuConfirmation}=await server.ssrLoadModule('/src/ui/menuConfirmation.ts');
+const {menuScope,openMenuPage,closeMenuPage}=await server.ssrLoadModule('/src/ui/menuPage.ts');
+const {openMenuConfirmation}=await server.ssrLoadModule('/src/ui/menuConfirmation.ts');
 await server.close();
 
 test('only left clicks activate controls; keyboard confirmation ignores the last physical button',()=>{
@@ -50,54 +51,70 @@ test('right click runs one back action, delegates novel input and removes listen
 function sceneClass(name) {
  const file=`src/scenes/${name}.ts`,source=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true);
  const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text===name);
- const goBack=cls.members.filter(n=>['goBack','showConfirmDialog'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n');
- const code=ts.transpileModule(`class Harness {${goBack}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
- return {Harness:new Function('playSe','openPanel','createMenuConfirmation',code+';return Harness;')(()=>{},(_scene,show)=>show(),createMenuConfirmation),cls,source};
+ const methods=cls.members.filter(n=>['goBack','showConfirmDialog','showHelpPage'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n');
+ const code=ts.transpileModule(`class Harness {${methods}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
+ const deps={playSe:()=>{},openMenuConfirmation,openMenuPage,closeMenuPage,onPrimaryClick,
+  GAME_FONT:'',SETTINGS_STATE:{language:'ja'},TURN_START_EP_RECOVERY:1,TURN_START_DRAW_COUNT:5,
+  cardTermDescription:()=>'',RUN_STATE:{relicIds:[]}};
+ return new Function(...Object.keys(deps),code+';return Harness;')(...Object.values(deps));
 }
 
 test('Escape and right-click back follow the modal cancel action before closing menus',()=>{
  for(const name of ['BattleScene','RewardScene','DefeatEventScene']) {
-  const {Harness,cls,source}=sceneClass(name),h=new Harness(),calls=[];
+  const Harness=sceneClass(name),h=new Harness(),calls=[];
   Object.assign(h,{modalOverlay:{visible:true},modalBack:()=>calls.push('no'),hideModal:()=>calls.push('close'),showSettingsMenu:()=>calls.push('settings')});
   h.goBack();assert.deepEqual(calls,['no']);
   h.modalBack=()=>h.hideModal();h.goBack();assert.deepEqual(calls,['no','close']);
   h.modalOverlay.visible=false;h.goBack();assert.equal(calls.at(-1),'settings');
-  const help=cls.members.find(n=>n.name?.getText(source)==='showHelpPage').getText(source);
-  assert.match(help,/this\.modalBack = \(\) => this\.showSettingsMenu\(\)/);
  }
 });
 
 
-test('menu confirmations keep the parent menu on confirm, No, backdrop and back',()=>{
+test('help and confirmations preserve settings and restore its input scope on every back path',()=>{
  for(const name of ['BattleScene','RewardScene','DefeatEventScene']){
-  const {Harness}=sceneClass(name),h=new Harness(),actions=[];
+  const Harness=sceneClass(name),h=new Harness(),actions=[];
   const control=()=>Object.assign(new EventEmitter(),{
    setInteractive(){return this;},setStrokeStyle(){return this;},setOrigin(){return this;},
   });
   const menu={scene:h,visible:true,children:['settings'],add(dialog){this.children.push(dialog);}};
   h.modalOverlay=menu;
+  h.uiText=en=>en;
+  h.centerStyle=h.centerTextStyle=()=>({});
+  h.player={relicIds:[]};
   h.modalBack=()=>actions.push('close settings');
   h.add={rectangle:control,text:control,container:()=>Object.assign(new EventEmitter(),{
-   add(children){this.children=children;},
+   children:[],add(children){this.children.push(...[children].flat());},
    destroy(){menu.children.splice(menu.children.indexOf(this),1);this.emit('destroy');},
   })};
   h.createModalButton=h.createButton=(_x,_y,_w,_h,_label,activate)=>({activate});
+  for(const back of ['button','backdrop','escape']){
+   h.showHelpPage();
+   const page=menuScope(menu);
+   assert.notEqual(page,menu);
+   assert.deepEqual(menu.children,['settings',page]);
+   if(back==='button')page.children.at(-1).activate();
+   else if(back==='backdrop')for(const event of ['pointerdown','pointerup'])page.children[0].emit(event,{button:0,downTime:10});
+   else h.goBack();
+   assert.equal(menuScope(menu),menu);
+   assert.deepEqual(menu.children,['settings']);
+   assert.deepEqual(actions,[]);
+  }
   const open=()=>{
    h.showConfirmDialog('continue?',()=>actions.push('confirm'));
-   assert.deepEqual(menu.children,['settings',h.confirmation]);
-   return h.confirmation.children;
+   assert.deepEqual(menu.children,['settings',menuScope(menu)]);
+   return menuScope(menu).children;
   };
   open().at(-1).activate();
-  assert.equal(h.confirmation,undefined);
+  assert.equal(menuScope(menu),menu);
   const shade=open()[0];
   for(const event of ['pointerdown','pointerup'])shade.emit(event,{button:0,downTime:8});
-  assert.equal(h.confirmation,undefined);
+  assert.equal(menuScope(menu),menu);
   open();h.goBack();
   assert.deepEqual(menu.children,['settings']);
   assert.deepEqual(actions,[]);
   open().at(-2).activate();
   assert.deepEqual(actions,['confirm']);
-  assert.deepEqual(menu.children,['settings',h.confirmation]);
+  assert.deepEqual(menu.children,['settings',menuScope(menu)]);
   h.goBack();h.goBack();
   assert.deepEqual(actions,['confirm','close settings']);
  }

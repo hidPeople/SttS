@@ -1,3 +1,4 @@
+import { menuScope } from './menuPage';
 import { syncPanelScope } from './navigation';
 import { emitPrimaryClick } from './pointerActions';
 import Phaser from 'phaser';
@@ -88,7 +89,7 @@ export class KeyboardNavigation {
     for (let node: Phaser.GameObjects.GameObject | null = object; node; node = node.parentContainer) {
       if ('visible' in node && !node.visible && !(item.reveal && node !== this.scope)) return false;
     }
-    const scope = this.options.scope?.();
+    const scope = menuScope(this.options.scope?.());
     return !scope || this.within(object, scope);
   }
   private topScene(): boolean { return this.scene.game.scene.getScenes(true).slice(-1)[0] === this.scene; }
@@ -176,7 +177,7 @@ export class KeyboardNavigation {
     }
   }
   private update(): void {
-    const scope = this.options.scope?.();
+    const scope = menuScope(this.options.scope?.());
     if (scope !== this.scope) { this.clear(); this.scope = scope; syncPanelScope(this.scene, scope); }
     if (this.selected && !this.available(this.selected)) this.clear();
     this.outline.clear();
