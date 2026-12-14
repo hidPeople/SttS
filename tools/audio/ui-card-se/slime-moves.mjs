@@ -101,6 +101,7 @@ function options(cue){
   });
 }
 
+const sharedStatuses=new Map();
 const actors=['slime','aphrodisiacSlime','slimeColony','grunt','ForcedOrgasmMachine'].map(id=>{
   const enemy=ENEMY_DEFINITIONS[id],moves=new Map(),statuses=new Set();
   const group=id==='grunt'?[enemy,ENEMY_DEFINITIONS.prologueGrunt]:[enemy];
@@ -119,20 +120,17 @@ const actors=['slime','aphrodisiacSlime','slimeColony','grunt','ForcedOrgasmMach
       const damage=intent.effects.filter(e=>e.target==='player' && ['epDamage','hpDamage'].includes(e.kind));
       const part=intent.effects.find(e=>/^Insert[VAM]$/.test(e.status))?.status.slice(-1)??'';
       const title=intent.label.ja+part;
-      const name=intent.id??title;
-      // Generic hits are separate events. Never combine a later strike with the first hit.
-      for(const [index,hit] of (success||!damage.length?[damage[0]]:damage).entries()){
-        const art=hit?.attackAttribute;
-        const impact=impactSound(art,{source:'enemyIntent',sourceId:definition.id,intent});
-        const cue=success??(art==='love'?(hit.amount>=4?'loveMany':'love'):impact?.sound);
-        const suffix=failure?'（成功）':!success&&damage.length>1?(hit.kind==='hpDamage'?'（打撃）':'（ハート）'):'';
-        add(name+(index?'.'+index:''),title+suffix,mode,cue,{
-          art,amount:hit?.amount??1,kind:!hit?'miss':hit.kind==='hpDamage'?'hp':'ep',
-          startMs:success?0:impact?.delayMs??0,
-          loop:typeof success==='string'?SE_MIX[success]?.intentLoop:undefined,
-          sprite:id==='grunt'&&(part||intent.id||key==='intents_E')?'gruntCharm':id,
-        });
-      }
+      // Retain the keys used for drafts before these moves had intent IDs.
+      const name=['insertV','insertA','lustfulThrust'].includes(intent.id)?title:intent.id??title;
+      const hit=damage[0],art=hit?.attackAttribute;
+      const impact=impactSound(art,{source:'enemyIntent',sourceId:definition.id,intent});
+      const cue=success??(art==='love'?(hit.amount>=4?'loveMany':'love'):impact?.sound);
+      add(name,title+(failure?'（成功）':''),mode,cue,{
+        art,amount:hit?.amount??1,kind:!hit?'miss':hit.kind==='hpDamage'?'hp':'ep',
+        startMs:success?0:impact?.delayMs??0,
+        loop:typeof success==='string'?SE_MIX[success]?.intentLoop:undefined,
+        sprite:id==='grunt'&&(part||intent.id||key==='intents_E')?'gruntCharm':id,
+      });
       if(failure)add(name+'.miss',title+'（失敗）',mode,failure);
     }
   }
@@ -148,6 +146,11 @@ const actors=['slime','aphrodisiacSlime','slimeColony','grunt','ForcedOrgasmMach
     if(!tone)continue;
     const def=STATUS_DESCRIPTIONS[status];
     const cue=statusApplicationSound(status,def,tone);
+    if(/^Insert[VAM]$/.test(status)){
+      sharedStatuses.set(status,{code:'common.apply.'+status,title:def.name.ja+'の付与',modes:['全敵共通'],
+        options:options(cue),kind:'miss',sprite:'gruntCharm',notice:def.name.ja,tone});
+      continue;
+    }
     add('apply.'+status,def.name.ja+'の付与','状態付与',cue,{notice:def.name.ja,tone});
   }
   const infestation=[...statuses].find(status=>STATUS_TRIGGER_SOUNDS[status]);
@@ -162,8 +165,9 @@ const actors=['slime','aphrodisiacSlime','slimeColony','grunt','ForcedOrgasmMach
 const {enemyPulseTimes}=await data('ui/ribbonMotion');
 const pulses=enemyPulseTimes.map(p=>Math.round(p.startMs));
 const afterPulses=enemyPulseTimes.map(p=>Math.round(p.endMs));
-actors.push({id:'common',title:'共通（EP放出・ハート）',moves:[
-  {code:'common.release',title:'EP放出（汎用）',modes:['通常時'],options:[[]],kind:'release',pulses},
+actors.push({id:'common',title:'共通（挿入付与・EP放出・ハート）',moves:[
+  ...sharedStatuses.values(),
+  {code:'common.release',title:'EP放出（汎用）',modes:['全敵共通'],options:options('enemyRelease'),kind:'release',pulses},
   {code:'common.oral',title:'嚥下（M条件・放出後）',modes:['M自傷カード・挿入M'],options:options('swallow'),kind:'release',pulses:afterPulses},
   ...[1,4].map(n=>({code:'common.heart'+n,title:'ハート（'+(n===1?'1～3個':'4個以上')+'）',
     modes:['EPダメージ'],options:options(n===1?'love':'loveMany'),kind:'ep',art:'love',amount:n,sprite:'grunt'})),
@@ -171,7 +175,7 @@ actors.push({id:'common',title:'共通（EP放出・ハート）',moves:[
 const moves=actors.flatMap(a=>a.moves);
 assert.equal(new Set(moves.map(m=>m.code)).size,moves.length);
 for(const m of moves){
-  assert(m.options.length && (m.code==='common.release'||m.options.every(l=>l.length)),m.code);
+  assert(m.options.length && m.options.every(l=>l.length),m.code);
 }
 const renderer=bundle('preview.ts',{platform:'browser',format:'iife',globalName:'preview',
   define:{'import.meta.url':'"file:///src/data/sprites.ts"'}});

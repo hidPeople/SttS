@@ -91,7 +91,7 @@ test('simultaneous notices are sorted by ID and spaced, with distinct portrait r
     },
   };
   const notices = new StatusLabels(scene, (_, id) => ({ x: 200, y: 300, right: 290, direction: { InsertA: 1, InsertV: -1 }[id] }));
-  for (const id of ['InsertV', 'Aftershocks', 'InsertA', 'Charm']) notices.add({}, id);
+  for (const id of ['InsertV', 'Aftershocks', 'InsertA', 'Charm']) notices.add({}, id, id === 'InsertV' ? 'wetThread' : undefined);
   scene.events.emit('postupdate');
   assert.deepEqual(labels, ['誘惑']);
   assert.deepEqual(sounds, ['strongDebuff']);
@@ -102,7 +102,7 @@ test('simultaneous notices are sorted by ID and spaced, with distinct portrait r
   assert.deepEqual(labels, ['誘惑', '挿入A']);
   timers.shift()();
   assert.deepEqual(labels, ['誘惑', '挿入A', '挿入V']);
-  assert.deepEqual(sounds, ['strongDebuff', 'strongDebuff', 'strongDebuff']);
+  assert.deepEqual(sounds, ['strongDebuff', 'lowSuction']);
   assert.deepEqual(masks, [[168, 118], [4, 228]]);
   for (const [i, startX, edge] of [[1, 168, 286], [2, 232, 4]]) {
     const { x, ease, duration } = chains[i].tweens[0];

@@ -1018,6 +1018,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>walk</code> | 必須 | <code>string</code> |  |
 | <code>cellStep</code> | 必須 | <code>string</code> |  |
 | <code>tvNoise</code> | 必須 | <code>string</code> |  |
+| <code>enemyRelease</code> | 必須 | <code>string[]</code> |  |
 | <code>swallow</code> | 必須 | <code>string[]</code> |  |
 | <code>hideText</code> | 必須 | <code>string</code> |  |
 | <code>showText</code> | 必須 | <code>string</code> |  |
@@ -1072,6 +1073,18 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>colonyCall</code> | 必須 | <code>string</code> |  |
 | <code>twinVortex</code> | 必須 | <code>string</code> |  |
 | <code>boilingSea</code> | 必須 | <code>string</code> |  |
+| <code>muffledSpray</code> | 必須 | <code>string</code> |  |
+| <code>muffledSuction</code> | 必須 | <code>string</code> |  |
+| <code>muffledGurgle</code> | 必須 | <code>string</code> |  |
+| <code>wetThread</code> | 必須 | <code>string</code> |  |
+| <code>lowSuction</code> | 必須 | <code>string</code> |  |
+| <code>lowDoubleGulp</code> | 必須 | <code>string</code> |  |
+| <code>twinSuction</code> | 必須 | <code>string</code> |  |
+| <code>lowTwinSuction</code> | 必須 | <code>string</code> |  |
+| <code>muffledDoubleGulp</code> | 必須 | <code>string</code> |  |
+| <code>deepDoubleGulp</code> | 必須 | <code>string</code> |  |
+| <code>smallPop</code> | 必須 | <code>string</code> |  |
+| <code>wetPop</code> | 必須 | <code>string</code> |  |
 | <code>slimeIntrusion</code> | 必須 | <code>string</code> |  |
 | <code>slimeInfestation</code> | 必須 | <code>string</code> |  |
 | <code>slimeWet</code> | 必須 | <code>string[]</code> |  |
@@ -1187,6 +1200,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>walk</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>cellStep</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>tvNoise</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>enemyRelease</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>swallow</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>hideText</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>showText</code> | 任意 | <code>Mix &#124; undefined</code> |  |
@@ -1236,6 +1250,18 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>colonyCall</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>twinVortex</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>boilingSea</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>muffledSpray</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>muffledSuction</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>muffledGurgle</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>wetThread</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>lowSuction</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>lowDoubleGulp</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>twinSuction</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>lowTwinSuction</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>muffledDoubleGulp</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>deepDoubleGulp</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>smallPop</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>wetPop</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>slimeIntrusion</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>slimeInfestation</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>slimeWet</code> | 任意 | <code>Mix &#124; undefined</code> |  |

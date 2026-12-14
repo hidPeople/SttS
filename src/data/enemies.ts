@@ -257,7 +257,7 @@ const GRUNT_DEFINITION: EnemyDefinition = {
     ],
     intents_E: [
       defineEnemyIntent({
-        label: l('Fuck', '挿入'),
+        id: 'insertV', label: l('Fuck', '挿入'),
         effects: [
           effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['V'] }),
           effect('epDamage', 'self', 6, { attackAttribute: 'love' }),
@@ -289,7 +289,7 @@ const GRUNT_DEFINITION: EnemyDefinition = {
         },
       }),
       defineEnemyIntent({
-        label: l('Fuck', '挿入'),
+        id: 'insertA', label: l('Fuck', '挿入'),
         effects: [
           effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['A'] }),
           effect('epDamage', 'self', 6, { attackAttribute: 'love' }),
@@ -301,7 +301,7 @@ const GRUNT_DEFINITION: EnemyDefinition = {
         },
       }),
       defineEnemyIntent({
-        label: l('Lustful Thrust', '欲情高速ピストン'),
+        id: 'lustfulThrust', label: l('Lustful Thrust', '欲情高速ピストン'),
         effects: [
           effect('epDamage', 'player', 6, { attackAttribute: 'love', epDamageParts: ['V'], epDamagePartMode: 'actorIntruded' }),
           effect('epDamage', 'self', 10, { attackAttribute: 'love' }),

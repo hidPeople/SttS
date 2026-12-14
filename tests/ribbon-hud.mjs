@@ -697,11 +697,12 @@ test('swallow follows each stream including the spray tail and the EP display de
      if(t===800){hud.cancelEnemyRelease();sources.epFill.displayWidth=0;}
      tick(40);
      const elapsed=t-delay;
-     assert.equal(overflowSounds.length-start,elapsed<462?0:elapsed<1204?1:2);
+     assert.deepEqual(overflowSounds.slice(start),[[0,'enemyRelease'],[462,'swallow'],[644,'enemyRelease'],[1204,'swallow']]
+       .filter(([ms])=>elapsed>=ms).map(([,cue])=>cue));
    }
    hud.startEnemyRelease();
    for(let i=0;i<45;i++)tick(40);
-   assert.deepEqual(overflowSounds.slice(start),['swallow','swallow']);
+   assert.deepEqual(overflowSounds.slice(start),['enemyRelease','swallow','enemyRelease','swallow','enemyRelease','enemyRelease']);
    hud.destroy();
  }
 });
@@ -713,7 +714,7 @@ test('another release does not cancel the previous delayed reaction',()=>{
  for(let t=40;t<=2800;t+=40){
    tick(40);
    if(t===800)hud.startEnemyRelease(true);
-   assert.equal(overflowSounds.length-start,[1082,1824,1882,2624].filter(ms=>ms<=t).length);
+   assert.equal(overflowSounds.slice(start).filter(s=>s==='swallow').length,[1082,1824,1882,2624].filter(ms=>ms<=t).length);
  }
  hud.destroy();
 });

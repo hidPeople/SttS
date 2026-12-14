@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { playSe } from '../platform/soundEffects';
-import { statusApplicationSound } from '../data/soundEffects';
+import { statusApplicationSound, type SoundCue } from '../data/soundEffects';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import type { StatusEffect } from '../models/types';
 import { localizeGameText } from '../models/gameText';
@@ -42,8 +42,8 @@ export function statusLabelAnchor(region: { x: number; y: number; width: number;
 
 /** Collect one frame of simultaneous applications before sorting; later batches stay in arrival order. */
 export class StatusLabels<T> {
-  private batch: { owner: T; id: StatusEffect }[] = [];
-  private queue: { owner: T; id: StatusEffect }[] = [];
+  private batch: { owner: T; id: StatusEffect; played?: SoundCue }[] = [];
+  private queue: { owner: T; id: StatusEffect; played?: SoundCue }[] = [];
   private spacing?: Phaser.Time.TimerEvent;
 
   constructor(private scene: Phaser.Scene, private anchor: (owner: T, id: StatusEffect) => Anchor | undefined) {
@@ -54,10 +54,10 @@ export class StatusLabels<T> {
     });
   }
 
-  add(owner: T, id: StatusEffect): void {
+  add(owner: T, id: StatusEffect, played?: SoundCue): void {
     if (STATUS_DESCRIPTIONS[id].visuals?.appliedLabel === 'hidden') return;
     if (!this.batch.length) this.scene.events.once('postupdate', this.flush, this);
-    this.batch.push({ owner, id });
+    this.batch.push({ owner, id, played });
   }
 
   private flush(): void {
@@ -70,12 +70,13 @@ export class StatusLabels<T> {
   private next(): void {
     this.spacing = undefined;
     while (this.queue.length) {
-      const { owner, id } = this.queue.shift()!;
+      const { owner, id, played } = this.queue.shift()!;
       const point = this.anchor(owner, id);
       const tone = statusLabelTone(id);
       if (!point || !tone) continue;
       const enterMs = point.direction ? CONNECTION_ENTER_MS : ENTER_MS;
-      playSe(statusApplicationSound(id, STATUS_DESCRIPTIONS[id], tone));
+      const sound = statusApplicationSound(id, STATUS_DESCRIPTIONS[id], tone);
+      if (sound !== played) playSe(sound);
       this.show(localizeGameText(STATUS_DESCRIPTIONS[id].name), COLORS[tone], point, enterMs);
       this.spacing = this.scene.time.delayedCall(enterMs + HOLD_MS + EXIT_MS, () => this.next());
       break;

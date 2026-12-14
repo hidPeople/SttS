@@ -116,9 +116,10 @@ test('EP flights choose A below four and B from four hearts across simultaneous 
  const dispose=installSoundEffects({createGain:()=>({gain:{},connect(){},disconnect(){}})});
  try {
    const {scene,tweens}=sceneFixture();
-   const fly=count=>flyEpHearts(scene,{origins:[{x:0,y:0}],countPerOrigin:count,destination:()=>({x:30,y:20})});
-   const tasks=[fly(0),fly(3)];await Promise.resolve();
+   const fly=(count,silent=false)=>flyEpHearts(scene,{silent,origins:[{x:0,y:0}],countPerOrigin:count,destination:()=>({x:30,y:20})});
+   const tasks=[fly(0),fly(3),fly(5,true)];await Promise.resolve();
    tasks.push(fly(2),fly(2));await Promise.resolve();
+   tasks.push(fly(4,true));await Promise.resolve();
    tasks.push(fly(4));await Promise.resolve();
    for(const tween of tweens)tween.complete();
    await Promise.all(tasks);

@@ -15,7 +15,9 @@ function valid(mix){
 try{
   const previous=JSON.parse(localStorage.getItem(storageKey)||'{}');
   for(const m of moves){
-    const saved=previous[m.code];
+    const saved=previous[m.code]??(m.code.startsWith('common.apply.')?
+      previous[m.code.replace('common.','grunt.')]??previous[m.code.replace('common.','ForcedOrgasmMachine.')]:
+      previous[m.code+'.1']);
     // Older drafts store a single array of layers.
     const options=valid(saved)?[saved]:saved;
     if(Array.isArray(options) && options.length && options.every(valid) &&
@@ -307,7 +309,7 @@ function select(next,hear=true,owner=actor){
     (move.pulses[0]===0?'放出開始時':'放出完了後')+'に1回ずつ、合計2回。候補の個別試聴では同じ音を2回鳴らします。':
     move.gain?'クリック時は本体と同じく基準音量の45%で再生します。':
     move.startMs?'攻撃開始から '+move.startMs+'ms 後に再生します。':
-    move.art==='love'&&actor.id==='grunt'?'基本ダメージ時のハート数を想定。実際の個数で音が変わります。':
+    move.art==='love'&&actor.id==='grunt'?'技の開始時に1回再生します。汎用のハート音・打撃音や、技と同じ付与音は重ねません。':
     move.title.includes('寄生')&&['通常','誘惑','拘束'].includes(move.modes[0])?'試聴では1回分を再生します。':'';
   updateMix();prepareSprite();
   if(hear)play([draw()]);

@@ -1,5 +1,5 @@
 import { playSe, repeatSe, loopIntentSe } from '../platform/soundEffects';
-import { BLOCK_SOUND_GAP_MS, SE_MIX, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, impactSound, intentSound } from '../data/soundEffects';
+import { BLOCK_SOUND_GAP_MS, SE_MIX, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, impactSound, intentAttackSound, intentSound } from '../data/soundEffects';
 import { passiveCardEpBonus } from '../models/passiveEffects';
 import { TipPanel } from '../ui/tipPanel';
 import { BattleLogPaper } from '../ui/battleLogPaper';
@@ -6027,6 +6027,7 @@ export class BattleScene extends Phaser.Scene {
         await this.animateEpFillTo(view.bars, enemy.ep, enemy.maxEp, 'enemy', 320, false, {
           damage: damageToMax,
           origins: [{ x: this.enemyEffectX(enemy), y: this.enemyEffectY(enemy) }],
+          silent: !!intentAttackSound(context),
           countPerOrigin: hearts.take(damageToMax),
           destination: () => ({ x: view.bars.epX, y: view.bars.epY }),
         });
@@ -6186,6 +6187,7 @@ export class BattleScene extends Phaser.Scene {
               damage: damageToMax,
               originKeys,
               origins: originKeys.map(part => portraitEpOrigin(this.playerBody, this.currentPortraitId, part, PORTRAIT_SCREEN_REGION)),
+              silent: !!intentAttackSound(context),
               countPerOrigin: 0,
               countsPerOrigin,
               partCount: hitParts.length,
@@ -6803,7 +6805,7 @@ export class BattleScene extends Phaser.Scene {
       this.intentAudio = undefined;
     }
     const showApplication = applied.changed && (!this.orgasmPresentation || this.orgasmPresentation.first(target, 'apply:' + appliedStatus));
-    if (showApplication) this.statusLabels?.add(target, appliedStatus);
+    if (showApplication) this.statusLabels?.add(target, appliedStatus, intentAttackSound(context));
     if (applied.changed && target instanceof Enemy && STATUS_DESCRIPTIONS[appliedStatus].sharesReceivedEp) {
       const gain = sharedStatusTurns(this.enemies, appliedStatus) - (this.player.statuses.get(appliedStatus) ?? 0);
       if (gain > 0) await this.applyStatusToCombatantWithTriggers(this.player, appliedStatus, gain, context);
@@ -7908,7 +7910,7 @@ export class BattleScene extends Phaser.Scene {
         const splitBreast = (key === 'B1' || key === 'B2') && hearts.originKeys?.includes(key === 'B1' ? 'B2' : 'B1');
         const maximum = splitBreast ? Math.ceil(limit / 2) : limit;
         if (count > 0) burst.sum(bars, 'hearts:' + key, count, total => {
-          void flyEpHearts(this, { origins: [origin], countPerOrigin: Math.min(total, maximum), destination: hearts.destination });
+          void flyEpHearts(this, { origins: [origin], countPerOrigin: Math.min(total, maximum), destination: hearts.destination, silent: hearts.silent });
         });
       });
       this.setEpFillImmediate(bars, ep, maxEp, true);

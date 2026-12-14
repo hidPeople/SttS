@@ -4,15 +4,9 @@ import {mkdtempSync,readFileSync,writeFileSync,unlinkSync,rmdirSync} from 'node:
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
-import {wetRows} from './wet.mjs';
+import {wetRows,wetTones as modes} from './wet.mjs';
 import {rate,makeSound} from './sounds.mjs';
 
-const modes=[
-  {name:'元音',code:'original'},
-  {name:'低め',code:'low',pitch:.76},
-  {name:'こもり',code:'soft',muffle:1510},
-  {name:'低め＋こもり',code:'deep',pitch:.68,muffle:1030},
-];
 const output=new URL('../../../docs/outputs/water-depth.html',import.meta.url);
 const from=new URL('water-depth.html',import.meta.url);
 const temp=mkdtempSync(join(tmpdir(),'stts-water-'));

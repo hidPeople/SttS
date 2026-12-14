@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createServer } from 'vite';
 
 const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
-const { OVERLAY_SOUNDS, SE_FILES, SE_MIX, ENEMY_SELECTION_SOUNDS, intentSound, impactSound } = await server.ssrLoadModule('/src/data/soundEffects.ts');
+const { OVERLAY_SOUNDS, SE_FILES, SE_MIX, ENEMY_SELECTION_SOUNDS, intentSound, impactSound, intentAttackSound, statusApplicationSound } = await server.ssrLoadModule('/src/data/soundEffects.ts');
 const { ENEMY_DEFINITIONS } = await server.ssrLoadModule('/src/data/enemies.ts');
 const { SoundEffects } = await server.ssrLoadModule('/src/platform/soundEffects.ts');
 const { USER_SETTINGS, audioGain } = await server.ssrLoadModule('/src/models/userSettings.ts');
@@ -43,10 +43,34 @@ test('selected combat, touch and control sounds use the approved takes', () => {
   assertPair(ENEMY_SELECTION_SOUNDS.aphrodisiacSlime,'pounceWet-B','pounceWet-A',249);
 });
 
-function assertPair(cue,first,second,delayMs){
+function assertPair(cue,first,second,delayMs,gain=0.46){
   assert.deepEqual(cue.map(layer=>({...layer,sound:SE_FILES[layer.sound]})),
-    [{sound:first},{sound:second,delayMs,gain:0.46}]);
+    [{sound:first},{sound:second,delayMs,gain}]);
 }
+
+test('grunt moves share one attack cue across both damage types and both guards',()=>{
+  for(const id of ['grunt','prologueGrunt']){
+    const enemy=ENEMY_DEFINITIONS[id];
+    const cue=key=>{
+      const intent=[...enemy.intents,...enemy.intents_E].find(i=>i.id===key);
+      assert.ok(intent,id+'/'+key);
+      const context={source:'enemyIntent',sourceId:id,intent};
+      assert.equal(impactSound('love',context),undefined);
+      assert.equal(impactSound('strike',context),undefined);
+      assert.equal(intentAttackSound({...context,source:'card'}),undefined);
+      assert.equal(intentAttackSound(context),intentSound(id,key,true));
+      return intentAttackSound(context);
+    };
+    assertPair(cue('inOut'),'spitWet-D-soft','adhereWet-D-soft',145,0.5);
+    assert.equal(SE_FILES[cue('irrumatio')],'gurgleWet-C-soft');
+    assertPair(cue('lustfulThrust'),'twinWet-A','twinWet-A-low',301,0.74);
+    assertPair(cue('lustfulIrrumatio'),'twinWet-D-soft','twinWet-D-deep',82,1);
+    assertPair(cue('fingering'),'corrodeWet-A','spitWet-A',124,1);
+    for (const part of ['V','A']) assert.equal(cue('insert'+part),statusApplicationSound('Insert'+part,{},'pink'));
+  }
+  assert.deepEqual(['V','A','M'].map(p=>SE_FILES[statusApplicationSound('Insert'+p,{},'pink')]),
+    ['adhereWet-C','adhereWet-D-low','twinWet-D-low']);
+});
 
 test('Layered heartbeat D randomly selects one of three intervals for touch, sigil and BlackLove', async t => {
   let random = 0;
@@ -186,7 +210,7 @@ test('SE uses one decode per asset, shares layer timing, softens bursts and obse
     await audio.play('confirm');
     assert.equal(events.length,7);
     USER_SETTINGS.update({audio:{...USER_SETTINGS.value.audio,orgasmSe:false}});
-    await audio.play('orgasmSigil'); await audio.play('overflowA'); await audio.play('overflow'); await audio.play('overflowD'); await audio.play('blackLove'); await audio.play('swallow');
+    await audio.play('orgasmSigil'); await audio.play('overflowA'); await audio.play('overflow'); await audio.play('overflowD'); await audio.play('blackLove'); await audio.play('swallow'); await audio.play('enemyRelease');
     assert.equal(events.length,7);
     await audio.play('sigil'); // direct touch
     assert.equal(events.length,8);
@@ -212,6 +236,8 @@ test('machine cues match the actual intent IDs and each swallow draws from both 
   assert.equal(SE_FILES.cellStep, 'se_step01');
   assert.deepEqual(SE_FILES.swallow, ['se_gokuri01','se_gokuri02']);
   assert.equal(SE_MIX.swallow.orgasmOnly, true);
+  assert.equal(SE_MIX.swallow.gain,0.234);
+  assert.deepEqual(SE_FILES.enemyRelease,['wobbleWet-D-deep','adhereWet-C-deep','spitWet-C-deep','syrupWet-C-deep']);
 });
 
 test('two simultaneous footsteps fade together at 3s without truncating ordinary sounds', async () => {

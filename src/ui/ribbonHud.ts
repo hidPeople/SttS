@@ -46,7 +46,7 @@ export class RibbonHud {
   private blockHit?: { elapsed: number; before: number; after: number; broken: boolean };
   private releaseElapsed: number | undefined;
   private releaseFromMax=false;
-  private readonly swallowTimes: number[] = [];
+  private readonly releaseSounds: { at: number; sound: 'enemyRelease' | 'swallow' }[] = [];
   private soundedOutlets?: Outlet[];
   private lastDropSound?: 'overflowA' | 'overflow' | 'overflowD';
   private overflowStartPauses=0;
@@ -197,13 +197,13 @@ export class RibbonHud {
   }
   startEnemyRelease(oral=false): void {
     this.releaseElapsed=0;this.releaseFromMax=true;this.wet=1;
-    // Keep the reaction independent of the stream itself. Its final frame
-    // may be skipped, or the next release may have already started.
-    if (oral) {
-      const start = this.clock + this.epDelay;
-      for (const pulse of enemyPulseTimes) this.swallowTimes.push(start + pulse.endMs);
-      this.swallowTimes.sort((a,b)=>a-b);
+    // The next hit may take over the gauge before the previous spray finishes.
+    const start = this.clock + this.epDelay;
+    for (const pulse of enemyPulseTimes) {
+      this.releaseSounds.push({ at: start + pulse.startMs, sound: 'enemyRelease' });
+      if (oral) this.releaseSounds.push({ at: start + pulse.endMs, sound: 'swallow' });
     }
+    this.releaseSounds.sort((a,b)=>a.at-b.at);
   }
   // A new EP hit takes over the gauge immediately, but already-emitted liquid finishes.
   cancelEnemyRelease(): void {this.releaseFromMax=false;}
@@ -306,9 +306,8 @@ export class RibbonHud {
       this.hpTexture.refresh();
     }
     const frame=this.epDelay>0&&this.epFrame?this.epFrame:this.sampleEp();
-    if (this.swallowTimes.length && this.clock >= this.swallowTimes[0]) {
-      this.swallowTimes.shift();
-      playSe('swallow');
+    while (this.releaseSounds.length && this.clock >= this.releaseSounds[0].at) {
+      playSe(this.releaseSounds.shift()!.sound);
     }
     if(!frame.visible&&!this.hasReleaseParticles(frame))return;
     const release=frame.releaseElapsed===undefined?undefined:enemyRelease(frame.releaseElapsed);

@@ -1,3 +1,10 @@
+export const wetTones=[
+  {name:'元音',code:'original'},
+  {name:'低め',code:'low',pitch:.76},
+  {name:'こもり',code:'soft',muffle:1510},
+  {name:'低め＋こもり',code:'deep',pitch:.68,muffle:1030},
+];
+
 // New water takes. The references supply only short-time spectral magnitudes.
 // Rebuild the texture with independent phases before shaping each gesture.
 import {execFileSync} from 'node:child_process';

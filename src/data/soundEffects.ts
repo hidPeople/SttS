@@ -14,6 +14,7 @@ export const SE_FILES = {
   touchHead: 'heal-A', touchBody: 'cleanse-A', gruntSelect: 'fracture-C',
   machineIdle: 'se_kezuru1', machinePiston: 'se_machine_idle',
   footsteps: 'se_ashioto01', walk: 'se_walk02', cellStep: 'se_step01', tvNoise: 'se_tv_za-za-',
+  enemyRelease: ['wobbleWet-D-deep', 'adhereWet-C-deep', 'spitWet-C-deep', 'syrupWet-C-deep'],
   swallow: ['se_gokuri01', 'se_gokuri02'],
   hideText: 'back-D', showText: 'ok-D', save: 'ok-C',
   draw: 'draw-A-soft', handHover: 'lift-A-soft', use: 'use-B', discard: 'discard-A-soft',
@@ -32,6 +33,11 @@ export const SE_FILES = {
   glide: 'slipWet-A', pushThrough: 'slipWet-C', spiral: 'slipWet-D',
   torrent: 'delugeWet-D', slimyRise: 'wobbleWet-D',
   waterWall: 'deluge-A', colonyCall: 'deluge-D', twinVortex: 'twin-B', boilingSea: 'surf-A',
+  muffledSpray: 'spitWet-D-soft', muffledSuction: 'adhereWet-D-soft', muffledGurgle: 'gurgleWet-C-soft',
+  wetThread: 'adhereWet-C', lowSuction: 'adhereWet-D-low', lowDoubleGulp: 'twinWet-D-low',
+  twinSuction: 'twinWet-A', lowTwinSuction: 'twinWet-A-low',
+  muffledDoubleGulp: 'twinWet-D-soft', deepDoubleGulp: 'twinWet-D-deep',
+  smallPop: 'corrodeWet-A', wetPop: 'spitWet-A',
   slimeIntrusion: 'se_monster_voice03', slimeInfestation: 'se_monster_slime',
   slimeWet: ['se_kucha02', 'se_kucha03', 'se_kucha06', 'se_kucha07', 'se_kucha10', 'se_kucha11'],
 };
@@ -57,6 +63,7 @@ export const OVERLAY_SOUNDS: Partial<Record<string, SoundEffect>> = {
 // 表示色だけでは分からないプラス効果と、専用の付与音。
 const statusSoundOverrides: Partial<Record<StatusEffect, SoundEffect>> = {
   ...Object.fromEntries(slimeInfestations.map(id => [id, 'slimeInfestation'])),
+  InsertV: 'wetThread', InsertA: 'lowSuction', InsertM: 'lowDoubleGulp',
   IntrudedA: 'slimeIntrusion', IntrudedV: 'slimeIntrusion', IntrudedM: 'slimeIntrusion',
   Escaping: 'buff',
   PleasureReflection: 'buff',
@@ -74,8 +81,8 @@ export function statusApplicationSound(
   return statusUsesTurns(definition) ? 'debuff' : 'strongDebuff';
 }
 
-const pair = (first: SoundEffect, second: SoundEffect, delayMs: number): SoundTake =>
-  [{ sound: first }, { sound: second, delayMs, gain: 0.46 }];
+const pair = (first: SoundEffect, second: SoundEffect, delayMs: number, gain = 0.46): SoundTake =>
+  [{ sound: first }, { sound: second, delayMs, gain }];
 const parasite: SoundCue = { choices: ['twinVortex', 'deepSoak', 'moltenFilm'] };
 const intrusion = pair('glide', 'pushThrough', 90);
 const commonSlime: Record<string, SoundCue> = {
@@ -83,8 +90,27 @@ const commonSlime: Record<string, SoundCue> = {
   parasiteV: parasite, parasiteA: parasite, intrudedV: intrusion, intrudedA: intrusion,
 };
 
+// 一つの技として鳴らす攻撃音。個々の打撃・ハート・同じ付与音は重ねない。
+const gruntAttacks: Record<string, SoundCue> = {
+  inOut: pair('muffledSpray', 'muffledSuction', 145, 0.50),
+  irrumatio: 'muffledGurgle',
+  insertV: 'wetThread', insertA: 'lowSuction',
+  lustfulThrust: pair('twinSuction', 'lowTwinSuction', 301, 0.74),
+  lustfulIrrumatio: pair('muffledDoubleGulp', 'deepDoubleGulp', 82, 1),
+  fingering: pair('smallPop', 'wetPop', 124, 1),
+};
+const attackSounds: Record<string, Record<string, SoundCue>> = {
+  grunt: gruntAttacks, prologueGrunt: gruntAttacks,
+};
+export function intentAttackSound(context?: Partial<BattleEventContext>): SoundCue | undefined {
+  if (context?.source === 'enemyIntent' && context.sourceId && context.intent?.id) {
+    return attackSounds[context.sourceId]?.[context.intent.id];
+  }
+}
+
 // choices は再生ごとに1組を等確率で選び、組内の音は同じ時刻を基準に重ねる。
 const intentSounds: Record<string, Record<string, SoundCue>> = {
+  ...attackSounds,
   ForcedOrgasmMachine: { idling: 'machineIdle', forcedOrgasm: 'machinePiston' },
   slime: { ...commonSlime, acidOoze: 'acidFoam', cling: 'suction' },
   aphrodisiacSlime: { ...commonSlime, aphrodisiacOoze: 'thick', cling: 'honey' },
@@ -171,7 +197,13 @@ export const SE_MIX: Partial<Record<SoundEffect, Mix>> = {
     intentLoop: { startMs: 1090, endMs: 3040, crossfadeMs: 140, fadeOutMs: 160 },
   },
   footsteps: { gain: 0.12 }, walk: { gain: 0.22 }, cellStep: { gain: 0.12 }, tvNoise: { gain: 0.095 },
-  swallow: { gain: 0.18, orgasmOnly: true },
+  muffledSpray: { gain: 0.8 }, muffledSuction: { gain: 0.8 }, muffledGurgle: { gain: 0.8 },
+  wetThread: { gain: 0.8 }, lowSuction: { gain: 0.8 }, lowDoubleGulp: { gain: 0.8 },
+  twinSuction: { gain: 0.8 }, lowTwinSuction: { gain: 0.8 },
+  muffledDoubleGulp: { gain: 0.8 }, deepDoubleGulp: { gain: 0.8 },
+  smallPop: { gain: 0.8 }, wetPop: { gain: 0.8 },
+  enemyRelease: { gain: 0.8, orgasmOnly: true },
+  swallow: { gain: 0.234, orgasmOnly: true },
   slimeIntrusion: { gain: 0.085 }, slimeInfestation: { gain: 0.23 },
   slimeWet: { gain: 0.18, repeatGain: 0.65 },
   tip: { gapMs: 110, gain: 0.49 }, draw: { gain: 0.83, repeatGain: 0.59 },

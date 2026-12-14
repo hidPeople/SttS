@@ -1,11 +1,11 @@
-import {wetRows} from './wet.mjs';
+import {wetRows,wetTones} from './wet.mjs';
 import {waterRows} from './water.mjs';
 // node tools/audio/ui-card-se/build.mjs [--mp3 | --game]   (ffmpeg with libmp3lame on PATH)
 import {buildSync} from 'esbuild';
 import {encounterRows} from './encounter.mjs';
 import {battleRows,battleFamilies} from './battle.mjs';
 import {polished,families,gestures,turnVariants,softLevels,soften,makeSound,rate,sigilBlends,mixSigil} from './sounds.mjs';
-import {statSync,mkdirSync,readFileSync,writeFileSync,unlinkSync,mkdtempSync,rmdirSync} from 'node:fs';
+import {existsSync,statSync,mkdirSync,readFileSync,writeFileSync,unlinkSync,mkdtempSync,rmdirSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
@@ -29,7 +29,7 @@ if(game){
   for(const name of Object.values(SE_FILES).flat()){
     // se_* are supplied masters. Validate their presence without regenerating them.
     if(name.startsWith('se_'))assert(statSync(join(destination,name+'.mp3')).size>0,name);
-    else selected.add(name+'.mp3');
+    else if(!process.argv.includes('--missing') || !existsSync(join(destination,name+'.mp3')))selected.add(name+'.mp3');
   }
 }
 mkdirSync(root,{recursive:true});
@@ -82,6 +82,14 @@ try {
     const {renderHeartbeat}=await import('./heartbeatSound.mjs');
     const rendered=new Map();
     for(const name of selected){
+      const wet=/^(\w+Wet)-([A-D])-(\w+)\.mp3$/.exec(name);
+      if(wet){
+        const wetTone=wetTones.find(t=>t.code===wet[3]);
+        assert(wetTone,name);
+        const pcm=makeSound(wet[1],'ABCD'.indexOf(wet[2]),{wetTone});
+        encode(pcm,name,name,Math.round(pcm.length*500/rate));
+        continue;
+      }
       const match=/^(sigil|blackLove)-smooth-(\d+)\.mp3$/.exec(name);
       if(!match)continue;
       const gap=Number(match[2]),id=match[1]==='sigil'?'sigil':'black';

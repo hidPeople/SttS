@@ -52,6 +52,7 @@ export function epHeartCountsByOrigin(parts: EpDamagePart[], countPerPart: numbe
 }
 
 export interface EpHeartFlight {
+  silent?: boolean;
   origins: PortraitPoint[];
   countPerOrigin: number;
   countsPerOrigin?: number[];
@@ -93,7 +94,7 @@ export function flyEpHearts(scene: Phaser.Scene, flight: EpHeartFlight): Promise
         curve: cfg.curveHeight * (0.65 + Math.random() * 0.7), bend: Math.random() * 2 - 1 };
     });
   });
-  soundHearts(scene, particles.length);
+  if (!flight.silent) soundHearts(scene, particles.length);
   return new Promise(resolve => {
     const state = { progress: 0 };
     let settled = false;
