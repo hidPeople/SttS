@@ -1225,13 +1225,21 @@
 
 <code>keyof typeof SE_FILES</code>
 
-## SoundCue
+## SoundTake
 
 定義: [src/data/soundEffects.ts](../../src/data/soundEffects.ts) ／ [使い方](audio.md)
 
 関連する型: [SoundEffect](reference-types.md#soundeffect)
 
 <code>SoundEffect &#124; readonly Layer[]</code>
+
+## SoundCue
+
+定義: [src/data/soundEffects.ts](../../src/data/soundEffects.ts) ／ [使い方](audio.md)
+
+関連する型: [SoundTake](reference-types.md#soundtake)
+
+<code>SoundTake &#124; { choices: readonly SoundTake[]; }</code>
 
 ## StatusEffect
 

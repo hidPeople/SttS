@@ -11,6 +11,7 @@ const { Deck, ComboRelics, Player, Enemy, CARD_DEFINITIONS: cards, RELIC_DEFINIT
 const source = ts.createSourceFile('battle.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),99,true);
 const cls = source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
 const names = ['enemyAction','enemyIntentEffectsInExecutionOrder','consumeStatusWithNotice','addEffectCardsToHand','applyStatusToCombatant','canApplyEnemyBodyPartStatus','enemyHasBodyPartStatus','bodyPartStatusForKind','enemyBodyPartStatus','drawCards','executeEffect','executeEffects','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardPlayBlockReason','cardPrimaryTargetEnemy','selectEnemy','cardTargetOccupancyMessage','rejectCardPlay','playCard','resolveFlavorLines','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','queueComboEvent','flushComboActions','presentDefeatedEnemies','applyCardEffect','applyExclusiveStatus','highestStatusInGroup','nextStatusForGroup','maxStatusGroupRank','statusForGroupRank'];
+names.push('applyStatusToCombatantWithTriggers');
 const js = ts.transpileModule('class Harness {'+names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 const deps = {...m, playSe() {}, BATTLE_ACTION_TIMING: {minStartIntervalMs: 1000}, makeEffect:m.effect, MAX_HAND_SIZE:10, localize:m.localize, l:m.text};
 const Harness = new Function(...Object.keys(deps),js+';return Harness;')(...Object.values(deps));
@@ -143,6 +144,43 @@ test('Charm ticks once per acting enemy even when a binding action takes priorit
  assert.equal(colony.statuses.get('Charm'), 1);
  assert.equal(colony.statuses.get('Binding'), 1);
  assert.equal(grunt.hasStatus('Charm'), false);
+});
+
+test('parasite action sound stops on the first actual application, or when interrupted', async () => {
+ const events=[];
+ const repeatSe=()=>{events.push('start');return ()=>events.push('stop')};
+ const Scene=new Function('repeatSe',...Object.keys(deps),js+';return Harness;')(repeatSe,...Object.values(deps));
+ const h=Object.assign(new Scene(),fresh());
+ const enemy=new Enemy(ENEMY_DEFINITIONS.slimeColony,()=>0);
+ const intent=enemy.definition.intents.find(i=>i.id==='doubleParasite');
+ enemy.currentIntent=()=>intent;
+ enemy.advanceIntent=()=>{};
+ h.enemies=[enemy];h.enemyViews=[{enemy}];h.enemy=enemy;
+ h.time={now:0,delayedCall(){}};
+ h.addFlavorEvent=()=>new Set(['narration']);
+ h.combatantDisplayName=()=>enemy.name;
+ h.enemyIntentChancePassed=()=>true;
+ for(const key of ['selectEnemyByEnemy','wait','prefetchPlayerPortraitEffects','updateEnemySprite','updateEnemyClickArea','selectNextAliveEnemy','refreshPlayerPortrait','addStatusApplicationLog','playStatusAppliedMotion','syncPlayerFaintedPose'])h[key]=()=>{};
+ h.applyStatusToCombatant=(target,status,amount)=>{
+   if(amount>0)target.addStatus(status,amount);
+   return {changed:amount>0,appliedStatus:status};
+ };
+ h.runStatusTriggersForTiming=()=>events.push('applied');
+ h.executeEffects=async (effects,context)=>{
+   events.push('damage');
+   await h.applyStatusToCombatantWithTriggers(h.player,'InfestedA_Slime',0,context);
+   assert.deepEqual(events,['start','damage']);
+   for(const effect of effects.filter(e=>e.kind==='status')){
+     await h.applyStatusToCombatantWithTriggers(h.player,effect.status,1,context);
+   }
+   events.push('end');
+ };
+ await h.enemyAction();
+ assert.deepEqual(events,['start','damage','stop','applied','applied','end']);
+ events.length=0;
+ h.executeEffects=async()=>{events.push('interrupted')};
+ await h.enemyAction();
+ assert.deepEqual(events,['start','interrupted','stop']);
 });
 
 test('both slimes keep self-applied Charm for the next action, then spend it', async () => {

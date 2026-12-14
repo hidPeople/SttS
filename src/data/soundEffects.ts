@@ -22,9 +22,12 @@ export const SE_FILES = {
   overflowA: 'epDrops-A', overflow: 'epDrops-C', overflowD: 'epDrops-D',
   sigil: sigilFiles, orgasmSigil: sigilFiles, blackLove: heartbeatFiles('blackLove'),
   love: 'love-A', loveMany: 'love-B',
-  splat: 'mucus-A', body: 'mucus-B', acid: 'mucus-C', impact: 'mucus-D',
-  fizz: 'aphrodisiacMucus-A', sweet: 'aphrodisiacMucus-B', thick: 'aphrodisiacMucus-C',
-  magic: 'aphrodisiacMucus-D', squeeze: 'epDrops-B',
+  fizz: 'aphrodisiacMucus-A', thick: 'aphrodisiacMucus-C', magic: 'aphrodisiacMucus-D',
+  splash: 'pounceWet-A', waterBag: 'pounceWet-B', heavySplash: 'pounceWet-C',
+  suction: 'adhereWet-D', spray: 'spitWet-D', acidFoam: 'corrodeWet-C', honey: 'syrupWet-D',
+  deepSoak: 'soakWet-C', moltenFilm: 'syrupWet-C', slurp: 'soakWet-A',
+  glide: 'slipWet-A', pushThrough: 'slipWet-C', spiral: 'slipWet-D',
+  torrent: 'delugeWet-D', slimyRise: 'wobbleWet-D',
   waterWall: 'deluge-A', colonyCall: 'deluge-D', twinVortex: 'twin-B', boilingSea: 'surf-A',
   slimeIntrusion: 'se_monster_voice03', slimeInfestation: 'se_monster_slime',
   slimeWet: ['se_kucha02', 'se_kucha03', 'se_kucha06', 'se_kucha07', 'se_kucha10', 'se_kucha11'],
@@ -32,12 +35,15 @@ export const SE_FILES = {
 
 export type SoundEffect = keyof typeof SE_FILES;
 type Layer = { sound: SoundEffect; delayMs?: number; gain?: number };
-export type SoundCue = SoundEffect | readonly Layer[];
+export type SoundTake = SoundEffect | readonly Layer[];
+export type SoundCue = SoundTake | { choices: readonly SoundTake[] };
 
 // 状態名の出現、効果の発動、新たな付着は別々のタイミングで鳴らす。
 const slimeInfestations: StatusEffect[] = [
   'InfestedA_Slime', 'InfestedV_Slime', 'InfestedA_AphrodisiacSlime', 'InfestedV_AphrodisiacSlime',
 ];
+// 付与前のダメージ演出中に行動音を繰り返す状態。付与音・発動音は別に設定する。
+export const REPEAT_INTENT_UNTIL_APPLIED: readonly StatusEffect[] = slimeInfestations;
 export const STATUS_TRIGGER_SOUNDS: Partial<Record<StatusEffect, SoundEffect>> =
   Object.fromEntries(slimeInfestations.map(id => [id, 'slimeWet']));
 export const OVERLAY_SOUNDS: Partial<Record<string, SoundEffect>> = {
@@ -65,19 +71,29 @@ export function statusApplicationSound(
   return statusUsesTurns(definition) ? 'debuff' : 'strongDebuff';
 }
 
+const pair = (first: SoundEffect, second: SoundEffect, delayMs: number): SoundTake =>
+  [{ sound: first }, { sound: second, delayMs, gain: 0.46 }];
+const parasite: SoundCue = { choices: ['twinVortex', 'deepSoak', 'moltenFilm'] };
+const intrusion = pair('glide', 'pushThrough', 90);
 const commonSlime: Record<string, SoundCue> = {
-  ramming: 'impact', mucus: 'fizz', jiggle: 'body',
-  parasiteV: 'twinVortex', parasiteA: 'twinVortex', intrudedV: 'sweet', intrudedA: 'sweet',
+  ramming: pair('heavySplash', 'heavySplash', 155), mucus: 'fizz', jiggle: 'spray',
+  parasiteV: parasite, parasiteA: parasite, intrudedV: intrusion, intrudedA: intrusion,
 };
 
-// 行動IDで指定。複数の効果を順に処理する技でも、発音は行動ごとに一度。
+// choices は再生ごとに1組を等確率で選び、組内の音は同じ時刻を基準に重ねる。
 const intentSounds: Record<string, Record<string, SoundCue>> = {
-  slime: { ...commonSlime, acidOoze: 'acid', cling: 'acid' },
-  aphrodisiacSlime: { ...commonSlime, aphrodisiacOoze: 'thick', cling: 'thick' },
+  slime: { ...commonSlime, acidOoze: 'acidFoam', cling: 'suction' },
+  aphrodisiacSlime: { ...commonSlime, aphrodisiacOoze: 'thick', cling: 'honey' },
   slimeColony: {
-    ...commonSlime, intrudedM: 'sweet', doubleIntrusion: 'sweet',
-    cover: 'waterWall',
-    doubleParasite: [{ sound: 'twinVortex' }, { sound: 'twinVortex', delayMs: 95, gain: 0.46 }],
+    ...commonSlime,
+    intrudedV: pair('glide', 'spiral', 95), intrudedA: pair('glide', 'spiral', 90),
+    intrudedM: pair('slurp', 'spiral', 90), doubleIntrusion: pair('slurp', 'spiral', 90),
+    cover: pair('waterWall', 'torrent', 95),
+    doubleParasite: { choices: [
+      pair('twinVortex', 'deepSoak', 333),
+      pair('deepSoak', 'moltenFilm', 333),
+      pair('moltenFilm', 'twinVortex', 333),
+    ] },
     acidSea: 'boilingSea',
   },
 };
@@ -85,14 +101,14 @@ const intentSounds: Record<string, Record<string, SoundCue>> = {
 export const ENEMY_SELECTION_SOUNDS: Partial<Record<string, SoundCue>> = {
   grunt: 'gruntSelect',
   prologueGrunt: 'gruntSelect',
-  slime: 'body',
-  aphrodisiacSlime: 'sweet',
-  slimeColony: 'colonyCall',
+  slime: 'waterBag',
+  aphrodisiacSlime: pair('waterBag', 'splash', 249),
+  slimeColony: pair('colonyCall', 'slimyRise', 0),
   ForcedOrgasmMachine: 'machineSelect',
 };
 
 const failedIntentSounds: Record<string, Record<string, SoundCue>> = {
-  slimeColony: { cover: 'magic' },
+  slimeColony: { cover: pair('waterWall', 'magic', 374) },
 };
 export function intentSound(enemyId: string, intentId: string | undefined, success: boolean): SoundCue | undefined {
   return intentId ? (success ? intentSounds : failedIntentSounds)[enemyId]?.[intentId] : undefined;
@@ -135,8 +151,12 @@ export const SE_MIX: Partial<Record<SoundEffect, Mix>> = {
   buff: { gain: 0.85 }, strongDebuff: { gain: 0.77 }, debuff: { gain: 0.77 },
   miss: { gapMs: 85, repeatGain: 0.6 },
   strike: { gain: 0.74 }, crescent: { gain: 0.61 }, slice: { gain: 0.62 },
-  splat: { gain: 0.74 }, body: { gain: 0.80 }, acid: { gain: 0.80 }, impact: { gain: 0.85 },
-  fizz: { gain: 0.78 }, sweet: { gain: 0.85 }, thick: { gain: 0.75 }, magic: { gain: 0.84 }, squeeze: { gain: 0.76 },
+  fizz: { gain: 0.78 }, thick: { gain: 0.75 }, magic: { gain: 0.84 },
+  splash: { gain: 0.8 }, waterBag: { gain: 0.8 }, heavySplash: { gain: 0.8 },
+  suction: { gain: 0.8 }, spray: { gain: 0.8 }, acidFoam: { gain: 0.8 }, honey: { gain: 0.8 },
+  deepSoak: { gain: 0.8 }, moltenFilm: { gain: 0.8 }, slurp: { gain: 0.8 },
+  glide: { gain: 0.8 }, pushThrough: { gain: 0.8 }, spiral: { gain: 0.8 },
+  torrent: { gain: 0.8 }, slimyRise: { gain: 0.8 },
   waterWall: { gain: 0.79 }, colonyCall: { gain: 0.95 }, twinVortex: { gain: 0.77 }, boilingSea: { gain: 0.78 },
   // 持ち込み音源は合成音より大きいので、原音を維持して再生側で合わせる。
   slimeIntrusion: { gain: 0.085 }, slimeInfestation: { gain: 0.23 },

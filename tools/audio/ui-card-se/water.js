@@ -30,7 +30,7 @@ function renderWater(){
     const row=byId[id];
     const previous=id===base?'':(previousPicks[base]||[]).map(j=>
       '<button class="series previous" data-previous="'+id+'" data-index="'+j+'">'+icon('play')+'前回　'+byId[base].takes[j].title+'</button>').join('');
-    const before=current.map(c=>byId[c.id].takes[c.j].title).join(' ＋ ');
+    const before=waterPlans[id].options.map(take=>take.map(c=>byId[c.id].takes[c.j].title).join(' ＋ ')).join(' ／ ');
     const compare=before?'<button class="series" data-current="'+id+'" title="'+before+'">'+icon('play')+'現行</button>':'';
     const header='<div class="row-label" data-row="'+id+'"><div><h3><button data-select="'+id+'">'+byId[base].label+'</button></h3>'+
       '<span class="mini">'+(base==='gurgle'?'サンプル寄り':actorNames[actor])+'</span><div class="flex">'+compare+
@@ -59,7 +59,8 @@ function waterEvents(id,j,at,speed){
     return [[at/speed,base,index,0,1,1,false,{...m,sounds,previous:true}]];
   }
   if(j===-1){
-    const {current}=waterPlans[id];
+    const {options}=waterPlans[id];
+    const current=options[Math.floor(Math.random()*options.length)];
     const sounds='現行　'+current.map(t=>byId[t.id].takes[t.j].title).join(' ＋ ');
     return current.map((t,layer)=>[(at+t.delayMs)/speed,t.id,t.j,0,1,t.gain,false,{...m,layer,sounds,current:true}]);
   }

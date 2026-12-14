@@ -34,14 +34,19 @@ test('selected combat, touch and control sounds use the approved takes', () => {
   assert.deepEqual([SE_FILES.queueCard,SE_FILES.unqueueCard], ['queueCard-B','unqueueCard-B']);
   assert.ok(SE_MIX.tip.gain < 0.5);
   for (const [id,file] of Object.entries({
-    grunt:'fracture-C', prologueGrunt:'fracture-C', slime:'mucus-B',
-    aphrodisiacSlime:'aphrodisiacMucus-B', ForcedOrgasmMachine:'deny-D',
+    grunt:'fracture-C', prologueGrunt:'fracture-C', slime:'pounceWet-B', ForcedOrgasmMachine:'deny-D',
   })) {
     assert.ok(ENEMY_DEFINITIONS[id], id);
     assert.equal(SE_FILES[ENEMY_SELECTION_SOUNDS[id]],file);
   }
-  assert.equal(SE_FILES[ENEMY_SELECTION_SOUNDS.slimeColony], 'deluge-D');
+  assertPair(ENEMY_SELECTION_SOUNDS.slimeColony,'deluge-D','wobbleWet-D',0);
+  assertPair(ENEMY_SELECTION_SOUNDS.aphrodisiacSlime,'pounceWet-B','pounceWet-A',249);
 });
+
+function assertPair(cue,first,second,delayMs){
+  assert.deepEqual(cue.map(layer=>({...layer,sound:SE_FILES[layer.sound]})),
+    [{sound:first},{sound:second,delayMs,gain:0.46}]);
+}
 
 test('Layered heartbeat D randomly selects one of three intervals for touch, sigil and BlackLove', async t => {
   let random = 0;
@@ -82,18 +87,66 @@ test('every existing slime move resolves by ID in all pools, with no extra gener
     }
   }
   assert.deepEqual(impactSound('strike', {source:'enemyIntent',sourceId:'grunt',intent:{id:'attack'}}),{sound:'strike'});
-  assert.equal(intentSound('slime','cling',true), 'acid');
-  assert.equal(intentSound('aphrodisiacSlime','cling',true), 'thick');
-  assert.equal(SE_FILES[intentSound('slimeColony','cover',true)], 'deluge-A');
+  assert.equal(SE_FILES[intentSound('slime','cling',true)], 'adhereWet-D');
+  assert.equal(SE_FILES[intentSound('slime','acidOoze',true)], 'corrodeWet-C');
+  assert.equal(SE_FILES[intentSound('aphrodisiacSlime','cling',true)], 'syrupWet-D');
+  assert.equal(SE_FILES[intentSound('aphrodisiacSlime','aphrodisiacOoze',true)], 'aphrodisiacMucus-C');
+  assertPair(intentSound('slimeColony','cover',true),'deluge-A','delugeWet-D',95);
+  assertPair(intentSound('slimeColony','cover',false),'deluge-A','aphrodisiacMucus-D',374);
   assert.equal(SE_FILES[intentSound('slimeColony','acidSea',true)], 'surf-A');
   for(const id of ['slime','aphrodisiacSlime']){
-    for(const move of ['parasiteA','parasiteV']) assert.equal(SE_FILES[intentSound(id,move,true)], 'twin-B');
+    assertPair(intentSound(id,'ramming',true),'pounceWet-C','pounceWet-C',155);
+    assert.equal(SE_FILES[intentSound(id,'jiggle',true)],'spitWet-D');
+    for(const move of ['intrudedV','intrudedA'])assertPair(intentSound(id,move,true),'slipWet-A','slipWet-C',90);
   }
-  assert.deepEqual(intentSound('slimeColony','doubleParasite',true).map(layer=>SE_FILES[layer.sound]),['twin-B','twin-B']);
-  assert.equal(intentSound('slimeColony','cover',false), 'magic');
+  assertPair(intentSound('slimeColony','intrudedV',true),'slipWet-A','slipWet-D',95);
+  assertPair(intentSound('slimeColony','intrudedA',true),'slipWet-A','slipWet-D',90);
+  for(const move of ['intrudedM','doubleIntrusion'])assertPair(intentSound('slimeColony',move,true),'soakWet-A','slipWet-D',90);
+  const files=['twin-B','soakWet-C','syrupWet-C'];
+  for(const id of ['slime','aphrodisiacSlime','slimeColony']){
+    for(const move of ['parasiteA','parasiteV'])assert.deepEqual(intentSound(id,move,true).choices.map(k=>SE_FILES[k]),files);
+  }
+  const pairs=intentSound('slimeColony','doubleParasite',true).choices;
+  files.forEach((name,i)=>assertPair(pairs[i],name,files[(i+1)%3],333));
   assert.deepEqual(impactSound('slash',{source:'card',card:{id:'crescentSlash'}}), {sound:'crescent',delayMs:102});
   assert.deepEqual(impactSound('slice',{source:'enemyIntent'}), {sound:'slice',delayMs:110});
   assert.deepEqual(impactSound('blackLove',{source:'status'}), {sound:'blackLove'});
+});
+
+test('parasite repeats draw whole takes and time the next start against the end of both layers',async t=>{
+  const events=[],timers=[],picks=[0,0,.5,.5,.999,.999];
+  t.mock.method(Math,'random',()=>picks.shift());
+  const context={
+    state:'running',currentTime:1,
+    createGain:()=>({gain:{value:1},connect(){},disconnect(){}}),
+    createBufferSource:()=>({connect(node){return node},start(){events.push(this.buffer.name)}}),
+    async decodeAudioData(data){return {name:Buffer.from(data).toString(),duration:.6}},
+  };
+  const urls=Object.fromEntries(Object.values(SE_FILES).flat().map(name=>[name,'data:text/plain,'+name]));
+  const audio=new SoundEffects(context,urls);
+  const schedule=(ms,next)=>{
+    const timer={ms,next,remove(){this.removed=true}};
+    timers.push(timer);
+    return timer;
+  };
+  const cue=intentSound('slimeColony','doubleParasite',true);
+  try{
+    const cancel=audio.repeat(cue,schedule);
+    await new Promise(resolve=>setImmediate(resolve));
+    for(const i of [0,1,2]){
+      assert.ok(Math.abs(timers[i].ms-933*(1/3+[0,.5,.999][i]))<.001);
+      context.currentTime+=timers[i].ms/1000;
+      if(i===2)cancel();
+      await timers[i].next();
+    }
+    assert.deepEqual(events,['twin-B','soakWet-C','soakWet-C','syrupWet-C','syrupWet-C','twin-B']);
+    assert.equal(timers[2].removed,true);
+    // Stop during decode. Neither a late take nor another timer should escape.
+    audio.repeat('slurp',schedule)();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(events.length,6);
+    assert.equal(timers.length,3);
+  } finally { audio.dispose() }
 });
 
 test('SE uses one decode per asset, shares layer timing, softens bursts and observes only SE/master mute', async () => {
@@ -110,8 +163,8 @@ test('SE uses one decode per asset, shares layer timing, softens bursts and obse
   const audio = new SoundEffects(context,urls);
   const saved = USER_SETTINGS.value.audio;
   try {
-    await audio.play(intentSound('slimeColony','doubleParasite',true));
-    assert.deepEqual(events,[{time:1,level:SE_MIX.twinVortex.gain},{time:1.095,level:SE_MIX.twinVortex.gain*0.46}]);
+    await audio.play(intentSound('slimeColony','doubleParasite',true).choices[0]);
+    assert.deepEqual(events,[{time:1,level:SE_MIX.twinVortex.gain},{time:1.333,level:SE_MIX.deepSoak.gain*0.46}]);
     const count = decodes;
     context.currentTime = 2;
     await audio.play('twinVortex');

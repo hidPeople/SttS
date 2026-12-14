@@ -402,10 +402,10 @@
   "src/data/soundEffects.ts": {
     "const heartbeatFiles": "(type: \"sigil\" | \"blackLove\") => string[]",
     "const sigilFiles": "string[]",
-    "const SE_FILES": "{ hover: string; confirm: string; back: string; menu: string; endTurn: string; turnStart: string; tip: string; log: string; galleryStep: string; controlOn: string; controlOff: string; touchHead: string; touchBody: string; gruntSelect: string; machineSelect: string; hideText: string; showText: string; save: string; draw: string; handHover: string; use: string; discard: string; vanish: string; deny: string; queueCard: string; unqueueCard: string; buff: string; strongDebuff: string; debuff: string; miss: string; hpHeal: string; statusClear: string; blockGain: string; blockGuard: string; blockBreak: string; strike: string; crescent: string; slice: string; overflowA: string; overflow: string; overflowD: string; sigil: string[]; orgasmSigil: string[]; blackLove: string[]; love: string; loveMany: string; splat: string; body: string; acid: string; impact: string; fizz: string; sweet: string; thick: string; magic: string; squeeze: string; waterWall: string; colonyCall: string; twinVortex: string; boilingSea: string; slimeIntrusion: string; slimeInfestation: string; slimeWet: string[]; }",
+    "const SE_FILES": "{ hover: string; confirm: string; back: string; menu: string; endTurn: string; turnStart: string; tip: string; log: string; galleryStep: string; controlOn: string; controlOff: string; touchHead: string; touchBody: string; gruntSelect: string; machineSelect: string; hideText: string; showText: string; save: string; draw: string; handHover: string; use: string; discard: string; vanish: string; deny: string; queueCard: string; unqueueCard: string; buff: string; strongDebuff: string; debuff: string; miss: string; hpHeal: string; statusClear: string; blockGain: string; blockGuard: string; blockBreak: string; strike: string; crescent: string; slice: string; overflowA: string; overflow: string; overflowD: string; sigil: string[]; orgasmSigil: string[]; blackLove: string[]; love: string; loveMany: string; fizz: string; thick: string; magic: string; splash: string; waterBag: string; heavySplash: string; suction: string; spray: string; acidFoam: string; honey: string; deepSoak: string; moltenFilm: string; slurp: string; glide: string; pushThrough: string; spiral: string; torrent: string; slimyRise: string; waterWall: string; colonyCall: string; twinVortex: string; boilingSea: string; slimeIntrusion: string; slimeInfestation: string; slimeWet: string[]; }",
     "SoundEffect": "export type SoundEffect = keyof typeof SE_FILES;",
     "Layer": "type Layer = { sound: SoundEffect; delayMs?: number; gain?: number };",
-    "SoundCue": "export type SoundCue = SoundEffect | readonly Layer[];",
+    "SoundCue": "export type SoundCue = SoundTake | { choices: readonly SoundTake[] };",
     "const statusSoundOverrides": "Partial<Record<StatusEffect, SoundEffect>>",
     "statusApplicationSound()": "export function statusApplicationSound( id: StatusEffect, definition: StatusDefinition, tone: 'pink' | 'red' | 'blue', ): SoundEffect ",
     "const commonSlime": "Record<string, SoundCue>",
@@ -422,6 +422,11 @@
     "const ENEMY_SELECTION_SOUNDS": "Partial<Record<string, SoundCue>>",
     "const STATUS_TRIGGER_SOUNDS": "Partial<Record<StatusEffect, SoundEffect>>",
     "const OVERLAY_SOUNDS": "Partial<Record<string, SoundEffect>>",
-    "const slimeInfestations": "StatusEffect[]"
+    "const slimeInfestations": "StatusEffect[]",
+    "SoundTake": "export type SoundTake = SoundEffect | readonly Layer[];",
+    "const REPEAT_INTENT_UNTIL_APPLIED": "readonly StatusEffect[]",
+    "const pair": "(first: SoundEffect, second: SoundEffect, delayMs: number) => SoundTake",
+    "const parasite": "SoundCue",
+    "const intrusion": "SoundTake"
   }
 }

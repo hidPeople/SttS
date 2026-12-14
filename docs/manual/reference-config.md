@@ -1003,9 +1003,16 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>back</code> | 必須 | <code>string</code> |  |
 | <code>menu</code> | 必須 | <code>string</code> |  |
 | <code>endTurn</code> | 必須 | <code>string</code> |  |
+| <code>turnStart</code> | 必須 | <code>string</code> |  |
 | <code>tip</code> | 必須 | <code>string</code> |  |
 | <code>log</code> | 必須 | <code>string</code> |  |
 | <code>galleryStep</code> | 必須 | <code>string</code> |  |
+| <code>controlOn</code> | 必須 | <code>string</code> |  |
+| <code>controlOff</code> | 必須 | <code>string</code> |  |
+| <code>touchHead</code> | 必須 | <code>string</code> |  |
+| <code>touchBody</code> | 必須 | <code>string</code> |  |
+| <code>gruntSelect</code> | 必須 | <code>string</code> |  |
+| <code>machineSelect</code> | 必須 | <code>string</code> |  |
 | <code>hideText</code> | 必須 | <code>string</code> |  |
 | <code>showText</code> | 必須 | <code>string</code> |  |
 | <code>save</code> | 必須 | <code>string</code> |  |
@@ -1015,10 +1022,15 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>discard</code> | 必須 | <code>string</code> |  |
 | <code>vanish</code> | 必須 | <code>string</code> |  |
 | <code>deny</code> | 必須 | <code>string</code> |  |
+| <code>queueCard</code> | 必須 | <code>string</code> |  |
+| <code>unqueueCard</code> | 必須 | <code>string</code> |  |
 | <code>buff</code> | 必須 | <code>string</code> |  |
 | <code>strongDebuff</code> | 必須 | <code>string</code> |  |
 | <code>debuff</code> | 必須 | <code>string</code> |  |
 | <code>miss</code> | 必須 | <code>string</code> |  |
+| <code>hpHeal</code> | 必須 | <code>string</code> |  |
+| <code>statusClear</code> | 必須 | <code>string</code> |  |
+| <code>blockGain</code> | 必須 | <code>string</code> |  |
 | <code>blockGuard</code> | 必須 | <code>string</code> |  |
 | <code>blockBreak</code> | 必須 | <code>string</code> |  |
 | <code>strike</code> | 必須 | <code>string</code> |  |
@@ -1032,21 +1044,121 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>blackLove</code> | 必須 | <code>string[]</code> |  |
 | <code>love</code> | 必須 | <code>string</code> |  |
 | <code>loveMany</code> | 必須 | <code>string</code> |  |
-| <code>splat</code> | 必須 | <code>string</code> |  |
-| <code>body</code> | 必須 | <code>string</code> |  |
-| <code>acid</code> | 必須 | <code>string</code> |  |
-| <code>impact</code> | 必須 | <code>string</code> |  |
 | <code>fizz</code> | 必須 | <code>string</code> |  |
-| <code>sweet</code> | 必須 | <code>string</code> |  |
 | <code>thick</code> | 必須 | <code>string</code> |  |
 | <code>magic</code> | 必須 | <code>string</code> |  |
-| <code>squeeze</code> | 必須 | <code>string</code> |  |
+| <code>splash</code> | 必須 | <code>string</code> |  |
+| <code>waterBag</code> | 必須 | <code>string</code> |  |
+| <code>heavySplash</code> | 必須 | <code>string</code> |  |
+| <code>suction</code> | 必須 | <code>string</code> |  |
+| <code>spray</code> | 必須 | <code>string</code> |  |
+| <code>acidFoam</code> | 必須 | <code>string</code> |  |
+| <code>honey</code> | 必須 | <code>string</code> |  |
+| <code>deepSoak</code> | 必須 | <code>string</code> |  |
+| <code>moltenFilm</code> | 必須 | <code>string</code> |  |
+| <code>slurp</code> | 必須 | <code>string</code> |  |
+| <code>glide</code> | 必須 | <code>string</code> |  |
+| <code>pushThrough</code> | 必須 | <code>string</code> |  |
+| <code>spiral</code> | 必須 | <code>string</code> |  |
+| <code>torrent</code> | 必須 | <code>string</code> |  |
+| <code>slimyRise</code> | 必須 | <code>string</code> |  |
+| <code>waterWall</code> | 必須 | <code>string</code> |  |
+| <code>colonyCall</code> | 必須 | <code>string</code> |  |
+| <code>twinVortex</code> | 必須 | <code>string</code> |  |
+| <code>boilingSea</code> | 必須 | <code>string</code> |  |
+| <code>slimeIntrusion</code> | 必須 | <code>string</code> |  |
+| <code>slimeInfestation</code> | 必須 | <code>string</code> |  |
+| <code>slimeWet</code> | 必須 | <code>string[]</code> |  |
+
+### REPEAT_INTENT_UNTIL_APPLIED
+
+型: <code>readonly StatusEffect[]</code>
+
+### STATUS_TRIGGER_SOUNDS
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>PleasureReflection</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>SharedSensation</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>SensitivityTransfer</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>SuccubusFluid</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>Starvation</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>Hunger</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>ExtremeFatigue</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>Charm</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>Aphrodisiac</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>TurnedOn</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>InfestedA_AphrodisiacSlime</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>InfestedV_AphrodisiacSlime</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>Aftershocks</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>KeepingItTogether</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>Horny</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>InHeat</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>Frustrated</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>DesperateToCum</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>IntrudedA</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>IntrudedV</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>IntrudedM</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>InsertA</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>InsertV</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>InsertM</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>InfestedA_Slime</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>InfestedV_Slime</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>MultipleOrgasms</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>OrgasmsHell</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>MultipleOrgasmsTorture</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>Fainted</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>Focused</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>Bound</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>Escaping</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>Binding</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>ASensitivityLv1</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>ASensitivityLv2</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>ASensitivityLv3</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>ASensitivityLv4</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>ASensitivityLv5</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>BSensitivityLv1</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>BSensitivityLv2</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>BSensitivityLv3</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>BSensitivityLv4</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>BSensitivityLv5</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>CSensitivityLv1</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>CSensitivityLv2</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>CSensitivityLv3</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>CSensitivityLv4</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>CSensitivityLv5</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>VSensitivityLv1</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>VSensitivityLv2</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>VSensitivityLv3</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>VSensitivityLv4</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>VSensitivityLv5</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>MSensitivityLv1</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>MSensitivityLv2</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>MSensitivityLv3</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>MSensitivityLv4</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>MSensitivityLv5</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+
+### OVERLAY_SOUNDS
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+
+### ENEMY_SELECTION_SOUNDS
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+
+### BLOCK_SOUND_GAP_MS
+
+型: <code>number</code>
 
 ### SE_MIX
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>turnStart</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>vanish</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>hpHeal</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>slice</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>sigil</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>blackLove</code> | 任意 | <code>Mix &#124; undefined</code> |  |
@@ -1058,6 +1170,12 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>tip</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>log</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>galleryStep</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>controlOn</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>controlOff</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>touchHead</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>touchBody</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>gruntSelect</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>machineSelect</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>hideText</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>showText</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>save</code> | 任意 | <code>Mix &#124; undefined</code> |  |
@@ -1066,10 +1184,14 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>use</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>discard</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>deny</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>queueCard</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>unqueueCard</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>buff</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>strongDebuff</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>debuff</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>miss</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>statusClear</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>blockGain</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>blockGuard</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>blockBreak</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>strike</code> | 任意 | <code>Mix &#124; undefined</code> |  |
@@ -1080,15 +1202,31 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>orgasmSigil</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>love</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>loveMany</code> | 任意 | <code>Mix &#124; undefined</code> |  |
-| <code>splat</code> | 任意 | <code>Mix &#124; undefined</code> |  |
-| <code>body</code> | 任意 | <code>Mix &#124; undefined</code> |  |
-| <code>acid</code> | 任意 | <code>Mix &#124; undefined</code> |  |
-| <code>impact</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>fizz</code> | 任意 | <code>Mix &#124; undefined</code> |  |
-| <code>sweet</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>thick</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>magic</code> | 任意 | <code>Mix &#124; undefined</code> |  |
-| <code>squeeze</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>splash</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>waterBag</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>heavySplash</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>suction</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>spray</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>acidFoam</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>honey</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>deepSoak</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>moltenFilm</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>slurp</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>glide</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>pushThrough</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>spiral</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>torrent</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>slimyRise</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>waterWall</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>colonyCall</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>twinVortex</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>boilingSea</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>slimeIntrusion</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>slimeInfestation</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>slimeWet</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 
 ## sprites.ts
 

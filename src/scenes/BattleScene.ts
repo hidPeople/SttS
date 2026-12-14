@@ -1,5 +1,5 @@
-import { playSe } from '../platform/soundEffects';
-import { BLOCK_SOUND_GAP_MS, ENEMY_SELECTION_SOUNDS, STATUS_TRIGGER_SOUNDS, impactSound, intentSound } from '../data/soundEffects';
+import { playSe, repeatSe } from '../platform/soundEffects';
+import { BLOCK_SOUND_GAP_MS, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, impactSound, intentSound } from '../data/soundEffects';
 import { passiveCardEpBonus } from '../models/passiveEffects';
 import { TipPanel } from '../ui/tipPanel';
 import { BattleLogPaper } from '../ui/battleLogPaper';
@@ -395,6 +395,7 @@ export class BattleScene extends Phaser.Scene {
   private voice?: BattleVoice;
   private voiceTurn: NonNullable<BattleSceneSaveState['voiceTurn']> = {paid:0, hpDamage:0};
   private voiceConnectionAdded = false;
+  private stopIntentSound?: () => void;
   private voiceCardId?: string;
   private victoryVoice?: string;
   private enemy!: Enemy;
@@ -744,7 +745,12 @@ export class BattleScene extends Phaser.Scene {
     installBattleAudioMonitor(this, this.voice);
     // DEBUG_MODE_END
     this.voice.refreshBase();
-    this.events.once('shutdown', () => { this.voice?.dispose(); this.voice = undefined; });
+    this.events.once('shutdown', () => {
+      this.stopIntentSound?.();
+      this.stopIntentSound = undefined;
+      this.voice?.dispose();
+      this.voice = undefined;
+    });
 
     const releaseSaveCapture = RUN_SAVES.setCaptureProvider(() => this.captureRunSave());
     this.events.once('shutdown', releaseSaveCapture);
@@ -6790,6 +6796,11 @@ export class BattleScene extends Phaser.Scene {
     const applied = this.applyStatusToCombatant(target, status, stacks, context);
     this.refreshPlayerPortrait();
     const appliedStatus = applied.appliedStatus ?? applied.upgradeTo ?? status;
+    if (this.stopIntentSound && applied.changed && target === this.player &&
+      context?.source === 'enemyIntent' && REPEAT_INTENT_UNTIL_APPLIED.includes(appliedStatus)) {
+      this.stopIntentSound();
+      this.stopIntentSound = undefined;
+    }
     const showApplication = applied.changed && (!this.orgasmPresentation || this.orgasmPresentation.first(target, 'apply:' + appliedStatus));
     if (showApplication) this.statusLabels?.add(target, appliedStatus);
     if (applied.changed && target instanceof Enemy && STATUS_DESCRIPTIONS[appliedStatus].sharesReceivedEp) {
@@ -7148,7 +7159,11 @@ export class BattleScene extends Phaser.Scene {
       }
       this.deferEnemyIntentPreviewUpdates = true;
       const intentChancePassed = this.enemyIntentChancePassed(intent, intentContext);
-      playSe(intentSound(actingEnemy.definition.id, intent.id, intentChancePassed));
+      const cue = intentSound(actingEnemy.definition.id, intent.id, intentChancePassed);
+      const repeat = cue && intentChancePassed && intent.effects.some(effect =>
+        effect.kind === 'status' && effect.target === 'player' && effect.status &&
+        REPEAT_INTENT_UNTIL_APPLIED.includes(effect.status));
+      if (!repeat) playSe(cue);
       if (intent.chance !== undefined) {
         this.addFlavorEvent(intent.flavors, intentChancePassed ? FLAVOR_EVENTS.Effect.ChanceSuccess : FLAVOR_EVENTS.Effect.ChanceFailure, intentContext);
       }
@@ -7159,7 +7174,17 @@ export class BattleScene extends Phaser.Scene {
           (effect.chance ?? 1) === 1 && !effect.targetConditions?.length &&
           !!this.enemyBodyPartStatus(effect.status) && !actingEnemy.hasStatus(effect.status) &&
           this.canApplyEnemyBodyPartStatus(actingEnemy, effect.status));
-        await this.executeEffects(this.enemyIntentEffectsInExecutionOrder(intent.effects), intentContext);
+        const stop = repeat && cue ? repeatSe(cue, (ms, next) => this.time.delayedCall(ms, next)) : undefined;
+        this.stopIntentSound = stop;
+        try {
+          await this.executeEffects(this.enemyIntentEffectsInExecutionOrder(intent.effects), intentContext);
+        } finally {
+          // Also stop if the action ended before application or the target resisted.
+          if (stop && this.stopIntentSound === stop) {
+            stop();
+            this.stopIntentSound = undefined;
+          }
+        }
       } else {
         this.addGlobalFlavorEvent(FLAVOR_EVENTS.Enemy.IntentFailed, {
           ...intentContext,

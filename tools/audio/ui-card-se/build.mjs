@@ -171,12 +171,14 @@ function buildCatalog(){
     const [move,intent,actor='slime']=waterMoves[base];
     const cue=intentSound(actor,intent,true);
     if(intent)assert(cue,'Missing reference '+id);
-    const layers=typeof cue==='string'?[{sound:cue}]:cue??[];
-    const current=layers.map(({sound,delayMs=0,gain=1})=>{
-      const take=selectedTake(sound);
-      return {...take,delayMs,gain:gain*take.gain};
+    const options=(cue?.choices??[cue]).map(option=>{
+      const layers=typeof option==='string'?[{sound:option}]:option??[];
+      return layers.map(({sound,delayMs=0,gain=1})=>{
+        const take=selectedTake(sound);
+        return {...take,delayMs,gain:gain*take.gain};
+      });
     });
-    return {id,base,move,actor,current};
+    return {id,base,move,actor,current:options[0],options};
   });
   const html=source('page.html').replace('/*COUNT*/',String(count)).replace('/*SOUND_DATA*/',()=>JSON.stringify({families,rows,turnVariants,softLevels,sheets,adopted,block,waterPlan,attackTiming,endTurn:selectedTake('endTurn'),encounterIds:encounterRows.map(r=>r[0]),battleFamilies,battleIds:battleRows.map(r=>r[0]),polished})).replace('/*PLAYER*/',()=>renderer+'\n'+source('player.js').replace('/*MIX*/',()=>source('mix.js')+'\n'+source('effects.js')+'\n'+source('slimes.js')+'\n'+source('water.js')));
   const script=html.split('<script>')[1].split('</script>')[0];

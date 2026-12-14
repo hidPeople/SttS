@@ -1,7 +1,8 @@
-import { SE_FILES, SE_MIX, type SoundCue, type SoundEffect } from '../data/soundEffects';
+import { SE_FILES, SE_MIX, type SoundCue, type SoundEffect, type SoundTake } from '../data/soundEffects';
 import { audioGain, USER_SETTINGS } from '../models/userSettings';
 
-const layers = (cue: SoundCue) => typeof cue === 'string' ? [{ sound: cue }] : cue;
+const layers = (take: SoundTake) => typeof take === 'string' ? [{ sound: take }] : take;
+type Schedule = (delayMs: number, callback: () => void) => { remove(): void };
 
 /** The BGM host owns the context, including browser unlock and pause on blur. */
 export class SoundEffects {
@@ -41,10 +42,13 @@ export class SoundEffects {
     return pending;
   }
 
-  async play(cue: SoundCue, gain = 1): Promise<void> {
+  async play(cue: SoundCue, gain = 1, signal?: AbortSignal): Promise<number | undefined> {
     const ctx = this.context;
     if (ctx.state !== 'running' || !this.output.gain.value) return;
-    const parts = layers(cue);
+    const take = typeof cue === 'object' && 'choices' in cue
+      ? cue.choices[Math.floor(Math.random() * cue.choices.length)] : cue;
+    if (!take) return;
+    const parts = layers(take);
     if (!parts.length) return;
     const key = parts[0].sound;
     const mix = SE_MIX[key];
@@ -58,7 +62,8 @@ export class SoundEffects {
     const repeat = elapsed < 245 ? mix?.repeatGain ?? 1 : 1;
     const buffers = await Promise.all(parts.map(layer => this.buffer(layer.sound)));
     const now = ctx.currentTime;
-    if (ctx.state !== 'running' || now - at > 0.18 || !this.output.gain.value) return;
+    if (signal?.aborted || ctx.state !== 'running' || now - at > 0.18 || !this.output.gain.value) return;
+    let durationMs = 0;
     parts.forEach((layer, i) => {
       const buffer = buffers[i];
       if (!buffer) return;
@@ -69,7 +74,28 @@ export class SoundEffects {
       source.connect(level).connect(this.output);
       source.onended = () => { source.disconnect(); level.disconnect(); };
       source.start(now + (layer.delayMs ?? 0) / 1000);
+      durationMs = Math.max(durationMs, (layer.delayMs ?? 0) + buffer.duration * 1000);
     });
+    return durationMs;
+  }
+
+  repeat(cue: SoundCue, schedule: Schedule): () => void {
+    const controller = new AbortController();
+    let timer: ReturnType<Schedule> | undefined;
+    const next = async () => {
+      timer = undefined;
+      if (controller.signal.aborted) return;
+      const duration = await this.play(cue, 1, controller.signal);
+      if (!duration || controller.signal.aborted) return;
+      // From 2/3 overlap to 1/3 silence, measured across the whole take.
+      timer = schedule(duration * (1 / 3 + Math.random()), next);
+    };
+    void next();
+    return () => {
+      controller.abort();
+      timer?.remove();
+      timer = undefined;
+    };
   }
 
   dispose(): void {
@@ -90,4 +116,8 @@ export function installSoundEffects(context: AudioContext): () => void {
 
 export function playSe(cue?: SoundCue, gain = 1): void {
   if (cue) void player?.play(cue, gain);
+}
+
+export function repeatSe(cue: SoundCue, schedule: Schedule): (() => void) | undefined {
+  return player?.repeat(cue, schedule);
 }

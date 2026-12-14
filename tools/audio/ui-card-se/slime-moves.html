@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スライム・技別の聴き比べ</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#183645;--muted:#506e78;--line:#cfdfdf;--teal:#006f69;--tint:#dbf6ee;--orange:#9e4d1b}
+body{margin:0;background:#eef4f3;color:var(--ink);font:14px/1.45 "Yu Gothic UI",Meiryo,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button,input[type=range]{cursor:pointer}
+button{font-weight:600;line-height:1.3;border:1px solid var(--line);background:white;padding:8px 11px;border-radius:8px}
+button:hover{background:#effbf9;border-color:var(--teal)}
+button:active{transform:translateY(1px)}
+button[aria-pressed=true]{background:var(--tint);border-color:var(--teal);color:#005950}
+button:disabled{opacity:.45;cursor:default}
+input{min-width:0;accent-color:var(--teal)}
+input[type=search],input[type=number],textarea{padding:6px;border:1px solid #b2c8c9;border-radius:6px}
+input[type=number]{width:68px;text-align:right}
+.flex,header,.between,nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.between,header{justify-content:space-between}
+header{padding:14px 1.4vw;background:#153642;color:white}
+header small{color:#afe2d8}
+header button{color:var(--ink)}
+h1,h2,h3,p{margin:0}
+h1{font-size:20px}h2{font-size:17px}h3{font-size:14px}
+small,.note{font-size:12px;color:var(--muted)}
+main{padding:12px;display:grid;gap:12px;grid-template-columns:minmax(218px,18fr) minmax(350px,30fr) minmax(536px,52fr);align-items:start}
+section{background:white;border-radius:14px;border:1px solid var(--line);padding:14px}
+nav{gap:4px;margin:10px 0}nav button{flex:auto;font-size:13px;padding:8px 5px}
+#moves{display:grid;gap:4px}
+#moves button{text-align:left;display:grid;gap:2px;padding:7px 9px}
+#moves span{display:flex;justify-content:space-between;align-items:center}
+#moves small{font-weight:400}
+.changed::after{content:' ●';color:var(--orange)}
+#stage{background:radial-gradient(ellipse at 65% 80%,#42606b,#152c3e);border-radius:10px;position:relative;margin:9px 0;overflow:hidden}
+#stage canvas{display:block;width:100%;max-height:164px;object-fit:contain}
+#status{position:absolute;top:8px;left:10px;color:white;font-size:12px}
+.play button{flex:auto;padding:10px 5px}
+.primary,.primary:hover{background:var(--teal);color:white;border-color:var(--teal)}
+#timeline{position:relative;background:#f0f6f6;margin:12px 0;border-radius:6px;overflow:hidden}
+#timeline canvas{width:100%;height:70px;display:block}
+#needle{position:absolute;top:0;bottom:0;left:0;width:2px;background:#c84f2b}
+#choices{display:grid;gap:4px;max-height:124px;overflow:auto;margin:6px 0}
+#choices button{text-align:left;padding:6px 9px;font-size:13px}
+#deleteChoice{color:#993e35}
+#layers{display:grid;gap:6px}
+#layers button{text-align:left;display:flex;align-items:center;justify-content:space-between}
+#layers b{font-size:12px;margin-right:8px}
+#layers .second[aria-pressed=true]{background:#fff0db;border-color:var(--orange);color:var(--orange)}
+#layers small{white-space:nowrap}
+#controls{margin-top:12px}
+.control{display:flex;align-items:center;gap:5px;margin:7px 0;font-size:13px}
+.control input[type=range]{flex:1}
+.control button{padding:6px}
+hr{border:none;border-top:1px solid var(--line);margin:12px 0}
+#library{display:grid;grid-template-columns:minmax(74px,.68fr) repeat(4,minmax(0,1fr));gap:5px;align-items:stretch}
+#library h3{grid-column:1/-1;padding:8px 0 2px}
+.row{font-weight:bold;font-size:12px;align-self:center;overflow-wrap:anywhere}
+.take{padding:7px 3px;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:space-between;font-size:clamp(12px,.87vw,14px)}
+.take small{font:11px/1.1 system-ui}
+#library .current,.legend .current{background:#dcecff}
+#library .added,.legend .added{background:#ffedbd}
+#library .current.added,.legend .current.added{background:linear-gradient(115deg,#dcecff 50%,#ffedbd 50%)}
+.legend span{padding:3px 7px;border-radius:5px;color:var(--ink);font-weight:600}
+.take:hover{outline:1px solid var(--teal)}
+.take.other{border:1px dashed var(--orange)}
+#library .take[aria-pressed=true]{border-color:currentColor;box-shadow:inset 0 0 0 2px currentColor;color:#005950}
+#library[data-slot="1"] .take[aria-pressed=true]{color:var(--orange)}
+#query{width:150px}
+dialog{color:var(--ink);width:min(640px,95vw);border:0;border-radius:12px}
+dialog::backdrop{background:#10293288}
+textarea{width:100%;margin:12px 0;height:48vh}
+#warning{background:#fff3d1;color:#8b380c;padding:8px}
+@media(min-width:1140px){main{height:calc(100dvh - 65px)}section{max-height:100%;overflow:auto;scrollbar-width:thin}.pinned{position:sticky;top:-14px;background:white;padding:8px 0 1px;z-index:1}}
+@media(max-width:1139px){main{grid-template-columns:32% minmax(0,1fr)}section:last-child{grid-column:1/-1}}
+@media(max-width:670px){main{display:block;padding:6px}section{margin-bottom:8px;padding:10px}#moves{grid-template-columns:1fr 1fr}#library{grid-template-columns:repeat(4,minmax(0,1fr))}.row{grid-column:1/-1;margin-top:6px}.take{font-size:11px}}
+</style>
+<header>
+  <div><h1>スライム・技別の聴き比べ</h1><small id="saved">試聴専用　ゲームの設定には反映されません</small></div>
+  <div class="flex">
+    <label class="flex">試聴音量 <input id="volume" type="range" min="0" max="100" value="55"><output id="level">55%</output></label>
+    <button id="stop">■ 停止</button><button id="export">変更一覧</button>
+  </div>
+</header>
+<div role="alert" id="warning" hidden></div>
+<main>
+  <section>
+    <div class="between"><h2>敵と技</h2><small>● 変更あり</small></div>
+    <nav id="actors" aria-label="敵"></nav>
+    <div id="moves"></div>
+  </section>
+  <section>
+    <div class="between"><h2 id="title"></h2><small id="mode"></small></div>
+    <div id="stage"><canvas width="768" height="276" id="sprite"></canvas><span id="status" role="status"></span></div>
+    <div class="flex play">
+      <button id="original">▶ 現行</button><button class="primary" id="draft">▶ 設定音</button>
+      <button id="compare">現行 → 設定音</button>
+    </div>
+    <p class="note" id="baseline"></p>
+    <hr>
+    <div class="between">
+      <h3>設定音</h3>
+      <div class="flex">
+        <button id="addChoice" title="選択中の設定音を複製してランダム候補に追加">＋ 設定音を追加</button>
+        <button id="deleteChoice" hidden>選択中を削除</button>
+      </div>
+    </div>
+    <div id="choices" aria-label="設定音の候補"></div>
+    <p class="note">候補を押して個別に試聴・編集。複数あると技の再生時に等確率で1つ選びます。</p>
+    <div id="timeline"><canvas width="900" height="136" id="wave"></canvas><i id="needle" hidden></i></div>
+    <div id="layers"></div>
+    <div id="controls">
+      <div class="control"><label for="gain">音量</label><input type="range" id="gain" min="0" max="100"><input type="number" aria-label="音量の数値" min="0" max="100" id="gainN">%</div>
+      <div id="timing">
+        <div class="control"><label for="delay">2音目の遅れ</label><input type="range" min="0" max="1500" id="delay"><input type="number" aria-label="遅れの数値" min="0" max="1500" id="delayN">ms</div>
+        <div class="between"><div class="flex" id="steps"></div><button id="remove">2音目を外す</button></div>
+      </div>
+    </div>
+    <hr>
+    <div class="between"><p class="note">Space で設定音、1 で現行、Esc で停止</p><button id="reset">この技を元に戻す</button></div>
+  </section>
+  <section>
+    <div class="pinned">
+      <div class="between"><h2 id="target"></h2><input type="search" id="query" placeholder="音名・用途を検索" aria-label="音名・用途を検索"></div>
+      <nav id="filters" aria-label="音源の絞り込み"></nav>
+      <div class="between">
+        <label><input type="checkbox" id="solo"> 試聴だけする（設定を変更しない）</label>
+        <small class="flex legend" title="音にカーソルを合わせると使用先を表示します"><span class="current">現行</span><span class="added">新規</span><span class="current added">両方</span></small>
+      </div>
+    </div>
+    <div id="library"></div>
+  </section>
+</main>
+<dialog id="summary">
+  <div class="between"><h2>変更した技</h2><button id="close">閉じる</button></div>
+  <textarea id="result" readonly aria-label="変更内容"></textarea>
+  <div class="between"><small id="copyStatus">設定を共有する際にお使いください。</small><button id="copy" class="primary">一覧をコピー</button></div>
+</dialog>
+<script>
+/*LAB*/
+</script>
+</html>
