@@ -221,3 +221,10 @@ test('block conversion uses a formula in galleries and a concrete shared cost/da
   assert.ok(!text(lines(cards.thornArmor,'ja',preview)).includes('50%'));
  }
 });
+
+test('deck previews display known EP self-damage parts without assuming active battle modifiers', () => {
+  const card = make({ effects: [effect('epDamage', 'player', 3, { epDamageParts: ['B', 'C'] })] });
+  const number = lines(card, 'ja').flat().find(s => s.text === '3');
+  assert.equal(cardTermDescription(number.term, false, 'ja'), '刺激部位：胸、クリトリス\n感度倍率：無し');
+  assert.equal(cardTermDescription(number.term, false, 'en'), 'Stimulated areas: breasts, clit\nSensitivity multiplier: None');
+});

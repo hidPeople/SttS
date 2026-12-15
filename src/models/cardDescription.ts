@@ -11,7 +11,7 @@ import { SETTINGS_STATE, formatNamedDescription, type Language, type LocalizedTe
 import type { EpDamagePart, CardDefinition, StatusEffect, EffectDefinition, CardTextSection, ConditionDefinition, StatusOwner, StatusTriggerDefinition } from './types';
 
 type GlossaryTerm = StatusEffect | keyof typeof CARD_SYSTEM_TERMS;
-export type CardTerm = GlossaryTerm | `damage:${string}` | `part:${EpDamagePart}`;
+export type CardTerm = GlossaryTerm | `damage:${string}` | `baseEp:${string}` | `part:${EpDamagePart}`;
 export type CardTextSegment = { text: string; term?: CardTerm; bold?: boolean; color?: string; noWrap?: boolean; };
 export interface CardEffectPreview {
   amounts: number[];
@@ -44,6 +44,10 @@ export function statusTipDescription(status: StatusEffect, language: Language, r
 }
 export function cardTermDescription(term: CardTerm, carryBlock = false, language: Language = SETTINGS_STATE.language, owner?: StatusOwner, consumptionBonus?: (status: StatusEffect) => number, spreadStatus?: StatusEffect, eventBattleId?: string): string {
   if (term.startsWith('damage:')) return term.slice(7);
+  if (term.startsWith('baseEp:')) {
+    const parts = term.slice(7).split(',').filter(Boolean) as EpDamagePart[];
+    return damageDetails({ multiplier: 1, factors: [], parts }, language, 'EP', [], []);
+  }
   if (term.startsWith('part:')) return localizeGameText(bodyPartDefaultName(term.slice(5) as EpDamagePart), language);
   if (!isCardSystemTerm(term)) return statusTipDescription(term as StatusEffect, language, text => localizeGameText(text, language, undefined, consumptionBonus), owner, undefined, undefined, eventBattleId);
   const definition = CARD_SYSTEM_TERMS[term];
@@ -149,6 +153,7 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
   const term = (id: CardTerm) => cardGlossarySegments(id, language);
   const fill = (text: LocalizedText, values: Record<string, CardTextSegment[]>) => interpolate(local(text), values, language);
   const preview = context.preview?.(effect);
+  const selfEpDamage = effect.kind === 'epDamage' && (effect.target === 'player' || effect.target === 'self');
   const range = (values: number[], base?: number[]) => {
     const min = Math.min(...values), max = Math.max(...values);
     const bold = Boolean(base && (Math.min(...base) !== min || Math.max(...base) !== max));
@@ -162,10 +167,17 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
       // A range may combine targets with different modifiers, including equal rounded values.
       const notes = new Set<string>();
       preview?.traces?.forEach((trace, i) => {
-        if (formatNumber(preview.amounts[i]) === segment.text) notes.add(damageDetails(trace, segment.text, language));
+        if (formatNumber(preview.amounts[i]) === segment.text) notes.add(damageDetails(trace, language, 'EP', [preview.baseAmounts[i]], [preview.amounts[i]]));
       });
-      const message = [...notes].join('\n\n') || (language === 'ja' ? '補正なし' : 'No modifiers');
-      segment.term = `damage:${message}`;
+      if (!notes.size && effect.kind === 'epDamage') {
+        // Deck and gallery cards have no battle context. Only name parts that are already known.
+        const fixed = selfEpDamage && !card?.connection && !effect.epDamagePartRules?.length
+          && (!effect.epDamagePartMode || effect.epDamagePartMode === 'static');
+        segment.term = `baseEp:${fixed ? effect.epDamageParts?.join(',') ?? '' : ''}`;
+      } else {
+        const message = [...notes].join('\n\n') || (language === 'ja' ? '補正なし' : 'No modifiers');
+        segment.term = `damage:${message}`;
+      }
       segment.color = color;
     }
   }
@@ -231,7 +243,6 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
   if(effect.unlessPlayerOrgasm) line.unshift(...fill(CARD_TEXT_PHRASES.noPlayerOrgasm, {}));
   if(effect.onlyDuringPlayerTurn) line.unshift(...fill(CARD_TEXT_PHRASES.turnOnly, {}));
   if(effect.chance !== undefined && !['drawCards', 'addCardToHand'].includes(effect.kind)) line.unshift(...fill(CARD_TEXT_PHRASES.chance, { value: values.chance }));
-  const selfEpDamage = effect.kind === 'epDamage' && (effect.target === 'player' || effect.target === 'self');
   if (selfEpDamage && preview && preview.amounts.length > 0 && preview.amounts.every(value => value === 0)) {
     line.length = 0;
   } else if (selfEpDamage && !preview && !effect.percentOf && !effect.randomAmount && effect.amount > 0 && effect.amount < 1) {

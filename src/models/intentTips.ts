@@ -6,16 +6,15 @@ import { localizeGameText as local } from './gameText';
 import { formatNamedDescription, type Language } from './localization';
 import { statusUsesTurns } from './statusCountUnit';
 import { groupLevelName, actionText, conditionPhrase } from './triggerTips';
-import { damageDetails, times, type DamageTrace } from './damageTrace';
+import { damageDetails, type DamageTrace } from './damageTrace';
 import type { InlineTip } from './tipTerms';
-import type { EffectDefinition, EnemyIntent, EpDamagePart, StatusEffect } from './types';
+import type { EffectDefinition, EnemyIntent, StatusEffect } from './types';
 
 export type ChanceRule = Pick<EffectDefinition, 'chance' | 'chanceBonusStatus' | 'chanceBonusTarget' | 'chanceBonusPerStack' | 'chancePerStack'>;
 export interface IntentEffectPreview {
   targetName?: string;
   base: number[];
   damage?: number[];
-  parts?: EpDamagePart[];
   chance?: number;
   trace?: DamageTrace;
 }
@@ -48,16 +47,12 @@ function effectLine(e: EffectDefinition, p: IntentEffectPreview, lang: Language,
   const formula = basis && (ja ? basis + 'の' + percent(e.amount) : percent(e.amount) + ' of ' + basis);
   if (p.damage && p.trace) {
     const kind = e.kind === 'epDamage' ? 'EP' : 'HP';
-    const parts = p.parts?.length ? ' (' + p.parts.join('/') + ')' : '';
-    const amount = range(p.damage, lang);
-    const increased = p.trace.multiplier > 1 && p.damage.some((n, i) => n > p.base[i]);
-    const multiplier = increased ? times(p.trace.multiplier) : '';
-    const value = amount + (multiplier ? (ja ? '（' + multiplier + '）' : ' (' + multiplier + ')') : '');
-    const lead = ja ? `${who}に${kind}ダメージ${parts} ` : '';
+    const value = range(p.damage, lang);
+    const lead = ja ? `${who}に${kind}ダメージ ` : '';
     const start = offset + lead.length;
-    links.push({ kind, start, end: start + value.length, description: damageDetails(p.trace, amount, lang) });
-    const suffix = formula ? (ja ? '（' + formula + '）' : ' (' + formula + ')') : '';
-    return lead + value + repeat + (ja ? '' : ` ${kind} damage to ${who}${parts}`) + suffix;
+    const details = damageDetails(p.trace, lang, kind, p.base, p.damage);
+    links.push({ kind, start, end: start + value.length, description: formula ? formula + '\n' + details : details });
+    return lead + value + repeat + (ja ? '' : ` ${kind} damage to ${who}`);
   }
   if (e.kind === 'status' && e.statusGroup) {
     const group = groupLevelName(e.statusGroup, lang);

@@ -5246,16 +5246,17 @@ export class BattleScene extends Phaser.Scene {
         for (const target of targets) {
           const rawValues = effect.kind === 'blockToHpDamage' ? [Math.min(this.player.block, Math.ceil(this.player.block * effect.amount))] : effect.randomAmount ? [Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)] : [this.effectAmount(effect, target)];
           const trace: DamageTrace | undefined = traces ? { multiplier: 1, factors: [] } : undefined;
+          if (trace && target === this.player) trace.parts = this.resolvePlayerEpDamageParts(effect, context);
           for (const [index, raw] of rawValues.entries()) {
             const record = index === rawValues.length - 1 ? trace : undefined;
             if (trace) traces!.push(trace);
             baseAmounts.push(raw);
             let amount = raw;
             if (effect.kind === 'epDamage' && target instanceof Enemy) amount = this.modifiedEnemyEpDamage(raw, target, true, record);
-            else if (effect.kind === 'epDamage' && target === this.player) {
+            else if (trace?.parts) {
               const override = receivedEpDamage(this.player, raw);
-              if (override.cause && trace) trace.fixedBy = override.cause;
-              amount = override.cause ? override.amount : this.modifiedPlayerEpDamageForCard(definition, raw, this.resolvePlayerEpDamageParts(effect, context), effect, context, record);
+              if (override.cause) trace.fixedBy = override.cause;
+              amount = override.cause ? override.amount : this.modifiedPlayerEpDamageForCard(definition, raw, trace.parts, effect, context, record);
             } else if (effect.kind === 'epHeal') amount = Math.min(target.ep, raw);
             amounts.push(amount);
           }
@@ -8993,7 +8994,7 @@ export class BattleScene extends Phaser.Scene {
       if (effect.kind !== 'hpDamage' && effect.kind !== 'epDamage') return result;
       const trace: DamageTrace = { multiplier: 1, factors: [] };
       result.trace = trace;
-      if (effect.kind === 'epDamage' && target === this.player) result.parts = this.resolvePlayerEpDamageParts(effect, event);
+      if (effect.kind === 'epDamage' && target === this.player) trace.parts = this.resolvePlayerEpDamageParts(effect, event);
       result.damage = base.map((n, i) => {
         // A range shares the same modifiers. Trace the upper endpoint once, even if the minimum is zero.
         const record = i === base.length - 1 ? trace : undefined;
@@ -9004,7 +9005,7 @@ export class BattleScene extends Phaser.Scene {
           trace.fixedBy = fixed.cause;
           return fixed.amount;
         }
-        return this.modifiedPlayerEpDamage(n, result.parts, record);
+        return this.modifiedPlayerEpDamage(n, trace.parts, record);
       });
       return result;
     });

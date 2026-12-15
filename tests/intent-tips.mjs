@@ -112,17 +112,23 @@ test('future effects, percentage bases, turn counts, repeat counts, dynamic part
       chanceBonusTarget: 'self', chanceBonusPerStack: .1 }),
   ] });
   const text = describe(action);
-  assert.match(text, /この敵にHPダメージ 9（対象の現在HPの50%）/);
-  assert.match(text, /HPダメージ 15（×1.5） × 2（プレイヤーの最大HPの10%）/);
-  assert.match(text, /EPダメージ \(A\) 6（×1.5）/);
-  assert.match(text, /この敵にEPダメージ 7（×1.5）/);
-  assert.deepEqual(s.damage.map(x => x[1]), ['×1.5（失神）', '×1.5（ムラムラ）', '補正なし', '×1.5（媚薬状態）']);
+  assert.match(text, /この敵にHPダメージ 9(?:\n|$)/);
+  assert.match(text, /HPダメージ 15 × 2\n/);
+  assert.match(text, /EPダメージ 6\n/);
+  assert.match(text, /この敵にEPダメージ 7(?:\n|$)/);
+  assert.doesNotMatch(text, /（×|\(A\)/);
+  assert.deepEqual(s.damage.map(x => x[1]), [
+    'プレイヤーの最大HPの10%\n×1.5（失神）',
+    '刺激部位：アナル\n感度倍率：×1.5\n×1.5（ムラムラ）',
+    '対象の現在HPの50%\n補正なし',
+    '感度倍率：×1.5\n×1.5（媚薬状態）',
+  ]);
   assert.match(text, /EPリセット下限を4（プレイヤーの最大EPの20%）/);
   assert.match(text, /空腹を付与/);
   assert.match(text, /失神（1ターン）.*40%/);
   player.statuses.set('Starvation', 1);
-  assert.match(describe(action), /EPダメージ \(A\) 1\n/);
-  assert.deepEqual(s.damage[1], ['1', '1固定（飢餓）']);
+  assert.match(describe(action), /EPダメージ 1\n/);
+  assert.deepEqual(s.damage[1], ['1', '刺激部位：アナル\n1固定（飢餓）\n感度倍率：無し']);
   assert.match(describe(action, 'en'), /Fainted for 1 turn.*40%/);
   assert.equal(enemy.hp, 17);
   assert.equal(player.statuses.size, 3);
@@ -142,20 +148,20 @@ test('random damage uses a range, and action status links retain enemy-specific 
   assert.equal(childTipContext('Aphrodisiac', ctx).owner, 'player');
 });
 
-test('numeric links distinguish equal amounts, trace actual factors before rounding, and hide decreases', () => {
+test('numeric links use actual rounded damage and show contributing factors for increases and decreases', () => {
   const { s, describe, player } = setup();
   const hit = n => effect('epDamage', 'player', n, { epDamageParts: ['C'] });
   const action = defineEnemyIntent({ label: 'Test', effects: [effect('hpDamage','player',1), hit(1), hit(4)] });
   player.statuses.set('Horny', 1);
   describe(action);
-  assert.deepEqual(s.damage, [['1','補正なし'], ['1','×1.5（ムラムラ）'], ['6（×1.5）','×1.5（ムラムラ）']]);
+  assert.deepEqual(s.damage, [['1','補正なし'], ['1','刺激部位：クリトリス\n感度倍率：無し'], ['6','刺激部位：クリトリス\n感度倍率：×1.5\n×1.5（ムラムラ）']]);
   player.relicIds.push('contractSigil');
   player.orgasmCount = 1;
   player.statuses.set('Focused', 1);
   describe(action);
-  assert.deepEqual(s.damage[2], ['3','×1.5（ムラムラ）\n×1.001（契約の淫紋）\n×0.5（集中）']);
+  assert.deepEqual(s.damage[2], ['3','刺激部位：クリトリス\n感度倍率：×0.751\n×1.5（ムラムラ）\n×1.001（契約の淫紋）\n×0.5（集中）']);
   describe(action, 'en');
-  assert.deepEqual(s.damage[2], ['3','×1.5 (Horny)\n×1.001 (Contract Sigil)\n×0.5 (Focused)']);
+  assert.deepEqual(s.damage[2], ['3','Stimulated areas: clit\nSensitivity multiplier: ×0.751\n×1.5 (Horny)\n×1.001 (Contract Sigil)\n×0.5 (Focused)']);
 });
 
 test('mixed sensitivity is averaged, growth is tracked and sensitivity transfer replaces enemy modifiers', () => {
@@ -167,12 +173,12 @@ test('mixed sensitivity is averaged, growth is tracked and sensitivity transfer 
   player.statuses.set(sensitivityStatusId('C',2), 1);
   s.statusRuntime.advance(player,[enemy],0);
   describe(action);
-  assert.match(s.damage[0][1], /×1.25（.*部位平均）/);
-  assert.deepEqual(s.damage[1], ['11（×1.1）','×1.1（淫魔の体液）']);
+  assert.match(s.damage[0][1], /^刺激部位：胸、クリトリス\n感度倍率：×1.25\n×1.25（.*部位平均）/);
+  assert.deepEqual(s.damage[1], ['11','感度倍率：×1.1\n×1.1（淫魔の体液）']);
   enemy.statuses.set('SensitivityTransfer',1);
   describe(action);
-  assert.equal(s.damage[1][0], '15（×1.5）');
-  assert.match(s.damage[1][1], /^感度転写\n×1.5/);
+  assert.equal(s.damage[1][0], '15');
+  assert.match(s.damage[1][1], /^感度倍率：×1.5\n感度転写\n×1.5/);
   assert.doesNotMatch(s.damage[1][1], /淫魔の体液/);
 });
 
@@ -188,8 +194,8 @@ test('all configured effect kinds have a localized action description', () => {
   }
 });
 
-test('group gains, direct assignment and standalone body-part codes have distinct links', () => {
-  const { describe, player } = setup();
+test('group gains, direct assignment and body-part names in damage details', () => {
+  const { describe, player, s } = setup();
   player.statuses.set('Frustrated', 1);
   const intent = defineEnemyIntent({ label: 'Test', effects: [
     effect('status', 'player', 2, { statusGroup: 'arousal' }),
@@ -199,7 +205,10 @@ test('group gains, direct assignment and standalone body-part codes have distinc
     const text = describe(intent, lang);
     assert.match(text, lang === 'ja' ? /欲情Lvが2段階上がる/ : /Arousal Level by 2/);
     assert.doesNotMatch(text, /ムラムラ|Horny/);
-    const spans = tipSpans(text, new Set(), lang);
+    assert.doesNotMatch(text, /V\/C\/A/);
+    assert.match(s.damage[0][1], lang === 'ja' ? /^刺激部位：まんこ、クリトリス、アナル\n/ : /^Stimulated areas: pussy, clit, anus\n/);
+    assert.ok(!tipSpans(s.damage[0][1].split('\n')[0], new Set(), lang).some(span => span.term));
+    const spans = tipSpans('(V/C/A)', new Set(), lang);
     assert.deepEqual(spans.filter(s => s.term?.startsWith('part:')).map(s => s.term), ['part:V', 'part:C', 'part:A']);
     assert.ok(relatedTip('part:V', {}).length > 1);
   }
@@ -207,4 +216,16 @@ test('group gains, direct assignment and standalone body-part codes have distinc
   assert.equal(tipSpans('挿入V', new Set(), 'ja')[0].term, 'InsertV');
   const fixed = defineEnemyIntent({ label: 'Test', effects: [effect('status', 'player', 1, { status: 'Horny' })] });
   assert.match(describe(fixed), /ムラムラを付与/);
+});
+
+test('a relic multiplier that rounds away produces no breakdown, even for fractional base damage', () => {
+  const { describe, player, s } = setup();
+  player.relicIds.push('contractSigil');
+  player.orgasmCount = 1;
+  const action = defineEnemyIntent({ label: 'Test', effects: [4, 4.25].map(n =>
+    effect('epDamage', 'player', n, { epDamageParts: ['M'] })) });
+  describe(action);
+  assert.deepEqual(s.damage, Array(2).fill(['4', '刺激部位：口\n感度倍率：無し']));
+  describe(action, 'en');
+  assert.deepEqual(s.damage, Array(2).fill(['4', 'Stimulated areas: mouth\nSensitivity multiplier: None']));
 });

@@ -1,11 +1,13 @@
+import { bodyPartDefaultName } from '../data/bodyParts';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import { localizeGameText as local } from './gameText';
-import type { Language } from './localization';
-import type { StatusEffect } from './types';
+import { localize, type Language } from './localization';
+import type { EpDamagePart, StatusEffect } from './types';
 
 /** Only requested by detailed previews. The multiplier precedes damage rounding. */
 export interface DamageTrace {
+  parts?: EpDamagePart[];
   multiplier: number;
   factors: ({ multiplier: number } & (
     | { status: StatusEffect }
@@ -18,17 +20,34 @@ export interface DamageTrace {
   noEp?: boolean;
 }
 
-export const times = (factor: number) => '×' + Number(factor.toFixed(3));
+const times = (factor: number) => '×' + Number(factor.toFixed(3));
 
-export function damageDetails(trace: DamageTrace, amount: string, lang: Language): string {
+export function damageDetails(trace: DamageTrace, lang: Language, kind: 'EP' | 'HP', base: number[], damage: number[]): string {
   const ja = lang === 'ja';
   const name = (id: StatusEffect) => local(STATUS_DESCRIPTIONS[id].name, lang);
   const label = (value: string, source: string) => ja ? `${value}（${source}）` : `${value} (${source})`;
-  if (trace.fixedBy) return label(ja ? amount + '固定' : 'Fixed at ' + amount, name(trace.fixedBy));
   if (trace.noEp) return ja ? 'EPを持たないため無効' : 'No EP gauge';
-  const rows = (trace.additions ?? []).map(item => label(
-    (item.amount >= 0 ? '+' : '') + item.amount, 'status' in item ? name(item.status) : local(RELIC_DEFINITIONS[item.relic].name, lang),
-  ));
+  const rows: string[] = [];
+  if (trace.parts?.length) {
+    const parts = trace.parts.map(part => localize(bodyPartDefaultName(part), lang));
+    rows.push((ja ? '刺激部位：' : 'Stimulated areas: ') + parts.join(ja ? '、' : ', '));
+  }
+  if (trace.fixedBy) rows.push(label(ja ? damage[0] + '固定' : 'Fixed at ' + damage[0], name(trace.fixedBy)));
+  let bonus = 0;
+  for (const item of trace.additions ?? []) {
+    bonus += item.amount;
+    rows.push(label((item.amount >= 0 ? '+' : '') + item.amount, 'status' in item ? name(item.status) : local(RELIC_DEFINITIONS[item.relic].name, lang)));
+  }
+
+  // Compare against the same hit without multipliers. A flat bonus alone must not expose a rounded-away factor.
+  const round = kind === 'EP' ? Math.floor : Math.ceil;
+  const changed = !trace.fixedBy && trace.multiplier !== 1 && damage.some((n, i) =>
+    n !== round(base[i]) && n !== round(base[i] + bonus));
+  if (kind === 'EP') {
+    rows.push((ja ? '感度倍率：' : 'Sensitivity multiplier: ') + (changed ? times(trace.multiplier) : ja ? '無し' : 'None'));
+  }
+  if (!changed) return rows.join('\n') || (ja ? '補正なし' : 'No modifiers');
+  if (trace.copiedBy) rows.push(name(trace.copiedBy));
   for (const factor of trace.factors) {
     if ('sensitivity' in factor) {
       if (factor.averaged) rows.push(label(times(factor.multiplier), ja ? '部位平均' : 'Part average'));
@@ -40,7 +59,5 @@ export function damageDetails(trace: DamageTrace, amount: string, lang: Language
       rows.push(label(times(factor.multiplier), source));
     }
   }
-  if (!rows.length) rows.push(ja ? '補正なし' : 'No modifiers');
-  if (trace.copiedBy) rows.unshift(name(trace.copiedBy));
   return rows.join('\n');
 }

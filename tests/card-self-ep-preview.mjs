@@ -141,12 +141,18 @@ test('card numeric terms retain bold and resolve the projected status, fixed val
   const detail = seg => modules.cardTermDescription(seg.term, false, 'ja');
   const strike = read(cards.strike)[0];
   assert.equal(detail(strike), '補正なし');
+  h.player.relicIds.push('contractSigil');
+  h.player.orgasmCount = 1;
+  const rounded = read(cards.feverPiston).at(-1);
+  assert.equal(detail(rounded), '刺激部位：まんこ\n感度倍率：無し');
+  assert.ok(!rounded.bold);
+  h.player.relicIds.length = 0;
   h.player.addStatus('Horny');
   const self = read(cards.rubOneOut).at(-1);
   assert.ok(self.bold);
-  assert.equal(detail(self), '×2（火照り）');
+  assert.equal(detail(self), '刺激部位：胸、クリトリス\n感度倍率：×2\n×2（火照り）');
   assert.notEqual(strike.color, self.color);
-  assert.equal(detail(read(cards.feverPiston).at(-1)), '×1.5（ムラムラ）');
+  assert.equal(detail(read(cards.feverPiston).at(-1)), '刺激部位：まんこ\n感度倍率：×1.5\n×1.5（ムラムラ）');
   h.player.addStatus('Starvation');
   assert.match(detail(read(cards.rubOneOut).at(-1)), /1固定.*飢餓/);
   h.player.statuses.clear();
@@ -155,6 +161,6 @@ test('card numeric terms retain bold and resolve the projected status, fixed val
   h.relicTriggersForTiming = () => relic.triggers.map(trigger => ({ relic, trigger }));
   const attack = read(cards.cowgirlRiding)[0];
   assert.equal(attack.text, '11');
-  assert.equal(detail(attack), '+1（娼館の手引き）');
+  assert.equal(detail(attack), '+1（娼館の手引き）\n感度倍率：無し');
   assert.ok(attack.bold);
 });
