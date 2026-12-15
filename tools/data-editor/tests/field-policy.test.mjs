@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { numericPolicy, numericWarnings, duplicateIdentifierStarts, updateLiteralModel } from '../public/field-policy.js';
+import { referenceFieldRule } from '../public/reference-fields.js';
 import { editLiteral, numericEdits, referenceSignature } from '../literal-edit.mjs';
 import { analyze, programFor, hash } from '../schema.mjs';
 import path from 'node:path';
@@ -9,6 +10,17 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const file = 'src/data/enemies.ts';
 const program = programFor(root);
 const model = analyze(program, root, file);
+
+test('enemy aftershocks use a status reference and a positive integer count', () => {
+    const declaration = 'ENEMY_AFTERSHOCKS_OVERLOAD';
+    const entry = model.declarations.find(d => d.name === declaration);
+    assert.ok(entry);
+    assert.deepEqual(referenceFieldRule('effect', declaration), ['statuses', 'key']);
+    const policy = numericPolicy('stacks', { declaration });
+    assert.equal(policy.step, 1);
+    for (const n of [0, 1.5]) assert.ok(numericWarnings(n, policy).length);
+    assert.deepEqual(numericWarnings(1, policy), []);
+});
 
 test('numeric batch changes preserve formatting, comments, negative values and later offsets',()=>{
     const portraitFile='src/data/characterPortraits.ts';

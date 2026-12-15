@@ -1,12 +1,15 @@
 import { RELIC_DEFINITIONS } from '../data/relics';
 import type { Player } from './Combatants';
+import type { DamageTrace } from './damageTrace';
 import type { StatusRuntime } from './statusRuntime';
 import type { RelicDefinition } from './types';
 
 /** Recompute from the run total so previews never accumulate the multiplier again. */
-export function relicEpDamageTakenMultiplier(player: Pick<Player, 'relicIds' | 'orgasmCount'>): number {
+export function relicEpDamageTakenMultiplier(player: Pick<Player, 'relicIds' | 'orgasmCount'>, trace?: DamageTrace): number {
   return player.relicIds.reduce((multiplier, id) => {
-    return multiplier * relicOrgasmMultiplier(RELIC_DEFINITIONS[id], player.orgasmCount);
+    const factor = relicOrgasmMultiplier(RELIC_DEFINITIONS[id], player.orgasmCount);
+    if (trace && factor !== 1) trace.factors.push({ relic: id, multiplier: factor });
+    return multiplier * factor;
   }, 1);
 }
 

@@ -41,6 +41,18 @@ export class HoverTooltip {
     source.on('pointerout', () => this.leaveSource(source));
   }
 
+  /** Click-only sources open immediately, then use the usual grace period and child navigation. */
+  toggle(source: Phaser.GameObjects.GameObject, show: () => void): void {
+    const closing = this.displayed?.source === source;
+    this.cancel();
+    if (closing) return;
+    this.candidate = this.displayed = { source, show };
+    this.pointerCandidate = true;
+    source.once(Phaser.GameObjects.Events.DESTROY, this.leaveSource, this);
+    source.once(Phaser.GameObjects.Events.DESTROY, this.dismissDisplayed, this);
+    show();
+  }
+
   request(source: Phaser.GameObjects.GameObject, show: () => void, pointer = true): void {
     this.stopClose();
     if (this.candidate?.source !== source) {

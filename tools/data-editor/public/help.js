@@ -4,6 +4,7 @@ labels.epPresentation = 'EPハート・立ち絵淫紋演出';
 labels.voices = '戦闘ボイスの割り当て';
 labels.baseVoice = 'ベースボイスの指標式';
 export const help = {
+    ENEMY_AFTERSHOCKS_OVERLOAD: '敵が絶頂余韻で休む前に再度絶頂したとき、休みを取り消して付与する状態。行動詳細のTipsにも反映します。',
     VOICE_TRACKS: 'ベース以外の再生タイミングと条件を音源ごとに割り当てます。再生区間は「ボイス試聴」で編集します。',
     BASE_VOICE_PROFILES: 'ベース選定用の音源別設定。intensityは聴感による指数、bpmは代表テンポ（nullで対象外）、lufsは全体の声量です。',
     requires: 'ベースの候補に入る条件。省略時は追加条件なし。複数指定するとすべて必要です。mouthInsertionは挿入M、maxDesireは快楽渇望、oralCardは挿入Mかつ直前に口を使ったカード、starvationは飢餓、eventOnlyはベース対象外です。',
@@ -459,6 +460,8 @@ const ribbonHelp = {
     betweenEjections: '敵の1回目と2回目の放出の間に残す収縮の振幅（0～1）。',
 };
 export function explain(key, schema, property, declaration) {
+    if (declaration === 'ENEMY_AFTERSHOCKS_OVERLOAD' && key === 'effect') return 'この敵に付与する状態。敵に付与可能なものを選んでください。';
+    if (declaration === 'ENEMY_AFTERSHOCKS_OVERLOAD' && key === 'stacks') return '付与数は1以上の整数。誘惑などのターン制の状態はターン数です。';
     const specific = declaration === 'RIBBON_HUD' ? ribbonHelp[key] : declaration === 'VOICE_COOLDOWN' ? ({
         bands:'指標の下限が高い順に並べます。どれにも該当しないときは無音になります。',
         files:'再生順に指定します。同じ音源を続けると、その数だけ連続した区間を流します。',

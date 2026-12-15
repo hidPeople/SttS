@@ -1,4 +1,4 @@
-import { EFFECT_TIMINGS, FLAVOR_EVENTS, type EnemyDefinition, type EnemyReactionRule, type EnemyTrait, type EpDamagePart, type StatusEffect } from '../models/types';
+import { EFFECT_TIMINGS, FLAVOR_EVENTS, type EnemyDefinition, type EnemyReactionRule, type EnemyTrait, type EpDamagePart, type StatusApplication, type StatusEffect } from '../models/types';
 import { text as l } from '../models/localization';
 import { condition, defineEnemyIntent, effect } from './effectBuilders';
 
@@ -31,6 +31,8 @@ const dildoIntrusionPart = l('{enemy}\'s dildo', '{enemy}のディルド');
 const bodyIntrusionPart = l('{enemy}\'s body', '{enemy}の体');
 const partOfIntrusionPart = l('part of {enemy}', '{enemy}の一部');
 
+// Applied instead of resting when a second orgasm interrupts the forced action.
+export const ENEMY_AFTERSHOCKS_OVERLOAD: StatusApplication = { effect: 'Charm', stacks: 1 };
 export const ENEMY_ORGASM_AFTERSHOCKS_INTENT = defineEnemyIntent({
   id: 'orgasmAftershocks',
   label: l('Orgasm Aftershocks', '絶頂余韻'),

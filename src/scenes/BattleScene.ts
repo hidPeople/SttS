@@ -91,7 +91,7 @@ import { CARD_DEFINITIONS, createDeckDefinitions } from '../data/cards';
 import { installBattleAudioMonitor } from '../debug/battleAudio';
 import { appendDebugSettingsButtons, debugEncounterThreat } from '../debug/debugMode';
 // DEBUG_MODE_END
-import { ENEMY_DEFINITIONS, ENEMY_ORGASM_AFTERSHOCKS_INTENT } from '../data/enemies';
+import { ENEMY_AFTERSHOCKS_OVERLOAD, ENEMY_DEFINITIONS, ENEMY_ORGASM_AFTERSHOCKS_INTENT } from '../data/enemies';
 import { ENEMY_SPRITES } from '../data/enemySprites';
 import { DAMAGE_SPRITE_EFFECTS } from '../data/sprites';
 import { preloadSprites, ensureSprites, createSpriteAnimations, playSpriteEffect } from '../ui/sprites';
@@ -100,7 +100,9 @@ import { PLAYER_DEFINITION, PLAYER_PORTRAIT, TURN_START_DRAW_COUNT, TURN_START_E
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { OrgasmPresentation } from '../models/orgasmPresentation';
 import { idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, relicTextReplacements, isOrgasmIntervalDue, relicStatusConsumptionBonus } from '../models/relicRules';
-import { relatedTipCards, relicTipDescription } from '../models/tipTerms';
+import { relatedTipCards, relicTipDescription, type InlineTip } from '../models/tipTerms';
+import { intentTipDescription, type ChanceRule, type IntentEffectPreview } from '../models/intentTips';
+import type { DamageTrace } from '../models/damageTrace';
 import { PART_SENSITIVITY_LEVELS, STATUS_DESCRIPTIONS, sensitivityStatusId, statusTriggersForTiming, type SensitivityLevel } from '../data/statuses';
 import { Enemy, Player } from '../models/Combatants';
 import { evaluateConditions, playerStateValues } from '../models/conditions';
@@ -1392,6 +1394,12 @@ export class BattleScene extends Phaser.Scene {
     const statusIcons = this.add.container(x - BAR_WIDTH / 2 + 2, layout?.statusY ?? this.enemyStatusIconY(enemy, y, bottomLift));
     statusIcons.setDepth(25);
     const intentText = this.add.container(x, layout?.intentY ?? y - 110);
+    intentText.on('pointerout', () => this.tooltipHover.leaveSource(intentText));
+    onPrimaryClick(intentText, () => {
+      if (this.isGameOver || this.isModalOpen() || this.conversation || enemy.isDefeated) return;
+      const view = this.enemyViewFor(enemy);
+      if (view) this.tooltipHover.toggle(intentText, () => this.showIntentTip(view));
+    });
 
     return {
       enemy,
@@ -3841,7 +3849,7 @@ export class BattleScene extends Phaser.Scene {
       .filter((entry): entry is { card: CardInstance; uid: string; container: Phaser.GameObjects.Container } => Boolean(entry.container));
   }
 
-  private effectChance(effect: EffectDefinition, context: BattleEventContext): number {
+  private effectChance(effect: ChanceRule, context: BattleEventContext): number {
     const chance = Phaser.Math.Clamp((effect.chance ?? 1) + this.chanceBonusFromStatus(
       effect.chanceBonusStatus,
       effect.chanceBonusTarget ?? 'player',
@@ -3858,13 +3866,7 @@ export class BattleScene extends Phaser.Scene {
       return true;
     }
 
-    const chance = Phaser.Math.Clamp(intent.chance + this.chanceBonusFromStatus(
-      intent.chanceBonusStatus,
-      intent.chanceBonusTarget ?? 'player',
-      intent.chanceBonusPerStack ?? 0,
-      context,
-    ), 0, 1);
-    return this.battleRandom() < chance;
+    return this.battleRandom() < this.effectChance(intent, context);
   }
 
   private chanceBonusFromStatus(
@@ -3932,7 +3934,10 @@ export class BattleScene extends Phaser.Scene {
   private createStatusTooltip(): void {
     this.statusTooltip = new TipPanel(this, () => {
       const enemy = this.enemyViews.find(view => view.statusIcons === this.statusTooltipOwner)?.enemy;
+      const intentView = this.enemyViews.find(view => view.intentText === this.statusTooltipOwner);
       return {
+        intent: intentView?.displayedIntent,
+        intentTriggers: intentView?.enemy.definition.statusTriggers,
         eventBattleId: RUN_STATE.eventBattleId,
         orgasms: this.player.orgasmCount, carryBlock: this.player.relicIds.includes('livingClothes'),
         consumptionBonus: status => relicStatusConsumptionBonus(this.player, status),
@@ -4402,13 +4407,15 @@ export class BattleScene extends Phaser.Scene {
     this.statusTooltipOwner = undefined;
   }
 
-  private showStatusTooltipText(text: string, x: number, y: number, above = false, term?: string, extraTriggers?: readonly StatusTriggerDefinition[]): void {
+  private showStatusTooltipText(content: string | { text: string; links: InlineTip[] }, x: number, y: number, above = false, term?: string, extraTriggers?: readonly StatusTriggerDefinition[]): void {
+    const text = typeof content === 'string' ? content : content.text;
     const duringTutorial = Boolean(this.tutorialTips?.active);
     if (duringTutorial && !(this.statusTooltipOwner === this.playerStatusIcons && this.statusTooltipStatus
       && this.tutorialTips?.allowsPlayerStatusTooltip(this.statusTooltipStatus))) return;
     this.statusTooltip.setDepth(duringTutorial ? 10003 : this.cardInspection?.active ? 9600 : 6500);
-    this.statusTooltip.show(text, relatedTipCards(term, extraTriggers));
-    this.statusTooltip.place(x, y, above);
+    const intent = this.statusTooltipOwner && this.enemyViews?.find(view => view.intentText === this.statusTooltipOwner)?.displayedIntent;
+    this.statusTooltip.show(text, relatedTipCards(term, extraTriggers, intent), typeof content === 'string' ? undefined : content.links);
+    this.statusTooltip.place(intent ? x - this.statusTooltip.width / 2 : x, y, above);
     this.game.events.emit('battle-tooltip-show', { text, x: this.statusTooltip.x, y: this.statusTooltip.y, term });
   }
 
@@ -5924,7 +5931,8 @@ export class BattleScene extends Phaser.Scene {
         FLAVOR_EVENTS.Enemy.OrgasmAftershocksOverload,
         context,
       );
-      await this.applyStatusToCombatantWithTriggers(enemy, 'Charm', 1, context);
+      const { effect, stacks } = ENEMY_AFTERSHOCKS_OVERLOAD;
+      await this.applyStatusToCombatantWithTriggers(enemy, effect, stacks, context);
       return;
     }
 
@@ -6535,20 +6543,25 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  private modifiedPlayerEpDamage(amount: number, parts: EpDamagePart[] = ['M']): number {
-    return this.finalEpDamage(amount, this.playerEpDamageMultiplier(parts));
+  private modifiedPlayerEpDamage(amount: number, parts: EpDamagePart[] = ['M'], trace?: DamageTrace): number {
+    const multiplier = this.playerEpDamageMultiplier(parts, trace);
+    if (trace) trace.multiplier = multiplier;
+    return this.finalEpDamage(amount, multiplier);
   }
 
-  private modifiedPlayerHpDamage(amount: number): number {
+  private modifiedPlayerHpDamage(amount: number, trace?: DamageTrace): number {
     if (amount <= 0) {
       return amount;
     }
 
-    return Math.ceil(amount * this.playerHpDamageMultiplier());
+    const multiplier = this.playerHpDamageMultiplier(trace);
+    if (trace) trace.multiplier = multiplier;
+    return Math.ceil(amount * multiplier);
   }
 
-  private playerHpDamageMultiplier(): number {
+  private playerHpDamageMultiplier(trace?: DamageTrace): number {
     let multiplier = 1;
+    let strongest: StatusEffect | undefined;
     for (const [status, stacks] of this.player.statuses.entries()) {
       if (stacks <= 0) {
         continue;
@@ -6557,21 +6570,26 @@ export class BattleScene extends Phaser.Scene {
       for (const trigger of statusTriggersForTiming(status, EFFECT_TIMINGS.Passive)) {
         for (const modifier of trigger.modifiers ?? []) {
           if (modifier.kind === 'hpDamageTakenMultiplier' && ['player', 'statusOwner'].includes(modifier.target)) {
-            multiplier = Math.max(multiplier, modifier.amount);
+            if (modifier.amount > multiplier) {
+              multiplier = modifier.amount;
+              strongest = status;
+            }
           }
         }
       }
     }
 
+    if (strongest) trace?.factors.push({ status: strongest, multiplier });
     return multiplier;
   }
 
-  private modifiedEnemyEpDamage(amount: number, enemy = this.enemy, cardHit = true): number {
+  private modifiedEnemyEpDamage(amount: number, enemy = this.enemy, cardHit = true, trace?: DamageTrace): number {
     if (amount <= 0) {
       return amount;
     }
 
     if (enemy.maxEp <= 0) {
+      if (trace) trace.noEp = true;
       return 0;
     }
 
@@ -6587,15 +6605,24 @@ export class BattleScene extends Phaser.Scene {
     let copiedPart: EpDamagePart | undefined;
     for (const [status, stacks] of enemy.statuses) {
       if (stacks <= 0) continue;
-      copiedPart ??= STATUS_DESCRIPTIONS[status].copyPlayerSensitivity;
+      if (!copiedPart && STATUS_DESCRIPTIONS[status].copyPlayerSensitivity) {
+        copiedPart = STATUS_DESCRIPTIONS[status].copyPlayerSensitivity;
+        if (trace) trace.copiedBy = status;
+      }
       for (const trigger of statusTriggersForTiming(status, EFFECT_TIMINGS.DamageCalculation)) {
         for (const modifier of trigger.modifiers ?? []) {
-          if (modifier.kind === 'epDamageTakenMultiplier' && ['self', 'statusOwner'].includes(modifier.target)) multiplier *= modifier.amount;
+          if (modifier.kind === 'epDamageTakenMultiplier' && ['self', 'statusOwner'].includes(modifier.target)) {
+            multiplier *= modifier.amount;
+            if (modifier.amount !== 1) trace?.factors.push({ status, multiplier: modifier.amount });
+          }
         }
       }
     }
-    multiplier *= this.statusRuntime.growthMultiplier(enemy);
-    if (copiedPart) multiplier = this.playerEpDamageMultiplier([copiedPart]);
+    if (copiedPart) {
+      if (trace) trace.factors.length = 0;
+      multiplier = this.playerEpDamageMultiplier([copiedPart], trace);
+    } else multiplier *= this.statusRuntime.growthMultiplier(enemy, undefined, trace);
+    if (trace) trace.multiplier = multiplier;
     const base = amount + passiveBonus;
     return this.finalEpDamage(base, multiplier);
   }
@@ -6649,27 +6676,30 @@ export class BattleScene extends Phaser.Scene {
     return integerAbove - damage <= Number.EPSILON * damage ? integerAbove : Math.floor(damage);
   }
 
-  private playerEpDamageMultiplier(parts: EpDamagePart[] = ['M']): number {
-    return (
-      this.epDamageMultiplierForArousal(this.currentPlayerArousalStatus())
-      * this.playerNonArousalEpDamageMultiplier()
-      * this.playerSensitivityEpDamageMultiplier(parts)
-    );
+  private playerEpDamageMultiplier(parts: EpDamagePart[] = ['M'], trace?: DamageTrace): number {
+    const status = this.currentPlayerArousalStatus();
+    const arousal = this.epDamageMultiplierForArousal(status);
+    if (status && arousal !== 1) trace?.factors.push({ status, multiplier: arousal });
+    return arousal * this.playerNonArousalEpDamageMultiplier(trace) * this.playerSensitivityEpDamageMultiplier(parts, trace);
   }
 
-  private playerSensitivityEpDamageMultiplier(parts: EpDamagePart[]): number {
+  private playerSensitivityEpDamageMultiplier(parts: EpDamagePart[], trace?: DamageTrace): number {
     const normalizedParts = this.normalizedEpDamageParts(parts);
+    const sensitivity: { status: StatusEffect; multiplier: number }[] | undefined = trace ? [] : undefined;
     const totalBonus = normalizedParts.reduce((sum, part) => {
       const level = this.currentPlayerSensitivityLevel(part);
       const multiplier = level > 0 ? PART_SENSITIVITY_LEVELS[level as SensitivityLevel].epDamageMultiplier : 1;
+      if (multiplier !== 1) sensitivity?.push({ status: sensitivityStatusId(part, level as SensitivityLevel), multiplier });
       return sum + (multiplier - 1);
     }, 0);
 
-    return 1 + totalBonus / normalizedParts.length;
+    const multiplier = 1 + totalBonus / normalizedParts.length;
+    if (sensitivity?.length) trace?.factors.push({ sensitivity, averaged: normalizedParts.length > 1, multiplier });
+    return multiplier;
   }
 
-  private playerNonArousalEpDamageMultiplier(): number {
-    let multiplier = relicEpDamageTakenMultiplier(this.player) * this.statusRuntime.growthMultiplier(this.player);
+  private playerNonArousalEpDamageMultiplier(trace?: DamageTrace): number {
+    let multiplier = relicEpDamageTakenMultiplier(this.player, trace) * this.statusRuntime.growthMultiplier(this.player, undefined, trace);
     for (const [status, stacks] of this.player.statuses.entries()) {
       if (stacks <= 0 || this.isArousalStatus(status)) {
         continue;
@@ -6679,6 +6709,7 @@ export class BattleScene extends Phaser.Scene {
         for (const modifier of trigger.modifiers ?? []) {
           if (modifier.kind === 'epDamageTakenMultiplier' && ['player', 'statusOwner'].includes(modifier.target)) {
             multiplier *= modifier.amount;
+            if (modifier.amount !== 1) trace?.factors.push({ status, multiplier: modifier.amount });
           }
         }
       }
@@ -8946,6 +8977,57 @@ export class BattleScene extends Phaser.Scene {
     bars.epReserveFill.setVisible(visible && bars.hasEp);
   }
 
+  private showIntentTip(view: EnemyView): void {
+    const { enemy, displayedIntent: intent, intentText } = view;
+    if (!intentText.visible || enemy.isDefeated || this.isGameOver || this.isModalOpen() || this.conversation) {
+      this.tooltipHover.cancelSource(intentText);
+      return;
+    }
+    const context = this.battleEventContext({
+      source: 'enemyIntent', actor: enemy, selectedEnemy: enemy, intent, intentKey: intent.intentKey,
+    });
+    const effects = this.effectsByPriority(this.enemyIntentEffectsInExecutionOrder(intent.effects), effect =>
+      effect.kind === 'status' && effect.target === 'self' && effect.status && this.isIntrudedStatus(effect.status) ? 0 : 1);
+    const text = intentTipDescription({ ...intent, effects }, SETTINGS_STATE.language,
+      intent.chance === undefined ? undefined : this.effectChance(intent, context),
+      effect => this.intentEffectPreview(effect, context, enemy));
+    this.clearStatusTooltipSource();
+    this.statusTooltipOwner = intentText;
+    this.showStatusTooltipText(text, intentText.x, intentText.y + intentText.displayHeight / 2 + 3);
+  }
+
+  /** Snapshot each target without rolling random amounts, applying effects or selecting another intent. */
+  private intentEffectPreview(effect: EffectDefinition, context: BattleEventContext, actor: Enemy): IntentEffectPreview[] {
+    const targets = effect.target === 'allEnemies' ? this.enemies.filter(e => !e.isDefeated)
+      : [effect.target === 'player' ? this.player : actor];
+    return targets.map(target => {
+      const event = target instanceof Enemy ? { ...context, target, selectedEnemy: target, triggerEnemy: target } : { ...context, target };
+      const base = effect.randomAmount ? [Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)]
+        : [this.effectAmount(effect, target)];
+      const result: IntentEffectPreview = {
+        base, targetName: targets.length > 1 ? this.combatantDisplayName(target) : undefined,
+        chance: effect.chance === undefined ? undefined : this.effectChance(effect, event),
+      };
+      if (effect.kind !== 'hpDamage' && effect.kind !== 'epDamage') return result;
+      const trace: DamageTrace = { multiplier: 1, factors: [] };
+      result.trace = trace;
+      if (effect.kind === 'epDamage' && target === this.player) result.parts = this.resolvePlayerEpDamageParts(effect, event);
+      result.damage = base.map((n, i) => {
+        // A range shares the same modifiers. Trace the upper endpoint once, even if the minimum is zero.
+        const record = i === base.length - 1 ? trace : undefined;
+        if (effect.kind === 'hpDamage') return target === this.player ? this.modifiedPlayerHpDamage(n, record) : n;
+        if (target instanceof Enemy) return this.modifiedEnemyEpDamage(n, target, false, record);
+        const fixed = receivedEpDamage(this.player, n);
+        if (fixed.cause) {
+          trace.fixedBy = fixed.cause;
+          return fixed.amount;
+        }
+        return this.modifiedPlayerEpDamage(n, result.parts, record);
+      });
+      return result;
+    });
+  }
+
   private enemyIntentDisplay(intent: ReturnType<Enemy['currentIntent']>, enemy = this.enemy): { segments: CardEffectSegment[] } {
     const cause = intent.causedByStatus ? this.statusDisplayName(intent.causedByStatus) : intent.causedByRelic && localize(RELIC_DEFINITIONS[intent.causedByRelic].name);
     const prefix = cause ? cause + ': ' : '';
@@ -9060,6 +9142,9 @@ export class BattleScene extends Phaser.Scene {
     container.setX(Phaser.Math.Clamp(view.baseX, halfWidth, SCREEN_WIDTH - halfWidth));
     const backgroundHeight = Math.max(38, ...textObjects.map(text => text.height + 12));
     const backgroundWidth = totalWidth + 48; // Keep both ends of the lettering on the staggered strokes.
+    container.setSize(backgroundWidth, backgroundHeight);
+    if (!container.input) container.setInteractive({ useHandCursor: true });
+    else container.input.hitArea.setTo(0, 0, backgroundWidth, backgroundHeight);
     if (bg) {
       bg.regenerate(backgroundWidth, backgroundHeight, backgroundColor);
     } else {

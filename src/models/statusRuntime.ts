@@ -2,6 +2,7 @@ import { enemyIntentPool } from '../data/intentPools';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import type { Combatant, Enemy, Player } from './Combatants';
 import type { StatusEffect } from './types';
+import type { DamageTrace } from './damageTrace';
 
 export interface StatusRuntimeSnapshot {
   turn: number;
@@ -43,10 +44,13 @@ export class StatusRuntime {
   private growth = new WeakMap<Combatant, Map<StatusEffect, number>>();
 
   resetGrowth(owner: Combatant, status: StatusEffect): void { this.growth.get(owner)?.delete(status); }
-  growthMultiplier(owner: Combatant, status?: StatusEffect): number {
+  growthMultiplier(owner: Combatant, status?: StatusEffect, trace?: DamageTrace): number {
     let multiplier = 1;
     for (const [id, exponent] of this.growth.get(owner) ?? []) {
-      if (owner.hasStatus(id) && (!status || status === id)) multiplier *= Math.pow(STATUS_DESCRIPTIONS[id]?.epGrowthPerTurn ?? 1, exponent);
+      if (!owner.hasStatus(id) || (status && status !== id)) continue;
+      const factor = Math.pow(STATUS_DESCRIPTIONS[id]?.epGrowthPerTurn ?? 1, exponent);
+      if (trace && factor !== 1) trace.factors.push({ status: id, multiplier: factor });
+      multiplier *= factor;
     }
     return Math.min(Number.MAX_SAFE_INTEGER, multiplier);
   }

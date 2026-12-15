@@ -93,6 +93,31 @@ function setup() {
   return { s, advance, bind, addCard, counts: () => ({ hides, shows }), value: () => value };
 }
 
+test('click tips replace pending hovers, refresh in place, and close on a second click or after leaving', () => {
+  const { s, advance, bind, counts } = setup();
+  bind();
+  const node = new ObjectNode();
+  let opened = 0;
+  const click = () => s.tooltipHover.toggle(node, () => opened++);
+  click();
+  assert.equal(opened, 1);
+  advance(350);
+  assert.equal(counts().shows, 0);
+  s.tooltipHover.refreshVisible();
+  assert.equal(opened, 2);
+  click();
+  assert.equal(s.tooltipHover.source, undefined);
+  click();
+  s.tooltipHover.leaveSource(node);
+  advance(299);
+  assert.equal(s.tooltipHover.source, node);
+  advance(1);
+  assert.equal(s.tooltipHover.source, undefined);
+  click();
+  node.destroy();
+  assert.equal(s.tooltipHover.source, undefined);
+});
+
 test('hand locking and draw completion preserve a pending HUD hover without restarting its delay', () => {
   const h = setup(); h.addCard(); const node = h.bind();
   h.advance(150); const before = h.counts();

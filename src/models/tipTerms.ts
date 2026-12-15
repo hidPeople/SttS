@@ -2,18 +2,20 @@ import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { CARD_SYSTEM_TERMS, TIP_PLAIN_PHRASES } from '../data/cardText';
 import { CARD_DEFINITIONS } from '../data/cards';
-import { cardTermDescription, type CardTerm } from './cardDescription';
+import { cardTermDescription, statusTipDescription, type CardTerm } from './cardDescription';
 import { localizeGameText } from './gameText';
 import { formatNamedDescription, SETTINGS_STATE, type Language, type LocalizedText } from './localization';
 import { relicTextReplacements } from './relicRules';
-import type { EffectDefinition, RelicDefinition, StatusEffect, StatusOwner, StatusTriggerDefinition } from './types';
+import type { EffectDefinition, EnemyDefinition, EnemyIntent, RelicDefinition, StatusEffect, StatusOwner, StatusTriggerDefinition } from './types';
 
 const dictionaries = new Map<string, { names: Map<string, string>; pattern: RegExp }>();
 export type TipSpan = { text: string; term?: string; heading?: boolean; secondary?: boolean };
+/** Ordered, non-overlapping ranges in the body. Equal numbers can have different explanations. */
+export type InlineTip = { start: number; end: number; description: string };
 
-export function relatedTipCards(id?: string, extraTriggers: readonly StatusTriggerDefinition[] = []): string[] {
-  if (!id) return [];
-  const definition = STATUS_DESCRIPTIONS[id as StatusEffect] ?? RELIC_DEFINITIONS[id];
+export function relatedTipCards(id?: string, extraTriggers: readonly StatusTriggerDefinition[] = [], intent?: EnemyIntent): string[] {
+  if (!id && !intent) return [];
+  const definition = id ? STATUS_DESCRIPTIONS[id as StatusEffect] ?? RELIC_DEFINITIONS[id] : undefined;
   const cards = new Set<string>();
   const collect = (effects: readonly EffectDefinition[]) => {
     for (const effect of effects) {
@@ -24,10 +26,21 @@ export function relatedTipCards(id?: string, extraTriggers: readonly StatusTrigg
   };
   for (const trigger of definition?.triggers ?? []) collect(trigger.effects);
   for (const trigger of extraTriggers) collect(trigger.effects);
+  if (intent) collect(intent.effects);
   return [...cards];
 }
 
-export function tipSpans(body: string, excluded: ReadonlySet<string>, language = SETTINGS_STATE.language, relatedCards: readonly string[] = []): TipSpan[] {
+export function tipSpans(body: string, excluded: ReadonlySet<string>, language = SETTINGS_STATE.language, relatedCards: readonly string[] = [], inline: readonly InlineTip[] = []): TipSpan[] {
+  if (inline.length) {
+    const spans: TipSpan[] = [];
+    let start = 0;
+    for (const [index, link] of inline.entries()) {
+      spans.push(...tipSpans(body.slice(start, link.start), excluded, language, relatedCards));
+      spans.push({ text: body.slice(link.start, link.end), term: 'inline:' + index });
+      start = link.end;
+    }
+    return spans.concat(tipSpans(body.slice(start), excluded, language, relatedCards));
+  }
   const key = JSON.stringify([language, ...relatedCards]);
   let dictionary = dictionaries.get(key);
   if (!dictionary) {
@@ -59,10 +72,20 @@ export function tipSpans(body: string, excluded: ReadonlySet<string>, language =
   return result;
 }
 
-export type TipContext = { eventBattleId?: string; orgasms: number; carryBlock: boolean; owner?: StatusOwner; consumptionBonus?: (status: StatusEffect) => number; extraTriggers?: readonly StatusTriggerDefinition[]; spreadStatus?: StatusEffect };
+export type TipContext = {
+  eventBattleId?: string; orgasms: number; carryBlock: boolean; owner?: StatusOwner;
+  consumptionBonus?: (status: StatusEffect) => number; extraTriggers?: readonly StatusTriggerDefinition[];
+  spreadStatus?: StatusEffect; intent?: EnemyIntent; intentTriggers?: EnemyDefinition['statusTriggers'];
+};
 /** An enemy's extra effect can link to a status that actually belongs to the player. */
 export function childTipContext(id: string, context: TipContext): TipContext {
   if (STATUS_DESCRIPTIONS[id as StatusEffect]?.spreadRule) context = { ...context, spreadStatus: id as StatusEffect };
+  if (context.intent) {
+    const { intent, intentTriggers, ...child } = context;
+    const application = intent.effects.find(e => e.kind === 'status' && e.status === id);
+    const owner = application ? (application.target === 'player' ? 'player' : 'enemy') : STATUS_DESCRIPTIONS[id as StatusEffect]?.allowedOwners[0];
+    return { ...child, owner, extraTriggers: owner === 'enemy' ? intentTriggers?.[id as StatusEffect] : undefined };
+  }
   if (!context.extraTriggers?.length) return context;
   const application = context.extraTriggers.flatMap(trigger => trigger.effects).find(effect => effect.kind === 'status' && effect.status === id);
   return { ...context, extraTriggers: undefined, owner: application ? (application.target === 'player' ? 'player' : 'enemy') : context.owner };
@@ -80,5 +103,9 @@ export function relatedTip(id: string, context: TipContext): string {
   const language = SETTINGS_STATE.language;
   const relic = RELIC_DEFINITIONS[id];
   if (relic) return relicTipDescription(relic, context.orgasms, language);
+  if (context.extraTriggers?.length && STATUS_DESCRIPTIONS[id as StatusEffect]) {
+    return statusTipDescription(id as StatusEffect, language, text => localizeGameText(text, language, undefined, context.consumptionBonus),
+      context.owner, undefined, context.extraTriggers, context.eventBattleId);
+  }
   return cardTermDescription(id as CardTerm, context.carryBlock, language, context.owner, context.consumptionBonus, context.spreadStatus, context.eventBattleId);
 }

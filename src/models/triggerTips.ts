@@ -28,7 +28,7 @@ function statusName(id: StatusEffect, catalog: TipCatalog, lang: Language) {
   return localize(catalog.statuses[id]?.name ?? id, lang);
 }
 
-function conditionPhrase(c: ConditionDefinition, catalog: TipCatalog, lang: Language, filterTarget = false): string {
+export function conditionPhrase(c: ConditionDefinition, catalog: TipCatalog, lang: Language, filterTarget = false): string {
   const ja = lang === 'ja';
   const who = conditionTarget(c.target, lang);
   if (c.kind === 'status' && (c.operator === 'has' || c.operator === 'notHas')) {
@@ -60,7 +60,8 @@ function conditionPhrase(c: ConditionDefinition, catalog: TipCatalog, lang: Lang
   return [who, localize(CARD_CONDITION_NAMES[c.kind], lang), ...details, ...comparison].filter(v => v !== undefined).join(' ');
 }
 
-function actionText(e: EffectDefinition, catalog: TipCatalog, lang: Language, ownerId?: StatusEffect, timing: EffectTiming = 'passive'): string {
+export function actionText(e: EffectDefinition, catalog: TipCatalog, lang: Language, ownerId?: StatusEffect,
+  timing: EffectTiming = 'passive', preview?: { target: string; amount: string }): string {
   const ja = lang === 'ja';
   const choose = (en: string, jp: string) => ja ? jp : en;
   const status = e.status ?? ownerId;
@@ -69,8 +70,8 @@ function actionText(e: EffectDefinition, catalog: TipCatalog, lang: Language, ow
   const count = e.stacks ?? e.amount;
   const targetFilter = e.targetConditions ?? [];
   const isEnemyFilter = e.target === 'allEnemies' && targetFilter.length === 1 && targetFilter[0].kind === 'status' && targetFilter[0].target === 'selectedEnemy';
-  const target = isEnemyFilter ? conditionPhrase(targetFilter[0], catalog, lang, true)
-    : e.target === 'self' ? choose('the bearer', '自身') : localize(ENEMY_STATUS_TARGETS[e.target], lang);
+  const target = preview?.target ?? (isEnemyFilter ? conditionPhrase(targetFilter[0], catalog, lang, true)
+    : e.target === 'self' ? choose('the bearer', '自身') : localize(ENEMY_STATUS_TARGETS[e.target], lang));
   const randomRange = e.randomAmount && Math.ceil(e.randomAmount.min) + choose('–', '〜') + Math.ceil(e.randomAmount.max);
   let amount = randomRange ?? String(e.amount);
   if (e.percentOf) {
@@ -78,6 +79,7 @@ function actionText(e: EffectDefinition, catalog: TipCatalog, lang: Language, ow
     amount = choose(percent(e.amount) + ' of ' + base, base + 'の' + percent(e.amount) + '分');
   }
   if (e.percentOf === 'targetMaxEp' && e.target === 'triggerEnemy') amount = choose(percent(e.amount) + ' of its maximum EP', 'その敵の最大EPの' + percent(e.amount));
+  if (preview) amount = preview.amount;
   const repeat = e.times > 1 ? '×' + e.times : '';
   const card = e.cardId ? localize(catalog.cards[e.cardId]?.name ?? e.cardId, lang) : '';
   const timedEnemyStatus = e.kind === 'status' && applied && e.target === 'allEnemies' && !targetFilter.length && statusUsesTurns(applied) && !e.tipAction;

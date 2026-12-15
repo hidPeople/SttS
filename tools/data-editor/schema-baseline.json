@@ -305,6 +305,7 @@
     "const dildoIntrusionPart": "import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText",
     "const bodyIntrusionPart": "import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText",
     "const partOfIntrusionPart": "import(\"C:/Git/repos/SttS/src/models/localization\").LocalizedText",
+    "const ENEMY_AFTERSHOCKS_OVERLOAD": "StatusApplication",
     "const ENEMY_ORGASM_AFTERSHOCKS_INTENT": "import(\"C:/Git/repos/SttS/src/models/types\").EnemyIntent",
     "selfEpReaction()": "function selfEpReaction( id: string, parts: EpDamagePart[], effects: EnemyReactionRule['effects'], options: { conditions?: EnemyReactionRule['conditions']; priority?: number; cardIds?: string[]; categories?: EnemyReactionRule['trigger']['categories']; timing?: EnemyReactionRule['timing']; flavors?: EnemyReactionRule['flavors']; } = {}, ): EnemyReactionRule ",
     "softBodyIntrusionReaction()": "function softBodyIntrusionReaction(part: Extract<EpDamagePart, 'A' | 'V' | 'M'>, status: StatusEffect): EnemyReactionRule ",
