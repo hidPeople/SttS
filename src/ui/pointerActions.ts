@@ -26,7 +26,7 @@ export function onButtonClick(object: Phaser.GameObjects.GameObject, handler: Cl
   });
 }
 
-export function emitPrimaryClick(object: Phaser.GameObjects.GameObject, pointer: Phaser.Input.Pointer): void {
+export function emitPrimaryClick(object: Phaser.GameObjects.GameObject, pointer = object.scene.input.activePointer): void {
   const activation = Object.create(pointer) as Phaser.Input.Pointer;
   Object.defineProperties(activation, { button: { value: 0 }, event: { value: undefined } });
   object.emit('pointerup', activation);

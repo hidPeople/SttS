@@ -7,38 +7,25 @@ import { transitionConversationBackground } from './conversationBackgroundTransi
 import { applySigilFrame } from './epHeartEffect';
 import { SCREEN_WIDTH as W, SCREEN_HEIGHT as H } from './layout';
 import { onPrimaryClick, pointerActionHandled } from './pointerActions';
+import { createSmog, preloadSmog } from './smog';
 
 const images = {
   'title-background': new URL('../../assets/image/background/title.png', import.meta.url).href,
   'title-b-mask': new URL('../../assets/image/background/title_B.png', import.meta.url).href,
   'title-touch': new URL('../../assets/image/background/titleTouch.png', import.meta.url).href,
   'title-turned-on': new URL('../../assets/image/background/titleTurnedOn.png', import.meta.url).href,
-  'title-smog1': new URL('../../assets/image/overlay/title_smog1.png', import.meta.url).href,
-  'title-smog2': new URL('../../assets/image/overlay/title_smog2.png', import.meta.url).href,
-  'title-smog3': new URL('../../assets/image/overlay/title_smog3.png', import.meta.url).href,
   'title-sigil': new URL('../../assets/image/ui/SigilTitle.png', import.meta.url).href,
 };
 
 export function preloadTitleBackground(scene: Phaser.Scene): void {
+  preloadSmog(scene);
   for (const [key, url] of Object.entries(images)) {
     if (!scene.textures.exists(key)) scene.load.image(key, url);
   }
 }
 
-function createTitleSmog(scene: Phaser.Scene, scale: number): void {
-  // Back to front, in source pixels relative to the unshifted background centre.
-  for (const { key, x, y, seconds } of [
-    { key: 'title-smog3', x: 52, y: -152, seconds: 150 },
-    { key: 'title-smog2', x: 39, y: -117, seconds: 90 },
-    { key: 'title-smog1', x: 8, y: -92, seconds: 60 },
-  ]) {
-    const image = scene.add.image(W / 2 + x * scale, H / 2 + y * scale, key).setScale(scale);
-    scene.tweens.add({ targets: image, rotation: Math.PI * 2, duration: seconds * 1000, ease: 'Linear', repeat: -1 });
-  }
-}
-
 function followTitleBackground(scene: Phaser.Scene, root: Phaser.GameObjects.Container,
-  zone: Phaser.GameObjects.Zone, limitX: number, limitY: number, canStart: () => boolean): void {
+  zone: Phaser.GameObjects.Zone, limitX: number, limitY: number, canFollow: () => boolean): void {
   if (!limitX && !limitY) return;
   const { x, y } = zone;
   const input = scene.input;
@@ -47,18 +34,17 @@ function followTitleBackground(scene: Phaser.Scene, root: Phaser.GameObjects.Con
   const deceleration = 500; // px/s², from full speed to rest over 90 px
   // The last addressable pixel is one short of the canvas size.
   const offset = (p: number, size: number) => Math.max(-1, Math.min(1, (size - 2 * p) / (size - 2)));
-  let started = false, moving = false;
+  let moving = false;
   let tx = 0, ty = 0;
   const update = (_time: number, delta: number) => {
-    const mouse = input.mousePointer;
-    if (input.isOver && mouse?.event && mouse.x >= 0 && mouse.x <= W && mouse.y >= 0 && mouse.y <= H) {
-      tx = limitX * offset(mouse.x, W);
-      ty = limitY * offset(mouse.y, H);
-    }
-    // Wait for the initial menu reveal only. Later dialogs still allow movement.
-    if (!started) {
-      if (!canStart()) return;
-      started = true;
+    if (!canFollow()) {
+      tx = ty = 0;
+    } else if (input.isOver) {
+      const mouse = input.mousePointer;
+      if (mouse?.event && mouse.x >= 0 && mouse.x <= W && mouse.y >= 0 && mouse.y <= H) {
+        tx = limitX * offset(mouse.x, W);
+        ty = limitY * offset(mouse.y, H);
+      }
     }
     const dx = tx - root.x, dy = ty - root.y;
     if (!dx && !dy) {
@@ -89,7 +75,7 @@ function followTitleBackground(scene: Phaser.Scene, root: Phaser.GameObjects.Con
   });
 }
 
-export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boolean): void {
+export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boolean, firstVisit = false): void {
   const root = scene.add.container(0, 0);
   // Keep the original 1920 x 1080 composition centred at its authored scale.
   const scale = W / 1920;
@@ -98,7 +84,7 @@ export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boole
   root.add(normal);
   const touch = background('title-touch').setAlpha(0);
   root.add(touch);
-  createTitleSmog(scene, scale);
+  createSmog(scene, undefined, firstVisit);
   const limitX = Math.max(0, (normal.width * scale - W) / 2);
   const limitY = Math.max(0, (normal.height * scale - H) / 2);
   const x = 1029 * scale, y = 938 * scale;

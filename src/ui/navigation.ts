@@ -21,6 +21,15 @@ export function activateButton(button: Button, action: Action, menu = false): vo
   } finally { pressed = previous; }
 }
 
+/** Keep the initiating button local to a successful asynchronous action. */
+export function deferButtonAction(action: Action): Action {
+  const button = pressed;
+  return () => {
+    if (!button) action();
+    else if (button.active) activateButton(button, action);
+  };
+}
+
 export function openPanel(scene: Phaser.Scene, show: Action): void {
   navigate(scene, show);
 }
@@ -29,17 +38,27 @@ export function startScreen(scene: Phaser.Scene, key: string, data?: object, sto
   navigate(scene, () => {
     for (const other of new Set(stop)) if (other !== scene.scene.key) scene.scene.stop(other);
     scene.scene.start(key, data);
-  }, key);
+  }, key, true);
 }
 
+// A fresh scene can start its entrance on the transition layer, before preload.
+// A resumed scene already has its own visuals and must not replay the entrance.
+export type EntranceImage = (source: HTMLImageElement | HTMLCanvasElement, x: number, y: number, scale: number) => HTMLCanvasElement;
+type Screen = Phaser.Scene & { beginEntrance?: (source: Phaser.Scene, image: EntranceImage, blackout: Action) => Action | undefined };
+
 // launch/pause (save browser) uses the same transition as start/stop.
-export function navigate(scene: Phaser.Scene, change: Action, destination?: string): void {
+export function navigate(scene: Phaser.Scene, change: Action, destination?: string, fresh = false): void {
   if (!pressed || pressed.scene !== scene || !('getBounds' in pressed)) { change(); return; }
   const button = pressed as Phaser.GameObjects.Image | Phaser.GameObjects.Text;
   // Restarting a battle also replaces the whole screen, with the same scene key.
-  const target = destination ? scene.scene.get(destination) : undefined;
+  const target: Screen | undefined = destination ? scene.scene.get(destination) : undefined;
   const parent = panelScopes.get(scene);
   const effect = paintSelection(scene, button);
+  let fadeOut = !!target;
+  const endEntrance = fresh ? target?.beginEntrance?.(scene, effect.image, () => {
+    fadeOut = false;
+    effect.blackout();
+  }) : undefined;
   const game = scene.game;
   transitioning.add(game);
   let frame = 0;
@@ -52,6 +71,7 @@ export function navigate(scene: Phaser.Scene, change: Action, destination?: stri
     target?.events.off('render', reveal);
     target?.events.off('shutdown', finish);
     game.events.off('destroy', finish);
+    endEntrance?.();
     effect.remove();
   };
   const animate = (duration: number, draw: (progress: number) => void, done: Action) => {
@@ -74,7 +94,7 @@ export function navigate(scene: Phaser.Scene, change: Action, destination?: stri
   scene.events.once('shutdown', finish);
   game.events.once('destroy', finish);
   animate(PAINT_MS, progress => {
-    effect.paint(progress, !!target);
+    effect.paint(progress, fadeOut);
   }, () => {
     if (!scene.sys.isActive()) { finish(); return; }
     if (!target) {
@@ -228,6 +248,16 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
   let held = false;
   const radius = Math.hypot(Math.max(cx, SCREEN_WIDTH - cx), Math.max(cy, SCREEN_HEIGHT - cy));
   return {
+    blackout() {
+      shade.style.background = '#000';
+      shade.style.opacity = '1';
+    },
+    image(source: HTMLImageElement | HTMLCanvasElement, x: number, y: number, size: number) {
+      const width = source.width * size, height = source.height * size;
+      const element = canvas(x - width / 2, y - height / 2, width, height);
+      element.getContext('2d')!.drawImage(source, 0, 0, element.width, element.height);
+      return element;
+    },
     paint(progress: number, darken: boolean) {
       repaintButton(scene, context, { image: base, art: oldArt }, { image: ink, art: selectedArt }, progress);
       if (darken) shade.style.opacity = String(Math.min(1, progress * 1.25));

@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { EntranceImage } from './navigation';
 
 const logos = {
   main: { key: 'title-neon', url: new URL('../../assets/image/logo/title1.png', import.meta.url).href },
@@ -48,29 +49,70 @@ function startGlitches(scene: Phaser.Scene, echo: Phaser.GameObjects.Image): voi
   scene.time.delayedCall(interval(), show);
 }
 
-export function playTitleLogo(scene: Phaser.Scene, onLit: () => void): void {
+const ignitionMs = TITLE_BEATS[4], afterglowMs = 220;
+const dim = [0.12, 0.22, 0.38, 0.52];
+
+function ignitionFrame(ms: number) {
+  if (ms >= ignitionMs) return { main: 1, glow: Math.max(0, 1 - (ms - ignitionMs) / afterglowMs) };
+  const i = TITLE_BEATS.findIndex(at => at > ms) - 1;
+  const phase = (ms - TITLE_BEATS[i]) / (TITLE_BEATS[i + 1] - TITLE_BEATS[i]);
+  const light = 1 - Math.min(1, phase * 1.4) ** 2;
+  return { main: dim[i] + (1 - dim[i]) * light, glow: light * 0.85 };
+}
+
+// Keep the same beats on both sides of the radial reveal. The two cached
+// textures are copied once; the transition only changes their opacity.
+export function beginTitleIgnition(scene: Phaser.Scene, image: EntranceImage, start: number) {
+  const glow = image(scene.textures.get(GLOW).getSourceImage() as HTMLCanvasElement, X, Y, 2);
+  const main = image(scene.textures.get(logos.main.key).getSourceImage() as HTMLImageElement, X, Y, SCALE);
+  let frame = 0;
+  const update = () => {
+    const ms = performance.now() - start;
+    const alpha = ignitionFrame(ms);
+    main.style.opacity = String(alpha.main);
+    glow.style.opacity = String(alpha.glow);
+    if (ms < ignitionMs + afterglowMs) frame = requestAnimationFrame(update);
+  };
+  update();
+  return () => cancelAnimationFrame(frame);
+}
+
+export function playTitleLogo(scene: Phaser.Scene, onLit: () => void, start?: number): void {
   const echo = scene.add.image(X, Y, logos.weak.key).setScale(SCALE).setVisible(false);
   const glow = createGlow(scene);
   const main = scene.add.image(X, Y, logos.main.key).setScale(SCALE);
-  // Two separate strikes, then three in quick succession. The fifth stays lit.
-  const beats = TITLE_BEATS;
-  const dim = [0.12, 0.22, 0.38, 0.52];
+  const draw = (ms: number) => {
+    const alpha = ignitionFrame(ms);
+    main.setAlpha(alpha.main);
+    glow.setAlpha(alpha.glow);
+  };
+  const finish = (ms: number) => {
+    draw(ms);
+    const remaining = ignitionMs + afterglowMs - ms;
+    if (remaining > 0) scene.tweens.add({ targets: glow, alpha: 0, duration: remaining, onComplete: () => glow.destroy() });
+    else glow.destroy();
+    onLit();
+    startGlitches(scene, echo);
+  };
+  if (start !== undefined) {
+    // Scene loading may have consumed some or all of the ignition.
+    const stop = () => {
+      scene.events.off('update', update);
+      scene.events.off('shutdown', stop);
+    };
+    const update = () => {
+      const ms = performance.now() - start;
+      if (ms < ignitionMs) draw(ms);
+      else { stop(); finish(ms); }
+    };
+    scene.events.on('update', update);
+    scene.events.once('shutdown', stop);
+    update();
+    return;
+  }
   scene.tweens.addCounter({
-    from: 0, to: beats[4], duration: beats[4],
-    onUpdate: tween => {
-      const ms = tween.getValue() ?? 0;
-      const i = beats.findIndex(at => at > ms) - 1;
-      if (i < 0) return;
-      const phase = (ms - beats[i]) / (beats[i + 1] - beats[i]);
-      const light = 1 - Math.min(1, phase * 1.4) ** 2;
-      main.setAlpha(dim[i] + (1 - dim[i]) * light);
-      glow.setAlpha(light * 0.85);
-    },
-    onComplete: () => {
-      main.setAlpha(1);
-      scene.tweens.add({ targets: glow.setAlpha(1), alpha: 0, duration: 220, onComplete: () => glow.destroy() });
-      onLit();
-      startGlitches(scene, echo);
-    },
+    from: 0, to: ignitionMs, duration: ignitionMs,
+    onUpdate: tween => draw(tween.getValue() ?? 0),
+    onComplete: () => finish(ignitionMs),
   });
 }

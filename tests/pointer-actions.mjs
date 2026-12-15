@@ -51,9 +51,9 @@ test('right click runs one back action, delegates novel input and removes listen
 function sceneClass(name) {
  const file=`src/scenes/${name}.ts`,source=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true);
  const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text===name);
- const methods=cls.members.filter(n=>['goBack','showConfirmDialog','showHelpPage'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n');
+ const methods=cls.members.filter(n=>['goBack','isModalOpen','showConfirmDialog','showHelpPage'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n');
  const code=ts.transpileModule(`class Harness {${methods}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
- const deps={playSe:()=>{},openMenuConfirmation,openMenuPage,closeMenuPage,onPrimaryClick,
+ const deps={playSe:()=>{},emitPrimaryClick,openMenuConfirmation,openMenuPage,closeMenuPage,onPrimaryClick,
   GAME_FONT:'',SETTINGS_STATE:{language:'ja'},TURN_START_EP_RECOVERY:1,TURN_START_DRAW_COUNT:5,
   cardTermDescription:()=>'',RUN_STATE:{relicIds:[]}};
  return new Function(...Object.keys(deps),code+';return Harness;')(...Object.values(deps));
@@ -65,6 +65,9 @@ test('Escape and right-click back follow the modal cancel action before closing 
   Object.assign(h,{modalOverlay:{visible:true},modalBack:()=>calls.push('no'),hideModal:()=>calls.push('close'),showSettingsMenu:()=>calls.push('settings')});
   h.goBack();assert.deepEqual(calls,['no']);
   h.modalBack=()=>h.hideModal();h.goBack();assert.deepEqual(calls,['no','close']);
+  h.settingsButtonBg=Object.assign(new EventEmitter(),{input:{enabled:true},scene:{input:{activePointer:{button:2}}}});
+  onPrimaryClick(h.settingsButtonBg,()=>calls.push('settings'));
+  h.showSettingsMenu=()=>assert.fail('must activate the settings button');
   h.modalOverlay.visible=false;h.goBack();assert.equal(calls.at(-1),'settings');
  }
 });

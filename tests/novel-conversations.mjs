@@ -13,6 +13,7 @@ const { RUN_STATE, startEventBattle, resetRunState } = await server.ssrLoadModul
 const {startScreen}=await server.ssrLoadModule('/src/ui/navigation.ts');
 const {pointerActionHandled,markPointerActionHandled,onPrimaryClick}=await server.ssrLoadModule('/src/ui/pointerActions.ts');
 const { NovelPlayback, novelAutoDuration } = await server.ssrLoadModule('/src/models/novelPlayback.ts');
+const { createSmog } = await server.ssrLoadModule('/src/ui/smog.ts');
 const { CONVERSATION_THEMES } = await server.ssrLoadModule('/src/data/conversationAppearance.ts');
 const { isControlKeyHeld } = await server.ssrLoadModule('/src/ui/gameSpeed.ts');
 const { selectConversationPages } = await server.ssrLoadModule('/src/models/conversationPages.ts');
@@ -34,11 +35,11 @@ class Node extends EventEmitter {
   add(nodes) { this.children.push(...(Array.isArray(nodes) ? nodes : [nodes])); return this; }
   addAt(node, i) { this.children.splice(i, 0, node); return this; }
   get length() { return this.children.length; }
-  destroy(recursive) { this.active = false; if (recursive) this.children.forEach(n => n.destroy(true)); }
+  destroy(recursive) { this.active = false; this.emit('destroy'); if (recursive) this.children.forEach(n => n.destroy(true)); }
 }
 function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample', context, initialPage = 0) {
   const sounds = [];
-  const deps = { playSe: key => sounds.push(key), SCREEN_WIDTH:1280, SCREEN_HEIGHT:720, SCREEN_CENTER_X:640, SCREEN_CENTER_Y:360,
+  const deps = { createSmog, playSe: key => sounds.push(key), SCREEN_WIDTH:1280, SCREEN_HEIGHT:720, SCREEN_CENTER_X:640, SCREEN_CENTER_Y:360,
     backgroundTransitionSettings: config => ({ duration: config.duration ?? 1800, showText: config.showText ?? true }),
     transitionConversationBackground: (scene,root,previous,next,config,complete) => {
       const record={config,complete:()=>{previous.destroy();complete();},cancel(){this.cancelled=true;}};
@@ -55,7 +56,7 @@ function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample',
     ConversationControls: class { constructor(_scene,host){this.host=host;} destroy(){this.destroyed=true;} },
     ConversationLog: class { constructor(_scene,entries,_title,onClose,design){this.entries=entries;this.root=new Node();this.onClose=onClose;this.design=design;} scroll(delta){this.delta=delta;} destroy(){this.root.destroy(true);} } };
   const Controller = new Function(...Object.keys(deps), classCode('src/ui/conversation.ts','ConversationWindow')+';return ConversationWindow;')(...Object.values(deps));
-  const tweens = [], scene = {events:new EventEmitter(),textures:{exists:()=>true},add:{container:()=>new Node(),rectangle:()=>new Node(),text:()=>new Node(),image:()=>new Node()},tweens:{add:config=>{const tween={...config,stop(){this.stopped=true;}};tweens.push(tween);return tween;}}};
+  const tweens = [], scene = {events:new EventEmitter(),textures:{exists:()=>true},add:{container:()=>new Node(),rectangle:()=>new Node(),text:()=>new Node(),image:(x,y,key)=>Object.assign(new Node(),{x,y,key})},tweens:{add:config=>{const tween={...config,stop(){this.stopped=true;}};tweens.push(tween);return tween;}}};
   scene.game={loop:{now:0},scene:{getScenes:()=>[scene]}};
  const c = new Controller(scene,id,()=>false,battle ? new Node() : undefined,presentation,initialPage,context);
   return {c,scene,tweens,sounds,complete:()=>tweens.at(-1).onComplete()};
@@ -401,6 +402,66 @@ test('same-background pages play configured transitions once per page and preser
   assert.equal(h.c.window.visible,true);assert.equal(h.c.transitioning,false);
   h.c.next();assert.equal(h.scene.backgroundTransitions.length,2);assert.equal(h.c.window.visible,true);
   h.c.cancel();assert.equal(h.scene.backgroundTransitions[1].cancelled,true);
+});
+
+test('the title can fade in its smog on startup and show it immediately later',()=>{
+  for(const boot of [true,false]){
+    const {scene,tweens}=setup();
+    const start=tweens.length;
+    createSmog(scene,undefined,boot);
+    const fades=tweens.slice(start).filter(t=>t.alpha===1);
+    assert.deepEqual(fades.map(t=>t.delay),boot?[800,400,0]:[]);
+    assert.ok(fades.every(t=>t.targets.alpha===0 && t.duration===300));
+  }
+});
+
+test('turn 3 smog mirrors title centres, stays across narration and fades out in reverse on the exclamation',()=>{
+  const id='prologueTurn3', at=CONVERSATIONS[id].findIndex(p=>p.se?.includes('tvNoise'));
+  const h=setup(undefined,false,id,{},at-1);
+  h.complete();h.complete();
+  const spin=t=>t.targets.key?.startsWith('title-smog') && t.repeat===-1;
+  assert.equal(h.tweens.filter(spin).length,0);
+  h.c.next();
+  assert.equal(h.c.dimTarget,.6);
+  const spins=h.tweens.filter(spin);
+  const images=spins.map(t=>t.targets);
+  assert.deepEqual(images.map(i=>i.key),['title-smog3','title-smog2','title-smog1']);
+  assert.deepEqual(h.c.root.children.slice(-4),[...images,h.c.window]);
+  const title=[];
+  createSmog({...h.scene,tweens:{add:t=>title.push(t)}});
+  const scale=1280/1920;
+  for(const [i,[x,y]] of [[52,-152],[39,-117],[8,-92]].entries()){
+    const t=title[i], img=t.targets;
+    assert.equal(img.key,images[i].key);
+    assert.equal(img.x,640+x*scale);assert.equal(img.y,360+y*scale);
+    assert.ok(Math.abs(images[i].x-(1280-img.x-(2-i)*10))<1e-6);
+    assert.equal(images[i].y,img.y);
+    assert.deepEqual([t.rotation,t.repeat,t.ease,t.duration],[2*Math.PI,-1,'Linear',spins[i].duration]);
+  }
+  assert.ok(title[0].duration>title[1].duration && title[1].duration>title[2].duration);
+  const fades=alpha=>h.tweens.filter(t=>images.includes(t.targets)&&t.alpha===alpha);
+  assert.deepEqual(fades(1).map(t=>t.delay),[800,400,0]);
+  images.forEach(i=>i.setAlpha(1));
+  h.c.refresh();h.c.next();h.c.next();
+  assert.equal(h.tweens.filter(spin).length,3);assert.equal(fades(0).length,0);
+  h.c.next();
+  assert.equal(h.c.pages[h.c.index].text.ja,'「！？」');
+  assert.equal(h.c.dimTarget,0);
+  assert.deepEqual(fades(0).map(t=>t.delay),[0,100,200]);
+  fades(0).forEach(t=>t.onComplete());
+  assert.ok(spins.every(t=>t.stopped&&!t.targets.active));
+  h.c.cancel();
+});
+
+test('advancing past turn 3 smog before it appears cancels pending layers',()=>{
+  const id='prologueTurn3', at=CONVERSATIONS[id].findIndex(p=>p.smog);
+  const h=setup(undefined,false,id,{},at);
+  h.complete();h.complete();
+  h.c.next();h.c.next();h.c.next();
+  const effects=h.tweens.filter(t=>t.targets.key?.startsWith('title-smog'));
+  assert.equal(effects.length,6);
+  assert.ok(effects.every(t=>t.stopped&&!t.targets.active));
+  h.c.cancel();
 });
 
 test('page sound plays once on entry, including auto, but not during button or held skip',()=>{

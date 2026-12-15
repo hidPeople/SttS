@@ -16,6 +16,7 @@ export interface ConversationPage {
   text: LocalizedText;
   speaker: 'quote' | 'narration' | 'user';
   portrait?: string; // assets/image/character内のファイル名（自動検出）、または登録ID。空欄は既存の立ち絵を制御しない。
+  smog?: boolean; // 煙を表示。連続指定で維持し、省略またはfalseで消す。
   backgroundDim?: number; // 背景の暗さ。0=通常、1=黒。省略時0。
   background?: string; // assets/image内の相対ファイル名。空欄は表示なし。
   backgroundTransition?: ConversationBackgroundTransition; // 省略時は背景画像が変わるとクロスフェード。指定時は同じ画像でも実行。初回・空欄は対象外。
@@ -105,13 +106,13 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
       '「……ぅ……ぁ…」'), portrait: '', background: '' },
     { speaker: 'user', text: l(
       '<<--Do you want power?-->>', 
-      '≪――力が欲しいか？――≫'), portrait: '', background: '', backgroundDim: 0.6, se: ['tvNoise'] },
+      '≪――力が欲しいか？――≫'), portrait: '', background: '', backgroundDim: 0.6, smog: true, se: ['tvNoise'] },
     { speaker: 'narration', text: l(
       'A low voice suddenly rings straight into her fading mind.\nShock jolts her thinning thoughts, and, grasping at any straw, the succubus races to make sense of the words.',
-      '消えかけた意識へ、突然、低い声が直接響く。\n驚きで薄れかけた思考が跳ね、サキュバスは藁にも縋る思いで、その意味を必死に探った。'), portrait: '', background: '', backgroundDim: 0.6 },
+      '消えかけた意識へ、突然、低い声が直接響く。\n驚きで薄れかけた思考が跳ね、サキュバスは藁にも縋る思いで、その意味を必死に探った。'), portrait: '', background: '', backgroundDim: 0.6, smog: true },
     { speaker: 'narration', text: l(
       'At that moment, a fairy tale she heard long ago crosses the succubus\'s mind.\n--"With a low voice resounding, saving the succubus from crisis..."--',
-      'そのとき、サキュバスの脳裏を、昔聞いたおとぎ話がよぎる。\n――その者低き声を響かせ淫魔の危機を救うべし――'), portrait: '', background: '', backgroundDim: 0.6 },
+      'そのとき、サキュバスの脳裏を、昔聞いたおとぎ話がよぎる。\n――その者低き声を響かせ淫魔の危機を救うべし――'), portrait: '', background: '', backgroundDim: 0.6, smog: true },
     { speaker: 'quote', text: l(
       '"!?"', 
       '「！？」'), portrait: '', background: '' },

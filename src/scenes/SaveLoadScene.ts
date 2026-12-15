@@ -1,4 +1,4 @@
-import { navigate, openPanel, startScreen } from '../ui/navigation';
+import { deferButtonAction, navigate, openPanel, startScreen } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
 import { reportStorageError } from '../models/storageErrors';
 import Phaser from 'phaser';
@@ -9,7 +9,7 @@ import { SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_HEIGHT, SCREEN_WIDTH } from '.
 import { GAME_FONT } from '../ui/fonts';
 import { bindMenuHover, menuButtonLabel, type MenuButtonLabel } from '../ui/menuButton';
 import { CachedCrayonPatch as CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
-import { onBackdropClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
+import { onBackdropClick, onButtonClick, installPointerBack, emitPrimaryClick } from '../ui/pointerActions';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
 import { SETTINGS_STATE } from '../models/localization';
 import { PLAYER_DEFINITION } from '../data/player';
@@ -53,6 +53,7 @@ function launchSaveLoad(scene: Phaser.Scene, data: Omit<SaveLoadSceneData, 'sour
 export class SaveLoadScene extends Phaser.Scene {
   private mode: SaveLoadMode = 'load';
   private sourceScene = 'TitleScene';
+  private backButton!: Phaser.GameObjects.GameObject;
   private exitAfterSave = false;
   private page = 0;
   private previewImage?: string;
@@ -96,13 +97,17 @@ export class SaveLoadScene extends Phaser.Scene {
   }
 
   create(): void {
-    const back = () => { if (!this.busy) { playSe('back'); this.close(); } };
+    const back = () => {
+      if (this.busy) return;
+      if (this.dialog) { playSe('back'); this.close(); }
+      else emitPrimaryClick(this.backButton);
+    };
     KeyboardNavigation.for(this).configure({ scope: () => this.dialog, filter: () => !this.busy, escape: back });
     this.events.once('shutdown', () => { this.clearPreviewTextures(); this.previewViews.clear(); });
     installPointerBack(this, () => { back(); return true; });
     this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x090c11, 1);
     this.add.text(640, 38, this.heading(), this.textStyle(30, '#f8fafc')).setOrigin(0.5);
-    this.createButton(80, 38, 130, 38, this.ui('Back', '戻る'), () => this.close(), true, false, 'back');
+    this.backButton = this.createButton(80, 38, 130, 38, this.ui('Back', '戻る'), () => this.close(), true, false, 'back').getAt(0);
     this.content = this.add.container(0, 0);
     this.renderPage();
     // The previous screen is paused. Do not keep drawing it through the background.
@@ -253,8 +258,8 @@ export class SaveLoadScene extends Phaser.Scene {
         if (pending) captured.preview.image = await pending;
         await RUN_SAVES.save(slotIndex, captured);
         playSe('save');
-        if (this.exitAfterSave) this.goToTitle(); else this.renderPage();
-      }); };
+        if (!this.exitAfterSave) this.renderPage();
+      }, 'save', this.exitAfterSave); };
       if (slot) this.confirm(this.ui('Overwrite this save?', '上書きしてよろしいですか？'), perform, undefined, false);
       else perform();
       return;
@@ -304,7 +309,7 @@ export class SaveLoadScene extends Phaser.Scene {
       'In addition to all save data, settings and all viewed event/portrait history will be deleted. Continue?',
       '全セーブデータに加えて、設定した内容と、表示した立ち絵・イベントの情報も削除されます。続けますか？',
     ), () => this.confirm(this.ui('Delete all user data. Are you absolutely sure?', '削除します。本当によろしいですか？'), () => {
-      this.runStorageAction(async () => { await USER_SETTINGS.reset(); await RUN_SAVES.clear(); resetRunState(); this.goToTitle(); }, 'delete');
+      this.runStorageAction(async () => { await USER_SETTINGS.reset(); await RUN_SAVES.clear(); resetRunState(); }, 'delete', true);
     }, this.ui('Delete', '削除')), this.ui('Continue', '続ける'));
   }
 
@@ -321,7 +326,7 @@ export class SaveLoadScene extends Phaser.Scene {
         if (this.busy) return;
         // Navigation needs the button bounds before this dialog is disposed.
         yesAction();
-        if (this.dialog === root) { root.destroy(true); this.dialog = undefined; }
+        if (this.dialog === root && !this.busy) { root.destroy(true); this.dialog = undefined; }
       }, true, false, yesSound);
       const cancel = this.createButton(735, 420, 160, 42, this.ui('Cancel', 'キャンセル'), () => this.close(), true, false, 'back');
       root.add([shade, panel, text, yes, cancel]);
@@ -341,10 +346,20 @@ export class SaveLoadScene extends Phaser.Scene {
       '古いバージョンのセーブデータです。細部に問題が発生する可能性がありますが、よろしいですか？') + restart, action);
   }
 
-  private runStorageAction(action: () => Promise<void>, operation: 'save' | 'delete' = 'save'): void {
+  private runStorageAction(action: () => Promise<void>, operation: 'save' | 'delete' = 'save', exit = false): void {
     if (this.busy) return;
     this.busy = true;
-    void action().catch(error => reportStorageError(error, operation)).finally(() => { this.busy = false; });
+    const dialog = this.dialog;
+    const leave = exit ? deferButtonAction(() => this.goToTitle()) : undefined;
+    const finish = () => {
+      this.busy = false;
+      if (dialog && this.dialog === dialog) this.close();
+    };
+    // Keep the confirmation visible under the paint until the scene shuts down.
+    void action().then(leave ?? finish, error => {
+      finish();
+      reportStorageError(error, operation);
+    });
   }
 
   private close(): void {

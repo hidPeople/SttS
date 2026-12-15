@@ -980,6 +980,7 @@
 | <code>text</code> | 必須 | <code>LocalizedText</code> | LocalizedText（l(en, ja)） |
 | <code>speaker</code> | 必須 | <code>'quote' &#124; 'narration' &#124; 'user'</code> |  |
 | <code>portrait</code> | 任意 | <code>string</code> | characterPortraits.ts / 拡張子なし画像ID（自動検出も可）。assets/image/character内のファイル名（自動検出）、または登録ID。空欄は既存の立ち絵を制御しない。 |
+| <code>smog</code> | 任意 | <code>boolean</code> | 煙を表示。連続指定で維持し、省略またはfalseで消す。 |
 | <code>backgroundDim</code> | 任意 | <code>number</code> | 背景の暗さ。0=通常、1=黒。省略時0。 |
 | <code>background</code> | 任意 | <code>string</code> | assets/image/からの相対パス。assets/image内の相対ファイル名。空欄は表示なし。 |
 | <code>backgroundTransition</code> | 任意 | <code>ConversationBackgroundTransition</code> | 省略時は背景画像が変わるとクロスフェード。指定時は同じ画像でも実行。初回・空欄は対象外。 |

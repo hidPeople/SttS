@@ -3,7 +3,7 @@ import { storageErrorMessage, storageOutcomeUnknown, takeStorageFailure, hasStor
 import { localize, SETTINGS_STATE } from '../models/localization';
 import { GAME_FONT } from '../ui/fonts';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
-import { installPointerBack, onButtonClick } from '../ui/pointerActions';
+import { installPointerBack, onButtonClick, emitPrimaryClick } from '../ui/pointerActions';
 
 /** Separate overlay also reports failures while another modal is open, without replacing that modal. */
 export class StorageErrorScene extends Phaser.Scene {
@@ -11,8 +11,6 @@ export class StorageErrorScene extends Phaser.Scene {
   create(data: StorageFailure & { sourceScene: string }): void {
     const ja = SETTINGS_STATE.language === 'ja';
     const close = () => { this.scene.stop(); this.scene.resume(data.sourceScene); };
-    KeyboardNavigation.for(this).configure({ escape: close });
-    installPointerBack(this, () => { close(); return true; });
     this.add.rectangle(640, 360, 1280, 720, 0, 0.7).setInteractive();
     this.add.rectangle(640, 360, 760, 370, 0x242a33).setStrokeStyle(2, 0xaeb8c8);
     const titles = {
@@ -30,6 +28,8 @@ export class StorageErrorScene extends Phaser.Scene {
     const button = this.add.rectangle(640, 478, 200, 46, 0x46546b).setInteractive({ useHandCursor: true });
     this.add.text(640, 478, 'OK', { fontFamily: GAME_FONT, fontSize: '22px', color: '#ffffff' }).setOrigin(0.5);
     onButtonClick(button, close);
+    KeyboardNavigation.for(this).configure({ escape: () => emitPrimaryClick(button) });
+    installPointerBack(this, () => { emitPrimaryClick(button); return true; });
     const nav = KeyboardNavigation.for(this); nav.select(nav.register(button));
   }
 }

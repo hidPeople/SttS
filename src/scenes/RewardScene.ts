@@ -7,7 +7,7 @@ import { battleBgm } from '../models/bgm';
 import { openAudioSettings } from '../ui/audioSettings';
 import { BattleVoice } from '../platform/battleVoice';
 import { BGM } from '../platform/bgm';
-import { onPrimaryClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
+import { onPrimaryClick, onButtonClick, installPointerBack, emitPrimaryClick } from '../ui/pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
 import { GAME_FONT } from '../ui/fonts';
 import { createDataIcon } from '../ui/dataIcon';
@@ -73,6 +73,7 @@ export class RewardScene extends Phaser.Scene {
   private relicRewardViews: { id: string; container: Phaser.GameObjects.Container; hitArea: Phaser.GameObjects.Rectangle; statusText: Phaser.GameObjects.Text }[] = [];
   private modalOverlay!: Phaser.GameObjects.Container;
   private modalBack?: () => void;
+  private settingsButtonBg!: CrayonPatch;
   private tooltip!: TipPanel;
   private relayedTooltip = false;
   private tooltipHover!: HoverTooltip;
@@ -553,6 +554,7 @@ export class RewardScene extends Phaser.Scene {
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerover', () => bg.setHoverColor(CRAYON_COLORS.hover));
     bg.on('pointerout', () => bg.setHoverColor());
+    this.settingsButtonBg = bg;
     onButtonClick(bg, () => this.showSettingsMenu(), 'menu');
     KeyboardNavigation.for(this).register(bg, { group: 'settings' });
     button.add([bg, label]);
@@ -698,10 +700,10 @@ export class RewardScene extends Phaser.Scene {
   }
 
   private goBack(): void {
-    playSe(this.modalOverlay?.visible ? 'back' : 'menu');
+    if (!this.modalOverlay?.visible) { emitPrimaryClick(this.settingsButtonBg); return; }
+    playSe('back');
     if (closeMenuPage(this.modalOverlay)) return;
-    if (this.modalOverlay?.visible) (this.modalBack ?? (() => this.hideModal()))();
-    else this.showSettingsMenu();
+    (this.modalBack ?? (() => this.hideModal()))();
   }
 
   private hideModal(): void {

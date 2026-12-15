@@ -14,6 +14,7 @@ import { applyPlayerPortrait, hidePlayerPortrait } from './playerPortrait';
 import { ConversationControls, type NovelAction } from './conversationControls';
 import { ConversationLog, type ConversationLogEntry } from './conversationLog';
 import { ConversationSurface } from './conversationSurface';
+import { createSmog, preloadSmog } from './smog';
 import { preloadSprites } from './sprites';
 import { preloadConversationGraphite } from './conversationGraphite';
 import { NovelPlayback, type NovelPlaybackMode } from '../models/novelPlayback';
@@ -35,6 +36,7 @@ export function preloadConversationAssets(scene: Phaser.Scene, conversationIds: 
   preloadConversationGraphite(scene);
   const queued = new Set<string>();
   const pages = [...new Set(conversationIds)].flatMap(id => CONVERSATIONS[id] ?? []);
+  if (pages.some(page => page.smog)) preloadSmog(scene);
   preloadSprites(scene, pages.flatMap(page => {
     const id = page.portrait?.replace(/\.png$/i, '');
     return id && characterPortraitAssets[id] ? [characterPortraitAssets[id]] : [];
@@ -72,6 +74,7 @@ export class ConversationWindow {
   private backgroundShade: Phaser.GameObjects.Rectangle;
   private dimTween?: Phaser.Tweens.Tween;
   private dimTarget?: number;
+  private hideSmog?: () => void;
   private controls: ConversationControls;
   private log?: ConversationLog;
   private hidden = false;
@@ -218,6 +221,11 @@ export class ConversationWindow {
       if (this.dimTarget === undefined) this.backgroundShade.setAlpha(dim);
       else this.dimTween = this.scene.tweens.add({ targets: this.backgroundShade, alpha: dim, duration: CONVERSATION_WINDOW.backgroundDimDuration, ease: 'Linear' });
       this.dimTarget = dim;
+    }
+    if (page.smog) this.hideSmog ??= createSmog(this.scene, this.root);
+    else if (this.hideSmog) {
+      this.hideSmog();
+      this.hideSmog = undefined;
     }
     if (this.log) this.openLog();
     this.refreshBackground(page);

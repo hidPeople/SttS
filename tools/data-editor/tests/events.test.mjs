@@ -109,6 +109,13 @@ test('before-draw cardIds is optional in the editor and dialogue-only definition
   assert.deepEqual(draft.issues, []);
 });
 
+test('conversation smog is optional and has no asset or sound dependencies', () => {
+  const model = analyze(programFor(root), root, conversationFile);
+  const field = Object.values(model.schemas).flatMap(s => s.properties ?? []).find(p => p.name === 'smog');
+  assert.ok(field?.optional);
+  assert.deepEqual(validate({[conversationFile]: read(conversationFile).replace("smog: true, se: ['tvNoise']", "smog: false")}), []);
+});
+
 test('conversation sounds reference SE_FILES and require a positive cap only when specified', () => {
   assert.deepEqual(referenceFieldRule('se','CONVERSATIONS'), ['soundEffects','key']);
   assert.deepEqual(numericPolicy('seDurationMs'), {step:1,min:1,integer:true});

@@ -358,6 +358,7 @@ export interface ConversationPage {
     text: LocalizedText;
     speaker: 'quote' | 'narration' | 'user';
     portrait?: string;
+    smog?: boolean;
     backgroundDim?: number;
     background?: string;
     backgroundTransition?: ConversationBackgroundTransition;
@@ -1991,7 +1992,7 @@ titleNeon、hover、confirm、back、menu、endTurn、turnStart、tip、log、ga
 
 ## 参照元と更新
 
-ソース指紋: `c50dc1884b9d3e198b5db455bb84405eb5e7a877d38758c2c5c4f963eb628c21`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `25e7f52abbfbfc29986b157bad277bf95ba62944b97432d0e8d4be1addccbeac`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -2001,15 +2002,15 @@ titleNeon、hover、confirm、back、menu、endTurn、turnStart、tip、log、ga
 | docs/manual/audio.md | 03f62be0fc2d7a866d133c4e5f43ae7effe3305d4daf7b735225ffd194fc5b38 |
 | docs/manual/cards.md | 4dd482f14926928c84b691ceff127e19d2a68625626390a907f94580d4bbdf15 |
 | docs/manual/combatants.md | 6c56d54bc31b0ae60235de20a84453bb91cb7be989eed2b0a0123062e5bc9302 |
-| docs/manual/editor.md | 5d4105805bec3370d053ae457f6ca0d8a796d22e5398b027c8ba852ce8591d10 |
+| docs/manual/editor.md | 1eb1d6db6c02804e30b10f5476774bdb18fe038cc3118cbafeb5769f2e5e61e0 |
 | docs/manual/effects.md | 332dfe7c74a1d62e28873a677f4e9f736e7593434753a2cbb16ff660ae44c819 |
-| docs/manual/events.md | 5f2fba4eb20076a091ba5251e153babd2820191736d871889960197ada50e0dd |
+| docs/manual/events.md | b421ff9b68b466baf145b838ff728ea39fc8ea0a05ee74e6ba6f81431b59ac7e |
 | docs/manual/presentation.md | 9e7f397628f52fa9944d8cbb840daeb784b2a843e9d3d53b9c7ea073c3f0f527 |
 | src/data/bgm.ts | 28fd5367393b9759400a36da7b576ab5de746ae2c6298cb7d753aeb7486da460 |
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
 | src/data/cards.ts | 4d568eeaa4e7106568e7631c328f280043fbf55e9400045ea310e9d0f996c6d6 |
 | src/data/conversationTransitions.ts | 667208a22271c04c8f7c6fab3bbd04f5ff117daba974a8e7bdadc50443ea9aae |
-| src/data/conversations.ts | 8da6899dc8c8093781fb193ec7a11707ffb22fc30e6a79ebd8bfe5a564e56d17 |
+| src/data/conversations.ts | ba236191336ecd03ce97a6b77f88644dff79cd85f597f795763e6ffca21ce8d3 |
 | src/data/effectBuilders.ts | a1477c8803209dfbe9977255d011ae6ab7be4cbe10c65c22330ab5c3e49da2ef |
 | src/data/enemies.ts | 5e1a692589398a8b240e1fab3695fdfb05217c0e164cac74c5653bc90dfc5e27 |
 | src/data/eventBattles.ts | 42b1e741e7974ca1f7b7c99a008c3eed5eed609a5f98817736c40232735af07b |
@@ -2033,4 +2034,4 @@ titleNeon、hover、confirm、back、menu、endTurn、turnStart、tip、log、ga
 | src/scenes/BattleScene.ts | 5220428760adf5b350358825183b3ebbb8fbdbdc3c48312d6448e95a1290b8fd |
 | src/scenes/DefeatEventScene.ts | 136ab5dfc4527fa4cac05073d41ebbd0597a9bd24f18a6945ca852091d26e298 |
 | src/ui/battleLogStyle.ts | ff5526c7c6a9d7b3a712f394076fd35949b1ffd68782d8df12f269177756d88c |
-| src/ui/conversation.ts | b967a030468ac8e4334341a2a2e7c819517e91012ac0021da805c2ab5aecefb1 |
+| src/ui/conversation.ts | 984233ce3443c61c6cc174ed88f80fd97a10c16df8d35498ec5fed9bc6c4d853 |

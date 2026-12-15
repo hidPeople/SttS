@@ -31,7 +31,7 @@ function setup() {
 
   const api = new Function('exports','performance','requestAnimationFrame','cancelAnimationFrame','paintSelection',code+';return {...exports,holdPaint};')(
     {}, {now:()=>now}, f=>{frames.add(f);return f;}, f=>frames.delete(f),
-    () => ({hold:parent=>hold(button,{width:80,height:40},parent,{strokes:[],w:80}),paint:(p,dark)=>calls.push(['paint',p,dark]),reveal:p=>calls.push(['reveal',p]),remove:()=>calls.push('clear')}));
+    () => ({blackout:()=>calls.push('black'),hold:parent=>hold(button,{width:80,height:40},parent,{strokes:[],w:80}),paint:(p,dark)=>calls.push(['paint',p,dark]),reveal:p=>calls.push(['reveal',p]),remove:()=>calls.push('clear')}));
   const hold = api.holdPaint;
   const step = ms => {now+=ms;for(const f of [...frames]){frames.delete(f);f(now);}};
   return {api,scene,button,target,step,calls,returns,removed};
@@ -65,6 +65,28 @@ for(const event of ['create','resume']) test('arbitrary destination waits for '+
   step(300);
   assert.deepEqual(calls.slice(-2),[['reveal',1],'clear']);
   assert.equal(target.events.listenerCount('shutdown'),0);
+});
+
+test('fresh screen entrance runs during paint, while a resumed screen has no entrance',()=>{
+  const {api,scene,button,target,step,calls}=setup();
+  const file=fs.readFileSync('src/scenes/TitleScene.ts','utf8');
+  const src=ts.createSourceFile('TitleScene.ts',file,ts.ScriptTarget.Latest,true);
+  const entrance=src.statements.find(ts.isClassDeclaration).members.find(n=>n.name?.getText(src)==='beginEntrance');
+  const js=ts.transpileModule('class Title {'+entrance.getText(src)+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
+  target.beginEntrance=new Function('playSe','beginTitleIgnition',js+';return Title.prototype.beginEntrance;')(
+    sound=>calls.push(sound),()=>{calls.push('ignite');return ()=>calls.push('release')});
+  let saved;
+  api.activateButton(button,()=>{saved=api.deferButtonAction(()=>api.startScreen(scene,'TitleScene'))});
+  assert.deepEqual(calls,[]);
+  saved();assert.deepEqual(calls,['black','titleNeon','ignite']);
+  step(70);assert.deepEqual(calls.at(-1),['paint',.4,false]);
+  step(105);assert.deepEqual(calls.slice(-2),[['paint',1,false],'TitleScene']);
+  target.events.emit('create');target.events.emit('render');step(300);
+  assert.deepEqual(calls.slice(-2),['release','clear']);
+  api.activateButton(button,()=>api.navigate(scene,()=>calls.push('resume'),'TitleScene'));
+  step(175);target.events.emit('resume');target.events.emit('render');step(300);
+  assert.deepEqual(calls.slice(-4),[['paint',1,true],'resume',['reveal',1],'clear']);
+  assert.equal(calls.filter(c=>c==='ignite').length,1);
 });
 
 test('scene shutdown cancels an uncommitted navigation',()=>{
@@ -206,6 +228,30 @@ test('title ignition ends on the fifth beat and only the rear layer jitters for 
   assert.ok(strong/visible>.25 && strong/visible<.35);
 });
 
+test('title ignition hands the same beat to the scene, even after a long load',()=>{
+  const src=fs.readFileSync('src/ui/titleLogo.ts','utf8').replaceAll('import.meta.url',JSON.stringify(import.meta.url));
+  const code=ts.transpileModule(src,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
+  let now=0,lit=0,frame;
+  const {beginTitleIgnition,playTitleLogo}=new Function('exports','performance','requestAnimationFrame','cancelAnimationFrame',code+';return exports;')(
+    {},{now:()=>now},fn=>{frame=fn;return 1},()=>{frame=undefined});
+  const overlays=[],images=[];
+  const scene={events:new EventEmitter(),textures:{exists:()=>true,get:key=>({getSourceImage:()=>key})},
+    add:{image:()=>{const img={setScale(){return this},setVisible(){return this},setAlpha(a){this.alpha=a;return this},destroy(){this.destroyed=true}};
+      images.push(img);return img;}},
+    tweens:{add(){}},time:{delayedCall(){}}};
+  const stop=beginTitleIgnition(scene,key=>{const item={key,style:{}};overlays.push(item);return item},0);
+  now=275;frame();playTitleLogo(scene,()=>lit++,0);
+  assert.equal(lit,0);
+  assert.equal(images[2].alpha,Number(overlays[1].style.opacity));
+  assert.ok(images[2].alpha<1);
+  now=410;frame();scene.events.emit('update');assert.equal(images[2].alpha,1);
+  stop();assert.equal(frame,undefined);
+  now=600;scene.events.emit('update');assert.equal(lit,1);
+  assert.equal(scene.events.listenerCount('update'),0);
+  now=1010;playTitleLogo(scene,()=>lit++,0);
+  assert.equal(lit,2);assert.ok(images[4].destroyed);
+});
+
 test('title buttons finish together before the ending award, keeping an unavailable Load disabled',()=>{
   const file=fs.readFileSync('src/scenes/TitleScene.ts','utf8');
   const src=ts.createSourceFile('TitleScene.ts',file,ts.ScriptTarget.Latest,true);
@@ -239,8 +285,9 @@ test('the title sigil reveals once from the pulse centre and stays interactive a
   const methods=tree.statements.filter(ts.isFunctionDeclaration).map(n=>n.getText(tree)).join('\n');
   const code=ts.transpileModule(methods,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
   let tap, zone, pulse, touch, fade, finishLine, pressB, releaseB, busy=false, bodyInput, pixelReads=0, touches=0, open=false, disposed=false, cancelled=false;
-  const calls=[], reveals=[], smog=[], events=new EventEmitter();
+  const calls=[], reveals=[], events=new EventEmitter();
   const inputs={
+    createSmog:(target,parent)=>{assert.equal(target,scene);assert.equal(parent,undefined)},
     W:1280,H:720,PORTRAIT_SIGIL_EFFECT:{duration:1000},PLAYER_PORTRAIT_RENDERING:{transitionDuration:200},
     onPrimaryClick:(obj,fn)=>{if(obj.w===1280)releaseB=fn;else tap=fn},playSe:key=>calls.push(key),
     isSePlaying:()=>busy,pointerActionHandled:p=>p.handled,
@@ -258,10 +305,7 @@ test('the title sigil reveals once from the pulse centre and stays interactive a
   const mouse={x:0,y:0,event:null};
   const input={mousePointer:mouse,isOver:true,pollRate:-1,setPollAlways(){this.pollRate=0},setPollRate(rate){this.pollRate=rate}};
   const position={setPosition(x,y){this.x=x;this.y=y;return this}};
-  const root={...position,x:0,y:0,add(img){
-    assert.ok(!img.key.startsWith('title-smog'),'smog is independent of parallax');
-    if(img.key==='title-touch')touch=img;
-  },addAt(){}};
+  const root={...position,x:0,y:0,add(img){if(img.key==='title-touch')touch=img},addAt(){}};
   const scene={events,input,sys:{isActive:()=>true},textures:{getPixelAlpha(x,y,key){
     pixelReads++;assert.equal(key,'title-b-mask');return x===1343 && y===531 ? 1 : 0;
   }},add:{
@@ -272,10 +316,7 @@ test('the title sigil reveals once from the pulse centre and stays interactive a
   },tweens:{
     addCounter:t=>pulse={...t,remove(){}},
     killTweensOf:img=>{assert.equal(img,touch);fade=undefined},
-    add:t=>{
-      if(t.targets.key.startsWith('title-smog')){smog.push(t);return}
-      assert.equal(t.targets,touch);assert.equal(fade,undefined);fade=t;
-    },
+    add:t=>{assert.equal(t.targets,touch);assert.equal(fade,undefined);fade=t},
   }};
   const setup=new Function('exports',...Object.keys(inputs),code+';return exports.createTitleBackground;')({},...Object.values(inputs));
   setup(scene,()=>open);
@@ -300,14 +341,6 @@ test('the title sigil reveals once from the pulse centre and stays interactive a
   clickB();assert.equal(touches,1);
   const tick=(frames=1)=>{for(let i=0;i<frames;i++)events.emit('update',0,1000/60)};
   const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6, [a,b].join(' != '));
-  assert.deepEqual(smog.map(t=>t.targets.key),['title-smog3','title-smog2','title-smog1']);
-  assert.ok(smog[0].duration>smog[1].duration && smog[1].duration>smog[2].duration);
-  for(const [i,[x,y]] of [[52,-152],[39,-117],[8,-92]].entries()){
-    const {targets,rotation,repeat,ease}=smog[i];
-    near(targets.scale,touch.scale);
-    near(targets.x,640+x*touch.scale);near(targets.y,360+y*touch.scale);
-    assert.deepEqual([rotation,repeat,ease],[2*Math.PI,-1,'Linear']);
-  }
   open=false;
   tick();assert.deepEqual([root.x,root.y],[0,0],'no mouse event yet');
   near(touch.scale,1280/1920);
@@ -332,6 +365,12 @@ test('the title sigil reveals once from the pulse centre and stays interactive a
     assert.equal(bodyInput.hitAreaCallback({},800+root.x,300+root.y),true);
     assert.equal(hitB(800),false);
   }
+  open=false;
+  tick();assert.ok(root.x<0 && root.y<0,'menu eases the background back instead of jumping');
+  tick(120);assert.deepEqual([root.x,root.y],[0,0]);
+  Object.assign(mouse,{x:0,y:0});tick(120);assert.deepEqual([root.x,root.y],[0,0]);
+  open=true;
+  Object.assign(mouse,{x:1279,y:719});tick(120);
   const corner=[root.x,root.y];
   Object.assign(mouse,{x:0,y:0});tick();
   input.isOver=false;

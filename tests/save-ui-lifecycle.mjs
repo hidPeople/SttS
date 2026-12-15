@@ -14,23 +14,38 @@ function harness(name, names, dependencies = {}) {
     .find(n => n.getText(source).startsWith('KeyboardNavigation.for(this).configure'));
   let options;
   const back = cls.members.find(n => n.name?.getText(source) === 'create').body.statements.find(n => n.getText(source).startsWith('const back ='));
-  new Function('playSe', 'KeyboardNavigation', (back?.getText(source) ?? '') + '\n' + setup.getText(source)).call(instance, () => {}, { for: () => ({ configure: value => { options = value; } }) });
+  new Function('playSe', 'emitPrimaryClick', 'KeyboardNavigation', (back?.getText(source) ?? '') + '\n' + setup.getText(source)).call(instance, () => {}, button=>button.activate(), { for: () => ({ configure: value => { options = value; } }) });
   return { instance, options };
 }
 const textureSet = new Set(['battle-portrait']);
 const textures = { exists: key => textureSet.has(key), remove: key => textureSet.delete(key) };
 let currentSave = { preview: { image: 'old-image' } };
-const { instance: saves, options: saveNav } = harness('SaveLoadScene', ['close', 'previewTextureKey', 'clearPreviewTextures', 'confirmCompatibility'], {
+const { instance: saves, options: saveNav } = harness('SaveLoadScene', ['close', 'runStorageAction', 'previewTextureKey', 'clearPreviewTextures', 'confirmCompatibility'], {
   navigate: (_scene, change) => change(),
+  deferButtonAction: action => () => { calls.push('button'); action(); },
+  reportStorageError: () => calls.push('error'),
   RUN_SAVES: { get: () => currentSave },
 });
 Object.assign(saves, { textures, previewRevision: 0, previewKeys: new Map(), ownedPreviewKeys: new Set(), busy: false,
   ui: (_en, ja) => ja, scene: { stop: () => calls.push('stop'), isPaused: () => true, resume: () => calls.push('resume') } });
 const calls = [];
+saves.backButton = {activate:()=>saves.close()};
 saves.dialog = { destroy: () => calls.push('dialog') };
 assert.equal(saveNav.scope(), saves.dialog); saveNav.escape(); assert.deepEqual(calls, ['dialog']);
 saveNav.escape(); assert.deepEqual(calls, ['dialog', 'stop', 'resume']);
 saves.busy = true; saveNav.escape(); assert.equal(calls.length, 3); assert.equal(saveNav.filter(), false); saves.busy = false;
+saves.goToTitle=()=>calls.push('title');
+saves.dialog={destroy:()=>calls.push('dismiss')};
+saves.runStorageAction(async()=>{throw Error('storage failure')},'save',true);
+await Promise.resolve();
+assert.deepEqual(calls.slice(-2),['dismiss','error']);
+assert.equal(saves.busy,false);
+saves.dialog={destroy:()=>calls.push('dismiss')};
+saves.runStorageAction(async()=>{},'save',true);
+assert.equal(calls.at(-1),'error');
+await Promise.resolve();
+assert.deepEqual(calls.slice(-2),['button','title']);
+assert.ok(saves.dialog,'keep confirmation behind the button until the transition');
 const first = saves.previewTextureKey(0); textureSet.add(first);
 assert.equal(saves.previewTextureKey(0), first);
 currentSave = { preview: { image: 'new-image' } };
@@ -50,7 +65,7 @@ const physical = { textureKey: 'battle-portrait', source: 'image.png', displayHe
 let finishLoad;
 const { instance: extra, options: extraNav } = harness('ExtraScene',
   ['scopedGalleryAsset', 'galleryPortraitAsset', 'loadGallerySprites', 'closeEnlargedPortrait', 'closeDialog', 'goBack', 'isPortraitUnlocked'], {
-    startScreen: (scene, key) => scene.scene.start(key),
+    emitPrimaryClick: button => button.activate(),
     characterPortraitAssets: { portrait: physical }, USER_SETTINGS: { value: { gallery: { seenPortraitIds: ['alias'] } } },
     ensureSprites: () => new Promise(resolve => { finishLoad = resolve; }),
     portraitGalleryId: id => { calls.push('resolve-alias'); return id === 'alias' ? 'portrait' : id; },
@@ -64,6 +79,8 @@ extra.dialog = { destroy: () => calls.push('extra-dialog') }; assert.equal(extra
 extraNav.escape(); assert.equal(extraNav.scope(), extra.portraitOverlay); assert.equal(textureSet.has(full.textureKey), true);
 extraNav.escape(); assert.equal(textureSet.has(full.textureKey), false); assert.equal(textureSet.has('battle-portrait'), true);
 assert.equal(extraNav.scope(), undefined);
+extra.backButton={activate:()=>calls.push('extra-back')};
+extraNav.escape(); assert.equal(calls.at(-1),'extra-back');
 const before = calls.length;
 for (let i = 0; i < 100; i++) assert.equal(extra.isPortraitUnlocked('portrait'), true);
 assert.equal(calls.length - before, 1, 'resolve unlock aliases only once, not every animation frame');

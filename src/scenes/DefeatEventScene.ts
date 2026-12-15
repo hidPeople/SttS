@@ -4,7 +4,7 @@ import { startScreen } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
 import { openAudioSettings } from '../ui/audioSettings';
 import { BGM } from '../platform/bgm';
-import { onPrimaryClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
+import { onPrimaryClick, onButtonClick, installPointerBack, emitPrimaryClick } from '../ui/pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
 import { GAME_FONT } from '../ui/fonts';
 import { CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
@@ -38,6 +38,7 @@ type LocalizedTextBinding = { text: Phaser.GameObjects.Text; getText: () => stri
 export class DefeatEventScene extends Phaser.Scene {
   private modalOverlay!: Phaser.GameObjects.Container;
   private modalBack?: () => void;
+  private settingsButtonBg!: CrayonPatch;
   private conversation?: ConversationWindow;
   private localizedTextBindings: LocalizedTextBinding[] = [];
   private eventBattleId?: string;
@@ -127,6 +128,7 @@ export class DefeatEventScene extends Phaser.Scene {
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerover', () => bg.setHoverColor(CRAYON_COLORS.hover));
     bg.on('pointerout', () => bg.setHoverColor());
+    this.settingsButtonBg = bg;
     onButtonClick(bg, () => this.showSettingsMenu(), 'menu');
     KeyboardNavigation.for(this).register(bg, { group: 'settings' });
     button.add([bg, label]);
@@ -255,10 +257,10 @@ export class DefeatEventScene extends Phaser.Scene {
 
   private goBack(): void {
     if (this.conversation?.transitioning) return;
-    playSe(this.modalOverlay?.visible ? 'back' : 'menu');
+    if (!this.modalOverlay?.visible) { emitPrimaryClick(this.settingsButtonBg); return; }
+    playSe('back');
     if (closeMenuPage(this.modalOverlay)) return;
-    if (this.modalOverlay?.visible) (this.modalBack ?? (() => this.hideModal()))();
-    else this.showSettingsMenu();
+    (this.modalBack ?? (() => this.hideModal()))();
   }
 
   private hideModal(): void {

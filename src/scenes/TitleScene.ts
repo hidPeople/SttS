@@ -1,10 +1,10 @@
-import { playTitleLogo, preloadTitleLogo } from '../ui/titleLogo';
-import { openPanel, startScreen } from '../ui/navigation';
+import { beginTitleIgnition, playTitleLogo, preloadTitleLogo } from '../ui/titleLogo';
+import { openPanel, startScreen, type EntranceImage } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
 import { BGM } from '../platform/bgm';
 import { desktopQuitAction } from '../platform/desktopStorage';
 import { createMenuSettings } from '../ui/menuSettings';
-import { onBackdropClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
+import { emitPrimaryClick, onBackdropClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
 import { createTitleBackground, preloadTitleBackground } from '../ui/titleBackground';
 import { GAME_FONT } from '../ui/fonts';
 import { CachedCrayonPatch, CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
@@ -33,9 +33,25 @@ export class TitleScene extends Phaser.Scene {
   private settingsLabel!: Phaser.GameObjects.Text;
   private menu!: Phaser.GameObjects.Container;
   private opening = false;
+  private firstVisit = true;
+  private ignitionAt?: number;
+  private settingsBg!: CrayonPatch;
   private closeChoice(): void { this.newGameChoice?.destroy(true); this.newGameChoice = undefined; this.settings = undefined; }
   constructor() {
     super('TitleScene');
+  }
+
+  beginEntrance(source: Phaser.Scene, image: EntranceImage, blackout: () => void) {
+    if (this.firstVisit) return;
+    blackout();
+    const start = performance.now();
+    this.ignitionAt = start;
+    playSe('titleNeon');
+    const stop = beginTitleIgnition(source, image, start);
+    return () => {
+      stop();
+      if (this.ignitionAt === start) this.ignitionAt = undefined;
+    };
   }
 
   preload(): void {
@@ -58,26 +74,30 @@ export class TitleScene extends Phaser.Scene {
     installPointerBack(this, () => {
       if (this.opening) return true;
       if (this.newGameChoice) back();
-      else { playSe('menu'); this.openSettings(); }
+      else emitPrimaryClick(this.settingsBg);
       return true;
     });
     // DEBUG_MODE_START
     installTitleDebugSequence(this);
     // DEBUG_MODE_END
 
-    createTitleBackground(this, () => !this.opening && !this.newGameChoice);
+    createTitleBackground(this, () => !this.opening && !this.newGameChoice, this.firstVisit);
+    this.firstVisit = false;
 
     const newEndingId = data.newEndingId;
     delete data.newEndingId;
     this.menu = this.add.container(0, 0);
-    playSe('titleNeon');
+    const start = this.ignitionAt;
+    this.ignitionAt = undefined;
+    if (start === undefined) playSe('titleNeon');
     playTitleLogo(this, () => {
       const buttons = this.renderButtons();
       // Keep the launcher alive across language changes while settings is open.
       const settings = settingsButton(this, this.ui('Settings', '設定'), () => this.openSettings());
+      this.settingsBg = settings.bg;
       this.settingsLabel = settings.text;
       this.drawMenu([...buttons, settings], newEndingId);
-    });
+    }, start);
   }
 
   private drawMenu(buttons: { bg: CrayonPatch; text: Phaser.GameObjects.Text }[], newEndingId?: string): void {

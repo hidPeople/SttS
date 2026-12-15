@@ -16,7 +16,7 @@ import { SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_HEIGHT, SCREEN_WIDTH } from '.
 import { GAME_FONT } from '../ui/fonts';
 import { settingsButton, bindMenuHover, menuArrow, menuButtonLabel, type MenuButtonLabel } from '../ui/menuButton';
 import { CachedCrayonPatch as CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
-import { onBackdropClick, onPrimaryClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
+import { onBackdropClick, onPrimaryClick, onButtonClick, installPointerBack, emitPrimaryClick } from '../ui/pointerActions';
 import { KeyboardNavigation, type Direction, type NavigationItem } from '../ui/keyboardNavigation';
 
 type ExtraTab = 'events' | 'portraits' | 'bgm';
@@ -80,12 +80,16 @@ export class ExtraScene extends Phaser.Scene {
     }
     return definitions.every(asset => this.textures.exists(asset.textureKey));
   }
+  private backButton!: Phaser.GameObjects.GameObject;
   private goBack(): void {
+    if (!this.settings && !this.dialog && !this.enlargedPortraitId) {
+      emitPrimaryClick(this.backButton);
+      return;
+    }
     playSe('back');
     if (this.settings) this.settings.back();
     else if (this.dialog) this.closeDialog();
     else if (this.enlargedPortraitId) this.closeEnlargedPortrait();
-    else startScreen(this, 'TitleScene');
   }
   private musicPage = 0;
   private selectedMusic?: string;
@@ -202,9 +206,11 @@ export class ExtraScene extends Phaser.Scene {
   private renderTabSelector(): void {
     if (this.settingsLabel?.active) this.settingsLabel.setText(this.ui('Settings', '設定'));
     this.tabChrome.removeAll(true);
+    const back = this.createButton(80, 38, 130, 38, this.ui('Back', '戻る'), () => startScreen(this, 'TitleScene'), true, false, false, 'extra-back', 'back');
+    this.backButton = back.getAt(0);
     this.tabChrome.add([
       this.add.text(640, 42, this.ui('Extras', 'Extra'), this.style(34, '#f8fafc')).setOrigin(0.5),
-      this.createButton(80, 38, 130, 38, this.ui('Back', '戻る'), () => startScreen(this, 'TitleScene'), true, false, false, 'extra-back', 'back'),
+      back,
     ]);
     const tabs: Array<{ tab: ExtraTab; x: number; label: string; group: string }> = [
       { tab: 'events', x: 320, label: this.ui('Events', 'イベント一覧'), group: 'extra-tab-events' },

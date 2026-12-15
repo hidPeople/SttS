@@ -30,7 +30,7 @@ import { playRelicActivation } from '../ui/relicActivation';
 import { CardSelectionGlow, EnemySelectionGlow } from '../ui/selectionGlow';
 import { blockImpact } from '../models/blockImpact';
 import { settingsButton } from '../ui/menuButton';
-import { onPrimaryClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
+import { onPrimaryClick, onButtonClick, installPointerBack, emitPrimaryClick } from '../ui/pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
 import { bindPortraitHover, ignorePortraitHoverOcclusion } from '../ui/portraitHover';
 import { bindPortraitTouch } from '../ui/portraitTouch';
@@ -4322,13 +4322,16 @@ export class BattleScene extends Phaser.Scene {
 
   private goBack(): void {
     if (this.cardTactics) return; // Selection is committed only with its confirm button.
-    playSe(this.modalOverlay?.visible || this.cardInspection?.active || this.tutorialTips?.active || this.pileOverlay?.visible ? 'back' : 'menu');
+    if (!this.isModalOpen()) {
+      if (this.settingsButtonBg?.input?.enabled) emitPrimaryClick(this.settingsButtonBg);
+      return;
+    }
+    playSe('back');
     if (closeMenuPage(this.modalOverlay)) return;
     if (this.cardInspection?.active) this.cardInspection.close();
     else if (this.modalOverlay?.visible) (this.modalBack ?? (() => this.hideModal()))();
     else if (this.tutorialTips?.active) this.tutorialTips.dismiss();
     else if (this.pileOverlay?.visible) this.hidePileOverlay();
-    else this.showSettingsMenu();
   }
 
   private hideModal(): void {
