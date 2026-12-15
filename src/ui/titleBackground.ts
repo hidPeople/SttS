@@ -9,10 +9,10 @@ import { SCREEN_WIDTH as W, SCREEN_HEIGHT as H } from './layout';
 import { onPrimaryClick, pointerActionHandled } from './pointerActions';
 
 const images = {
-  'title-background': new URL('../../assets/image/background/titleオーバー.png', import.meta.url).href,
-  'title-b-mask': new URL('../../assets/image/background/title_Bオーバー.png', import.meta.url).href,
-  'title-touch': new URL('../../assets/image/background/titleTouchオーバー.png', import.meta.url).href,
-  'title-turned-on': new URL('../../assets/image/background/titleTurnedOn2オーバー.png', import.meta.url).href,
+  'title-background': new URL('../../assets/image/background/title.png', import.meta.url).href,
+  'title-b-mask': new URL('../../assets/image/background/title_B.png', import.meta.url).href,
+  'title-touch': new URL('../../assets/image/background/titleTouch.png', import.meta.url).href,
+  'title-turned-on': new URL('../../assets/image/background/titleTurnedOn.png', import.meta.url).href,
   'title-sigil': new URL('../../assets/image/ui/SigilTitle.png', import.meta.url).href,
 };
 
