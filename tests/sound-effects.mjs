@@ -75,7 +75,14 @@ test('grunt moves share one attack cue across both damage types and both guards'
     assert.equal(SE_FILES[cue('irrumatio')],'gurgleWet-C-soft');
     assertPair(cue('lustfulThrust'),'twinWet-A','twinWet-A-low',301,0.74);
     assertPair(cue('lustfulIrrumatio'),'twinWet-D-soft','twinWet-D-deep',82,1);
-    assertPair(cue('fingering'),'corrodeWet-A','spitWet-A',124,1);
+    const {choices}=cue('fingering');
+    assert.equal(choices.length,6);
+    assertPair(choices[0],'corrodeWet-A','spitWet-A',124,1);
+    assertPair(choices[1],'syrupWet-A','adhereWet-A',124,1);
+    assertPair(choices[2],'spitWet-B','syrupWet-A',108,1);
+    assertPair(choices[3],'wobbleWet-C','spitWet-A',0,1);
+    assertPair(choices[4],'spitWet-A','corrodeWet-A',144,1);
+    assertPair(choices[5],'adhereWet-A','syrupWet-A',130,1);
     for (const part of ['V','A']) assert.equal(cue('insert'+part),statusApplicationSound('Insert'+part,{},'pink'));
   }
   assert.deepEqual(['V','A','M'].map(p=>SE_FILES[statusApplicationSound('Insert'+p,{},'pink')]),

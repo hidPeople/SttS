@@ -28,6 +28,8 @@ function statusName(id: StatusEffect, catalog: TipCatalog, lang: Language) {
   return localize(catalog.statuses[id]?.name ?? id, lang);
 }
 
+const traitNames = { male: { ja: '男性型', en: 'male' }, softBody: { ja: '軟体', en: 'soft-bodied' }, sexToy: { ja: '玩具', en: 'toy' } };
+
 export function conditionPhrase(c: ConditionDefinition, catalog: TipCatalog, lang: Language, filterTarget = false): string {
   const ja = lang === 'ja';
   const who = conditionTarget(c.target, lang);
@@ -50,8 +52,7 @@ export function conditionPhrase(c: ConditionDefinition, catalog: TipCatalog, lan
     const label = localize((c.operator === 'eq' ? c.value : !c.value) ? boolean.yes : boolean.no, lang);
     return ja ? who + 'が' + label + '場合' : 'if ' + who + ' ' + label;
   }
-  const traits = { male: { ja: '男性', en: 'male' }, softBody: { ja: '軟体', en: 'soft-bodied' }, sexToy: { ja: '玩具', en: 'toy' } };
-  const details = [...(c.statuses ?? (c.status ? [c.status] : [])).map(id => statusName(id, catalog, lang)), ...(c.relicIds ?? (c.relicId ? [c.relicId] : [])).map(id => '{relic:' + id + '.name}'), ...(c.enemyTraits ?? (c.enemyTrait ? [c.enemyTrait] : [])).map(id => localize(traits[id], lang)),
+  const details = [...(c.statuses ?? (c.status ? [c.status] : [])).map(id => statusName(id, catalog, lang)), ...(c.relicIds ?? (c.relicId ? [c.relicId] : [])).map(id => '{relic:' + id + '.name}'), ...(c.enemyTraits ?? (c.enemyTrait ? [c.enemyTrait] : [])).map(id => localize(traitNames[id], lang)),
     ...(c.parts ?? []), ...(c.bodyPartStatusKinds ?? []).map(kind => ja ? (kind === 'insert' ? '挿入' : '侵入') : kind === 'insert' ? 'insertion' : 'intrusion'),
     c.playerState && localize(PLAYER_STATE_CONDITIONS[c.playerState].name, lang), c.valueKey].filter(Boolean);
   const value = typeof c.value === 'number' && (c.kind === 'hpPercent' || c.kind === 'epPercent') ? c.value + '%' : c.value;
@@ -86,7 +87,9 @@ export function actionText(e: EffectDefinition, catalog: TipCatalog, lang: Langu
   if (preview) amount = preview.amount;
   const repeat = e.times > 1 ? '×' + e.times : '';
   const card = e.cardId ? localize(catalog.cards[e.cardId]?.name ?? e.cardId, lang) : '';
-  const timedEnemyStatus = e.kind === 'status' && applied && e.target === 'allEnemies' && !targetFilter.length && statusUsesTurns(applied) && !e.tipAction;
+  const filter = targetFilter.length === 1 ? targetFilter[0] : undefined;
+  const trait = filter?.kind === 'enemyTrait' && filter.operator === 'has' && filter.target === 'selectedEnemy' && !filter.enemyTraits ? filter.enemyTrait : undefined;
+  const timedEnemyStatus = e.kind === 'status' && applied && e.target === 'allEnemies' && (!targetFilter.length || trait) && statusUsesTurns(applied) && !e.tipAction;
   let action: string;
   if (e.tipAction && typeof e.tipAction !== 'boolean') action = expandDescriptionText(localize(e.tipAction, lang), { triggers: [{ timing, effects: [e] }] }, lang);
   else if (e.kind === 'status' && e.statusGroup) {
@@ -95,8 +98,15 @@ export function actionText(e: EffectDefinition, catalog: TipCatalog, lang: Langu
   } else if (timedEnemyStatus) {
     const turns = typeof applied.durationTurns === 'number' ? applied.durationTurns : e.stacks ?? randomRange ?? count;
     const unit = turns === 1 ? ' turn' : ' turns';
-    action = choose('apply ' + name + ' for ' + turns + unit + ' to each susceptible enemy.', name + 'が効く敵それぞれに' + turns + 'ターン付与する。');
-    if (e.chance !== undefined && !e.chancePerStack) action = choose('each susceptible enemy has a ' + percent(e.chance) + ' chance to gain ' + name + ' for ' + turns + unit + '.', name + 'が効く敵それぞれに' + percent(e.chance) + 'の確率で' + turns + 'ターン付与する。');
+    const enemy = trait ? localize(traitNames[trait], lang) + choose(' enemy', 'の敵') : choose('susceptible enemy', name + 'が効く敵');
+    const appliedName = trait ? name + 'を' : '';
+    if (e.chance !== undefined && !e.chancePerStack) {
+      action = choose('each ' + enemy + ' has a ' + percent(e.chance) + ' chance to gain ' + name + ' for ' + turns + unit + '.',
+        enemy + 'それぞれに' + percent(e.chance) + 'の確率で' + appliedName + turns + 'ターン付与する。');
+    } else {
+      action = choose('apply ' + name + ' for ' + turns + unit + ' to each ' + enemy + '.',
+        enemy + (trait ? '全員に' : 'それぞれに') + appliedName + turns + 'ターン付与する。');
+    }
   } else if (e.kind === 'epDamage' && e.perStack && e.target === 'player' && e.epDamageParts?.length) {
     const parts = e.epDamageParts.join(choose('/', '・'));
     action = choose('take ' + amount + repeat + ' EP damage to ' + parts + '.', parts + 'に' + amount + repeat + 'EPダメージを受ける。');
@@ -131,7 +141,7 @@ export function actionText(e: EffectDefinition, catalog: TipCatalog, lang: Langu
     });
   }
   const qualifier: string[] = [];
-  if (!isEnemyFilter) qualifier.push(...targetFilter.map(c => conditionPhrase(c, catalog, lang)));
+  if (!isEnemyFilter && !timedEnemyStatus) qualifier.push(...targetFilter.map(c => conditionPhrase(c, catalog, lang)));
   if (e.onlyDuringPlayerTurn) qualifier.push(choose('on your turn', '自分のターンなら'));
   if (e.unlessPlayerOrgasm) qualifier.push(choose('if you did not reach orgasm', '絶頂しなければ'));
   if (e.perStack) qualifier.push(choose('per stack', '1スタックにつき'));

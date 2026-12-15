@@ -21,6 +21,12 @@ const { triggerTipLines } = await server.ssrLoadModule('/src/models/triggerTips.
 const { descriptionValues, ruleDescription } = await server.ssrLoadModule('/src/models/descriptionValues.ts');
 await server.close();
 
+test('male enemy targeting is reflected in generated relic Tips, without promising immunity filtering', () => {
+  assert.match(relicTipDescription(relics.pheromones, 0, 'ja'), /戦闘開始時、男性型の敵全員に誘惑を1ターン付与する。/);
+  assert.match(relicTipDescription(relics.alluringBody, 0, 'ja'), /絶頂するたび、男性型の敵それぞれに20%の確率で誘惑を1ターン付与する。/);
+  for (const id of ['pheromones', 'alluringBody']) assert.match(relicTipDescription(relics[id], 0, 'en'), /each male enemy/);
+});
+
 test('the prologue changes only the rank zero introduction, including nested Tips', () => {
   const previous = SETTINGS_STATE.language;
   try {

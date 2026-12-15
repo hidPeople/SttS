@@ -86,14 +86,14 @@ test('Ctrl obeys the opening lock, release/blur, top scene and shutdown',()=>{
 
 test('status inspection is page-specific and its overlay is destroyed on page change and dismissal',()=>{
  const definition=TUTORIAL_TIPS.find(t=>t.id==='playerEpBasics');
- assert.deepEqual(definition.pages[1].highlightPlayerStatuses,['Starvation','ExtremeFatigue']);
+ assert.deepEqual(definition.pages[1].highlightPlayerStatuses,['Starvation']);
  const h=setup({...definition,turn:5});
  let cleared=0;h.c.host.clearPage=()=>cleared++;
  h.c.host.decoratePage=(_match,layer)=>layer.add(new Node());
  assert.equal(h.c.allowsPlayerStatusTooltip('Starvation'),false);
  h.confirm();const overlay=h.c.pageOverlay;
  assert.equal(h.c.allowsPlayerStatusTooltip('Starvation'),true);
- assert.equal(h.c.allowsPlayerStatusTooltip('ExtremeFatigue'),true);
+ assert.equal(h.c.allowsPlayerStatusTooltip('ExtremeFatigue'),false);
  assert.equal(h.c.allowsPlayerStatusTooltip('Horny'),false);
  h.confirm();assert.equal(overlay.active,false);assert.equal(h.c.allowsPlayerStatusTooltip('Starvation'),false);
  const last=h.c.pageOverlay;h.confirm();assert.equal(last.active,false);assert.equal(cleared,3);

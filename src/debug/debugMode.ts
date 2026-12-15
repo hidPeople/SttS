@@ -78,8 +78,8 @@ const DEBUG_SEQUENCE = [
   'ArrowRight',
   'ArrowLeft',
   'ArrowRight',
-  'KeyA',
   'KeyB',
+  'KeyA',
 ];
 
 export function isDebugMode(): boolean {

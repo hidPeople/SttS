@@ -127,10 +127,16 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
         timing: EFFECT_TIMINGS.BattleStart,
         effects: [effect('status', 'allEnemies', 1, {
           status: 'Charm',
+          targetConditions: [condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'male' })],
           stacks: 1,
           flavors: {
             [FLAVOR_EVENTS.Effect.Trigger]: [
-              { kind: 'narration', text: l('{enemy} cannot take their eyes off {player}\'s allure.', '{player}の色香に{enemy}は目を離せない。') },
+              {
+                conditions: [condition('enemyHasEIntents', 'eq', { target: 'triggerEnemy', value: true })],
+                lines: [
+                  { kind: 'narration', text: l('{enemy} cannot take their eyes off {player}\'s allure.', '{player}の色香に{enemy}は目を離せない。') },
+                ],
+              },
             ],
           },
         })],
@@ -148,8 +154,10 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
     triggers: [
       {
         timing: EFFECT_TIMINGS.PlayerOrgasm,
+        tipTiming: l('Whenever you reach orgasm', '絶頂するたび'),
         effects: [effect('status', 'allEnemies', 1, {
           status: 'Charm',
+          targetConditions: [condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'male' })],
           stacks: 1,
           chance: 0.2,
           flavors: {

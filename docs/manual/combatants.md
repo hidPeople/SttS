@@ -119,10 +119,10 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingは使�
 
 | 項目 | 設定内容と効果 |
 | --- | --- |
-| preventEnergyRecovery | trueで正のエナジー回復を全て阻止 |
+| preventEnergyRecovery | trueで正のエナジー回復を全て阻止。飢餓で使用 |
 | turnStartEnergy | 非負整数。ターン開始回復先の上限 |
-| preventTurnStartDraw | trueで通常のターン開始ドローを止める。特殊追加・効果ドローは対象外 |
-| receivedEpDamage | 正の被EPダメージ最終値を固定。敵行動予告は元のまま。手札のEP自傷予測では考慮される |
+| preventTurnStartDraw | trueで通常のターン開始ドローを止める。極限疲労で使用。イベントによるカード追加・効果ドローは対象外 |
+| receivedEpDamage | 正の被EPダメージ最終値を固定。プロローグでは飢餓だけが1に固定し、極限疲労はダメージに影響しない。敵行動予告は元のまま。手札のEP自傷予測では考慮される |
 | removeAboveHpRatio | HP÷最大HPが指定比率を**超える**と解除 |
 | hpDrainProgress | count必須（正の回数）。nextStatus任意。達成時、指定状態へ変化、未指定なら解除 |
 | preventTurnStartEpRecovery | trueでターン開始時のEPと下限の自然減少を止める |
@@ -169,6 +169,8 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 [relics.ts](../../src/data/relics.ts) のRELIC_DEFINITIONSでdefineRelicを使います。登録キーが一意なレリックIDになり、defineRelic内へidを重ねて書く必要はありません。name・rarity・triggersが必須です。自動生成で表せる項目だけの場合、descriptionは省略できます。counter・flavors・epDamageTakenMultiplierPerOrgasm・idleOrgasmsRuleは任意。counterはアイコンに出す数値で、省略時は表示しません。自動的に回数を数える機能ではありません。triggerはtiming・effects必須、conditions・chance・flavors任意です。敵文脈が必要な効果は、対応するイベントで使います。
 
 アイコン用の`iconText`（文字列または日英テキスト）・`iconColor`（0xRRGGBB）・`iconImage`（画像を共有するレリックid）は任意です。画像は`assets/image/icon/Relic/id.png`を自動検出し、画像未配置・読込失敗時は代替文字と背景色を使用します。省略値や参照方法は[レリックアイコン](assets.md#レリックアイコン)を参照してください。
+
+フェロモンと蠱惑の肉体は、全敵を対象にした誘惑の効果に `targetConditions: [condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'male' })]` を指定します。Tipsの「男性型の敵」もこの条件から生成します。男性型以外は抽選せず、男性型で誘惑が効かない敵には付与を試みたときにMissを表示します。
 
 発動時の拡大・発光は、条件・確率判定を通過し、実際に効果が適用されたときに始まります。`trigger.chance`だけでなく、対応する効果の`chance`・`targetConditions`・`onlyDuringPlayerTurn`も判定した結果を使い、演出のための再抽選はしません。状態付与が無効、回復量が0など、効果が成立しなかった場合は発光しません。同一フックの同一レリックは複数の対象や効果が成功しても一度だけ演出します。演出終了を待たず、効果は定義順に処理します。
 

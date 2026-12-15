@@ -187,7 +187,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   Starvation: defineStatus({
     name: l('Starvation', '飢餓'),
 // ===================================================================
-    tipFlavor: l('Severe hunger and thirst leave you unable to move.', '強烈な飢えと渇きで身体が動かない。'),
+    tipFlavor: l('Overwhelming hunger and thirst cloud your mind.', '強烈な飢えと渇きで意識が朦朧としている。'),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -275,7 +275,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   ExtremeFatigue: defineStatus({
     name: l('Extreme Fatigue', '極限疲労'),
 // ===================================================================
-    tipFlavor: l('Too exhausted to move.', '体力が限界を迎えて身体が動かない。'),
+    tipFlavor: l('You are so exhausted that your body won’t respond.', '体力の限界で身体がいうことを効かない。'),
     remain: 0,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -285,14 +285,8 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     iconText: '疲',
     iconColor: 0x65717d,
     preventTurnStartDraw: true,
-    receivedEpDamage: 1,
     removeAboveHpRatio: 0.25,
     triggers: [],
-    flavors: {
-       [FLAVOR_EVENTS.Status.EpDamageOverridden]: [
-        { kind: 'narration', text: l('{player} is completely exhausted and can barely feel any sexual pleasure.', '{player}は疲労困憊し、性感をほとんど感じない。') }
-      ] 
-    },
   }),
   ...defineSensitivityStatuses(),
 // ===================================================================

@@ -527,10 +527,10 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingは使�
 
 | 項目 | 設定内容と効果 |
 | --- | --- |
-| preventEnergyRecovery | trueで正のエナジー回復を全て阻止 |
+| preventEnergyRecovery | trueで正のエナジー回復を全て阻止。飢餓で使用 |
 | turnStartEnergy | 非負整数。ターン開始回復先の上限 |
-| preventTurnStartDraw | trueで通常のターン開始ドローを止める。特殊追加・効果ドローは対象外 |
-| receivedEpDamage | 正の被EPダメージ最終値を固定。敵行動予告は元のまま。手札のEP自傷予測では考慮される |
+| preventTurnStartDraw | trueで通常のターン開始ドローを止める。極限疲労で使用。イベントによるカード追加・効果ドローは対象外 |
+| receivedEpDamage | 正の被EPダメージ最終値を固定。プロローグでは飢餓だけが1に固定し、極限疲労はダメージに影響しない。敵行動予告は元のまま。手札のEP自傷予測では考慮される |
 | removeAboveHpRatio | HP÷最大HPが指定比率を**超える**と解除 |
 | hpDrainProgress | count必須（正の回数）。nextStatus任意。達成時、指定状態へ変化、未指定なら解除 |
 | preventTurnStartEpRecovery | trueでターン開始時のEPと下限の自然減少を止める |
@@ -577,6 +577,8 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 [relics.ts](../../src/data/relics.ts) のRELIC_DEFINITIONSでdefineRelicを使います。登録キーが一意なレリックIDになり、defineRelic内へidを重ねて書く必要はありません。name・rarity・triggersが必須です。自動生成で表せる項目だけの場合、descriptionは省略できます。counter・flavors・epDamageTakenMultiplierPerOrgasm・idleOrgasmsRuleは任意。counterはアイコンに出す数値で、省略時は表示しません。自動的に回数を数える機能ではありません。triggerはtiming・effects必須、conditions・chance・flavors任意です。敵文脈が必要な効果は、対応するイベントで使います。
 
 アイコン用の`iconText`（文字列または日英テキスト）・`iconColor`（0xRRGGBB）・`iconImage`（画像を共有するレリックid）は任意です。画像は`assets/image/icon/Relic/id.png`を自動検出し、画像未配置・読込失敗時は代替文字と背景色を使用します。省略値や参照方法は[レリックアイコン](../manual/assets.md#レリックアイコン)を参照してください。
+
+フェロモンと蠱惑の肉体は、全敵を対象にした誘惑の効果に `targetConditions: [condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'male' })]` を指定します。Tipsの「男性型の敵」もこの条件から生成します。男性型以外は抽選せず、男性型で誘惑が効かない敵には付与を試みたときにMissを表示します。
 
 発動時の拡大・発光は、条件・確率判定を通過し、実際に効果が適用されたときに始まります。`trigger.chance`だけでなく、対応する効果の`chance`・`targetConditions`・`onlyDuringPlayerTurn`も判定した結果を使い、演出のための再抽選はしません。状態付与が無効、回復量が0など、効果が成立しなかった場合は発光しません。同一フックの同一レリックは複数の対象や効果が成功しても一度だけ演出します。演出終了を待たず、効果は定義順に処理します。
 
@@ -1754,6 +1756,7 @@ Extraは`BGM_TRACKS`の定義順に、左から右へ3列・7行で曲を並べ�
 - ターン開始時にオレンジに戻る時は「軽い返し塗り」、通常のHP回復で「きらめきの雨」、汎用の状態アイコン退場で「砂のひと舞い」に「沈む泡」を重ねた音、ブロック獲得で「銀の刃」に「鋼の擦過」を4分の1の振幅で重ねた音を鳴らします。
 - HPドレインは回復数値と演出を表示し、HP回復音は鳴らしません。
 - 挿入・侵入の解除音は `STATUS_REMOVAL_SOUNDS` で状態ごとに指定します。アイコンが消える時に専用音だけを鳴らします。[敵・技別の比較](../outputs/slime-moves.html)の「共通」で2音の音量と遅延を試せます。
+- 下級兵と当直の下級兵の「手マン」は共通の6候補から行動ごとに等確率で1組を選びます。各組は2音とも基準音量の100%で、2音目は順に124、124、108、0、144、130ミリ秒後に鳴ります。同じ組が続くこともあります。
 - 敵の技は `intentSounds` に敵ID、行動IDの順に登録します。通常・特殊行動で同じ音を使う技は敵定義の `id` を揃えます。確率判定失敗時だけ `failedIntentSounds` を参照します。未指定の技に専用音はありません。
 - 値は音源キー、重ね音の配列、または `{ choices: [...] }` です。重ね音は各要素の `sound` が必須です。`delayMs` は開始からの遅延（ミリ秒、既定0）、`gain` は音量倍率（既定1）、`durationMs` は再生時間の上限（ミリ秒、省略可）です。`choices` に音源キーや重ね音の組を並べると、再生のたびに1候補を等確率で抽選します。
 - `CARD_IMPACTS` はカードID、`ENEMY_IMPACTS` は敵の攻撃属性に対応します。`sound` は必須で、`delayMs` はスプライト開始からのゲーム内ミリ秒です。敵の技に専用音があればそちらを優先します。

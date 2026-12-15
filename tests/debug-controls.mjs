@@ -13,21 +13,33 @@ try {
   }
 } finally { await server.close(); }
 const source = ts.createSourceFile('debugMode.ts', fs.readFileSync('src/debug/debugMode.ts', 'utf8'), ts.ScriptTarget.Latest, true);
-const names = ['installDebugBarControls', 'setPlayerEpForDebug', 'setPlayerEpFloorForDebug', 'setPlayerEpReserveForDebug',
+const names = ['installTitleDebugSequence', 'installDebugBarControls', 'setPlayerEpForDebug', 'setPlayerEpFloorForDebug', 'setPlayerEpReserveForDebug',
   'selectDebugStat', 'setSensitivityLevelForDebug', 'sensitivityLevelForDebug', 'setMutableNumber',
   'applyStrongDebugPreset', 'applySensitivityDebugPreset', 'addAllRelicsForDebug', 'refreshBattleScene', 'refreshRelicsForDebug', 'createDebugPanel'];
 const declarations = source.statements.filter(node => names.includes(node.name?.text)
-  || (ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(source) === 'DEBUG_PRESETS')));
+  || (ts.isVariableStatement(node) && node.declarationList.declarations.some(d => ['DEBUG_PRESETS', 'DEBUG_SEQUENCE'].includes(d.name.getText(source)))));
 const code = ts.transpileModule(declarations.map(node => node.getText(source).replace(/^export /, '')).join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 let enabled = true;
 const run = { relicIds: [] };
 deps.Phaser = { Math: { Clamp: (value, min, max) => Math.max(min, Math.min(max, value)) } };
 Object.assign(deps, { playSe() {}, isDebugMode: () => enabled, RUN_STATE: run, GAME_FONT: 'test', showSettingsMenuFromDebug: scene => scene.showSettingsMenu() });
+const debugState = { enabled: false };
+Object.assign(deps, { DEBUG_FEATURES_AVAILABLE: true, DEBUG_STATE: debugState, showDebugActivated() {} });
 const api = new Function(...Object.keys(deps), `${code}; return { ${names.join(',')} };`)(...Object.values(deps));
 const player = () => new deps.Player(deps.PLAYER_DEFINITION);
 const scene = () => ({ player: player() });
 const selection = () => ({ selectedIds: new Set(), entries: new Map(['a', 'b', 'c', 'd', 'e', 'f'].map(id => [id, { setSelected() {} }])) });
 const selected = state => [...state.selectedIds].sort();
+
+test('title debug command ends in B, A and rejects the old A, B ending', () => {
+  let press;
+  api.installTitleDebugSequence({ input: { keyboard: { on(event, handler) { assert.equal(event, 'keydown'); press = handler; } } } });
+  const arrows = ['Up', 'Up', 'Down', 'Down', 'Left', 'Right', 'Left', 'Right'].map(dir => 'Arrow' + dir);
+  for (const code of [...arrows, 'KeyA', 'KeyB', ...arrows, 'KeyB']) press({ code });
+  assert.equal(debugState.enabled, false);
+  press({ code: 'KeyA' });
+  assert.equal(debugState.enabled, true);
+});
 
 test('debug bar clicks round up, respect effective max and floor, and target the current enemy views', t => {
   t.mock.timers.enable({apis:['setTimeout']});

@@ -288,22 +288,31 @@ test('effect-level chance rolls per target and only an applied status activates 
   }
 });
 
-test('alluring body narrates only the affected enemy in a mixed encounter even when both rolls succeed', async () => {
-  const s = fresh(['alluringBody']);
-  enableConnectionStatusEffects(s);
-  const machine = new Enemy(ENEMY_DEFINITIONS.ForcedOrgasmMachine);
-  s.enemies = [machine, s.enemy];
-  const narrated = [];
-  s.battleRandom = () => 0;
-  s.addFlavorEvent = (flavors, event, context) => {
-    if (event === FLAVOR_EVENTS.Effect.ChanceSuccess && s.resolveFlavorLines(flavors?.[event], context).length) narrated.push(context.target);
-  };
-  await s.runPlayerOrgasmHooks();
-  assert.deepEqual(narrated, [s.enemy]);
-  assert.equal(machine.hasStatus('Charm'), false);
-  assert.equal(s.misses, 1);
-  assert.equal(s.enemy.hasStatus('Charm'), true);
-});
+for (const id of ['pheromones', 'alluringBody']) {
+  test(id + ' attempts Charm only on male enemies, with a Miss and no success narration for immunity', async () => {
+    const s = fresh([id]);
+    enableConnectionStatusEffects(s);
+    const machine = new Enemy(ENEMY_DEFINITIONS.ForcedOrgasmMachine);
+    const slimes = ['slime', 'aphrodisiacSlime', 'slimeColony'].map(key => new Enemy(ENEMY_DEFINITIONS[key]));
+    s.enemies = [...slimes, machine, s.enemy];
+    const narrated = [];
+    let rolls = 0;
+    s.battleRandom = () => { rolls++; return 0; };
+    const relic = RELIC_DEFINITIONS[id];
+    const effect = relic.triggers[0].effects[0];
+    s.addFlavorEvent = (flavors, event, context) => {
+      if (flavors === effect.flavors && s.resolveFlavorLines(flavors[event], context).length) narrated.push(context.target);
+    };
+    if (id === 'alluringBody') await s.runPlayerOrgasmHooks();
+    else await s.applyRelicTriggerBatch([{ relic, trigger: relic.triggers[0] }]);
+    assert.equal(rolls, id === 'alluringBody' ? 2 : 0);
+    assert.deepEqual(narrated, [s.enemy]);
+    assert.equal(machine.hasStatus('Charm'), false);
+    assert.equal(s.misses, 1);
+    assert.equal(s.enemy.hasStatus('Charm'), true);
+    for (const slime of slimes) assert.equal(slime.hasStatus('Charm'), false);
+  });
+}
 
 test('target and turn restrictions, empty healing, and successful hand additions gate relic activation', async () => {
   const s = fresh(); const pulses = []; s.pulseRelicIcons = ids => pulses.push(...ids);

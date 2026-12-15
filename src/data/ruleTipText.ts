@@ -59,16 +59,16 @@ export const RULE_TIP_TEXT = {
     '受けるEPダメージが{value:receivedEpDamage}になる。',
   ),
   'preventEnergyRecovery': l(
-    'You cannot recover energy, even at turn start.',
-    'ターン開始時を含めエナジーが回復しない。',
+    'You cannot recover energy.',
+    'エナジーが回復しない。',
   ),
   'turnStartEnergy': l(
     'Recover at most {value:turnStartEnergy} energy at turn start.',
     'ターン開始時に回復するエナジーは最大{value:turnStartEnergy}。',
   ),
   'preventTurnStartDraw': l(
-    'Cannot draw at turn start.',
-    'ターン開始時にドローできない。',
+    'You cannot draw cards.',
+    'カードをドローできない。',
   ),
   'removeAboveHpRatio': l(
     'Removed when HP exceeds {value:removeAboveHpRatio|percent}% of maximum HP.',

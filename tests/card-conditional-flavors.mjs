@@ -145,6 +145,8 @@ test('player orgasm prediction respects fractional damage, restrictions, repetit
  assert.equal(h.cardWillCausePlayerOrgasm(def,context),false,'fractional damage rounds to zero');
  multiplier=2;assert.equal(h.cardWillCausePlayerOrgasm(def,context),true);
  multiplier=1;def.effects[0].amount=5;player.ep=10;player.addStatus('ExtremeFatigue');
+ assert.equal(h.cardWillCausePlayerOrgasm(def,context),true,'fatigue alone does not reduce EP damage');
+ player.addStatus('Starvation');
  assert.equal(h.cardWillCausePlayerOrgasm(def,context),false,'fixed damage is only 1');
  player.ep=11;assert.equal(h.cardWillCausePlayerOrgasm(def,context),true);
  player.ep=10;def.effects[0].times=2;assert.equal(h.cardWillCausePlayerOrgasm(def,context),true);

@@ -1093,6 +1093,9 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>deepDoubleGulp</code> | 必須 | <code>string</code> |  |
 | <code>smallPop</code> | 必須 | <code>string</code> |  |
 | <code>wetPop</code> | 必須 | <code>string</code> |  |
+| <code>stickyDrop</code> | 必須 | <code>string</code> |  |
+| <code>bouncingSplash</code> | 必須 | <code>string</code> |  |
+| <code>wetWriggle</code> | 必須 | <code>string</code> |  |
 | <code>gulpPop</code> | 必須 | <code>string</code> |  |
 | <code>stickyFilm</code> | 必須 | <code>string</code> |  |
 | <code>lowMurmur</code> | 必須 | <code>string</code> |  |
@@ -1342,6 +1345,9 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>deepDoubleGulp</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>smallPop</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>wetPop</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>stickyDrop</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>bouncingSplash</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>wetWriggle</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>gulpPop</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>stickyFilm</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>lowMurmur</code> | 任意 | <code>Mix &#124; undefined</code> |  |

@@ -38,7 +38,7 @@ export const SE_FILES = {
   wetThread: 'adhereWet-C', lowSuction: 'adhereWet-D-low', lowDoubleGulp: 'twinWet-D-low',
   twinSuction: 'twinWet-A', lowTwinSuction: 'twinWet-A-low',
   muffledDoubleGulp: 'twinWet-D-soft', deepDoubleGulp: 'twinWet-D-deep',
-  smallPop: 'corrodeWet-A', wetPop: 'spitWet-A',
+  smallPop: 'corrodeWet-A', wetPop: 'spitWet-A', stickyDrop: 'syrupWet-A', bouncingSplash: 'spitWet-B', wetWriggle: 'wobbleWet-C',
   gulpPop: 'gurgleWet-B', stickyFilm: 'adhereWet-A', lowMurmur: 'gurgleWet-A-low', squeak: 'wobbleWet-A',
   deepGurgle: 'gurgleWet-C-deep', risingSwirl: 'twinWet-B', muffledPush: 'slipWet-C-soft',
   slimeIntrusion: 'se_monster_voice03', slimeInfestation: 'se_monster_slime',
@@ -111,7 +111,14 @@ const gruntAttacks: Record<string, SoundCue> = {
   insertV: 'wetThread', insertA: 'lowSuction',
   lustfulThrust: pair('twinSuction', 'lowTwinSuction', 301, 0.74),
   lustfulIrrumatio: pair('muffledDoubleGulp', 'deepDoubleGulp', 82, 1),
-  fingering: pair('smallPop', 'wetPop', 124, 1),
+  fingering: { choices: [
+    pair('smallPop', 'wetPop', 124, 1),
+    pair('stickyDrop', 'stickyFilm', 124, 1),
+    pair('bouncingSplash', 'stickyDrop', 108, 1),
+    pair('wetWriggle', 'wetPop', 0, 1),
+    pair('wetPop', 'smallPop', 144, 1),
+    pair('stickyFilm', 'stickyDrop', 130, 1),
+  ] },
 };
 const attackSounds: Record<string, Record<string, SoundCue>> = {
   grunt: gruntAttacks, prologueGrunt: gruntAttacks,
@@ -216,6 +223,7 @@ export const SE_MIX: Partial<Record<SoundEffect, Mix>> = {
   twinSuction: { gain: 0.8 }, lowTwinSuction: { gain: 0.8 },
   muffledDoubleGulp: { gain: 0.8 }, deepDoubleGulp: { gain: 0.8 },
   smallPop: { gain: 0.8 }, wetPop: { gain: 0.8 },
+  stickyDrop: { gain: 0.8 }, bouncingSplash: { gain: 0.8 }, wetWriggle: { gain: 0.8 },
   gulpPop: { gain: 0.8 }, stickyFilm: { gain: 0.8 }, lowMurmur: { gain: 0.8 }, squeak: { gain: 0.8 },
   deepGurgle: { gain: 0.8 }, risingSwirl: { gain: 0.8 }, muffledPush: { gain: 0.8 },
   enemyRelease: { gain: 0.8, orgasmOnly: true },

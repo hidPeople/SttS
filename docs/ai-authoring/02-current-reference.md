@@ -609,7 +609,7 @@ function defineSensitivityStatuses(): Record<SensitivityStatusEffect, StatusDefi
 const STATUS_DESCRIPTIONS = {
     Starvation: defineStatus({
         name: l('Starvation', '飢餓'),
-        tipFlavor: l('Severe hunger and thirst leave you unable to move.', '強烈な飢えと渇きで身体が動かない。'),
+        tipFlavor: l('Overwhelming hunger and thirst cloud your mind.', '強烈な飢えと渇きで意識が朦朧としている。'),
         remain: 0,
         consumeEachTurn: 0,
         allowedOwners: ['player'],
@@ -638,14 +638,13 @@ const STATUS_DESCRIPTIONS = {
     }),
     ExtremeFatigue: defineStatus({
         name: l('Extreme Fatigue', '極限疲労'),
-        tipFlavor: l('Too exhausted to move.', '体力が限界を迎えて身体が動かない。'),
+        tipFlavor: l('You are so exhausted that your body won’t respond.', '体力の限界で身体がいうことを効かない。'),
         remain: 0,
         consumeEachTurn: 0,
         allowedOwners: ['player'],
         noticeLevel: 'important',
         singleStack: true,
         preventTurnStartDraw: true,
-        receivedEpDamage: 1,
         removeAboveHpRatio: 0.25,
         triggers: []
     }),
@@ -1905,7 +1904,7 @@ const BGM_BINDINGS = {
 
 se 配列の各要素にIDを指定します。複数は同時再生です。
 
-titleNeon、hover、confirm、back、menu、endTurn、turnStart、tip、log、galleryStep、controlOn、controlOff、touchHead、touchBody、gruntSelect、machineIdle、machinePiston、footsteps、walk、cellStep、tvNoise、enemyRelease、swallow、hideText、showText、save、draw、handHover、use、discard、vanish、deny、queueCard、unqueueCard、buff、strongDebuff、debuff、miss、hpHeal、statusClear、blockGain、blockGuard、blockBreak、strike、crescent、slice、overflowA、overflow、overflowD、sigil、orgasmSigil、blackLove、love、loveMany、fizz、thick、magic、splash、waterBag、heavySplash、suction、spray、acidFoam、honey、deepSoak、moltenFilm、slurp、glide、pushThrough、spiral、torrent、slimyRise、waterWall、colonyCall、twinVortex、boilingSea、muffledSpray、muffledSuction、muffledGurgle、wetThread、lowSuction、lowDoubleGulp、twinSuction、lowTwinSuction、muffledDoubleGulp、deepDoubleGulp、smallPop、wetPop、gulpPop、stickyFilm、lowMurmur、squeak、deepGurgle、risingSwirl、muffledPush、slimeIntrusion、slimeInfestation、slimeWet
+titleNeon、hover、confirm、back、menu、endTurn、turnStart、tip、log、galleryStep、controlOn、controlOff、touchHead、touchBody、gruntSelect、machineIdle、machinePiston、footsteps、walk、cellStep、tvNoise、enemyRelease、swallow、hideText、showText、save、draw、handHover、use、discard、vanish、deny、queueCard、unqueueCard、buff、strongDebuff、debuff、miss、hpHeal、statusClear、blockGain、blockGuard、blockBreak、strike、crescent、slice、overflowA、overflow、overflowD、sigil、orgasmSigil、blackLove、love、loveMany、fizz、thick、magic、splash、waterBag、heavySplash、suction、spray、acidFoam、honey、deepSoak、moltenFilm、slurp、glide、pushThrough、spiral、torrent、slimyRise、waterWall、colonyCall、twinVortex、boilingSea、muffledSpray、muffledSuction、muffledGurgle、wetThread、lowSuction、lowDoubleGulp、twinSuction、lowTwinSuction、muffledDoubleGulp、deepDoubleGulp、smallPop、wetPop、stickyDrop、bouncingSplash、wetWriggle、gulpPop、stickyFilm、lowMurmur、squeak、deepGurgle、risingSwirl、muffledPush、slimeIntrusion、slimeInfestation、slimeWet
 
 ## フレーバー呼出し配置の監査表
 
@@ -1992,16 +1991,16 @@ titleNeon、hover、confirm、back、menu、endTurn、turnStart、tip、log、ga
 
 ## 参照元と更新
 
-ソース指紋: `5d100ad1d1e70041d013d3ac2e73d91d22f2b2965efb0ac975490964439a02b0`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `d51dbaca8ae12ccd7bef27e956d22b43c82c9641c454048d6e8214dd82f0ca4c`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
 | 参照元 | SHA256 |
 | --- | --- |
 | docs/manual/assets.md | 635d9c1c130b2eb6cc6c45db43fb9e3b2d50bd0af768fe1377ded86d646ce4b3 |
-| docs/manual/audio.md | d234003c093e6cca7b1ed0acaaec278a5a38f8d0a3047f0a6f990d080b630e99 |
+| docs/manual/audio.md | 8d8671e98cc32b1948add477d69ff4bc0c654d3ee4dcf0e833cca968e14e14e7 |
 | docs/manual/cards.md | 4dd482f14926928c84b691ceff127e19d2a68625626390a907f94580d4bbdf15 |
-| docs/manual/combatants.md | 1f4a0900226dd7e2cd25b024a1240c671fb31e7a3c2e5a15b7c051d62f012d40 |
+| docs/manual/combatants.md | 6c56d54bc31b0ae60235de20a84453bb91cb7be989eed2b0a0123062e5bc9302 |
 | docs/manual/editor.md | c4bb6f8c5e79c2ab083ea47611f52c0c66e9a2266e7b02d6bb4a8ad96d4d2b17 |
 | docs/manual/effects.md | 332dfe7c74a1d62e28873a677f4e9f736e7593434753a2cbb16ff660ae44c819 |
 | docs/manual/events.md | 5f2fba4eb20076a091ba5251e153babd2820191736d871889960197ada50e0dd |
@@ -2017,9 +2016,9 @@ titleNeon、hover、confirm、back、menu、endTurn、turnStart、tip、log、ga
 | src/data/flavorCatalog.ts | 75990f9bcbd895862803d7a2194e8a6764cfec2af8d5fbfc230838b7a35cc287 |
 | src/data/playerStates.ts | f031985aa216f674fa823b9ed67edf6b6caacac5694912d27460b87a67ccfd31 |
 | src/data/portraitTouch.ts | 7cfb354296094b1c758dc7bae226d9b3c1028538a31a606c6d2f041a4043984b |
-| src/data/relics.ts | 37371f4af9ab527ff2f782469409d898936a9e461f5d76e685a7ae735896037b |
-| src/data/soundEffects.ts | 92934c753fa3a5827caefdc5a178907277af26520f045d8eb81976214e8b49dd |
-| src/data/statuses.ts | 28b0a10714d57b5598e0dea0cece7c6c881a00733a92c1e97ae318a8e4f6f421 |
+| src/data/relics.ts | b6cb32ca2a111409d6a3315a29896e6d955a0c0951c5dd25e9ea4e9b2e98c8f9 |
+| src/data/soundEffects.ts | 6ff3a416d7db405b0067c87f8fd7e03de76bda6f58112d74867ac9e1f17a413d |
+| src/data/statuses.ts | 64deac627628e05836bdd2ceb4b6ead56e978a231cd013b8bd10e6b19416832e |
 | src/models/bgm.ts | e1f0837cba52009d09dfb0b6c742f6146e268cdfe25d7cb5b3f30ebafa158171 |
 | src/models/comboRules.ts | c7804360e27ea2af1d1731a83ec288654ce52930ed29a91fe836e4100423bdf5 |
 | src/models/conditions.ts | 0498b70eb0d6cbef8cc58025c3351923504f3398d318b12cf522b738c06f5fbb |

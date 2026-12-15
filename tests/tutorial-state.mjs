@@ -8,6 +8,7 @@ const server = await createServer({ server: { middlewareMode: true, hmr: false, 
 const { Player, Enemy } = await server.ssrLoadModule('/src/models/Combatants.ts');
 const { PLAYER_DEFINITION, TURN_START_DRAW_COUNT } = await server.ssrLoadModule('/src/data/player.ts');
 const { STATUS_DESCRIPTIONS } = await server.ssrLoadModule('/src/data/statuses.ts');
+const { RELIC_DEFINITIONS } = await server.ssrLoadModule('/src/data/relics.ts');
 const { ENEMY_DEFINITIONS } = await server.ssrLoadModule('/src/data/enemies.ts');
 const { EVENT_BATTLES } = await server.ssrLoadModule('/src/data/eventBattles.ts');
 const { CONVERSATIONS } = await server.ssrLoadModule('/src/data/conversations.ts');
@@ -87,16 +88,42 @@ test('energy starts at zero and each restriction applies only to the specified r
   assert.equal(STATUS_DESCRIPTIONS.Starvation.triggers[0].effects[0].amount, 1);
 });
 
-test('fatigue blocks start draws and overrides positive EP hits until HP strictly exceeds a quarter', () => {
+test('fatigue blocks start draws until HP strictly exceeds a quarter, only starvation fixes EP damage', () => {
   const player = new Player({ ...PLAYER_DEFINITION, maxHp: 40 }); player.hp = 2;
   player.addStatus('ExtremeFatigue');
   assert.equal(turnStartDrawAllowed(player), false);
-  for (const amount of [0.1, 1, 15, 100]) assert.deepEqual(receivedEpDamage(player, amount), { amount: 1, cause: 'ExtremeFatigue' });
+  assert.deepEqual(receivedEpDamage(player, 15), { amount: 15 });
+  player.addStatus('Starvation');
+  for (const amount of [0.1, 1, 15, 100]) assert.deepEqual(receivedEpDamage(player, amount), { amount: 1, cause: 'Starvation' });
   assert.deepEqual(receivedEpDamage(player, 0), { amount: 0 });
+  recordHpDrain(player); recordHpDrain(player);
+  assert.equal(player.hasStatus('Hunger'), true);
+  assert.deepEqual(receivedEpDamage(player, 15), { amount: 15 });
+  assert.equal(turnStartDrawAllowed(player), false);
   player.healHp(8); assert.equal(player.hp, 10); assert.equal(player.hasStatus('ExtremeFatigue'), true);
   player.healHp(1); assert.equal(player.hasStatus('ExtremeFatigue'), false); assert.equal(turnStartDrawAllowed(player), true);
   assert.equal(receivedEpDamage(player, 15).amount, 15);
   for (const status of ['Starvation', 'Hunger', 'ExtremeFatigue']) assert.equal(STATUS_DESCRIPTIONS[status].remain, 0);
+});
+
+test('the first prologue drain removes fatigue but leaves the EP cap until the second drain', () => {
+  const battle = EVENT_BATTLES.prologue;
+  const enemy = new Enemy(ENEMY_DEFINITIONS[battle.enemyIds[0]]);
+  const drain = RELIC_DEFINITIONS.succubusBlood.triggers[0].effects[0];
+  assert.equal(drain.percentOf, 'targetMaxEp');
+  for (const hp of [battle.initialHp, 1]) {
+    const player = new Player(PLAYER_DEFINITION);
+    player.hp = hp;
+    for (const { effect, stacks } of battle.statuses) player.addStatus(effect, stacks);
+    assert.equal(turnStartDrawAllowed(player), false);
+    player.healHp(Math.ceil(drain.amount * enemy.maxEp));
+    recordHpDrain(player);
+    assert.equal(player.hp, hp + 12);
+    assert.equal(turnStartDrawAllowed(player), true);
+    assert.deepEqual(receivedEpDamage(player, 5), { amount: 1, cause: 'Starvation' });
+    recordHpDrain(player);
+    assert.deepEqual(receivedEpDamage(player, 5), { amount: 5 });
+  }
 });
 
 test('event enemy shares grunt behavior except HP and requested intent pools and cannot spawn normally', () => {
@@ -196,7 +223,7 @@ test('battle-start dialogue follows status announcements/hooks and gates the fir
    const calls=[];let close,opened;
    const opening=new Promise(resolve=>opened=resolve);
    class Dialogue{constructor(_scene,id){assert.equal(id,'prologueTurn1');calls.push('conversation');this.finished=new Promise(resolve=>close=resolve);opened();}}
-   const Harness=new Function('RUN_STATE','EVENT_BATTLES','ConversationWindow','playBattleEntrance','FLAVOR_EVENTS','blocksTurnStartEpRecovery','turnStartDrawAllowed','USER_SETTINGS','TURN_START_DRAW_COUNT',code+';return Harness;')(RUN_STATE,EVENT_BATTLES,Dialogue,async()=>true,{Battle:{PlayerTurnStart:'turn'}},()=>false,()=>true,{markConversationSeen(){}},TURN_START_DRAW_COUNT);
+   const Harness=new Function('RUN_STATE','EVENT_BATTLES','ConversationWindow','playBattleEntrance','FLAVOR_EVENTS','blocksTurnStartEpRecovery','turnStartDrawAllowed','USER_SETTINGS','TURN_START_DRAW_COUNT','playSe',code+';return Harness;')(RUN_STATE,EVENT_BATTLES,Dialogue,async()=>true,{Battle:{PlayerTurnStart:'turn'}},()=>false,turnStartDrawAllowed,{markConversationSeen(){}},TURN_START_DRAW_COUNT,()=>{});
    const h=new Harness();Object.assign(h,{enemies:[],player:{statuses:new Map([['Starvation',1],['ExtremeFatigue',1]]),startTurn(){calls.push('recovery');}},reticle:{active:true,setVisible(){}},sys:{isActive:()=>true},modalOverlay:{visible:false},statusRuntime:{turn:0},refreshSaveMenuAvailability(){}});
    for(const name of ['updateHud','setTurnOverlayColor','setEndTurnEnabled','addBattleLogSpacing','addGlobalFlavorEvent','resetRecentOrgasmsIfNoAftershocksAtTurnStart','showEnergyRecoveryBlocked','syncPlayerEpReserveAfterTurnRecovery','clearPlayerBlockAfterTurnStartHooks','addBindingIntentWarnings','addPlayerActionReadySpacing','hideStatusTooltip','setHandInputLocked'])h[name]=()=>{};
    for(const name of ['runBattleStartHooks','startTurnCounters','runTurnStartHooks','drawCards','runPlayerActionStartHooks'])h[name]=async()=>{calls.push(name);};
@@ -205,7 +232,7 @@ test('battle-start dialogue follows status announcements/hooks and gates the fir
    const pending=h.startInitialTurn();await opening;
    assert.deepEqual(calls,['statuses','runBattleStartHooks','conversation']);
    close(result);await pending;
-   if(result)assert.deepEqual(calls,['statuses','runBattleStartHooks','conversation','startTurnCounters','recovery','statuses','runTurnStartHooks','beforeDraw','drawCards','runPlayerActionStartHooks']);
+   if(result)assert.deepEqual(calls,['statuses','runBattleStartHooks','conversation','startTurnCounters','recovery','statuses','runTurnStartHooks','beforeDraw','runPlayerActionStartHooks']);
    else assert.deepEqual(calls,['statuses','runBattleStartHooks','conversation']);
   }
  }finally{resetRunState();}
