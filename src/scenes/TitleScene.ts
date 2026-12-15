@@ -23,6 +23,10 @@ import { RUN_SAVES } from '../models/runSaves';
 import { SETTINGS_STATE } from '../models/localization';
 import { openSaveLoad } from './SaveLoadScene';
 
+const MENU_X = 640, MENU_TOP = 364, ROW_STEP = 66;
+const BUTTON_WIDTH = 320, BUTTON_HEIGHT = 52;
+const PROLOGUE_X = MENU_X - BUTTON_WIDTH - Math.round(BUTTON_HEIGHT * 0.7);
+
 export class TitleScene extends Phaser.Scene {
   private newGameChoice?: Phaser.GameObjects.Container;
   private settings?: ReturnType<typeof createMenuSettings>;
@@ -91,25 +95,14 @@ export class TitleScene extends Phaser.Scene {
       onUpdate: tween => draw(tween.getValue() ?? 0),
       onComplete: () => {
         for (const { bg } of enabled) bg.setInteractive({ useHandCursor: true });
-        this.addCaptions(newEndingId);
+        this.menu.add(this.createPrologueEndStatus(newEndingId));
         this.opening = false;
       },
     });
   }
 
-  private addCaptions(newEndingId?: string): void {
-    const subtitle = this.add.text(640, 286, this.ui('A Roguelike Deckbuilder · Prototype', 'デッキ構築型ローグライク・プロトタイプ'), {
-      fontFamily: GAME_FONT,
-      fontSize: '22px',
-      color: '#a9bad1', stroke: '#303246', strokeThickness: 2,
-    });
-    subtitle.setOrigin(0.5);
-
-    this.menu.add([subtitle, this.createPrologueEndStatus(newEndingId)]);
-  }
-
   private renderButtons() {
-    const prologue = this.createButton(640, 340, 320, 52, this.ui('Prologue', 'プロローグ'), () => {
+    const prologue = this.createButton(PROLOGUE_X, MENU_TOP, BUTTON_WIDTH, BUTTON_HEIGHT, this.ui('Prologue', 'プロローグ'), () => {
       startEventBattle('prologue');
       const conversationId = EVENT_BATTLES.prologue.introConversationId;
       startScreen(this, conversationId ? 'DefeatEventScene' : 'BattleScene', {
@@ -118,9 +111,9 @@ export class TitleScene extends Phaser.Scene {
     });
     const buttons = [
       prologue,
-      this.createButton(640, 430, 320, 52, this.ui('New Game', 'ニューゲーム'), () => this.showNewGameChoice()),
-      this.createButton(640, 496, 320, 52, this.ui('Load Game', 'セーブデータから続ける'), () => openSaveLoad(this, { mode: 'load' }), RUN_SAVES.list().length > 0),
-      this.createButton(640, 562, 320, 52, this.ui('Extras', 'Extra'), () => startScreen(this, 'ExtraScene')),
+      this.createButton(MENU_X, MENU_TOP, BUTTON_WIDTH, BUTTON_HEIGHT, this.ui('New Game', 'ニューゲーム'), () => this.showNewGameChoice()),
+      this.createButton(MENU_X, MENU_TOP + ROW_STEP, BUTTON_WIDTH, BUTTON_HEIGHT, this.ui('Load Game', 'セーブデータから続ける'), () => openSaveLoad(this, { mode: 'load' }), RUN_SAVES.list().length > 0),
+      this.createButton(MENU_X, MENU_TOP + 2 * ROW_STEP, BUTTON_WIDTH, BUTTON_HEIGHT, this.ui('Extras', 'Extra'), () => startScreen(this, 'ExtraScene')),
     ];
     this.menu.add(buttons.map(button => button.root));
     return buttons;
@@ -129,7 +122,7 @@ export class TitleScene extends Phaser.Scene {
   private createPrologueEndStatus(newEndingId?: string): Phaser.GameObjects.Container {
     const seen = new Set(USER_SETTINGS.value.gallery.clearedPrologueEndingIds);
     const entries = PROLOGUE_ENDINGS;
-    const status = this.add.container(0, 383);
+    const status = this.add.container(0, MENU_TOP + 43);
     let x = 0;
     entries.forEach((entry, index) => {
       const label = this.add.text(x, 0, entry.label, {
@@ -155,8 +148,9 @@ export class TitleScene extends Phaser.Scene {
         });
       }
       status.add(label);
-      x += label.width + 10;
+      x += label.width;
       if (index < entries.length - 1) {
+        x += 10;
         const separator = this.add.text(x, 0, '/', {
           fontFamily: GAME_FONT, fontSize: '15px', fontStyle: 'bold', color: '#f8fafc', stroke: '#2d2639', strokeThickness: 2,
         }).setOrigin(0, 0.5);
@@ -164,7 +158,7 @@ export class TitleScene extends Phaser.Scene {
         x += separator.width + 10;
       }
     });
-    status.x = 640 - x / 2;
+    status.x = PROLOGUE_X - x / 2;
     return status;
   }
 
@@ -173,7 +167,7 @@ export class TitleScene extends Phaser.Scene {
       this.settingsLabel.setText(this.ui('Settings', '設定'));
       this.menu.removeAll(true);
       this.renderButtons();
-      this.addCaptions();
+      this.menu.add(this.createPrologueEndStatus());
     }, () => this.closeChoice(), desktopQuitAction());
     this.newGameChoice = this.settings.root;
   }

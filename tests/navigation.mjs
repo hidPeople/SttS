@@ -206,7 +206,7 @@ test('title ignition ends on the fifth beat and only the rear layer jitters for 
   assert.ok(strong/visible>.25 && strong/visible<.35);
 });
 
-test('title buttons finish together before captions and the ending award, keeping an unavailable Load disabled',()=>{
+test('title buttons finish together before the ending award, keeping an unavailable Load disabled',()=>{
   const file=fs.readFileSync('src/scenes/TitleScene.ts','utf8');
   const src=ts.createSourceFile('TitleScene.ts',file,ts.ScriptTarget.Latest,true);
   const method=src.statements.find(ts.isClassDeclaration).members.find(n=>n.name?.getText(src)==='drawMenu');
@@ -215,7 +215,8 @@ test('title buttons finish together before captions and the ending award, keepin
   const title=new Title(),captions=[];
   let tween;
   title.tweens={addCounter:t=>tween=t};
-  title.addCaptions=id=>captions.push(id);
+  title.createPrologueEndStatus=id=>id;
+  title.menu={add:id=>captions.push(id)};
   const buttons=Array.from({length:5},(_,i)=>({
     bg:{input:{enabled:i!==2},disableInteractive(){this.input.enabled=false;},setInteractive(){this.input.enabled=true;},drawEntrance(p){this.progress=p;}},
     text:{setAlpha(a){this.alpha=a;}},
