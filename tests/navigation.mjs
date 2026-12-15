@@ -236,8 +236,8 @@ test('title buttons finish together before the ending award, keeping an unavaila
 test('the title sigil only responds to three unobstructed touches and reveals from the pulse centre',()=>{
   const raw=fs.readFileSync('src/ui/titleBackground.ts','utf8');
   const tree=ts.createSourceFile('titleBackground.ts',raw,ts.ScriptTarget.Latest,true);
-  const method=tree.statements.find(n=>n.name?.text==='createTitleBackground');
-  const code=ts.transpileModule(method.getText(tree),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+  const methods=tree.statements.filter(ts.isFunctionDeclaration).map(n=>n.getText(tree)).join('\n');
+  const code=ts.transpileModule(methods,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
   let tap, zone, pulse, touch, fade, finishLine, pressB, releaseB, busy=false, bodyInput, pixelReads=0, touches=0, open=false, disposed=false, cancelled=false;
   const calls=[], reveals=[], events=new EventEmitter();
   const inputs={
@@ -255,13 +255,17 @@ test('the title sigil only responds to three unobstructed touches and reveals fr
       reveals.push([prev.key,next.key,cfg]);return {cancel:()=>cancelled=true};
     },
   };
-  const scene={events,sys:{isActive:()=>true},textures:{getPixelAlpha(x,y,key){
-    pixelReads++;assert.equal(key,'title-b-mask');return x===1200 && y===450 ? 1 : 0;
+  const mouse={x:0,y:0,event:null};
+  const input={mousePointer:mouse,isOver:true,pollRate:-1,setPollAlways(){this.pollRate=0},setPollRate(rate){this.pollRate=rate}};
+  const position={setPosition(x,y){this.x=x;this.y=y;return this}};
+  const root={...position,x:0,y:0,add(img){if(img.key==='title-touch')touch=img},addAt(){}};
+  const scene={events,input,sys:{isActive:()=>true},textures:{getPixelAlpha(x,y,key){
+    pixelReads++;assert.equal(key,'title-b-mask');return x===1343 && y===531 ? 1 : 0;
   }},add:{
-    container:()=>({add(img){if(img.key==='title-touch')touch=img},addAt(){}}),
-    image:(x,y,key)=>({x,y,key,active:true,width:key==='title-sigil'?401:1920,height:key==='title-sigil'?134:1080,
-      setAlpha(alpha){this.alpha=alpha;return this},setDisplaySize(){return this}}),
-    zone:(x,y,w,h)=>zone={x,y,w,h,on(event,fn){assert.equal(event,'pointerdown');pressB=fn},setInteractive(config){if(w===1280)bodyInput=config;return this},disableInteractive(){this.disabled=true}},
+    container:()=>root,
+    image:(x,y,key)=>({...position,x,y,key,active:true,width:key==='title-sigil'?401:2206,height:key==='title-sigil'?134:1242,
+      setAlpha(alpha){this.alpha=alpha;return this},setScale(scale){this.scale=scale;return this}}),
+    zone:(x,y,w,h)=>zone={...position,x,y,w,h,on(event,fn){assert.equal(event,'pointerdown');pressB=fn},setInteractive(config){if(w===1280)bodyInput=config;return this},disableInteractive(){this.disabled=true}},
   },tweens:{
     addCounter:t=>pulse={...t,remove(){}},
     killTweensOf:img=>{assert.equal(img,touch);fade=undefined},
@@ -288,9 +292,51 @@ test('the title sigil only responds to three unobstructed touches and reveals fr
   clickB(801);clickB(800,801);clickB(801,800);
   assert.equal(touches,0);
   clickB();assert.equal(touches,1);
+  const tick=(frames=1)=>{for(let i=0;i<frames;i++)events.emit('update',0,1000/60)};
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6, [a,b].join(' != '));
+  open=false;
+  tick();assert.deepEqual([root.x,root.y],[0,0],'no mouse event yet');
+  near(touch.scale,1280/1920);
+  mouse.event={};
+  tick(60);assert.deepEqual([root.x,root.y,input.pollRate],[0,0,-1],'wait for the menu to finish drawing');
+  open=true;
+  tick();near(Math.hypot(root.x,root.y),5);
+  assert.equal(input.pollRate,0);
+  const steps=[];
+  for(let i=0;i<3;i++){
+    tick(9);
+    const before=[root.x,root.y];
+    tick();steps.push(Math.hypot(root.x-before[0],root.y-before[1]));
+  }
+  assert.ok(5>steps[0] && steps[0]>steps[1] && steps[1]>steps[2] && steps[2]>0);
+  near(steps[0]-steps[1],steps[1]-steps[2]);
+  for(const x of [0,1279])for(const y of [0,719]){
+    Object.assign(mouse,{x,y});tick(120);
+    near(root.x,(x?-1:1)*143*1280/1920);
+    near(root.y,y?-54:54);
+    near(zone.x,686+root.x);near(zone.y,938*720/1080+root.y);
+    assert.equal(bodyInput.hitAreaCallback({},800+root.x,300+root.y),true);
+    assert.equal(hitB(800),false);
+  }
+  const corner=[root.x,root.y];
+  Object.assign(mouse,{x:0,y:0});tick();
+  input.isOver=false;
+  Object.assign(mouse,{x:-20,y:360});tick(150);
+  near(root.x,-corner[0]);near(root.y,-corner[1]);
+  assert.equal(input.pollRate,-1,'settle at the last in-bounds target');
+  input.isOver=true;
+  Object.assign(mouse,{x:1279,y:719});tick();
+  near(Math.hypot(root.x+corner[0],root.y+corner[1]),5);
+  let revealAt;
   for(let n=1;n<=3;n++){
-    tap();pulse.onUpdate({getValue:()=>.3});
-    assert.deepEqual(calls.slice(-3),['sigil',n,[686,zone.y,401*1280/1920,n]]);
+    tick(100);
+    const pressedAt=[zone.x,zone.y];
+    if(n===3)revealAt={originX:zone.x/1280,originY:zone.y/720};
+    tap();
+    Object.assign(mouse,{x:640,y:360});tick(100);
+    pulse.onUpdate({getValue:()=>.3});
+    assert.deepEqual(calls.slice(-3),['sigil',n,[...pressedAt,401*1280/1920,n]]);
+    Object.assign(mouse,{x:0,y:719});
     assert.equal(reveals.length,n===3?1:0);
     if(n<3){
       assert.deepEqual([touch.alpha,fade.alpha,fade.duration],[0,1,100]);
@@ -309,7 +355,8 @@ test('the title sigil only responds to three unobstructed touches and reveals fr
   assert.equal(calls.length,9);assert.ok(zone.disabled);
   clickB();assert.equal(touches,2);
   assert.deepEqual(reveals,[['title-background','title-turned-on',
-    {type:'radial',originX:zone.x/1280,originY:zone.y/720,duration:1000,feather:.16}]]);
+    {type:'radial',...revealAt,duration:1000,feather:.16}]]);
   assert.ok(Math.abs(zone.y-938*720/1080)<1e-6);
   events.emit('shutdown');assert.ok(disposed&&cancelled);
+  assert.equal(events.listenerCount('update'),0);
 });
