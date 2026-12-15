@@ -14,7 +14,7 @@ const result = await build({configFile:false, logLevel:'silent', plugins:[{
   name:'catalog-entry', resolveId(id) { if (id === entry) return '\0'+id; },
   load(id) {
     if (id === '\0'+entry) return `export * from '/src/models/baseVoice.ts';
-      export { VOICE_TRACKS, VOICE_COOLDOWN, VICTORY_DEFAULT_VOICE } from '/src/data/voices.ts';
+      export { TITLE_VOICES, VOICE_TRACKS, VOICE_COOLDOWN, VICTORY_DEFAULT_VOICE } from '/src/data/voices.ts';
       export const releaseFiles = ${JSON.stringify(releaseFiles)};
       export const titleSigilFiles = ${JSON.stringify(titleSigilFiles)};
       export const headTouchFiles = ${JSON.stringify(headTouchFiles)};`;

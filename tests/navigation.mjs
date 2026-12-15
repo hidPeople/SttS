@@ -233,7 +233,7 @@ test('title buttons finish together before the ending award, keeping an unavaila
   assert.deepEqual(buttons.map(({bg})=>bg.input.enabled),[true,true,false,true,true]);
 });
 
-test('the title sigil only responds to three unobstructed touches and reveals from the pulse centre',()=>{
+test('the title sigil reveals once from the pulse centre and stays interactive at the second pulse size',()=>{
   const raw=fs.readFileSync('src/ui/titleBackground.ts','utf8');
   const tree=ts.createSourceFile('titleBackground.ts',raw,ts.ScriptTarget.Latest,true);
   const methods=tree.statements.filter(ts.isFunctionDeclaration).map(n=>n.getText(tree)).join('\n');
@@ -351,8 +351,13 @@ test('the title sigil only responds to three unobstructed touches and reveals fr
       assert.deepEqual([touch.alpha,fade.alpha,fade.duration],[.4,0,40]);
     }
   }
-  tap();
-  assert.equal(calls.length,9);assert.ok(zone.disabled);
+  assert.ok(!zone.disabled);
+  for(const n of [4,5]){
+    tap();pulse.onUpdate({getValue:()=>.3});
+    assert.deepEqual(calls.slice(-3),['sigil',n,[zone.x,zone.y,401*1280/1920,2]]);
+  }
+  open=false;tap();open=true;
+  assert.equal(calls.length,15);
   clickB();assert.equal(touches,2);
   assert.deepEqual(reveals,[['title-background','title-turned-on',
     {type:'radial',...revealAt,duration:1000,feather:.16}]]);

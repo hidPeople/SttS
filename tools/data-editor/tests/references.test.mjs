@@ -16,7 +16,7 @@ test('portrait groups use their own factor references without affecting other de
 
 const parse=file=>ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
 test('title voice references are scoped to title settings',()=>{
- for(const key of ['base','touchB','touchBTurnedOn']){
+ for(const key of ['base','touchB','touchBTurnedOn','sigilTurnedOn']){
   assert.deepEqual(referenceFieldRule(key,'TITLE_VOICES'),['voices','key']);
   assert.notDeepEqual(referenceFieldRule(key,'OTHER'),['voices','key']);
  }

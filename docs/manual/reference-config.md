@@ -1757,6 +1757,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>base</code> | 必須 | <code>string</code> |  |
 | <code>touchB</code> | 必須 | <code>string</code> |  |
 | <code>touchBTurnedOn</code> | 必須 | <code>string</code> |  |
+| <code>sigilTurnedOn</code> | 必須 | <code>string</code> |  |
 
 ## 非公開の設定とヘルパー
 

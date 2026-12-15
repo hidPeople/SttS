@@ -133,4 +133,5 @@ export const TITLE_VOICES = {
   base: '17_喘ぎ声(極小).mp3',
   touchB: '20_喘ぎ声(小).mp3',
   touchBTurnedOn: '21_喘ぎ声(中).mp3',
+  sigilTurnedOn: '29_喘ぎ声(特大).mp3',
 };

@@ -6,7 +6,7 @@ import { voiceMedia, VoicePieceCache, VoiceStream } from './voiceStream';
 
 type TitleVoiceKind = 'base' | 'sigil' | 'touch';
 
-/** Keep all three touches on the same recording, in the editor's chronological order. */
+/** The first three sigil touches use the editor's chronological cuts of one recording. */
 export class TitleVoice {
   private readonly file = Object.keys(cues).find(file => cues[file].titleSigil.length >= 3 && voiceMedia[file]);
   private readonly cache = new VoicePieceCache();
@@ -24,7 +24,12 @@ export class TitleVoice {
 
   play(touch: number, onPlaying?: (playing: boolean) => void): void {
     this.stop();
-    if (touch === 3) this.turnedOn = true;
+    this.turnedOn = touch >= 3;
+    if (touch > 3) {
+      this.start(TITLE_VOICES.sigilTurnedOn, 'sigil');
+      this.resumeBase();
+      return;
+    }
     const range = this.file && cues[this.file].titleSigil[touch - 1];
     if (this.file && range) this.start(this.file, 'sigil', range, onPlaying);
     else this.resumeBase();
@@ -68,7 +73,7 @@ export class TitleVoice {
     });
     this.current = { stream, kind };
     // Release before scheduling so the first configured stop is the end of this touch.
-    if (kind === 'touch') stream.release(cues[file].stops);
+    if (kind !== 'base' && !range) stream.release(cues[file].stops);
     void stream.fill();
   }
 

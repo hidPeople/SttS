@@ -11,7 +11,7 @@ export const help = {
     VOICE_FACTORS: 'ボイスの条件を比較する順序。先頭が最優先で、未登録の条件はcauseと同順位です。立ち絵の選択順には影響しません。',
     VOICE_RESTRICTIONS: '同時に成立する制約を全て満たす音源だけ再生します。空配列は無音、explicitは状態を必須条件にした用途、配列は許可する音源名です。',
     HEAD_TOUCH_VOICE_RULE: '「ボイス試聴」で頭タッチ区間を登録した音源に適用する共通ルールです。',
-    TITLE_VOICES: 'タイトル画面のベースボイスとBタッチの音源。ボイス試聴で設定したランダム開始点を使用します。',
+    TITLE_VOICES: 'タイトル画面のベースボイス、Bタッチ、4回目以降の淫紋タッチの音源。ボイス試聴で設定したランダム開始点を使用します。',
     VICTORY_DEFAULT_VOICE: '勝利時に状態に対応するベースボイスがない場合の音源名（拡張子込み）。',
     VOICE_COOLDOWN: 'ベースが無音に変わるときの短い呼吸。直前の音源の指標で選び、次の音声が始まると終了します。',
     releaseThreshold: 'Gagged専用ベースから直接移るとき、この指標以上はstrongReleaseFile、以下は他の登録区間から選びます。同値は両方が候補です。',
@@ -466,6 +466,7 @@ export function explain(key, schema, property, declaration) {
     const specific = declaration === 'TITLE_VOICES' ? ({
         base:'3回目の淫紋タッチのボイス終了後に繰り返し再生します。',
         touchB:'背景が変わる前のBタッチで次の区切りまで1区間再生します。',
+        sigilTurnedOn:'4回目以降の淫紋タッチで1区間再生し、ベースボイスに戻ります。',
         touchBTurnedOn:'背景が変わった後のBタッチで1区間再生し、ベースボイスに戻ります。',
     })[key] : declaration === 'RIBBON_HUD' ? ribbonHelp[key] : declaration === 'VOICE_COOLDOWN' ? ({
         bands:'指標の下限が高い順に並べます。どれにも該当しないときは無音になります。',

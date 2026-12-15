@@ -133,19 +133,19 @@ export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boole
   let pulse: Phaser.Tweens.Tween | undefined;
   let reveal: ReturnType<typeof transitionConversationBackground> | undefined;
   onPrimaryClick(zone, () => {
-    if (!canTouch() || count >= 3) return;
+    if (!canTouch()) return;
     count++;
+    const intensity = count > 3 ? 2 : count;
     playSe('sigil');
     voice.play(count, count < 3 ? showTouch : undefined);
     pulse?.remove();
     sigil.setPosition(zone.x, zone.y).setAlpha(0);
     pulse = scene.tweens.addCounter({
       from: 0, to: 1, duration: PORTRAIT_SIGIL_EFFECT.duration,
-      onUpdate: tween => applySigilFrame(sigil, width, count, tween.getValue() ?? 0),
+      onUpdate: tween => applySigilFrame(sigil, width, intensity, tween.getValue() ?? 0),
       onComplete: () => { pulse = undefined; sigil.setAlpha(0); },
     });
     if (count === 3) {
-      zone.disableInteractive();
       const next = background('title-turned-on');
       root.addAt(next, 0);
       reveal = transitionConversationBackground(scene, root, normal, next,

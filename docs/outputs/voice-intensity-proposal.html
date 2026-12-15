@@ -446,6 +446,7 @@ function specialRules(file){
   const ranges={hpDamage:'HPダメージ専用区間',aftershockBreath:'余韻消費専用区間',normalCue:'通常の開始点'};
   const rules=(VOICE_TRACKS[file]??[]).map(r=>'【'+events[r.event]+'】'+(r.when.map(g=>Array.isArray(g)?'（'+g.map(label).join(' または ')+'）':label(g)).join(' ＋ ')||'無条件')+(r.intervals?'〔'+(ranges[r.intervals]??r.intervals)+'〕':''));
   if(SttsBaseVoice.titleSigilFiles.includes(file))rules.push('【タイトル】淫紋タッチ専用区間を1～3回目の順で再生');
+  if(SttsBaseVoice.TITLE_VOICES.sigilTurnedOn===file)rules.push('【タイトル】4回目以降の淫紋タッチで1区間再生');
   if(headTouchFiles.includes(file))rules.push('【タッチ】頭タッチ専用区間');
   const {releaseFiles,VOICE_COOLDOWN:{bands,releaseThreshold,strongReleaseFile}}=SttsBaseVoice;
   if(releaseFiles.includes(file))rules.push('【Gagged解除】ベースから直接無音に移るとき、指標'+releaseThreshold+(file===strongReleaseFile?'以上':'以下'));

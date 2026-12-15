@@ -1991,17 +1991,17 @@ titleNeon、hover、confirm、back、menu、endTurn、turnStart、tip、log、ga
 
 ## 参照元と更新
 
-ソース指紋: `a5201bfdec17f03844f906aeb4cdce51aef70faf8e337f3f75c03bdc1cb33159`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `c50dc1884b9d3e198b5db455bb84405eb5e7a877d38758c2c5c4f963eb628c21`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
 | 参照元 | SHA256 |
 | --- | --- |
 | docs/manual/assets.md | 635d9c1c130b2eb6cc6c45db43fb9e3b2d50bd0af768fe1377ded86d646ce4b3 |
-| docs/manual/audio.md | dacbf0757bd9b9efe1035db82aac7fb7f4f371d96ac7da5c0078e0a7811dd36f |
+| docs/manual/audio.md | 03f62be0fc2d7a866d133c4e5f43ae7effe3305d4daf7b735225ffd194fc5b38 |
 | docs/manual/cards.md | 4dd482f14926928c84b691ceff127e19d2a68625626390a907f94580d4bbdf15 |
 | docs/manual/combatants.md | 6c56d54bc31b0ae60235de20a84453bb91cb7be989eed2b0a0123062e5bc9302 |
-| docs/manual/editor.md | b9740aeb47b90fe4499378efd1f3f0d6a8c8d126f15c77224e957cfaa6945b7f |
+| docs/manual/editor.md | 5d4105805bec3370d053ae457f6ca0d8a796d22e5398b027c8ba852ce8591d10 |
 | docs/manual/effects.md | 332dfe7c74a1d62e28873a677f4e9f736e7593434753a2cbb16ff660ae44c819 |
 | docs/manual/events.md | 5f2fba4eb20076a091ba5251e153babd2820191736d871889960197ada50e0dd |
 | docs/manual/presentation.md | 9e7f397628f52fa9944d8cbb840daeb784b2a843e9d3d53b9c7ea073c3f0f527 |

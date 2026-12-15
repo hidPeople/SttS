@@ -237,6 +237,12 @@ var SttsBaseVoice = (function(exports) {
     ]
   };
   const VICTORY_DEFAULT_VOICE = "13_吐息.mp3";
+  const TITLE_VOICES = {
+    base: "17_喘ぎ声(極小).mp3",
+    touchB: "20_喘ぎ声(小).mp3",
+    touchBTurnedOn: "21_喘ぎ声(中).mp3",
+    sigilTurnedOn: "29_喘ぎ声(特大).mp3"
+  };
   const gaggedFiles = new Set(VOICE_RESTRICTIONS.Gagged);
   const desireStatuses = ["Horny", "InHeat", "Frustrated", "DesperateToCum"];
   const chainStatuses = [...TURN_START_VOICE_STATUSES].reverse();
@@ -340,6 +346,7 @@ var SttsBaseVoice = (function(exports) {
   const headTouchFiles = ["喘ぎパターン3.mp3"];
   exports.BASE_VOICE_PROFILES = BASE_VOICE_PROFILES;
   exports.FAINTED_BASE_VOICE = FAINTED_BASE_VOICE;
+  exports.TITLE_VOICES = TITLE_VOICES;
   exports.VICTORY_DEFAULT_VOICE = VICTORY_DEFAULT_VOICE;
   exports.VOICE_COOLDOWN = VOICE_COOLDOWN;
   exports.VOICE_TRACKS = VOICE_TRACKS;

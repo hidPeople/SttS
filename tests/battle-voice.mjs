@@ -338,6 +338,15 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
     assert.equal(nodes.at(-1).started[2],1.674);
     await advance(1.68);
     assert.equal(menu.current.stream.track,titleTrack('17'));
+    for (const count of [4,5]) {
+      menu.play(count);await flush();
+      assert.equal(menu.current.stream.track,titleTrack('29'));
+      const repeat=menu.current;
+      menu.touchB();assert.equal(menu.current,repeat);
+    }
+    await advance(1.17);
+    assert.equal(menu.current.stream.track,titleTrack('17'));
+    assert.equal(menu.canTouchB,true);
     menu.pause();assert.equal(menu.current,undefined);
     menu.resume();await flush();assert.equal(menu.current.stream.track,titleTrack('17'));
   } finally { menu.dispose(); Math.random=random; }
