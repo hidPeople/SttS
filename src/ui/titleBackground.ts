@@ -13,12 +13,27 @@ const images = {
   'title-b-mask': new URL('../../assets/image/background/title_B.png', import.meta.url).href,
   'title-touch': new URL('../../assets/image/background/titleTouch.png', import.meta.url).href,
   'title-turned-on': new URL('../../assets/image/background/titleTurnedOn.png', import.meta.url).href,
+  'title-smog1': new URL('../../assets/image/overlay/title_smog1.png', import.meta.url).href,
+  'title-smog2': new URL('../../assets/image/overlay/title_smog2.png', import.meta.url).href,
+  'title-smog3': new URL('../../assets/image/overlay/title_smog3.png', import.meta.url).href,
   'title-sigil': new URL('../../assets/image/ui/SigilTitle.png', import.meta.url).href,
 };
 
 export function preloadTitleBackground(scene: Phaser.Scene): void {
   for (const [key, url] of Object.entries(images)) {
     if (!scene.textures.exists(key)) scene.load.image(key, url);
+  }
+}
+
+function createTitleSmog(scene: Phaser.Scene, scale: number): void {
+  // Back to front, in source pixels relative to the unshifted background centre.
+  for (const { key, x, y, seconds } of [
+    { key: 'title-smog3', x: 52, y: -152, seconds: 150 },
+    { key: 'title-smog2', x: 39, y: -117, seconds: 90 },
+    { key: 'title-smog1', x: 8, y: -92, seconds: 60 },
+  ]) {
+    const image = scene.add.image(W / 2 + x * scale, H / 2 + y * scale, key).setScale(scale);
+    scene.tweens.add({ targets: image, rotation: Math.PI * 2, duration: seconds * 1000, ease: 'Linear', repeat: -1 });
   }
 }
 
@@ -83,6 +98,7 @@ export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boole
   root.add(normal);
   const touch = background('title-touch').setAlpha(0);
   root.add(touch);
+  createTitleSmog(scene, scale);
   const limitX = Math.max(0, (normal.width * scale - W) / 2);
   const limitY = Math.max(0, (normal.height * scale - H) / 2);
   const x = 1029 * scale, y = 938 * scale;

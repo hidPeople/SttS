@@ -239,7 +239,7 @@ test('the title sigil reveals once from the pulse centre and stays interactive a
   const methods=tree.statements.filter(ts.isFunctionDeclaration).map(n=>n.getText(tree)).join('\n');
   const code=ts.transpileModule(methods,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
   let tap, zone, pulse, touch, fade, finishLine, pressB, releaseB, busy=false, bodyInput, pixelReads=0, touches=0, open=false, disposed=false, cancelled=false;
-  const calls=[], reveals=[], events=new EventEmitter();
+  const calls=[], reveals=[], smog=[], events=new EventEmitter();
   const inputs={
     W:1280,H:720,PORTRAIT_SIGIL_EFFECT:{duration:1000},PLAYER_PORTRAIT_RENDERING:{transitionDuration:200},
     onPrimaryClick:(obj,fn)=>{if(obj.w===1280)releaseB=fn;else tap=fn},playSe:key=>calls.push(key),
@@ -258,7 +258,10 @@ test('the title sigil reveals once from the pulse centre and stays interactive a
   const mouse={x:0,y:0,event:null};
   const input={mousePointer:mouse,isOver:true,pollRate:-1,setPollAlways(){this.pollRate=0},setPollRate(rate){this.pollRate=rate}};
   const position={setPosition(x,y){this.x=x;this.y=y;return this}};
-  const root={...position,x:0,y:0,add(img){if(img.key==='title-touch')touch=img},addAt(){}};
+  const root={...position,x:0,y:0,add(img){
+    assert.ok(!img.key.startsWith('title-smog'),'smog is independent of parallax');
+    if(img.key==='title-touch')touch=img;
+  },addAt(){}};
   const scene={events,input,sys:{isActive:()=>true},textures:{getPixelAlpha(x,y,key){
     pixelReads++;assert.equal(key,'title-b-mask');return x===1343 && y===531 ? 1 : 0;
   }},add:{
@@ -269,7 +272,10 @@ test('the title sigil reveals once from the pulse centre and stays interactive a
   },tweens:{
     addCounter:t=>pulse={...t,remove(){}},
     killTweensOf:img=>{assert.equal(img,touch);fade=undefined},
-    add:t=>{assert.equal(t.targets,touch);assert.equal(fade,undefined);fade=t},
+    add:t=>{
+      if(t.targets.key.startsWith('title-smog')){smog.push(t);return}
+      assert.equal(t.targets,touch);assert.equal(fade,undefined);fade=t;
+    },
   }};
   const setup=new Function('exports',...Object.keys(inputs),code+';return exports.createTitleBackground;')({},...Object.values(inputs));
   setup(scene,()=>open);
@@ -294,6 +300,14 @@ test('the title sigil reveals once from the pulse centre and stays interactive a
   clickB();assert.equal(touches,1);
   const tick=(frames=1)=>{for(let i=0;i<frames;i++)events.emit('update',0,1000/60)};
   const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6, [a,b].join(' != '));
+  assert.deepEqual(smog.map(t=>t.targets.key),['title-smog3','title-smog2','title-smog1']);
+  assert.ok(smog[0].duration>smog[1].duration && smog[1].duration>smog[2].duration);
+  for(const [i,[x,y]] of [[52,-152],[39,-117],[8,-92]].entries()){
+    const {targets,rotation,repeat,ease}=smog[i];
+    near(targets.scale,touch.scale);
+    near(targets.x,640+x*touch.scale);near(targets.y,360+y*touch.scale);
+    assert.deepEqual([rotation,repeat,ease],[2*Math.PI,-1,'Linear']);
+  }
   open=false;
   tick();assert.deepEqual([root.x,root.y],[0,0],'no mouse event yet');
   near(touch.scale,1280/1920);
