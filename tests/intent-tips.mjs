@@ -187,3 +187,24 @@ test('all configured effect kinds have a localized action description', () => {
     }
   }
 });
+
+test('group gains, direct assignment and standalone body-part codes have distinct links', () => {
+  const { describe, player } = setup();
+  player.statuses.set('Frustrated', 1);
+  const intent = defineEnemyIntent({ label: 'Test', effects: [
+    effect('status', 'player', 2, { statusGroup: 'arousal' }),
+    effect('epDamage', 'player', 2, { epDamageParts: ['V', 'C', 'A'] }),
+  ] });
+  for (const lang of ['ja', 'en']) {
+    const text = describe(intent, lang);
+    assert.match(text, lang === 'ja' ? /欲情Lvが2段階上がる/ : /Arousal Level by 2/);
+    assert.doesNotMatch(text, /ムラムラ|Horny/);
+    const spans = tipSpans(text, new Set(), lang);
+    assert.deepEqual(spans.filter(s => s.term?.startsWith('part:')).map(s => s.term), ['part:V', 'part:C', 'part:A']);
+    assert.ok(relatedTip('part:V', {}).length > 1);
+  }
+  assert.equal(tipSpans('A card', new Set(), 'en').some(s => s.term === 'part:A'), false);
+  assert.equal(tipSpans('挿入V', new Set(), 'ja')[0].term, 'InsertV');
+  const fixed = defineEnemyIntent({ label: 'Test', effects: [effect('status', 'player', 1, { status: 'Horny' })] });
+  assert.match(describe(fixed), /ムラムラを付与/);
+});

@@ -2,7 +2,7 @@ import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { CARD_SYSTEM_TERMS, TIP_PLAIN_PHRASES } from '../data/cardText';
 import { CARD_DEFINITIONS } from '../data/cards';
-import { cardTermDescription, statusTipDescription, type CardTerm } from './cardDescription';
+import { partCodeSegments, cardTermDescription, statusTipDescription, type CardTerm } from './cardDescription';
 import { localizeGameText } from './gameText';
 import { formatNamedDescription, SETTINGS_STATE, type Language, type LocalizedText } from './localization';
 import { relicTextReplacements } from './relicRules';
@@ -11,7 +11,7 @@ import type { EffectDefinition, EnemyDefinition, EnemyIntent, RelicDefinition, S
 const dictionaries = new Map<string, { names: Map<string, string>; pattern: RegExp }>();
 export type TipSpan = { text: string; term?: string; heading?: boolean; secondary?: boolean };
 /** Ordered, non-overlapping ranges in the body. Equal numbers can have different explanations. */
-export type InlineTip = { start: number; end: number; description: string };
+export type InlineTip = { kind?: 'EP' | 'HP'; start: number; end: number; description: string };
 
 export function relatedTipCards(id?: string, extraTriggers: readonly StatusTriggerDefinition[] = [], intent?: EnemyIntent): string[] {
   if (!id && !intent) return [];
@@ -59,16 +59,21 @@ export function tipSpans(body: string, excluded: ReadonlySet<string>, language =
     dictionaries.set(key, dictionary);
   }
   const result: TipSpan[] = [];
+  const plain = (text: string) => {
+    for (const { text: chunk, term } of partCodeSegments(text, language)) {
+      result.push(term && !excluded.has(term) ? { text: chunk, term } : { text: chunk });
+    }
+  };
   let pos = 0;
   for (const match of body.matchAll(dictionary.pattern)) {
     const name = match[0].toLowerCase();
     const term = dictionary.names.get(name);
     if (!term || excluded.has(term)) continue;
-    if (match.index! > pos) result.push({ text: body.slice(pos, match.index) });
+    if (match.index! > pos) plain(body.slice(pos, match.index));
     result.push({ text: match[0], term });
     pos = match.index! + match[0].length;
   }
-  result.push({ text: body.slice(pos) });
+  plain(body.slice(pos));
   return result;
 }
 

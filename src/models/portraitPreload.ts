@@ -1,4 +1,4 @@
-import { STATUS_DESCRIPTIONS } from '../data/statuses';
+import { raisedGroupStatus, STATUS_DESCRIPTIONS } from '../data/statuses';
 import type { EffectDefinition, StatusEffect } from './types';
 import type { PortraitContext, PortraitSelection } from './portraitSelection';
 
@@ -11,19 +11,17 @@ export function portraitEffectPreloadIds(selection: PortraitSelection, context: 
   for (const effect of effects) {
     if (effect.chance === 0) continue;
     const playerTarget = effect.target === 'player' || (actorIsPlayer && effect.target === 'self');
-    if (effect.kind === 'status' && effect.status) {
+    if (effect.kind === 'status') {
+      const status = effect.statusGroup ? raisedGroupStatus(projected.statusStacks, effect.statusGroup, effect.randomAmount?.max ?? effect.amount) : effect.status;
+      if (!status) continue;
       if (!playerTarget) {
-        if (/^Insert[AVM]$/.test(effect.status)) projected.hasInserted = true;
-        if (/^Intruded[AVM]$/.test(effect.status)) projected.hasIntruded = true;
+        if (/^Insert[AVM]$/.test(status)) projected.hasInserted = true;
+        if (/^Intruded[AVM]$/.test(status)) projected.hasIntruded = true;
       } else {
-        const definition = STATUS_DESCRIPTIONS[effect.status];
-        let status: string = effect.status;
+        const definition = STATUS_DESCRIPTIONS[status];
         let stacks = typeof definition.durationTurns === 'number' ? definition.durationTurns : (definition.singleStack ? 1 : (projected.statusStacks.get(status) ?? 0) + (effect.stacks ?? effect.randomAmount?.max ?? effect.amount));
         if (definition.exclusiveGroup) {
           const group = Object.entries(STATUS_DESCRIPTIONS).filter(([, candidate]) => candidate.exclusiveGroup === definition.exclusiveGroup);
-          const currentRank = Math.max(0, ...group.filter(([id]) => projected.statuses.has(id)).map(([, d]) => d.groupRank ?? 0));
-          const rank = Math.min(Math.max(...group.map(([, d]) => d.groupRank ?? 0)), currentRank + (definition.groupRank ?? 1));
-          status = group.find(([, d]) => d.groupRank === rank)?.[0] ?? status;
           for (const [id] of group) { projected.statuses.delete(id); projected.statusStacks.delete(id); }
           stacks = 1;
         }

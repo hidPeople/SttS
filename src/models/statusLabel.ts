@@ -18,7 +18,8 @@ export function statusLabelTone(id: StatusEffect, defs: Definitions = STATUS_DES
   if (def.epRetaliation || def.sharesReceivedEp || def.copyPlayerSensitivity || def.exclusiveGroup === 'arousal' || (def.epGrowthPerTurn ?? 1) > 1) active.add('pink');
   if (def.preventEnergyRecovery || def.preventTurnStartDraw || def.turnStartEnergy !== undefined) active.add('red');
   if (def.receivedEpDamage !== undefined) active.add('blue');
-  if (def.idleOrgasmsRule) active.add(statusLabelTone(def.idleOrgasmsRule.status, defs, path) ?? 'blue');
+  if (def.idleOrgasmsRule?.statusGroup === 'arousal') active.add('pink');
+  if (def.idleOrgasmsRule?.status) active.add(statusLabelTone(def.idleOrgasmsRule.status, defs, path) ?? 'blue');
   if (def.hpDrainProgress?.nextStatus) removal.add(statusLabelTone(def.hpDrainProgress.nextStatus, defs, path) ?? 'blue');
 
   function collect(effect: EffectDefinition, timing: EffectTiming, into: Set<Tone>) {
@@ -29,6 +30,7 @@ export function statusLabelTone(id: StatusEffect, defs: Definitions = STATUS_DES
         for (const child of effect.sequence ?? effect.choices ?? []) collect(child, timing, into);
         break;
       case 'status':
+        if (effect.statusGroup === 'arousal') into.add('pink');
         if (effect.status) into.add(statusLabelTone(effect.status, defs, path) ?? 'blue');
         break;
       case 'epDamage': case 'epReserveGain':

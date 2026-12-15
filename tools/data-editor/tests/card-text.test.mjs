@@ -19,6 +19,10 @@ test('optional description and all current base cards preview without evaluating
   assert.match(text(result.ja), /絶頂余韻を全て解除/);
   assert.match(text(result.ja), /失神を2ターン付与/);
   assert.deepEqual(result.issues, []);
+  const gain = cardTextPreview(p, root, 'rubOneOut');
+  assert.match(text(gain.ja), /欲情Lvを1段階上げる/);
+  assert.match(text(gain.en), /Arousal Level by 1/);
+  assert.doesNotMatch(text(gain.ja), /ムラムラ/);
   const repeated = cardTextPreview(p, root, 'hazyPiston');
   assert.deepEqual(repeated.ja[0].filter(s => s.term).map(s => s.term), ['InsertV', 'InsertA', 'InsertM']);
   assert.match(text(repeated.ja), /対象のEPに5ダメージ。\n自身のEPに5ダメージ。/);

@@ -28,7 +28,7 @@ export type EffectKind =
   | 'drawCards' // ドロー: target=player, amount=枚数（0以上の整数）; options: randomAmount, onlyDuringPlayerTurn。times/chance/perStack/効果固有flavorsは非対応。
   | 'addCardToHand' // 手札追加: target=player, amount=枚数（0以上の整数）, options.cardId必須; options: cardAddVariant, status, randomAmount, onlyDuringPlayerTurn。times/chance/perStack/効果固有flavorsは非対応。
   | 'energyGain' // プレイヤーのエナジー増減: target=player, amount=整数（負数で消費）; options: percentOf, randomAmount, perStack。
-  | 'status' // 状態付与: target=対象, amount=スタック数（正の整数）, options.status必須; options: stacks（amountより優先）, perStack。timesは無視。
+  | 'status' // 状態付与: target=対象, amount=スタック数（正の整数）, options.status（指定状態にする）または statusGroup（amount段階上昇）; options: stacks（amountより優先）, perStack。timesは無視。
   | 'removeStatus' // 状態解除: target=対象, amount=0; options.status または statusGroupを指定（状態trigger内は発火元状態を省略時に使用）。
   | 'discardHand' // 手札を全て捨てる: target=player, amount=0。枚数指定なし。
   | 'setEpReserve' // EPReserve固定設定: target=player, amount>=0（端数切上げ、有効最大EPまで）; options: percentOf, randomAmount, perStack。現在EPを超えたらEPも同値へ上昇（絶頂処理なし）。
@@ -278,7 +278,7 @@ export interface EffectDefinition {
   percentOf?: EffectPercentOf; // 基準値×amount。epDamageは端数を保持し、他は切上げ。直接割合設定の2種には使用しない。
   ratioBase?: EpRatioBase; // setEpRatio/setEpReserveRatio専用。省略時playerMaxEp。選択した基準値×amountを切捨て、繰返し時は毎回再取得。
   status?: StatusEffect; // status時必須。removeStatusの解除対象、部位別追加カードの原因状態にも使用。
-  statusGroup?: string; // removeStatus用: 状態定義のexclusiveGroupに一致する状態をまとめて解除。
+  statusGroup?: string; // exclusiveGroup名。status は amount 段階上げ、removeStatus はグループを解除。status と排他。
   stacks?: number; // status用: 正の整数。省略時は計算済みamountを付与数とする。
   attackAttribute?: AttackAttribute; // 攻撃演出の属性。strike/slash/slice/love/blackLove/mucus/aphrodisiacMucus。
   epDamageParts?: EpDamagePart[]; // EP攻撃の部位: A/B/C/V/M。複数指定可。
@@ -427,7 +427,7 @@ export interface StatusDefinition {
   blockedEnemyTraits?: EnemyTrait[]; // いずれかの性質を持つ敵には付与不可。プレイヤーには適用しない。
   preventTurnStartEpRecovery?: boolean; // プレイヤーのターン開始時のEP自然減少を止める。
   trackActiveTurns?: boolean; // 有効だったプレイヤーターン数をラン全体で記録する。
-  idleOrgasmsRule?: { turns: number; status: StatusEffect; stacks: number }; // 直前の指定ターン数に絶頂がない場合、開始時に状態を付与。
+  idleOrgasmsRule?: { turns: number; status?: StatusEffect; statusGroup?: string; stacks: number }; // 直前の指定ターン数に絶頂がない場合、開始時に状態を付与。
   spreadRule?: {
     appliedStatuses?: StatusEffect[]; // プレイヤー所持中、この状態が敵へ付与されたら同じ状態を伝播。
     checkAtTurnStart?: boolean; // ターン開始時にもappliedStatusesを持つ敵へ伝播。既に伝播済みの敵の残り時間は更新しない。

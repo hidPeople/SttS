@@ -65,7 +65,7 @@ PLAYER_PORTRAIT.battleScaleは画像全体の共通倍率です。[立ち絵設�
 
 敵の頭上の予告を左クリックすると、その敵の行動詳細が開きます。もう一度クリックするか、予告とTipsからカーソルを離すと閉じます。状態名にカーソルを合わせると、敵固有の追加効果も含めた説明を読めます。
 
-詳細は選択済みの行動の `label` と `effects` から日英で生成します。行動の成功率と個別効果の確率は別々に表示し、スタック補正があれば現在値、基本値と加算量を示します。ダメージは現在の状態での1回分を表示し、補正で数値が上がったときだけ合計倍率を添えます。数値にカーソルを合わせると、減少や端数処理で数値が変わらなかった場合も含め、倍率の内訳や固定値の要因を確認できます。乱数は範囲で示します。先に動く敵や行動中の状態変化によって実際の結果は変わります。
+詳細は選択済みの行動の `label` と `effects` から日英で生成します。行動の成功率と個別効果の確率は別々に表示し、スタック補正があれば現在値、基本値と加算量を示します。ダメージは現在の状態での1回分を表示し、補正で数値が上がったときだけ合計倍率を添えます。数値にカーソルを合わせると、減少や端数処理で数値が変わらなかった場合も含め、倍率の内訳や固定値の要因を確認できます。EPはピンク、HPは濃い赤で表示します。部位の略号（V、Cなど）は青字で、ホバーすると部位の既定名が表示されます。乱数は範囲で示します。先に動く敵や行動中の状態変化によって実際の結果は変わります。
 
 強制行動の絶頂余韻には、休みを取り消す状態の `enemyIntentOverride.cancelAftershocks` と、再度の絶頂で付与する `ENEMY_AFTERSHOCKS_OVERLOAD` の情報も表示します。
 
@@ -108,7 +108,7 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingは使�
 | visuals.appliedLabel | 任意 | 付与名は `name` の現在言語。省略時は効果定義から選色。付与中の効果を解除時の効果より優先し、同じ段階では濃いピンク（EPダメージ増加・絶頂時の不利益・欲情Lv上昇など）、赤（HPダメージ増加・エナジーやドローの制限）、青（回復・軽減など）の順。該当効果がなくても青で表示。`pink`・`red`・`blue` で個別指定、`hidden` で非表示。`connection` は濃いピンク固定でプレイヤーの部位座標から出現し、`epDamageParts` の先頭に M・V（左へ）または A（右へ）が必須。 |
 | iconImage | 任意 | 画像を共有するStatusEffectのID（拡張子不要）。省略時は自身のID.png。詳しくは[状態異常アイコン](assets.md#状態異常アイコン) |
 | iconText / iconColor | 任意 | 画像未配置・読込失敗時のアイコン文字／数値色。未指定時はUIの代替表示 |
-| exclusiveGroup / groupRank | 任意 | 同系列の排他・段階管理。正の整数は上昇段階数。プレイヤー用の同一グループに1つだけ、初期状態として0を指定可能。省略時は初期状態なし |
+| exclusiveGroup / groupRank | 任意 | 同系列の排他・段階管理。groupRank はその状態が表す段階。プレイヤー用の同一グループに1つだけ、初期状態として0を指定可能。省略時は初期状態なし |
 | singleStack / durationTurns | 任意 | 単一化／残りターン。正の整数は再付与で指定値に更新。敵ターン中に付与した場合、次のプレイヤーターン開始時は残りターンを維持する。`'stacks'` は付与数を加算し、次のプレイヤーターン開始時から1ずつ減らす |
 | noticeLevel | 任意 | normal / important。省略normal。付与・変化・解除の通知種類 |
 | blockedFlavorKinds / flavors | 任意 | 抑制するログ種類／この状態の文章 |
@@ -127,7 +127,7 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingは使�
 | hpDrainProgress | count必須（正の回数）。nextStatus任意。達成時、指定状態へ変化、未指定なら解除 |
 | preventTurnStartEpRecovery | trueでターン開始時のEPと下限の自然減少を止める |
 | trackActiveTurns | 有効だったプレイヤーターン数をラン全体で累計 |
-| idleOrgasmsRule | turns・status・stacks全て必須。直前の指定ターン数に絶頂がなければ付与 |
+| idleOrgasmsRule | turns・stacks と status または statusGroup が必須。直前の指定ターン数に絶頂がなければ、指定状態を付与するか、指定グループを stacks 段階上昇 |
 | spreadRule.appliedStatuses | プレイヤーがこの状態の間、指定状態が敵へ付いたら伝播 |
 | spreadRule.checkAtTurnStart | trueならプレイヤーのターン開始時にも、appliedStatusesのいずれかを持つ生存中の敵へ伝播。伝播済みの敵の残りターンはそのまま |
 | spreadRule.cardSelfEpDamageParts | 指定部位への正のEP自傷カードで伝播。補正後0でも対象 |
@@ -181,7 +181,7 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 - epDamageTakenMultiplierPerOrgasm：正の数値、省略1。被EPダメージへ「設定倍率 ** プレイヤーのラン累計絶頂回数」を乗算します。部位別の初期絶頂回数とは独立し、戦闘を越えて保持、newGameでリセットします。カード自傷にも適用され、既存の丸め規則・receivedEpDamageによる固定値処理は維持します。
 説明文には {relicEpDamageMultiplier} を記述でき、当該レリックの現在倍率に置換します（戦闘・報酬画面共通、小数点以下3桁まで、不要な末尾0は省略）。実ダメージの計算精度は変更しません。倍率用のラン累計絶頂回数は部位別絶頂合計とは別で、複数部位の同時絶頂でも1回加算します。デバッグの「能力値操作」→「累計絶頂回数（感度倍率用）」で直接編集でき、部位別の成長記録は変更しません。
 
-- idleOrgasmsRule：turns・status・stacksを指定（回数・量は正の整数）。現在の戦闘で直前の指定数の完了ターン全てに絶頂がなければ、未付与の状態をターン開始時に付与します。履歴不足では発動せず、履歴は次の戦闘に持ち越しません。付与は状態のturnStartフックより前なので、新しい状態もそのターンから発動します。
+- idleOrgasmsRule：turns・stacks と status または statusGroup を指定（回数・量は正の整数）。現在の戦闘で直前の指定数の完了ターン全てに絶頂がなければ、ターン開始時に未付与の状態を付与します。statusGroup の場合は現在の段階に stacks を足します。履歴不足では発動せず、履歴は次の戦闘に持ち越しません。付与は状態のturnStartフックより前なので、新しい状態もそのターンから発動します。
 
 発情状態の継続・解除はSTATUS_DESCRIPTIONS.TurnedOnで編集します。remainによる戦闘間引継ぎ、consumeEachTurnによる自然消費、singleStackによる再付与防止を組み合わせ、turnStartで状態付与、playerOrgasmで自身をremoveStatusする構成です。契約の淫紋の効果量・判定はRELIC_DEFINITIONS.contractSigil、初期所持順はPLAYER_DEFINITION.relics、チュートリアル中の除外はEVENT_BATTLES.prologue.excludedRelicIdsで設定します。
 

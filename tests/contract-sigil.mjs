@@ -17,10 +17,10 @@ const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, 
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['runTurnStartHooks', 'applyStatusToCombatant', 'removeStatusByEffect', 'remainingPlayerStatuses', 'playerNonArousalEpDamageMultiplier',
-  'touchPortraitSigil', 'applyExclusiveStatus', 'highestStatusInGroup', 'nextStatusForGroup', 'statusForGroupRank', 'maxStatusGroupRank'];
+  'touchPortraitSigil', 'applyExclusiveStatus', 'highestStatusInGroup'];
 const methods = names.map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join(' ');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-const dependencies = { playSe() {}, Enemy, STATUS_DESCRIPTIONS, statusTargetAllowed, EFFECT_TIMINGS, localize, makeEffect, idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, statusTriggersForTiming,
+const dependencies = { raisedGroupStatus: modules.raisedGroupStatus, playSe() {}, Enemy, STATUS_DESCRIPTIONS, statusTargetAllowed, EFFECT_TIMINGS, localize, makeEffect, idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, statusTriggersForTiming,
   FLAVOR_EVENTS: modules.FLAVOR_EVENTS, PORTRAIT_TOUCH: modules.PORTRAIT_TOUCH, evaluateConditions: modules.evaluateConditions, l: modules.text };
 const Harness = new Function(...Object.keys(dependencies), code + '; return Harness;')(...Object.values(dependencies));
 function fresh() {
@@ -97,7 +97,7 @@ test('sigil touches repeat both stages after orgasm clears the statuses', async 
   s.addGlobalFlavorEvent = (_, context) => counts.push(context.flavorValues.touchCount);
   s.queueComboEvent = () => {};
   s.executeEffects = async effects => {
-    for (const e of effects) s.applyStatusToCombatant(s.player, e.status, e.amount);
+    for (const e of effects) s.applyStatusToCombatant(s.player, e.statusGroup ? modules.raisedGroupStatus(s.player.statuses, e.statusGroup, e.amount) : e.status, e.amount);
   };
   for (let cycle = 0; cycle < 2; cycle++) {
     counts.length = 0;
@@ -178,7 +178,7 @@ test('persistent statuses and encounter threat carry into the next battle', () =
   for (let i = 0; i < 6; i++) s.statusRuntime.advance(p, [], 0);
   assert.equal(p.statuses.get('TurnedOn'), 1); assert.equal(STATUS_DESCRIPTIONS.TurnedOn.consumeEachTurn, 0);
   const turn = statusTriggersForTiming('TurnedOn', EFFECT_TIMINGS.TurnStart);
-  assert.deepEqual(turn[0].effects.map(e => [e.kind, e.target, e.amount, e.status]), [['status', 'player', 1, 'Horny']]);
+  assert.deepEqual(turn[0].effects.map(e => [e.kind, e.target, e.amount, e.statusGroup]), [['status', 'player', 1, 'arousal']]);
   assert.equal(statusTriggersForTiming('TurnedOn', EFFECT_TIMINGS.EnemyOrgasm).length, 0);
   p.addStatus('InfestedA_Slime', 2);
   p.orgasmCount = 123;

@@ -35,7 +35,9 @@ test('forecast does not consume randomness, mutate status state or change restor
 
 test('card effect forecast includes card/hover, status upgrades and enemy connection before damage',()=>{
  const c=ctx({statuses:new Set(['Horny']),statusStacks:new Map([['Horny',1]]),lastCardId:'seduction'}),s=selection();
- const plans=portraitEffectPreloadIds(s,c,[effect('status','player',1,{status:'Horny'})],true);
+ const plans=portraitEffectPreloadIds(s,c,[effect('status','player',1,{statusGroup:'arousal'})],true);
+ const fixed=portraitEffectPreloadIds(s,c,[effect('status','player',1,{status:'Horny'})],true);
+ assert.ok(!fixed.includes(named('InHeat')));
  for(const name of ['seduction','seduction_hover','InHeat','InHeat_hover']) assert.ok(plans.includes(named(name)),name);
  const connected=portraitEffectPreloadIds(s,ctx({statuses:new Set(),statusStacks:new Map()}),[effect('status','self',1,{status:'InsertV'}),effect('epDamage','player',1)],false);
  assert.ok(connected.includes(named('hasInserted')));assert.ok(connected.includes(named('hasInserted_EPdamage')));

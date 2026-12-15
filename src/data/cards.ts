@@ -1645,7 +1645,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
       },
     ],
     effects: [
-      effect('status', 'player', 1, { status: 'Horny', stacks: 1 }),
+      effect('status', 'player', 1, { statusGroup: 'arousal' }),
       effect('epDamage', 'player', 0.2, { percentOf: 'playerMaxEp', attackAttribute: 'love', epDamageParts: ['B', 'C'] }),
     ],
     flavors: {
@@ -1733,7 +1733,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
       },
     ],
     effects: [
-      effect('status', 'player', 1, { status: 'Horny', stacks: 1 }),
+      effect('status', 'player', 1, { statusGroup: 'arousal' }),
       effect('epDamage', 'player', 0.2, { percentOf: 'playerMaxEp', attackAttribute: 'love', epDamageParts: ['B', 'C'] }),
     ],
     vanish: true,
@@ -2589,7 +2589,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     effects: [
       effect('epDamage', 'selectedEnemy', 15, { attackAttribute: 'love' }),
       effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['V'] }),
-      effect('status', 'player', 1, { status: 'Horny', unlessPlayerOrgasm: true }),
+      effect('status', 'player', 1, { statusGroup: 'arousal', unlessPlayerOrgasm: true }),
     ],
     flavors: {
       [FLAVOR_EVENTS.Card.Resolved]: [

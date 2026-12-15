@@ -27,7 +27,7 @@ export function idleOrgasmRelicApplications(player: Player, runtime: StatusRunti
   return player.relicIds.flatMap(id => {
     const relic = RELIC_DEFINITIONS[id];
     const rule = relic?.idleOrgasmsRule;
-    return rule && !player.hasStatus(rule.status) && runtime.hadNoOrgasms(rule.turns)
+    return rule && (!rule.status || !player.hasStatus(rule.status)) && runtime.hadNoOrgasms(rule.turns)
       ? [{ relic, rule }] : [];
   });
 }

@@ -5,8 +5,8 @@ import { STATUS_DESCRIPTIONS, TIP_CATALOG } from '../data/statuses';
 import { localizeGameText as local } from './gameText';
 import { formatNamedDescription, type Language } from './localization';
 import { statusUsesTurns } from './statusCountUnit';
-import { actionText, conditionPhrase } from './triggerTips';
-import type { DamageTrace } from './damageTrace';
+import { groupLevelName, actionText, conditionPhrase } from './triggerTips';
+import { damageDetails, times, type DamageTrace } from './damageTrace';
 import type { InlineTip } from './tipTerms';
 import type { EffectDefinition, EnemyIntent, EpDamagePart, StatusEffect } from './types';
 
@@ -39,31 +39,6 @@ function chanceText(rule: ChanceRule, current: number, lang: Language): string {
     : `${percent(current)} (base ${base}, ${delta} per stack of ${name} on ${who})`;
 }
 
-const times = (factor: number) => '×' + Number(factor.toFixed(3));
-
-function damageDetails(trace: DamageTrace, amount: string, lang: Language): string {
-  const ja = lang === 'ja';
-  const name = (id: StatusEffect) => local(STATUS_DESCRIPTIONS[id].name, lang);
-  const label = (value: string, source: string) => ja ? `${value}（${source}）` : `${value} (${source})`;
-  if (trace.fixedBy) return label(ja ? amount + '固定' : 'Fixed at ' + amount, name(trace.fixedBy));
-  if (trace.noEp) return ja ? 'EPを持たないため無効' : 'No EP gauge';
-  const rows: string[] = [];
-  for (const factor of trace.factors) {
-    if ('sensitivity' in factor) {
-      if (factor.averaged) rows.push(label(times(factor.multiplier), ja ? '部位平均' : 'Part average'));
-      for (const part of factor.sensitivity) {
-        rows.push((factor.averaged ? '　' : '') + label(times(part.multiplier), name(part.status)));
-      }
-    } else {
-      const source = 'status' in factor ? name(factor.status) : local(RELIC_DEFINITIONS[factor.relic].name, lang);
-      rows.push(label(times(factor.multiplier), source));
-    }
-  }
-  if (!rows.length) rows.push(ja ? '補正なし' : 'No modifiers');
-  if (trace.copiedBy) rows.unshift(name(trace.copiedBy));
-  return rows.join('\n');
-}
-
 function effectLine(e: EffectDefinition, p: IntentEffectPreview, lang: Language, offset: number, links: InlineTip[]): string {
   const ja = lang === 'ja';
   const who = p.targetName ?? local(ENEMY_STATUS_TARGETS[e.target], lang);
@@ -80,17 +55,17 @@ function effectLine(e: EffectDefinition, p: IntentEffectPreview, lang: Language,
     const value = amount + (multiplier ? (ja ? '（' + multiplier + '）' : ' (' + multiplier + ')') : '');
     const lead = ja ? `${who}に${kind}ダメージ${parts} ` : '';
     const start = offset + lead.length;
-    links.push({ start, end: start + value.length, description: damageDetails(p.trace, amount, lang) });
+    links.push({ kind, start, end: start + value.length, description: damageDetails(p.trace, amount, lang) });
     const suffix = formula ? (ja ? '（' + formula + '）' : ' (' + formula + ')') : '';
     return lead + value + repeat + (ja ? '' : ` ${kind} damage to ${who}${parts}`) + suffix;
+  }
+  if (e.kind === 'status' && e.statusGroup) {
+    const group = groupLevelName(e.statusGroup, lang);
+    return ja ? who + 'の' + group + 'が' + count + '段階上がる' : 'Raise ' + who + '’s ' + group + ' by ' + count;
   }
   if (e.kind === 'status' && e.status) {
     const status = STATUS_DESCRIPTIONS[e.status];
     const name = local(status.name, lang);
-    if (status.exclusiveGroup === 'arousal' && status.groupRank) {
-      return ja ? `${who}の欲情Lvが${status.groupRank}段階上がる（${name}）`
-        : `Raise ${who}’s Arousal Level by ${status.groupRank} (${name})`;
-    }
     const turns = statusUsesTurns(status);
     const n = typeof status.durationTurns === 'number' ? status.durationTurns : status.singleStack ? '1' : e.stacks ?? count;
     const unit = turns ? (ja ? 'ターン' : Number(n) === 1 ? ' turn' : ' turns') : '';

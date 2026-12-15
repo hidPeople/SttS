@@ -78,3 +78,12 @@ test('switching kinds removes only inactive blank selectors and preserves traili
   assert.match(added, /status: ''/);
   assert.equal(ts.getPreEmitDiagnostics(programFor(root, { [file]: added.replace("status: ''", "status: 'Charm'") })).length, 0);
 });
+
+test('group level gains accept a positive amount without a status ID and reject ambiguous data', () => {
+  const m = model("effect('status', 'player', 2, { statusGroup: 'arousal' })");
+  assert.deepEqual(m.issues, []);
+  assert.deepEqual(effectOf(m).logicalRequired, ['statusGroup']);
+  const bad = model("effect('status', 'player', 0, { statusGroup: 'arousal', status: 'Horny' })");
+  assert.ok(bad.issues.some(i => i.path.endsWith('.statusGroup')));
+  assert.ok(bad.issues.some(i => i.path.endsWith('.amount')));
+});

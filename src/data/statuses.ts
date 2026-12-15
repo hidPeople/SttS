@@ -309,7 +309,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     iconText: '発',
     iconColor: 0xc45c94,
     triggers: [
-      { timing: EFFECT_TIMINGS.TurnStart, effects: [effect('status', 'player', 1, { status: 'Horny' })] },
+      { timing: EFFECT_TIMINGS.TurnStart, effects: [effect('status', 'player', 1, { statusGroup: 'arousal' })] },
       { timing: EFFECT_TIMINGS.PlayerOrgasm, effects: [effect('removeStatus', 'player', 0, { status: 'TurnedOn' })] },
     ],
   }),
@@ -388,6 +388,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     // アイコン画像: InHeat.png / デザイン案: ピンク背景の角丸四角に白文字で「欲情」、右下に小さくLv2を付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
     iconText: 'Ht',
     iconColor: 0xf26b4f,
+    applyConditions: [condition('status', 'notHas', { target: 'player', status: 'Fainted' })],
     exclusiveGroup: 'arousal',
     groupRank: 2,
     triggers: [
@@ -430,6 +431,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     // アイコン画像: Frustrated.png / デザイン案: ピンク背景の角丸四角に白文字で「欲情」、右下に小さくLv3を付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
     iconText: 'Fr',
     iconColor: 0xd9466f,
+    applyConditions: [condition('status', 'notHas', { target: 'player', status: 'Fainted' })],
     exclusiveGroup: 'arousal',
     groupRank: 3,
     triggers: [
@@ -479,6 +481,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     // アイコン画像: DesperateToCum.png / デザイン案: ピンク背景の角丸四角に白文字で「欲情」、右下に小さくLvMAXを付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
     iconText: 'CP',
     iconColor: 0xbe185d,
+    applyConditions: [condition('status', 'notHas', { target: 'player', status: 'Fainted' })],
     exclusiveGroup: 'arousal',
     groupRank: 4,
     triggers: [
@@ -578,7 +581,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     blockedEnemyTraits: ['sexToy', 'softBody'],
     preventTurnStartEpRecovery: true,
     trackActiveTurns: true,
-    idleOrgasmsRule: { turns: 2, status: 'Horny', stacks: 1 },
+    idleOrgasmsRule: { turns: 2, statusGroup: 'arousal', stacks: 1 },
     spreadRule: {
       appliedStatuses: ['InsertV', 'InsertA', 'InsertM', 'IntrudedV', 'IntrudedA', 'IntrudedM'],
       checkAtTurnStart: true,
@@ -1539,6 +1542,20 @@ for (const id of Object.keys(STATUS_DESCRIPTIONS) as StatusEffect[]) {
   d.descriptionsByOwner = overrides;
   if (d.tipFlavor) d.tipFlavor = descriptionValues(d.tipFlavor, d);
   for (const entry of d.tipFlavorByBattle ?? []) entry.text = descriptionValues(entry.text, d);
+}
+
+/** Group effects advance once to the final rank. An explicit status is always an exact assignment. */
+export function raisedGroupStatus(statuses: ReadonlyMap<string, number>, group: string, levels: number): StatusEffect | undefined {
+  if (!Number.isInteger(levels) || levels <= 0) return;
+  const ranks = new Map<number, StatusEffect>();
+  let current = 0, highest = 0;
+  for (const [id, def] of Object.entries(STATUS_DESCRIPTIONS)) {
+    if (def.exclusiveGroup !== group || def.groupRank === undefined) continue;
+    ranks.set(def.groupRank, id as StatusEffect);
+    highest = Math.max(highest, def.groupRank);
+    if ((statuses.get(id) ?? 0) > 0) current = Math.max(current, def.groupRank);
+  }
+  return ranks.get(Math.min(current + levels, highest));
 }
 
 export function statusTriggersForTiming(status: StatusEffect, timing: EffectTiming) {

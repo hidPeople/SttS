@@ -26,7 +26,7 @@
 | chooseEffect | 0、player、choicesとtextId必須 | player対象のdrawCards・block・energyGainを2～3件から選択。任意のgrowthUses回まで未選択効果に基本amountを加算。カード個体の成長にはカード使用文脈が必要 |
 | clearConnections | 0、敵対象、connectionParts必須 | M/V/Aの指定部位の挿入・侵入を全解除。解除状態に紐付く引き抜く・排出も全ゾーンから除外 |
 | addCardToHand | 非負の整数、player、cardId必須 | 指定カードを追加。特殊派生はcardAddVariant |
-| status | 正の付与量、status必須 | stacksがあればamountより優先。状態定義の付与制約に従う |
+| status | 正の整数、status と statusGroup のどちらか一方 | status は指定状態を付与（stacks 優先）。statusGroup は現在の段階に amount を加算（stacks は指定不可）。どちらも付与先の制約に従う |
 | removeStatus | 0、statusまたはstatusGroup | 指定状態／排他グループを解除。状態trigger文脈では元状態を使う省略形も可 |
 | discardHand | 0、player | 手札全体を捨てる |
 | setEp / setEpReserve | 非負、player | 現在EP／下限を固定値へ。切上げ後に有効最大EPまで制限 |
@@ -34,6 +34,12 @@
 | retainBlock | 0、player | ターンをまたぐブロック保持 |
 
 EP直接設定は絶頂を発生させません。現在EPを下限より下へ変更すると下限も下がり、下限を現在EPより上へ変更すると現在EPも上がります。ratioBaseは playerMaxEp / playerCurrentEp / playerEpReserve（いずれも実行直前の値）。繰り返しなら毎回基準値を取得します。
+
+### 欲情Lvを上げる場合と指定する場合
+
+- `effect('status', 'player', 2, { statusGroup: 'arousal' })` は現在の欲情Lvに2を足し、上限で止まります。Lv1ならLv3へ直接変化し、途中のLv2の付与処理は走りません。
+- `effect('status', 'player', 1, { status: 'Horny' })` は現在の段階にかかわらずLv1を指定します。Lv3からもLv1に戻り、その場合に上昇時の効果は発動しません。
+- どちらも付与先の条件に従います。失神中は欲情Lv1以上になりません。
 
 ### 効果の追加項目
 

@@ -7,14 +7,14 @@ import { createServer } from 'vite';
 const server = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const modules = {};
 try {
-  for (const file of ['models/Combatants', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/types', 'models/localization', 'models/cardDescription', 'models/comboRules', 'models/relicRules', 'data/cards', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders']) {
+  for (const file of ['models/passiveEffects', 'models/Combatants', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/types', 'models/localization', 'models/cardDescription', 'models/comboRules', 'models/relicRules', 'data/relics', 'data/cards', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders']) {
     Object.assign(modules, await server.ssrLoadModule(`/src/${file}.ts`));
   }
 } finally { await server.close(); }
 const { Player, Enemy, CARD_DEFINITIONS: cards, STATUS_DESCRIPTIONS, PLAYER_DEFINITION, ENEMY_DEFINITIONS, effect, condition } = modules;
 const source = ts.createSourceFile('battle.ts', fs.readFileSync('src/scenes/BattleScene.ts', 'utf8'), 99, true);
 const cls = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
-const methods = ['modifiedPlayerEpDamageForCard', 'finalEpDamage', 'currentPlayerArousalStatus', 'highestStatusInGroup', 'nextArousalStatus', 'nextStatusForGroup', 'statusForGroupRank', 'maxStatusGroupRank', 'isArousalStatus', 'cardEffectsInExecutionOrder', 'effectsByPriority', 'isEnemyTargetEffect', 'cardPlayerEpDamagePreview', 'cardWillCausePlayerOrgasm', 'cardEffectDisplay', 'cardPreviewEffectAmount', 'cardPreviewEffectTimes', 'effectRepeatCount', 'effectRepeatContext', 'epDamageMultiplierForArousal', 'effectTargets', 'playerNonArousalEpDamageMultiplier', 'effectChance', 'chanceBonusFromStatus', 'chanceBonusTarget'];
+const methods = ['playerEpDamageMultiplier', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamageForCard', 'finalEpDamage', 'currentPlayerArousalStatus', 'highestStatusInGroup', 'isArousalStatus', 'cardEffectsInExecutionOrder', 'effectsByPriority', 'isEnemyTargetEffect', 'cardPlayerEpDamagePreview', 'cardWillCausePlayerOrgasm', 'cardEffectDisplay', 'cardPreviewEffectAmount', 'cardPreviewEffectTimes', 'effectRepeatCount', 'effectRepeatContext', 'epDamageMultiplierForArousal', 'effectTargets', 'playerNonArousalEpDamageMultiplier', 'effectChance', 'chanceBonusFromStatus', 'chanceBonusTarget'];
 const code = ts.transpileModule(`class Harness {${methods.map(name => cls.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n')}}`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const dependencies = { ...modules, Phaser: { Math: { Clamp: (value, min, max) => Math.max(min, Math.min(max, value)) } }, SETTINGS_STATE: { language: 'ja' }, localize: modules.localize };
 const Harness = new Function(...Object.keys(dependencies), `${code};return Harness;`)(...Object.values(dependencies));
@@ -80,32 +80,32 @@ test('blocked, probabilistic, off-turn and zero-stack applications do not pre-ap
   const h = setup(), damage = effect('epDamage', 'player', 4);
   const card = status => ({ ...cards.feverPiston, effects: [damage, status], connection: undefined });
   for (const options of [
-    { chance: 0 }, { chance: 0.5 }, { stacks: 0 },
+    { chance: 0 }, { chance: 0.5 }, { statusGroup: undefined, status: 'Horny', stacks: 0 },
     { targetConditions: [condition('status', 'has', { target: 'player', status: 'TurnedOn' })] },
   ]) {
-    const definition = card(effect('status', 'player', 1, { status: 'Horny', ...options }));
+    const definition = card(effect('status', 'player', 1, { statusGroup: 'arousal', ...options }));
     assert.equal(h.cardPlayerEpDamagePreview(definition), 4);
     assert.match(selfSegments(h, definition).map(s => s.text).join(''), /EPに4ダメージ/);
   }
   h.isPlayerTurn = false;
-  assert.equal(h.cardPlayerEpDamagePreview(card(effect('status', 'player', 1, { status: 'Horny', onlyDuringPlayerTurn: true }))), 4);
+  assert.equal(h.cardPlayerEpDamagePreview(card(effect('status', 'player', 1, { statusGroup: 'arousal', onlyDuringPlayerTurn: true }))), 4);
   h.isPlayerTurn = true; h.player.addStatus('Fainted');
-  assert.equal(h.cardPlayerEpDamagePreview(card(effect('status', 'player', 1, { status: 'Horny' }))), 4, 'status applyConditions reject Horny during Fainted');
+  assert.equal(h.cardPlayerEpDamagePreview(card(effect('status', 'player', 1, { statusGroup: 'arousal' }))), 4, 'status applyConditions reject Horny during Fainted');
   assert.deepEqual([...h.player.statuses], [['Fainted', 1]]);
 });
 
 test('each hit stops projecting at its own execution position; successive status conditions see projected promotions', () => {
   const h = setup();
   const first = effect('epDamage', 'player', 4);
-  const buff = effect('status', 'player', 1, { status: 'Horny', unlessPlayerOrgasm: true });
+  const buff = effect('status', 'player', 1, { statusGroup: 'arousal', unlessPlayerOrgasm: true });
   const last = effect('epDamage', 'player', 4, { unlessPlayerOrgasm: true });
   const card = { ...cards.feverPiston, connection: undefined, effects: [first, buff, last] };
   const context = h.battleEventContext({ card });
   assert.equal(h.modifiedPlayerEpDamageForCard(card, 4, ['V'], first, context), 4);
   assert.equal(h.modifiedPlayerEpDamageForCard(card, 4, ['V'], last, context), 6);
   const promoted = { ...card, effects: [
-    effect('status', 'player', 1, { status: 'Horny' }),
-    effect('status', 'player', 1, { status: 'Horny', targetConditions: [condition('status', 'has', { target: 'player', status: 'Horny' })] }), first,
+    effect('status', 'player', 1, { statusGroup: 'arousal' }),
+    effect('status', 'player', 1, { statusGroup: 'arousal', targetConditions: [condition('status', 'has', { target: 'player', status: 'Horny' })] }), first,
   ] };
   assert.equal(h.cardPlayerEpDamagePreview(promoted), 8);
   assert.equal(h.player.statuses.size, 0);
@@ -114,12 +114,12 @@ test('each hit stops projecting at its own execution position; successive status
 test('chance bonuses use the projected player and known earlier orgasms suppress conditional applications', () => {
   const h = setup(), damage = effect('epDamage', 'player', 4);
   const card = { ...cards.feverPiston, connection: undefined, effects: [
-    effect('status', 'player', 1, { status: 'Horny' }),
-    effect('status', 'player', 1, { status: 'Horny', chance: 0, chanceBonusStatus: 'Horny', chanceBonusPerStack: 1 }), damage,
+    effect('status', 'player', 1, { statusGroup: 'arousal' }),
+    effect('status', 'player', 1, { statusGroup: 'arousal', chance: 0, chanceBonusStatus: 'Horny', chanceBonusPerStack: 1 }), damage,
   ] };
   assert.equal(h.cardPlayerEpDamagePreview(card), 8);
   const conditional = { ...card, effects: [
-    effect('status', 'player', 1, { status: 'Horny', unlessPlayerOrgasm: true }),
+    effect('status', 'player', 1, { statusGroup: 'arousal', unlessPlayerOrgasm: true }),
     { ...damage, unlessPlayerOrgasm: true },
   ] };
   const context = h.battleEventContext({ card: conditional, cardOrgasmStart: h.player.orgasmsThisBattle - 1 });
@@ -133,4 +133,28 @@ test('connected targets repeat the corrected value without pre-applying the late
   assert.equal(h.cardPlayerEpDamagePreview(cards.feverPiston), 8);
   assert.equal(selfSegments(h, cards.feverPiston).map(s => s.text).join(''), '自身のEPに4×2ダメージ。');
   assert.equal(h.player.statuses.size, 0);
+});
+
+test('card numeric terms retain bold and resolve the projected status, fixed values and passive bonuses', () => {
+  const h = setup();
+  const read = card => h.cardEffectDisplay(card).lines.flat().filter(seg => seg.term?.startsWith('damage:'));
+  const detail = seg => modules.cardTermDescription(seg.term, false, 'ja');
+  const strike = read(cards.strike)[0];
+  assert.equal(detail(strike), '補正なし');
+  h.player.addStatus('Horny');
+  const self = read(cards.rubOneOut).at(-1);
+  assert.ok(self.bold);
+  assert.equal(detail(self), '×2（火照り）');
+  assert.notEqual(strike.color, self.color);
+  assert.equal(detail(read(cards.feverPiston).at(-1)), '×1.5（ムラムラ）');
+  h.player.addStatus('Starvation');
+  assert.match(detail(read(cards.rubOneOut).at(-1)), /1固定.*飢餓/);
+  h.player.statuses.clear();
+  delete h.modifiedEnemyEpDamage;
+  const relic = modules.RELIC_DEFINITIONS.manualOfBrothel;
+  h.relicTriggersForTiming = () => relic.triggers.map(trigger => ({ relic, trigger }));
+  const attack = read(cards.cowgirlRiding)[0];
+  assert.equal(attack.text, '11');
+  assert.equal(detail(attack), '+1（娼館の手引き）');
+  assert.ok(attack.bold);
 });

@@ -440,7 +440,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
     intents: [
       defineEnemyIntent({
         id: 'idling', label: l('idling', 'アイドリング'),
-        effects: [effect('status', 'player', 1, { status: 'Horny', stacks: 1 }),],
+        effects: [effect('status', 'player', 1, { statusGroup: 'arousal' }),],
         conditions: notInserted,
         flavors: {
           [FLAVOR_EVENTS.Enemy.Intent]: [

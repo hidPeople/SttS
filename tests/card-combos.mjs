@@ -10,8 +10,8 @@ finally { await server.close(); }
 const { Deck, ComboRelics, Player, Enemy, CARD_DEFINITIONS: cards, RELIC_DEFINITIONS: relics, PLAYER_DEFINITION, ENEMY_DEFINITIONS } = m;
 const source = ts.createSourceFile('battle.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),99,true);
 const cls = source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
-const names = ['enemyAction','enemyIntentEffectsInExecutionOrder','consumeStatusWithNotice','addEffectCardsToHand','applyStatusToCombatant','canApplyEnemyBodyPartStatus','enemyHasBodyPartStatus','bodyPartStatusForKind','enemyBodyPartStatus','drawCards','executeEffect','executeEffects','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardPlayBlockReason','cardPrimaryTargetEnemy','selectEnemy','cardTargetOccupancyMessage','rejectCardPlay','playCard','resolveFlavorLines','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','queueComboEvent','flushComboActions','presentDefeatedEnemies','applyCardEffect','applyExclusiveStatus','highestStatusInGroup','nextStatusForGroup','maxStatusGroupRank','statusForGroupRank'];
-names.push('applyStatusToCombatantWithTriggers');
+const names = ['enemyAction','enemyIntentEffectsInExecutionOrder','consumeStatusWithNotice','addEffectCardsToHand','applyStatusToCombatant','canApplyEnemyBodyPartStatus','enemyHasBodyPartStatus','bodyPartStatusForKind','enemyBodyPartStatus','drawCards','executeEffect','executeEffects','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardPlayBlockReason','cardPrimaryTargetEnemy','selectEnemy','cardTargetOccupancyMessage','rejectCardPlay','playCard','resolveFlavorLines','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','queueComboEvent','flushComboActions','presentDefeatedEnemies','applyCardEffect','applyExclusiveStatus','highestStatusInGroup'];
+names.push('applyEffectStatus','applyStatusToCombatantWithTriggers');
 const js = ts.transpileModule('class Harness {'+names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 const deps = {...m, playSe() {}, BATTLE_ACTION_TIMING: {minStartIntervalMs: 1000}, makeEffect:m.effect, MAX_HAND_SIZE:10, localize:m.localize, l:m.text};
 const Harness = new Function(...Object.keys(deps),js+';return Harness;')(...Object.values(deps));
@@ -33,7 +33,7 @@ function fresh(ids=[]) {
  h.runEnemyReactionsForCardSelfEpDamageTiming=async()=>{};
  h.applyEffectHpDamage=async(_e,target,amount,_c,r)=>{h.events.push(['hp',amount]);target.takeHpDamage(amount);r.damagedEnemies.set(target,amount);};
  h.applyEffectEpDamage=async(e,target,amount,c,r)=>{r.onApplied?.(c);h.events.push(['ep',target===h.player?'player':'enemy',amount,target===h.player?h.resolvePlayerEpDamageParts(e,c):[]]);if(h.cardEpTotals&&(c.damageOrigin??c.source)!=='relic')h.cardEpTotals[target===h.player?'player':'enemy']+=amount;};
- h.applyEffectStatus=async(e,target,amount)=>{h.events.push(['status',e.status]);target.addStatus(e.status,amount);};
+ h.applyEffectStatus=async(e,target,amount)=>{const id=e.statusGroup?m.raisedGroupStatus(target.statuses,e.statusGroup,amount):e.status;h.events.push(['status',id]);target.addStatus(id,amount);};
  h.applyEffectEnergyGain=amount=>{h.player.energy+=amount;};h.renderHand=async()=>{};h.defeatedEnemyPresented=new Set();h.defeatEnemy=async()=>{};
  h.setPlayerEpReserveValue=value=>{h.playerEpReserveValue=value;};h.setPlayerEpByEffect=async value=>{h.player.ep=value;};
  return h;
@@ -267,9 +267,15 @@ test('combo rules round per event and reward both initial application and subseq
  const runtime=new ComboRelics();assert.equal(runtime.dispatch({kind:'overheal',amount:1},[relics.essenceBarrier])[0].effect.amount,1);
  assert.equal(runtime.dispatch({kind:'overheal',amount:0},[relics.essenceBarrier]).length,0);
  assert.equal(runtime.dispatch({kind:'exhaustGenerated',count:3},[relics.todaysTreat]).length,3);
- const h=fresh(['heroicAppetite']);h.applyExclusiveStatus(h.player,'Horny','arousal');assert.equal(h.comboActions.length,1);
- h.applyExclusiveStatus(h.player,'Horny','arousal');assert.equal(h.comboActions.length,2);
- h.player.statuses.clear();h.player.addStatus('DesperateToCum');h.comboActions=[];h.applyExclusiveStatus(h.player,'Horny','arousal');assert.equal(h.comboActions.length,0);
+ const h=fresh(['heroicAppetite']);
+ h.applyStatusToCombatantWithTriggers = async (...args) => h.applyStatusToCombatant(...args);
+ const raise = n => Harness.prototype.applyEffectStatus.call(h, m.effect('status','player',n,{statusGroup:'arousal'}),h.player,n,h.battleEventContext({}),{messages:[]});
+ await raise(1); assert.equal(h.comboActions.length,1);
+ await raise(2); assert.equal(h.comboActions.length,2); assert.ok(h.player.hasStatus('Frustrated'));
+ await raise(2); assert.ok(h.player.hasStatus('DesperateToCum')); assert.equal(h.comboActions.length,3);
+ await raise(1); assert.equal(h.comboActions.length,3);
+ await Harness.prototype.applyEffectStatus.call(h,m.effect('status','player',1,{status:'Horny'}),h.player,1,h.battleEventContext({}),{messages:[]});
+ assert.equal(h.comboActions.length,3); assert.ok(h.player.hasStatus('Horny')); assert.ok(!h.player.hasStatus('DesperateToCum'));
 });
 test('self-only card activation occurs once, excludes relic damage to both sides, and excludes shared/card counter enemy damage',async()=>{
  for(const [enemyOrigin,expected]of[[undefined,true],['relic',true],['card',false]]){

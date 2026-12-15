@@ -22,7 +22,7 @@ export function requirements(node, schemas, context = {}) {
   if (effect) {
     if (value('chancePerStack') === true) required.push('chance');
     if (value('kind') === 'repeatSequence') required.push('sequence');
-    if (value('kind') === 'status') required.push('status');
+    if (value('kind') === 'status') required.push(f.statusGroup ? 'statusGroup' : 'status');
     if (['addCardToHand', 'transformGeneratedCards'].includes(value('kind'))) required.push('cardId');
     if (value('kind') === 'inspectDeck') required.push('takeCount');
     if (value('kind') === 'chooseEffect') required.push('choices', 'textId');
@@ -81,6 +81,10 @@ export function inspectModel(model) {
     }
     for (const key of ['kind', 'operator', 'chanceBonusStatus', 'chanceBonusPerStack', 'chancePerStack']) if (rule.fields[key] && (rule.effect || rule.condition || rule.required.length)) rule.fields[key].ensureOwner = n.start;
     const val = key => unwrap(rule.fields[key])?.value;
+    if (rule.effect && val('kind') === 'status' && rule.fields.statusGroup) {
+      if (rule.fields.status || rule.fields.stacks) issue(n, path + '.statusGroup', '段階上昇には status と stacks を指定せず、amount に上昇量を指定してください。');
+      if (!Number.isInteger(val('amount')) || val('amount') < 1) issue(n, path + '.amount', '上昇量は正の整数です。');
+    }
     if (rule.effect && ['repeatSequence', 'blockToHpDamage', 'epReserveGain'].includes(val('kind'))) {
       const kind = val('kind'), amount = val('amount');
       if (!Number.isFinite(amount) || amount <= 0) issue(n, path + '.amount', '正の数値を指定してください。');
@@ -241,6 +245,7 @@ export function inspectModel(model) {
       }
       if (map.idleOrgasmsRule) {
         const idle = fieldsOf(map.idleOrgasmsRule);
+        if (!!idle.status === !!idle.statusGroup) issue(n, path + '.idleOrgasmsRule', 'status または statusGroup のどちらか一方を指定してください。');
         for (const key of ['turns', 'stacks']) {
           const value = unwrap(idle[key]);
           if (value?.kind === 'number' && (!Number.isInteger(value.value) || value.value < 1)) issue(value, `${path}.idleOrgasmsRule.${key}`, '1以上の整数にしてください。');

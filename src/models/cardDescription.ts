@@ -1,3 +1,4 @@
+import { damageDetails, type DamageTrace } from './damageTrace';
 import { triggerTipLines } from './triggerTips';
 import { TIP_STATUS_GROUPS } from '../data/ruleTipText';
 import { STATUS_DESCRIPTIONS, TIP_CATALOG } from '../data/statuses';
@@ -7,13 +8,15 @@ import { RELIC_DEFINITIONS } from '../data/relics';
 import { ENEMY_STATUS_TARGETS, CARD_SYSTEM_TERMS, CARD_SYSTEM_TERM_COLOR, CARD_BLOCK_CARRY_DESCRIPTION, CARD_EFFECT_TEXT, CARD_TEXT_TARGETS, CARD_VALUE_BASES, CARD_TEXT_PHRASES, CARD_CONDITION_NAMES, CARD_CONDITION_OPERATORS, CARD_BOOLEAN_CONDITIONS } from '../data/cardText';
 import { localizeGameText } from './gameText';
 import { SETTINGS_STATE, formatNamedDescription, type Language, type LocalizedText } from './localization';
-import type { CardDefinition, StatusEffect, EffectDefinition, CardTextSection, ConditionDefinition, StatusOwner, StatusTriggerDefinition } from './types';
+import type { EpDamagePart, CardDefinition, StatusEffect, EffectDefinition, CardTextSection, ConditionDefinition, StatusOwner, StatusTriggerDefinition } from './types';
 
-export type CardTerm = StatusEffect | keyof typeof CARD_SYSTEM_TERMS;
+type GlossaryTerm = StatusEffect | keyof typeof CARD_SYSTEM_TERMS;
+export type CardTerm = GlossaryTerm | `damage:${string}` | `part:${EpDamagePart}`;
 export type CardTextSegment = { text: string; term?: CardTerm; bold?: boolean; color?: string; noWrap?: boolean; };
 export interface CardEffectPreview {
   amounts: number[];
   baseAmounts: number[];
+  traces?: DamageTrace[];
   times?: number;
   targetCount?: number;
   chance?: number;
@@ -26,7 +29,7 @@ export function statusTipHeading(status: StatusEffect, language: Language): stri
   const definition = STATUS_DESCRIPTIONS[status];
   const name = localizeGameText(definition.name, language);
   if (definition.exclusiveGroup !== 'arousal') return name;
-  const level = definition.groupRank === 4 ? 'MAX' : definition.groupRank;
+  const level = definition.groupRank === 4 ? `${definition.groupRank}(MAX)` : definition.groupRank;
   return `${language === 'ja' ? '欲情' : 'Arousal'} Lv.${level} ｜ ${name}`;
 }
 export function statusTipDescription(status: StatusEffect, language: Language, resolve: (text: LocalizedText) => string, owner?: StatusOwner, values?: string, extraTriggers: readonly StatusTriggerDefinition[] = [], eventBattleId?: string): string {
@@ -40,7 +43,9 @@ export function statusTipDescription(status: StatusEffect, language: Language, r
     { flavor: flavor && resolve(flavor), values });
 }
 export function cardTermDescription(term: CardTerm, carryBlock = false, language: Language = SETTINGS_STATE.language, owner?: StatusOwner, consumptionBonus?: (status: StatusEffect) => number, spreadStatus?: StatusEffect, eventBattleId?: string): string {
-  if (!isCardSystemTerm(term)) return statusTipDescription(term, language, text => localizeGameText(text, language, undefined, consumptionBonus), owner, undefined, undefined, eventBattleId);
+  if (term.startsWith('damage:')) return term.slice(7);
+  if (term.startsWith('part:')) return localizeGameText(bodyPartDefaultName(term.slice(5) as EpDamagePart), language);
+  if (!isCardSystemTerm(term)) return statusTipDescription(term as StatusEffect, language, text => localizeGameText(text, language, undefined, consumptionBonus), owner, undefined, undefined, eventBattleId);
   const definition = CARD_SYSTEM_TERMS[term];
   let description = term === 'block' && carryBlock ? CARD_BLOCK_CARRY_DESCRIPTION : definition.description;
   const group = TIP_STATUS_GROUPS.find(group => group.term === term);
@@ -65,15 +70,28 @@ const formatNumber = (value: number) => String(Number(value.toFixed(4)));
 const segments = (text: string, bold = false): CardTextSegment[] => text ? [{ text, ...(bold ? { bold } : {}) }] : [];
 const sections: CardTextSection[] = ['conditions', 'description', 'effects', 'categories', 'vanish', 'temporary'];
 
-let glossary: { aliases: Map<string, CardTerm>; pattern: RegExp; } | undefined;
+let glossary: { aliases: Map<string, GlossaryTerm>; pattern: RegExp; } | undefined;
 function cardGlossary() {
   if(glossary) return glossary;
-  const aliases = new Map<string, CardTerm>();
+  const aliases = new Map<string, GlossaryTerm>();
   for(const [id, definition] of Object.entries({ ...STATUS_DESCRIPTIONS, ...CARD_SYSTEM_TERMS })) {
-    for(const alias of [id, localizeGameText(definition.name, 'en'), localizeGameText(definition.name, 'ja')]) if(alias) aliases.set(alias.toLowerCase(), id as CardTerm);
+    for(const alias of [id, localizeGameText(definition.name, 'en'), localizeGameText(definition.name, 'ja')]) if(alias) aliases.set(alias.toLowerCase(), id as GlossaryTerm);
   }
   const pattern = new RegExp(`(?<![a-z])(?:${[...aliases.keys()].sort((a, b) => b.length - a.length).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![a-z])`, 'gi');
   return glossary = { aliases, pattern };
+}
+
+/** Only isolated, uppercase part codes. Do not split a named status or the English article "A". */
+export function partCodeSegments(text: string, language: Language): CardTextSegment[] {
+  const result: CardTextSegment[] = [];
+  let start = 0;
+  for (const match of text.matchAll(/(?<![a-zA-Z])[ABCMV](?![a-zA-Z])/g)) {
+    const i = match.index!;
+    if (language === 'en' && match[0] === 'A' && !/[(/・（]\s*$/.test(text.slice(0, i)) && !/^\s*[)/・）]/.test(text.slice(i + 1))) continue;
+    result.push(...segments(text.slice(start, i)), { text: match[0], term: ('part:' + match[0]) as CardTerm, color: CARD_SYSTEM_TERM_COLOR });
+    start = i + 1;
+  }
+  return result.concat(segments(text.slice(start)));
 }
 
 /** One language-aware glossary used for authored and generated sentences in every card view. */
@@ -82,13 +100,13 @@ export function cardGlossarySegments(text: string, language: Language): CardText
   const result: CardTextSegment[] = [];
   let cursor = 0;
   for(const match of text.matchAll(pattern)) {
-    result.push(...segments(text.slice(cursor, match.index)));
+    result.push(...partCodeSegments(text.slice(cursor, match.index), language));
     const term = aliases.get(match[0].toLowerCase())!;
     const definition = isCardSystemTerm(term) ? CARD_SYSTEM_TERMS[term] : STATUS_DESCRIPTIONS[term];
     result.push({ text: localizeGameText(definition.name, language), term, ...(isCardSystemTerm(term) ? { color: CARD_SYSTEM_TERM_COLOR } : {}) });
     cursor = match.index! + match[0].length;
   }
-  result.push(...segments(text.slice(cursor)));
+  result.push(...partCodeSegments(text.slice(cursor), language));
   return result;
 }
 function interpolate(template: string, values: Record<string, CardTextSegment[]>, language: Language): CardTextSegment[] {
@@ -137,11 +155,25 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
     return min === max ? segments(formatNumber(min), bold) : [...segments(formatNumber(min), bold), ...segments('～'), ...segments(formatNumber(max), bold)];
   };
   let amount = preview ? range(preview.amounts, preview.baseAmounts) : effect.randomAmount ? range([Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)]) : segments(formatNumber(effect.amount));
+  if (effect.kind === 'epDamage' || effect.kind === 'hpDamage' || (effect.kind === 'blockToHpDamage' && preview)) {
+    const color = effect.kind === 'epDamage' ? '#dc3478' : '#a51e30';
+    for (const segment of amount) {
+      if (segment.text === '～') continue;
+      // A range may combine targets with different modifiers, including equal rounded values.
+      const notes = new Set<string>();
+      preview?.traces?.forEach((trace, i) => {
+        if (formatNumber(preview.amounts[i]) === segment.text) notes.add(damageDetails(trace, segment.text, language));
+      });
+      const message = [...notes].join('\n\n') || (language === 'ja' ? '補正なし' : 'No modifiers');
+      segment.term = `damage:${message}`;
+      segment.color = color;
+    }
+  }
   if(effect.randomAmount) amount = fill(CARD_TEXT_PHRASES.random, { value: amount });
   else if(!preview && effect.percentOf) amount = fill(CARD_TEXT_PHRASES.percent, { value: segments(formatNumber(effect.amount * 100)), base: segments(local(CARD_VALUE_BASES[effect.percentOf])) });
   const ignoresTimes = ['status', 'drawCards', 'addCardToHand'].includes(effect.kind);
   const times = ignoresTimes ? 1 : preview?.times ?? effect.times;
-  const status = effect.status ? term(effect.status) : effect.statusGroup
+  const status = effect.status ? term(effect.status) : effect.kind === 'removeStatus' && effect.statusGroup
     ? Object.entries(STATUS_DESCRIPTIONS).filter(([, value]) => value.exclusiveGroup === effect.statusGroup && value.groupRank !== 0).flatMap(([id], i) => [...segments(i ? '／' : ''), ...term(id as StatusEffect)]) : [];
   const stackAmounts = effect.stacks !== undefined ? [effect.stacks] : preview?.amounts ?? (effect.randomAmount ? [Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)] : [effect.amount]);
   const stackValue = range(stackAmounts, effect.stacks !== undefined ? undefined : preview?.baseAmounts);
@@ -157,10 +189,14 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
     choices: (effect.choices ?? []).flatMap((choice, i) => {
       const base = card && CARD_DEFINITIONS[card.id]?.effects.find(item => item.kind === 'chooseEffect' && item.textId === effect.textId)?.choices?.[i];
       return [...segments(i ? ' / ' : ''), ...describeEffect(choice, language, {
-        preview: item => ({ amounts: [item.amount], baseAmounts: [base?.amount ?? item.amount] }),
+        preview: item => {
+          const actual = item.kind === 'epDamage' || item.kind === 'hpDamage' ? context.preview?.(item) : undefined;
+          const original = base?.amount ?? item.amount;
+          return { ...actual, amounts: actual?.amounts ?? [item.amount], baseAmounts: actual?.baseAmounts.map(() => original) ?? [original] };
+        },
       }, card).line];
     }),
-    part: segments(effect.connectionParts?.join('・') ?? ''),
+    part: partCodeSegments(effect.connectionParts?.join('・') ?? '', language),
     connections: ['M', 'V', 'A'].every(part => effect.connectionParts?.includes(part as 'M' | 'V' | 'A'))
       ? segments(local(CARD_TEXT_PHRASES.allConnections))
       : (effect.connectionParts ?? []).flatMap(part => [`Insert${part}`, `Intruded${part}`] as StatusEffect[])
@@ -186,11 +222,10 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
     if (definition?.sharesReceivedEp && effect.target !== 'player' && effect.target !== 'self') {
       values.target = fill(CARD_TEXT_PHRASES.sharedStatusTarget, { target: values.target });
     }
-    if (definition?.exclusiveGroup === 'arousal' && definition.groupRank !== 0) {
-      template = CARD_TEXT_PHRASES.arousalGain;
-      values.arousalLevel = term('arousalLevel');
-      values.levels = segments(String(definition.groupRank ?? 1));
-    }
+  } else if (effect.kind === 'status' && effect.statusGroup) {
+    template = CARD_TEXT_PHRASES.arousalGain;
+    values.arousalLevel = effect.statusGroup === 'arousal' ? term('arousalLevel') : segments(effect.statusGroup);
+    values.levels = amount;
   }
   const line = fill(template, values);
   if(effect.unlessPlayerOrgasm) line.unshift(...fill(CARD_TEXT_PHRASES.noPlayerOrgasm, {}));

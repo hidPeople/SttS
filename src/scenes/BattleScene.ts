@@ -103,7 +103,7 @@ import { idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, relicTextRep
 import { relatedTipCards, relicTipDescription, type InlineTip } from '../models/tipTerms';
 import { intentTipDescription, type ChanceRule, type IntentEffectPreview } from '../models/intentTips';
 import type { DamageTrace } from '../models/damageTrace';
-import { PART_SENSITIVITY_LEVELS, STATUS_DESCRIPTIONS, sensitivityStatusId, statusTriggersForTiming, type SensitivityLevel } from '../data/statuses';
+import { raisedGroupStatus, PART_SENSITIVITY_LEVELS, STATUS_DESCRIPTIONS, sensitivityStatusId, statusTriggersForTiming, type SensitivityLevel } from '../data/statuses';
 import { Enemy, Player } from '../models/Combatants';
 import { evaluateConditions, playerStateValues } from '../models/conditions';
 import { normalDefeatConversation } from '../models/defeatConversation';
@@ -1185,7 +1185,7 @@ export class BattleScene extends Phaser.Scene {
     }
     this.portraitSigil?.play(Math.min(count, PORTRAIT_TOUCH.sigilIntensity.maximum));
     if (aroused && count >= 3) {
-      await this.executeEffects([makeEffect('status', 'player', 1, { status: 'Horny' })], context);
+      await this.executeEffects([makeEffect('status', 'player', 1, { statusGroup: 'arousal' })], context);
     }
   }
 
@@ -2386,7 +2386,7 @@ export class BattleScene extends Phaser.Scene {
           if (this.player.ep < next) await this.setPlayerEpByEffect(next);
         } else if (effect.kind === 'energyGain') {
           this.applyEffectEnergyGain(rawAmount, repeatContext, result);
-        } else if (effect.kind === 'status' && effect.status) {
+        } else if (effect.kind === 'status' && (effect.status || effect.statusGroup)) {
           await this.applyEffectStatus(effect, target, rawAmount, repeatContext, result);
         } else if (effect.kind === 'removeStatus') {
           const removedStatuses = this.removeStatusByEffect(target, effect, repeatContext.status ?? effect.status ?? 'Aftershocks');
@@ -2807,12 +2807,9 @@ export class BattleScene extends Phaser.Scene {
     context: BattleEventContext,
     result: EffectExecutionResult,
   ): Promise<void> {
-    if (!effect.status) {
-      return;
-    }
-
-    const status = effect.status;
-    const applied = await this.applyStatusToCombatantWithTriggers(target, status, effect.stacks ?? amount, context);
+    const status = effect.statusGroup ? raisedGroupStatus(target.statuses, effect.statusGroup, amount) : effect.status;
+    if (!status) return;
+    const applied = await this.applyStatusToCombatantWithTriggers(target, status, effect.statusGroup ? 1 : effect.stacks ?? amount, context);
     if (applied.changed) result.onApplied?.(context);
     result.messages.push(`${context.sourceName}: ${applied.label}`);
   }
@@ -5245,21 +5242,26 @@ export class BattleScene extends Phaser.Scene {
       preview: effect => {
         const targets = this.effectTargets(effect, context);
         const baseAmounts: number[] = [], amounts: number[] = [];
+        const traces: DamageTrace[] | undefined = effect.kind === 'epDamage' ? [] : undefined;
         for (const target of targets) {
           const rawValues = effect.kind === 'blockToHpDamage' ? [Math.min(this.player.block, Math.ceil(this.player.block * effect.amount))] : effect.randomAmount ? [Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)] : [this.effectAmount(effect, target)];
-          for (const raw of rawValues) {
+          const trace: DamageTrace | undefined = traces ? { multiplier: 1, factors: [] } : undefined;
+          for (const [index, raw] of rawValues.entries()) {
+            const record = index === rawValues.length - 1 ? trace : undefined;
+            if (trace) traces!.push(trace);
             baseAmounts.push(raw);
             let amount = raw;
-            if (effect.kind === 'epDamage' && target instanceof Enemy) amount = this.modifiedEnemyEpDamage(raw, target);
+            if (effect.kind === 'epDamage' && target instanceof Enemy) amount = this.modifiedEnemyEpDamage(raw, target, true, record);
             else if (effect.kind === 'epDamage' && target === this.player) {
               const override = receivedEpDamage(this.player, raw);
-              amount = override.cause ? override.amount : this.modifiedPlayerEpDamageForCard(definition, raw, this.resolvePlayerEpDamageParts(effect, context), effect, context);
+              if (override.cause && trace) trace.fixedBy = override.cause;
+              amount = override.cause ? override.amount : this.modifiedPlayerEpDamageForCard(definition, raw, this.resolvePlayerEpDamageParts(effect, context), effect, context, record);
             } else if (effect.kind === 'epHeal') amount = Math.min(target.ep, raw);
             amounts.push(amount);
           }
         }
         if (!amounts.length) { amounts.push(effect.amount); baseAmounts.push(effect.amount); }
-        return { amounts, baseAmounts, targetCount: targets.length, times: this.cardPreviewEffectTimes(definition, effect), chance: this.effectChance(effect, context) };
+        return { amounts, baseAmounts, traces, targetCount: targets.length, times: this.cardPreviewEffectTimes(definition, effect), chance: this.effectChance(effect, context) };
       },
     }) };
   }
@@ -6595,10 +6597,18 @@ export class BattleScene extends Phaser.Scene {
 
     let passiveBonus = 0;
     if (cardHit) {
-      for (const entry of this.relicTriggersForTiming(EFFECT_TIMINGS.Passive)) passiveBonus += passiveCardEpBonus(entry.trigger);
+      for (const entry of this.relicTriggersForTiming(EFFECT_TIMINGS.Passive)) {
+        const bonus = passiveCardEpBonus(entry.trigger);
+        if (trace && bonus) (trace.additions ??= []).push({ relic: entry.relic.id, amount: bonus });
+        passiveBonus += bonus;
+      }
       for (const [status, count] of this.player.statuses) {
         if (count <= 0) continue;
-        for (const trigger of STATUS_DESCRIPTIONS[status].triggers) passiveBonus += passiveCardEpBonus(trigger);
+        for (const trigger of STATUS_DESCRIPTIONS[status].triggers) {
+          const bonus = passiveCardEpBonus(trigger);
+          if (trace && bonus) (trace.additions ??= []).push({ status, amount: bonus });
+          passiveBonus += bonus;
+        }
       }
     }
     let multiplier = 1;
@@ -6628,7 +6638,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private modifiedPlayerEpDamageForCard(
-    definition: CardDefinition, amount: number, parts: EpDamagePart[], damageEffect: EffectDefinition, context: BattleEventContext,
+    definition: CardDefinition, amount: number, parts: EpDamagePart[], damageEffect: EffectDefinition, context: BattleEventContext, trace?: DamageTrace,
   ): number {
     // Predict only guaranteed arousal applications before this particular hit. In particular,
     // unlessPlayerOrgasm effects run after normal self damage and must not raise its multiplier.
@@ -6640,33 +6650,31 @@ export class BattleScene extends Phaser.Scene {
     });
     for (const effect of this.cardEffectsInExecutionOrder(definition)) {
       if (effect === damageEffect) break;
-      if (effect.kind !== 'status' || !effect.status || !this.isArousalStatus(effect.status)) continue;
+      if (effect.kind !== 'status' || (effect.statusGroup !== 'arousal' && (!effect.status || !this.isArousalStatus(effect.status)))) continue;
       if (effect.onlyDuringPlayerTurn && !this.isPlayerTurn) continue;
       if (effect.unlessPlayerOrgasm && context.cardOrgasmStart !== undefined && this.player.orgasmsThisBattle > context.cardOrgasmStart) continue;
       if (!this.effectTargets({ ...effect, targetConditions: undefined }, context).includes(this.player)) continue;
       if (!evaluateConditions(effect.targetConditions, projectedContext)) continue;
-      const statusDefinition = STATUS_DESCRIPTIONS[effect.status];
-      if (!statusDefinition.allowedOwners.includes('player') || !statusTargetAllowed(projected, effect.status)) continue;
       const repeats = this.effectRepeatCount(effect, projectedContext);
       for (let repeat = 0; repeat < repeats; repeat++) {
         const repeatContext = this.effectRepeatContext(effect, projectedContext, repeat);
         if (effect.chance !== undefined && this.effectChance(effect, repeatContext) < 1) continue;
-        const stacks = effect.stacks ?? (effect.randomAmount ? Math.ceil(effect.randomAmount.min) : this.effectAmount(effect, projected));
-        if (stacks <= 0 || (statusDefinition.singleStack && projected.hasStatus(effect.status))) continue;
+        const amount = effect.randomAmount ? Math.ceil(effect.randomAmount.min) : this.effectAmount(effect, projected);
+        const next = effect.statusGroup ? raisedGroupStatus(projected.statuses, effect.statusGroup, amount) : effect.status;
+        if (!next || (!effect.statusGroup && (effect.stacks ?? amount) <= 0)) continue;
+        const statusDefinition = STATUS_DESCRIPTIONS[next];
+        if (!statusDefinition.allowedOwners.includes('player') || !statusTargetAllowed(projected, next)) continue;
+        if (statusDefinition.singleStack && projected.hasStatus(next)) continue;
         if (!evaluateConditions(statusDefinition.applyConditions, { ...repeatContext, actor: projected, statusOwner: projected })) continue;
         const current = this.highestStatusInGroup(projected, 'arousal');
-        const next = this.nextArousalStatus(current, effect.status);
         if (current) projected.statuses.delete(current);
         projected.statuses.set(next, 1);
       }
     }
 
-    return this.finalEpDamage(
-      amount,
-      this.epDamageMultiplierForArousal(this.highestStatusInGroup(projected, 'arousal'))
-      * this.playerNonArousalEpDamageMultiplier()
-      * this.playerSensitivityEpDamageMultiplier(parts),
-    );
+    const multiplier = this.playerEpDamageMultiplier(parts, trace, projected);
+    if (trace) trace.multiplier = multiplier;
+    return this.finalEpDamage(amount, multiplier);
   }
 
   private finalEpDamage(baseAmount: number, multiplier: number): number {
@@ -6676,8 +6684,8 @@ export class BattleScene extends Phaser.Scene {
     return integerAbove - damage <= Number.EPSILON * damage ? integerAbove : Math.floor(damage);
   }
 
-  private playerEpDamageMultiplier(parts: EpDamagePart[] = ['M'], trace?: DamageTrace): number {
-    const status = this.currentPlayerArousalStatus();
+  private playerEpDamageMultiplier(parts: EpDamagePart[] = ['M'], trace?: DamageTrace, projected?: Player): number {
+    const status = projected ? this.highestStatusInGroup(projected, 'arousal') : this.currentPlayerArousalStatus();
     const arousal = this.epDamageMultiplierForArousal(status);
     if (status && arousal !== 1) trace?.factors.push({ status, multiplier: arousal });
     return arousal * this.playerNonArousalEpDamageMultiplier(trace) * this.playerSensitivityEpDamageMultiplier(parts, trace);
@@ -6996,9 +7004,8 @@ export class BattleScene extends Phaser.Scene {
     return STATUS_DESCRIPTIONS[status]?.exclusiveGroup === 'arousal';
   }
 
-  private applyExclusiveStatus(target: Player | Enemy, status: StatusEffect, group: string): StatusApplicationResult {
+  private applyExclusiveStatus(target: Player | Enemy, nextStatus: StatusEffect, group: string): StatusApplicationResult {
     const currentStatus = this.highestStatusInGroup(target, group);
-    const nextStatus = this.nextStatusForGroup(currentStatus, status, group);
     if (currentStatus === nextStatus) {
       return {
         label: `${nextStatus} already active`,
@@ -7026,21 +7033,6 @@ export class BattleScene extends Phaser.Scene {
     };
   }
 
-  private nextPlayerArousalStatus(status: StatusEffect): StatusEffect {
-    return this.nextArousalStatus(this.currentPlayerArousalStatus(), status);
-  }
-
-  private nextArousalStatus(current: StatusEffect | undefined, incoming: StatusEffect): StatusEffect {
-    return this.nextStatusForGroup(current, incoming, 'arousal');
-  }
-
-  private nextStatusForGroup(current: StatusEffect | undefined, incoming: StatusEffect, group: string): StatusEffect {
-    const incomingRank = STATUS_DESCRIPTIONS[incoming]?.groupRank ?? 1;
-    const currentRank = current ? STATUS_DESCRIPTIONS[current]?.groupRank ?? 0 : 0;
-    const nextRank = current ? Math.min(this.maxStatusGroupRank(group), currentRank + incomingRank) : incomingRank;
-    return this.statusForGroupRank(group, nextRank) ?? incoming;
-  }
-
   private highestStatusInGroup(target: Player | Enemy, group: string): StatusEffect | undefined {
     let selected: StatusEffect | undefined;
     let selectedRank = -1;
@@ -7052,17 +7044,6 @@ export class BattleScene extends Phaser.Scene {
       }
     }
     return selected;
-  }
-
-  private statusForGroupRank(group: string, rank: number): StatusEffect | undefined {
-    return (Object.entries(STATUS_DESCRIPTIONS) as [StatusEffect, StatusDefinition][])
-      .find(([, definition]) => definition.exclusiveGroup === group && definition.groupRank === rank)?.[0];
-  }
-
-  private maxStatusGroupRank(group: string): number {
-    return (Object.values(STATUS_DESCRIPTIONS) as StatusDefinition[])
-      .filter((definition) => definition.exclusiveGroup === group)
-      .reduce((max, definition) => Math.max(max, definition.groupRank ?? 0), 0);
   }
 
   private async selectRetainedCards(): Promise<Set<string>> {
@@ -8000,12 +7981,13 @@ export class BattleScene extends Phaser.Scene {
         }
       }
       if (rule && this.statusRuntime.hadNoOrgasms(rule.turns)) {
-        await this.applyStatusToCombatantWithTriggers(this.player, rule.status, rule.stacks, { source: 'status', status });
+        const applied = rule.statusGroup ? raisedGroupStatus(this.player.statuses, rule.statusGroup, rule.stacks) : rule.status;
+        if (applied) await this.applyStatusToCombatantWithTriggers(this.player, applied, rule.statusGroup ? 1 : rule.stacks, { source: 'status', status });
       }
     }
     await this.applyRelicTriggerBatch(idleOrgasmRelicApplications(this.player, this.statusRuntime).map(({ relic, rule }) => ({
         relic,
-        trigger: { timing: EFFECT_TIMINGS.TurnStart, effects: [makeEffect('status', 'player', rule.stacks, { status: rule.status })] },
+        trigger: { timing: EFFECT_TIMINGS.TurnStart, effects: [makeEffect('status', 'player', rule.stacks, { status: rule.status, statusGroup: rule.statusGroup })] },
       })));
     await this.runStatusTriggersForTiming(EFFECT_TIMINGS.TurnStart, { player: this.player });
 

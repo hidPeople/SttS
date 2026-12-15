@@ -56,7 +56,8 @@ export class TipPanel extends Phaser.GameObjects.Container {
 
   show(text: string, relatedCards: readonly string[] = [], inline: readonly InlineTip[] = []): void {
     const opening = !this.visible;
-    const linksChanged = inline.length !== this.inlineTips.length || inline.some(({ start, end, description }, i) =>
+    const linksChanged = inline.length !== this.inlineTips.length || inline.some(({ start, end, description, kind }, i) =>
+      kind !== this.inlineTips[i].kind ||
       start !== this.inlineTips[i].start || end !== this.inlineTips[i].end || description !== this.inlineTips[i].description);
     const changed = linksChanged || text !== this.content || relatedCards.length !== this.cardLinks.length
       || relatedCards.some((id, index) => id !== this.cardLinks[index]);
@@ -151,9 +152,11 @@ export class TipPanel extends Phaser.GameObjects.Container {
       for (const span of line) {
         const width = measure(span);
         const cardLink = span.term?.startsWith('card:');
-        if (cardLink) ctx.fillStyle = this.light ? '#78579c' : '#dbc2ff';
+        const damage = span.term?.startsWith('inline:') ? this.inlineTips[Number(span.term.slice(7))]?.kind : undefined;
+        if (damage) ctx.fillStyle = damage === 'EP' ? '#ff82b9' : '#ed4049';
+        else if (cardLink) ctx.fillStyle = this.light ? '#78579c' : '#dbc2ff';
         else if (this.light) ctx.fillStyle = '#242026';
-        else if (span.term) ctx.fillStyle = span.term.startsWith('inline:') || span.term in CARD_SYSTEM_TERMS ? '#99d6ff' : '#ffaace';
+        else if (span.term) ctx.fillStyle = span.term.startsWith('part:') || span.term.startsWith('inline:') || span.term in CARD_SYSTEM_TERMS ? '#99d6ff' : '#ffaace';
         else ctx.fillStyle = span.secondary ? '#f4c5d9' : '#fff9fc';
         paintCanvasText(ctx, span.text, x, y + (font + 7) / 2, font + (span.heading ? 2 : 0), !!span.heading, resolution);
         if (span.term && (!this.light || cardLink)) this.links.push({ id: span.term, box: new Phaser.Geom.Rectangle(x, y, width, font + 7) });

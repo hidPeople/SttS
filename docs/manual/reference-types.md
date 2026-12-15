@@ -284,7 +284,7 @@
 | <code>percentOf</code> | 任意 | <code>EffectPercentOf</code> | 基準値×amount。epDamageは端数を保持し、他は切上げ。直接割合設定の2種には使用しない。 |
 | <code>ratioBase</code> | 任意 | <code>EpRatioBase</code> | setEpRatio/setEpReserveRatio専用。省略時playerMaxEp。選択した基準値×amountを切捨て、繰返し時は毎回再取得。 |
 | <code>status</code> | 任意 | <code>StatusEffect</code> | statuses.ts / STATUS_DESCRIPTIONS（StatusEffect）。status時必須。removeStatusの解除対象、部位別追加カードの原因状態にも使用。 |
-| <code>statusGroup</code> | 任意 | <code>string</code> | removeStatus用: 状態定義のexclusiveGroupに一致する状態をまとめて解除。 |
+| <code>statusGroup</code> | 任意 | <code>string</code> | exclusiveGroup名。status は amount 段階上げ、removeStatus はグループを解除。status と排他。 |
 | <code>stacks</code> | 任意 | <code>number</code> | status用: 正の整数。省略時は計算済みamountを付与数とする。 |
 | <code>attackAttribute</code> | 任意 | <code>AttackAttribute</code> | types.ts / AttackAttribute → DAMAGE_SPRITE_EFFECTS。攻撃演出の属性。strike/slash/slice/love/blackLove/mucus/aphrodisiacMucus。 |
 | <code>epDamageParts</code> | 任意 | <code>EpDamagePart[]</code> | types.ts / EP_DAMAGE_PARTS。EP攻撃の部位: A/B/C/V/M。複数指定可。 |
@@ -494,7 +494,8 @@
 | <code>trackActiveTurns</code> | 任意 | <code>boolean</code> | 有効だったプレイヤーターン数をラン全体で記録する。 |
 | <code>idleOrgasmsRule</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | 直前の指定ターン数に絶頂がない場合、開始時に状態を付与。 |
 | <code>idleOrgasmsRule.turns</code> | 親を設定時必須 | <code>number</code> |  |
-| <code>idleOrgasmsRule.status</code> | 親を設定時必須 | <code>StatusEffect</code> | statuses.ts / STATUS_DESCRIPTIONS（StatusEffect） |
+| <code>idleOrgasmsRule.status</code> | 任意 | <code>StatusEffect</code> | statuses.ts / STATUS_DESCRIPTIONS（StatusEffect） |
+| <code>idleOrgasmsRule.statusGroup</code> | 任意 | <code>string</code> |  |
 | <code>idleOrgasmsRule.stacks</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>spreadRule</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>spreadRule.appliedStatuses</code> | 任意 | <code>StatusEffect[]</code> | プレイヤー所持中、この状態が敵へ付与されたら同じ状態を伝播。 |
@@ -1110,7 +1111,7 @@
 | <code>triggers</code> | 必須 | <code>RelicTriggerDefinition[]</code> |  |
 | <code>statusConsumptionBonus</code> | 任意 | <code>Partial&lt;Record&lt;import("C:/Git/repos/SttS/src/data/statuses").StatusEffect, number&gt;&gt; &#124; undefined</code> |  |
 | <code>epDamageTakenMultiplierPerOrgasm</code> | 任意 | <code>number &#124; undefined</code> |  |
-| <code>idleOrgasmsRule</code> | 任意 | <code>{ turns: number; status: StatusEffect; stacks: number; } &#124; undefined</code> |  |
+| <code>idleOrgasmsRule</code> | 任意 | <code>{ turns: number; status?: StatusEffect; statusGroup?: string; stacks: number; } &#124; undefined</code> |  |
 | <code>counter</code> | 任意 | <code>number</code> |  |
 | <code>flavors</code> | 任意 | <code>BattleFlavorSet</code> | types.ts / FLAVOR_EVENTS → BattleFlavorSet |
 

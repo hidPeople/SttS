@@ -34,7 +34,7 @@
 | chooseEffect | 0、player、choicesとtextId必須 | player対象のdrawCards・block・energyGainを2～3件から選択。任意のgrowthUses回まで未選択効果に基本amountを加算。カード個体の成長にはカード使用文脈が必要 |
 | clearConnections | 0、敵対象、connectionParts必須 | M/V/Aの指定部位の挿入・侵入を全解除。解除状態に紐付く引き抜く・排出も全ゾーンから除外 |
 | addCardToHand | 非負の整数、player、cardId必須 | 指定カードを追加。特殊派生はcardAddVariant |
-| status | 正の付与量、status必須 | stacksがあればamountより優先。状態定義の付与制約に従う |
+| status | 正の整数、status と statusGroup のどちらか一方 | status は指定状態を付与（stacks 優先）。statusGroup は現在の段階に amount を加算（stacks は指定不可）。どちらも付与先の制約に従う |
 | removeStatus | 0、statusまたはstatusGroup | 指定状態／排他グループを解除。状態trigger文脈では元状態を使う省略形も可 |
 | discardHand | 0、player | 手札全体を捨てる |
 | setEp / setEpReserve | 非負、player | 現在EP／下限を固定値へ。切上げ後に有効最大EPまで制限 |
@@ -42,6 +42,12 @@
 | retainBlock | 0、player | ターンをまたぐブロック保持 |
 
 EP直接設定は絶頂を発生させません。現在EPを下限より下へ変更すると下限も下がり、下限を現在EPより上へ変更すると現在EPも上がります。ratioBaseは playerMaxEp / playerCurrentEp / playerEpReserve（いずれも実行直前の値）。繰り返しなら毎回基準値を取得します。
+
+### 欲情Lvを上げる場合と指定する場合
+
+- `effect('status', 'player', 2, { statusGroup: 'arousal' })` は現在の欲情Lvに2を足し、上限で止まります。Lv1ならLv3へ直接変化し、途中のLv2の付与処理は走りません。
+- `effect('status', 'player', 1, { status: 'Horny' })` は現在の段階にかかわらずLv1を指定します。Lv3からもLv1に戻り、その場合に上昇時の効果は発動しません。
+- どちらも付与先の条件に従います。失神中は欲情Lv1以上になりません。
 
 ### 効果の追加項目
 
@@ -467,7 +473,7 @@ PLAYER_PORTRAIT.battleScaleは画像全体の共通倍率です。[立ち絵設�
 
 敵の頭上の予告を左クリックすると、その敵の行動詳細が開きます。もう一度クリックするか、予告とTipsからカーソルを離すと閉じます。状態名にカーソルを合わせると、敵固有の追加効果も含めた説明を読めます。
 
-詳細は選択済みの行動の `label` と `effects` から日英で生成します。行動の成功率と個別効果の確率は別々に表示し、スタック補正があれば現在値、基本値と加算量を示します。ダメージは現在の状態での1回分を表示し、補正で数値が上がったときだけ合計倍率を添えます。数値にカーソルを合わせると、減少や端数処理で数値が変わらなかった場合も含め、倍率の内訳や固定値の要因を確認できます。乱数は範囲で示します。先に動く敵や行動中の状態変化によって実際の結果は変わります。
+詳細は選択済みの行動の `label` と `effects` から日英で生成します。行動の成功率と個別効果の確率は別々に表示し、スタック補正があれば現在値、基本値と加算量を示します。ダメージは現在の状態での1回分を表示し、補正で数値が上がったときだけ合計倍率を添えます。数値にカーソルを合わせると、減少や端数処理で数値が変わらなかった場合も含め、倍率の内訳や固定値の要因を確認できます。EPはピンク、HPは濃い赤で表示します。部位の略号（V、Cなど）は青字で、ホバーすると部位の既定名が表示されます。乱数は範囲で示します。先に動く敵や行動中の状態変化によって実際の結果は変わります。
 
 強制行動の絶頂余韻には、休みを取り消す状態の `enemyIntentOverride.cancelAftershocks` と、再度の絶頂で付与する `ENEMY_AFTERSHOCKS_OVERLOAD` の情報も表示します。
 
@@ -510,7 +516,7 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingは使�
 | visuals.appliedLabel | 任意 | 付与名は `name` の現在言語。省略時は効果定義から選色。付与中の効果を解除時の効果より優先し、同じ段階では濃いピンク（EPダメージ増加・絶頂時の不利益・欲情Lv上昇など）、赤（HPダメージ増加・エナジーやドローの制限）、青（回復・軽減など）の順。該当効果がなくても青で表示。`pink`・`red`・`blue` で個別指定、`hidden` で非表示。`connection` は濃いピンク固定でプレイヤーの部位座標から出現し、`epDamageParts` の先頭に M・V（左へ）または A（右へ）が必須。 |
 | iconImage | 任意 | 画像を共有するStatusEffectのID（拡張子不要）。省略時は自身のID.png。詳しくは[状態異常アイコン](../manual/assets.md#状態異常アイコン) |
 | iconText / iconColor | 任意 | 画像未配置・読込失敗時のアイコン文字／数値色。未指定時はUIの代替表示 |
-| exclusiveGroup / groupRank | 任意 | 同系列の排他・段階管理。正の整数は上昇段階数。プレイヤー用の同一グループに1つだけ、初期状態として0を指定可能。省略時は初期状態なし |
+| exclusiveGroup / groupRank | 任意 | 同系列の排他・段階管理。groupRank はその状態が表す段階。プレイヤー用の同一グループに1つだけ、初期状態として0を指定可能。省略時は初期状態なし |
 | singleStack / durationTurns | 任意 | 単一化／残りターン。正の整数は再付与で指定値に更新。敵ターン中に付与した場合、次のプレイヤーターン開始時は残りターンを維持する。`'stacks'` は付与数を加算し、次のプレイヤーターン開始時から1ずつ減らす |
 | noticeLevel | 任意 | normal / important。省略normal。付与・変化・解除の通知種類 |
 | blockedFlavorKinds / flavors | 任意 | 抑制するログ種類／この状態の文章 |
@@ -529,7 +535,7 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingは使�
 | hpDrainProgress | count必須（正の回数）。nextStatus任意。達成時、指定状態へ変化、未指定なら解除 |
 | preventTurnStartEpRecovery | trueでターン開始時のEPと下限の自然減少を止める |
 | trackActiveTurns | 有効だったプレイヤーターン数をラン全体で累計 |
-| idleOrgasmsRule | turns・status・stacks全て必須。直前の指定ターン数に絶頂がなければ付与 |
+| idleOrgasmsRule | turns・stacks と status または statusGroup が必須。直前の指定ターン数に絶頂がなければ、指定状態を付与するか、指定グループを stacks 段階上昇 |
 | spreadRule.appliedStatuses | プレイヤーがこの状態の間、指定状態が敵へ付いたら伝播 |
 | spreadRule.checkAtTurnStart | trueならプレイヤーのターン開始時にも、appliedStatusesのいずれかを持つ生存中の敵へ伝播。伝播済みの敵の残りターンはそのまま |
 | spreadRule.cardSelfEpDamageParts | 指定部位への正のEP自傷カードで伝播。補正後0でも対象 |
@@ -583,7 +589,7 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 - epDamageTakenMultiplierPerOrgasm：正の数値、省略1。被EPダメージへ「設定倍率 ** プレイヤーのラン累計絶頂回数」を乗算します。部位別の初期絶頂回数とは独立し、戦闘を越えて保持、newGameでリセットします。カード自傷にも適用され、既存の丸め規則・receivedEpDamageによる固定値処理は維持します。
 説明文には {relicEpDamageMultiplier} を記述でき、当該レリックの現在倍率に置換します（戦闘・報酬画面共通、小数点以下3桁まで、不要な末尾0は省略）。実ダメージの計算精度は変更しません。倍率用のラン累計絶頂回数は部位別絶頂合計とは別で、複数部位の同時絶頂でも1回加算します。デバッグの「能力値操作」→「累計絶頂回数（感度倍率用）」で直接編集でき、部位別の成長記録は変更しません。
 
-- idleOrgasmsRule：turns・status・stacksを指定（回数・量は正の整数）。現在の戦闘で直前の指定数の完了ターン全てに絶頂がなければ、未付与の状態をターン開始時に付与します。履歴不足では発動せず、履歴は次の戦闘に持ち越しません。付与は状態のturnStartフックより前なので、新しい状態もそのターンから発動します。
+- idleOrgasmsRule：turns・stacks と status または statusGroup を指定（回数・量は正の整数）。現在の戦闘で直前の指定数の完了ターン全てに絶頂がなければ、ターン開始時に未付与の状態を付与します。statusGroup の場合は現在の段階に stacks を足します。履歴不足では発動せず、履歴は次の戦闘に持ち越しません。付与は状態のturnStartフックより前なので、新しい状態もそのターンから発動します。
 
 発情状態の継続・解除はSTATUS_DESCRIPTIONS.TurnedOnで編集します。remainによる戦闘間引継ぎ、consumeEachTurnによる自然消費、singleStackによる再付与防止を組み合わせ、turnStartで状態付与、playerOrgasmで自身をremoveStatusする構成です。契約の淫紋の効果量・判定はRELIC_DEFINITIONS.contractSigil、初期所持順はPLAYER_DEFINITION.relics、チュートリアル中の除外はEVENT_BATTLES.prologue.excludedRelicIdsで設定します。
 
@@ -696,6 +702,8 @@ sample: defineCard({
 
 `connection`に`fallbackPart`がないカードは、`parts`に対応する挿入状態名を使用条件として表示し、各状態名にTipsを付けます。いずれかの状態があれば接続条件を満たします。`cardsPlayedThisTurn: eq 0`は「このターン、カード未使用」と表示します。`repeatSequence`は消費、子効果、最大繰り返し回数の順に改行して表示し、子効果の予測値・強調・Tipsも保持します。これらの表示変更は実行順や使用可否の判定を変更しません。
 
+手札のHPダメージは濃い赤、EPダメージは自傷も含めてピンクです。数字にカーソルを合わせると加算・倍率・固定値の要因を確認できます。カード使用中の確定した欲情Lv上昇も自傷の予測に反映します。山札などの基準表示には戦闘中の補正を含めません。
+
 欲情Lvを上げる効果は、現在の段階や付与可否にかかわらず、手札でも山札と同じ上昇段階数で表示します。発動条件の文言も共通です。
 
 手札のEP自傷値とフレーバーの`playerWillOrgasm`は、共通の倍率予測を使います。ムラムラ系の付与・強化は、当該自傷より前の実行順で、対象条件・付与条件・ターン制限を満たし、確実に発生するものだけを先取りします。`unlessPlayerOrgasm: true`の付与は通常の自傷より後なので、その自傷の倍率には含めません。使用不可の手札も同じ予測を表示します。
@@ -771,7 +779,7 @@ CARD_TEXT_PHRASESは用途に応じて差し込み値が異なります。
 | random / chance / probability / repetitions / repeat / condition | value |
 | percent | value、base |
 | supplement | target、value |
-| arousalGain | arousalLevel（共通用語）、levels（付与する状態のgroupRank）。手札でも山札と同じ説明を使用 |
+| arousalGain | arousalLevel（共通用語）、levels（statusGroup の上昇量 amount）。手札でも山札と同じ説明を使用 |
 | energyGain / energyLoss | amount、repeat |
 | blockToHpDamageAmount | amount（消費ブロックと同量のHP攻撃）、target。手札の計算済み表示専用 |
 | fractionalSelfEpDamage / keywordSeparator / turnOnly / turnStart / eachTarget / allConnections | 差し込みなし |
@@ -1492,6 +1500,8 @@ APIのない静的Web配信では従来どおりブラウザ内保存です。�
 TS欄の入力はブラウザに保存するだけで、自動解析しません。「入力を解析してフォームへ反映」を押すと、その時点の内容をフォームと下書きへ反映します。未反映入力がある状態で別の項目・タブへ移る際は、破棄確認を表示します。ただし、既に解析・反映を実行中の入力は処理を続けたまま移動できます。承認すると未反映のTS入力だけを破棄して移動し、キャンセルすると入力と現在の表示を保ちます。同じ場所にある「未反映のTS入力を破棄」でも入力を取り消せます。フォームに反映済みの下書きはどちらでも残ります。入力を元の文章に戻した場合も未反映扱いを解除します。整合チェック・本体適用の前には、反映か破棄を選んでください。フォーム変更後にTS表示を見たい場合は「実装結果を更新」を押します。古いTS表示による上書きを防ぐため、表示更新まではTS欄を読み取り専用にします。
 
 ## 入力のガードと警告
+
+効果の種類を `status` にして、段階を上げたい場合はオプションに `statusGroup` を追加し、`status` と `stacks` を外します。`arousal` を指定し、`amount` を2にすると欲情Lvが2段階上がります。特定の段階にしたい場合は `status` に状態IDだけを指定します。カードプレビューは日英の基準値を表示し、戦闘時の補正や数値ホバーはゲームで確認します。
 
 状態異常の `exclusiveGroup` で同系列を指定し、`groupRank` を0にすると、その系列の初期状態になります。プレイヤー用に各系列1つまで設定してください。戦闘開始時、ロード時、上位の解除時にその系列が空なら自動で戻ります。欲情Lvの説明には次の段階名が自動で入るので、導入文は `tipFlavor` に入力します。戦闘中の段階変化はゲームで確認してください。
 

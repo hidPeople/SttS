@@ -60,6 +60,10 @@ export function conditionPhrase(c: ConditionDefinition, catalog: TipCatalog, lan
   return [who, localize(CARD_CONDITION_NAMES[c.kind], lang), ...details, ...comparison].filter(v => v !== undefined).join(' ');
 }
 
+export function groupLevelName(group: string, lang: Language): string {
+  return group === 'arousal' ? localize(CARD_SYSTEM_TERMS.arousalLevel.name, lang) : group;
+}
+
 export function actionText(e: EffectDefinition, catalog: TipCatalog, lang: Language, ownerId?: StatusEffect,
   timing: EffectTiming = 'passive', preview?: { target: string; amount: string }): string {
   const ja = lang === 'ja';
@@ -85,8 +89,9 @@ export function actionText(e: EffectDefinition, catalog: TipCatalog, lang: Langu
   const timedEnemyStatus = e.kind === 'status' && applied && e.target === 'allEnemies' && !targetFilter.length && statusUsesTurns(applied) && !e.tipAction;
   let action: string;
   if (e.tipAction && typeof e.tipAction !== 'boolean') action = expandDescriptionText(localize(e.tipAction, lang), { triggers: [{ timing, effects: [e] }] }, lang);
-  else if (e.kind === 'status' && applied?.exclusiveGroup === 'arousal') {
-    action = choose('your Arousal Level rises by ' + applied.groupRank + '.', '欲情Lvが' + applied.groupRank + '段階上がる。');
+  else if (e.kind === 'status' && e.statusGroup) {
+    const level = groupLevelName(e.statusGroup, lang);
+    action = choose('your ' + level + ' rises by ' + amount + '.', level + 'が' + amount + '段階上がる。');
   } else if (timedEnemyStatus) {
     const turns = typeof applied.durationTurns === 'number' ? applied.durationTurns : e.stacks ?? randomRange ?? count;
     const unit = turns === 1 ? ' turn' : ' turns';

@@ -231,6 +231,8 @@ test('related terms use localized names, link through multiple levels and exclud
     SETTINGS_STATE.language = 'ja';
     assert.match(relatedTip('KeepingItTogether', context), /^欲情 Lv\.0 ｜ ヤセ我慢：\n淫紋の奥から広がる疼きになんとか耐えている……\s+・欲情Lvが上がると、ムラムラに変化する。$/);
     assert.match(relatedTip('Horny', context), /^欲情 Lv\.1 ｜ ムラムラ：\n/);
+    assert.match(relatedTip('DesperateToCum', context), /^欲情 Lv\.4\(MAX\) ｜ 快楽渇望：\n/);
+    assert.match(statusTipHeading('DesperateToCum', 'en'), /^Arousal Lv\.4\(MAX\) ｜ /);
     assert.match(relatedTip('CSensitivityLv1', context), /^クリの感度 Lv\.1：\n/);
     assert.deepEqual(termsIn('pheromones', ['pheromones']), ['Charm']);
   } finally { SETTINGS_STATE.language = previous; }

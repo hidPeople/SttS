@@ -3,7 +3,7 @@ import { localize, type Language, type LocalizedText } from './localization';
 import { RULE_TIP_TEXT } from '../data/ruleTipText';
 import { INTENT_POOL_NAMES } from '../data/intentPools';
 import { passiveCardEpBonus } from './passiveEffects';
-import { emptyTipCatalog, tipPriority, triggerTipLines, type TipCatalog } from './triggerTips';
+import { groupLevelName, emptyTipCatalog, tipPriority, triggerTipLines, type TipCatalog } from './triggerTips';
 import type { StatusEffect, StatusOwner } from './types';
 
 export { descriptionValues, expandDescriptionText } from './descriptionReferences';
@@ -61,12 +61,16 @@ export function ruleDescription(template: LocalizedText | undefined, definition:
     }
     const idle = definition.idleOrgasmsRule;
     if (playerEffects && idle && !body.includes('{value:idleOrgasmsRule.')) {
-      const name = '{status:' + idle.status + '.name}';
-      const stacks = idle.stacks > 1 ? ' ×' + idle.stacks : '';
-      const applied = catalog.statuses[idle.status];
-      if (applied?.exclusiveGroup === 'arousal') line('{idleOrgasmsRule}', ja ? 'ターン開始時、直前の' + idle.turns + 'ターンに一度も絶頂していなければ、欲情Lvが' + applied.groupRank + '段階上がる。' : 'At turn start, if you went the last ' + idle.turns + ' turns without an orgasm, your Arousal Level rises by ' + applied.groupRank + '.');
-      else line('{idleOrgasmsRule}', ja ? (idle.turns + 'ターンの間イかずにいると、' + name + stacks + 'を付与する。')
-        : ('After ' + idle.turns + ' turns without an orgasm, gain ' + name + stacks + '.'));
+      if (idle.statusGroup) {
+        const level = groupLevelName(idle.statusGroup, language);
+        line('{idleOrgasmsRule}', ja ? 'ターン開始時、直前の' + idle.turns + 'ターンに一度も絶頂していなければ、' + level + 'が' + idle.stacks + '段階上がる。'
+          : 'At turn start, if you went the last ' + idle.turns + ' turns without an orgasm, your ' + level + ' rises by ' + idle.stacks + '.');
+      } else if (idle.status) {
+        const name = '{status:' + idle.status + '.name}';
+        const stacks = idle.stacks > 1 ? ' ×' + idle.stacks : '';
+        line('{idleOrgasmsRule}', ja ? (idle.turns + 'ターンの間イかずにいると、' + name + stacks + 'を付与する。')
+          : ('After ' + idle.turns + ' turns without an orgasm, gain ' + name + stacks + '.'));
+      }
     }
     for (const [id, count] of Object.entries(definition.statusConsumptionBonus ?? {})) {
       const name = '{status:' + id + '.name}';
