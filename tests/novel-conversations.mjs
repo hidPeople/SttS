@@ -62,6 +62,32 @@ function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample',
   return {c,scene,tweens,sounds,complete:()=>tweens.at(-1).onComplete()};
 }
 
+test('ordinary defeat keeps the artwork, releases novel input and applies the penalty only once', async () => {
+  const h = setup(null, false, 'defeatSlime');
+  h.c.keepBackdrop = true;
+  h.complete();
+  h.c.next();
+  h.complete();
+  assert.equal(await h.c.finished, true);
+  assert.equal(h.c.controls.destroyed, true);
+  assert.equal(h.c.root.active, true);
+  assert.equal(h.c.window.active, false);
+  const changes = [];
+  const Scene = new Function('USER_SETTINGS', 'RUN_STATE', 'snapshotRunState', 'CONVERSATION_EVENTS', 'applyDefeatStatuses',
+    classCode('src/scenes/DefeatEventScene.ts', 'DefeatEventScene', ['finishConversation', 'captureRunSave']) + ';return DefeatEventScene;')(
+    new UserSettingsStore(), RUN_STATE, () => structuredClone(RUN_STATE),
+    {defeatSlime:{defeatStatuses:[{effect:'TurnedOn',stacks:1}]}}, statuses => changes.push(...statuses));
+  const scene = new Scene();
+  Object.assign(scene,{conversationId:'defeatSlime',normalDefeat:true,completion:'title',showDefeatChoices:()=>changes.push('choices')});
+  scene.finishConversation();
+  scene.finishConversation();
+  assert.deepEqual(changes,[{effect:'TurnedOn',stacks:1},'choices']);
+  const captured = scene.captureRunSave();
+  assert.equal(captured.scene,'defeat');
+  assert.equal(captured.preview.kind,'defeat');
+  assert.deepEqual(captured.sceneState,{conversationId:'defeatSlime'});
+});
+
 test('conditional pages use the visible count, log and final-page boundary', async () => {
   const h = setup(undefined, false, 'prologueDefeat1', { battleTurn: 2 });
   h.complete(); h.complete();

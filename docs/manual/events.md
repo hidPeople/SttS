@@ -41,6 +41,8 @@ Extraのイベント一覧へ出す独立イベントは、同じファイルの
 2. 同じIDで `CONVERSATION_EVENTS` に `title`、`category: 'normal'`、`gallery: true` を登録し、`defeatEnemyId` に対象の `ENEMY_DEFINITIONS` のIDを指定します。1種類の敵に1件を登録します。
 3. 複数の生存敵に登録があれば `threat` が最大の敵を採用します。同値は戦闘の配置順です。該当ゼロなら `DEFEAT_CONVERSATIONS.default` へ進みます。イベント戦闘は引き続き `EVENT_BATTLES` 側で設定します。
 
+通常敗北イベントの完了時に残す状態は、同じ会話IDの `defeatStatuses` に指定します。省略すると追加なしです。例として `defeatStatuses: [{ effect: 'TurnedOn', stacks: 1 }]` と書くと、最終ページを送り終え、次の行動を選ぶ直前に一度だけ付与します。プレイヤー用で `remain: 1` の状態を使い、スタック数は正の整数で指定します。セーブを取り消しても重ねて付与しません。再挑戦では戦闘開始時点に戻ります。プロローグ・Extraの回想では付与しません。敗北セーブの画像はイベント一覧と同じ表紙です。
+
 特殊な敗北を追加する場合は、敵別の `defeatEnemyId` の代わりに `defeatWhen` を設定します。特殊条件を上から評価し、最初の一致を敵別イベントより優先します。以下はすべて任意で、指定項目はANDです。
 
 | 項目 | 判定 |

@@ -79,7 +79,7 @@ export class ConversationWindow {
   private log?: ConversationLog;
   private hidden = false;
 
-  constructor(private scene: Phaser.Scene, readonly id: string, private blocked: () => boolean = () => false, private originalPortrait?: Phaser.GameObjects.Container, private presentation?: ConversationPresentation, initialPage = 0, context?: ConversationContext, initialBgm?: BgmSelection) {
+  constructor(private scene: Phaser.Scene, readonly id: string, private blocked: () => boolean = () => false, private originalPortrait?: Phaser.GameObjects.Container, private presentation?: ConversationPresentation, initialPage = 0, context?: ConversationContext, initialBgm?: BgmSelection, private keepBackdrop = false) {
     this.previousMusic = BGM.state.id;
     this.pages = selectConversationPages(CONVERSATIONS[id] ?? [], context);
     this.index = Math.max(0, Math.min(this.pages.length - 1, initialPage));
@@ -316,7 +316,9 @@ export class ConversationWindow {
     this.shade?.destroy();
     this.restorePortrait?.();
     this.scene.events.off('shutdown', this.cancel, this);
-    this.root.destroy(true);
+    // A following choice can keep the final artwork until scene shutdown.
+    if (completed && this.keepBackdrop) this.window.destroy();
+    else this.root.destroy(true);
     if (completed && this.originalPortrait && this.scene.sys.isActive()) void BGM.play(this.previousMusic);
     this.finish(completed);
   }

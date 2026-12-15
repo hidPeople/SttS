@@ -15,6 +15,10 @@ export interface GalleryEvent {
   condition: LocalizedText;
 }
 
+export function eventThumbnail(conversationId: string): string | undefined {
+  return CONVERSATION_EVENTS[conversationId]?.thumbnail || CONVERSATIONS[conversationId]?.find(page => page.background)?.background;
+}
+
 export function galleryEvents(): GalleryEvent[] {
   return Object.entries(CONVERSATION_EVENTS)
     .filter(([, metadata]) => metadata.gallery)
@@ -22,7 +26,7 @@ export function galleryEvents(): GalleryEvent[] {
       conversationId,
       title: metadata.title,
       category: metadata.category,
-      thumbnail: metadata.thumbnail || CONVERSATIONS[conversationId]?.find(page => page.background)?.background,
+      thumbnail: eventThumbnail(conversationId),
       condition: conversationUnlockCondition(conversationId),
     }));
 }

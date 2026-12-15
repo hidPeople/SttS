@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export function validateEventModels(root, conversations, battles, sprites) {
+export function validateEventModels(root, conversations, battles, sprites, statuses) {
   const issues = [];
   const entries = (model, name) => model.declarations.find(d => d.name === name)?.node.entries ?? [];
   const add = (model, node, message) => issues.push({ file: model.file, line: model.source.slice(0, node.start).split('\n').length, code: 'CONFIG', message });
@@ -45,8 +45,23 @@ export function validateEventModels(root, conversations, battles, sprites) {
   }
   for (const entry of entries(conversations, 'DEFEAT_CONVERSATIONS')) if (entry.node.kind === 'string' && !ids.has(entry.node.value)) add(conversations, entry.node, `敗北会話IDが未登録です: ${entry.node.value}`);
   const defeatEnemies = new Set();
+  const defaultDefeat = entries(conversations, 'DEFEAT_CONVERSATIONS').find(entry => entry.key === 'default')?.node.value;
+  const statusDefinitions = new Map((statuses ? entries(statuses, 'STATUS_DESCRIPTIONS') : []).map(({ key, node }) =>
+    [key, fields(node.args?.[0] ?? node)]));
   for (const entry of entries(conversations, 'CONVERSATION_EVENTS')) {
     const metadata = fields(entry.node);
+    if (metadata.defeatStatuses && (metadata.category?.value !== 'normal'
+        || !(metadata.defeatEnemyId || metadata.defeatWhen || entry.key === defaultDefeat))) {
+      add(conversations, metadata.defeatStatuses, 'defeatStatusesは通常の敗北イベントに指定してください。');
+    }
+    for (const status of metadata.defeatStatuses?.items ?? []) {
+      const { effect, stacks } = fields(status);
+      if (!Number.isInteger(stacks?.value) || stacks.value < 1) add(conversations, status, 'defeatStatusesのstacksは正の整数です。');
+      const def = statusDefinitions.get(effect?.value);
+      if (def && (def.remain?.value !== 1 || !def.allowedOwners?.items?.some(owner => owner.value === 'player'))) {
+        add(conversations, status, 'defeatStatusesはremainが1のプレイヤー用状態を指定してください。');
+      }
+    }
     const thumbnail = metadata.thumbnail?.value;
     if (thumbnail && (!/^(event|background)\/[^/\\]+\.png$/i.test(thumbnail) || !fs.existsSync(path.join(root, 'assets/image', thumbnail)))) {
       add(conversations, metadata.thumbnail, `${entry.key}: event/またはbackground/直下にあるPNGを指定してください: ${thumbnail}`);

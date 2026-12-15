@@ -7,10 +7,10 @@ import { BGM } from '../platform/bgm';
 import { onPrimaryClick, onButtonClick, installPointerBack, emitPrimaryClick } from '../ui/pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
 import { GAME_FONT } from '../ui/fonts';
-import { CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
+import { CachedCrayonPatch, CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
 import { ConversationWindow, preloadConversationAssets } from '../ui/conversation';
-import { DEFEAT_CONVERSATIONS, NOVEL_PRESENTATION } from '../data/conversations';
+import { CONVERSATION_EVENTS, DEFEAT_CONVERSATIONS, NOVEL_PRESENTATION } from '../data/conversations';
 import { EVENT_BATTLES } from '../data/eventBattles';
 import Phaser from 'phaser';
 import { SETTINGS_STATE, text as l, toggleLanguage, type LocalizedText } from '../models/localization';
@@ -18,7 +18,8 @@ import { resetRunState, startEventBattle } from '../models/RunState';
 import { snapshotRunState, restoreRunState, RUN_STATE } from '../models/RunState';
 import { retryableBattleAutoSave, RUN_SAVES } from '../models/runSaves';
 import { USER_SETTINGS } from '../models/userSettings';
-import { saveMenuActions } from './SaveLoadScene';
+import { applyDefeatStatuses, continueAfterDefeat, isNormalDefeat } from '../models/defeat';
+import { openSaveLoad, saveMenuActions } from './SaveLoadScene';
 import { PLAYER_DEFINITION } from '../data/player';
 import type { ConversationContext } from '../models/conversationPages';
 
@@ -50,11 +51,14 @@ export class DefeatEventScene extends Phaser.Scene {
   constructor() { super('DefeatEventScene'); }
 
   private conversationId = '';
+  private normalDefeat = false;
+  private choosingAction = false;
 
   public canShowStorageFailure(): boolean { return !this.conversation?.transitioning; }
 
   init(data: DefeatEventSceneData = {}): void {
     this.conversationId = data.conversationId ?? DEFEAT_CONVERSATIONS[data.cause ?? 'default'] ?? DEFEAT_CONVERSATIONS.default;
+    this.choosingAction = false;
     this.initialPage = data.pageIndex ?? 0;
     this.conversationContext = data.completion === 'extra' ? undefined : data.conversationContext;
   }
@@ -85,7 +89,8 @@ export class DefeatEventScene extends Phaser.Scene {
     this.createSettingsButton();
     this.createModalOverlay();
     const id = this.conversationId;
-    this.conversation = new ConversationWindow(this, id, () => this.modalOverlay.visible, undefined, (this.eventBattleId || this.nextAction) ? NOVEL_PRESENTATION : undefined, this.initialPage, this.conversationContext, data.bgm);
+    this.normalDefeat = this.completion === 'title' && !this.eventBattleId && isNormalDefeat(id);
+    this.conversation = new ConversationWindow(this, id, () => this.modalOverlay.visible, undefined, (this.eventBattleId || this.nextAction) ? NOVEL_PRESENTATION : undefined, this.initialPage, this.conversationContext, data.bgm, this.normalDefeat);
     const releaseSaveCapture = RUN_SAVES.setCaptureProvider(() => this.captureRunSave());
     this.events.once('shutdown', releaseSaveCapture);
     void this.conversation.finished.then(completed => {
@@ -95,13 +100,50 @@ export class DefeatEventScene extends Phaser.Scene {
   }
 
   private finishConversation(): void {
+    if (this.choosingAction) return;
     const firstEnding = USER_SETTINGS.markConversationSeen(this.conversationId, this.completion === 'title');
-    if (this.completion === 'battle' || this.completion === 'newGame') this.startBattle();
+    if (this.normalDefeat) {
+      this.choosingAction = true;
+      applyDefeatStatuses(CONVERSATION_EVENTS[this.conversationId]?.defeatStatuses);
+      this.showDefeatChoices();
+    } else if (this.completion === 'battle' || this.completion === 'newGame') this.startBattle();
     else if (this.completion === 'extra') this.returnToEventList();
     else this.returnToTitle(firstEnding ? this.conversationId : undefined);
   }
 
+  private showDefeatChoices(): void {
+    this.conversation = undefined;
+    this.modalOverlay.removeAll(true);
+    this.settingsButtonBg.parentContainer.setVisible(false);
+    const shade = this.add.rectangle(640, 360, 1280, 720, 0x030406, 0.52).setInteractive();
+    const panel = new CachedCrayonPatch(this, 640, 360, 680, 446, 0x242a33, 0.98, { menuPaper: true });
+    const caption = (y: number, en: string, ja: string, size = 16) =>
+      this.add.text(640, y, this.uiText(en, ja), { ...this.centerStyle(size), lineSpacing: 5,
+        color: size > 20 ? '#f8fafc' : '#c4cfe1' }).setOrigin(0.5);
+    const save = this.createButton(640, 253, 420, 46, this.uiText('Save and Give Up', 'セーブして諦める'), () => {
+      openSaveLoad(this, { mode: 'save', exitAfterSave: true, defeatId: this.conversationId,
+        onReturn: () => this.showDefeatChoices() });
+    });
+    const retry = this.createButton(640, 392, 420, 46, this.uiText('Retry Previous Battle', '直前の戦闘をやり直す'),
+      () => this.retryBattle(), this.canRetryAutoSave());
+    const accept = this.createButton(640, 464, 420, 46, this.uiText('Accept Defeat and Continue', '敗北を受け入れてこのまま続ける'), () => {
+      continueAfterDefeat();
+      this.startBattle();
+    });
+    this.modalOverlay.add([shade, panel, caption(186, 'Choose your next action', '次の行動を選択', 28), save,
+      caption(318, 'Start a new game with your current conditions to keep up to\n2 cards and 2 relics. This save cannot resume the battle.',
+        'ニューゲームで身体の状態異常を引き継ぐ代わりに、\nカードを2枚、レリックを2つまで引き継げます。\nこの敗北データからは再挑戦できません。'),
+      retry, accept, caption(522, 'Keep your conditions and face the same threat level at 50% HP.',
+        '身体の状態異常を残し、最大HPの50%で同じ危険度の戦闘に進みます。')]);
+    this.modalOverlay.setVisible(true);
+  }
+
   private captureRunSave() {
+    if (this.choosingAction) return {
+      floor: RUN_STATE.stage, scene: 'defeat' as const, run: snapshotRunState(),
+      sceneState: { conversationId: this.conversationId },
+      preview: { kind: 'defeat' as const, hp: RUN_STATE.playerHp, ep: RUN_STATE.playerEp },
+    };
     const snapshot = this.conversation?.snapshot();
     return {
       bgm: BGM.state.id, floor: RUN_STATE.stage, scene: 'novel' as const, run: snapshotRunState(),
@@ -256,6 +298,7 @@ export class DefeatEventScene extends Phaser.Scene {
   }
 
   private goBack(): void {
+    if (this.choosingAction) return;
     if (this.conversation?.transitioning) return;
     if (!this.modalOverlay?.visible) { emitPrimaryClick(this.settingsButtonBg); return; }
     playSe('back');

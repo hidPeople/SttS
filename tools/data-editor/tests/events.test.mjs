@@ -30,8 +30,18 @@ test('portrait configuration validates files, unique tags and fractional bounds 
 function validate(overrides = {}) {
   const program = programFor(root, overrides);
   const models = [conversationFile, battleFile, 'src/data/characterPortraits.ts'].map(file => analyze(program, root, file));
-  return [...models.flatMap(model => model.issues), ...validateEventModels(root, ...models)];
+  return [...models.flatMap(model => model.issues), ...validateEventModels(root, ...models, analyze(program, root, statusFile))];
 }
+
+test('normal defeat status applications reference persistent player statuses with positive stacks', () => {
+  assert.deepEqual(referenceFieldRule('effect', 'CONVERSATION_EVENTS'), ['statuses', 'key']);
+  assert.equal(numericPolicy('stacks', { declaration: 'CONVERSATION_EVENTS' }).min, 1);
+  const draft = (id, count) => validate({ [conversationFile]: read(conversationFile).replace("defeatEnemyId: 'grunt'",
+    "defeatEnemyId: 'grunt', defeatStatuses: [{ effect: '" + id + "', stacks: " + count + " }]") });
+  assert.deepEqual(draft('TurnedOn', 1), []);
+  assert.ok(draft('Charm', 0).some(i => i.message.includes('正の整数')));
+  assert.ok(draft('Charm', 1).some(i => i.message.includes('remain')));
+});
 
 test('event data allows omitted assets and editable page arrays', () => {
   assert.deepEqual(validate(), []);

@@ -154,11 +154,12 @@ function preflight() {
         analyze(currentProgram, root, 'src/data/sprites.ts'),
         analyze(currentProgram, root, 'src/data/characterPortraits.ts'),
     ])];
-    issues.push(...validateEventModels(root, analyze(currentProgram, root, 'src/data/conversations.ts'), analyze(currentProgram, root, 'src/data/eventBattles.ts'), analyze(currentProgram, root, 'src/data/characterPortraits.ts')));
+    const statusModel = analyze(currentProgram, root, 'src/data/statuses.ts');
+    issues.push(...validateEventModels(root, analyze(currentProgram, root, 'src/data/conversations.ts'), analyze(currentProgram, root, 'src/data/eventBattles.ts'), analyze(currentProgram, root, 'src/data/characterPortraits.ts'), statusModel));
     issues.push(...validateBgm(root, analyze(currentProgram, root, 'src/data/bgm.ts'), analyze(currentProgram, root, 'src/data/conversations.ts'), analyze(currentProgram, root, 'src/data/eventBattles.ts')));
     issues.push(...validateTutorialTips(analyze(currentProgram, root, 'src/data/tutorialTips.ts')));
     issues.push(...validateCardArtworkReferences(analyze(currentProgram, root, 'src/data/cardAppearance.ts')));
-    issues.push(...validateStatusIconReferences(analyze(currentProgram, root, 'src/data/statuses.ts')));
+    issues.push(...validateStatusIconReferences(statusModel));
     issues.push(...validateRelicIconReferences(analyze(currentProgram, root, 'src/data/relics.ts')));
     issues.push(...validatePortraitModels(root, analyze(currentProgram, root, 'src/data/characterPortraits.ts'), analyze(currentProgram, root, 'src/data/portraitFactors.ts')));
     issues.push(...validateBattlePresentation(root, analyze(currentProgram, root, 'src/data/battlePresentation.ts'), analyze(currentProgram, root, 'src/data/eventBattles.ts')));

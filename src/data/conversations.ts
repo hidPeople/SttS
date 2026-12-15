@@ -1,6 +1,6 @@
 import { text as l, type LocalizedText } from '../models/localization';
 import type { ConversationBackgroundTransition } from './conversationTransitions';
-import type { ConditionDefinition } from '../models/types';
+import type { ConditionDefinition, StatusApplication } from '../models/types';
 import type { SoundEffect } from './soundEffects';
 
 export interface ConversationPageCondition {
@@ -27,6 +27,7 @@ export interface ConversationEventMetadata {
   category: 'prologue' | 'normal';
   gallery: boolean;
   thumbnail?: string; // Extra一覧の表紙に使うevent/またはbackground/直下のPNG。空欄・省略時は会話の最初の背景。
+  defeatStatuses?: StatusApplication[]; // 通常敗北イベント完了時に加える、戦闘をまたぐプレイヤーの状態。
   defeatEnemyId?: string; // 通常敗北用。ENEMY_DEFINITIONSのID。生存敵のうち危険度が最も高い登録敵を採用。
   defeatWhen?: { // 特殊敗北用。敵別の会話より先に定義順で判定。各項目はAND。
     enemyIds?: string[]; // 必要な生存敵のID。重複は必要体数。ほかの敵がいても成立。
@@ -417,7 +418,7 @@ export const CONVERSATION_EVENTS: Record<string, ConversationEventMetadata> = {
   defeatAphrodisiacSlime: { title: l('Defeat (Aphrodisiac Slime):', '敗北(媚毒スライム)：'), category: 'normal', gallery: true, defeatEnemyId: 'aphrodisiacSlime' },
   defeatSlimeColony: { title: l('Defeat (Slime Colony):', '敗北(スライム群生体)：'), category: 'normal', gallery: true, defeatEnemyId: 'slimeColony' },
   defeatForcedOrgasmMachine: { title: l('Defeat (Forced Orgasm Machine):', '敗北(鬼イかせマシン)：'), category: 'normal', gallery: true, defeatEnemyId: 'ForcedOrgasmMachine' },
-  defeatDefault: { title: l('Defeat', '敗北'), category: 'normal', gallery: true },
+  defeatDefault: { title: l('Defeat', '敗北'), category: 'normal', gallery: true, thumbnail: 'background/Prison.png' },
 };
 
 /** Add cause → dialogue ID entries here as defeat variants are introduced. */

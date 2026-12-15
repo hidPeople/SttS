@@ -6,7 +6,7 @@ export const RUN_SAVE_STORAGE_KEY = 'stts.run-saves';
 export const RUN_SAVE_SLOT_COUNT = 100;
 export const RUN_SAVE_PAGE_SIZE = 10;
 
-export type RunSaveScene = 'battle' | 'reward' | 'novel';
+export type RunSaveScene = 'battle' | 'reward' | 'novel' | 'defeat';
 
 export interface RunSavePreview {
   kind: RunSaveScene;
@@ -81,7 +81,7 @@ export class RunSaveStore {
 
   list(): RunSaveSlot[] { return [...this.slots.values()].sort((a, b) => a.slot - b.slot); }
   get(slot: number): RunSaveSlot | undefined { return this.slots.get(slot); }
-  hasEligibleBodySave(): boolean { return this.list().some(save => save.run.eventBattleId !== 'prologue'); }
+  hasEligibleBodySave(): boolean { return this.list().some(save => save.scene === 'defeat'); }
   invalidateRetry(): number { this.retrySave = undefined; return ++this.battleGeneration; }
   get retryGeneration(): number { return this.battleGeneration; }
   canRetry(save: RunSaveSlot): boolean { return save === this.retrySave; }

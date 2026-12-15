@@ -17,6 +17,28 @@ function harness(name, names, dependencies = {}) {
   new Function('playSe', 'emitPrimaryClick', 'KeyboardNavigation', (back?.getText(source) ?? '') + '\n' + setup.getText(source)).call(instance, () => {}, button=>button.activate(), { for: () => ({ configure: value => { options = value; } }) });
   return { instance, options };
 }
+// Save, ordinary load and New Game share the grid, with different eligibility rules.
+{
+  const { instance } = harness('SaveLoadScene', ['canChoose', 'choose', 'loadSlot']);
+  const defeat = { scene:'defeat' };
+  for (const mode of ['save','body','load']) {
+    instance.mode = mode;
+    assert.equal(instance.canChoose(0, {scene:'battle'}), mode === 'load');
+    assert.equal(instance.canChoose(1), mode === 'save');
+    assert.equal(instance.canChoose(3, defeat), mode !== 'load');
+    for (const scene of ['battle','novel','reward']) assert.equal(instance.canChoose(2,{scene}), mode !== 'body');
+  }
+  instance.mode = 'load';
+  instance.choose(3, defeat);
+  instance.loadSlot(defeat);
+  instance.mode = 'body';
+  instance.choose(1,{scene:'novel'});
+  let opened;
+  instance.confirmCompatibility = (_slot, action) => action();
+  instance.showInheritance = slot => { opened = slot; };
+  instance.choose(3, defeat);
+  assert.equal(opened, defeat);
+}
 const textureSet = new Set(['battle-portrait']);
 const textures = { exists: key => textureSet.has(key), remove: key => textureSet.delete(key) };
 let currentSave = { preview: { image: 'old-image' } };

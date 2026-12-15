@@ -91,7 +91,7 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
       ...(e.spacing === undefined ? {} : { spacing: num(e.spacing) }) }];
   });
   run.nextBattleLogId = run.battleLogs.reduce((next, e) => Math.max(next, e.id + 1), run.nextBattleLogId);
-  let scene = ['battle', 'reward', 'novel'].includes(String(input.scene)) ? input.scene as RunSaveSlot['scene'] : bad('battle' as const);
+  let scene = ['battle', 'reward', 'novel', 'defeat'].includes(String(input.scene)) ? input.scene as RunSaveSlot['scene'] : bad('battle' as const);
   let sceneState: unknown;
   let restartedBattle = false;
   const s = object(input.sceneState);
@@ -229,6 +229,9 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
       }; else bad(undefined);
       sceneState = result;
     }
+  } else if (scene === 'defeat') {
+    // An event can be retired. Its save must never fall back to a playable battle.
+    sceneState = { conversationId: typeof s.conversationId === 'string' ? s.conversationId : undefined };
   } else if (scene === 'reward') {
     const cardIds = ids(s.cardIds, CARD_DEFINITIONS), relicIds = savedRelics(s.relicIds);
     const selectedRelicId = currentRelicId(s.selectedRelicId);

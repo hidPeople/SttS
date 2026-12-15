@@ -206,7 +206,7 @@ export class TitleScene extends Phaser.Scene {
       const fresh = this.createButton(640, 330, 390, 48, this.ui('Start Fresh', '初期状態で開始'), () => {
         resetRunState(); startScreen(this, 'BattleScene', { freshRun: true });
       });
-      const body = this.createButton(640, 395, 390, 48, this.ui('Use a Saved Body State', 'からだの状態をロードして開始'), () => {
+      const body = this.createButton(640, 395, 390, 48, this.ui('Inherit from a Defeat Save', '敗北データから引き継ぐ'), () => {
         openSaveLoad(this, { mode: 'body' });
       }, RUN_SAVES.hasEligibleBodySave());
       const cancel = this.createButton(640, 465, 180, 40, this.ui('Cancel', 'キャンセル'), () => this.closeChoice(), true, 'back');

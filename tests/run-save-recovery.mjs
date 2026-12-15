@@ -7,7 +7,7 @@ import ts from 'typescript';
 const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
 try {
-  for (const name of ['models/comboRules', 'models/runSaves', 'models/saveCompatibility', 'models/storageErrors', 'models/RunState', 'models/Deck', 'models/Combatants', 'models/statusRuntime', 'models/tutorialTips', 'data/player', 'data/enemies', 'data/cards', 'data/tutorialTips']) {
+  for (const name of ['models/defeat', 'models/comboRules', 'models/runSaves', 'models/saveCompatibility', 'models/storageErrors', 'models/RunState', 'models/Deck', 'models/Combatants', 'models/statusRuntime', 'models/tutorialTips', 'data/player', 'data/enemies', 'data/cards', 'data/tutorialTips']) {
     Object.assign(m, await server.ssrLoadModule(`/src/${name}.ts`));
   }
   const { RunSaveStore, RUN_SAVES, retryableBattleAutoSave, normalizeSave, SAVE_VERSION, createInitialRunState,
@@ -195,6 +195,64 @@ try {
   assert.equal(novel.repaired, true); assert.equal(novel.save.sceneState.pageIndex, 0);
   const reward = normalizeSave({ ...saved, scene: 'reward', sceneState: { cardIds: ['strike', 'gone'], relicIds: [], selectedCardId: 'gone' } });
   assert.deepEqual(reward.save.sceneState.cardIds, ['strike']); assert.equal(reward.save.sceneState.selectedCardId, undefined);
+  // Only completed normal losses can become a carry-over slot.
+  {
+    const store = new RunSaveStore(), storage = memory();
+    await store.initialize(storage);
+    await store.save(1, capture);
+    await store.save(2, { ...capture, scene: 'novel', sceneState: { conversationId: 'defeatGrunt', completion: 'title', pageIndex: 0 } });
+    assert.equal(store.hasEligibleBodySave(), false);
+    assert.ok(m.isNormalDefeat('defeatGrunt') && m.isNormalDefeat('defeatDefault'));
+    assert.equal(m.isNormalDefeat('prologueDefeat1'), false);
+    const lost = createInitialRunState();
+    Object.assign(lost, { battleIndex: 2, playerHp: 0, playerEp: 6, playerOrgasmCount: 9,
+      encounterEnemyIds: ['grunt'], deckIds: ['strike','strike','adapt'] });
+    lost.relicIds.push('extremeYoga','marathonRunner','lilimBlood');
+    m.restoreRunState(lost);
+    m.applyDefeatStatuses([{ effect: 'InfestedA_Slime', stacks: 2 }, { effect: 'Aftershocks', stacks: 3 },
+      { effect: 'TurnedOn', stacks: 1 }, { effect: 'TurnedOn', stacks: 1 }]);
+    const final = m.snapshotRunState();
+    assert.deepEqual(final.playerStatuses, [{effect:'InfestedA_Slime', stacks:2},{effect:'TurnedOn', stacks:1}]);
+    const image = 'data:image/webp;base64,AAAA';
+    await store.save(4, { scene:'defeat', floor:1, run:final, preview:{ kind:'defeat', image, hp:0, ep:6 },
+      sceneState:{conversationId:'defeatGrunt'} });
+    await store.initialize(storage);
+    const defeat = store.get(4);
+    assert.equal(store.hasEligibleBodySave(), true);
+    assert.equal(defeat.scene,'defeat');
+    assert.equal(defeat.preview.image,image);
+    assert.equal(defeat.compatibility,undefined);
+    assert.equal(normalizeSave({...defeat,sceneState:{conversationId:'retired'}}).save.scene,'defeat');
+    assert.deepEqual(m.inheritanceChoices(defeat.run).relics, ['extremeYoga','marathonRunner','lilimBlood']);
+    m.continueAfterDefeat();
+    assert.equal(m.currentEncounterThreat(),3);
+    assert.equal(m.RUN_STATE.playerHp,Math.ceil(PLAYER_DEFINITION.maxHp / 2));
+    assert.deepEqual(m.RUN_STATE.encounterEnemyIds,[]);
+    assert.deepEqual(m.RUN_STATE.playerStatuses,final.playerStatuses);
+    assert.deepEqual(m.RUN_STATE.deckIds,lost.deckIds);
+    const continuing = m.snapshotRunState();
+    for (const [slot, cards, relics] of [[store.get(1),[],[]], [store.get(2),[],[]], [defeat,[0,0],[]],
+      [defeat,[3],[]], [defeat,[0,1,2],[]], [defeat,[],[0,1,2]], [defeat,[],[0,0]]]) {
+      assert.equal(m.inheritDefeat(slot,cards,relics),false);
+      assert.deepEqual(m.snapshotRunState(),continuing);
+    }
+    for (let n = 0; n < 2; n++) {
+      assert.equal(m.inheritDefeat(defeat,[0,1],[0,2]),true);
+      assert.deepEqual(m.RUN_STATE.deckIds,[...PLAYER_DEFINITION.startingDeckIds,'strike','strike']);
+      assert.deepEqual(m.RUN_STATE.relicIds,[...PLAYER_DEFINITION.relics,'extremeYoga','lilimBlood']);
+      assert.equal(m.RUN_STATE.playerHp,PLAYER_DEFINITION.maxHp);
+      assert.equal(m.RUN_STATE.playerEp,0);
+      assert.equal(m.RUN_STATE.playerOrgasmCount,9);
+      assert.deepEqual(m.RUN_STATE.playerStatuses,final.playerStatuses);
+      assert.equal(m.currentEncounterThreat(),1);
+    }
+    assert.equal(m.inheritDefeat(defeat,[],[]),true);
+    assert.deepEqual(m.RUN_STATE.deckIds,PLAYER_DEFINITION.startingDeckIds);
+    assert.deepEqual(m.RUN_STATE.relicIds,PLAYER_DEFINITION.relics);
+    await store.delete(4);
+    assert.equal(store.hasEligibleBodySave(),false);
+    m.resetRunState();
+  }
   const oldStorage = memory(JSON.stringify({ version: SAVE_VERSION - 1, slots: [saved] }));
   const oldStore = new RunSaveStore(); await oldStore.initialize(oldStorage);
   assert.equal(oldStore.get(1).compatibility.repaired, true);
