@@ -1,7 +1,7 @@
 import { closeMenuPage, openMenuPage } from '../ui/menuPage';
 import { openMenuConfirmation } from '../ui/menuConfirmation';
 import { startScreen } from '../ui/navigation';
-import { playSe, repeatSe, loopIntentSe } from '../platform/soundEffects';
+import { playSe, repeatSe, loopIntentSe, type IntentSoundHistory } from '../platform/soundEffects';
 import { BLOCK_SOUND_GAP_MS, SE_MIX, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, STATUS_REMOVAL_SOUNDS, impactSound, intentAttackSound, intentSound } from '../data/soundEffects';
 import { passiveCardEpBonus } from '../models/passiveEffects';
 import { TipPanel } from '../ui/tipPanel';
@@ -7105,6 +7105,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
+    let soundHistory: IntentSoundHistory | undefined;
     for (const [index, view] of actingViews.entries()) {
       if (view.enemy.isDefeated) continue;
       const actionStart = this.time.now;
@@ -7143,11 +7144,13 @@ export class BattleScene extends Phaser.Scene {
       this.deferEnemyIntentPreviewUpdates = true;
       const intentChancePassed = this.enemyIntentChancePassed(intent, intentContext);
       const cue = intentSound(actingEnemy.definition.id, intent.id, intentChancePassed);
+      const choices = cue && typeof cue === 'object' && 'choices' in cue ? cue.choices : undefined;
+      if (soundHistory?.choices !== choices) soundHistory = choices ? { choices } : undefined;
       const repeat = cue && intentChancePassed && intent.effects.some(effect =>
         effect.kind === 'status' && effect.target === 'player' && effect.status &&
         REPEAT_INTENT_UNTIL_APPLIED.includes(effect.status));
       const loop = intentChancePassed && typeof cue === 'string' ? SE_MIX[cue]?.intentLoop : undefined;
-      if (!repeat && !loop) playSe(cue);
+      if (!repeat && !loop) playSe(cue, 1, soundHistory);
       if (intent.chance !== undefined) {
         this.addFlavorEvent(intent.flavors, intentChancePassed ? FLAVOR_EVENTS.Effect.ChanceSuccess : FLAVOR_EVENTS.Effect.ChanceFailure, intentContext);
       }
@@ -7159,7 +7162,7 @@ export class BattleScene extends Phaser.Scene {
           !!this.enemyBodyPartStatus(effect.status) && !actingEnemy.hasStatus(effect.status) &&
           this.canApplyEnemyBodyPartStatus(actingEnemy, effect.status));
         const stop = loop && typeof cue === 'string' ? loopIntentSe(cue, loop)
-          : repeat && cue ? repeatSe(cue, (ms, next) => this.time.delayedCall(ms, next)) : undefined;
+          : repeat && cue ? repeatSe(cue, (ms, next) => this.time.delayedCall(ms, next), soundHistory) : undefined;
         this.intentAudio = stop ? { stop, untilApplied: !loop } : undefined;
         try {
           await this.executeEffects(this.enemyIntentEffectsInExecutionOrder(intent.effects), intentContext);

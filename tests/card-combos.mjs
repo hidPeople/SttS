@@ -146,6 +146,40 @@ test('Charm ticks once per acting enemy even when a binding action takes priorit
  assert.equal(grunt.hasStatus('Charm'), false);
 });
 
+test('only consecutive enemy actions sharing a choice table share history, within one turn', async()=>{
+ const calls=[];
+ const record=(cue,_arg,history)=>calls.push(history);
+ const injected={...deps,playSe:record,repeatSe:(...args)=>{record(...args);return ()=>{}}};
+ const Scene=new Function(...Object.keys(injected),js+';return Harness;')(...Object.values(injected));
+ const h=Object.assign(new Scene(),fresh());
+ h.enemies=[['grunt','fingering'],['prologueGrunt','fingering'],['slime','parasiteA'],
+   ['aphrodisiacSlime','parasiteV'],['grunt','irrumatio'],['grunt','fingering']].map(([id,key])=>{
+   const enemy=new Enemy(ENEMY_DEFINITIONS[id],()=>0);
+   const intent=[...enemy.definition.intents,...enemy.definition.intents_E].find(i=>i.id===key);
+   assert.ok(intent,key);
+   enemy.currentIntent=()=>intent;
+   enemy.advanceIntent=()=>{};
+   return enemy;
+ });
+ h.enemyViews=h.enemies.map(enemy=>({enemy}));
+ h.selectEnemyByEnemy=enemy=>{h.enemy=enemy};
+ h.time={now:0,delayedCall(){}};
+ h.addFlavorEvent=()=>new Set(['narration']);
+ h.combatantDisplayName=enemy=>enemy.name;
+ h.enemyIntentChancePassed=()=>true;
+ for(const key of ['wait','prefetchPlayerPortraitEffects','updateEnemySprite','updateEnemyClickArea','addBattleLogSpacing','selectNextAliveEnemy','executeEffects'])h[key]=()=>{};
+ await h.enemyAction();
+ assert.equal(calls.length,6);
+ assert.equal(calls[0].choices.length,6);
+ assert.equal(calls[0],calls[1]);
+ assert.equal(calls[2].choices.length,3);
+ assert.equal(calls[2],calls[3]);
+ assert.equal(calls[4],undefined);
+ assert.notEqual(calls[5],calls[0]);
+ await h.enemyAction();
+ assert.notEqual(calls[6],calls[5]);
+});
+
 test('parasite action sound stops on the first actual application, or when interrupted', async () => {
  const events=[];
  const repeatSe=()=>{events.push('start');return ()=>events.push('stop')};

@@ -15,6 +15,12 @@ test('portrait groups use their own factor references without affecting other de
 });
 
 const parse=file=>ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
+test('title voice references are scoped to title settings',()=>{
+ for(const key of ['base','touchB','touchBTurnedOn']){
+  assert.deepEqual(referenceFieldRule(key,'TITLE_VOICES'),['voices','key']);
+  assert.notDeepEqual(referenceFieldRule(key,'OTHER'),['voices','key']);
+ }
+});
 test('cooldown files use voice definitions only inside the cooldown settings',()=>{
  for(const key of ['strongReleaseFile','files']){
   assert.deepEqual(referenceFieldRule(key,'VOICE_COOLDOWN'),['voices','key']);

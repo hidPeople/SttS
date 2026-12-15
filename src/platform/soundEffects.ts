@@ -3,12 +3,16 @@ import { prepareIntentLoop, startIntentLoop } from './intentSoundLoop';
 import { audioGain, USER_SETTINGS } from '../models/userSettings';
 
 const layers = (take: SoundTake) => typeof take === 'string' ? [{ sound: take }] : take;
+// Shared only by consecutive enemy actions in one turn using the same choices array.
+export type IntentSoundHistory = { choices: readonly SoundTake[]; lastIndex?: number };
 type Schedule = (delayMs: number, callback: () => void) => { remove(): void };
 
 /** The BGM host owns the context, including browser unlock and pause on blur. */
 export class SoundEffects {
   private readonly buffers = new Map<string, Promise<AudioBuffer | undefined>>();
   private readonly last = new Map<string, number>();
+  private pendingPlays = 0;
+  private playingUntil = 0;
   private readonly activeLoops = new Set<() => void>();
   private readonly output: GainNode;
   private readonly unsubscribe: () => void;
@@ -73,11 +77,24 @@ export class SoundEffects {
     return stop;
   }
 
-  async play(cue: SoundCue, gain = 1, signal?: AbortSignal): Promise<number | undefined> {
+  get playing(): boolean {
+    return this.context.state === 'running' && this.output.gain.value > 0 &&
+      (this.pendingPlays > 0 || this.activeLoops.size > 0 || this.context.currentTime < this.playingUntil);
+  }
+
+  async play(cue: SoundCue, gain = 1, signal?: AbortSignal, history?: IntentSoundHistory): Promise<number | undefined> {
     const ctx = this.context;
     if (ctx.state !== 'running' || !this.output.gain.value) return;
-    const take = typeof cue === 'object' && 'choices' in cue
-      ? cue.choices[Math.floor(Math.random() * cue.choices.length)] : cue;
+    let take: SoundTake | undefined;
+    let index: number | undefined;
+    if (typeof cue === 'object' && 'choices' in cue) {
+      const { choices } = cue;
+      const skip = choices.length > 1 && history?.choices === choices ? history.lastIndex : undefined;
+      // Draw once from the remaining slots, skipping the last audible combination.
+      index = Math.floor(Math.random() * (choices.length - (skip === undefined ? 0 : 1)));
+      if (skip !== undefined && index >= skip) index++;
+      take = choices[index];
+    } else take = cue;
     if (!take) return;
     const parts = layers(take);
     if (!parts.length) return;
@@ -91,7 +108,13 @@ export class SoundEffects {
     if (elapsed < (mix?.gapMs ?? 12)) return;
     this.last.set(group, at);
     const repeat = elapsed < 245 ? mix?.repeatGain ?? 1 : 1;
-    const buffers = await Promise.all(parts.map(layer => this.buffer(layer.sound)));
+    this.pendingPlays++;
+    let buffers: (AudioBuffer | undefined)[];
+    try {
+      buffers = await Promise.all(parts.map(layer => this.buffer(layer.sound)));
+    } finally {
+      this.pendingPlays--;
+    }
     const now = ctx.currentTime;
     if (signal?.aborted || ctx.state !== 'running' || now - at > 0.18 || !this.output.gain.value) return;
     let durationMs = 0;
@@ -114,16 +137,20 @@ export class SoundEffects {
       } else source.start(start);
       durationMs = Math.max(durationMs, delay + duration * 1000);
     });
+    if (durationMs > 0) {
+      this.playingUntil = Math.max(this.playingUntil, now + durationMs / 1000);
+      if (history && index !== undefined) history.lastIndex = index;
+    }
     return durationMs;
   }
 
-  repeat(cue: SoundCue, schedule: Schedule): () => void {
+  repeat(cue: SoundCue, schedule: Schedule, history?: IntentSoundHistory): () => void {
     const controller = new AbortController();
     let timer: ReturnType<Schedule> | undefined;
     const next = async () => {
       timer = undefined;
       if (controller.signal.aborted) return;
-      const duration = await this.play(cue, 1, controller.signal);
+      const duration = await this.play(cue, 1, controller.signal, history);
       if (!duration || controller.signal.aborted) return;
       // From 2/3 overlap to 1/3 silence, measured across the whole take.
       timer = schedule(duration * (1 / 3 + Math.random()), next);
@@ -153,14 +180,18 @@ export function installSoundEffects(context: AudioContext): () => void {
   return () => { player?.dispose(); player = undefined; };
 }
 
-export function playSe(cue?: SoundCue, gain = 1): void {
-  if (cue) void player?.play(cue, gain);
+export function isSePlaying(): boolean {
+  return player?.playing ?? false;
+}
+
+export function playSe(cue?: SoundCue, gain = 1, history?: IntentSoundHistory): void {
+  if (cue) void player?.play(cue, gain, undefined, history);
 }
 
 export function loopIntentSe(key: SoundEffect, loop: IntentLoop): (() => void) | undefined {
   return player?.loopIntent(key, loop);
 }
 
-export function repeatSe(cue: SoundCue, schedule: Schedule): (() => void) | undefined {
-  return player?.repeat(cue, schedule);
+export function repeatSe(cue: SoundCue, schedule: Schedule, history?: IntentSoundHistory): (() => void) | undefined {
+  return player?.repeat(cue, schedule, history);
 }

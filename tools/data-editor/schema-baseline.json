@@ -388,6 +388,7 @@
     "const deep": "\"card:noHandsDeepthroat\"",
     "const VOICE_TRACKS": "Record<string, VoiceRule[]>",
     "const HEAD_TOUCH_VOICE_RULE": "VoiceRule",
+    "const TITLE_VOICES": "{ base: string; touchB: string; touchBTurnedOn: string; }",
     "const VICTORY_DEFAULT_VOICE": "\"13_吐息.mp3\"",
     "const VOICE_COOLDOWN": "{ releaseThreshold: number; strongReleaseFile: string; bands: { minIntensity: number; files: string[]; }[]; }"
   },

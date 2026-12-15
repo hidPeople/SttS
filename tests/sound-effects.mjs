@@ -154,6 +154,46 @@ test('every existing slime move resolves by ID in all pools, with no extra gener
   assert.deepEqual(impactSound('blackLove',{source:'status'}), {sound:'blackLove'});
 });
 
+test('enemy choices skip only the last audible take and distribute all remaining slots evenly', async t=>{
+  let roll=0;
+  t.mock.method(Math,'random',()=>roll);
+  const events=[];
+  const context={
+    state:'running',currentTime:0,
+    createGain:()=>({gain:{value:1},connect(){},disconnect(){}}),
+    createBufferSource:()=>({connect(node){return node},start(){events.push(this.buffer.name)}}),
+    async decodeAudioData(data){return {name:Buffer.from(data).toString(),duration:.3}},
+  };
+  const urls=Object.fromEntries(Object.values(SE_FILES).flat().map(name=>[name,'data:text/plain,'+name]));
+  const audio=new SoundEffects(context,urls);
+  t.after(()=>audio.dispose());
+  const cue=intentSound('prologueGrunt','fingering',true);
+  const history={choices:cue.choices};
+  for(let previous=0;previous<6;previous++){
+    for(let slot=0;slot<5;slot++){
+      roll=(slot+.5)/5;
+      history.lastIndex=previous;
+      context.currentTime++;
+      await audio.play(cue,1,undefined,history);
+      const expected=slot<previous?slot:slot+1;
+      assert.equal(history.lastIndex,expected);
+      assert.deepEqual(events.splice(0),cue.choices[expected].map(l=>SE_FILES[l.sound]));
+    }
+  }
+  roll=0;
+  for(const expected of [0,1,0]){
+    context.currentTime++;
+    await audio.play(cue,1,undefined,history);
+    assert.equal(history.lastIndex,expected);
+  }
+  context.currentTime++;
+  await audio.play(cue,1,AbortSignal.abort(),history);
+  assert.equal(history.lastIndex,0);
+  const single={choices:['smallPop']};
+  context.currentTime++;
+  assert.equal(await audio.play(single,1,undefined,{choices:single.choices,lastIndex:0}),300);
+});
+
 test('parasite repeats draw whole takes and time the next start against the end of both layers',async t=>{
   const events=[],timers=[],picks=[0,0,.5,.5,.999,.999];
   t.mock.method(Math,'random',()=>picks.shift());
@@ -198,13 +238,20 @@ test('SE uses one decode per asset, shares layer timing, softens bursts and obse
     createGain: () => ({ gain: {value:1}, connect() {}, disconnect() {} }),
     createBufferSource: () => ({ connect(node) { this.node = node; return node; },
       start(time) { events.push({time, level:this.node.gain.value}); } }),
-    async decodeAudioData() { decodes++; return {}; },
+    async decodeAudioData() { decodes++; return {duration:.6}; },
   };
   const urls = Object.fromEntries(Object.values(SE_FILES).flat().map(name => [name,'data:audio/mpeg;base64,AA==']));
   const audio = new SoundEffects(context,urls);
   const saved = USER_SETTINGS.value.audio;
   try {
-    await audio.play(intentSound('slimeColony','doubleParasite',true).choices[0]);
+    assert.equal(audio.playing,false);
+    const pair=audio.play(intentSound('slimeColony','doubleParasite',true).choices[0]);
+    assert.equal(audio.playing,true,'a pending sound also blocks a title touch');
+    await pair;
+    context.currentTime=1.8;
+    assert.equal(audio.playing,true,'the delayed second layer is still audible');
+    context.currentTime=1.94;
+    assert.equal(audio.playing,false);
     assert.deepEqual(events,[{time:1,level:SE_MIX.twinVortex.gain},{time:1.333,level:SE_MIX.deepSoak.gain*0.46}]);
     const count = decodes;
     context.currentTime = 2;

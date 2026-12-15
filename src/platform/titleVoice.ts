@@ -1,42 +1,93 @@
 import cues from 'virtual:voice-index';
+import { TITLE_VOICES } from '../data/voices';
 import { audioGain, USER_SETTINGS } from '../models/userSettings';
 import { gameAudioContext } from './bgm';
 import { voiceMedia, VoicePieceCache, VoiceStream } from './voiceStream';
+
+type TitleVoiceKind = 'base' | 'sigil' | 'touch';
 
 /** Keep all three touches on the same recording, in the editor's chronological order. */
 export class TitleVoice {
   private readonly file = Object.keys(cues).find(file => cues[file].titleSigil.length >= 3 && voiceMedia[file]);
   private readonly cache = new VoicePieceCache();
-  private stream?: VoiceStream;
+  private current?: { stream: VoiceStream; kind: TitleVoiceKind };
+  private turnedOn = false;
+  private paused = false;
+  private onPlaying?: (playing: boolean) => void;
   private gain?: GainNode;
   private readonly unsubscribe = USER_SETTINGS.subscribe(() => {
-    if (this.gain) this.gain.gain.value = audioGain(USER_SETTINGS.value.audio, 'voice');
+    const volume = audioGain(USER_SETTINGS.value.audio, 'voice');
+    if (this.gain) this.gain.gain.value = volume;
+    if (!volume) this.stop();
+    else this.resumeBase();
   });
 
-  play(touch: number): void {
+  play(touch: number, onPlaying?: (playing: boolean) => void): void {
     this.stop();
-    if (!this.file) return;
-    const range = cues[this.file].titleSigil[touch - 1];
+    if (touch === 3) this.turnedOn = true;
+    const range = this.file && cues[this.file].titleSigil[touch - 1];
+    if (this.file && range) this.start(this.file, 'sigil', range, onPlaying);
+    else this.resumeBase();
+  }
+
+  get canTouchB(): boolean {
+    return !this.paused && this.current?.kind !== 'sigil';
+  }
+
+  touchB(): void {
+    if (!this.canTouchB) return;
+    this.start(this.turnedOn ? TITLE_VOICES.touchBTurnedOn : TITLE_VOICES.touchB, 'touch');
+  }
+
+  private resumeBase(): void {
+    if (this.turnedOn && !this.paused && !this.current) this.start(TITLE_VOICES.base, 'base');
+  }
+
+  private start(file: string, kind: TitleVoiceKind, range?: { start: number; end: number },
+    onPlaying?: (playing: boolean) => void): void {
     const volume = audioGain(USER_SETTINGS.value.audio, 'voice');
-    if (!range || !volume) return;
+    const starts = cues[file]?.starts;
+    if (this.paused || !volume || !voiceMedia[file] || (!range && !starts?.length)) return;
+    const offset = range?.start ?? starts[Math.floor(Math.random() * starts.length)];
+    if (this.current) this.stop();
     const ctx = gameAudioContext();
     if (!this.gain) {
       this.gain = ctx.createGain();
       this.gain.connect(ctx.destination);
     }
     this.gain.gain.value = volume;
-    const clip = { offset: range.start, range };
-    const stream = new VoiceStream(clip, voiceMedia[this.file], this.cache, ctx, this.gain, () => {}, error => {
+    const stream = new VoiceStream({ offset, range }, voiceMedia[file], this.cache, ctx, this.gain, () => {
+      if (this.current?.stream !== stream) return;
+      this.onPlaying = onPlaying;
+      onPlaying?.(true);
+    }, error => {
       if (error) console.warn('Title voice playback failed', error);
-      if (this.stream === stream) this.stop();
+      if (this.current?.stream !== stream) return;
+      this.stop();
+      if (kind !== 'base') this.resumeBase();
     });
-    this.stream = stream;
+    this.current = { stream, kind };
+    // Release before scheduling so the first configured stop is the end of this touch.
+    if (kind === 'touch') stream.release(cues[file].stops);
     void stream.fill();
   }
 
-  stop(): void {
-    this.stream?.stop();
-    this.stream = undefined;
+  pause(): void {
+    this.paused = true;
+    this.stop();
+  }
+
+  resume(): void {
+    this.paused = false;
+    this.resumeBase();
+  }
+
+  private stop(): void {
+    this.current?.stream.stop();
+    this.current = undefined;
+    const onPlaying = this.onPlaying;
+    this.onPlaying = undefined;
+    onPlaying?.(false);
   }
 
   dispose(): void {

@@ -237,34 +237,76 @@ test('the title sigil only responds to three unobstructed touches and reveals fr
   const tree=ts.createSourceFile('titleBackground.ts',raw,ts.ScriptTarget.Latest,true);
   const method=tree.statements.find(n=>n.name?.text==='createTitleBackground');
   const code=ts.transpileModule(method.getText(tree),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
-  let tap, zone, pulse, open=false, disposed=false, cancelled=false;
+  let tap, zone, pulse, touch, fade, finishLine, pressB, releaseB, busy=false, bodyInput, pixelReads=0, touches=0, open=false, disposed=false, cancelled=false;
   const calls=[], reveals=[], events=new EventEmitter();
   const inputs={
-    W:1280,H:720,PORTRAIT_SIGIL_EFFECT:{duration:1000},
-    onPrimaryClick:(_,fn)=>tap=fn,playSe:key=>calls.push(key),
-    TitleVoice:class {play(n){calls.push(n)} stop(){} dispose(){disposed=true}},
+    W:1280,H:720,PORTRAIT_SIGIL_EFFECT:{duration:1000},PLAYER_PORTRAIT_RENDERING:{transitionDuration:200},
+    onPrimaryClick:(obj,fn)=>{if(obj.w===1280)releaseB=fn;else tap=fn},playSe:key=>calls.push(key),
+    isSePlaying:()=>busy,pointerActionHandled:p=>p.handled,
+    TitleVoice:class {
+      canTouchB=true; touchB(){touches++}
+      play(n,onPlaying){this.stop();calls.push(n);onPlaying?.(true);finishLine=()=>onPlaying?.(false)}
+      stop(){finishLine?.();finishLine=undefined}
+      dispose(){this.stop();disposed=true}
+    },
     applySigilFrame:(image,width,count)=>calls.push([image.x,image.y,width,count]),
     transitionConversationBackground:(_,root,prev,next,cfg)=>{
       reveals.push([prev.key,next.key,cfg]);return {cancel:()=>cancelled=true};
     },
   };
-  const scene={events,add:{
-    container:()=>({add(){},addAt(){}}),
-    image:(x,y,key)=>({x,y,key,width:key==='title-sigil'?401:1920,height:key==='title-sigil'?134:1080,
-      setAlpha(){return this},setDisplaySize(){return this}}),
-    zone:(x,y,w,h)=>zone={x,y,w,h,setInteractive(){return this},disableInteractive(){this.disabled=true}},
-  },tweens:{addCounter:t=>pulse={...t,remove(){}}}};
+  const scene={events,sys:{isActive:()=>true},textures:{getPixelAlpha(x,y,key){
+    pixelReads++;assert.equal(key,'title-b-mask');return x===1200 && y===450 ? 1 : 0;
+  }},add:{
+    container:()=>({add(img){if(img.key==='title-touch')touch=img},addAt(){}}),
+    image:(x,y,key)=>({x,y,key,active:true,width:key==='title-sigil'?401:1920,height:key==='title-sigil'?134:1080,
+      setAlpha(alpha){this.alpha=alpha;return this},setDisplaySize(){return this}}),
+    zone:(x,y,w,h)=>zone={x,y,w,h,on(event,fn){assert.equal(event,'pointerdown');pressB=fn},setInteractive(config){if(w===1280)bodyInput=config;return this},disableInteractive(){this.disabled=true}},
+  },tweens:{
+    addCounter:t=>pulse={...t,remove(){}},
+    killTweensOf:img=>{assert.equal(img,touch);fade=undefined},
+    add:t=>{assert.equal(t.targets,touch);assert.equal(fade,undefined);fade=t},
+  }};
   const setup=new Function('exports',...Object.keys(inputs),code+';return exports.createTitleBackground;')({},...Object.values(inputs));
   setup(scene,()=>open);
   tap();assert.deepEqual(calls,[]);
-  open=true;
+  const p={button:0,downTime:1};
+  assert.equal(bodyInput.useHandCursor,true);
+  const hitB=x=>bodyInput.hitAreaCallback(bodyInput.hitArea,x,300);
+  assert.equal(hitB(800),false,'no hand through a menu');
+  const clickB=(down=800,up=down)=>{
+    p.downTime++;
+    if(hitB(down))pressB(p);
+    if(hitB(up))releaseB(p);
+  };
+  pressB(p,800,300);open=true;releaseB(p,800,300); // dismissal cannot trigger the background
+  busy=true;clickB();busy=false;
+  p.handled=true;clickB();p.handled=false;
+  assert.equal(hitB(800),true,'even alpha 1 shows the hand');
+  assert.equal(pixelReads,1,'reuse the last mask pixel');
+  assert.equal(hitB(801),false,'transparent pixels have no hand');
+  clickB(801);clickB(800,801);clickB(801,800);
+  assert.equal(touches,0);
+  clickB();assert.equal(touches,1);
   for(let n=1;n<=3;n++){
     tap();pulse.onUpdate({getValue:()=>.3});
     assert.deepEqual(calls.slice(-3),['sigil',n,[686,zone.y,401*1280/1920,n]]);
     assert.equal(reveals.length,n===3?1:0);
+    if(n<3){
+      assert.deepEqual([touch.alpha,fade.alpha,fade.duration],[0,1,100]);
+      touch.setAlpha(n===1?1:.4);
+      if(n===1){
+        finishLine();
+        assert.deepEqual([touch.alpha,fade.alpha,fade.duration],[1,0,100]);
+        touch.setAlpha(0);
+      }
+    } else {
+      // The third tap starts the radial reveal while the partial fade reverses.
+      assert.deepEqual([touch.alpha,fade.alpha,fade.duration],[.4,0,40]);
+    }
   }
   tap();
   assert.equal(calls.length,9);assert.ok(zone.disabled);
+  clickB();assert.equal(touches,2);
   assert.deepEqual(reveals,[['title-background','title-turned-on',
     {type:'radial',originX:zone.x/1280,originY:zone.y/720,duration:1000,feather:.16}]]);
   assert.ok(Math.abs(zone.y-938*720/1080)<1e-6);

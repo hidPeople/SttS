@@ -128,3 +128,9 @@ export const VOICE_COOLDOWN = {
   ],
 };
 export const VICTORY_DEFAULT_VOICE = '13_吐息.mp3';
+
+export const TITLE_VOICES = {
+  base: '17_喘ぎ声(極小).mp3',
+  touchB: '20_喘ぎ声(小).mp3',
+  touchBTurnedOn: '21_喘ぎ声(中).mp3',
+};

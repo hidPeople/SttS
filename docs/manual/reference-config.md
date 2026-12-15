@@ -1750,6 +1750,14 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 型: <code>string</code>
 
+### TITLE_VOICES
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>base</code> | 必須 | <code>string</code> |  |
+| <code>touchB</code> | 必須 | <code>string</code> |  |
+| <code>touchBTurnedOn</code> | 必須 | <code>string</code> |  |
+
 ## 非公開の設定とヘルパー
 
 - [enemySprites.ts](../../src/data/enemySprites.ts) のspriteは素材設定の補完ヘルパー。引数と既定値を変える場合は全呼出しへの影響を確認。

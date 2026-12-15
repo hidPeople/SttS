@@ -9,7 +9,7 @@ const server = await createServer({ server: { middlewareMode:true, hmr:false, ws
 const { VOICE_TRACKS } = await server.ssrLoadModule('/src/data/voices.ts');
 const { selectVoicePool, selectBaseVoices, voiceAllowed } = await server.ssrLoadModule('/src/models/voiceSelection.ts');
 const { BASE_VOICE_PROFILES } = await server.ssrLoadModule('/src/data/baseVoice.ts');
-const { nextVoiceStop, VoicePieceCache } = await server.ssrLoadModule('/src/platform/voiceStream.ts');
+const { nextVoiceStop, VoicePieceCache, voiceMedia } = await server.ssrLoadModule('/src/platform/voiceStream.ts');
 const {pieceMs, leadMs} = await server.ssrLoadModule('virtual:voice-media');
 const { TitleVoice } = await server.ssrLoadModule('/src/platform/titleVoice.ts');
 const { BattleVoice } = await server.ssrLoadModule('/src/platform/battleVoice.ts');
@@ -283,17 +283,65 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
     {start:0,end:1849}, {start:1849,end:3902}, {start:3902,end:6601}
   ]);
   const titleNodes = nodes.length;
+  const touchStates=[];
   for (const count of [1,2,3]) {
-    title.play(count);
+    title.play(count, count<3 ? playing=>touchStates.push([count,playing]) : undefined);
     await flush();
   }
+  assert.deepEqual(touchStates,[[1,true],[1,false],[2,true],[2,false]]);
   const lines = nodes.slice(titleNodes);
   assert.deepEqual(lines.map(n=>n.started.slice(1)), [[0,1.849],[1.849,2.053],[3.902,.098],[.060,2.601]]);
   assert.deepEqual(lines.slice(0,2).map(n=>n.stopAt),[0,0]);
   assert.ok(Math.abs(lines[3].started[0]-lines[2].started[0]-.098)<1e-6);
   assert.equal(requests.length-beforeTitle,2);
+  const natural=[];
+  title.play(1,playing=>natural.push(playing));
+  assert.deepEqual(natural,[]);
+  await flush();
+  assert.deepEqual(natural,[true]);
+  const last=nodes.at(-1), ended=last.onended;
+  last.onended=null; ended();
   title.dispose();
+  assert.deepEqual(natural,[true,false]);
   assert.ok(lines.every(n=>n.onended===null));
+
+  const menu = new TitleVoice();
+  const titleTrack = id => voiceMedia[Object.keys(index).find(file=>file.startsWith(id+'_'))];
+  const random=Math.random;
+  try {
+    Math.random=()=>0;
+    menu.touchB(); menu.touchB(); await flush();
+    assert.equal(menu.current.stream.track,titleTrack('20'));
+    assert.equal(nodes.at(-1).started[2],1.41);
+    const first=menu.current;
+    const firstNode=nodes.at(-1);
+    menu.touchB();await flush();assert.notEqual(menu.current,first);
+    assert.equal(firstNode.stopAt,0);
+    await advance(1.42);
+    assert.equal(menu.current,undefined);
+    menu.touchB();await flush();
+    const interrupted=nodes.at(-1);
+    menu.play(1);await flush();
+    assert.equal(interrupted.stopAt,0);
+    const sigil=menu.current;
+    menu.touchB();assert.equal(menu.current,sigil);
+    menu.play(2);menu.play(3);await flush();
+    await advance(2.68);
+    assert.equal(menu.canTouchB,false);
+    await advance(.03);
+    assert.equal(menu.current.stream.track,titleTrack('17'));
+    assert.equal(menu.canTouchB,true);
+    await advance(5);
+    assert.equal(menu.current.stream.track,titleTrack('17'));
+    menu.touchB();await flush();
+    assert.equal(menu.current.stream.track,titleTrack('21'));
+    assert.equal(nodes.at(-1).started[2],1.674);
+    await advance(1.68);
+    assert.equal(menu.current.stream.track,titleTrack('17'));
+    menu.pause();assert.equal(menu.current,undefined);
+    menu.resume();await flush();assert.equal(menu.current.stream.track,titleTrack('17'));
+  } finally { menu.dispose(); Math.random=random; }
+  assert.equal(menu.current,undefined);
 
   const nearJoin = {...head, offset:pieceMs-2, range:{start:pieceMs-2,end:pieceMs+500}};
   const join = voice.createStream(nearJoin,clock.createGain(),()=>{},()=>{});
