@@ -36,7 +36,7 @@ export function portraitEpOrigins(body: Phaser.GameObjects.Sprite, id: string | 
   return portraitEpOriginKeys([part]).map(key => portraitEpOrigin(body, id, key, screenRegion));
 }
 
-/** Touch EP damage can keep B hearts at the exact B1/B2 point that was touched. */
+/** Touch-based Pleasure gain can keep B hearts at the exact B1/B2 point that was touched. */
 export function portraitEpOriginKeys(parts: readonly EpDamagePart[], touchBOrigin?: 'B1' | 'B2'): PortraitEpPointKey[] {
   return parts.flatMap(part => part === 'B' ? (touchBOrigin ? [touchBOrigin] : ['B1', 'B2']) : [part]);
 }

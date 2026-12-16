@@ -1,5 +1,5 @@
 import { PLAYER_STATE_CONDITIONS } from '../data/playerStates';
-import { CARD_BOOLEAN_CONDITIONS, CARD_CONDITION_NAMES, CARD_CONDITION_OPERATORS, CARD_EFFECT_TEXT, CARD_SYSTEM_TERMS, CARD_VALUE_BASES, ENEMY_STATUS_TARGETS, ENEMY_STATUS_TIMINGS } from '../data/cardText';
+import { CARD_BOOLEAN_CONDITIONS, CARD_CONDITION_NAMES, CARD_CONDITION_OPERATORS, CARD_EFFECT_TEXT, CARD_TEXT_PHRASES, CARD_SYSTEM_TERMS, CARD_VALUE_BASES, ENEMY_STATUS_TARGETS, ENEMY_STATUS_TIMINGS } from '../data/cardText';
 import { expandDescriptionText } from './descriptionReferences';
 import { TIP_STATUS_GROUPS } from '../data/ruleTipText';
 import { localize, type Language, type LocalizedText } from './localization';
@@ -109,7 +109,7 @@ export function actionText(e: EffectDefinition, catalog: TipCatalog, lang: Langu
     }
   } else if (e.kind === 'epDamage' && e.perStack && e.target === 'player' && e.epDamageParts?.length) {
     const parts = e.epDamageParts.join(choose('/', '・'));
-    action = choose('take ' + amount + repeat + ' EP damage to ' + parts + '.', parts + 'に' + amount + repeat + 'EPダメージを受ける。');
+    action = choose('Pleasure +' + amount + repeat + ' (' + parts + ').', parts + 'に快感値+' + amount + repeat + '。');
   } else if (e.kind === 'addCardToHand') {
     action = choose('add ' + amount + ' ' + card + (e.amount === 1 ? ' card' : ' cards') + ' to your hand.', card + 'を' + amount + '枚手札に加える。');
   } else if (e.kind === 'removeStatus') {
@@ -135,7 +135,8 @@ export function actionText(e: EffectDefinition, catalog: TipCatalog, lang: Langu
     };
     if (e.choices) values.choices = e.choices.map(choice => actionText(choice, catalog, lang, ownerId, timing)).join(' / ');
     if (e.sequence) values.sequence = e.sequence.map(step => actionText(step, catalog, lang, ownerId, timing)).join(' ');
-    action = localize(CARD_EFFECT_TEXT[e.kind], lang).replace(/\{(\w+)\}/g, (_, key: string) => {
+    const template = e.kind === 'epDamage' && e.percentOf && !preview ? CARD_TEXT_PHRASES.pleasurePercent : CARD_EFFECT_TEXT[e.kind];
+    action = localize(template, lang).replace(/\{(\w+)\}/g, (_, key: string) => {
       if (!(key in values)) throw new Error('Missing Tips phrase for ' + e.kind + '.' + key);
       return values[key];
     });
@@ -209,7 +210,7 @@ export function triggerTipLines(triggers: readonly Trigger[], catalog: TipCatalo
   const suppliers = cardSupplies(triggers, catalog, lang, ownerId);
   for (const { trigger: t, timings } of orderedGroups(triggers, suppliers)) {
     for (const m of t.modifiers ?? []) {
-      const texts = { epMaxMultiplier: choose('Max EP is multiplied by ', '最大EPが'), epDamageTakenMultiplier: choose('EP damage received is multiplied by ', '受けるEPダメージが'), hpDamageTakenMultiplier: choose('Enemy HP attacks deal ', '敵のHP攻撃が') };
+      const texts = { epMaxMultiplier: choose('Max EP is multiplied by ', '最大EPが'), epDamageTakenMultiplier: choose('Pleasure gained is multiplied by ', '受ける快感値が'), hpDamageTakenMultiplier: choose('Enemy attacks deal ', '敵から受けるダメージが') };
       let text = texts[m.kind] + m.amount + choose(m.kind === 'hpDamageTakenMultiplier' ? '× damage.' : '.', '倍になる。');
       if (typeof duration === 'number') text += choose(' Lasts ' + duration + ' turns. Reapplication refreshes the duration without stacking.', '持続は' + duration + 'ターン。再付与で持続時間を更新し、重ね掛けでは効果量が増えない。');
       lines.push({ priority: tipPriority.passive, text });

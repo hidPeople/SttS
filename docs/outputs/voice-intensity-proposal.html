@@ -141,7 +141,7 @@ const names=["なし","ムラムラ","火照り","快楽焦燥","快楽渇望","
 const chainNames=["なし","連続絶頂","イキ地獄","連続アクメ拷問"];
 const bodyNames=["なし","挿入1","挿入2","侵入1","侵入2","寄生1","寄生2","寄生3","寄生10"];
 const eps=[30,60,80];
-const dimensions=[names,bodyNames,afters,chainNames,eps,reserves],titles=['欲情・発情','接続','絶頂余韻','連続絶頂系','EP','EPリセット下限'];
+const dimensions=[names,bodyNames,afters,chainNames,eps,reserves],titles=['欲情・発情','接続','絶頂余韻','連続絶頂系','EP','快感値下限'];
 const table=(hs,rs)=>'<thead><tr>'+hs.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rs.map(r=>'<tr>'+r.map(v=>typeof v==='string'&&v.startsWith('<td')?v:'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody>';
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const cases=[['快楽渇望と連続絶頂',3,4,0,0,0,1,0],['発情・余韻20と連続絶頂',3,5,0,7,0,1,0],['快楽渇望＋接続',1,4,0,0,0,1,0],['欲情の付与',0,0,1,0,0,1,0],['寄生の増加',1,0,5,0,0,2,0],['余韻の逆転',2,0,2,0,0,1,0],['イキ地獄＋余韻10',1,0,0,5,2,1,0],['EPの上昇',4,0,1,0,0,1,0]];
@@ -199,7 +199,7 @@ const gaggedFields=[
   ['発情状態',['なし','あり']],
   ['絶頂余韻',afters.map(count=>count+'スタック')],
   ['連続絶頂系',chainNames],
-  ['最後に使ったカード',['その他・未使用','M部位にEP自傷があるカード']],
+  ['最後に使ったカード',['その他・未使用','M部位に自身への快感値付与があるカード']],
   ['寄生数',parasiteCounts.map(n=>n+'個')],
 ];
 let gaggedAxis=0;
@@ -301,7 +301,7 @@ function renderGagged(){
       commonResult(scenario('gagged',selection),tieDirection),i===gaggedSelection[gaggedAxis]);
   });
   $('compare').innerHTML=comparisonHead(title)+'<tbody>'+rows.join('')+'</tbody>';
-  $('comparison-scope').textContent='HP100%、EP60%、EPリセット下限0%、余韻のエナジー消費0回。';
+  $('comparison-scope').textContent='HP100%、EP60%、快感値下限0%、余韻のエナジー消費0回。';
 }
 function refresh(){
   $('tie-direction').innerHTML=group('目標の激しさ',[
@@ -387,7 +387,7 @@ const weightGroups=[
     ['開始 / 挿入1か所 / 挿入2か所','基準指数 '+weights.starvation.base.join(' / ')+'、目標テンポ '+weights.starvation.bpm.join(' / ')+' BPM。'],
     ['欲情・発情','欲求値の'+weights.starvation.desireGain+'倍を足す。余韻を加える前の上限は'+(weights.starvation.max-weights.starvation.afterBonus)+'。'],
     ['絶頂余韻','1スタック以上で指数＋'+weights.starvation.afterBonus+'。2スタック目以降の追加加点は0。'],
-    ['連続絶頂・EP・リセット下限','飢餓中の加点は0。'],
+    ['連続絶頂・EP・快感値下限','飢餓中の加点は0。'],
     ['上限','目標指数は'+weights.starvation.max+'まで。音源にも同じ上限を適用し、泣き声39・40が候補に入る。'],
     ['声量','−38 LUFSを基準に、指数28を超えた分×0.32と欲求値×0.3（最大3）を足す。']
   ]],
@@ -408,7 +408,7 @@ const weightGroups=[
     ['イキ地獄＋余韻','余韻10で基準に＋24と揺れ×3。途中は比例配分し、揺れだけの計算結果と高い方を採用。'],
     ['連続アクメ拷問＋余韻','余韻20で基準に＋12と揺れ×2。同様に比較。']
   ]],
-  ['EPとリセット下限',[
+  ['EPと快感値下限',[
     ['EP 50%未満 / 50%以上 / 80%以上','補正 '+weights.epBonus.join(' / ')+'。80%以上なら単独でも指数'+weights.epBreath+'。'],
     ['下限 20%未満 / 20%以上 / 50%以上','補正 '+weights.floorBonus.join(' / ')+'。EP側と高い方を採用。'],
     ['補正の減衰','発声中の指数に 補正 × max(0, 1 − 指数 / 60) を足す。']
@@ -436,14 +436,14 @@ let catalogView='metrics',scope='all',filters={},expanded=-1,page=0;
 const reverseCache=new Map();
 const pageSize=32;
 function specialRules(file){
-  const events={card:'カード使用',ep:'EP被ダメージ',hp:'HP被ダメージ',peak:'絶頂',status:'状態付与',breath:'余韻消費',touch:'タッチ'};
-  const labels={Starvation:'飢餓',TurnedOn:'発情状態',Horny:'ムラムラ',InHeat:'火照り',Frustrated:'快楽焦燥',DesperateToCum:'快楽渇望',Fainted:'失神',MultipleOrgasms:'連続絶頂',OrgasmsHell:'イキ地獄',MultipleOrgasmsTorture:'連続アクメ拷問',Aftershocks:'絶頂余韻',turnHpDamage:'ターン累計被HPダメージ',EPReserve:'EPリセット下限',inserted:'挿入部位数',intruded:'侵入部位数',infested:'寄生数',newConnection:'新規接続','card:blowjob':'フェラチオ','card:noHandsDeepthroat':'ご奉仕セルフイラマ','card:seduction':'誘惑','card:succubusFluid':'淫魔の体液','card:purge':'排出','card:pullout':'引き抜く','card:rubOne':'自慰（生成）','card:rubOneOut':'自慰','touch:sigil':'淫紋タッチ','applied:TurnedOn':'発情状態付与','relic:contractSigil':'契約の淫紋'};
+  const events={card:'カード使用',ep:'受ける快感値',hp:'被ダメージ',peak:'絶頂',status:'状態付与',breath:'余韻消費',touch:'タッチ'};
+  const labels={Starvation:'飢餓',TurnedOn:'発情状態',Horny:'ムラムラ',InHeat:'火照り',Frustrated:'快楽焦燥',DesperateToCum:'快楽渇望',Fainted:'失神',MultipleOrgasms:'連続絶頂',OrgasmsHell:'イキ地獄',MultipleOrgasmsTorture:'連続アクメ拷問',Aftershocks:'絶頂余韻',turnHpDamage:'ターン累計被ダメージ',EPReserve:'快感値下限',inserted:'挿入部位数',intruded:'侵入部位数',infested:'寄生数',newConnection:'新規接続','card:blowjob':'フェラチオ','card:noHandsDeepthroat':'ご奉仕セルフイラマ','card:seduction':'誘惑','card:succubusFluid':'淫魔の体液','card:purge':'排出','card:pullout':'引き抜く','card:rubOne':'自慰（生成）','card:rubOneOut':'自慰','touch:sigil':'淫紋タッチ','applied:TurnedOn':'発情状態付与','relic:contractSigil':'契約の淫紋'};
   function label(token){
     const [,key,op,n]=token.match(/^([^<>=]+)(?:(>=|<=|=|<|>)(\d+))?$/);
     const name=labels[key]??key.replace(/^Insert([MVA])$/,'挿入$1').replace(/^Intruded([MVA])$/,'侵入$1').replace(/^part:/,'部位');
     return op?name+' '+op+' '+n:name;
   }
-  const ranges={hpDamage:'HPダメージ専用区間',aftershockBreath:'余韻消費専用区間',normalCue:'通常の開始点'};
+  const ranges={hpDamage:'ダメージ専用区間',aftershockBreath:'余韻消費専用区間',normalCue:'通常の開始点'};
   const rules=(VOICE_TRACKS[file]??[]).map(r=>'【'+events[r.event]+'】'+(r.when.map(g=>Array.isArray(g)?'（'+g.map(label).join(' または ')+'）':label(g)).join(' ＋ ')||'無条件')+(r.intervals?'〔'+(ranges[r.intervals]??r.intervals)+'〕':''));
   if(SttsBaseVoice.titleSigilFiles.includes(file))rules.push('【タイトル】淫紋タッチ専用区間を1～3回目の順で再生');
   if(SttsBaseVoice.TITLE_VOICES.sigilTurnedOn===file)rules.push('【タイトル】4回目以降の淫紋タッチで1区間再生');
@@ -501,7 +501,7 @@ function formatRanges(indices,starts,unit){
 const rangeFields={
   '絶頂余韻':[afters,'スタック'],
   'EP':[epThresholds,'%'],
-  'EPリセット下限':[reserves,'%'],
+  '快感値下限':[reserves,'%'],
   '寄生数':[parasiteCounts,'個']
 };
 function groupValue(field,labels,indices){
@@ -583,7 +583,7 @@ function reverseControls(modes){
     ['すべて',...values].map(v=>'<option'+(filters[field]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>');
   $('reverse-controls').innerHTML=(catalogPool==='normal'?group('戦闘条件',
     [['all','すべて'],['normal','通常戦闘'],['prologue','飢餓']].map(([k,n])=>chip('scope',k,n,scope===k))):'')+
-    '<div class="flex">'+filterSelects.join('')+'</div><small>「任意」はその項目の全設定値が該当します。数値範囲は試算点をまとめた区分です。EPリセット下限はEP以下に限ります。代表例を最大3行表示します。続きは「全○行を表示」で確認できます。</small>';
+    '<div class="flex">'+filterSelects.join('')+'</div><small>「任意」はその項目の全設定値が該当します。数値範囲は試算点をまとめた区分です。快感値下限はEP以下に限ります。代表例を最大3行表示します。続きは「全○行を表示」で確認できます。</small>';
 }
 function catalog(){
   $('catalog-views').innerHTML=group('表示内容',Object.entries(viewNames).map(([key,name])=>chip('view',key,name,key===catalogView)));

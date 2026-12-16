@@ -44,7 +44,7 @@ for(const button of document.querySelectorAll('[data-block]'))button.onclick=()=
 };
 for(const prop of ['hp','ep','floor'])$(prop).oninput=()=>{base[prop]=Number($(prop).value)/100;if(prop==='ep')base.floor=Math.min(base.floor,base.ep);if(prop==='floor')base.ep=Math.max(base.ep,base.floor);action='';progress=0;sliders();};
 sliders();
-const labels={damage:'HPダメージ',heal:'HP回復',charge:'EP上昇',playerReset:'プレイヤー排出案',enemyReset:'敵の2段排出案',playerBattle:'一連：プレイヤー',enemyBattle:'一連：敵＋ドレイン'};
+const labels={damage:'ダメージ',heal:'HP回復',charge:'快感値上昇',playerReset:'プレイヤー排出案',enemyReset:'敵の2段排出案',playerBattle:'一連：プレイヤー',enemyBattle:'一連：敵＋ドレイン'};
 for(const button of document.querySelectorAll('[data-action]'))button.onclick=()=>{action=button.dataset.action;progress=0;paused=false;playerOutlets=createPlayerOverflow();};
 $('reset').onclick=()=>{base={...CONFIG.initial};$('damage-amount').value=CONFIG.damagePreview.amount;action='';progress=0;paused=false;sliders();};
 $('pause').onclick=()=>paused=!paused;

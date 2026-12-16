@@ -88,7 +88,7 @@ test('energy starts at zero and each restriction applies only to the specified r
   assert.equal(STATUS_DESCRIPTIONS.Starvation.triggers[0].effects[0].amount, 1);
 });
 
-test('fatigue blocks start draws until HP strictly exceeds a quarter, only starvation fixes EP damage', () => {
+test('fatigue blocks start draws until HP strictly exceeds a quarter, only starvation fixes Pleasure gain', () => {
   const player = new Player({ ...PLAYER_DEFINITION, maxHp: 40 }); player.hp = 2;
   player.addStatus('ExtremeFatigue');
   assert.equal(turnStartDrawAllowed(player), false);

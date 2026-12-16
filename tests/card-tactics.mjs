@@ -209,9 +209,9 @@ test('vanishing and temporary end-turn cards enter removed pile; inspection and 
 
 test('connection attack descriptions use HP phrasing and registered M status terms', () => {
   const text = id => m.cardDescriptionLines(cards[id], 'ja').flat();
-  assert.match(text('thrash').map(s=>s.text).join(''), /敵全員のHPに6ダメージ/);
+  assert.match(text('thrash').map(s=>s.text).join(''), /敵全員に6ダメージ/);
   const bite = text('bite'), joined = bite.map(s=>s.text).join('');
-  assert.match(joined,/敵1体のHPに8ダメージ/);assert.match(joined,/追加で8ダメージを与え/);
+  assert.match(joined,/敵1体に8ダメージ/);assert.match(joined,/追加で8ダメージを与え/);
   assert.match(joined,/挿入M・侵入M/);assert.doesNotMatch(joined,/M挿入|M侵入/);
 });
 

@@ -35,7 +35,7 @@ test('reviewed source contracts and new editable declarations match the baseline
  assert.ok(!types.declarations.some(d=>d.name==='BattleEventContext'&&!d.typeDefinition));
  const tips=analyze(program,root,'src/data/tutorialTips.ts');
  const walk=n=>[n,...[...(n.entries??[]).map(e=>e.node),...(n.items??[]),...(n.args??[])].flatMap(walk)];
- const arrays=tips.declarations.flatMap(d=>walk(d.node)).filter(n=>n.kind==='array'&&n.items.some(v=>v.value==='ExtremeFatigue'));
+ const arrays=tips.declarations.flatMap(d=>walk(d.node)).filter(n=>n.kind==='array'&&n.items.some(v=>v.value==='Starvation'));
  assert.ok(arrays.length);assert.ok(help.highlightPlayerStatuses);
 });
 

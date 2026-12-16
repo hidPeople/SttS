@@ -57,7 +57,7 @@ const refs = {
   intentIds: '同じ敵の行動定義id', name: 'LocalizedText（l(en, ja)）', text: 'LocalizedText（l(en, ja)）', description: 'LocalizedText（l(en, ja)）',
 };
 const noteOverrides = {
-  'StatusDefinition.receivedEpDamage': '正の被EPダメージを固定。敵予告は変更しない。手札のEP自傷予測は反映。',
+  'StatusDefinition.receivedEpDamage': '受ける快感値が正なら最終値を固定。手札や敵行動詳細の計算にも使用。',
   'EffectDefinition.times': '直書きでは必須。effect()のoptionsでは任意、省略1。一部kindは繰返し対象外。',
 };
 function trailingComment(node, sf) {

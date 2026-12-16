@@ -33,7 +33,7 @@ export function ruleDescription(template: LocalizedText | undefined, definition:
       line('{intentRule}', text, tipPriority.restriction);
     }
     const bonus = definition.triggers.reduce((sum, trigger) => sum + passiveCardEpBonus(trigger), 0);
-    if (playerEffects && bonus) line('{passiveEpBonus}', ja ? 'カードで敵に与えるEPダメージが' + bonus + '増える。' : 'Enemy EP damage dealt by cards is increased by ' + bonus + '.', tipPriority.passive);
+    if (playerEffects && bonus) line('{passiveEpBonus}', ja ? 'カードで敵に与える快感値が' + bonus + '増える。' : 'Cards give enemies extra Pleasure: +' + bonus + '.', tipPriority.passive);
     for (const [path, text] of Object.entries(RULE_TIP_TEXT)) {
       let value: unknown = definition;
       for (const key of path.split('.')) value = value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined;
@@ -46,7 +46,7 @@ export function ruleDescription(template: LocalizedText | undefined, definition:
       line('{' + path + '}', content, path === 'removeAboveHpRatio' ? tipPriority.transition : tipPriority.passive);
     }
     if (playerEffects && definition.preventTurnStartEpRecovery) {
-      line('{preventTurnStartEpRecovery}', ja ? 'プレイヤーはターン開始時のEP自然回復を停止する。' : 'You do not recover EP at turn start.');
+      line('{preventTurnStartEpRecovery}', ja ? 'プレイヤーの快感値がターン開始時に自然に減らなくなる。' : 'Your Pleasure does not decrease at turn start.');
     }
     const spread = definition.spreadRule;
     if (playerEffects && definition.name && spread && (spread.appliedStatuses?.length || spread.cardSelfEpDamageParts?.length)) {

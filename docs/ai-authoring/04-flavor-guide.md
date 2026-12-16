@@ -54,7 +54,7 @@ GLOBAL_FLAVORSは外側のflavorsプロパティを持たない共通カタロ�
 
 Gaggedの判定は各イベントの発火時点で行います。Card.PlayだけでなくCard.Resolved、敵絶頂、共通EP反応、状態・敵行動・効果内のquoteも別々に対応します。通常時の発声条件を残した複合条件を置き、無言だった場面に無条件の声を足しません。口が塞がったままの長台詞は短い不明瞭な声か明示した心の声へ切り替え、飢え・脱出・ダメージ強度・連続段階の違いを保ちます。失敗時のsuppressKindsを優先し、quoteだけの差し替えで対象部位に合うnarrationを消しません。接続解除前の引き抜く口上と、解除成功後の発声は区別します。
 
-Gaggedは独立して付与される状態異常ではありません。生存敵のInsertM・IntrudedMまたはカードのM部位EP自傷で成立するplayerStateです。カード由来ならCard.Play後からCard.Resolved直前まで成立します。例えば、ご奉仕セルフイラマが直接起こしたBattle.EnemyOrgasmでは、使用前にMが空いていてもGaggedです。Card.Resolvedでは、その時点で生存敵がMを占有しているかで台詞を選びます。Gaggedだけを根拠に、新たな挿入・侵入を描写しません。
+Gaggedは独立して付与される状態異常ではありません。生存敵のInsertM・IntrudedMまたはカードのM部位自身への快感値付与で成立するplayerStateです。カード由来ならCard.Play後からCard.Resolved直前まで成立します。例えば、ご奉仕セルフイラマが直接起こしたBattle.EnemyOrgasmでは、使用前にMが空いていてもGaggedです。Card.Resolvedでは、その時点で生存敵がMを占有しているかで台詞を選びます。Gaggedだけを根拠に、新たな挿入・侵入を描写しません。
 
 | 判定 | 分かること |
 | --- | --- |
@@ -242,7 +242,7 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 | `relic` | `relicId` または `relicIds`。has/notHas、数値比較は所持している候補数 | 常にプレイヤー所持品。targetでは変わらない |
 | `enemyTrait` | `enemyTrait` または `enemyTraits`。`male / softBody / sexToy`。数値比較は一致数 | selectedEnemy |
 | `bodyPartStatus` | `parts` 必須。`bodyPartStatusKinds: ['insert','intruded']` は省略時両方。has=指定部位のどれかあり、notHas=全てなし。数値比較は正スタックの状態と所有者の組合せ数 | 生存敵全体。target明示時はその1体 |
-| `activeCardSelfEpPart` | `parts` 必須。has=使用中カードのEP自傷部位のいずれかに一致、notHas=一致なし。端数の自傷も対象 | プレイヤー。Card.Play後からCard.Resolved直前まで |
+| `activeCardSelfEpPart` | `parts` 必須。has=使用中カードの自身が快感を受ける部位のいずれかに一致、notHas=一致なし。端数の自傷も対象 | プレイヤー。Card.Play後からCard.Resolved直前まで |
 | `playerState` | `playerState: 'Breathless' / 'Aroused' / 'Gagged'`。has/notHasだけ | 定義済みの複合条件 |
 | `enemyHasBindingAction` | eq/notEq、value:boolean。通常/E/BいずれかにplayerへBound付与する効果があるか。今その行動を使えるかではない | selectedEnemy |
 | `enemyHasEIntents` | eq/notEq、value:boolean。intents_Eが空でないか | selectedEnemy |
@@ -289,7 +289,7 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 | 媚薬状態 | `Aphrodisiac` | player/enemy両対応だが付与制限あり |
 | 広い興奮状態 | `playerState: 'Aroused'` | EP75%以上、4段階系列のどれか、Aftershocks1〜9のOR。TurnedOn単独は定義に含まれない |
 | 息も絶え絶え | `playerState: 'Breathless'` | MultipleOrgasms/OrgasmsHell/MultipleOrgasmsTortureのどれか、またはAftershocks10以上 |
-| 口が塞がっている | `playerState: 'Gagged'` | 生存敵のInsertM・IntrudedM、またはM部位EP自傷カードの効果処理中 |
+| 口が塞がっている | `playerState: 'Gagged'` | 生存敵のInsertM・IntrudedM、またはM部位自身への快感値付与カードの効果処理中 |
 | Mへの挿入だけ | `bodyPartStatus`、parts:['M']、bodyPartStatusKinds:['insert'] | target省略なら生存敵全体。IntrudedMは含まない |
 | Mへの侵入だけ | 同上、bodyPartStatusKinds:['intruded'] | InsertMは含まない |
 | 拘束されている | playerの`Bound` | 拘束している敵の状態は`Binding` |
@@ -298,7 +298,7 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 | 失神 | playerの`Fainted` | 戦闘quoteは自動抑止。narrationを使う |
 | 集中 | playerの`Focused` | 有効最大EPなどに補正あり |
 | 部位成長 | ASensitivityLv1〜6等、通常Lv.5まで、敗北刻印で＋1 | `ASensitivityLv3`のvalue>=3でLv3以上とは判定できない。Lv3/4/5/6のIDをORで列挙 |
-| 飢え・消耗 | Starvation / Hunger / ExtremeFatigue | それぞれ別の状態・制限。被EP固定値やドロー制限等は登録表を参照 |
+| 飢え・消耗 | Starvation / Hunger / ExtremeFatigue | それぞれ別の状態・制限。受ける快感値の固定値やドロー制限等は登録表を参照 |
 
 複合状態は重なり得ます。GaggedかつBreathlessなら「発声の制約＋短さ」を併せて扱います。ArousedかつBreathlessも可能です。優先度を数値欄に書く機能はなく、候補の並び順で表します。
 
@@ -316,7 +316,7 @@ BodyPartStatusの数値比較はスタック合計ではありません。AとV�
 | Battle.PlayerTurnStart | 共通。初回・次回のプレイヤーターン開始 | なし |
 | Battle.EnemyTurnStart | 共通。敵ターン開始 | なし |
 | Battle.ContinuousOrgasms | 共通。1ダメージ処理内の連続演出モードへ入る時 | なし |
-| Battle.PlayerEpDamageQuote | 共通。正のプレイヤーEPダメージの適用前 | amount:N、epDamagePercentOfRange:N、epDamageFromCard/Enemy/Relic/Status/System:B |
+| Battle.PlayerEpDamageQuote | 共通。正のプレイヤー快感値の適用前 | amount:N、epDamagePercentOfRange:N、epDamageFromCard/Enemy/Relic/Status/System:B |
 | Battle.PlayerEpDamageUnfelt | 共通。正の基本量が最終0以下。sourceがenemyIntent/relic/statusの経路 | partCount:N、defaultPart:T。元のflavorValuesも引継ぎ |
 | Battle.PlayerOrgasmAfterglow | 共通。1ダメージ処理の最初の絶頂で、前回余韻による演出短縮がある時 | なし |
 | Battle.PlayerOrgasmFirstQuote | 共通。1ダメージ処理内の最初の絶頂台詞 | なし |
@@ -330,7 +330,7 @@ BodyPartStatusの数値比較はスタック合計ではありません。AとV�
 | Battle.PortraitBodyTouch | 共通。身体クリックの1・2回目 | touchCount:N、touchPartIsM:B、portraitTouchBOrigin:Tまたは未定義、prologueTouchDebilitated:B |
 | Battle.PortraitHeadTouch | 共通。頭クリック時 | touchCount:N、prologueBeforeTurn3:B、prologueTouchDebilitated:B |
 
-`PlayerEpDamageQuote` は敵攻撃だけでなくカード自傷、状態、レリック等でも発火します。`amount` はその時点の補正後ダメージ量で、HPや回数ではありません。`epDamagePercentOfRange = ceil(amount / (有効最大EP − EP下限) × 100)`、分母が0以下なら999です。「現在EPから最大までの残り」に対する割合ではありません。このイベントは元のflavorValuesをamount・割合・5つの発生源フラグに置き換えます。touchCountやカード予測値がそのまま使えるとは限りません。
+`PlayerEpDamageQuote` は敵攻撃だけでなくカード自傷、状態、レリック等でも発火します。`amount` はその時点の補正後ダメージ量で、HPや回数ではありません。`epDamagePercentOfRange = ceil(amount / (有効最大EP − 快感値下限) × 100)`、分母が0以下なら999です。「現在EPから最大までの残り」に対する割合ではありません。このイベントは元のflavorValuesをamount・割合・5つの発生源フラグに置き換えます。touchCountやカード予測値がそのまま使えるとは限りません。
 
 `PlayerOrgasmFirst` のFirstは人生初や戦闘初ではありません。通常のこの文章表示では、今回の `recoverFromOrgasm` による戦闘回数加算・Aftershocks追加より前です。戦闘初の通常表示なら `playerOrgasmsThisBattle eq 0` が基準になります。フックによる解除前に残っている状態と、回復後の状態を混同しないでください。Card.Resolvedの回数・結果判定は処理後です。
 
@@ -375,18 +375,18 @@ Card.ResolvedでplayerCummedだけを条件にする候補や、playerCummedとe
 | Effect.AddCardToHand | 共通。手札へ追加された時 | amount:N、card:T |
 | Effect.DrawCards | 共通。引けたカードがある時 | amount:N |
 | Effect.DiscardHand | 共通。手札を捨てる効果 | 独自の枚数値なし |
-| Effect.SetEpReserveRatio | 共通。EP下限を割合指定で設定後 | amount:N（設定後の下限値） |
-| Effect.SetEpReserve | 共通。EP下限を固定値で設定後 | amount:N（設定後の下限値） |
+| Effect.SetEpReserveRatio | 共通。快感値下限を割合指定で設定後 | amount:N（設定後の下限値） |
+| Effect.SetEpReserve | 共通。快感値下限を固定値で設定後 | amount:N（設定後の下限値） |
 | Effect.SetEp | 共通。EPを固定値で設定後 | amount:N（設定後のEP） |
 | Effect.SetEpRatio | 共通。EPを割合指定で設定後 | amount:N（設定後のEP） |
 | Effect.RetainBlock | 共通。Block持越し設定 | 専用値なし |
-| Effect.EpReserveHeal | 共通。EP下限の回復処理 | 専用amountなし |
+| Effect.EpReserveHeal | 共通。快感値下限の回復処理 | 専用amountなし |
 | Effect.EnergyChange | 共通。実際にエナジーが変化 | signedAmount:T は符号付き文字列。energySpent:N は実際の消耗量（増加時は0） |
 | Effect.HpHeal | 共通。HP回復 | target:T、amount:N（回復量） |
-| Effect.EpHeal | 共通。EP減少 | target:T、amount:N（渡された効果量。実減少量と同一とは限らない） |
+| Effect.EpHeal | 共通。快感値減少 | target:T、amount:N（渡された効果量。実減少量と同一とは限らない） |
 | Effect.BlockGain | 共通。Block付与 | target:T、amount:N |
-| Effect.HpDamage | 共通。HPダメージログ | target:T、actualHpDamage:N、incomingHpDamage:N |
-| Effect.EpDamage | 共通。player/enemy両方のEPダメージログ | target:T、amount:N |
+| Effect.HpDamage | 共通。ダメージログ | target:T、actualHpDamage:N、incomingHpDamage:N |
+| Effect.EpDamage | 共通。player/enemy両方の快感値ログ | target:T、amount:N |
 | Effect.HpDrain | 共通。敵HP吸収 | amount:N。対象・selectedEnemy・triggerEnemyは吸収された敵 |
 
 Effectの名前が付くイベントをすべて `effect.flavors` へ置けるわけではありません。たとえば `Effect.EpDamage` は共通側の呼出しであり、個別effect内では `Effect.Trigger` 等を使います。drawCards/addCardToHandは共通の専用経路で処理し、効果固有flavors・times・chance・perStackは使えません。
@@ -408,7 +408,7 @@ Effectの名前が付くイベントをすべて `effect.flavors` へ置ける�
 | Status.ChangeImportant | 共通。重要な状態変化 | fromStatus:T、toStatus:T |
 | Status.Remove | 共通の解除通知。加えてconsumeRule:oneで最後の1個を消費した時は状態定義/trigger側も呼ぶ | 共通:status:T、sourceIsStatus:B、statusIsImportant:B。個別側は同じ値を保証しない |
 | Status.EnergyRecoveryBlocked | 原因状態のflavors。エナジー回復制限通知 | 専用値なし |
-| Status.EpDamageOverridden | 原因状態のflavors。被EP量の固定処理 | 専用値なし。statusOwnerはplayer |
+| Status.EpDamageOverridden | 原因状態のflavors。受ける快感値の固定処理 | 専用値なし。statusOwnerはplayer |
 
 重要状態でも、その状態の固有付与文章のキーは `Status.Apply` です。`Status.ApplyImportant` を状態内へ置くだけでは代わりになりません。解除時は既に消えている状態をhasで要求すると成立しません。移行先や通知固有値、元定義への配置で表します。
 
@@ -425,7 +425,7 @@ Effectの名前が付くイベントをすべて `effect.flavors` へ置ける�
 | Enemy.DeathHpDamage | 共通。敵固有deathNarrationsが選ばれなかったHP系撃破 | 原因文脈を引継ぎ。connectionParts:T（死亡時の接続部位名） |
 | Enemy.DeathHpDrain | 共通。同上の吸収による撃破 | 原因文脈を引継ぎ。固定の追加値なし |
 
-`comboRules`の`selfOnlyEpDamage`・`discardAttack`・`promotionEnergy`・`overhealBlockRatio`・`generatedExhaustDamage`は、キューに積まれた効果の初回適用時に定義側の`Relic.Trigger`を呼びます。通常は各効果につき1回で、全体対象でも表示は1回、`selectedEnemy`はありません。ランダム対象では実際に選んだ敵を`selectedEnemy`に渡します。`generatedExhaustDamage`（今日のおかず）は、一度の除外処理で複数枚を除外してもレリックごとに1回だけ表示します。EP攻撃と対象抽選は1枚ごとで、フレーバーの`selectedEnemy`は最初に効果が適用された敵です。後続の攻撃も同じ敵へ当たるとは限りません。別の除外処理では再び表示します。対象不在・未適用では表示されません。`copyCategory`・`retainAtTurnEnd`はこの発火経路の対象外です。原因となったカード名・生成カードの種類などはこの文脈に渡らないため、文章で決めつけません。
+`comboRules`の`selfOnlyEpDamage`・`discardAttack`・`promotionEnergy`・`overhealBlockRatio`・`generatedExhaustDamage`は、キューに積まれた効果の初回適用時に定義側の`Relic.Trigger`を呼びます。通常は各効果につき1回で、全体対象でも表示は1回、`selectedEnemy`はありません。ランダム対象では実際に選んだ敵を`selectedEnemy`に渡します。`generatedExhaustDamage`（今日のおかず）は、一度の除外処理で複数枚を除外してもレリックごとに1回だけ表示します。快感値付与と対象抽選は1枚ごとで、フレーバーの`selectedEnemy`は最初に効果が適用された敵です。後続の攻撃も同じ敵へ当たるとは限りません。別の除外処理では再び表示します。対象不在・未適用では表示されません。`copyCategory`・`retainAtTurnEnd`はこの発火経路の対象外です。原因となったカード名・生成カードの種類などはこの文脈に渡らないため、文章で決めつけません。
 
 Enemy.Intentが鳴った後で行動chanceが失敗する場合があるので、実行前文章で命中・結果を断定しません。narrationをsuppressKindsで抑止すると「narrationを表示できなかった」ため共通フォールバックが出ることがあります。これは全体抑止ではありません。
 
@@ -534,7 +534,7 @@ conditions: [
 ],
 ```
 
-### EPダメージ時の条件式
+### 快感値上昇時の条件式
 
 PlayerEpDamageQuoteの候補へ条件を加える例。現在EP75%以上で、反応範囲に対する今回ダメージ割合が50%以上の場合です。本文の例ではなく判定例です。
 
@@ -591,7 +591,7 @@ EffectTimingは処理の契機で、FLAVOR_EVENTSは文章を選ぶキーです�
 | playerActionStart | 通常ドロー等の後、操作開始前の状態処理 |
 | enemyOrgasm | 敵絶頂時レリック |
 | playerOrgasm | プレイヤー絶頂時の状態/レリック。連続演出では一部集約経路あり |
-| playerOrgasmRecovered | EP回復後の状態処理 |
+| playerOrgasmRecovered | 快感値減少後の状態処理 |
 | damageCalculation | 状態modifierの計算参照 |
 | statusApplied | 実際の付与直後の状態処理 |
 | enemyDamaged / cardDrawn / blockGained | 対応する処理後のレリック |

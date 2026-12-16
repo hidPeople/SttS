@@ -3,7 +3,7 @@ export const BLOCK_PRESENTATION = {
   gainDuration: 620, // 付与時の金属化と2回の反射の合計。
   guardDuration: 320, // 完全防御時の1回の反射。
   guardShieldDuration: 700, // 完全防御時の盾・衝撃リング・火花が消えるまでの時間。
-  breakLeadDuration: 50, // 盾に亀裂が入ってからHPダメージ演出へ移るまで。
+  breakLeadDuration: 50, // 盾に亀裂が入ってからダメージ演出へ移るまで。
   fragmentDuration: 1000, // 破片が散って消える時間。ダメージ演出と並行。
   gainSilver: 0.72, // 元画像を銀色に寄せる強さ（0～1）。
   guardSilver: 0.42,

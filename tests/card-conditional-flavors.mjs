@@ -122,7 +122,7 @@ test('enemy orgasm forwards the prediction and independently selects Gagged and 
   }
  }
 });
-test('EP damage forwards its context through every orgasm resolution',async()=>{
+test('Pleasure gain forwards its context through every orgasm resolution',async()=>{
  const {h,enemy,context}=setup(),seen=[];h.enemyViewFor=()=>({bars:{}});h.updateHud=()=>{};h.animateEpFillTo=async()=>{};h.wait=async()=>{};
  h.enemyEffectX=()=>0;h.enemyEffectY=()=>0;
  h.resolveEnemyOrgasm=async(e,c)=>{seen.push(c);e.resetEpAfterOrgasm();};
@@ -145,7 +145,7 @@ test('player orgasm prediction respects fractional damage, restrictions, repetit
  assert.equal(h.cardWillCausePlayerOrgasm(def,context),false,'fractional damage rounds to zero');
  multiplier=2;assert.equal(h.cardWillCausePlayerOrgasm(def,context),true);
  multiplier=1;def.effects[0].amount=5;player.ep=10;player.addStatus('ExtremeFatigue');
- assert.equal(h.cardWillCausePlayerOrgasm(def,context),true,'fatigue alone does not reduce EP damage');
+ assert.equal(h.cardWillCausePlayerOrgasm(def,context),true,'fatigue alone does not reduce Pleasure gain');
  player.addStatus('Starvation');
  assert.equal(h.cardWillCausePlayerOrgasm(def,context),false,'fixed damage is only 1');
  player.ep=11;assert.equal(h.cardWillCausePlayerOrgasm(def,context),true);

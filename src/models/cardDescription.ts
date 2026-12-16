@@ -1,3 +1,4 @@
+import { valueColors, valueExplanation, type ValueEffect, type ValueKind } from './effectValue';
 import { damageDetails, type DamageTrace } from './damageTrace';
 import { triggerTipLines } from './triggerTips';
 import { TIP_STATUS_GROUPS } from '../data/ruleTipText';
@@ -11,8 +12,8 @@ import { SETTINGS_STATE, formatNamedDescription, type Language, type LocalizedTe
 import type { EpDamagePart, CardDefinition, StatusEffect, EffectDefinition, CardTextSection, ConditionDefinition, StatusOwner, StatusTriggerDefinition } from './types';
 
 type GlossaryTerm = StatusEffect | keyof typeof CARD_SYSTEM_TERMS;
-export type CardTerm = GlossaryTerm | `damage:${string}` | `baseEp:${string}` | `part:${EpDamagePart}`;
-export type CardTextSegment = { text: string; term?: CardTerm; bold?: boolean; color?: string; noWrap?: boolean; };
+export type CardTerm = GlossaryTerm | `value:${ValueEffect}` | `damage:${string}` | `baseEp:${string}` | `part:${EpDamagePart}`;
+export type CardTextSegment = { text: string; term?: CardTerm; bold?: boolean; color?: string; valueKind?: ValueKind; noWrap?: boolean; };
 export interface CardEffectPreview {
   amounts: number[];
   baseAmounts: number[];
@@ -22,6 +23,7 @@ export interface CardEffectPreview {
   chance?: number;
 }
 export interface CardTextContext {
+  connectedCount?: number;
   preview?: (effect: EffectDefinition) => CardEffectPreview;
 }
 export function isCardSystemTerm(term: CardTerm): term is keyof typeof CARD_SYSTEM_TERMS { return Object.prototype.hasOwnProperty.call(CARD_SYSTEM_TERMS, term); }
@@ -43,6 +45,7 @@ export function statusTipDescription(status: StatusEffect, language: Language, r
     { flavor: flavor && resolve(flavor), values });
 }
 export function cardTermDescription(term: CardTerm, carryBlock = false, language: Language = SETTINGS_STATE.language, owner?: StatusOwner, consumptionBonus?: (status: StatusEffect) => number, spreadStatus?: StatusEffect, eventBattleId?: string): string {
+  if (term.startsWith('value:')) return valueExplanation(term.slice(6) as ValueEffect, language);
   if (term.startsWith('damage:')) return term.slice(7);
   if (term.startsWith('baseEp:')) {
     const parts = term.slice(7).split(',').filter(Boolean) as EpDamagePart[];
@@ -122,7 +125,20 @@ function interpolate(template: string, values: Record<string, CardTextSegment[]>
     cursor = match.index! + match[0].length;
   }
   out.push(...cardGlossarySegments(template.slice(cursor), language));
-  return out;
+  // Only extend a computed amount's hit area. Keep its numeric boldness and trace intact.
+  return out.flatMap((part, i) => {
+    if (part.term) return part;
+    const before = out[i - 1], after = out[i + 1];
+    const suffix = before?.term && (before.valueKind === 'HP' ? part.text.match(/^(ダメージ| damage\b)/)
+      : before.valueKind === 'heal' ? part.text.match(/^(回復| HP\b)/) : null)?.[0] || '';
+    const prefix = after?.term && after.valueKind === 'EP' && part.text.match(/(?:快感値|Pleasure )[+-]$/)?.[0] || '';
+    if (!suffix && !prefix) return part;
+    return [
+      ...(suffix ? [{ text: suffix, term: before.term, color: before.color }] : []),
+      ...segments(part.text.slice(suffix.length, part.text.length - prefix.length)),
+      ...(prefix ? [{ text: prefix, term: after.term, color: after.color }] : []),
+    ];
+  });
 }
 function resolveReference(card: CardDefinition, token: string): { effect: EffectDefinition; field: string; } | undefined {
   const parts = token.split('.');
@@ -160,14 +176,17 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
     return min === max ? segments(formatNumber(min), bold) : [...segments(formatNumber(min), bold), ...segments('～'), ...segments(formatNumber(max), bold)];
   };
   let amount = preview ? range(preview.amounts, preview.baseAmounts) : effect.randomAmount ? range([Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)]) : segments(formatNumber(effect.amount));
-  if (effect.kind === 'epDamage' || effect.kind === 'hpDamage' || (effect.kind === 'blockToHpDamage' && preview)) {
-    const color = effect.kind === 'epDamage' ? '#dc3478' : '#a51e30';
+  if (effect.kind === 'epHeal' || effect.kind === 'hpHeal') {
+    const valueKind = effect.kind === 'hpHeal' ? 'heal' : 'EP';
+    amount = amount.map(part => ({ ...part, valueKind, color: valueColors[valueKind].card, term: `value:${effect.kind as ValueEffect}` }));
+  } else if (effect.kind === 'epDamage' || effect.kind === 'hpDamage' || (effect.kind === 'blockToHpDamage' && preview)) {
+    const valueKind = effect.kind === 'epDamage' ? 'EP' : 'HP';
     for (const segment of amount) {
       if (segment.text === '～') continue;
       // A range may combine targets with different modifiers, including equal rounded values.
       const notes = new Set<string>();
       preview?.traces?.forEach((trace, i) => {
-        if (formatNumber(preview.amounts[i]) === segment.text) notes.add(damageDetails(trace, language, 'EP', [preview.baseAmounts[i]], [preview.amounts[i]]));
+        if (formatNumber(preview.amounts[i]) === segment.text) notes.add(damageDetails(trace, language, effect.kind === 'epDamage' ? 'EP' : 'HP', [preview.baseAmounts[i]], [preview.amounts[i]]));
       });
       if (!notes.size && effect.kind === 'epDamage') {
         // Deck and gallery cards have no battle context. Only name parts that are already known.
@@ -178,11 +197,19 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
         const message = [...notes].join('\n\n') || (language === 'ja' ? '補正なし' : 'No modifiers');
         segment.term = `damage:${message}`;
       }
-      segment.color = color;
+      segment.valueKind = valueKind;
+      segment.color = valueColors[valueKind].card;
     }
   }
-  if(effect.randomAmount) amount = fill(CARD_TEXT_PHRASES.random, { value: amount });
+  if (amount.length === 3 && amount[0].term && amount[1].text === '～') {
+    amount[1] = { text: '～', color: amount[0].color, term: amount[0].term };
+  }
+  if(effect.randomAmount && !['epDamage', 'epHeal'].includes(effect.kind)) amount = fill(CARD_TEXT_PHRASES.random, { value: amount });
   else if(!preview && effect.percentOf) amount = fill(CARD_TEXT_PHRASES.percent, { value: segments(formatNumber(effect.amount * 100)), base: segments(local(CARD_VALUE_BASES[effect.percentOf])) });
+  if (!preview && effect.percentOf === 'playerMaxEp' && effect.target === 'player' && language === 'ja'
+    && ['epDamage', 'epReserveGain', 'epReserveHeal'].includes(effect.kind)) {
+    amount = segments('最大EP' + formatNumber(effect.amount * 100) + '%分');
+  }
   const ignoresTimes = ['status', 'drawCards', 'addCardToHand'].includes(effect.kind);
   const times = ignoresTimes ? 1 : preview?.times ?? effect.times;
   const status = effect.status ? term(effect.status) : effect.kind === 'removeStatus' && effect.statusGroup
@@ -225,6 +252,12 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
     card: segments(effect.cardId ? local(CARD_DEFINITIONS[effect.cardId]?.name ?? effect.cardId) : ''), block: term('block'),
   };
   let template = effect.kind === 'blockToHpDamage' && preview ? CARD_TEXT_PHRASES.blockToHpDamageAmount : CARD_EFFECT_TEXT[effect.kind];
+  if (effect.kind === 'blockToHpDamage') values.spent = amount.map(({ text, bold }) => ({ text, bold }));
+  if (effect.kind === 'epDamage' && effect.percentOf && !preview) template = CARD_TEXT_PHRASES.pleasurePercent;
+  if (effect.kind === 'epDamage' && effect.target === 'selectedEnemy' && card?.connection?.fallbackPart && (preview?.targetCount ?? 1) > 1) {
+    values.target = segments(local(CARD_TEXT_PHRASES.connectedTarget));
+    values.each = [];
+  }
   if(effect.kind === 'energyGain' && !effect.randomAmount) {
     template = effect.amount < 0 ? CARD_TEXT_PHRASES.energyLoss : CARD_TEXT_PHRASES.energyGain;
     if(effect.amount < 0) values.amount = preview ? range(preview.amounts.map(Math.abs), preview.baseAmounts.map(Math.abs)) : segments(formatNumber(Math.abs(effect.amount)));
@@ -240,6 +273,7 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
     values.levels = amount;
   }
   const line = fill(template, values);
+  if (effect.randomAmount && ['epDamage', 'epHeal'].includes(effect.kind)) line.unshift(...fill(CARD_TEXT_PHRASES.random, { value: [] }));
   if(effect.unlessPlayerOrgasm) line.unshift(...fill(CARD_TEXT_PHRASES.noPlayerOrgasm, {}));
   if(effect.onlyDuringPlayerTurn) line.unshift(...fill(CARD_TEXT_PHRASES.turnOnly, {}));
   if(effect.chance !== undefined && !['drawCards', 'addCardToHand'].includes(effect.kind)) line.unshift(...fill(CARD_TEXT_PHRASES.chance, { value: values.chance }));
@@ -304,6 +338,18 @@ export function cardDescriptionLines(card: CardDefinition, language: Language = 
   if (card.connection && !card.connection.fallbackPart) body.unshift(fill(CARD_TEXT_PHRASES.connectionRequired, {
     parts: card.connection.parts.flatMap((part, index) => [...segments(index ? (language === 'ja' ? '・' : ' / ') : ''), ...term(`Insert${part}` as StatusEffect)]),
   }));
+  if (card.connection?.fallbackPart) {
+    const [hit, recoil] = card.effects;
+    if (language === 'ja' && hit?.kind === 'epDamage' && hit.target === 'selectedEnemy'
+      && recoil?.kind === 'epDamage' && recoil.target === 'player' && !used.has(hit) && !used.has(recoil)) {
+      const first = effectData.get(hit)!.line, second = effectData.get(recoil)!.line;
+      const index = body.indexOf(first);
+      if (index >= 0 && body[index + 1] === second && second.length && !effectData.get(recoil)!.values.repeat.length && first[first.length - 1]?.text === '。') {
+        body.splice(index, 2, [...first.slice(0, -1), ...segments('、'), ...second]);
+      }
+    }
+    if (!context.preview || context.connectedCount === 0) body.push(fill(CARD_TEXT_PHRASES.connectionFallback, {}));
+  }
   const footerTerms: CardTerm[] = [];
   if (card.categories.includes('noMotion')) footerTerms.push('noMotion');
   if (card.vanish) footerTerms.push('vanish');

@@ -4,6 +4,7 @@ import { playSe } from '../platform/soundEffects';
 import { crayonArtwork, drawTipPaper } from './crayonMaterial';
 import { clipTipReveal, normalTipRevealMs } from './tipReveal';
 import Phaser from 'phaser';
+import { valueColors, valueKind, type ValueEffect } from '../models/effectValue';
 import { childTipContext, relatedTip, relatedTipCards, tipSpans, type InlineTip, type TipContext, type TipSpan } from '../models/tipTerms';
 import { CARD_SYSTEM_TERMS } from '../data/cardText';
 import { CARD_DEFINITIONS } from '../data/cards';
@@ -194,13 +195,14 @@ export class TipPanel extends Phaser.GameObjects.Container {
       for (const span of spans) {
         const width = measure(span);
         const cardLink = span.term?.startsWith('card:');
-        const damage = span.term?.startsWith('inline:') ? this.inlineTips[Number(span.term.slice(7))]?.kind : undefined;
+        const damage = span.term?.startsWith('inline:') ? this.inlineTips[Number(span.term.slice(7))]?.kind
+          : span.term?.startsWith('value:') ? valueKind(span.term.slice(6) as ValueEffect) : undefined;
         if (span.defeatMarkHeading) {
           ctx.fillStyle = '#98112b';
           ctx.strokeStyle = '#ffe5ea';
           ctx.lineWidth = 2;
           ctx.lineJoin = 'round';
-        } else if (damage) ctx.fillStyle = damage === 'EP' ? '#ff82b9' : '#ed4049';
+        } else if (damage) ctx.fillStyle = valueColors[damage].tip;
         else if (cardLink) ctx.fillStyle = this.light ? '#78579c' : '#dbc2ff';
         else if (this.light) ctx.fillStyle = '#242026';
         else if (span.term) ctx.fillStyle = span.term.startsWith('part:') || span.term.startsWith('inline:') || span.term in CARD_SYSTEM_TERMS ? '#99d6ff' : '#ffaace';

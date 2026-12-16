@@ -107,10 +107,10 @@ const assert = require('node:assert/strict');
     assert.equal(result.ordinaryChance, .15);
     assert.match(result.tips['ja:player'], /・プレイヤーはターン開始時のEP自然回復を停止する。\n・粘膜接触した相手も媚薬状態にする。/);
     assert.doesNotMatch(result.tips['ja:enemy'], /自然回復|伝播|プレイヤー/);
-    assert.match(result.tips['ja:enemy'], /EPダメージ/);
+    assert.match(result.tips['ja:enemy'], /快感値/);
     assert.ok(result.tips['en:player'].includes('• You do not recover EP at turn start.\n• Mucosal contact spreads Aphrodisiac to your partner.'));
     assert.doesNotMatch(result.tips['en:enemy'], /recovery|transfer|Player/);
-    assert.match(result.tips['en:enemy'], /EP damage/);
+    assert.match(result.tips['en:enemy'], /Pleasure/i);
     assert.deepEqual(result.idle, [[false, true], [false, false], [false, false]]);
     console.log('PASS combat hooks: transfer to damaged targets, immunity, multipliers, contact refresh, independent per-stack chance, two-turn history');
   } finally { await browser.close(); }

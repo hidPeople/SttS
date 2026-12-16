@@ -46,22 +46,22 @@ export const TUTORIAL_TIPS: TutorialTipDefinition[] = [
       {
         text: l(
           'Enemy lewd attacks increase your EP gauge.\nWhen EP reaches MAX, you reach orgasm.',
-          '敵からの性的な責めを受けると、EPゲージが上昇する。\nEPがMAXになるとイってしまう。'),
+          '敵からの性的な責めを受けると、快感値（EP）が上昇する。\nEPがMAXになるとイってしまう。'),
         position: { anchor: 'playerEp', x: 12, y: 0 },
         highlightPlayerBars: ['ep'],
       },
       {
         text: l(
-          'Starvation currently limits the damage to 1.\nNormally, you take the damage shown above the enemy.',
-          '今は飢餓の影響で1ダメージしか受けないが、\n通常は敵の頭上の数値分ダメージを受けるぞ。'),
+          'Starvation limits each increase to Pleasure +1.\nNormally, you gain the amount shown above the enemy.',
+          '今は飢餓の影響で快感値+1に抑えられているが、\n通常は敵の頭上の数値分だけ快感値が上がるぞ。'),
         position: { anchor: 'playerEp', x: 12, y: 0 },
         highlightPlayerBars: ['ep'],
         highlightPlayerStatuses: ['Starvation'],
       },
       {
         text: l(
-          'EP decreases by 1 at the start of each turn.',
-          'EPは毎ターン開始時に1だけ回復する。'),
+          'Pleasure -{turnStartEpRecovery} at the start of each turn.',
+          '毎ターン開始時に快感値-{turnStartEpRecovery}。'),
         position: { anchor: 'playerEp', x: 12, y: 0 },
         highlightPlayerBars: ['ep'],
       },
@@ -82,8 +82,8 @@ export const TUTORIAL_TIPS: TutorialTipDefinition[] = [
     pages: [
       {
         text: l(
-          'While inserted, \nyou can pull out if you withstand the EP damage. ',
-          '挿入時はEPダメージに耐えれば\n引き抜くこともできるぞ。'
+          'While inserted, \nyou can pull out if you withstand the pleasure. ',
+          '挿入時は快感に耐えれば\n引き抜くこともできるぞ。'
         ),
         position: { anchor: 'card', cardId: 'pullout', x: 5, y: -5 },
         highlightCardId: 'pullout',
@@ -131,7 +131,7 @@ export const TUTORIAL_TIPS: TutorialTipDefinition[] = [
       {
         text: l(
           'Fainting brings EP way down and lets the aftershocks subside. However, {player} will be defenseless against enemies while unconscious, so be careful!',
-          '失神するとEPがぐっと下がって、絶頂の余韻も収まるぞ。ただし失神中は敵に対して無防備になってしまうので注意だ！'
+          '失神すると快感値がぐっと下がって、絶頂の余韻も収まるぞ。ただし失神中は敵に対して無防備になってしまうので注意だ！'
         ),
         position: { anchor: 'card', cardId: 'faint', x: 5, y: -5 },
         highlightCardId: 'faint',

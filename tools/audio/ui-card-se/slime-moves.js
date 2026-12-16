@@ -326,7 +326,7 @@ function updateMix(){
   const menu=[];
   for(const m of actor.moves){
     const group=m.gain?'選択':m.removal?'状態異常の解除':m.notice?'状態異常の付与':m.pulses?'EP放出':
-      actor.id==='common'?'EPダメージ':m.modes.includes('汚れ')||m.modes.includes('状態発動')?'発動・付着':'技';
+      actor.id==='common'?'快感値':m.modes.includes('汚れ')||m.modes.includes('状態発動')?'発動・付着':'技';
     if(section!==group){section=group;menu.push(tag('h3',group));}
     const b=button('',()=>select(m),move===m);
     const name=tag('span','▶ '+m.title);

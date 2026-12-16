@@ -25,7 +25,7 @@ test('optional description and all current base cards preview without evaluating
   assert.doesNotMatch(text(gain.ja), /ムラムラ/);
   const repeated = cardTextPreview(p, root, 'hazyPiston');
   assert.deepEqual(repeated.ja[0].filter(s => s.term).map(s => s.term), ['InsertV', 'InsertA', 'InsertM']);
-  assert.match(text(repeated.ja), /対象のEPに5ダメージ。\n自身のEPに5ダメージ。/);
+  assert.match(text(repeated.ja), /対象に快感値\+5。\n自身に快感値\+5。/);
 });
 test('draft numeric edits, custom references and presentation-only order appear in the shared preview', () => {
   const p = program('Hit {effect.hit.amount}.', "effect('hpDamage', 'selectedEnemy', 9 + 3, { textId: 'hit' })", "temporary: true, textOrder: ['temporary', 'description'],");

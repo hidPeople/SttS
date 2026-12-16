@@ -33,7 +33,7 @@ export interface ConversationEventMetadata {
   defeatWhen?: { // 特殊敗北用。敵別の会話より先に定義順で判定。各項目はAND。
     enemyIds?: string[]; // 必要な生存敵のID。重複は必要体数。ほかの敵がいても成立。
     conditions?: ConditionDefinition[]; // プレイヤーの寄生状態、敵の侵入状態など。
-    cardSelfDamage?: boolean; // カードの自傷でHPが0になったか。自身へのEPダメージからの絶頂ダメージを含む。
+    cardSelfDamage?: boolean; // カードの自傷でHPが0になったか。自身への快感値からの絶頂ダメージを含む。
   };
 }
 

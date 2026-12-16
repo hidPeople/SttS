@@ -255,7 +255,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>gainDuration</code> | 必須 | <code>number</code> | 付与時の金属化と2回の反射の合計。 |
 | <code>guardDuration</code> | 必須 | <code>number</code> | 完全防御時の1回の反射。 |
 | <code>guardShieldDuration</code> | 必須 | <code>number</code> | 完全防御時の盾・衝撃リング・火花が消えるまでの時間。 |
-| <code>breakLeadDuration</code> | 必須 | <code>number</code> | 盾に亀裂が入ってからHPダメージ演出へ移るまで。 |
+| <code>breakLeadDuration</code> | 必須 | <code>number</code> | 盾に亀裂が入ってからダメージ演出へ移るまで。 |
 | <code>fragmentDuration</code> | 必須 | <code>number</code> | 破片が散って消える時間。ダメージ演出と並行。 |
 | <code>gainSilver</code> | 必須 | <code>number</code> | 元画像を銀色に寄せる強さ（0～1）。 |
 | <code>guardSilver</code> | 必須 | <code>number</code> |  |
@@ -420,6 +420,9 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>pleasureFloor</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
+| <code>pleasureFloor.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>pleasureFloor.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>charmActions</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
 | <code>charmActions.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>charmActions.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
@@ -509,6 +512,8 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>pleasurePercent</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>connectedTarget</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>sharedStatusTarget</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>blockToHpDamageAmount</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>noPlayerOrgasm</code> | 必須 | <code>LocalizedText</code> |  |
@@ -810,7 +815,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | --- | --- | --- | --- |
 | <code>imageSources</code> | 必須 | <code>string[]</code> | 1粒ごとにランダム選択する静止画像URL。 |
 | <code>size</code> | 必須 | <code>number</code> | 表示幅px。 |
-| <code>singlePartMaxCount</code> | 必須 | <code>number</code> | 1部位から一度に出すハートの上限個数。0以上の整数。敵へのEP攻撃にも適用。 |
+| <code>singlePartMaxCount</code> | 必須 | <code>number</code> | 1部位から一度に出すハートの上限個数。0以上の整数。敵への快感値付与にも適用。 |
 | <code>multiPartMaxCount</code> | 必須 | <code>number</code> | 2部位以上から同時に出す場合の各部位の上限個数。0以上の整数。 |
 | <code>burstRadius</code> | 必須 | <code>number</code> | 放射距離px。 |
 | <code>fanAngle</code> | 必須 | <code>number</code> | 真上を中心とした扇の開き角度（度）。0～180。 |
@@ -1438,8 +1443,8 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
-| <code>hpDamage</code> | 必須 | <code>string</code> | HPダメージ（赤）。#RRGGBB形式。 |
-| <code>epDamage</code> | 必須 | <code>string</code> | EPダメージ（ピンク）。#RRGGBB形式。 |
+| <code>hpDamage</code> | 必須 | <code>string</code> | ダメージ（赤）。#RRGGBB形式。 |
+| <code>epDamage</code> | 必須 | <code>string</code> | 快感値（ピンク）。#RRGGBB形式。 |
 
 ### ENEMY_INTENT_TEXT
 
@@ -1690,7 +1695,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>epFlex.betweenEjections</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>reserveColors</code> | 必須 | <code>string[]</code> |  |
 | <code>blockColors</code> | 必須 | <code>string[]</code> |  |
-| <code>retainedBlockColors</code> | 必須 | <code>string[]</code> | EPとリセット下限の中間の紫。 |
+| <code>retainedBlockColors</code> | 必須 | <code>string[]</code> | EPと快感値下限の中間の紫。 |
 | <code>retainedBlockRelicIds</code> | 必須 | <code>string[]</code> | 所持中、ゲージ・盾・数値を紫系にするレリックID。 |
 | <code>blockTextColor</code> | 必須 | <code>string</code> |  |
 | <code>retainedBlockTextColor</code> | 必須 | <code>string</code> |  |

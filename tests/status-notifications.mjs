@@ -92,6 +92,6 @@ test('either side of a transition can request importance and Starvation EP overr
  assert.equal(statusNoticeKind('Charm','Hunger'),'important');
  const s=fresh(); s.player.addStatus('Starvation');
  assert.deepEqual(receivedEpDamage(s.player,12),{amount:1,cause:'Starvation'});
- assert.match(STATUS_DESCRIPTIONS.Starvation.description.en,/Incoming EP damage becomes 1/);
- assert.match(STATUS_DESCRIPTIONS.Starvation.description.ja,/受けるEPダメージが1になる/);
+ assert.match(STATUS_DESCRIPTIONS.Starvation.description.en,/Pleasure gained is fixed at \+1/);
+ assert.match(STATUS_DESCRIPTIONS.Starvation.description.ja,/受ける快感値が\+1になる/);
 });

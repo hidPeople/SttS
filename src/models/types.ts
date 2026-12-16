@@ -11,18 +11,18 @@ export type EffectTarget = 'player' | 'self' | 'selectedEnemy' | 'triggerEnemy' 
 // effect(kind, target, amount, options?) で定義。optionsはEffectDefinitionの任意項目。通常はtimes/chance/flavorsを使用可能（例外は各行参照）。
 export type EffectKind =
   | 'repeatSequence' // hpCost/statusCostを各回の前に支払いsequenceを最大amount回。生存接続先・HP余力・スタック不足で停止。times/chance/percentOf/perStackは子効果側で設定。
-  | 'blockToHpDamage' // playerのblock×amountを切上げて消費し、対象へ同量のHP攻撃。0<amount<=1。
-  | 'epReserveGain' // player専用。amount×percentOf等の分だけEP下限を増加。上限は有効最大EP×リセット下限上限率。
+  | 'blockToHpDamage' // playerのblock×amountを切上げて消費し、対象へ同量のダメージ。0<amount<=1。
+  | 'epReserveGain' // player専用。amount×percentOf等の分だけ快感値下限を増加。上限は有効最大EP×快感値下限の上限率。
   | 'inspectDeck' // 山札上amount枚を閲覧。takeCount枚を手札へ、残りを任意に捨てる。player専用。
   | 'exhaustHandDraw' // 手札から任意枚数を戦闘中除外し、同枚数ドロー。player専用、amount=0。
   | 'removeGeneratedCards' // 手札・山札・捨て札の生成由来カードを全消去。player専用、amount=0。
   | 'transformGeneratedCards' // 手札の生成由来カードをcardIdへ変換。player専用、amount=0。
   | 'chooseEffect' // choicesから1つ実行。growthUses回まで、未選択効果の倍率を1段増やす。player専用、amount=0。
   | 'clearConnections' // 対象敵のconnectionPartsにある挿入・侵入を解除。amount=0。
-  | 'hpDamage' // HP攻撃: target=対象, amount>=0; options: attackAttribute, percentOf, randomAmount, perStack。
-  | 'epDamage' // EP攻撃: target=対象, amount>=0（小数可、全倍率適用後に切捨て）; options: epDamageParts/epDamagePartMode, attackAttribute, percentOf, randomAmount, perStack。
+  | 'hpDamage' // ダメージ: target=対象, amount>=0; options: attackAttribute, percentOf, randomAmount, perStack。
+  | 'epDamage' // 快感値付与: target=対象, amount>=0（小数可、全倍率適用後に切捨て）; options: epDamageParts/epDamagePartMode, attackAttribute, percentOf, randomAmount, perStack。
   | 'hpHeal' // HP回復: target=対象, amount>=0; options: percentOf, randomAmount, perStack。最大HPまで回復。
-  | 'epHeal' // EP減少: target=対象, amount>=0; options: percentOf, randomAmount, perStack。下限0。プレイヤーEPがEPReserveを下回るとReserveも同値へ減少。
+  | 'epHeal' // 快感値減少: target=対象, amount>=0; options: percentOf, randomAmount, perStack。下限0。プレイヤーEPがEPReserveを下回るとReserveも同値へ減少。
   | 'epReserveHeal' // EPReserve減少: target=player, amount>=0; options: percentOf, randomAmount, perStack。下限0。
   | 'block' // ブロック追加: target=対象, amount>=0; options: percentOf, randomAmount, perStack。
   | 'drawCards' // ドロー: target=player, amount=枚数（0以上の整数）; options: randomAmount, onlyDuringPlayerTurn。times/chance/perStack/効果固有flavorsは非対応。
@@ -140,7 +140,7 @@ export type ConditionKind =
   | 'hasEp' // targetの最大EPが正か。eq/notEqとvalue:booleanで判定。
   | 'enemyHasEIntents' // targetの敵のintents_Eが空でないか。eq/notEqとvalue: booleanで判定。
   | 'bodyPartStatus'
-  | 'activeCardSelfEpPart' // カード効果処理中のEP自傷部位。partsとhas/notHasで指定。
+  | 'activeCardSelfEpPart' // カード効果処理中の自身が快感を受ける部位。partsとhas/notHasで指定。
   | 'playerState'
   | 'cardsPlayedThisTurn'
   | 'intentUsageCount'
@@ -174,7 +174,7 @@ export const EFFECT_TIMINGS = {
 export type EffectTiming = typeof EFFECT_TIMINGS[keyof typeof EFFECT_TIMINGS];
 
 export type HpDrainValue = number | 'targetMaxEp';
-export type EpRatioBase = 'playerMaxEp' | 'playerCurrentEp' | 'playerEpReserve'; // 割合設定の基準: 有効最大EP / 実行直前の現在EP / 実行直前のEPリセット下限。
+export type EpRatioBase = 'playerMaxEp' | 'playerCurrentEp' | 'playerEpReserve'; // 割合設定の基準: 有効最大EP / 実行直前の現在EP / 実行直前の快感値下限。
 export type EffectPercentOf = 'playerMaxHp' | 'playerMaxEp' | 'playerBaseMaxEp' | 'selfCurrentHp' | 'selfMaxEp' | 'targetMaxEp'; // 基準値×amount。epDamageは端数を保持し、他は切上げ。playerMaxEp=補正後、playerBaseMaxEp=補正前。self*/targetMaxEpは効果対象の敵を参照。
 export type CardAddVariant = 'default' | 'purgeForStatusOwner' | 'pulloutForStatusOwner' | 'wriggleFreeForStatusOwner';
 
@@ -281,9 +281,9 @@ export interface EffectDefinition {
   statusGroup?: string; // exclusiveGroup名。status は amount 段階上げ、removeStatus はグループを解除。status と排他。
   stacks?: number; // status用: 正の整数。省略時は計算済みamountを付与数とする。
   attackAttribute?: AttackAttribute; // 攻撃演出の属性。strike/slash/slice/love/blackLove/mucus/aphrodisiacMucus。
-  epDamageParts?: EpDamagePart[]; // EP攻撃の部位: A/B/C/V/M。複数指定可。
+  epDamageParts?: EpDamagePart[]; // 快感値付与の部位: A/B/C/V/M。複数指定可。
   epDamagePartRules?: { conditions: ConditionDefinition[]; parts: EpDamagePart[] }[]; // 最初に条件が一致した部位を使用。未一致なら通常の部位設定を使用。
-  epDamagePartMode?: EpDamagePartMode; // static=指定部位 / actorIntruded=実行主体の侵入部位 / lastPlayerEpDamageParts=直前の被EP攻撃部位。
+  epDamagePartMode?: EpDamagePartMode; // static=指定部位 / actorIntruded=実行主体の侵入部位 / lastPlayerEpDamageParts=プレイヤーが直前に快感を受けた部位。
   cardId?: string; // addCardToHand時必須: CARD_DEFINITIONSの登録キー。
   cardAddVariant?: CardAddVariant; // addCardToHand用: default=通常 / *ForStatusOwner=原因状態に合わせて除去カードを生成。
   perStack?: boolean; // 状態triggerからの実行時、計算済み効果量×statusStacks。直接割合設定・ドロー・手札追加には使用しない。
@@ -313,7 +313,7 @@ export interface RelicTriggerDefinition {
   tipTiming?: LocalizedText; // Tips内で発動タイミングの表現だけ差し替える。
   tipAction?: LocalizedText; // 一組の効果を一つの動作として意訳。条件・確率は別途自動表示。
   orgasmInterval?: number; // playerOrgasm用。ラン累計絶頂回数がこの正整数の倍数を通過するごとに発動。
-  orgasmPhase?: 'damage'; // playerOrgasmの敵EP攻撃用。自分の絶頂 HPダメージと同時、連続省略分は各回の補正後の量を合算。
+  orgasmPhase?: 'damage'; // playerOrgasmの敵に快感値を与える効果用。自分の絶頂時のダメージと同時、連続省略分は各回の補正後の量を合算。
   timing: EffectTiming;
   effects: EffectDefinition[];
   conditions?: ConditionDefinition[];
@@ -352,7 +352,7 @@ export type EnemyReactionTiming = 'beforePlayerSelfEpDamage' | 'afterCardPlay' |
 export interface StatusModifierDefinition {
   kind: StatusModifierKind;
   amount: number;
-  target: EffectTarget | 'statusOwner'; // statusOwnerなら状態を所持する側へ適用。EP被ダメージ倍率はプレイヤー・敵共通の1値で設定。
+  target: EffectTarget | 'statusOwner'; // statusOwnerなら状態を所持する側へ適用。受ける快感値の倍率はプレイヤー・敵共通の1値で設定。
 }
 
 export interface StatusTriggerDefinition {
@@ -391,10 +391,10 @@ export interface CardCategoryRestriction {
 export interface StatusDefinition {
   enemyIntentOverride?: EnemyIntentOverride;
   cardRestriction?: CardCategoryRestriction;
-  epRetaliation?: { amount: number; selfAmount: number }; // 敵の行動でプレイヤーが実EPダメージを受けるたび、スタックごとに攻撃元と自身へ与えるEP基本量。
-  sharesReceivedEp?: boolean; // 同じ状態の全員で実被EP量を共有。プレイヤーの残り数は生存する敵の最大値。
-  copyPlayerSensitivity?: EpDamagePart; // 敵の被EP倍率をプレイヤーの指定部位の現在倍率で置き換える。
-  epGrowthPerTurn?: number; // 所持中、プレイヤーのターン開始ごとに被EP倍率へこの値^スタック数を乗算。省略時なし、1以上。
+  epRetaliation?: { amount: number; selfAmount: number }; // 敵の行動でプレイヤーが実際の快感値を受けるたび、スタックごとに攻撃元と自身へ与えるEP基本量。
+  sharesReceivedEp?: boolean; // 同じ状態の全員で実際に受けた快感値を共有。プレイヤーの残り数は生存する敵の最大値。
+  copyPlayerSensitivity?: EpDamagePart; // 敵の受ける快感値の倍率をプレイヤーの指定部位の現在倍率で置き換える。
+  epGrowthPerTurn?: number; // 所持中、プレイヤーのターン開始ごとに受ける快感値の倍率へこの値^スタック数を乗算。省略時なし、1以上。
   visuals?: {
     applied?: { effect: AttackAttribute; count: number | 'addedStacks' | 'groupRank'; owners?: StatusOwner[] };
     appliedLabel?: 'pink' | 'red' | 'blue' | 'connection' | 'hidden'; // 省略時は効果から色を自動判定。connectionはepDamagePartsの部位から濃いピンクで表示。
@@ -402,7 +402,7 @@ export interface StatusDefinition {
   preventEnergyRecovery?: boolean; // 正のエナジー回復を全て阻止する。
   turnStartEnergy?: number; // ターン開始時の回復先エナジーの上限。
   preventTurnStartDraw?: boolean; // ターン開始時の通常ドローのみ阻止（カード追加・効果ドローは対象外）。
-  receivedEpDamage?: number; // 正の被EPダメージの最終値を固定。予告やカード表示には反映しない。
+  receivedEpDamage?: number; // 受ける快感値が正なら最終値を固定。手札や敵行動詳細の計算にも使用。
   removeAboveHpRatio?: number; // HP/最大HPがこの値を超えた時に解除。
   hpDrainProgress?: { count: number; nextStatus?: StatusEffect }; // 正のHPドレインの実行回数で変化・解除。回復量が0でも吸収成功なら数える。
   name: LocalizedText;
@@ -431,7 +431,7 @@ export interface StatusDefinition {
   spreadRule?: {
     appliedStatuses?: StatusEffect[]; // プレイヤー所持中、この状態が敵へ付与されたら同じ状態を伝播。
     checkAtTurnStart?: boolean; // ターン開始時にもappliedStatusesを持つ敵へ伝播。既に伝播済みの敵の残り時間は更新しない。
-    cardSelfEpDamageParts?: EpDamagePart[]; // この部位への正のEP自傷カード効果で伝播。補正後0でも対象。
+    cardSelfEpDamageParts?: EpDamagePart[]; // カードが自身のこの部位に快感値を与えると伝播。補正後0でも対象。
     cardTarget?: 'selectedEnemy' | 'cardDamagedEnemies' | 'allEnemies' | 'connectedEnemies'; // カードによる伝播先。省略時はカード解決対象の敵。
   };
   blockedFlavorKinds?: BattleLogKind[];
@@ -499,11 +499,11 @@ export interface CardDefinition {
 
 export interface RelicComboRules {
   copyCategory?: CardCategory; // 使用後に同じレリック由来でないカードを0コスト一時コピー。
-  selfOnlyEpDamage?: number; // 自ターンのカード解決時、非レリック由来の実EPダメージが自分のみなら全敵へEP。
+  selfOnlyEpDamage?: number; // 自ターンのカード解決時、レリック以外で快感値を受けたのが自身だけなら全敵に快感値を与える。
   discardAttack?: { every: number; damage: number }; // 使用以外の捨て札送りを計数。端数は戦闘中保持。
   promotionEnergy?: { group: string; amount: number }; // 排他グループの段階上昇でエナジー。初回付与は段階0からの上昇。
   overhealBlockRatio?: number; // HPドレインの余剰回復×比率を毎回切上げてブロック化。
-  generatedExhaustDamage?: number; // カード効果による生成カード除外1枚毎のランダム敵EP攻撃。
+  generatedExhaustDamage?: number; // カード効果で生成カードを1枚除外するたびにランダムな敵に与える快感値。
   retainAtTurnEnd?: number; // ターン終了に選べる保留枚数。一時カードは選択不可。
 }
 export interface RelicDefinition {
@@ -522,7 +522,7 @@ export interface RelicDefinition {
   tipValue?: LocalizedText; // Tips末尾の現在値。表示時にランの値を埋め込む。
   triggers: RelicTriggerDefinition[];
   statusConsumptionBonus?: Partial<Record<StatusEffect, number>>; // allWhileEnergyの1エナジー当たり追加消費。状態別の非負整数。
-  epDamageTakenMultiplierPerOrgasm?: number; // ラン累計のプレイヤー絶頂回数を指数にする被EP倍率。省略時1。
+  epDamageTakenMultiplierPerOrgasm?: number; // ラン累計のプレイヤー絶頂回数を指数にする受ける快感値の倍率。省略時1。
   idleOrgasmsRule?: StatusDefinition['idleOrgasmsRule']; // 直前の指定ターン数に絶頂がない場合、開始時に状態を付与。
   counter?: number;
   flavors?: BattleFlavorSet;
@@ -598,7 +598,7 @@ export interface CharacterPortraitPlacement {
 }
 export type PortraitEvent = 'HPdamage' | 'EPdamage' | 'orgasm' | 'AftershockBreath';
 export type PortraitInteraction = 'hover'; // 立ち絵の不透明部分へのマウスホバー。前面UI越しには反応しない。
-export type PortraitPercentStat = 'HP' | 'EP' | 'EPReserve'; // EPReserveはEPリセット下限/有効最大EP。比較演算子・閾値はファイル名に指定。perは省略可能で、数値は常に%。
+export type PortraitPercentStat = 'HP' | 'EP' | 'EPReserve'; // EPReserveは快感値下限/有効最大EP。比較演算子・閾値はファイル名に指定。perは省略可能で、数値は常に%。
 export type PortraitState = 'Death' | PlayerState; // DeathはHPが0以下。他はplayerStates.tsの共通条件。
 export type PortraitConnection = 'hasInserted' | 'hasIntruded'; // 生存中の敵の誰かから挿入・侵入を受けている間。
 export interface PortraitFactorLists {

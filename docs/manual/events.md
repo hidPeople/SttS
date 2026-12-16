@@ -53,7 +53,7 @@ Extraのイベント一覧へ出す独立イベントは、同じファイルの
 | --- | --- |
 | `enemyIds` | 敗北時に生存が必要な敵IDの配列。例 `['grunt', 'slime']`。同じIDを2回書くと2体必要です。 |
 | `conditions` | 通常の条件配列。プレイヤーの寄生状態はtargetをplayer、スライムの侵入状態はenemyIdsにslimeを指定しtargetをselectedEnemyとして判定できます。selectedEnemyとtriggerEnemyは候補1体ずつを指し、同じ敵で全条件が一致すれば成立します。 |
-| `cardSelfDamage` | trueで自身のカードによる自傷が致命傷のとき、falseでそれ以外のとき。自身へのEPダメージに伴う絶頂のHPダメージも含みます。 |
+| `cardSelfDamage` | trueで自身のカードによる自傷が致命傷のとき、falseでそれ以外のとき。自身への快感値に伴う絶頂のダメージも含みます。 |
 
 | ページ項目 | 必須 | 意味・省略時 |
 | --- | --- | --- |

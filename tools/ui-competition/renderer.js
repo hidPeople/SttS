@@ -337,12 +337,12 @@ export function drawStudy(canvas,design,state,{time=0,background,backgroundKind=
   else if(action==='playerReset')stage=progress<1?(language==='ja'?'満タンから溢れる ↓':'FULL / OVERFLOW ↓'):(language==='ja'?'下限へ復帰':'RESET TO FLOOR');
   else if(action)stage=progress>=1?(language==='ja'?'完了':'DONE'):action.toUpperCase();
   if(state.phase){
-    const phases={playerFill:['EP上昇','EP RISING'],playerPeak:['MAX・右から溢れる','MAX / OVERFLOW'],playerRecovered:['下限へ一括復帰','RESET TO FLOOR'],enemyFill:['敵EP上昇','ENEMY EP RISING'],enemyRelease:['MAX・2段排出','MAX / TWO BURSTS'],hpDrain:['HPドレイン（放出と並行）','HP DRAIN / PARALLEL'],enemyRecovered:['排出・ドレイン完了','RELEASE COMPLETE']};
+    const phases={playerFill:['快感値上昇','EP RISING'],playerPeak:['MAX・右から溢れる','MAX / OVERFLOW'],playerRecovered:['下限へ一括復帰','RESET TO FLOOR'],enemyFill:['敵への快感値上昇','ENEMY EP RISING'],enemyRelease:['MAX・2段排出','MAX / TWO BURSTS'],hpDrain:['HPドレイン（放出と並行）','HP DRAIN / PARALLEL'],enemyRecovered:['排出・ドレイン完了','RELEASE COMPLETE']};
     phases.enemyDefeated=['敵HP 0・攻撃対象外','ENEMY DEFEATED'];
     stage=phases[state.phase][language==='ja'?0:1];
   }
   if(state.damagePhase){
-    const stages={absorb:['ブロックで吸収','BLOCK ABSORBS'],break:['盾が割れる','SHIELD BREAKS'],hpDamage:[`HPに ${formatValue(state.hpDamage)} ダメージ`,`HP DAMAGE ${formatValue(state.hpDamage)}`],blocked:['完全防御・HP変化なし','BLOCKED / HP INTACT']};
+    const stages={absorb:['ブロックで吸収','BLOCK ABSORBS'],break:['盾が割れる','SHIELD BREAKS'],hpDamage:[`HPに ${formatValue(state.hpDamage)} ダメージ`,`DAMAGE ${formatValue(state.hpDamage)}`],blocked:['完全防御・HP変化なし','BLOCKED / HP INTACT']};
     stage=stages[state.damagePhase][language==='ja'?0:1];
   }
   label(ctx,stage,578,257,11,'#f3ebda','right');

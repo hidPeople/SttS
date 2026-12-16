@@ -34,7 +34,7 @@ export const PORTRAIT_OVERLAY_STYLE = {
 export interface EpHeartEffectConfig {
   imageSources: string[]; // 1粒ごとにランダム選択する静止画像URL。
   size: number; // 表示幅px。
-  singlePartMaxCount: number; // 1部位から一度に出すハートの上限個数。0以上の整数。敵へのEP攻撃にも適用。
+  singlePartMaxCount: number; // 1部位から一度に出すハートの上限個数。0以上の整数。敵への快感値付与にも適用。
   multiPartMaxCount: number; // 2部位以上から同時に出す場合の各部位の上限個数。0以上の整数。
   burstRadius: number; // 放射距離px。
   fanAngle: number; // 真上を中心とした扇の開き角度（度）。0～180。

@@ -1,7 +1,7 @@
 /** 敵の行動予告のダメージ数値色。プレイヤーへの攻撃・敵自身への自傷で共通。 */
 export const ENEMY_INTENT_COLORS = {
-  hpDamage: '#f5715f', // HPダメージ（赤）。#RRGGBB形式。
-  epDamage: '#ec7af0', // EPダメージ（ピンク）。#RRGGBB形式。
+  hpDamage: '#f5715f', // ダメージ（赤）。#RRGGBB形式。
+  epDamage: '#ec7af0', // 快感値（ピンク）。#RRGGBB形式。
 };
 
 /** 敵の行動予告。行動名・区切りとダメージ数値のサイズを別々に指定。 */
@@ -185,7 +185,7 @@ export const RIBBON_HUD = {
   },
   reserveColors: ['#9476ae', '#423453', '#6a497e'],
   blockColors: ['#d5e5ff', '#779bea', '#415aa0'],
-  retainedBlockColors: ['#e5c8ef', '#ad73bb', '#734780'], // EPとリセット下限の中間の紫。
+  retainedBlockColors: ['#e5c8ef', '#ad73bb', '#734780'], // EPと快感値下限の中間の紫。
   retainedBlockRelicIds: ['livingClothes'], // 所持中、ゲージ・盾・数値を紫系にするレリックID。
   blockTextColor: '#12293f', retainedBlockTextColor: '#442153',
   blockRowHeight: 6, blockRowGap: 1, blockTopOffset: -1, shieldOffsetX: -8,

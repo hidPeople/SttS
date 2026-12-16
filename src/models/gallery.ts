@@ -60,8 +60,8 @@ function defeatHint(enemyIds: string[]): LocalizedText {
 
 const TOKEN_HINTS: Record<string, LocalizedText> = {
   idle: l('Default pose', '通常時'), hover: l('Hover over the portrait', '立ち絵にカーソルを合わせる'),
-  novel: l('During a novel event', 'ノベルイベント中'), HPdamage: l('When taking HP damage', 'HPダメージ時'),
-  EPdamage: l('When taking EP damage', 'EPダメージ時'), orgasm: l('When climaxing', '絶頂時'),
+  novel: l('During a novel event', 'ノベルイベント中'), HPdamage: l('When taking damage', 'ダメージ時'),
+  EPdamage: l('When gaining Pleasure', '快感値上昇時'), orgasm: l('When climaxing', '絶頂時'),
   hasInserted: l('During insertion', '部位に挿入されている時'),
   hasIntruded: l('During intrusion', '部位に侵入されている時'),
   rubOneOut: l('While using Rub One Out', '自慰カード使用時'),

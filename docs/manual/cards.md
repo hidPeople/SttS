@@ -30,7 +30,7 @@ Tips本文のカード名は紫で表示され、ホバーすると通常の手�
 | statusUseTiming | 任意 | 原因状態に結び付けて配るカードが使用時に発火するトリガー。現在は `purgePlayed`。状態Tipsは補充するカードからこの値を参照して、補充→使用時の効果の順に説明 |
 | purgeTargetName / purgeStatus | 任意 | 除去カードの対象名・原因状態ID。通常カードでは不要 |
 
-HP/EPダメージ、回数、自傷、回復、ブロック等の内部集計値はeffectsから生成されます。CardDefinitionに存在するからといって hpDamage や selfEpDamage を追記しません。
+ダメージと快感値、回数、自傷、回復、ブロック等の内部集計値はeffectsから生成されます。CardDefinitionに存在するからといって hpDamage や selfEpDamage を追記しません。
 
 例（値は記法説明用）：
 
@@ -64,11 +64,11 @@ sample: defineCard({
 
 `connection`に`fallbackPart`がないカードは、`parts`に対応する挿入状態名を使用条件として表示し、各状態名にTipsを付けます。いずれかの状態があれば接続条件を満たします。`cardsPlayedThisTurn: eq 0`は「このターン、カード未使用」と表示します。`repeatSequence`は消費、子効果、最大繰り返し回数の順に改行して表示し、子効果の予測値・強調・Tipsも保持します。これらの表示変更は実行順や使用可否の判定を変更しません。
 
-手札のHPダメージは濃い赤、EPダメージは自傷も含めてピンクです。数字にカーソルを合わせると加算・倍率・固定値の要因を確認できます。EP自傷では刺激部位を既定名で表示し、感度倍率と内訳を示します。最終ダメージに倍率の影響がなければ「感度倍率：無し」と表示します。カード使用中の確定した欲情Lv上昇も自傷の予測に反映します。山札などの基準表示では戦闘中の補正を含めず、部位は確定している場合にのみ表示します。
+「6ダメージ」は濃い赤、「快感値+5」「快感値-1」はピンク、「3回復」は黄緑です。色付きの語句全体にカーソルを合わせると説明が開きます。手札ではダメージや快感値の加算・倍率・固定値の要因を確認できます。自身への快感値付与では刺激部位を既定名で表示し、感度倍率と内訳を示します。最終的な快感値に倍率の影響がなければ「感度倍率：無し」と表示します。カード使用中の確定した欲情Lv上昇も自傷の予測に反映します。山札などの基準表示では戦闘中の補正を含めず、部位は確定している場合にのみ表示します。
 
 欲情Lvを上げる効果は、現在の段階や付与可否にかかわらず、手札でも山札と同じ上昇段階数で表示します。発動条件の文言も共通です。
 
-手札のEP自傷値とフレーバーの`playerWillOrgasm`は、共通の倍率予測を使います。ムラムラ系の付与・強化は、当該自傷より前の実行順で、対象条件・付与条件・ターン制限を満たし、確実に発生するものだけを先取りします。`unlessPlayerOrgasm: true`の付与は通常の自傷より後なので、その自傷の倍率には含めません。使用不可の手札も同じ予測を表示します。
+手札に表示される自身の快感値増加量とフレーバーの`playerWillOrgasm`は、共通の倍率予測を使います。ムラムラ系の付与・強化は、当該自傷より前の実行順で、対象条件・付与条件・ターン制限を満たし、確実に発生するものだけを先取りします。`unlessPlayerOrgasm: true`の付与は通常の自傷より後なので、その自傷の倍率には含めません。使用不可の手札も同じ予測を表示します。
 
 descriptionは任意です。既に効果から書かれる内容を固定文で二重記載しないでください。効果を任意の文章に組み込むには次の参照を使います。
 
@@ -81,8 +81,8 @@ descriptionは任意です。既に効果から書かれる内容を固定文で
 
 ~~~ts
 // 同種の効果が複数あるときはtextIdで区別。
-description: l('Strike for {effect.main.amount} HP damage.',
-               '鋭く斬り、{effect.main.amount}HPダメージ。'),
+description: l('Strike for {effect.main.amount} damage.',
+               '鋭く斬り、{effect.main.amount}ダメージ。'),
 effects: [effect('hpDamage', 'selectedEnemy', 6, { textId: 'main' })],
 ~~~
 
@@ -95,7 +95,7 @@ textOrderは description / conditions / effects / categories / vanish / temporar
 ## 手札での補正と注意点
 
 - arousalグループの状態付与は、現在状態からの強化・据え置き・付与不能まで予測して説明します。状態は予測で変更しません。
-- 手札で最終的なEP自傷が0の場合、その自動説明行を表示しません。基礎値表示では、固定の正のEP自傷が1未満なら切り捨ての注記を付けます。割合係数そのものはこの判定の対象外です。
+- 手札で最終的な自身への快感値付与が0の場合、その自動説明行を表示しません。基礎値表示では、自身に与える固定の快感値が0より大きく1未満なら切り捨ての注記を付けます。割合係数そのものはこの判定の対象外です。
 - description内に直接書いた固定文は、自傷が0でも自動削除されません。全体の出し分けが必要なら効果の自動文またはtext参照を使います。
 - 予測は現在の文脈による値です。未確定の確率成功や未来の連鎖を確定結果として表示しません。
 
@@ -143,7 +143,7 @@ CARD_TEXT_PHRASESは用途に応じて差し込み値が異なります。
 | supplement | target、value |
 | arousalGain | arousalLevel（共通用語）、levels（statusGroup の上昇量 amount）。手札でも山札と同じ説明を使用 |
 | energyGain / energyLoss | amount、repeat |
-| blockToHpDamageAmount | amount（消費ブロックと同量のHP攻撃）、target。手札の計算済み表示専用 |
+| blockToHpDamageAmount | amount（消費ブロックと同量のダメージ）、target。手札の計算済み表示専用 |
 | fractionalSelfEpDamage / keywordSeparator / turnOnly / turnStart / eachTarget / allConnections | 差し込みなし |
 
 CARD_SYSTEM_TERMSのnameとdescriptionは両方必須です。CARD_CONDITION_NAMESとCARD_CONDITION_OPERATORSは該当型の全キーに表示文を定義します。
@@ -182,7 +182,7 @@ hpPercent／epPercent条件のvalueは百分率で指定します。たとえば
 
 `recallFromDiscard: 'playerOrgasm'`（任意）は、絶頂処理時に捨て札から同じ個体を手札へ戻します。手札上限まで捨て札順に回収します。使用中・除外済みのカードは対象外。回収演出は`cardTacticsUi.ts`の`CARD_TACTICS_UI.returnFromDiscard`で調整します（x/y/arcはpx、duration/staggerはms、angleは度）。新規ドロー扱いにはしません。
 
-`availability.reserveRoomRatio`（任意、0～1）は、最大EPにこの割合を掛けた分をリセット下限へ加算できる余地がある場合に限り使用可にします。使用不可理由は同じavailability内の必須`message`へ日英で記載します。
+`availability.reserveRoomRatio`（任意、0～1）は、最大EPにこの割合を掛けた分を快感値下限へ加算できる余地がある場合に限り使用可にします。使用不可理由は同じavailability内の必須`message`へ日英で記載します。
 
 カードの0コスト一時コピーは元の個体の成長を引き継ぎ、コピー後は独立して成長します。生成元レリックを記録し、そのレリックでの再コピーだけを抑止します。戦闘セーブはコピーのコスト・一時性・成長・敵への紐づけを保存します。
 
@@ -193,7 +193,7 @@ hpPercent／epPercent条件のvalueは百分率で指定します。たとえば
 
 日本語の数値条件は「ブロック 5 以上」のように値を先に置きます。ただしブロック1以上（gte・value: 1）は「自身ブロックあり」の形式で表示します。状態の有無は「自身：発情状態」「自身：発情状態なし」の形式です。真偽値条件は`CARD_BOOLEAN_CONDITIONS`へ条件IDを任意登録し、必須の`yes`・`no`へ日英の成立／不成立文を書きます。`eq`・`notEq`と`value`から文章を選び、`＝ true`などの実装値を表示しません。未登録の条件は従来の汎用表記を使います。
 
-`blockToHpDamage`の基本説明は`CARD_EFFECT_TEXT.blockToHpDamage`、手札の計算済み説明は`CARD_TEXT_PHRASES.blockToHpDamageAmount`で設定します。消費割合は効果の`amount`（0より大きく1以下）で指定し、手札では現在ブロックから切り上げ計算した消費量・HP攻撃量を同じ値で表示します。編集ツールのプレビューは戦闘状態を持たないため基本説明です。
+`blockToHpDamage`の基本説明は`CARD_EFFECT_TEXT.blockToHpDamage`、手札の計算済み説明は`CARD_TEXT_PHRASES.blockToHpDamageAmount`で設定します。消費割合は効果の`amount`（0より大きく1以下）で指定し、手札では現在ブロックから切り上げ計算した消費量・ダメージ量を同じ値で表示します。編集ツールのプレビューは戦闘状態を持たないため基本説明です。
 
 応酬は通常の `status` 効果で自身に快感反射を付与します。敵の選択やEPゲージの有無を使用条件にしません。
 

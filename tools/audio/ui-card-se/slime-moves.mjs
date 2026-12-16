@@ -175,7 +175,7 @@ actors.push({id:'common',title:'共通（付与・解除・EP放出・ハート�
   {code:'common.release',title:'EP放出（汎用）',modes:['全敵共通'],options:options('enemyRelease'),kind:'release',pulses},
   {code:'common.oral',title:'嚥下（M条件・放出後）',modes:['M自傷カード・挿入M'],options:options('swallow'),kind:'release',pulses:afterPulses},
   ...[1,4].map(n=>({code:'common.heart'+n,title:'ハート（'+(n===1?'1～3個':'4個以上')+'）',
-    modes:['EPダメージ'],options:options(n===1?'love':'loveMany'),kind:'ep',art:'love',amount:n,sprite:'grunt'})),
+    modes:['快感値'],options:options(n===1?'love':'loveMany'),kind:'ep',art:'love',amount:n,sprite:'grunt'})),
 ]});
 const moves=actors.flatMap(a=>a.moves);
 assert.equal(new Set(moves.map(m=>m.code)).size,moves.length);

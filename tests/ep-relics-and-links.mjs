@@ -258,7 +258,7 @@ test('only a peak caused by infestation stamps its color and damage part', async
   }
 });
 
-test('per-turn status growth changes actual EP damage; sensitivity copying replaces it temporarily', () => {
+test('per-turn status growth changes actual Pleasure gain; sensitivity copying replaces it temporarily', () => {
   const s = fresh(), enemy = s.enemy;
   enemy.addStatus('SuccubusFluid', 2);
   assert.equal(s.modifiedEnemyEpDamage(100, enemy), 100);
@@ -435,7 +435,7 @@ test('leg-day damage targets only InsertV, sums rounded skipped hits, and starts
   assert.equal(s.enemy.ep, 3); assert.equal(s.enemies[1].ep, 0); assert.equal(s.testRelicHits.length, 0);
   assert.deepEqual(pulses, ['neverSkipPussyDay'], 'aggregated damage starts one activation');
   s.queuePlayerOrgasmRelicDamage(s.testRelicHits); await s.withOrgasmRelicDamage(async () => {}, s.testRelicHits);
-  assert.equal(s.enemy.ep, 4, 'fires even without player HP damage');
+  assert.equal(s.enemy.ep, 4, 'fires even without player damage');
   assert.deepEqual(pulses, ['neverSkipPussyDay', 'neverSkipPussyDay']);
   s.queuePlayerOrgasmRelicDamage(s.testRelicHits); s.enemy.hp = 0;
   await s.withOrgasmRelicDamage(async () => {}, s.testRelicHits);
@@ -903,7 +903,7 @@ test('one EP hit crossing the continuous threshold flushes once and also dispatc
   assert.equal(s.afterEpReset, undefined);
 });
 
-test('pre-reset self EP damage uses the multiplier at the hit and reaches the new meter before recovery triggers', async () => {
+test('pre-reset self Pleasure gain uses the multiplier at the hit and reaches the new meter before recovery triggers', async () => {
   const s = fresh();
   s.epDamageDepth = 1;
   s.playerBars.ribbon = {};
@@ -928,7 +928,7 @@ test('pre-reset self EP damage uses the multiplier at the hit and reaches the ne
   burst.flush();
   assert.deepEqual(s.hits, [{ x: 0, amount: 6 }]);
 });
-test('EP damage floors each hit only after all multipliers, including percentage-based hits', () => {
+test('Pleasure gain floors each hit only after all multipliers, including percentage-based hits', () => {
   const s = fresh();
   const hit = makeEffect('epDamage', 'player', 0.00175, { percentOf: 'playerMaxEp', times: 2 });
   const raw = s.effectAmount(hit, s.player);

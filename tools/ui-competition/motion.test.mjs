@@ -33,7 +33,7 @@ test('enemy reset has two bursts separated by a stable pause', () => {
   assert.equal(frame(1).ep, base.ep);
 });
 
-test('HP damage trail catches up and healing cannot exceed max', () => {
+test('damage trail catches up and healing cannot exceed max', () => {
   const base = { hp: .9, ep: .78, floor: .32 };
   const damage = sampleMotion('damage', .35, base);
   assert.ok(damage.hpTrail > damage.hp);
@@ -43,7 +43,7 @@ test('HP damage trail catches up and healing cannot exceed max', () => {
   assert.equal(sampleMotion('damage', 1, { ...base, hp: .1 }).hp, 0);
 });
 
-test('block absorbs first, breaking before excess HP damage; exact absorption preserves HP',()=>{
+test('block absorbs first, breaking before excess damage; exact absorption preserves HP',()=>{
   const stats={playerMaxHp:50},base={hp:.72,ep:.78,floor:.32,block:5,damage:16};
   const at=(p,b=base)=>sampleMotion('damage',p,b,stats);
   assert.equal(at(.2).hp,base.hp);

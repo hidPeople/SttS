@@ -9,7 +9,7 @@ export interface PortraitContext {
   relics: ReadonlySet<string>;
   hpRatio: number;
   epRatio: number;
-  epReserveRatio?: number; // EPリセット下限/有効最大EP。戦闘外など未指定時は0。
+  epReserveRatio?: number; // 快感値下限/有効最大EP。戦闘外など未指定時は0。
   hovered?: boolean;
   lastCardId?: string;
   hasInserted?: boolean;

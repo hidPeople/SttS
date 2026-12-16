@@ -771,22 +771,22 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
     { kind: 'system', text: l('{source}: discard hand', '{source}：手札を捨てる') },
   ],
   [FLAVOR_EVENTS.Effect.SetEpReserveRatio]: [
-    { kind: 'system', text: l('{source}: EP reserve floor changed', '{source}：EPリセット下限が変化') },
+    { kind: 'system', text: l('{source}: Pleasure floor set to {amount}', '{source}：快感値下限を{amount}に変更') },
   ],
   [FLAVOR_EVENTS.Effect.SetEp]: [
-    { kind: 'system', text: l('{source}: set EP {amount}', '{source}：EPを{amount}に変更') },
+    { kind: 'system', text: l('{source}: set Pleasure to {amount}', '{source}：快感値を{amount}に変更') },
   ],
   [FLAVOR_EVENTS.Effect.SetEpRatio]: [
-    { kind: 'system', text: l('{source}: set EP {amount}', '{source}：EPを{amount}に変更') },
+    { kind: 'system', text: l('{source}: set Pleasure to {amount}', '{source}：快感値を{amount}に変更') },
   ],
   [FLAVOR_EVENTS.Effect.SetEpReserve]: [
-    { kind: 'system', text: l('{source}: set EP reserve {amount}', '{source}：EPリセット下限を{amount}に変更') },
+    { kind: 'system', text: l('{source}: set Pleasure floor {amount}', '{source}：快感値下限を{amount}に変更') },
   ],
   [FLAVOR_EVENTS.Effect.RetainBlock]: [
     { kind: 'system', text: l('{source}: retain block', '{source}：ブロックを維持') },
   ],
   [FLAVOR_EVENTS.Effect.EpReserveHeal]: [
-    { kind: 'system', text: l('{source}: recover EP reserve', '{source}：EPリセット下限を回復') },
+    { kind: 'system', text: l('{source}: Pleasure floor decreased', '{source}：快感値下限が減少') },
   ],
   [FLAVOR_EVENTS.Effect.EnergyChange]: [
     {
@@ -799,7 +799,7 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
     { kind: 'system', text: l('{target} heals {amount} HP', '{target}がHPを{amount}回復') },
   ],
   [FLAVOR_EVENTS.Effect.EpHeal]: [
-    { kind: 'system', text: l('{target} recovers {amount} EP', '{target}がEPを{amount}回復') },
+    { kind: 'system', text: l('{target}: Pleasure -{amount}', '{target}に快感値-{amount}') },
   ],
   [FLAVOR_EVENTS.Effect.BlockGain]: [
     { kind: 'system', text: l('{target} gains {amount} Block', '{target}がブロックを{amount}得る') },
@@ -810,14 +810,14 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
         condition('flavorValue', 'lte', { valueKey: 'actualHpDamage', value: 0 }),
         condition('flavorValue', 'gt', { valueKey: 'incomingHpDamage', value: 0 }),
       ],
-      lines: [{ kind: 'system', text: l('{target} blocks {incomingHpDamage} HP damage', '{target}が{incomingHpDamage}ダメージをブロック') }],
+      lines: [{ kind: 'system', text: l('{target} blocks {incomingHpDamage} damage', '{target}が{incomingHpDamage}ダメージをブロック') }],
     },
     {
-      lines: [{ kind: 'system', text: l('{target} takes {actualHpDamage} HP damage', '{target}がHPに{actualHpDamage}ダメージ') }],
+      lines: [{ kind: 'system', text: l('{target} takes {actualHpDamage} damage', '{target}に{actualHpDamage}ダメージ') }],
     },
   ],
   [FLAVOR_EVENTS.Effect.EpDamage]: [
-    { kind: 'system', text: l('{target} takes {amount} EP damage', '{target}がEPに{amount}ダメージ') },
+    { kind: 'system', text: l('{target}: Pleasure +{amount}', '{target}に快感値+{amount}') },
   ],
   [FLAVOR_EVENTS.Effect.HpDrain]: [
     { kind: 'system', text: l('{enemy} is drained for {amount} HP', '{enemy}からHPを{amount}ドレイン') },

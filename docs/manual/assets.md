@@ -41,7 +41,7 @@ Example_normal_idle_1: {
 
 戦闘中のタッチ対象には、その画像で明示した `epPoints` と `sigilPoint` だけを使います。`DEFAULT_PORTRAIT_EP_POINTS` へのフォールバックしかない画像・部位はタッチできません。Mより上の不透明部分は頭として扱い、Mの円形判定内はMを優先します。B1/B2はどちらもBタッチです。
 
-判定半径や振動・沈み込み・淫紋の段階差は [portraitTouch.ts](../../src/data/portraitTouch.ts) の `PORTRAIT_TOUCH` で設定します。重なった範囲はポインターから近い座標を選び、完全な同距離は淫紋>M>B>C>V>A>頭の順です。タッチ可能な位置だけ指カーソルになります。淫紋・共通部位・頭の回数はそれぞれ戦闘開始時にリセットされ、部位の3回目以降は通常のEPダメージ経路を通るため、ハート・台詞・絶頂処理も通常通り発生します。
+判定半径や振動・沈み込み・淫紋の段階差は [portraitTouch.ts](../../src/data/portraitTouch.ts) の `PORTRAIT_TOUCH` で設定します。重なった範囲はポインターから近い座標を選び、完全な同距離は淫紋>M>B>C>V>A>頭の順です。タッチ可能な位置だけ指カーソルになります。淫紋・共通部位・頭の回数はそれぞれ戦闘開始時にリセットされ、部位の3回目以降は通常の快感値経路を通るため、ハート・台詞・絶頂処理も通常通り発生します。
 
 未発情時は淫紋を3回タッチすると発情します。発情してからは3回目以降のタッチごとに欲情Lvが最大まで1段階ずつ上がります。発情が解除されると、未発情時の1回目から繰り返せます。
 
@@ -197,7 +197,7 @@ opaqueBoundsは必須で、left/right/top/bottom全てを**1フレーム内の�
 
 DAMAGE_SPRITE_EFFECTS[AttackAttribute]のspriteIdsはEFFECT_SPRITESキー配列です。必須はspriteIds、depth、alpha、finish。finish内部はduration(ms)、scaleMultiplier、alpha、ease全て必須。
 
-任意のuniqueSpritesをtrueにすると、一回の同時発生内で同じ素材を選ばず、個数も候補の種類数を上限にします。省略時falseです。blackLove属性はこの設定で素材を重複させずにHPダメージ量に応じた個数を再生します。
+任意のuniqueSpritesをtrueにすると、一回の同時発生内で同じ素材を選ばず、個数も候補の種類数を上限にします。省略時falseです。blackLove属性はこの設定で素材を重複させずにダメージ量に応じた個数を再生します。
 
 任意のcountはamountPerSprite・max、scatterはx・y、motionはdistanceRatio・verticalRatio・duration・easeをそれぞれ全て指定します。距離比率は表示寸法に対する比率。alphaは0～1、easeはPhaserのイージング名です。有限演出には無限ループ素材を割り当てないでください。
 
@@ -241,7 +241,7 @@ CHARACTER_IMAGE_DIRECTORYとCHARACTER_IMAGE_EXTENSIONはパスの共通部分で
 | relics | RELIC_DEFINITIONSのID。所持中 |
 | events | PortraitEvent。HPdamage、EPdamage、orgasm、AftershockBreathの処理解決中 |
 | cards | CARD_DEFINITIONSのID。そのターン最後に使用したカード。次カード使用／次ターンで解除 |
-| percentComparisons | HP / EP / EPReserve（EPリセット下限）。ファイル名に比較条件を後付け |
+| percentComparisons | HP / EP / EPReserve（快感値下限）。ファイル名に比較条件を後付け |
 | interactions | hover。不透明部分へのマウスホバー。前面UIは貫通しない |
 
 `priority` と `ThresholdOrder` を指定します。**priorityの上のグループほど優先し、各グループのfactorsは先頭ほど優先します。** 各グループには分類を示す `type` と要因の配列 `factors` が必要です。同じ分類は複数箇所に分けられます。例えば快楽渇望までの状態異常を接続より上に、快楽焦燥以下を接続より下に置けます。使わない分類は省略できます。
@@ -256,7 +256,7 @@ Aftershocksの所持・個数条件で表示されている立ち絵は、ター
 
 - Aftershocksgte5 または Aftershocks_gte5：その状態のスタック／残りターンが5以上。statusesグループにはAftershocksだけを登録。
 - EPgte50per または EP_gte50：現在EPが有効最大EPの50%以上。perは省略可能ですが数値は常に百分率。
-- EPReservegte50per または EPReserve_gte50：EPリセット下限が有効最大EPの50%以上。現在EPとは別の値です。
+- EPReservegte50per または EPReserve_gte50：快感値下限が有効最大EPの50%以上。現在EPとは別の値です。
 - HP、EP、EPReserve共にgt / gte / lt / lteを使用。eqは非対応。小数の閾値も指定できます。
 - Aftershocksだけなら所持の有無。HP・EP・EPReserveだけには閾値がないので、有効な割合条件になりません。
 - 状態閾値は状態を所持していることも必要。状態がないときのlte0判定には使いません。
@@ -288,7 +288,7 @@ hover切り替え中は切り替え前と後の画像の当たり判定を保持
 
 戦闘開始時の立ち絵は、現在のプレイヤー・戦闘区分・状態異常・レリック・HP/EPから選ばれる条件集合と、そのhover候補だけを先読みします。番号違いのランダム候補が同じ集合に複数ある場合は一緒に読み込みます。他の状態の立ち絵は必要になるまで読み込みません。normalや区分なし共通画像は、実際に選択候補になったときだけ対象になります。別名参照の参照元も同じ仕組みで扱います。
 
-敵ターンに入る際と敵行動の実行直前、カード使用が成立した際に、ダメージ演出・状態付与等の効果から候補を先読みします。HP/EP割合の変化は実際のダメージ・回復・数値設定時に判定します。複雑な条件・連鎖効果などで予測できなかった場合も、切替時に必要な画像を読み込みます。待機中は前の立ち絵を残し、完了後に既存のフェードで切り替えます。待機中に要因が解消した画像へ遅れて切り替わることはありません。初めての画像は環境によって表示開始が遅れることがあります。
+敵ターンに入る際と敵行動の実行直前、カード使用が成立した際に、ダメージ演出・状態付与等の効果から候補を先読みします。HP/EP割合の変化は実際にダメージや快感値を与えたとき、回復時、数値設定時に判定します。複雑な条件・連鎖効果などで予測できなかった場合も、切替時に必要な画像を読み込みます。待機中は前の立ち絵を残し、完了後に既存のフェードで切り替えます。待機中に要因が解消した画像へ遅れて切り替わることはありません。初めての画像は環境によって表示開始が遅れることがあります。
 
 敵画像は、実際に登場する敵のspriteとspriteRulesで指定した差分のみを読み込みます。新しい敵をデバッグ追加するときも、読み込み完了後に表示されます。背景は現在の戦闘で選ばれた画像、会話は対象のCONVERSATIONS IDに含まれる背景・立ち絵のみが対象です。戦闘中の会話はbattleStartConversationIdとbeforeDrawEventsに指定されたIDを先読みします。共通の攻撃エフェクト・UIスプライトは戦闘用に先読みします。
 

@@ -2,21 +2,21 @@
 
 [目次](README.md) / [全項目](reference-types.md) / [効果・条件](effects.md)
 
-## 毎ターン成長する被EP倍率
+## 毎ターン成長する受ける快感値の倍率
 
-`statuses.ts`の状態定義に任意の`epGrowthPerTurn`を指定すると、その状態を持つ対象の被EP倍率がプレイヤーのターン開始ごとに成長します。1以上の倍率を指定し、省略時は成長しません。付与直後は1倍で、各ターンに`epGrowthPerTurn ^ 現在スタック数`を累積倍率へ乗算します。追加付与は以後の成長を加速し、過去の成長には遡及しません。
+`statuses.ts`の状態定義に任意の`epGrowthPerTurn`を指定すると、その状態を持つ対象の受ける快感値の倍率がプレイヤーのターン開始ごとに成長します。1以上の倍率を指定し、省略時は成長しません。付与直後は1倍で、各ターンに`epGrowthPerTurn ^ 現在スタック数`を累積倍率へ乗算します。追加付与は以後の成長を加速し、過去の成長には遡及しません。
 
 敵専用でEPゲージが必要なら`allowedOwners: ['enemy']`、`requiresEp: true`を併記します。維持する状態は`consumeEachTurn: 0`とし、`remain: 0`なら戦闘後に持ち越しません。状態が消えると倍率は無効になり、再付与は1倍からです。倍率は戦闘セーブに保存します。説明内の`{value:epGrowthPerTurn}`には設定値が入ります。状態アイコンのTipsには現在倍率も表示します。
 
-通常の被EP倍率と乗算しますが、感度転写による倍率置換中はプレイヤー側の倍率を優先します。置換中も状態の成長は継続します。
+通常の受ける快感値の倍率と乗算しますが、感度転写による倍率置換中はプレイヤー側の倍率を優先します。置換中も状態の成長は継続します。
 
-## EPダメージを共有・転写する状態
+## 快感値を共有・転写する状態
 
 カード側は通常の `status` 効果で対象の敵に状態を付与します。以下は [statuses.ts](../../src/data/statuses.ts) の任意設定です。
 
-- `epRetaliation` はプレイヤー用です。敵の行動で実EPダメージを受けた時、1スタックにつき攻撃元へ `amount`、自身の被攻撃部位へ `selfAmount` のEP基本ダメージを与えます。両フィールドが必須です。
-- `sharesReceivedEp: true` は、同じ状態の所持者の誰かが受けた実EPダメージを、残りの所持者全員に同じ値で1回ずつ与えます。プレイヤーにも自動付与され、残りターンは生存する共有先の最大値に揃います。`allowedOwners` には両者を指定します。
-- `copyPlayerSensitivity` に部位IDを指定すると、敵はその部位のプレイヤーの被EP倍率を使います。ダメージのたびに再計算します。
+- `epRetaliation` はプレイヤー用です。敵の行動で実際の快感値を受けた時、1スタックにつき攻撃元へ `amount`、自身の被攻撃部位へ `selfAmount` の基本快感値を与えます。両フィールドが必須です。
+- `sharesReceivedEp: true` は、同じ状態の所持者の誰かが受けた実際の快感値を、残りの所持者全員に同じ値で1回ずつ与えます。プレイヤーにも自動付与され、残りターンは生存する共有先の最大値に揃います。`allowedOwners` には両者を指定します。
+- `copyPlayerSensitivity` に部位IDを指定すると、敵はその部位のプレイヤーの受ける快感値の倍率を使います。ダメージのたびに再計算します。
 - `durationTurns: 'stacks'` は1スタックを1ターンとして加算し、次のプレイヤーターン開始ごとに1減らします。`consumeEachTurn: 0` を使います。`requiresEp: true` でEPゲージのある対象に限定できます。
 
 ## プレイヤー
@@ -49,7 +49,7 @@ PLAYER_PORTRAIT.battleScaleは画像全体の共通倍率です。[立ち絵設�
 | traits | 任意 | EnemyTrait配列。反応や状態付与制限に利用 |
 | intrusionPart | 任意 | 原因部位のLocalizedText。共通変数参照も可 |
 | statusTriggers | 任意 | 状態ID→この敵で追加実行するStatusTriggerDefinition配列。戦闘中、この敵の状態アイコンのTipsに、各triggerのtimingとeffectsから追加効果の説明を表示。共通Tipsのdescriptionへの転記は不要 |
-| reactionRules | 任意 | プレイヤーEP自傷に反応するルール |
+| reactionRules | 任意 | プレイヤー自身への快感値付与に反応するルール |
 | deathNarrations | 任意 | causeとtextが必須。requiredStatuses・intentIdsで限定可能 |
 
 通常戦闘では初戦の脅威度が1で、勝利するたびに次戦の脅威度が1上がり、5で止まります。この値は敵編成の合計予算と戦闘BGMの選曲に使います。敵の出現数は脅威度にかかわらず最大3体です。イベント専用敵はstagesを空にし、EVENT_BATTLES.enemyIdsから参照します。通常行動、E行動、B行動は別プールで、ID重複チェックも各プール内です。
@@ -65,7 +65,7 @@ PLAYER_PORTRAIT.battleScaleは画像全体の共通倍率です。[立ち絵設�
 
 敵の頭上の予告を左クリックすると、その敵の行動詳細が開きます。もう一度クリックするか、予告とTipsからカーソルを離すと閉じます。状態名にカーソルを合わせると、敵固有の追加効果も含めた説明を読めます。
 
-詳細は選択済みの行動の `label` と `effects` から日英で生成します。行動の成功率と個別効果の確率は別々に表示し、スタック補正があれば現在値、基本値と加算量を示します。ダメージは現在の状態での1回分と回数を表示します。EPはピンク、HPは濃い赤です。数値にカーソルを合わせると、割合の算出元や固定値の要因、倍率の内訳が表示されます。プレイヤーへのEPダメージでは刺激部位を既定名で示し、感度倍率と各要因が続きます。端数処理後のダメージが変わらないときは「感度倍率：無し」で終わります。乱数は範囲で示します。先に動く敵や行動中の状態変化によって実際の結果は変わります。
+詳細は選択済みの行動の `label` と `effects` から日英で生成します。行動の成功率と個別効果の確率は別々に表示し、スタック補正があれば現在値、基本値と加算量を示します。ダメージと快感値は現在の状態での1回分と回数を表示します。「快感値+2」「快感値-1」はピンク、「3ダメージ」は濃い赤、「3回復」は黄緑です。色付きの語句全体にカーソルを合わせると、割合の算出元や固定値の要因、倍率の内訳が表示されます。プレイヤーへの快感値では刺激部位を既定名で示し、感度倍率と各要因が続きます。端数処理後の快感値が変わらないときは「感度倍率：無し」で終わります。乱数は範囲で示します。先に動く敵や行動中の状態変化によって実際の結果は変わります。
 
 強制行動の絶頂余韻には、休みを取り消す状態の `enemyIntentOverride.cancelAftershocks` と、再度の絶頂で付与する `ENEMY_AFTERSHOCKS_OVERLOAD` の情報も表示します。
 
@@ -85,7 +85,7 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingは使�
 - プレイヤーの状態やレリックによる行動変更で、特定の敵側の状態を例外としてTipsに表示したい場合は、任意の `enemyIntentOverride.tipExceptStatus` にその状態IDを指定します。指定した状態が敵に付与でき、異なるテーブルを同じか高い優先度で選ぶ場合に、その状態名を表示します。
 - 怒り時行動を増やす例では、敵に additionalIntentPools.anger で行動配列を登録し、状態に enemyIntentOverride: { pool: 'anger', priority: 25 } を指定します。日英の行動名は src/data/intentPools.ts の INTENT_POOL_NAMES.anger に登録します。同じテーブルを使う別の状態には enemyIntentOverride だけを追加します。
 - 攻撃カードを封じる例は cardRestriction: { mode: 'forbid', categories: ['attack'] } です。複数属性のカードも攻撃を含めば禁止されます。allowOnly は指定属性のいずれかを含むカードだけを許可します。複数の制限がある時はすべて満たす必要があります。rejectEvent は拒否時に流す既存の口上を指定する任意項目です。複数の制限に該当する場合、拒否ログには priority が最も高い制限を使います（省略時0）。
-- Passive の epDamage / selectedEnemy は、正のカードEP攻撃の各ヒットに amount を加算します。被EP倍率より先に加算し、プレイヤーが所持する状態・レリックごとに1回適用します。
+- Passive の epDamage / selectedEnemy は、正のカード快感値付与の各ヒットに amount を加算します。受ける快感値の倍率より先に加算し、プレイヤーが所持する状態・レリックごとに1回適用します。
 - 上記の効果と ruleTipText.ts に登録した専用項目は、効果の設定から日英の説明が追加されます。本文の特定の行に置く場合は {intentRule}、{cardRule}、{passiveEpBonus}、または {comboRules.copyCategory} のような専用項目名で位置を指定します。
 
 ## 状態異常
@@ -105,7 +105,7 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingは使�
 | applyConditions / requiresEp / blockedEnemyTraits | 任意 | 追加条件／EP所持必須／付与を拒否する敵属性。省略は追加制限なし |
 | epDamageParts | 任意 | 関連する部位ID配列 |
 | visuals.applied | 任意 | 実際の付与・昇格時のSprite演出。effectは`AttackAttribute`（`DAMAGE_SPRITE_EFFECTS`を参照）、countは固定個数・`addedStacks`（追加数）・`groupRank`（昇格先ランク、省略ランクは1）。この2項目はapplied内で必須。ownersは任意の`StatusOwner[]`、省略時は両者。付与不成立・同じ状態の維持では再生しない。専用プレビューは本体で確認する |
-| visuals.appliedLabel | 任意 | 付与名は `name` の現在言語。省略時は効果定義から選色。付与中の効果を解除時の効果より優先し、同じ段階では濃いピンク（EPダメージ増加・絶頂時の不利益・欲情Lv上昇など）、赤（HPダメージ増加・エナジーやドローの制限）、青（回復・軽減など）の順。該当効果がなくても青で表示。`pink`・`red`・`blue` で個別指定、`hidden` で非表示。`connection` は濃いピンク固定でプレイヤーの部位座標から出現し、`epDamageParts` の先頭に M・V（左へ）または A（右へ）が必須。 |
+| visuals.appliedLabel | 任意 | 付与名は `name` の現在言語。省略時は効果定義から選色。付与中の効果を解除時の効果より優先し、同じ段階では濃いピンク（快感値増加・絶頂時の不利益・欲情Lv上昇など）、赤（ダメージ増加・エナジーやドローの制限）、青（回復・軽減など）の順。該当効果がなくても青で表示。`pink`・`red`・`blue` で個別指定、`hidden` で非表示。`connection` は濃いピンク固定でプレイヤーの部位座標から出現し、`epDamageParts` の先頭に M・V（左へ）または A（右へ）が必須。 |
 | iconImage | 任意 | 画像を共有するStatusEffectのID（拡張子不要）。省略時は自身のID.png。詳しくは[状態異常アイコン](assets.md#状態異常アイコン) |
 | iconText / iconColor | 任意 | 画像未配置・読込失敗時のアイコン文字／数値色。未指定時はUIの代替表示 |
 | exclusiveGroup / groupRank | 任意 | 同系列の排他・段階管理。groupRank はその状態が表す段階。プレイヤー用の同一グループに1つだけ、初期状態として0を指定可能。省略時は初期状態なし |
@@ -122,7 +122,7 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingは使�
 | preventEnergyRecovery | trueで正のエナジー回復を全て阻止。飢餓で使用 |
 | turnStartEnergy | 非負整数。ターン開始回復先の上限 |
 | preventTurnStartDraw | trueで通常のターン開始ドローを止める。極限疲労で使用。イベントによるカード追加・効果ドローは対象外 |
-| receivedEpDamage | 正の被EPダメージ最終値を固定。プロローグでは飢餓だけが1に固定し、極限疲労はダメージに影響しない。敵行動予告は元のまま。手札のEP自傷予測では考慮される |
+| receivedEpDamage | 受ける快感値が正なら最終値を固定。プロローグでは飢餓だけが1に固定し、極限疲労はダメージに影響しない。敵行動予告は元のまま。手札の自身への快感値付与予測では考慮される |
 | removeAboveHpRatio | HP÷最大HPが指定比率を**超える**と解除 |
 | hpDrainProgress | count必須（正の回数）。nextStatus任意。達成時、指定状態へ変化、未指定なら解除 |
 | preventTurnStartEpRecovery | trueでターン開始時のEPと下限の自然減少を止める |
@@ -130,7 +130,7 @@ conditionsは追加条件、priorityは大きい順（省略0）、timingは使�
 | idleOrgasmsRule | turns・stacks と status または statusGroup が必須。直前の指定ターン数に絶頂がなければ、指定状態を付与するか、指定グループを stacks 段階上昇 |
 | spreadRule.appliedStatuses | プレイヤーがこの状態の間、指定状態が敵へ付いたら伝播 |
 | spreadRule.checkAtTurnStart | trueならプレイヤーのターン開始時にも、appliedStatusesのいずれかを持つ生存中の敵へ伝播。伝播済みの敵の残りターンはそのまま |
-| spreadRule.cardSelfEpDamageParts | 指定部位への正のEP自傷カードで伝播。補正後0でも対象 |
+| spreadRule.cardSelfEpDamageParts | 自身の指定部位に快感値を与えるカードで伝播。補正後0でも対象 |
 | spreadRule.cardTarget | selectedEnemy / cardDamagedEnemies / allEnemies / connectedEnemies。省略時カード解決対象 |
 
 hpDrainProgressは正の吸収が実行された回数です。プレイヤーHPが満タンで回復量0でも数えます。解除・段階変化通知は共通経路を通り、important指定も適用します。
@@ -154,13 +154,13 @@ timingとeffectsは必須。modifiers、visuals、portraitEvent、consumeRule、
 
 Aftershocksの無料消費数は該当turnStart triggerのinitialFreeStacks、その後の1エナジー当たりの消費数はstacksPerEnergyです。説明には {aftershocksInitialFreeStacks} と {aftershocksStacksPerEnergy} を使えば設定変更に追従します。無料消費だけで全スタックがなくなった場合もinitialVisualsを最後まで再生します。立ち絵のAftershockBreathと消費前のAftershocks条件は、無料消費開始から通常消費演出の終了まで維持します。
 
-この節の回復・ドロー制限、固定被EP量、HP回復による解除、ドレイン進行、ターン累計・伝播はプレイヤー向けの処理です。allowedOwnersへenemyを追加しても同じ制限処理が自動適用されるわけではありません。
+この節の回復・ドロー制限、受ける快感値の固定、HP回復による解除、ドレイン進行、ターン累計・伝播はプレイヤー向けの処理です。allowedOwnersへenemyを追加しても同じ制限処理が自動適用されるわけではありません。
 
 ## 部位ごとの成長
 
 PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage、conditionMode、epDamageMultiplierを全て指定します。conditionModeはor（どちらか）／and（両方）。閾値は非負、倍率は正。現在値の一覧を文書へ複製せず、この表を直接編集します。
 
-部位ごとの累計絶頂回数と累計EPダメージはランで保持します。正のEPダメージが最終値1未満で無効でも、成長累計には切上げで最低1加算されます。初期値はPLAYER_DEFINITION.initialEpProgressから設定します。
+部位ごとの累計絶頂回数と累計快感値はランで保持します。正の快感値が最終値1未満で無効でも、成長累計には切上げで最低1加算されます。初期値はPLAYER_DEFINITION.initialEpProgressから設定します。
 
 ## レリックと報酬
 
@@ -174,13 +174,13 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 
 発動時の拡大・発光は、条件・確率判定を通過し、実際に効果が適用されたときに始まります。`trigger.chance`だけでなく、対応する効果の`chance`・`targetConditions`・`onlyDuringPlayerTurn`も判定した結果を使い、演出のための再抽選はしません。状態付与が無効、回復量が0など、効果が成立しなかった場合は発光しません。同一フックの同一レリックは複数の対象や効果が成功しても一度だけ演出します。演出終了を待たず、効果は定義順に処理します。
 
-通常フック以外も、`orgasmPhase: 'damage'`は実際のダメージ表示時（省略分は合算時）、`statusConsumptionBonus`は基本消費数を超えて消費したとき、`epDamageTakenMultiplierPerOrgasm`は絶頂回数の加算時に演出します。`Passive`の敵EPダメージ加算は実際のカード攻撃時、`idleOrgasmsRule`は状態の付与成功時に演出します。説明文・行動予告・ダメージプレビューの計算では演出しません。
+通常フック以外も、`orgasmPhase: 'damage'`は実際のダメージ表示時（省略分は合算時）、`statusConsumptionBonus`は基本消費数を超えて消費したとき、`epDamageTakenMultiplierPerOrgasm`は絶頂回数の加算時に演出します。`Passive`の敵への快感値加算は実際のカード攻撃時、`idleOrgasmsRule`は状態の付与成功時に演出します。説明文・行動予告・ダメージプレビューの計算では演出しません。
 
 - statusConsumptionBonus：状態IDをキー、非負整数を値とする任意レコード。allWhileEnergyで1エナジー当たりに消費する数へ加算します。複数レリックは加算合計。端数は残り全てを消費し1回実行します。
-- trigger.orgasmInterval：playerOrgasm専用の任意の正整数。ラン累計絶頂回数が指定の倍数に達するたびに発動します。未指定なら毎回発動します。連続演出中も状態異常とレリックの条件・抽選・効果は各回の状態で解決します。HP・EPダメージの表示は対象・属性ごとに合算します。連続演出中のプレイヤーへの絶頂時HPダメージは先頭10回分を適用します。
-- trigger.orgasmPhase：playerOrgasm専用でdamageを指定すると、敵対象epDamageをプレイヤーの絶頂時HPダメージエフェクトと同時に実行します。対象・倍率・端数を各絶頂時に確定し、省略分は最終ダメージを合計。対象制限にはeffect.targetConditionsを使います。プレイヤーにHPダメージが発生しない場合も発動します。未指定なら通常フック。
+- trigger.orgasmInterval：playerOrgasm専用の任意の正整数。ラン累計絶頂回数が指定の倍数に達するたびに発動します。未指定なら毎回発動します。連続演出中も状態異常とレリックの条件・抽選・効果は各回の状態で解決します。ダメージと快感値の表示は対象・属性ごとに合算します。連続演出中のプレイヤーへの絶頂時ダメージは先頭10回分を適用します。
+- trigger.orgasmPhase：playerOrgasm専用でdamageを指定すると、敵対象epDamageをプレイヤーの絶頂時ダメージエフェクトと同時に実行します。対象・倍率・端数を各絶頂時に確定し、省略分は最終ダメージを合計。対象制限にはeffect.targetConditionsを使います。プレイヤーにダメージが発生しない場合も発動します。未指定なら通常フック。
 
-- epDamageTakenMultiplierPerOrgasm：正の数値、省略1。被EPダメージへ「設定倍率 ** プレイヤーのラン累計絶頂回数」を乗算します。部位別の初期絶頂回数とは独立し、戦闘を越えて保持、newGameでリセットします。カード自傷にも適用され、既存の丸め規則・receivedEpDamageによる固定値処理は維持します。
+- epDamageTakenMultiplierPerOrgasm：正の数値、省略1。受ける快感値へ「設定倍率 ** プレイヤーのラン累計絶頂回数」を乗算します。部位別の初期絶頂回数とは独立し、戦闘を越えて保持、newGameでリセットします。カード自傷にも適用され、既存の丸め規則・receivedEpDamageによる固定値処理は維持します。
 説明文には {relicEpDamageMultiplier} を記述でき、当該レリックの現在倍率に置換します（戦闘・報酬画面共通、小数点以下3桁まで、不要な末尾0は省略）。実ダメージの計算精度は変更しません。倍率用のラン累計絶頂回数は部位別絶頂合計とは別で、複数部位の同時絶頂でも1回加算します。デバッグの「能力値操作」→「累計絶頂回数（感度倍率用）」で直接編集でき、部位別の成長記録は変更しません。
 
 - idleOrgasmsRule：turns・stacks と status または statusGroup を指定（回数・量は正の整数）。現在の戦闘で直前の指定数の完了ターン全てに絶頂がなければ、ターン開始時に未付与の状態を付与します。statusGroup の場合は現在の段階に stacks を足します。履歴不足では発動せず、履歴は次の戦闘に持ち越しません。付与は状態のturnStartフックより前なので、新しい状態もそのターンから発動します。
@@ -194,7 +194,7 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 デバッグモード中は戦闘の設定メニュー右側から操作します。設定結果は実行中のゲーム状態に反映され、`src/data`の初期設定ファイルは書き換えません。
 
 - **能力値操作**：数値欄をクリックして選択します。Ctrl（MacではCommand）で個別に追加・解除、Shiftで最後に通常選択した欄からの連続範囲を選択、Ctrl+Shiftで範囲を追加します。選択中の行の増減ボタンは選択した全項目に作用します。Ctrl+Cで最後に選択した値をコピーし、Ctrl+Vで選択項目へ一括入力できます。
-- **状態異常操作**：Player・敵の対象タブはスクロールしても上部に残ります。開発レベルを変更すると、その部位の累計絶頂回数と累計EPダメージを`PART_SENSITIVITY_LEVELS`の選択レベルの閾値へ合わせます。レベルを下げた場合も両方の累計値を下げ、Lv0では両方を0にします。契約の淫紋用の独立した累計絶頂回数は変更しません。
+- **状態異常操作**：Player・敵の対象タブはスクロールしても上部に残ります。開発レベルを変更すると、その部位の累計絶頂回数と累計快感値を`PART_SENSITIVITY_LEVELS`の選択レベルの閾値へ合わせます。レベルを下げた場合も両方の累計値を下げ、Lv0では両方を0にします。契約の淫紋用の独立した累計絶頂回数は変更しません。
 - **つよつよ**：現在HP・最大HPと現在エナジー・最大エナジーを一括設定します。
 - **敗北刻印**　「状態異常操作」で、プレイヤーの各部位の通常Lv.0～5の横から切り替えます。刻印だけの切り替えでは累計快感値と絶頂回数は変わりません。左の表示と付与演出は刻印込みの実効Lvです。刻印中は感度アイコン右上に濃い赤の＋が付きます。Tips末尾では刻印の見出しだけが濃い赤になり、通常色のフレーバー文から半行空けて「・感度Lv +1」が表示されます。赤い見出しにカーソルを合わせると、下級兵の敗北イベントで最後に使う背景を小さく表示します。画像は一覧用WebPを使い、`assets/image/overlay/Memories.png` を下級兵の基準寸法（1584×944）に対する縦横の比率で拡縮し、中央を合わせます。Lv.6での部位の呼び方はLv.5と同じです。
 - **感度最大**：全部位の開発レベルと前提の累計値、快楽渇望、契約の淫紋用の累計絶頂回数を一括設定します。下位のムラムラ系状態は取り除き、繰り返し押しても重複しません。
@@ -216,12 +216,12 @@ PART_SENSITIVITY_LEVELSの各レベルにrequiredOrgasmCount、requiredEpDamage�
 | generatedExhaustDamage | カード効果で除外した生成カード1枚につき、ランダムな生存・EP所持敵へのEP基本量。カード変換、使用消滅、ターン末の一時消滅、接続解除による自動清掃は対象外 |
 | retainAtTurnEnd | ターン終了時に任意で保留できる非一時カードの最大枚数。各所持レリックの値を合計。失神による手札破棄では開かず、次ターンのドロー枚数も減らさない |
 
-`selfOnlyEpDamage`・`discardAttack`・`promotionEnergy`・`overhealBlockRatio`・`generatedExhaustDamage`は、実行キュー内の効果が初めて適用された時に、レリック定義の`flavors[FLAVOR_EVENTS.Relic.Trigger]`を呼びます。通常は各効果につき1回で、全体対象でも敵の数だけ繰り返しません。ランダム対象では実際に選んだ敵を`selectedEnemy`に渡し、全体対象では渡しません。`generatedExhaustDamage`だけは、一度の除外処理で複数枚を除外しても、レリックごとに表示を1回へまとめます。EP攻撃と対象抽選は従来どおり1枚ごとで、フレーバーの`selectedEnemy`は最初に効果が適用された敵です。別の除外処理では再び表示します。対象不在・未適用の場合は呼びません。`copyCategory`・`retainAtTurnEnd`はこのキューを経由せず、この呼び出しの対象外です。
+`selfOnlyEpDamage`・`discardAttack`・`promotionEnergy`・`overhealBlockRatio`・`generatedExhaustDamage`は、実行キュー内の効果が初めて適用された時に、レリック定義の`flavors[FLAVOR_EVENTS.Relic.Trigger]`を呼びます。通常は各効果につき1回で、全体対象でも敵の数だけ繰り返しません。ランダム対象では実際に選んだ敵を`selectedEnemy`に渡し、全体対象では渡しません。`generatedExhaustDamage`だけは、一度の除外処理で複数枚を除外しても、レリックごとに表示を1回へまとめます。快感値付与と対象抽選は従来どおり1枚ごとで、フレーバーの`selectedEnemy`は最初に効果が適用された敵です。別の除外処理では再び表示します。対象不在・未適用の場合は呼びません。`copyCategory`・`retainAtTurnEnd`はこのキューを経由せず、この呼び出しの対象外です。
 
 レリックアイコンは`assets/image/icon/Relic/ID.png`で自動読込します。新規コンボ用アイコンの編集元は`tools/icon-design/combo_relics.py`です。
 
 ### Tipsの効果量と関連用語
 
-状態とレリックの本文では、任意の位置に `{value:hpDrainProgress.count}` のように同じ定義内の数値を指定できます。`{value:effect.epDamage.amount}` は最初の該当効果の量、`{value:modifier.epDamageTakenMultiplier.amount}` は被EP倍率を参照します。同種の効果が複数ある場合は `{value:triggers.3.effects.1.chance|percent}%` のように、0始まりの位置を指定できます。`|percent` は割合を100倍し、`|increasePercent` は倍率の増加分を百分率にします。単位は本文に書きます。`{value:trigger.playerOrgasm.effect.removeStatus.chance|percent}` は絶頂時の状態解除率、`{value:effect.energyGain.amount|absolute}` はエナジー変化量の絶対値、`{value:comboRules.copyCategory|category}` はカードに表示するカテゴリ名です。チュートリアルなど別の定義からは `{status:Starvation.receivedEpDamage}` や `{relic:succubusBlood.effect.hpDrain.amount|percent}` で同じ値を参照できます。
+状態とレリックの本文では、任意の位置に `{value:hpDrainProgress.count}` のように同じ定義内の数値を指定できます。`{value:effect.epDamage.amount}` は最初の該当効果の量、`{value:modifier.epDamageTakenMultiplier.amount}` は受ける快感値の倍率を参照します。同種の効果が複数ある場合は `{value:triggers.3.effects.1.chance|percent}%` のように、0始まりの位置を指定できます。`|percent` は割合を100倍し、`|increasePercent` は倍率の増加分を百分率にします。単位は本文に書きます。`{value:trigger.playerOrgasm.effect.removeStatus.chance|percent}` は絶頂時の状態解除率、`{value:effect.energyGain.amount|absolute}` はエナジー変化量の絶対値、`{value:comboRules.copyCategory|category}` はカードに表示するカテゴリ名です。チュートリアルなど別の定義からは `{status:Starvation.receivedEpDamage}` や `{relic:succubusBlood.effect.hpDrain.amount|percent}` で同じ値を参照できます。
 
 通常Tipsの本文中に状態・レリック・システム用語の表示名を書くと、その語から関連Tipsを開けます。表示中の言語の名称を使います。欲情系の見出しには段階と状態名を併記し、部位感度には部位名とレベルを表示します。

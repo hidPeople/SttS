@@ -612,7 +612,7 @@ export class RewardScene extends Phaser.Scene {
       const text = this.add.text(275, 180, SETTINGS_STATE.language === 'ja'
         ? [
             'HPが0になると倒れる。',
-            '自分のEPはEPダメージで上昇する。最大値に達すると絶頂し、EPリセット下限まで下がる。',
+            'EPは快感値。最大値に達すると絶頂し、快感値下限まで下がる。',
             'エナジーはカード使用に消費する。コスト0カードはエナジー0でも使用できる。',
             cardTermDescription('block', RUN_STATE.relicIds.includes('livingClothes'), 'ja'),
             '山札が空の時にカードを引くと、捨て札をシャッフルして新しい山札にする。',
@@ -620,7 +620,7 @@ export class RewardScene extends Phaser.Scene {
           ]
         : [
             'A combatant is defeated when their HP reaches zero.',
-            'EP rises from damage. At max, an orgasm effect triggers and EP drops to the reserve value.',
+            'EP measures Pleasure. At maximum EP, you reach orgasm and reset to the Pleasure floor.',
             'Energy is spent to play cards. Cost 0 cards can be played at 0 energy.',
             cardTermDescription('block', RUN_STATE.relicIds.includes('livingClothes'), 'en'),
             'Deck, hand, and discard form the draw loop. If the deck is empty, discard is shuffled back.',

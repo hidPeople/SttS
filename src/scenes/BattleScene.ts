@@ -2270,7 +2270,7 @@ export class BattleScene extends Phaser.Scene {
       await this.flushComboActions(result);
 
       if (this.player.isDefeated) {
-        // Remaining EP damage still resolves after a lethal hit. Finish this
+        // Remaining Pleasure gain still resolves after a lethal hit. Finish this
         // peak's floor adjustment with the usual conditions and stack rules.
         if (context.statusTrigger?.timing !== EFFECT_TIMINGS.PlayerOrgasm) break;
         finishEpResetOnly = true;
@@ -2433,7 +2433,7 @@ export class BattleScene extends Phaser.Scene {
             ...repeatContext,
             flavorValues: { ...repeatContext.flavorValues, amount: this.playerEpReserveValue },
           });
-          result.messages.push(`${repeatContext.sourceName}: EP reserve floor`);
+          result.messages.push(`${repeatContext.sourceName}: Pleasure floor`);
         } else if ((effect.kind === 'setEp' || effect.kind === 'setEpRatio') && target === this.player) {
           const value = effect.kind === 'setEpRatio' ? Math.floor(this.epRatioBase(effect).value * effect.amount) : rawAmount;
           if (value !== this.player.ep) result.onApplied?.(repeatContext);
@@ -2453,7 +2453,7 @@ export class BattleScene extends Phaser.Scene {
           const animate = repeatContext.source !== 'status';
           this.setPlayerEpReserveValue(Math.max(0, this.playerEpReserveValue - rawAmount), this.playerEffectiveMaxEp(), animate);
           if (!this.afterEpReset) this.addGlobalFlavorEvent(FLAVOR_EVENTS.Effect.EpReserveHeal, repeatContext);
-          result.messages.push(`${repeatContext.sourceName}: recover EP reserve`);
+          result.messages.push(`${repeatContext.sourceName}: lower Pleasure floor`);
         } else if (effect.kind === 'hpHeal') {
           const before = new Map(target.statuses);
           this.applyEffectHpHeal(target, rawAmount, repeatContext, result);
@@ -2634,9 +2634,9 @@ export class BattleScene extends Phaser.Scene {
   private epRatioBase(effect: EffectDefinition): { value: number; name: LocalizedText } {
     switch (effect.ratioBase) {
       case 'playerCurrentEp':
-        return { value: this.player.ep, name: l('current EP', '現在EP') };
+        return { value: this.player.ep, name: l('current Pleasure', '現在の快感値') };
       case 'playerEpReserve':
-        return { value: this.playerEpReserveValue, name: l('current EP reserve', '現在のEPリセット下限') };
+        return { value: this.playerEpReserveValue, name: l('current Pleasure floor', '現在の快感値下限') };
       default:
         return { value: this.playerEffectiveMaxEp(), name: l('max EP', '最大EP') };
     }
@@ -2966,7 +2966,7 @@ export class BattleScene extends Phaser.Scene {
         target,
         flavorValues: { target: this.combatantDisplayNames(target), amount },
       });
-      result.messages.push(`${context.sourceName}: recover ${amount} EP`);
+      result.messages.push(`${context.sourceName}: Pleasure -${amount}`);
       return;
     }
 
@@ -2983,7 +2983,7 @@ export class BattleScene extends Phaser.Scene {
         target,
         flavorValues: { target: this.combatantDisplayNames(target), amount },
       });
-      result.messages.push(`${context.sourceName}: recover ${amount} EP`);
+      result.messages.push(`${context.sourceName}: Pleasure -${amount}`);
     }
   }
 
@@ -3054,7 +3054,7 @@ export class BattleScene extends Phaser.Scene {
           target === context.actor ? 'selfHpDamage' : 'hpDamage',
           context,
         );
-        result.messages.push(`${context.sourceName}: ${damage} HP damage`);
+        result.messages.push(`${context.sourceName}: ${damage} damage`);
         return;
       }
 
@@ -3097,7 +3097,7 @@ export class BattleScene extends Phaser.Scene {
         if (!this.sys.isActive()) return;
         show(damage > 0 ? damage : hpDamage, blocked);
       }
-      result.messages.push(`${context.sourceName}: ${damage} HP damage`);
+      result.messages.push(`${context.sourceName}: ${damage} damage`);
     } finally { finishVoice?.(); releasePortrait(); }
   }
 
@@ -3176,7 +3176,7 @@ export class BattleScene extends Phaser.Scene {
         }
         this.addEnemyDamage(result, target, modifiedAmount);
         this.runEnemyDamagedHooks({ triggerEnemy: target, card: context.card, amount: modifiedAmount });
-        result.messages.push(orgasmed ? `${context.sourceName}: Enemy EP orgasm` : `${context.sourceName}: ${modifiedAmount} EP damage`);
+        result.messages.push(orgasmed ? `${context.sourceName}: Enemy EP orgasm` : `${context.sourceName}: Pleasure +${modifiedAmount}`);
         return;
       }
 
@@ -3233,7 +3233,7 @@ export class BattleScene extends Phaser.Scene {
         if (!orgasmed && !this.orgasmPresentation) {
           this.playerEpDamageMotion(context);
         }
-        result.messages.push(orgasmed ? `${context.sourceName}: Player EP orgasm` : `${context.sourceName}: ${modifiedAmount} EP damage`);
+        result.messages.push(orgasmed ? `${context.sourceName}: Player EP orgasm` : `${context.sourceName}: Pleasure +${modifiedAmount}`);
       } finally {
         this.resolvingCardSelfEpDamage = previousSelfDamage;
         restoreEnemyAttackAnimationSpeed();
@@ -3339,7 +3339,7 @@ export class BattleScene extends Phaser.Scene {
     this.startOrgasmRelicDamage = start;
     try {
       await playerDamage();
-      start(); // Also fire when the player has no orgasm HP damage effect.
+      start(); // Also fire when the player has no orgasm damage effect.
       await pending;
     } finally {
       this.startOrgasmRelicDamage = previousStart;
@@ -4030,11 +4030,15 @@ export class BattleScene extends Phaser.Scene {
     const name = `${ownerName} ${bar === 'hp' ? 'HP' : 'EP'}`;
     const maxEp = owner === 'player' ? this.playerEffectiveMaxEp() : combatant.maxEp;
     const value = bar === 'hp' ? `${combatant.hp}/${combatant.maxHp}` : `${combatant.ep}/${maxEp}`;
+    const step = Math.max(1, Math.floor(maxEp * 0.1));
     const tips = bar === 'hp'
-      ? this.uiText('If HP reaches 0, this combatant is defeated.', 'HPが0になると倒れる。')
-      : this.uiText('Ecstasy point. EP rises when taking EP damage. At max, an orgasm effect triggers.', '快感値。EPダメージを受けると上昇し、最大値に達するとイってしまう。');
+      ? this.uiText('Health. Damage reduces HP. At 0 HP, you are defeated.', '体力。ダメージを受けると減少し、HPが0になると倒れる。')
+      : owner === 'player' ? this.uiText(
+        `Pleasure. Stimulation raises EP. Pleasure -${TURN_START_EP_RECOVERY} at turn start. At maximum EP, you reach orgasm. Each orgasm raises the Pleasure floor by ${step}.`,
+        `快感値。快感を受けると上昇し、毎ターン開始時に-${TURN_START_EP_RECOVERY}される。上限に達するとイってしまう。イく度に下限が+${step}上昇する。`)
+        : this.uiText('Pleasure. Stimulation raises EP. At maximum EP, this enemy reaches orgasm.', '快感値。快感を受けると上昇し、上限に達するとイってしまう。');
     const reserve = owner === 'player' && bar === 'ep'
-      ? `\n${isJapanese ? 'EPリセット下限' : 'EP reset floor'}: ${this.playerEpReserveValue}/${this.playerEffectiveMaxEp()}`
+      ? `\n${isJapanese ? '快感値下限' : 'Pleasure floor'}: ${this.playerEpReserveValue}/${this.playerEffectiveMaxEp()}`
       : '';
     const orgasms = owner === 'player' && bar === 'ep'
       ? `\n${isJapanese ? '絶頂回数' : 'Orgasms'}: ${this.player.orgasmCount}`
@@ -4229,12 +4233,12 @@ export class BattleScene extends Phaser.Scene {
         SETTINGS_STATE.language === 'ja'
           ? [
               'プレイヤーHP：体力。0になると敗北する。',
-              `プレイヤーEP：通常はターン開始時に${TURN_START_EP_RECOVERY}下がる。最大値に達すると絶頂し、絶頂余韻が付く。`,
+              `プレイヤーEP：快感値。通常はターン開始時に-${TURN_START_EP_RECOVERY}。最大値に達すると絶頂し、絶頂余韻が付く。`,
               'エナジー：カード使用に消費する。コスト0のカードはエナジー0でも使用できる。',
               cardTermDescription('block', this.player.relicIds.includes('livingClothes'), 'ja'),
               '',
               '敵HP：敵の体力。全ての敵HPを0にすると勝利。',
-              '敵EP：最大値に達するとイかせることができる。',
+              '敵EP：快感値。最大値に達するとイかせることができる。',
               'バフ/デバフ：同じ状態はスタック可能。発動時に1スタック消費されるものがある。',
               cardTermDescription('Charm', false, 'ja'),
               cardTermDescription('Aftershocks', false, 'ja', undefined, status => relicStatusConsumptionBonus(this.player, status)),
@@ -4248,7 +4252,7 @@ export class BattleScene extends Phaser.Scene {
               cardTermDescription('block', this.player.relicIds.includes('livingClothes'), 'en'),
               '',
               'Enemy HP: Enemy health. If all enemies reach 0 HP, you win.',
-              'Enemy EP: Enemy ecstasy point. If it reaches max, orgasm effects trigger.',
+              'Enemy EP: Enemy Pleasure. If it reaches max, orgasm effects trigger.',
               'Buffs/Debuffs: The same status can stack. One stack may be consumed when that status takes effect.',
               cardTermDescription('Charm', false, 'en'),
               cardTermDescription('Aftershocks', false, 'en', undefined, status => relicStatusConsumptionBonus(this.player, status)),
@@ -5253,6 +5257,7 @@ export class BattleScene extends Phaser.Scene {
     const selectedEnemy = this.cardPrimaryTargetEnemy(definition, this.enemy);
     const context = this.battleEventContext({ source: 'card', actor: this.player, card: definition, selectedEnemy, triggerEnemy: selectedEnemy, status: definition.purgeStatus });
     return { lines: cardDescriptionLines(definition, SETTINGS_STATE.language, {
+      connectedCount: definition.connection?.fallbackPart ? connectedTargets(definition, this.enemies).length : undefined,
       preview: effect => {
         const targets = this.effectTargets(effect, context);
         const baseAmounts: number[] = [], amounts: number[] = [];
@@ -8492,7 +8497,7 @@ export class BattleScene extends Phaser.Scene {
     };
     const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
     const distance = Phaser.Math.Between(34, 64);
-    const text = this.add.text(x, y, String(amount), {
+    const text = this.add.text(x, y, type === 'ep' ? `+${amount}` : String(amount), {
       fontFamily: BATTLE_EFFECT_FONT,
       fontSize: '44px',
       fontStyle: 'bold',
@@ -9065,7 +9070,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (epDamagePreview.raw > 0) {
-      segments.push({ text: String(epDamagePreview.modified), bold: epDamagePreview.modified !== epDamagePreview.raw, color: ENEMY_INTENT_COLORS.epDamage });
+      segments.push({ text: `+${epDamagePreview.modified}`, bold: epDamagePreview.modified !== epDamagePreview.raw, color: ENEMY_INTENT_COLORS.epDamage });
     }
 
     const selfHpDamage = this.intentEffectTotal(intent, enemy, 'hpDamage', 'self');
@@ -9074,7 +9079,7 @@ export class BattleScene extends Phaser.Scene {
       segments.push({ text: ' / self ' });
       if (selfHpDamage > 0) segments.push({ text: String(selfHpDamage), color: ENEMY_INTENT_COLORS.hpDamage });
       if (selfHpDamage > 0 && selfEpDamage > 0) segments.push({ text: ' / ' });
-      if (selfEpDamage > 0) segments.push({ text: String(selfEpDamage), color: ENEMY_INTENT_COLORS.epDamage });
+      if (selfEpDamage > 0) segments.push({ text: `+${selfEpDamage}`, color: ENEMY_INTENT_COLORS.epDamage });
     }
 
     return {

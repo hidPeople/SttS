@@ -68,8 +68,8 @@ const fs = require('node:fs');
     }), 'card exit must still cancel its own pending term tooltip');
 
     const cases = ['HP: 54/54\n現在のHPです。', 'HP: 54/54\nCurrent health.',
-      'ブロック\n衣類を強化して、HPへの攻撃を数値の分だけ防ぐ。ターン開始時にリセットされる。',
-      'Block\nStrengthens clothing to prevent the indicated amount of HP damage. Resets at the beginning of the turn.',
+      'ブロック\n衣類を強化して、ダメージを数値分防ぐ。ターン開始時に失われる。',
+      'Block\nReinforces clothing to block the indicated amount of damage. Resets at the start of your turn.',
       '長い説明文です。複数の行に折り返して表示します。'.repeat(80)];
     fs.mkdirSync('.codex-work', { recursive: true });
     for (const sceneName of ['BattleScene', 'RewardScene']) {

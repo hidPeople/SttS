@@ -1,3 +1,4 @@
+import type { ValueEffect, ValueKind } from './effectValue';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { CARD_SYSTEM_TERMS, TIP_PLAIN_PHRASES } from '../data/cardText';
@@ -11,7 +12,7 @@ import type { EffectDefinition, EnemyDefinition, EnemyIntent, RelicDefinition, S
 const dictionaries = new Map<string, { names: Map<string, string>; pattern: RegExp }>();
 export type TipSpan = { text: string; term?: string; heading?: boolean; secondary?: boolean; defeatMarkHeading?: boolean };
 /** Ordered, non-overlapping ranges in the body. Equal numbers can have different explanations. */
-export type InlineTip = { kind?: 'EP' | 'HP'; start: number; end: number; description: string };
+export type InlineTip = { kind?: ValueKind; start: number; end: number; description: string };
 
 export function relatedTipCards(id?: string, extraTriggers: readonly StatusTriggerDefinition[] = [], intent?: EnemyIntent): string[] {
   if (!id && !intent) return [];
@@ -59,10 +60,28 @@ export function tipSpans(body: string, excluded: ReadonlySet<string>, language =
     dictionaries.set(key, dictionary);
   }
   const result: TipSpan[] = [];
-  const plain = (text: string) => {
+  const plainParts = (text: string) => {
     for (const { text: chunk, term } of partCodeSegments(text, language)) {
       result.push(term && !excluded.has(term) ? { text: chunk, term } : { text: chunk });
     }
+  };
+  // Match only complete effect units in generated prose. A percentage, stack count,
+  // energy recovery or the Pleasure floor is not a direct change to HP or EP.
+  const plain = (text: string) => {
+    const pattern = language === 'ja'
+      ? /快感値[+-]\d+(?:\.\d+)?(?:[～〜]\d+)?|(?<![\d.×])\d+(?:[～〜]\d+)?ダメージ|(?<=HPを)\d+(?:[～〜]\d+)?回復/g
+      : /Pleasure [+-]\d+(?:\.\d+)?(?:–\d+)?|(?<![\d.×])\d+(?:–\d+)? damage\b|(?<=restore )\d+(?:–\d+)? HP\b/gi;
+    let cursor = 0;
+    for (const hit of text.matchAll(pattern)) {
+      plainParts(text.slice(cursor, hit.index));
+      const value = hit[0];
+      const effect: ValueEffect = /^(快感値|pleasure)/i.test(value) ? (value.includes('-') ? 'epHeal' : 'epDamage')
+        : /回復$| HP$/i.test(value) ? 'hpHeal' : 'hpDamage';
+      const term = 'value:' + effect;
+      result.push({ text: value, term: excluded.has(term) ? undefined : term });
+      cursor = hit.index! + value.length;
+    }
+    plainParts(text.slice(cursor));
   };
   let pos = 0;
   for (const match of body.matchAll(dictionary.pattern)) {

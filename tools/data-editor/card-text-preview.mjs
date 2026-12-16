@@ -49,9 +49,11 @@ export function cardTextPreview(program, root, entry) {
     }  
 };
   // Only trusted model implementation is compiled. Data above comes from the typed syntax tree.
-  const file = path.join(root, 'src/models/cardDescription.ts');
-  const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-  const code = source.statements.filter(n => !ts.isImportDeclaration(n)).map(n => n.getText(source).replace(/^export\s+/, '')).join('\n');
+  const code = ['effectValue', 'cardDescription'].map(name => {
+    const file = path.join(root, 'src/models/' + name + '.ts');
+    const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    return source.statements.filter(n => !ts.isImportDeclaration(n)).map(n => n.getText(source).replace(/^export\s+/, '')).join('\n');
+  }).join('\n');
   const js = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
   const renderer = new Function(...Object.keys(deps), js + ';return {cardDescriptionLines,cardTextIssues};')(...Object.values(deps));
   return { ja: renderer.cardDescriptionLines(card, 'ja'), en: renderer.cardDescriptionLines(card, 'en'), issues: renderer.cardTextIssues(card) };

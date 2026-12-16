@@ -37,14 +37,14 @@ function setup() {
   return h;
 }
 function selfSegments(h, card) {
-  return h.cardEffectDisplay(card).lines.find(row => row.map(s => s.text).join('').startsWith('自身のEPに'));
+  return h.cardEffectDisplay(card).lines.map(row => row.slice(Math.max(0, row.findIndex(s => s.text === '自身')))).find(row => row.map(s => s.text).join('').startsWith('自身に快感値+'));
 }
 
 test('unusable Fever Drive displays 4 without bold and predicts the same orgasm boundary; Cowgirl remains 5', () => {
   const h = setup(), before = [...h.player.statuses];
   assert.equal(modules.evaluateConditions(cards.feverPiston.conditions, h.battleEventContext({})), false);
   const segments = selfSegments(h, cards.feverPiston);
-  assert.equal(segments.map(s => s.text).join(''), '自身のEPに4ダメージ。');
+  assert.equal(segments.map(s => s.text).join(''), '自身に快感値+4。');
   assert.ok(segments.filter(s => s.text === '4').every(s => !s.bold));
   assert.equal(h.cardPlayerEpDamagePreview(cards.feverPiston), 4);
   assert.equal(h.cardPlayerEpDamagePreview(cards.cowgirlRiding), 5);
@@ -85,7 +85,7 @@ test('blocked, probabilistic, off-turn and zero-stack applications do not pre-ap
   ]) {
     const definition = card(effect('status', 'player', 1, { statusGroup: 'arousal', ...options }));
     assert.equal(h.cardPlayerEpDamagePreview(definition), 4);
-    assert.match(selfSegments(h, definition).map(s => s.text).join(''), /EPに4ダメージ/);
+    assert.match(selfSegments(h, definition).map(s => s.text).join(''), /快感値\+4/);
   }
   h.isPlayerTurn = false;
   assert.equal(h.cardPlayerEpDamagePreview(card(effect('status', 'player', 1, { statusGroup: 'arousal', onlyDuringPlayerTurn: true }))), 4);
@@ -131,13 +131,13 @@ test('connected targets repeat the corrected value without pre-applying the late
   const h = setup(); h.enemy.addStatus('InsertV');
   const second = new Enemy(ENEMY_DEFINITIONS.grunt); second.addStatus('InsertA'); h.enemies.push(second);
   assert.equal(h.cardPlayerEpDamagePreview(cards.feverPiston), 8);
-  assert.equal(selfSegments(h, cards.feverPiston).map(s => s.text).join(''), '自身のEPに4×2ダメージ。');
+  assert.equal(selfSegments(h, cards.feverPiston).map(s => s.text).join(''), '自身に快感値+4×2。');
   assert.equal(h.player.statuses.size, 0);
 });
 
 test('card numeric terms retain bold and resolve the projected status, fixed values and passive bonuses', () => {
   const h = setup();
-  const read = card => h.cardEffectDisplay(card).lines.flat().filter(seg => seg.term?.startsWith('damage:'));
+  const read = card => h.cardEffectDisplay(card).lines.flat().filter(seg => seg.term?.startsWith('damage:') && /^\d/.test(seg.text));
   const detail = seg => modules.cardTermDescription(seg.term, false, 'ja');
   const strike = read(cards.strike)[0];
   assert.equal(detail(strike), '補正なし');

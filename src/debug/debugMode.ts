@@ -283,7 +283,7 @@ function showStatsDebugPanel(scene: DebugScene): void {
     statRow('Block', () => player.block, (value) => { player.block = Math.max(0, value); }),
     statRow('最大EP', () => player.maxEp, (value) => setMutableNumber(player, 'maxEp', Math.max(1, value))),
     statRow('現在EP', () => player.ep, (value) => setPlayerEpForDebug(scene, value)),
-    statRow('EPリセット下限', () => scene.playerEpReserveValue, (value) => setPlayerEpFloorForDebug(scene, value)),
+    statRow('快感値下限', () => scene.playerEpReserveValue, (value) => setPlayerEpFloorForDebug(scene, value)),
     statRow('最大エナジー', () => player.maxEnergy, (value) => setMutableNumber(player, 'maxEnergy', Math.max(0, value))),
     statRow('現在エナジー', () => player.energy, (value) => { player.energy = Math.max(0, value); }),
     statRow('累計絶頂回数（感度倍率用）', () => player.orgasmCount, (value) => {

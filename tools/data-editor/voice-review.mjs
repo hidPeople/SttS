@@ -98,7 +98,7 @@ export async function saveVoiceReview(root, data) {
     if (titleSigil.length) saved.titleSigil = titleSigil;
     const breath = validateIntervals(data.aftershockBreath === undefined ? current.aftershockBreath : data.aftershockBreath, boundaries, '余韻消費区間');
     if (breath.length) saved.aftershockBreath = breath;
-    const hpDamage = validateIntervals(data.hpDamage === undefined ? current.hpDamage : data.hpDamage, boundaries, 'HPダメージ区間');
+    const hpDamage = validateIntervals(data.hpDamage === undefined ? current.hpDamage : data.hpDamage, boundaries, 'ダメージ区間');
     if (hpDamage.length) saved.hpDamage = hpDamage;
     const gaggedRelease = validateIntervals(data.gaggedRelease === undefined ? current.gaggedRelease : data.gaggedRelease, boundaries, 'Gagged解除区間');
     if (gaggedRelease.length) saved.gaggedRelease = gaggedRelease;

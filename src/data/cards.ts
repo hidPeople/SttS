@@ -114,7 +114,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     rarity: 'starter',
     categories: ['attack', 'noMotion'],
     cost: 2,
-    description: l('Slashes with its tail, dealing {selectedEnemy.hpDamage.amount} HP damage.', '尻尾で斬りつけ、HPに{selectedEnemy.hpDamage.amount}ダメージ。'),
+    description: l('Slashes with its tail, dealing {selectedEnemy.hpDamage.amount} damage.', '尻尾で斬りつけ、{selectedEnemy.hpDamage.amount}ダメージ。'),
     effects: [effect('hpDamage', 'selectedEnemy', 15, { attackAttribute: 'slash' })],
     flavors: {
       [FLAVOR_EVENTS.Card.Play]: [
@@ -1868,8 +1868,8 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     cost: 0,
     conditions: [condition('cardsPlayedThisTurn', 'eq', { value: 0 })],
     description: l(
-      'Apply {player.status.status} to yourself for {player.status.stacks} turns.\nRemove all {player.removeStatus.status} from yourself.\nSet your EP to {player.setEpRatio.ratio}% of {player.setEpRatio.base}.',
-      '自身に{player.status.status}を{player.status.stacks}ターン付与する。\n自身の{player.removeStatus.status}を全て解除する。\n自身のEPを{player.setEpRatio.base}の{player.setEpRatio.ratio}%にする。',
+      'Apply {player.status.status} to yourself for {player.status.stacks} turns.\nRemove all {player.removeStatus.status} from yourself.\nSet your Pleasure to {player.setEpRatio.ratio}% of {player.setEpRatio.base}.',
+      '自身に{player.status.status}を{player.status.stacks}ターン付与する。\n自身の{player.removeStatus.status}を全て解除する。\n自身の快感値を{player.setEpRatio.base}の{player.setEpRatio.ratio}%にする。',
     ),
     effects: [
       effect('status', 'player', 2, { status: 'Fainted', stacks: 2 }),
@@ -2256,7 +2256,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
       conditions: [condition('playerState', 'has', { playerState: 'BoundOrConnected' })],
       message: l('You must be bound or connected to an enemy.', '拘束・挿入・侵入のいずれも受けていないため、使用できない。'),
     },
-    description: l('Deal {allEnemies.hpDamage.amount} HP damage to each connected enemy. {effect.detach.text}\nIf bound, you have a {effect.escape.chance}% chance to break free.', '挿入・侵入状態の敵全員のHPに{allEnemies.hpDamage.amount}ダメージ。{effect.detach.text}\n拘束中なら{effect.escape.chance}%の確率で拘束を解除する。'),
+    description: l('Deal {allEnemies.hpDamage.amount} damage to each connected enemy. {effect.detach.text}\nIf bound, you have a {effect.escape.chance}% chance to break free.', '挿入・侵入状態の敵全員に{allEnemies.hpDamage.amount}ダメージ。{effect.detach.text}\n拘束中なら{effect.escape.chance}%の確率で拘束を解除する。'),
     textOrder: ['description'],
     effects: [
       effect('hpDamage', 'allEnemies', 6, { targetConditions: [condition('bodyPartStatus', 'has', { target: 'selectedEnemy', parts: ['V', 'A', 'M'] })] }),
@@ -2319,7 +2319,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
       conditions: [condition('bodyPartStatus', 'has', { target: 'selectedEnemy', parts: ['V', 'A', 'M'] })],
       message: l('Select an enemy connected to you.', '対象の敵が挿入・侵入状態ではないため、使用できない。'),
     },
-    description: l('Deal {effect.bite.amount} HP damage to a connected enemy. If it has InsertM or IntrudedM, deal another {effect.extra.amount} damage. {effect.detach.text}', '挿入・侵入状態の敵1体のHPに{effect.bite.amount}ダメージ。対象が挿入M・侵入M状態なら追加で{effect.extra.amount}ダメージを与え、{effect.detach.text}'),
+    description: l('Deal {effect.bite.amount} damage to a connected enemy. If it has InsertM or IntrudedM, deal another {effect.extra.amount} damage. {effect.detach.text}', '挿入・侵入状態の敵1体に{effect.bite.amount}ダメージ。対象が挿入M・侵入M状態なら追加で{effect.extra.amount}ダメージを与え、{effect.detach.text}'),
     effects: [
       effect('hpDamage', 'selectedEnemy', 8, { textId: 'bite' }),
       effect('hpDamage', 'selectedEnemy', 8, { textId: 'extra', targetConditions: [condition('bodyPartStatus', 'has', { target: 'selectedEnemy', parts: ['M'] })] }),
@@ -3203,7 +3203,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     cost: 0,
     availability: {
       reserveRoomRatio: 0.1,
-      message: l('Not enough room to raise EP reserve.', 'EPリセット下限を上げる余裕がない。'),
+      message: l('Not enough room to raise the Pleasure floor.', '快感値下限を上げる余裕がない。'),
     },
     effects: [
       effect('epReserveGain', 'player', 0.1, { percentOf: 'playerMaxEp' }),

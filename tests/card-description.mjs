@@ -24,7 +24,7 @@ test('all existing cards have valid references; galleries/rewards share base tex
 test('custom damage sentence preserves prose, changes only the referenced value and retains other effects and keywords', () => {
   const card = { ...cards.crescentSlash, effects: [...cards.crescentSlash.effects, effect('drawCards', 'player', 2)] };
   const rows = lines(card, 'ja', { preview: e => ({ amounts: [e.amount === 15 ? 21 : e.amount], baseAmounts: [e.amount] }) });
-  assert.match(text(rows), /尻尾で斬りつけ、HPに21ダメージ/);
+  assert.match(text(rows), /尻尾で斬りつけ、21ダメージ/);
   assert.match(text(rows), /カードを2枚引く/);
   assert.equal(rows.flat().filter(s => s.bold).map(s => s.text).join(''), '21');
   assert.equal(rows.flat().filter(s => s.text === '21').length, 1);
@@ -32,7 +32,7 @@ test('custom damage sentence preserves prose, changes only the referenced value 
 });
 test('faint includes every direct effect, current EP ratio, restriction and temporary keyword', () => {
   const result = text(lines(cards.faint, 'ja'));
-  for(const value of ['使用条件：このターン、カード未使用', '失神を2ターン付与', '絶頂余韻を全て解除', '現在EPの25%', '一時カード', '不動']) assert.ok(result.includes(value), result);
+  for(const value of ['使用条件：このターン、カード未使用', '失神を2ターン付与', '絶頂余韻を全て解除', '現在の快感値の25%', '一時カード', '不動']) assert.ok(result.includes(value), result);
 });
 
 test('connection conditions expose status Tips and repeated effects keep separate dynamic damage lines', () => {
@@ -43,7 +43,7 @@ test('connection conditions expose status Tips and repeated effects keep separat
     assert.ok(result.flat().some(s => s.term === 'Aftershocks'));
     if (language === 'ja') {
       assert.equal(text([result[0]]), '使用条件：挿入V・挿入A・挿入Mのいずれか。');
-      assert.match(text(result), /HPを2、絶頂余韻を2消費する。\n対象のEPに9ダメージ。\n自身のEPに9ダメージ。\n上記を最大5回繰り返す。/);
+      assert.match(text(result), /HPを2、絶頂余韻を2消費する。\n対象に快感値\+9。\n自身に快感値\+9。\n上記を最大5回繰り返す。/);
     }
   }
   const result = lines(cards.dozeOff, 'ja');
@@ -105,7 +105,7 @@ test('system terms are blue, status terms keep status styling, and block Tips su
   assert.equal(text([lines(card, 'en').at(-1)]), 'Motionless, Vanish, Temporary');
   assert.ok(lines(card, 'ja').at(-1).every(segment => segment.noWrap));
   assert.match(cardTermDescription('block', true, 'ja'), /持ち越せる/);
-  assert.match(cardTermDescription('block', false, 'ja'), /リセット/);
+  assert.match(cardTermDescription('block', false, 'ja'), /ターン開始時に失われる/);
 });
 test('battle displays the deck arousal wording at every level, even when blocked or at maximum', () => {
   const source = ts.createSourceFile('battle.ts', fs.readFileSync('src/scenes/BattleScene.ts', 'utf8'), ts.ScriptTarget.Latest, true);
@@ -113,7 +113,7 @@ test('battle displays the deck arousal wording at every level, even when blocked
   const keep = ['cardEffectDisplay'];
   const code = ts.transpileModule('class Battle {' + cls.members.filter(n => keep.includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n') + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
   class Player { } class Enemy { }
-  const Battle = new Function('Player', 'Enemy', 'STATUS_DESCRIPTIONS', 'SETTINGS_STATE', 'cardDescriptionLines', 'statusTargetAllowed', 'evaluateConditions', 'receivedEpDamage', code + ';return Battle;')(Player, Enemy, STATUS_DESCRIPTIONS, { language: 'ja' }, lines, () => true, () => true, (_p, amount) => ({ amount }));
+  const Battle = new Function('connectedTargets', 'Player', 'Enemy', 'STATUS_DESCRIPTIONS', 'SETTINGS_STATE', 'cardDescriptionLines', 'statusTargetAllowed', 'evaluateConditions', 'receivedEpDamage', code + ';return Battle;')(() => [], Player, Enemy, STATUS_DESCRIPTIONS, { language: 'ja' }, lines, () => true, () => true, (_p, amount) => ({ amount }));
   const b = new Battle(); b.player = new Player(); b.player.statuses = new Map([['Horny', 1]]);
   Object.assign(b, { cardPrimaryTargetEnemy: () => undefined, battleEventContext: c => c, effectTargets: () => [b.player], effectChance: () => 1, cardPreviewEffectTimes: () => 1, effectAmount: e => e.kind === 'status' ? 1 : 20, modifiedPlayerEpDamageForCard: () => 30, resolvePlayerEpDamageParts: () => [], isEnemyTargetEffect: e => e.target === 'selectedEnemy' });
   for (const id of ['KeepingItTogether', 'Horny', 'InHeat', 'Frustrated', 'DesperateToCum', 'Fainted']) {
@@ -128,6 +128,28 @@ test('battle displays the deck arousal wording at every level, even when blocked
   }
 });
 
+test('whole units share one hover explanation, while only modified numbers become bold', () => {
+  const effects = ['hpDamage','epDamage','epHeal','hpHeal'].map(kind => effect(kind, 'player', 3));
+  const card = make({ effects });
+  for (const lang of ['ja','en']) {
+    const rows = lines(card, lang, { preview: () => ({ amounts: [5], baseAmounts: [3] }) });
+    const values = rows.map(row => row.filter(s => s.term));
+    assert.deepEqual(values.map(row => text([row])), lang === 'ja'
+      ? ['5ダメージ','快感値+5','快感値-5','5回復'] : ['5 damage','Pleasure +5','Pleasure -5','5 HP']);
+    for (const row of values) {
+      assert.ok(row.every(s => s.color && s.term === row[0].term && s.color === row[0].color));
+      assert.ok(cardTermDescription(row[0].term, false, lang));
+      assert.equal(text([row.filter(s => s.bold)]), '5');
+    }
+    assert.equal(new Set(values.map(row => row[0].color)).size, 3);
+  }
+  const preview = e => ({ amounts: [e.percentOf ? 5 : e.amount], baseAmounts: [e.amount] });
+  assert.equal(text(lines(cards.rubOneOut, 'ja')), '自身の欲情Lvを1段階上げる。自身に最大EP20%分の快感値を与える。');
+  assert.equal(text(lines(cards.rubOneOut, 'ja', { preview })), '自身の欲情Lvを1段階上げる。自身に快感値+5。');
+  const floor = lines(cards.sensitization, 'ja', { preview: () => ({ amounts:[1], baseAmounts:[1] }) })[0];
+  assert.equal(text([floor]), '快感値下限+1。');
+  assert.deepEqual(floor.filter(s => s.term).map(s => s.term), ['pleasureFloor']);
+});
 test('custom prose retains later added probability and repetitions', () => {
   const card = make({ description: l('Hit {selectedEnemy.hpDamage.amount}.'), effects: [effect('hpDamage', 'selectedEnemy', 4, { chance: .25, times: 3, onlyDuringPlayerTurn: true })] });
   const result = text(lines(card, 'ja'));
@@ -153,14 +175,14 @@ test('cowgirl hand text separates multiple targets from repeated self damage', (
     isEnemyTargetEffect: e => e.target === 'selectedEnemy',
   });
   const result = b.cardEffectDisplay(cards.cowgirlRiding).lines;
-  assert.deepEqual(result.map(row => text([row])), ['対象のEPにそれぞれ12ダメージ。', '自身のEPに6×2ダメージ。']);
+  assert.deepEqual(result.map(row => text([row])), ['挿入中の相手に快感値+12。', '自身に快感値+6×2。']);
   for (const value of ['12', '6', '2']) assert.ok(result.flat().some(s => s.text === value && s.bold));
   enemies = [enemies[0]];
-  assert.deepEqual(b.cardEffectDisplay(cards.cowgirlRiding).lines.map(row => text([row])), ['対象のEPに12ダメージ。', '自身のEPに6ダメージ。']);
-  assert.deepEqual(lines(cards.cowgirlRiding, 'ja').map(row => text([row])), ['対象のEPに10ダメージ。', '自身のEPに5ダメージ。']);
+  assert.deepEqual(b.cardEffectDisplay(cards.cowgirlRiding).lines.map(row => text([row])), ['対象に快感値+12、自身に快感値+6。']);
+  assert.deepEqual(lines(cards.cowgirlRiding, 'ja').map(row => text([row])), ['対象に快感値+10、自身に快感値+5。', '挿入中の敵がいる場合その全員を対象とする。']);
   for (const block of [0, 1, 9]) {
     b.player.block = block;
-    assert.ok(b.cardEffectDisplay(cards.thornArmor).lines.some(row => text([row]) === `${Math.ceil(block/2)}ブロック消費し、対象のHPに${Math.ceil(block/2)}ダメージ。`));
+    assert.ok(b.cardEffectDisplay(cards.thornArmor).lines.some(row => text([row]) === `${Math.ceil(block/2)}ブロック消費し、対象に${Math.ceil(block/2)}ダメージ。`));
   }
 });
 test('individual display ordering never changes the effect execution input array', () => {
@@ -217,7 +239,7 @@ test('block conversion uses a formula in galleries and a concrete shared cost/da
  for(const block of [0,1,9,10]){
   const amount=Math.ceil(block*.5);
   const preview={preview:()=>({amounts:[amount],baseAmounts:[amount]})};
-  assert.match(text(lines(cards.thornArmor,'ja',preview)),new RegExp(`${amount}ブロック消費し、対象のHPに${amount}ダメージ。`));
+  assert.match(text(lines(cards.thornArmor,'ja',preview)),new RegExp(`${amount}ブロック消費し、対象に${amount}ダメージ。`));
   assert.ok(!text(lines(cards.thornArmor,'ja',preview)).includes('50%'));
  }
 });

@@ -6,6 +6,7 @@ import { localizeGameText as local } from './gameText';
 import { formatNamedDescription, type Language } from './localization';
 import { statusUsesTurns } from './statusCountUnit';
 import { groupLevelName, actionText, conditionPhrase } from './triggerTips';
+import { valueExplanation, valueKind } from './effectValue';
 import { damageDetails, type DamageTrace } from './damageTrace';
 import type { InlineTip } from './tipTerms';
 import type { EffectDefinition, EnemyIntent, StatusEffect } from './types';
@@ -45,14 +46,18 @@ function effectLine(e: EffectDefinition, p: IntentEffectPreview, lang: Language,
   const repeat = e.times > 1 ? ' × ' + e.times : '';
   const basis = e.percentOf && !e.randomAmount ? local(CARD_VALUE_BASES[e.percentOf], lang).replace(/^自身の/, 'プレイヤーの') : undefined;
   const formula = basis && (ja ? basis + 'の' + percent(e.amount) : percent(e.amount) + ' of ' + basis);
-  if (p.damage && p.trace) {
-    const kind = e.kind === 'epDamage' ? 'EP' : 'HP';
-    const value = range(p.damage, lang);
-    const lead = ja ? `${who}に${kind}ダメージ ` : '';
+  if (e.kind === 'hpDamage' || e.kind === 'epDamage' || e.kind === 'hpHeal' || e.kind === 'epHeal') {
+    const kind = valueKind(e.kind);
+    const n = p.damage ? range(p.damage, lang) : count;
+    const lead = !ja ? (kind === 'heal' ? 'Restore ' : '') : who + (kind === 'heal' ? 'のHPを' : 'に');
+    const value = kind === 'HP' ? n + (ja ? 'ダメージ' : ' damage')
+      : kind === 'heal' ? n + (ja ? '回復' : ' HP')
+      : (ja ? '快感値' : 'Pleasure ') + (e.kind === 'epHeal' ? '-' : '+') + n;
     const start = offset + lead.length;
-    const details = damageDetails(p.trace, lang, kind, p.base, p.damage);
+    const details = p.trace && p.damage && kind !== 'heal'
+      ? damageDetails(p.trace, lang, kind, p.base, p.damage) : valueExplanation(e.kind, lang);
     links.push({ kind, start, end: start + value.length, description: formula ? formula + '\n' + details : details });
-    return lead + value + repeat + (ja ? '' : ` ${kind} damage to ${who}`);
+    return lead + value + repeat + (ja ? '' : (kind === 'EP' ? ' for ' : ' to ') + who);
   }
   if (e.kind === 'status' && e.statusGroup) {
     const group = groupLevelName(e.statusGroup, lang);

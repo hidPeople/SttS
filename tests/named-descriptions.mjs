@@ -65,6 +65,14 @@ test('all player-facing Tips resolve references in both languages and keep imple
   }
 });
 
+test('numeric tips exclude unrelated recovery, stacks, percentages and floor changes', () => {
+  const message = '3ダメージ。快感値+5。快感値-1。HPを2回復。快感値下限+1。エナジーを3回復。×2。最大EP20%分。';
+  const spans = tipSpans(message, new Set(), 'ja');
+  assert.equal(spans.map(s => s.text).join(''), message);
+  assert.deepEqual(spans.filter(s => s.term?.startsWith('value:')).map(s => s.text),
+    ['3ダメージ','快感値+5','快感値-1','2回復']);
+  assert.equal(spans.find(s => s.term === 'pleasureFloor').text, '快感値下限');
+});
 test('descriptions select the effect by timing, localize the category and resolve cross-references to gameplay values', () => {
   const def = { comboRules: { copyCategory: 'caress' }, triggers: [
     { timing: 'turnStart', effects: [{ kind: 'energyGain', amount: 2 }] },
@@ -177,7 +185,7 @@ test('status icon tips keep name, owner-specific body, growth and stacks togethe
       }
       h.enemyViews[0].enemy.definition = enemies.slimeColony;
       h.showStatusTooltip('Binding', 1, 0, 0, enemyIcons);
-      assert.match(h.result, lang === 'ja' ? /ターン開始時、プレイヤーのEPに4ダメージ。/ : /At turn start, deal 4 EP damage to the player\./);
+      assert.match(h.result, lang === 'ja' ? /ターン開始時、プレイヤーに快感値\+4。/ : /At turn start, pleasure \+4 for the player\./);
     }
   } finally { SETTINGS_STATE.language = saved; }
 });

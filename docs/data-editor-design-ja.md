@@ -108,7 +108,7 @@ CHARACTER_PORTRAIT_CARD_ALIASESは通常の文字列Recordフォームで編集�
 
 StatusTriggerDefinitionのinitialFreeStacksは任意の非負整数、initialVisualsは任意のStatusVisualKey配列として型からフォーム生成する。playerTrembleもソースの列挙型から候補へ取り込み、ヘルプで無料消費と通常の反復演出の違いを説明する。演出プレビューは持たず、ゲーム画面での確認へ引き渡す。
 
-percentComparisonsのEPReserveはPortraitPercentStatから選択肢を自動取得し、固定タグとの衝突検証にも含める。配置プレビューは画像IDを直接表示するため、EPリセット下限のゲーム状態は模擬しない。
+percentComparisonsのEPReserveはPortraitPercentStatから選択肢を自動取得し、固定タグとの衝突検証にも含める。配置プレビューは画像IDを直接表示するため、快感値下限のゲーム状態は模擬しない。
 
 RIBBON_HUDはソース型から汎用フォームを生成する。retainedBlockRelicIdsを共通参照マップへ登録し、レリック候補・定義移動・検証を共有する。フィールド方針は比率・時間・符号付き座標・正数個数を区別する。semanticsで色配列、最小最大範囲、放出タイムラインの順序と最終残量を検証する。描画専用プレビューは持たず、本体で確認する。コンペは採用結果の保存物であり、編集ツールから下書きを注入しない。
 
@@ -198,7 +198,7 @@ bgm.tsは汎用フォームで編集する。reference-fieldsのbgm参照はサ�
 
 `BASE_VOICE_PROFILES.requires` は単一条件または条件配列。選択肢は本体の型から取得し、単一条件を配列へ変換するときも元の値を保持する。配列内の条件はすべて必須で、ベース以外の用途には適用しない。
 
-`headTouch`（頭タッチ）、`aftershockBreath`（余韻消費）、`hpDamage`（HPダメージ）、`gaggedRelease`（Gagged解除）は `voiceReview.json` の音源別の任意区間で、絶頂区間と同じ境界・重複チェックを使う。ビルド時に有効な区間を取り込み、頭タッチ区間がある音源には共通の選択ルールを適用する。余韻消費・HPダメージ区間は用途ルールの `intervals` から明示して使う。解除区間は登録するとGagged専用ベースから直接クールダウンする際の抽選対象になる。通常のランダム開始点は変わらない。
+`headTouch`（頭タッチ）、`aftershockBreath`（余韻消費）、`hpDamage`（ダメージ）、`gaggedRelease`（Gagged解除）は `voiceReview.json` の音源別の任意区間で、絶頂区間と同じ境界・重複チェックを使う。ビルド時に有効な区間を取り込み、頭タッチ区間がある音源には共通の選択ルールを適用する。余韻消費・ダメージ区間は用途ルールの `intervals` から明示して使う。解除区間は登録するとGagged専用ベースから直接クールダウンする際の抽選対象になる。通常のランダム開始点は変わらない。
 
 `VOICE_COOLDOWN` の音源は `VOICE_TRACKS` のキーから参照候補・定義移動・保存前の検証を共有する。指標は0～100を目安とし、各段階の下限が降順かを検査する。試聴タブは単独区間を再生する。比較ページは `node tools/voice-cooldown/build.mjs` で本体の選択経路を照合し、登録済みの解除区間を含めて生成する。
 

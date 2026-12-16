@@ -127,8 +127,8 @@ function defineSensitivityStatuses(): Record<SensitivityStatusEffect, StatusDefi
         name: l(`${localize(BODY_PART_MENU_NAMES[part], 'en')} Sensitivity Lv.${sensitivityLevel}`, `${localize(BODY_PART_MENU_NAMES[part], 'ja')}の感度 Lv.${sensitivityLevel}`),
 // ===================================================================
         description: l(
-          `• EP damage to this part is multiplied by ${sensitivityMultiplier(sensitivityLevel)}.`,
-          `・この部位に受けるEPダメージが${sensitivityMultiplier(sensitivityLevel)}倍になる。`,
+          `• Pleasure gained from this part is multiplied by ${sensitivityMultiplier(sensitivityLevel)}.`,
+          `・この部位で受ける快感値が${sensitivityMultiplier(sensitivityLevel)}倍になる。`,
         ),
         remain: 1,
         consumeEachTurn: 0,

@@ -168,7 +168,7 @@ test('impact fade and heart amount/scatter/motion retain the original behavior',
    }
  });
 
- test('BlackLove uses one per HP damage, caps at three, and never repeats a sheet in one burst',()=>{
+ test('BlackLove uses one per damage, caps at three, and never repeats a sheet in one burst',()=>{
    const {api,data}=runtime();const original=Math.random;Math.random=()=>0;
    try {
      for(const amount of [1,2,3,15]){

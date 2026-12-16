@@ -10,11 +10,11 @@
 
 | kind | amountと必須オプション | 動作・制限 |
 | --- | --- | --- |
-| hpDamage | 非負の基本量 | HP攻撃。ブロックと補正を適用 |
-| epDamage | 非負の基本量。部位指定はepDamageParts等 | プレイヤー・敵ともに、1ヒットごとに全倍率を掛けた最後に小数点以下を切り捨てる。1未満なら0。固定被ダメージや感覚共有による転送は確定値を使う |
+| hpDamage | 非負の基本量 | ダメージ。ブロックと補正を適用 |
+| epDamage | 非負の基本量。部位指定はepDamageParts等 | プレイヤー・敵ともに、1ヒットごとに全倍率を掛けた最後に小数点以下を切り捨てる。1未満なら0。受ける快感値が固定される場合や感覚共有による転送では確定値を使う |
 | hpHeal | 非負の基本量 | HPを最大値まで回復 |
-| epHeal | 非負の基本量 | EPを減らす。プレイヤーが下限を割ると下限も下げる |
-| epReserveHeal | 非負の基本量、player | EPリセット下限を減らす。状態異常の `PlayerOrgasm` では、HPが0になった回も残りのEPダメージによる各回も、発動条件を満たす下限減少を適用する |
+| epHeal | 非負の基本量 | 快感値を減らす。プレイヤーが下限を割ると下限も下げる |
+| epReserveHeal | 非負の基本量、player | 快感値下限を減らす。状態異常の `PlayerOrgasm` では、HPが0になった回も残りの快感値による各回も、発動条件を満たす下限減少を適用する |
 | block | 非負の基本量 | ブロックを加算 |
 | hpDrain | 非負の基本量、敵対象 | 敵HPを吸収してプレイヤーを回復 |
 | energyGain | 符号付き整数、player | 正なら回復、負なら消費。通常最大値を超えて蓄積可 |
@@ -56,7 +56,7 @@ EP直接設定は絶頂を発生させません。現在EPを下限より下へ�
 | attackAttribute | types.tsのAttackAttribute。攻撃素材はsprites.tsのDAMAGE_SPRITE_EFFECTS |
 | epDamageParts | EP_DAMAGE_PARTSの配列。複数部位可 |
 | epDamagePartRules | 各要素にconditionsとpartsが必須。最初に一致した部位を採用、なければ通常指定 |
-| epDamagePartMode | static（指定部位）、actorIntruded（主体の侵入部位）、lastPlayerEpDamageParts（直前の被EP部位） |
+| epDamagePartMode | static（指定部位）、actorIntruded（主体の侵入部位）、lastPlayerEpDamageParts（直前に快感を受けた部位） |
 | cardId | CARD_DEFINITIONSのキー。addCardToHandで必須 |
 | cardAddVariant | defaultまたは原因状態別の除去カード生成。*ForStatusOwnerは原因状態・所有者文脈が必要 |
 | perStack | 状態triggerのstatusStacksを効果量に掛ける。省略false |
@@ -110,7 +110,7 @@ EffectTimingは効果を実行するタイミング、FLAVOR_EVENTSは文章を�
 
 | EffectTiming | 現在の主な実行／参照経路 |
 | --- | --- |
-| passive | 常時計算。レリックの敵EP攻撃補正、状態modifier等。任意効果の自動反復ではない |
+| passive | 常時計算。レリックの敵への快感値付与補正、状態modifier等。任意効果の自動反復ではない |
 | battleStart | レリックの戦闘開始処理 |
 | turnStart | プレイヤーターン開始。状態triggerの後にレリック |
 | playerActionStart | 通常ドロー・開始処理後、操作開始前の状態trigger |
@@ -144,7 +144,7 @@ flavors: {
 
 レリックの`comboRules`から実行キューへ積まれる効果も、初回適用時に定義側の`Relic.Trigger`を呼びます。全体対象では1回、ランダム対象では選ばれた敵を`selectedEnemy`に渡します。対象となるルールと表示単位は[レリックのコンボ設定](combatants.md)を参照してください。
 
-`generatedExhaustDamage`は複数枚を一括除外してもフレーバーを除外処理ごとに1回へまとめます。最初に効果が適用された敵が`selectedEnemy`となり、各枚数分のEP攻撃・抽選はそのまま実行します。
+`generatedExhaustDamage`は複数枚を一括除外してもフレーバーを除外処理ごとに1回へまとめます。最初に効果が適用された敵が`selectedEnemy`となり、各枚数分の快感値付与・抽選はそのまま実行します。
 
 ### 大まかなプレイヤー状態
 
@@ -164,7 +164,7 @@ flavors: {
 | --- | --- |
 | Breathless | 連続絶頂系状態あり / Aftershocks 10以上 |
 | Aroused | EP 75%以上 / ムラムラ系状態あり / Aftershocks 1～9 |
-| Gagged | 生存中の敵がMへ挿入・侵入中、またはMにEP自傷を持つカードの効果処理中 |
+| Gagged | 生存中の敵がMへ挿入・侵入中、または自身のMに快感値を与えるカードの効果処理中 |
 
 `has` は状態成立、`notHas` は不成立を判定します。個別フレーバー側で具体的な状態配列を重複させず、この条件を参照してください。
 
@@ -209,8 +209,8 @@ Battle.EnemyOrgasmでも `condition('flavorValue', 'eq', { valueKey: 'playerWill
 | kind | 対象 / amount | 条件付き必須 | 任意設定と動作 |
 | --- | --- | --- | --- |
 | repeatSequence | player / 最大巡回数（正の整数） | sequence（EffectDefinition配列、1件以上） | hpCostは1巡ごとの直接HP消費、省略0。statusCostはstatus（STATUS_DESCRIPTIONSのID）とamount（個数）の両方が必須。カードのconnectionで生存対象が見つかり、HPを払った後1以上残り、状態個数が足りる間だけ続行。sequenceは記載順で最後まで解決してから次巡を判定。繰り返しの入れ子は編集ツールで拒否 |
-| blockToHpDamage | 敵 / 消費割合（0より大きく1以下） | なし | 自身の現在ブロック×割合を切り上げて一度消費。消費量を通常のHPダメージとして対象へ与える。敵のブロックは有効。attackAttributeで演出指定 |
-| epReserveGain | player / 加算量 | なし | percentOfを付けると割合加算。リセット下限の上限まで増加し、現在EPがそれ未満なら同値へ上げる。EPダメージとして扱わず絶頂を起こさない |
+| blockToHpDamage | 敵 / 消費割合（0より大きく1以下） | なし | 自身の現在ブロック×割合を切り上げて一度消費。消費量を通常のダメージとして対象へ与える。敵のブロックは有効。attackAttributeで演出指定 |
+| epReserveGain | player / 加算量 | なし | percentOfを付けると割合加算。快感値下限の上限まで増加し、現在EPがそれ未満なら同値へ上げる。快感値として扱わず絶頂を起こさない |
 
 `unlessPlayerOrgasm`は任意の真偽値。trueにしたカードの効果は通常効果の後へ並び、使用開始からその時点までにプレイヤーが絶頂していなければ実行します。説明にも条件を追加します。敵行動や単独レリックに付ける設定ではありません。
 
@@ -223,7 +223,7 @@ Battle.EnemyOrgasmでも `condition('flavorValue', 'eq', { valueKey: 'playerWill
 
 ### 発声制約のイベント別設定
 
-Gaggedの判定は各イベントの発火時点で行います。カード由来の条件 `activeCardSelfEpPart` は `parts` に対象部位を指定し、`has` / `notHas` で参照します。小数のEP自傷が0に丸められる場合も対象です。カード由来の判定は Card.Play の後に有効になり、Card.Resolved の直前に終了します。実際の挿入・侵入は両イベントでも判定します。Card.PlayだけでなくCard.Resolved、敵絶頂、共通EP反応、状態・敵行動・効果内のquoteも別々に対応します。通常時の発声条件を残した複合条件を置き、無言だった場面に無条件の声を足しません。口が塞がったままの長台詞は短い不明瞭な声か明示した心の声へ切り替え、飢え・脱出・ダメージ強度・連続段階の違いを保ちます。失敗時のsuppressKindsを優先し、quoteだけの差し替えで対象部位に合うnarrationを消しません。接続解除前の引き抜く口上と、解除成功後の発声は区別します。
+Gaggedの判定は各イベントの発火時点で行います。カード由来の条件 `activeCardSelfEpPart` は `parts` に対象部位を指定し、`has` / `notHas` で参照します。小数の自身への快感値付与が0に丸められる場合も対象です。カード由来の判定は Card.Play の後に有効になり、Card.Resolved の直前に終了します。実際の挿入・侵入は両イベントでも判定します。Card.PlayだけでなくCard.Resolved、敵絶頂、共通EP反応、状態・敵行動・効果内のquoteも別々に対応します。通常時の発声条件を残した複合条件を置き、無言だった場面に無条件の声を足しません。口が塞がったままの長台詞は短い不明瞭な声か明示した心の声へ切り替え、飢え・脱出・ダメージ強度・連続段階の違いを保ちます。失敗時のsuppressKindsを優先し、quoteだけの差し替えで対象部位に合うnarrationを消しません。接続解除前の引き抜く口上と、解除成功後の発声は区別します。
 
 実行器による一括の文字列変換は行いません。各flavorsへGaggedと既存の条件を組み合わせたquote候補を置きます。平坦なlines配列へ条件付き候補を追加する場合は、元の全候補を一つの無条件linesへまとめ、候補数と抽選対象を保ちます。Faintedによるquote抑止は従来どおりです。
 

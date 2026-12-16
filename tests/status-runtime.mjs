@@ -42,8 +42,8 @@ try {
       assert.equal(blockingCardRestriction(new Map([['Bound', 1]]), player.relicIds, ['utility', 'noMotion']), undefined);
       assert.equal(blockingCardRestriction(new Map([['Bound', 0]]), [], ['attack']), undefined);
       assert.match(relicTipDescription(RELIC_DEFINITIONS.testRules, 0, 'ja'), /属性：攻撃のカードは使用できない/);
-      assert.match(ruleDescription(undefined, { triggers: [{ timing: 'passive', effects: [{ kind: 'epDamage', target: 'selectedEnemy', amount: 4 }] }] }).ja, /EPダメージが4増える/);
-      assert.match(ruleDescription(undefined, { triggers: [{ timing: 'turnStart', effects: [{ kind: 'epDamage', target: 'selectedEnemy', amount: 4 }] }] }).ja, /ターン開始時、対象の敵のEPに4ダメージ/);
+      assert.match(ruleDescription(undefined, { triggers: [{ timing: 'passive', effects: [{ kind: 'epDamage', target: 'selectedEnemy', amount: 4 }] }] }).ja, /快感値が4増える/);
+      assert.match(ruleDescription(undefined, { triggers: [{ timing: 'turnStart', effects: [{ kind: 'epDamage', target: 'selectedEnemy', amount: 4 }] }] }).ja, /ターン開始時、対象の敵に快感値\+4/);
     } finally { delete STATUS_DESCRIPTIONS.TestAnger; delete RELIC_DEFINITIONS.testRules; }
   }
   const status = 'Aphrodisiac';

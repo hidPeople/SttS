@@ -86,8 +86,8 @@ const assert = require('node:assert/strict');
     });
     assert.deepEqual(actual.snapshots, [[5,2],[5,4],[11,11],[11,0],[11,3],[11,3],[0,0],[0,0],[11,0],[11,0],[11,4],[11,5],[0,0],[0,0],[0,0]]);
     assert.deepEqual(actual.synchronized, [[3,3],[6,4],[6,6],[3,3],[0,0],[7,6],[5,5],[11,11],[8,1],[8,1]]);
-    assert.match(actual.descriptions['ja:epHeal'], /EPを5減少/);
-    assert.match(actual.descriptions['en:epHeal'], /Reduce .*EP by 5/i);
+    assert.match(actual.descriptions['ja:epHeal'], /快感値-5/);
+    assert.match(actual.descriptions['en:epHeal'], /Pleasure -5/i);
     assert.ok(actual.events.some(([event, amount]) => event === 'effect.setEpRatio' && amount === 5));
     assert.ok(actual.events.some(([event, amount]) => event === 'effect.setEpReserve' && amount === 4));
     assert.match(actual.descriptions['ja:setEpRatio'], /50%/);
@@ -100,10 +100,10 @@ const assert = require('node:assert/strict');
     assert.equal(actual.repeated, 2);
     assert.deepEqual(actual.faint, { ep: 2, ratioBase: 'playerCurrentEp', amount: 1 / 4 });
     for (const kind of ['setEpRatio', 'setEpReserveRatio']) {
-      assert.match(actual.descriptions[`ja:${kind}:playerCurrentEp`], /現在EPの33\.3{2,}%/);
-      assert.match(actual.descriptions[`ja:${kind}:playerEpReserve`], /現在EPリセット下限の33\.3{2,}%/);
-      assert.match(actual.descriptions[`en:${kind}:playerCurrentEp`], /33\.3{2,}% of your current EP/i);
-      assert.match(actual.descriptions[`en:${kind}:playerEpReserve`], /33\.3{2,}% of your current EP reserve/i);
+      assert.match(actual.descriptions[`ja:${kind}:playerCurrentEp`], /現在の快感値の33\.3{2,}%/);
+      assert.match(actual.descriptions[`ja:${kind}:playerEpReserve`], /現在の快感値下限の33\.3{2,}%/);
+      assert.match(actual.descriptions[`en:${kind}:playerCurrentEp`], /33\.3{2,}% of your current Pleasure/i);
+      assert.match(actual.descriptions[`en:${kind}:playerEpReserve`], /33\.3{2,}% of your current Pleasure floor/i);
     }
     console.log('PASS: EP/reserve setters, zero, ratio rounding, limits, stack/chance options, logs, bilingual previews and card ordering');
   } finally { await browser.close(); }

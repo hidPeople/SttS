@@ -287,11 +287,11 @@
 | <code>statusGroup</code> | 任意 | <code>string</code> | exclusiveGroup名。status は amount 段階上げ、removeStatus はグループを解除。status と排他。 |
 | <code>stacks</code> | 任意 | <code>number</code> | status用: 正の整数。省略時は計算済みamountを付与数とする。 |
 | <code>attackAttribute</code> | 任意 | <code>AttackAttribute</code> | types.ts / AttackAttribute → DAMAGE_SPRITE_EFFECTS。攻撃演出の属性。strike/slash/slice/love/blackLove/mucus/aphrodisiacMucus。 |
-| <code>epDamageParts</code> | 任意 | <code>EpDamagePart[]</code> | types.ts / EP_DAMAGE_PARTS。EP攻撃の部位: A/B/C/V/M。複数指定可。 |
+| <code>epDamageParts</code> | 任意 | <code>EpDamagePart[]</code> | types.ts / EP_DAMAGE_PARTS。快感値付与の部位: A/B/C/V/M。複数指定可。 |
 | <code>epDamagePartRules</code> | 任意 | <code>オブジェクト配列（下位項目参照）</code> | 最初に条件が一致した部位を使用。未一致なら通常の部位設定を使用。 |
 | <code>epDamagePartRules[].conditions</code> | 親を設定時必須 | <code>ConditionDefinition[]</code> | ConditionDefinition[]（AND） |
 | <code>epDamagePartRules[].parts</code> | 親を設定時必須 | <code>EpDamagePart[]</code> | types.ts / EP_DAMAGE_PARTS |
-| <code>epDamagePartMode</code> | 任意 | <code>EpDamagePartMode</code> | static=指定部位 / actorIntruded=実行主体の侵入部位 / lastPlayerEpDamageParts=直前の被EP攻撃部位。 |
+| <code>epDamagePartMode</code> | 任意 | <code>EpDamagePartMode</code> | static=指定部位 / actorIntruded=実行主体の侵入部位 / lastPlayerEpDamageParts=プレイヤーが直前に快感を受けた部位。 |
 | <code>cardId</code> | 任意 | <code>string</code> | cards.ts / CARD_DEFINITIONSのキー。addCardToHand時必須: CARD_DEFINITIONSの登録キー。 |
 | <code>cardAddVariant</code> | 任意 | <code>CardAddVariant</code> | addCardToHand用: default=通常 / *ForStatusOwner=原因状態に合わせて除去カードを生成。 |
 | <code>perStack</code> | 任意 | <code>boolean</code> | 状態triggerからの実行時、計算済み効果量×statusStacks。直接割合設定・ドロー・手札追加には使用しない。 |
@@ -317,7 +317,7 @@
 | <code>tipTiming</code> | 任意 | <code>LocalizedText</code> | Tips内で発動タイミングの表現だけ差し替える。 |
 | <code>tipAction</code> | 任意 | <code>LocalizedText</code> | 一組の効果を一つの動作として意訳。条件・確率は別途自動表示。 |
 | <code>orgasmInterval</code> | 任意 | <code>number</code> | playerOrgasm用。ラン累計絶頂回数がこの正整数の倍数を通過するごとに発動。 |
-| <code>orgasmPhase</code> | 任意 | <code>'damage'</code> | playerOrgasmの敵EP攻撃用。自分の絶頂 HPダメージと同時、連続省略分は各回の補正後の量を合算。 |
+| <code>orgasmPhase</code> | 任意 | <code>'damage'</code> | playerOrgasmの敵に快感値を与える効果用。自分の絶頂時のダメージと同時、連続省略分は各回の補正後の量を合算。 |
 | <code>timing</code> | 必須 | <code>EffectTiming</code> | types.ts / EFFECT_TIMINGS（所有者別の対応は効果章） |
 | <code>effects</code> | 必須 | <code>EffectDefinition[]</code> |  |
 | <code>conditions</code> | 任意 | <code>ConditionDefinition[]</code> | ConditionDefinition[]（AND） |
@@ -384,7 +384,7 @@
 | --- | --- | --- | --- |
 | <code>kind</code> | 必須 | <code>StatusModifierKind</code> |  |
 | <code>amount</code> | 必須 | <code>number</code> |  |
-| <code>target</code> | 必須 | <code>EffectTarget &#124; 'statusOwner'</code> | statusOwnerなら状態を所持する側へ適用。EP被ダメージ倍率はプレイヤー・敵共通の1値で設定。 |
+| <code>target</code> | 必須 | <code>EffectTarget &#124; 'statusOwner'</code> | statusOwnerなら状態を所持する側へ適用。受ける快感値の倍率はプレイヤー・敵共通の1値で設定。 |
 
 ## StatusTriggerDefinition
 
@@ -448,12 +448,12 @@
 | --- | --- | --- | --- |
 | <code>enemyIntentOverride</code> | 任意 | <code>EnemyIntentOverride</code> |  |
 | <code>cardRestriction</code> | 任意 | <code>CardCategoryRestriction</code> |  |
-| <code>epRetaliation</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | 敵の行動でプレイヤーが実EPダメージを受けるたび、スタックごとに攻撃元と自身へ与えるEP基本量。 |
+| <code>epRetaliation</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | 敵の行動でプレイヤーが実際の快感値を受けるたび、スタックごとに攻撃元と自身へ与えるEP基本量。 |
 | <code>epRetaliation.amount</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>epRetaliation.selfAmount</code> | 親を設定時必須 | <code>number</code> |  |
-| <code>sharesReceivedEp</code> | 任意 | <code>boolean</code> | 同じ状態の全員で実被EP量を共有。プレイヤーの残り数は生存する敵の最大値。 |
-| <code>copyPlayerSensitivity</code> | 任意 | <code>EpDamagePart</code> | 敵の被EP倍率をプレイヤーの指定部位の現在倍率で置き換える。 |
-| <code>epGrowthPerTurn</code> | 任意 | <code>number</code> | 所持中、プレイヤーのターン開始ごとに被EP倍率へこの値^スタック数を乗算。省略時なし、1以上。 |
+| <code>sharesReceivedEp</code> | 任意 | <code>boolean</code> | 同じ状態の全員で実際に受けた快感値を共有。プレイヤーの残り数は生存する敵の最大値。 |
+| <code>copyPlayerSensitivity</code> | 任意 | <code>EpDamagePart</code> | 敵の受ける快感値の倍率をプレイヤーの指定部位の現在倍率で置き換える。 |
+| <code>epGrowthPerTurn</code> | 任意 | <code>number</code> | 所持中、プレイヤーのターン開始ごとに受ける快感値の倍率へこの値^スタック数を乗算。省略時なし、1以上。 |
 | <code>visuals</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | types.ts / StatusVisualKey。実際の付与・昇格時の演出。applied.countは個数/追加スタック数/昇格先groupRank。owners省略は両者。 |
 | <code>visuals.applied</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>visuals.applied.effect</code> | 親を設定時必須 | <code>AttackAttribute</code> |  |
@@ -463,7 +463,7 @@
 | <code>preventEnergyRecovery</code> | 任意 | <code>boolean</code> | 正のエナジー回復を全て阻止する。 |
 | <code>turnStartEnergy</code> | 任意 | <code>number</code> | ターン開始時の回復先エナジーの上限。 |
 | <code>preventTurnStartDraw</code> | 任意 | <code>boolean</code> | ターン開始時の通常ドローのみ阻止（カード追加・効果ドローは対象外）。 |
-| <code>receivedEpDamage</code> | 任意 | <code>number</code> | 正の被EPダメージを固定。敵予告は変更しない。手札のEP自傷予測は反映。 |
+| <code>receivedEpDamage</code> | 任意 | <code>number</code> | 受ける快感値が正なら最終値を固定。手札や敵行動詳細の計算にも使用。 |
 | <code>removeAboveHpRatio</code> | 任意 | <code>number</code> | HP/最大HPがこの値を超えた時に解除。 |
 | <code>hpDrainProgress</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | 正のHPドレインの実行回数で変化・解除。回復量が0でも吸収成功なら数える。 |
 | <code>hpDrainProgress.count</code> | 親を設定時必須 | <code>number</code> |  |
@@ -500,7 +500,7 @@
 | <code>spreadRule</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>spreadRule.appliedStatuses</code> | 任意 | <code>StatusEffect[]</code> | プレイヤー所持中、この状態が敵へ付与されたら同じ状態を伝播。 |
 | <code>spreadRule.checkAtTurnStart</code> | 任意 | <code>boolean</code> | ターン開始時にもappliedStatusesを持つ敵へ伝播。既に伝播済みの敵の残り時間は更新しない。 |
-| <code>spreadRule.cardSelfEpDamageParts</code> | 任意 | <code>EpDamagePart[]</code> | この部位への正のEP自傷カード効果で伝播。補正後0でも対象。 |
+| <code>spreadRule.cardSelfEpDamageParts</code> | 任意 | <code>EpDamagePart[]</code> | カードが自身のこの部位に快感値を与えると伝播。補正後0でも対象。 |
 | <code>spreadRule.cardTarget</code> | 任意 | <code>'selectedEnemy' &#124; 'cardDamagedEnemies' &#124; 'allEnemies' &#124; 'connectedEnemies'</code> | カードによる伝播先。省略時はカード解決対象の敵。 |
 | <code>blockedFlavorKinds</code> | 任意 | <code>BattleLogKind[]</code> |  |
 | <code>noticeLevel</code> | 任意 | <code>StatusNoticeLevel</code> |  |
@@ -538,7 +538,7 @@
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
 | <code>copyCategory</code> | 任意 | <code>CardCategory</code> | 使用後に同じレリック由来でないカードを0コスト一時コピー。 |
-| <code>selfOnlyEpDamage</code> | 任意 | <code>number</code> | 自ターンのカード解決時、非レリック由来の実EPダメージが自分のみなら全敵へEP。 |
+| <code>selfOnlyEpDamage</code> | 任意 | <code>number</code> | 自ターンのカード解決時、レリック以外で快感値を受けたのが自身だけなら全敵に快感値を与える。 |
 | <code>discardAttack</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | 使用以外の捨て札送りを計数。端数は戦闘中保持。 |
 | <code>discardAttack.every</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>discardAttack.damage</code> | 親を設定時必須 | <code>number</code> |  |
@@ -546,7 +546,7 @@
 | <code>promotionEnergy.group</code> | 親を設定時必須 | <code>string</code> |  |
 | <code>promotionEnergy.amount</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>overhealBlockRatio</code> | 任意 | <code>number</code> | HPドレインの余剰回復×比率を毎回切上げてブロック化。 |
-| <code>generatedExhaustDamage</code> | 任意 | <code>number</code> | カード効果による生成カード除外1枚毎のランダム敵EP攻撃。 |
+| <code>generatedExhaustDamage</code> | 任意 | <code>number</code> | カード効果で生成カードを1枚除外するたびにランダムな敵に与える快感値。 |
 | <code>retainAtTurnEnd</code> | 任意 | <code>number</code> | ターン終了に選べる保留枚数。一時カードは選択不可。 |
 
 ## EnemyDeathNarration
@@ -1003,7 +1003,7 @@
 | <code>defeatWhen</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>defeatWhen.enemyIds</code> | 任意 | <code>string[]</code> | enemies.ts / ENEMY_DEFINITIONSのキー。必要な生存敵のID。重複は必要体数。ほかの敵がいても成立。 |
 | <code>defeatWhen.conditions</code> | 任意 | <code>ConditionDefinition[]</code> | ConditionDefinition[]（AND）。プレイヤーの寄生状態、敵の侵入状態など。 |
-| <code>defeatWhen.cardSelfDamage</code> | 任意 | <code>boolean</code> | カードの自傷でHPが0になったか。自身へのEPダメージからの絶頂ダメージを含む。 |
+| <code>defeatWhen.cardSelfDamage</code> | 任意 | <code>boolean</code> | カードの自傷でHPが0になったか。自身への快感値からの絶頂ダメージを含む。 |
 
 ## NovelInputBinding
 
@@ -1145,7 +1145,7 @@
 | --- | --- | --- | --- |
 | <code>imageSources</code> | 必須 | <code>string[]</code> | 1粒ごとにランダム選択する静止画像URL。 |
 | <code>size</code> | 必須 | <code>number</code> | 表示幅px。 |
-| <code>singlePartMaxCount</code> | 必須 | <code>number</code> | 1部位から一度に出すハートの上限個数。0以上の整数。敵へのEP攻撃にも適用。 |
+| <code>singlePartMaxCount</code> | 必須 | <code>number</code> | 1部位から一度に出すハートの上限個数。0以上の整数。敵への快感値付与にも適用。 |
 | <code>multiPartMaxCount</code> | 必須 | <code>number</code> | 2部位以上から同時に出す場合の各部位の上限個数。0以上の整数。 |
 | <code>burstRadius</code> | 必須 | <code>number</code> | 放射距離px。 |
 | <code>fanAngle</code> | 必須 | <code>number</code> | 真上を中心とした扇の開き角度（度）。0～180。 |

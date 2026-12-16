@@ -70,7 +70,7 @@ test('every normal, special and forced action has localized details without rero
         assert.ok(text.startsWith(intent.label[lang]), text);
         assert.doesNotMatch(text, /undefined|NaN|\{|\}/);
         assert.doesNotMatch(text, /基礎|ブロック前|before Block|base \d+[,)]/);
-        assert.equal(s.damage.length, intent.effects.filter(e => e.kind.endsWith('Damage')).length);
+        assert.equal(s.damage.length, intent.effects.filter(e => ['hpDamage','epDamage','hpHeal','epHeal'].includes(e.kind)).length);
       }
     }
   }
@@ -94,6 +94,18 @@ test('action roll is separate from effect rolls and uses the same cap as executi
   assert.doesNotMatch(describe(toxin), /行動成功率/);
 });
 
+test('recovery tips cover complete units without linking energy or the floor as healing', () => {
+  const { describe, s } = setup();
+  const action = defineEnemyIntent({ label: 'Test', effects: [
+    effect('hpHeal', 'player', 3), effect('epHeal', 'player', 2),
+    effect('energyGain', 'player', 4), effect('epReserveGain', 'player', 1),
+  ] });
+  describe(action);
+  assert.deepEqual(s.damage.map(([phrase]) => phrase), ['3回復', '快感値-2']);
+  describe(action, 'en');
+  assert.deepEqual(s.damage.map(([phrase]) => phrase), ['3 HP', 'Pleasure -2']);
+});
+
 test('future effects, percentage bases, turn counts, repeat counts, dynamic parts and overrides', () => {
   const { describe, player, enemy, s } = setup();
   enemy.hp = 17;
@@ -112,10 +124,10 @@ test('future effects, percentage bases, turn counts, repeat counts, dynamic part
       chanceBonusTarget: 'self', chanceBonusPerStack: .1 }),
   ] });
   const text = describe(action);
-  assert.match(text, /この敵にHPダメージ 9(?:\n|$)/);
-  assert.match(text, /HPダメージ 15 × 2\n/);
-  assert.match(text, /EPダメージ 6\n/);
-  assert.match(text, /この敵にEPダメージ 7(?:\n|$)/);
+  assert.match(text, /この敵に9ダメージ(?:\n|$)/);
+  assert.match(text, /15ダメージ × 2\n/);
+  assert.match(text, /快感値\+6\n/);
+  assert.match(text, /この敵に快感値\+7(?:\n|$)/);
   assert.doesNotMatch(text, /（×|\(A\)/);
   assert.deepEqual(s.damage.map(x => x[1]), [
     'プレイヤーの最大HPの10%\n×1.5（失神）',
@@ -123,12 +135,12 @@ test('future effects, percentage bases, turn counts, repeat counts, dynamic part
     '対象の現在HPの50%\n補正なし',
     '感度倍率：×1.5\n×1.5（媚薬状態）',
   ]);
-  assert.match(text, /EPリセット下限を4（プレイヤーの最大EPの20%）/);
+  assert.match(text, /快感値下限\+4（プレイヤーの最大EPの20%）/);
   assert.match(text, /空腹を付与/);
   assert.match(text, /失神（1ターン）.*40%/);
   player.statuses.set('Starvation', 1);
-  assert.match(describe(action), /EPダメージ 1\n/);
-  assert.deepEqual(s.damage[1], ['1', '刺激部位：アナル\n1固定（飢餓）\n感度倍率：無し']);
+  assert.match(describe(action), /快感値\+1\n/);
+  assert.deepEqual(s.damage[1], ['快感値+1', '刺激部位：アナル\n1固定（飢餓）\n感度倍率：無し']);
   assert.match(describe(action, 'en'), /Fainted for 1 turn.*40%/);
   assert.equal(enemy.hp, 17);
   assert.equal(player.statuses.size, 3);
@@ -138,7 +150,7 @@ test('random damage uses a range, and action status links retain enemy-specific 
   const def = enemies.aphrodisiacSlime;
   const { describe } = setup(def);
   const random = defineEnemyIntent({ label: 'Test', effects: [effect('hpDamage', 'player', 0, { randomAmount: { min: 2, max: 6 } })] });
-  assert.match(describe(random), /2～6$/);
+  assert.match(describe(random), /2～6ダメージ$/);
   const intent = def.intents_E.find(i => i.effects.some(e => e.status === 'IntrudedV'));
   const spans = tipSpans(describe(intent).split('\n').slice(1).join('\n'), new Set());
   assert.ok(spans.some(span => span.term === 'IntrudedV'));
@@ -154,14 +166,14 @@ test('numeric links use actual rounded damage and show contributing factors for 
   const action = defineEnemyIntent({ label: 'Test', effects: [effect('hpDamage','player',1), hit(1), hit(4)] });
   player.statuses.set('Horny', 1);
   describe(action);
-  assert.deepEqual(s.damage, [['1','補正なし'], ['1','刺激部位：クリトリス\n感度倍率：無し'], ['6','刺激部位：クリトリス\n感度倍率：×1.5\n×1.5（ムラムラ）']]);
+  assert.deepEqual(s.damage, [['1ダメージ','補正なし'], ['快感値+1','刺激部位：クリトリス\n感度倍率：無し'], ['快感値+6','刺激部位：クリトリス\n感度倍率：×1.5\n×1.5（ムラムラ）']]);
   player.relicIds.push('contractSigil');
   player.orgasmCount = 1;
   player.statuses.set('Focused', 1);
   describe(action);
-  assert.deepEqual(s.damage[2], ['3','刺激部位：クリトリス\n感度倍率：×0.751\n×1.5（ムラムラ）\n×1.001（契約の淫紋）\n×0.5（集中）']);
+  assert.deepEqual(s.damage[2], ['快感値+3','刺激部位：クリトリス\n感度倍率：×0.751\n×1.5（ムラムラ）\n×1.001（契約の淫紋）\n×0.5（集中）']);
   describe(action, 'en');
-  assert.deepEqual(s.damage[2], ['3','Stimulated areas: clit\nSensitivity multiplier: ×0.751\n×1.5 (Horny)\n×1.001 (Contract Sigil)\n×0.5 (Focused)']);
+  assert.deepEqual(s.damage[2], ['Pleasure +3','Stimulated areas: clit\nSensitivity multiplier: ×0.751\n×1.5 (Horny)\n×1.001 (Contract Sigil)\n×0.5 (Focused)']);
 });
 
 test('mixed sensitivity is averaged, growth is tracked and sensitivity transfer replaces enemy modifiers', () => {
@@ -174,10 +186,10 @@ test('mixed sensitivity is averaged, growth is tracked and sensitivity transfer 
   s.statusRuntime.advance(player,[enemy],0);
   describe(action);
   assert.match(s.damage[0][1], /^刺激部位：胸、クリトリス\n感度倍率：×1.25\n×1.25（.*部位平均）/);
-  assert.deepEqual(s.damage[1], ['11','感度倍率：×1.1\n×1.1（淫魔の体液）']);
+  assert.deepEqual(s.damage[1], ['快感値+11','感度倍率：×1.1\n×1.1（淫魔の体液）']);
   enemy.statuses.set('SensitivityTransfer',1);
   describe(action);
-  assert.equal(s.damage[1][0], '15');
+  assert.equal(s.damage[1][0], '快感値+15');
   assert.match(s.damage[1][1], /^感度倍率：×1.5\n感度転写\n×1.5/);
   assert.doesNotMatch(s.damage[1][1], /淫魔の体液/);
 });
@@ -225,7 +237,7 @@ test('a relic multiplier that rounds away produces no breakdown, even for fracti
   const action = defineEnemyIntent({ label: 'Test', effects: [4, 4.25].map(n =>
     effect('epDamage', 'player', n, { epDamageParts: ['M'] })) });
   describe(action);
-  assert.deepEqual(s.damage, Array(2).fill(['4', '刺激部位：口\n感度倍率：無し']));
+  assert.deepEqual(s.damage, Array(2).fill(['快感値+4', '刺激部位：口\n感度倍率：無し']));
   describe(action, 'en');
-  assert.deepEqual(s.damage, Array(2).fill(['4', 'Stimulated areas: mouth\nSensitivity multiplier: None']));
+  assert.deepEqual(s.damage, Array(2).fill(['Pleasure +4', 'Stimulated areas: mouth\nSensitivity multiplier: None']));
 });

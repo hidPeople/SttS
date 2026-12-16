@@ -129,7 +129,7 @@ export function inspectModel(model) {
       if (booleanCondition && typeof val('value') !== 'boolean') issue(rule.fields.value, `${path}.value`, 'この条件の比較値には真偽値が必要です。');
       if (booleanCondition && !['eq', 'notEq'].includes(val('operator'))) issue(n, `${path}.operator`, '真偽値の条件には一致／不一致を選択してください。');
     }
-    if (rule.condition && val('kind') === 'activeCardSelfEpPart' && !['has','notHas'].includes(val('operator'))) issue(n, path, '使用中カードのEP自傷部位には有／無を選択してください。');
+    if (rule.condition && val('kind') === 'activeCardSelfEpPart' && !['has','notHas'].includes(val('operator'))) issue(n, path, '使用中カードの自身が快感を受ける部位には有／無を選択してください。');
     if (rule.condition && ['has', 'notHas'].includes(val('operator')) && !presenceConditions.includes(val('kind'))) issue(n, path, 'この条件には有／無を使用できません。比較演算子を選択してください。');
     if (rule.condition && val('kind') === 'bodyPartStatus' && rule.fields.bodyPartStatusKinds?.kind === 'array' && !rule.fields.bodyPartStatusKinds.items.length) issue(rule.fields.bodyPartStatusKinds, `${path}.bodyPartStatusKinds`, '確認する状態種別を1件以上選択するか、項目を削除して両方を確認してください。');
     if (rule.effect && playerOnlyEffects.includes(val('kind')) && val('target') && val('target') !== 'player' && !(val('target') === 'self' && context.actor !== 'enemy')) issue(n, `${path}.target`, 'この効果はプレイヤー対象でのみ実行されます。');
@@ -148,7 +148,7 @@ export function inspectModel(model) {
         const counter = fieldsOf(map.epRetaliation);
         for (const key of ['amount', 'selfAmount']) {
           const amount = unwrap(counter[key])?.value;
-          if (!Number.isFinite(amount) || amount < 0) issue(n, path + '.epRetaliation.' + key, '0以上のEP基本ダメージを指定してください。');
+          if (!Number.isFinite(amount) || amount < 0) issue(n, path + '.epRetaliation.' + key, '0以上の基本快感値を指定してください。');
         }
       }
       if (unwrap(map.connection)?.kind === 'object') {

@@ -5,13 +5,13 @@ const rangeTypes = {
     peakEnds: {label: '絶頂終了区間', color: '#edb471'},
     headTouch: {label: '頭タッチ区間', color: '#78cf93'},
     aftershockBreath: {label: '余韻消費区間', color: '#90bbff'},
-    hpDamage: {label: 'HPダメージ区間', color: '#f38382'},
+    hpDamage: {label: 'ダメージ区間', color: '#f38382'},
     titleSigil: {label: 'タイトル淫紋タッチ区間', color: '#55dbd0'},
     gaggedRelease: {label: 'Gagged解除区間', color: '#c59aff'},
 };
 const rangeKeys = Object.keys(rangeTypes);
 const climaxColor = '#ff5099';
-const epMeter = '<div class="voice-ep" title="絶頂区間全体の再生時に、EP 0から10ダメージを受ける動きを表示"><i></i><span>EP 0 / 10</span></div>';
+const epMeter = '<div class="voice-ep" title="絶頂区間全体の再生時に、EP 0から快感値+10の動きを表示"><i></i><span>EP 0 / 10</span></div>';
 
 // Sample one hit on the audio clock. The game checks the voice halfway through
 // the rise and at the end of each flash, ahead of the visible ribbon by delay.
@@ -106,7 +106,7 @@ export function createVoiceReview(panel, api, token) {
         <label class="voice-minimum">最小再生時間 <output data-id="minimumLabel" for="voice-minimum">無効</output>
           <input id="voice-minimum" data-id="minimum" type="range" min="0" max="10" step="any" value="0" aria-label="最小再生時間（秒）" aria-valuetext="無効"></label>
         次の区切りまで</th><th aria-label="区切りの削除と復元"></th></tr></thead><tbody data-id="rows"></tbody></table></div>
-      <small class="voice-normal">波形上端の白は保存値、緑は編集中の開始地点、青は終了点です。初回の保存値には自動候補を表示します。下端の桃色は絶頂区間、濃いピンクは本絶頂区間、橙色は絶頂終了区間、緑色は頭タッチ区間、水色は余韻消費区間、赤色はHPダメージ区間、青緑色はタイトル淫紋タッチ区間、紫色はGagged解除区間です。</small>
+      <small class="voice-normal">波形上端の白は保存値、緑は編集中の開始地点、青は終了点です。初回の保存値には自動候補を表示します。下端の桃色は絶頂区間、濃いピンクは本絶頂区間、橙色は絶頂終了区間、緑色は頭タッチ区間、水色は余韻消費区間、赤色はダメージ区間、青緑色はタイトル淫紋タッチ区間、紫色はGagged解除区間です。</small>
       </section><section class="voice-normal voice-ranges">${rangeKeys.map(key => `<div class="voice-range-group">
         <div class="voice-range-heading"><h2>${rangeTypes[key].label} ${key === 'peaks' ? '<small data-id="pending"></small>' : ''}</h2>
           <div class="voice-range-actions"><button data-id="add-${key}">選択区間を${rangeTypes[key].label}として追加</button>
