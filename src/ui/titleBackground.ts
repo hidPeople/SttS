@@ -6,6 +6,7 @@ import { isSePlaying, playSe } from '../platform/soundEffects';
 import { transitionConversationBackground } from './conversationBackgroundTransition';
 import { applySigilFrame } from './epHeartEffect';
 import { SCREEN_WIDTH as W, SCREEN_HEIGHT as H } from './layout';
+import { revealInitialBackground } from './navigation';
 import { onPrimaryClick, pointerActionHandled } from './pointerActions';
 import { createSmog, preloadSmog } from './smog';
 
@@ -75,7 +76,7 @@ function followTitleBackground(scene: Phaser.Scene, root: Phaser.GameObjects.Con
   });
 }
 
-export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boolean, firstVisit = false) {
+export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boolean, bootStart?: number): void {
   const root = scene.add.container(0, 0);
   // Keep the original 1920 x 1080 composition centred at its authored scale.
   const scale = W / 1920;
@@ -84,10 +85,12 @@ export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boole
   root.add(normal);
   const touch = background('title-touch').setAlpha(0);
   root.add(touch);
-  createSmog(scene, undefined, firstVisit);
   const limitX = Math.max(0, (normal.width * scale - W) / 2);
   const limitY = Math.max(0, (normal.height * scale - H) / 2);
   const x = 1029 * scale, y = 938 * scale;
+  // Only the artwork is masked at boot. The smoke fades in over the black cover.
+  if (bootStart !== undefined) revealInitialBackground(scene, { x, y }, bootStart);
+  createSmog(scene, undefined, bootStart !== undefined);
   // Leave the pulse in screen space, independent of subsequent background movement.
   const sigil = scene.add.image(x, y, 'title-sigil').setAlpha(0);
   const width = sigil.width * scale;
@@ -172,5 +175,4 @@ export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boole
     reveal?.cancel();
     voice.dispose();
   });
-  return { x, y };
 }

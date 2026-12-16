@@ -308,15 +308,19 @@ test('title buttons finish together before the ending award, keeping an unavaila
   assert.deepEqual(buttons.map(({bg})=>bg.input.enabled),[true,true,false,true,true]);
 });
 
-for (const priorAlpha of [0, .4, 1]) test(`third sigil tap reveals from the touch artwork (initial alpha ${priorAlpha}) at the pressed position`,()=>{
+for (const {bootStart,priorAlpha} of [
+  {bootStart:0,priorAlpha:0}, {bootStart:500,priorAlpha:.4}, {priorAlpha:1},
+]) test(`title layers on ${bootStart===undefined?'return':'boot'} and third sigil tap from touch alpha ${priorAlpha}`,()=>{
   const raw=fs.readFileSync('src/ui/titleBackground.ts','utf8');
   const tree=ts.createSourceFile('titleBackground.ts',raw,ts.ScriptTarget.Latest,true);
   const methods=tree.statements.filter(ts.isFunctionDeclaration).map(n=>n.getText(tree)).join('\n');
   const code=ts.transpileModule(methods,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
   let tap, zone, pulse, touch, fade, finishLine, pressB, releaseB, busy=false, bodyInput, pixelReads=0, touches=0, open=false, disposed=false, cancelled=false;
   const calls=[], reveals=[], events=new EventEmitter();
+  const layers=[];
   const inputs={
-    createSmog:(target,parent)=>{assert.equal(target,scene);assert.equal(parent,undefined)},
+    revealInitialBackground:(target,origin,start)=>{assert.equal(target,scene);layers.push(['cover',origin,start])},
+    createSmog:(target,parent,fadeIn)=>{assert.equal(target,scene);assert.equal(parent,undefined);layers.push(['smog',fadeIn])},
     W:1280,H:720,PORTRAIT_SIGIL_EFFECT:{duration:1000},PLAYER_PORTRAIT_RENDERING:{transitionDuration:200},
     onPrimaryClick:(obj,fn)=>{if(obj.w===1280)releaseB=fn;else tap=fn},playSe:key=>calls.push(key),
     isSePlaying:()=>busy,pointerActionHandled:p=>p.handled,
@@ -334,7 +338,7 @@ for (const priorAlpha of [0, .4, 1]) test(`third sigil tap reveals from the touc
   const mouse={x:0,y:0,event:null};
   const input={mousePointer:mouse,isOver:true,pollRate:-1,setPollAlways(){this.pollRate=0},setPollRate(rate){this.pollRate=rate}};
   const position={setPosition(x,y){this.x=x;this.y=y;return this}};
-  const root={...position,x:0,y:0,add(img){if(img.key==='title-touch')touch=img},addAt(){}};
+  const root={...position,x:0,y:0,add(img){layers.push(img.key);if(img.key==='title-touch')touch=img},addAt(){}};
   const scene={events,input,sys:{isActive:()=>true},textures:{getPixelAlpha(x,y,key){
     pixelReads++;assert.equal(key,'title-b-mask');return x===1343 && y===531 ? 1 : 0;
   }},add:{
@@ -348,8 +352,10 @@ for (const priorAlpha of [0, .4, 1]) test(`third sigil tap reveals from the touc
     add:t=>{assert.equal(t.targets,touch);assert.equal(fade,undefined);fade=t},
   }};
   const setup=new Function('exports',...Object.keys(inputs),code+';return exports.createTitleBackground;')({},...Object.values(inputs));
-  const sigil=setup(scene,()=>open);
-  assert.deepEqual(sigil,{x:zone.x,y:zone.y});
+  setup(scene,()=>open,bootStart);
+  const art=['title-background','title-touch'];
+  assert.deepEqual(layers,bootStart===undefined ? [...art,['smog',false]]
+    : [...art,['cover',{x:zone.x,y:zone.y},bootStart],['smog',true]]);
   tap();assert.deepEqual(calls,[]);
   const p={button:0,downTime:1};
   assert.equal(bodyInput.useHandCursor,true);

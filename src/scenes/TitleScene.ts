@@ -1,6 +1,6 @@
 import { bindHoldUnlock } from '../ui/holdUnlock';
 import { beginTitleIgnition, playTitleLogo, preloadTitleLogo } from '../ui/titleLogo';
-import { openPanel, revealInitialBackground, startScreen, type EntranceImage } from '../ui/navigation';
+import { openPanel, startScreen, type EntranceImage } from '../ui/navigation';
 import { playInterruptibleSe, playSe } from '../platform/soundEffects';
 import { BGM } from '../platform/bgm';
 import { desktopQuitAction } from '../platform/desktopStorage';
@@ -83,19 +83,16 @@ export class TitleScene extends Phaser.Scene {
     installTitleDebugSequence(this);
     // DEBUG_MODE_END
 
-    const sigil = createTitleBackground(this, () => !this.opening && !this.newGameChoice, this.firstVisit);
+    if (this.ignitionAt === undefined) playSe('titleNeon');
+    const bootStart = this.firstVisit ? performance.now() : undefined;
+    this.firstVisit = false;
+    const start = bootStart ?? this.ignitionAt;
+    this.ignitionAt = undefined;
+    createTitleBackground(this, () => !this.opening && !this.newGameChoice, bootStart);
 
     const newEndingId = data.newEndingId;
     delete data.newEndingId;
     this.menu = this.add.container(0, 0);
-    let start = this.ignitionAt;
-    this.ignitionAt = undefined;
-    if (start === undefined) playSe('titleNeon');
-    if (this.firstVisit) {
-      this.firstVisit = false;
-      start = performance.now();
-      revealInitialBackground(this, sigil, start);
-    }
     playTitleLogo(this, () => {
       const buttons = this.renderButtons();
       // Keep the launcher alive across language changes while settings is open.
