@@ -26,8 +26,8 @@ function classCode(file, name, members) {
 }
 class Node extends EventEmitter {
   active = true; visible = true; children = []; height = 26; style = { fontSize: '26px' };
-  setDepth() { return this; } setInteractive() { return this; } setScale() { return this; }
-  setStrokeStyle() { return this; } setOrigin() { return this; } setColor() { return this; }
+  setDepth() { return this; } setInteractive() { return this; } setScale(scale) { this.scale = scale; return this; }
+  setStrokeStyle() { return this; } setOrigin(x,y) { this.origin = [x,y]; return this; } setColor() { return this; }
   setDisplaySize() { return this; } setFontSize() { return this; }
   setVisible(value) { this.visible = value; return this; }
   setAlpha(value) { this.alpha = value; return this; }
@@ -482,10 +482,27 @@ test('the title can fade in its smog on startup and show it immediately later',(
   for(const boot of [true,false]){
     const {scene,tweens}=setup();
     const start=tweens.length;
+    const chains=[];
+    scene.tweens.chain=config=>chains.push(config);
     createSmog(scene,undefined,boot);
     const fades=tweens.slice(start).filter(t=>t.alpha===1);
-    assert.deepEqual(fades.map(t=>t.delay),boot?[800,400,0]:[]);
+    assert.deepEqual(fades.map(t=>t.delay),boot?[600,300,0]:[]);
     assert.ok(fades.every(t=>t.targets.alpha===0 && t.duration===300));
+    assert.equal(chains.length,boot?3:0);
+    const scale=1280/1920;
+    const layers=tweens.slice(start).filter(t=>t.repeat===-1);
+    assert.equal(layers.length,3);
+    for(const [i,{targets:img}] of layers.entries()){
+      const [initial,minimum]=[[.90,.80],[.95,.90],[.99,.97]][i];
+      assert.equal(img.scale,boot?scale*initial:scale);
+      if(!boot)continue;
+      assert.deepEqual(img.origin,[.5,.5]);
+      assert.equal(chains[i].targets,img);
+      const [shrink,expand]=chains[i].tweens;
+      assert.equal(shrink.delay,fades[i].delay);
+      assert.deepEqual([shrink.scale,expand.scale],[scale*minimum,scale]);
+      for(const step of [shrink,expand])assert.ok(!('x' in step || 'y' in step));
+    }
   }
 });
 
@@ -514,7 +531,7 @@ test('turn 3 smog mirrors title centres, stays across narration and fades out in
   }
   assert.ok(title[0].duration>title[1].duration && title[1].duration>title[2].duration);
   const fades=alpha=>h.tweens.filter(t=>images.includes(t.targets)&&t.alpha===alpha);
-  assert.deepEqual(fades(1).map(t=>t.delay),[800,400,0]);
+  assert.deepEqual(fades(1).map(t=>t.delay),[600,300,0]);
   images.forEach(i=>i.setAlpha(1));
   h.c.refresh();h.c.next();h.c.next();
   assert.equal(h.tweens.filter(spin).length,3);assert.equal(fades(0).length,0);

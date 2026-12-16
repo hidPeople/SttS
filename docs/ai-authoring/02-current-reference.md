@@ -2004,7 +2004,7 @@ titleNeon、newGameStroke、hover、confirm、back、menu、endTurn、turnStart�
 
 ## 参照元と更新
 
-ソース指紋: `1df656d5b2b0e5457bb1206bf62b12e733f78924d8209aefa380d28c2685c4f3`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `5770f9865030189b05cde39fba902ec7314c173fe07ddc03916fa97feab5db15`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -2016,7 +2016,7 @@ titleNeon、newGameStroke、hover、confirm、back、menu、endTurn、turnStart�
 | docs/manual/combatants.md | 334eca0d38619d5917814780f095271bc6ca24d9b8c09bdfb073052b8248eeae |
 | docs/manual/editor.md | 39e65c597bd750686552d1f3c50df4be5af5e8e67b9df38019f9c25a6dcc3b2f |
 | docs/manual/effects.md | 9da6bbc6a017a81b4abecc172856945c8b5ce39f5ce8f48874a73072b89fb24c |
-| docs/manual/events.md | 9470804d404c0ec0fd718c76a43d1a2634f294218d5b1f61f614f47d7d2f56e2 |
+| docs/manual/events.md | 0456c707cccded6959d44dd345b273331a11da76217466e45a4bb8b21c1ab260 |
 | docs/manual/presentation.md | d1ce7c9223d57d4ef9889afc3e25c44d3c80658e25581b3e4324a17cd60911cd |
 | src/data/bgm.ts | 28fd5367393b9759400a36da7b576ab5de746ae2c6298cb7d753aeb7486da460 |
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |

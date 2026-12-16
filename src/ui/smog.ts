@@ -2,10 +2,11 @@ import type Phaser from 'phaser';
 import { SCREEN_WIDTH as W, SCREEN_HEIGHT as H } from './layout';
 
 // Back to front. Offsets use the original title artwork's pixel coordinates.
+// Boot scale factors are relative to each layer's full size.
 const layers = [
-  { key: 'title-smog3', url: new URL('../../assets/image/overlay/title_smog3.png', import.meta.url).href, x: 52, y: -152, seconds: 150 },
-  { key: 'title-smog2', url: new URL('../../assets/image/overlay/title_smog2.png', import.meta.url).href, x: 39, y: -117, seconds: 90 },
-  { key: 'title-smog1', url: new URL('../../assets/image/overlay/title_smog1.png', import.meta.url).href, x: 8, y: -92, seconds: 60 },
+  { key: 'title-smog3', url: new URL('../../assets/image/overlay/title_smog3.png', import.meta.url).href, x: 52, y: -152, seconds: 150, startScale: 0.95, minScale: 0.90 },
+  { key: 'title-smog2', url: new URL('../../assets/image/overlay/title_smog2.png', import.meta.url).href, x: 39, y: -117, seconds: 90, startScale: 0.98, minScale: 0.95 },
+  { key: 'title-smog1', url: new URL('../../assets/image/overlay/title_smog1.png', import.meta.url).href, x: 8, y: -92, seconds: 60, startScale: 0.99, minScale: 0.98 },
 ];
 
 export function preloadSmog(scene: Phaser.Scene): void {
@@ -17,7 +18,7 @@ export function preloadSmog(scene: Phaser.Scene): void {
 /** A conversation inserts the layers just below the text window. */
 export function createSmog(scene: Phaser.Scene, conversation?: Phaser.GameObjects.Container, fadeIn = !!conversation) {
   const scale = W / 1920;
-  const fades = layers.map(({ key, x, y, seconds }, index) => {
+  const fades = layers.map(({ key, x, y, seconds, startScale, minScale }, index) => {
     const frontIndex = layers.length - 1 - index;
     const dx = conversation ? -x * scale - frontIndex * 10 : x * scale;
     const image = scene.add.image(W / 2 + dx, H / 2 + y * scale, key).setScale(scale);
@@ -26,8 +27,16 @@ export function createSmog(scene: Phaser.Scene, conversation?: Phaser.GameObject
 
     image.setAlpha(0);
     conversation?.addAt(image, conversation.length - 1);
-    let fade = scene.tweens.add({ targets: image, alpha: 1, delay: frontIndex * 400, duration: 300, ease: 'Sine.easeOut' });
-    if (!conversation) return;
+    const delay = frontIndex * 200;
+    let fade = scene.tweens.add({ targets: image, alpha: 1, delay, duration: 300, ease: 'Sine.easeOut' });
+    if (!conversation) {
+      image.setOrigin(0.5, 0.5).setScale(scale * startScale);
+      scene.tweens.chain({ targets: image, tweens: [
+        { scale: scale * minScale, delay, duration: 300, ease: 'Sine.easeInOut' },
+        { scale, duration: 480, ease: 'Sine.easeInOut' },
+      ] });
+      return;
+    }
     image.once('destroy', () => { spin.stop(); fade.stop(); });
     return () => {
       fade.stop();
