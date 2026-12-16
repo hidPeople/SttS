@@ -15,14 +15,15 @@ const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, 
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['showHealNumber', 'effectAmount', 'intentPlayerEpDamagePreview', 'intentEffectTotal', 'presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'applyExclusiveStatus', 'highestStatusInGroup', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'finalEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
-const methods = [...names, 'nextPlayerEpRecoveryValue', 'playerOrgasmRecoveryValueAfterReserveEffects',
+const methods = [...names, 'armEpHold', 'refreshEpHold', 'nextPlayerEpRecoveryValue', 'playerOrgasmRecoveryValueAfterReserveEffects',
   'setPlayerEpReserveValue', 'statusEffectAmount', 'registerPlayerOrgasmInCycle', 'resolveFlavorLines', 'flashPlayerPeak'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const motionServer = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const { EpHeartBudget } = await motionServer.ssrLoadModule('/src/models/epHeartMotion.ts');
+const hold = await motionServer.ssrLoadModule('/src/models/epHold.ts');
 await motionServer.close();
 const sounds = [];
-const deps = { ...m, Phaser: { Math: { Clamp: (n, min, max) => Math.min(max, Math.max(min, n)) } }, BAR_WIDTH: 100,
+const deps = { ...m, holdExcess:hold.holdExcess, releasedEp:hold.releasedEp, HOLD_PULSE_MS:hold.HOLD_PULSE_MS, Phaser: { Math: { Clamp: (n, min, max) => Math.min(max, Math.max(min, n)) } }, BAR_WIDTH: 100,
   BATTLE_EFFECT_FONT:'test', ignorePortraitHoverOcclusion:()=>{}, playSe: key => sounds.push(key), ORGASM_CONTINUOUS_PLAYER_HP_DAMAGE_LIMIT: 10, PORTRAIT_SCREEN_REGION: { x: 0, y: 0, width: 640, height: 720 }, MAX_HAND_SIZE: 10, EpHeartBudget, portraitEpOriginKeys: parts => parts, portraitEpOrigin: () => ({x:0,y:0}), epHeartCountsByOrigin: (parts, count) => parts.map(() => count), EP_HEART_EFFECT: {singlePartMaxCount:20,multiPartMaxCount:10}, l: m.text, makeEffect, PLAYER_EFFECT_X: 0, PLAYER_VISUAL_X: 0, PLAYER_VISUAL_Y: 0, SCREEN_HEIGHT: 720, ORGASM_FLASH_CYCLE_DURATION: 120, ORGASM_BASE_FLASH_COUNT: 5, ORGASM_CONTINUOUS_ONE_FLASH_THRESHOLD: 5, ORGASM_CONTINUOUS_SPEED_MULTIPLIER: 1.1 };
 const Harness = new Function(...Object.keys(deps), code + ';return Harness;')(...Object.values(deps));
 
@@ -88,6 +89,66 @@ test('only normal HP healing plays the chime, while drain keeps its healing numb
   assert.deepEqual(sounds, ['hpHeal']);
   assert.deepEqual(values, ['3','4']);
   assert.equal(s.player.hp,77);
+});
+
+test('hold consumes one peak, keeps a full gauge and releases the original parts at their new rate', async () => {
+  const s = fresh(), phases = [], records = [], signs = [];
+  s.playerEffectiveMaxEp = () => 10;
+  s.player.ep = 8;
+  s.voiceCause = () => ({});
+  s.voice = { play: (_event, _facts, _hit, phase) => { phases.push(phase); } };
+  s.playerBars.ribbon = {
+    setHold: amount => signs.push(amount), pulseHold: () => signs.push('pulse'),
+    clearHold: release => { signs.push('clear'); release?.(); },
+  };
+  s.recordPlayerEpDamage = async (n, parts, peak) => records.push([n, parts, peak]);
+  let peaks = 0;
+  s.resolveRegularPlayerOrgasm = async (...args) => {
+    args[6]?.();
+    peaks++;
+    s.player.ep = 0;
+  };
+  let rate = 2;
+  s.playerEpDamageMultiplier = p => p.includes('V') ? rate : 1;
+  s.armEpHold();
+  const received = {amount:0};
+  assert.equal(await s.applyPlayerEpDamage(6, ['V','A'], undefined, 12, received), false);
+  assert.equal(s.player.ep,10);
+  assert.equal(received.amount,2);
+  assert.equal(peaks,0);
+  assert.deepEqual(s.epHold,{armed:false,stored:[{amount:10,parts:['V','A'],multiplier:2}]});
+  assert.deepEqual(signs,[0,10,'pulse']);
+  assert.deepEqual(phases,['hold']);
+  rate = 3;
+  assert.equal(await s.applyPlayerEpDamage(1,['B'],undefined,1,received),true);
+  assert.equal(peaks,2);
+  assert.equal(s.player.ep,6);
+  assert.equal(s.epHold,undefined);
+  assert.equal(received.amount,18);
+  assert.deepEqual(s.hits,[{x:0,amount:15}]);
+  assert.deepEqual(signs,[0,10,'pulse','clear']);
+  assert.deepEqual(records,[[2,['V','A'],false],[0,['B'],true],[1,['B'],false],[9,['V','A'],true],[6,['V','A'],false]]);
+  assert.deepEqual(phases,['hold','first','last']);
+});
+
+test('exact capacity leaves no excess, partial hits after decay keep a pending release', async () => {
+  const s = fresh();
+  s.playerEffectiveMaxEp = () => 10;
+  s.playerBars.ribbon = { setHold(){}, pulseHold(){}, clearHold(){} };
+  s.armEpHold();
+  await s.applyPlayerEpDamage(10,['V'],undefined,10);
+  assert.equal(s.player.ep,10);
+  assert.equal(s.epHold,undefined);
+  s.armEpHold();
+  await s.applyPlayerEpDamage(123,['V'],undefined,123);
+  s.player.ep = 8;
+  await s.applyPlayerEpDamage(1,['M'],undefined,1);
+  assert.equal(s.player.ep,9);
+  assert.equal(s.epHold.stored[0].amount,123);
+  assert.equal(hold.epHoldFill(123,10),1);
+  assert.equal(hold.epHoldFill(10,10),.5);
+  assert.equal(hold.epHoldFill(100,10),1);
+  assert.ok(hold.epHoldFill(20,10) > .5 && hold.epHoldFill(20,10) < 1);
 });
 
 function fresh(relics = []) {

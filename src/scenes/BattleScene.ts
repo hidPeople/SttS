@@ -1,3 +1,4 @@
+import { holdExcess, releasedEp, HOLD_PULSE_MS, type EpHold, type EpPortion } from '../models/epHold';
 import { closeMenuPage, openMenuPage } from '../ui/menuPage';
 import { openMenuConfirmation } from '../ui/menuConfirmation';
 import { isNavigationInProgress, startScreen } from '../ui/navigation';
@@ -539,6 +540,7 @@ export class BattleScene extends Phaser.Scene {
   private playerEpFillProtectionCount = 0;
   private enemyEpFillProtectionCount = 0;
   private playerEpReserveOverride = false;
+  private epHold?: EpHold;
   private playerEpReserveValue = 0;
   private retainPlayerBlockThisTurn = false;
   private hasRenderedHud = false;
@@ -563,6 +565,7 @@ export class BattleScene extends Phaser.Scene {
     // A fresh run must not inherit event-battle state restored by a previously loaded save.
     if (data.freshRun) resetRunState();
     const resumeState = data.freshRun ? undefined : data.resumeState;
+    this.epHold = resumeState?.epHold ? structuredClone(resumeState.epHold) : undefined;
     this.resumeState = resumeState;
     this.turnHistory = data.turnHistory ?? new BattleTurnHistory();
     // A regular load starts a new timeline at the exact saved position.
@@ -900,6 +903,7 @@ export class BattleScene extends Phaser.Scene {
       lastEpDamageParts: [...this.player.lastEpDamageParts],
     };
     return {
+      ...(this.epHold ? { epHold: structuredClone(this.epHold) } : {}),
       voiceTurn: {...this.voiceTurn},
       rngState: this.rngState,
       statusRuntime: this.statusRuntime.snapshot([this.player, ...this.enemies]),
@@ -3313,14 +3317,18 @@ export class BattleScene extends Phaser.Scene {
           this.addPlayerEpDamageQuote(total, context);
           this.addEpDamageBattleLog(target, total);
         };
-        if (this.orgasmPresentation) this.orgasmPresentation.sum(target, 'ep:' + attribute, modifiedAmount, show);
-        else show(modifiedAmount);
+        const capacity = this.epHold?.armed ? Math.max(0, this.playerEffectiveMaxEp() - this.player.ep) : Infinity;
+        const immediate = Math.min(modifiedAmount, capacity);
+        if (immediate > 0) {
+          if (this.orgasmPresentation) this.orgasmPresentation.sum(target, 'ep:' + attribute, immediate, show);
+          else show(immediate);
+        }
         const orgasmed = await this.applyPlayerEpDamage(amount, epDamageParts, context, modifiedAmount, received);
         result.causedPlayerOrgasm = result.causedPlayerOrgasm || orgasmed;
-        if (!orgasmed && !this.orgasmPresentation) {
+        if (!orgasmed && modifiedAmount < capacity && !this.orgasmPresentation) {
           this.playerEpDamageMotion(context);
         }
-        result.messages.push(orgasmed ? `${context.sourceName}: Player EP orgasm` : `${context.sourceName}: Pleasure +${modifiedAmount}`);
+        result.messages.push(orgasmed ? `${context.sourceName}: Player EP orgasm` : `${context.sourceName}: Pleasure +${immediate}`);
       } finally {
         this.resolvingCardSelfEpDamage = previousSelfDamage;
         restoreEnemyAttackAnimationSpeed();
@@ -5769,7 +5777,7 @@ export class BattleScene extends Phaser.Scene {
         playerOrgasmsThisTurn: this.playerOrgasmsThisCycle,
         playerSelfEpDamage,
         enemyWillOrgasm: this.cardWillCauseEnemyOrgasm(definition, enemy, cardContext),
-        playerWillOrgasm: playerSelfEpDamage > 0 && playerSelfEpDamage >= Math.max(0, this.playerEffectiveMaxEp() - this.player.ep),
+        playerWillOrgasm: !this.epHold?.armed && playerSelfEpDamage > 0 && playerSelfEpDamage >= Math.max(0, this.playerEffectiveMaxEp() - this.player.ep),
       };
       this.addFlavorEvent(definition.flavors, FLAVOR_EVENTS.Card.Play, cardContext);
       const effects = this.cardEffectsInExecutionOrder(definition);
@@ -6241,6 +6249,18 @@ export class BattleScene extends Phaser.Scene {
     return normalized.length > 0 ? normalized : ['M'];
   }
 
+  /** Arm one hold. A later grant can preserve excess already waiting for release. */
+  armEpHold(): void {
+    this.epHold = { armed: true, stored: this.epHold?.stored ?? [] };
+    this.refreshEpHold();
+  }
+
+  private refreshEpHold(): void {
+    if (!this.epHold) return;
+    const amount = this.epHold.stored.reduce((sum, entry) => sum + entry.amount, 0);
+    this.playerBars.ribbon.setHold(amount, this.playerEffectiveMaxEp());
+  }
+
   private async applyPlayerEpDamage(
     amount: number,
     parts: EpDamagePart[] = ['M'],
@@ -6249,8 +6269,10 @@ export class BattleScene extends Phaser.Scene {
     received?: { amount: number },
   ): Promise<boolean> {
     const override = receivedEpDamage(this.player, amount);
-    const hitParts = [...new Set(parts.length ? parts : ['M'] as EpDamagePart[])];
-    const hearts = new EpHeartBudget(hitParts.length);
+    let hitParts = [...new Set(parts.length ? parts : ['M'] as EpDamagePart[])];
+    let hearts = new EpHeartBudget(hitParts.length);
+    let pending: EpPortion[] | undefined;
+    let pendingTotal = 0;
     let bHeartsEmitted = 0;
     let remaining = exactAmount ?? (override.cause ? override.amount : this.modifiedPlayerEpDamage(amount, parts));
     let orgasmed = false;
@@ -6267,13 +6289,31 @@ export class BattleScene extends Phaser.Scene {
     const voiceHit = Symbol();
     let finishEpVoice: (() => void) | undefined;
     try {
-      while (remaining > 0) {
+      // Keep released portions inside this hit's flash countdown, relic batch and HP cap.
+      while (remaining > 0 || pending?.length) {
+        if (remaining <= 0 && pending?.length) {
+          const next = pending.shift()!;
+          remaining = next.amount;
+          pendingTotal -= remaining;
+          hitParts = next.parts;
+          hearts = new EpHeartBudget(hitParts.length);
+          bHeartsEmitted = 0;
+        }
         const maxEp = this.playerEffectiveMaxEp();
-        const damageToMax = Math.min(remaining, maxEp - this.player.ep);
+        const damageToMax = Math.min(remaining, Math.max(0, maxEp - this.player.ep));
         const reachesMax = this.player.ep + remaining >= maxEp;
+        const hold = reachesMax ? this.epHold : undefined;
+        const holding = !!hold?.armed;
+        const multiplier = holding ? this.playerEpDamageMultiplier(hitParts) : 1;
+        const releasing = !!hold && !holding;
+        if (releasing) {
+          pending = releasedEp(hold, p => this.playerEpDamageMultiplier(p), (n, ratio) => this.finalEpDamage(n, ratio));
+          pendingTotal = pending.reduce((sum, portion) => sum + portion.amount, 0);
+        }
+        const afterPeak = remaining - damageToMax + pendingTotal;
         // Preview only. The last flash must not reset the real countdown or
         // split the continuous effect/log batch, even when the next hit follows immediately.
-        const lastPeak = reachesMax && (remaining === damageToMax || remaining - damageToMax <
+        const lastPeak = reachesMax && (holding || afterPeak === 0 || afterPeak <
           maxEp - this.playerOrgasmRecoveryValueAfterReserveEffects(this.nextPlayerEpRecoveryValue()));
         if (lastPeak && stopContinuousFlash) {
           stopContinuousFlash();
@@ -6283,7 +6323,8 @@ export class BattleScene extends Phaser.Scene {
           const cause = this.voiceCause(context, hitParts);
           if (reachesMax) {
             // A repeated peak from this hit can keep the current playback and its release callback.
-            finishEpVoice = this.voice.play('peak', cause, voiceHit, !orgasmed ? 'first' : lastPeak ? 'last' : 'repeat') ?? finishEpVoice;
+            const phase = holding ? 'hold' : !orgasmed ? 'first' : lastPeak ? 'last' : 'repeat';
+            finishEpVoice = this.voice.play('peak', cause, voiceHit, phase) ?? finishEpVoice;
           } else if (!orgasmed) {
             finishEpVoice = this.voice.play('ep', cause, voiceHit);
           }
@@ -6295,7 +6336,7 @@ export class BattleScene extends Phaser.Scene {
             this.refreshPlayerPortrait();
             if (received) received.amount += damageToMax;
             remaining -= damageToMax;
-            await this.recordPlayerEpDamage(damageToMax, parts, this.player.ep >= maxEp, context);
+            await this.recordPlayerEpDamage(damageToMax, hitParts, !holding && this.player.ep >= maxEp, context);
             const willResolveContinuousOrgasm =
               this.player.ep >= maxEp
               && flashCount <= 1
@@ -6335,9 +6376,23 @@ export class BattleScene extends Phaser.Scene {
         }
 
         if (this.player.ep < this.playerEffectiveMaxEp()) {
+          if (pending?.length) continue;
           break;
         }
-
+        if (releasing) this.epHold = undefined;
+        if (hold?.armed) {
+          holdExcess(hold, remaining, hitParts, multiplier);
+          this.refreshEpHold();
+          this.playerBars.ribbon.pulseHold();
+          await this.wait(HOLD_PULSE_MS);
+          if (this.epHold === hold && !hold.stored.length) {
+            this.epHold = undefined;
+            this.playerBars.ribbon.clearHold();
+          }
+          break;
+        }
+        // A positive hit against a full gauge triggers a peak before it can fill any pixels.
+        if (!damageToMax) await this.recordPlayerEpDamage(0, hitParts, true, context);
         orgasmed = true;
         if (context?.source === 'status' && context.status && !this.overlayStatusesThisTurn.has(context.status)) {
           const rule = statusDamageOrgasmRule(context.status);
@@ -6367,7 +6422,7 @@ export class BattleScene extends Phaser.Scene {
           await this.resolveContinuousPlayerOrgasm(continuousStepDuration, burst, relicHits, lastPeak ? voiceHit : undefined);
           continuousOrgasmSpeed *= ORGASM_CONTINUOUS_SPEED_MULTIPLIER;
           this.playerOrgasmNextFlashCount = 1;
-          if (remaining > 0) {
+          if (remaining > 0 || pending?.length) {
             await this.wait(35);
           }
           continue;
@@ -6386,11 +6441,18 @@ export class BattleScene extends Phaser.Scene {
           stopContinuousFlash,
           shouldLogRepeatQuoteOnly,
           lastPeak ? voiceHit : undefined,
+          releasing ? () => {
+            const total = pendingTotal;
+            this.playerBars.ribbon.clearHold(() => {
+              if (total > 0) this.showDamageNumber(total, PLAYER_EFFECT_X, this.playerEffectY(), 'ep');
+            });
+            if (total > 0) this.addEpDamageBattleLog(this.player, total);
+          } : undefined,
         );
         oneFlashOrgasmsInDamage = flashCount <= 1 ? oneFlashOrgasmsInDamage + 1 : 0;
         this.playerOrgasmNextFlashCount = Math.min(ORGASM_BASE_FLASH_COUNT, flashCount + 1);
         flashCount = Math.max(1, flashCount - 1);
-        if (remaining > 0) {
+        if (remaining > 0 || pending?.length) {
           await this.wait(130);
         }
       }
@@ -6445,6 +6507,7 @@ export class BattleScene extends Phaser.Scene {
     stopContinuousFlash?: () => void,
     shouldLogRepeatQuoteOnly = false,
     lastHit?: symbol,
+    onExpansion?: () => void,
   ): Promise<void> {
     const releasePortrait = this.beginPlayerPortraitFactor('orgasm');
     try {
@@ -6452,6 +6515,7 @@ export class BattleScene extends Phaser.Scene {
       const baseRecoveryEp = this.nextPlayerEpRecoveryValue();
       const recoveryEp = this.playerOrgasmRecoveryValueAfterReserveEffects(baseRecoveryEp);
 
+      onExpansion?.();
       await this.flashPlayerPeak(flashCount, recoveryEp, lastHit);
 
       if (shouldLogPlayerOrgasm) {
@@ -6559,7 +6623,7 @@ export class BattleScene extends Phaser.Scene {
     context?: BattleEventContext,
     developmentAmount = amount,
   ): Promise<void> {
-    if (developmentAmount <= 0) {
+    if (developmentAmount <= 0 && !causedOrgasm) {
       return;
     }
 
@@ -9048,6 +9112,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
+    if (this.epHold) this.refreshEpHold();
     this.playerHud.setText(localize(this.player.definition.name));
     this.playerHud.setY(this.playerBars.hpY - BAR_HEIGHT / 2 - this.playerHud.height - RIBBON_HUD.nameGap);
     const animateBars = this.hasRenderedHud;

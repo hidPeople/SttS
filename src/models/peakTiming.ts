@@ -13,7 +13,7 @@ export const PEAK_TIMING = {
   cycleIncrement: 16,
 };
 
-export type PeakPhase = 'first' | 'repeat' | 'last';
+export type PeakPhase = 'first' | 'repeat' | 'last' | 'hold';
 type Interval = { start: number; end: number };
 export type PeakCut = Interval & { climax?: Interval };
 
@@ -21,6 +21,7 @@ export type PeakCut = Interval & { climax?: Interval };
 export function peakGroups(cuts: readonly PeakCut[], phase: PeakPhase, previous?: Interval) {
   const groups = new Map<string, PeakCut[]>();
   for (const cut of cuts) {
+    if (phase === 'hold' && (!cut.climax || cut.climax.start <= cut.start)) continue;
     const core = cut.climax ?? cut;
     if (previous && previous.start === core.start && previous.end === core.end) continue;
     const key = core.start + ':' + core.end;
@@ -33,7 +34,7 @@ export function peakGroups(cuts: readonly PeakCut[], phase: PeakPhase, previous?
   const preferred = all.map(group => group.filter(cut => {
     if (!cut.climax) return false;
     const lead = cut.climax.start - cut.start;
-    return phase === 'first' ? lead >= PEAK_TIMING.preferredLead : lead <= PEAK_TIMING.preferredLead;
+    return phase === 'first' || phase === 'hold' ? lead >= PEAK_TIMING.preferredLead : lead <= PEAK_TIMING.preferredLead;
   })).filter(group => group.length);
   return preferred.length ? preferred : all;
 }

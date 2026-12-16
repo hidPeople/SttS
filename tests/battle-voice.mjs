@@ -276,6 +276,27 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   assert.equal(requests.length,heard,'same piece reuses decoded PCM');
   touch.dispose();
 
+  // The main section is cut out on the audio clock, including at a piece boundary.
+  for (const facts of [{}, {Gagged:1}, {MultipleOrgasmsTorture:1}]) {
+    const hold = new BattleVoice(() => facts,files);
+    const startIndex = nodes.length;
+    hold.play('peak',{},Symbol(),'hold')?.();
+    await flush();
+    const cut = hold.playback;
+    assert.ok(cut?.range?.climax && cut.ending);
+    assert.equal(cut.range.end,cut.range.climax.start);
+    const lead = (cut.range.end-cut.offset)/1000;
+    assert.ok(lead>0);
+    const start = nodes[startIndex].started[0];
+    await advance(lead+.25);
+    const scheduled = nodes.slice(startIndex).map(n=>n.started);
+    const outro = scheduled.find(args=>args[0]>start+lead+.01);
+    assert.ok(outro && Math.abs(outro[0]-start-lead-.5)<1e-6);
+    const last = scheduled[scheduled.indexOf(outro)-1];
+    assert.ok(Math.abs(last[0]+last[2]-start-lead)<1e-6);
+    hold.dispose();
+  }
+
   // Title taps replace the previous line and use their own cuts, including the 4 s piece join.
   const title = new TitleVoice();
   const beforeTitle = requests.length;

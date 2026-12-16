@@ -1,3 +1,5 @@
+import { HOLD_PULSE_MS, holdBend } from '../models/epHold';
+import { EpHoldSign } from './epHoldSign';
 import { playSe } from '../platform/soundEffects';
 import Phaser from 'phaser';
 import { PresentationDelay } from '../models/presentationDelay';
@@ -21,6 +23,7 @@ let serial=0;
 interface EpFrame extends Residue {
   visible: boolean; width: number; color: number; alpha: number; floor: number;
   bend: number;
+  hold?: { amount: number; maxEp: number } | { foldAt: number; onRelease?: () => void };
   releaseElapsed?: number; releaseFromMax: boolean;
   overflow?: { elapsed: number; duration: number; outlets: Outlet[] };
   rim?: RimState; rimElapsed?: number; outward?: number;
@@ -61,6 +64,9 @@ export class RibbonHud {
   private epFrame?: EpFrame;
   private epText?: EpFrame['text'];
   private paintedText?: string;
+  private hold?: EpFrame['hold'];
+  private holdSign?: EpHoldSign;
+  private holdStart = -Infinity;
   private rise=0;
   private pulses:0|1|2=1;
   private idleBeat=-1;
@@ -134,7 +140,38 @@ export class RibbonHud {
     if(mode==='continuous')this.pulses=Math.random()<.5?0:1;
     else this.pulses=mode==='normal'&&Math.random()<.5?2:1;
   }
+  setHold(amount: number, maxEp: number): void {
+    if (this.hold && 'amount' in this.hold && this.hold.amount === amount && this.hold.maxEp === maxEp) return;
+    this.hold = { amount, maxEp };
+  }
+  pulseHold(): void { this.holdStart = this.clock; }
+  clearHold(onRelease?: () => void): void {
+    this.hold = onRelease ? { foldAt: this.clock, onRelease } : undefined;
+  }
+  private paintHold(frame: EpFrame): void {
+    const state = frame.hold;
+    if (state && 'amount' in state) {
+      const bg = this.sources.epBg;
+      this.holdSign ??= new EpHoldSign(this.scene, this.epTexture.key + '-hold', bg.x + this.width, bg.y);
+      this.holdSign.show(state.amount, state.maxEp);
+    } else if (state) {
+      state.onRelease?.();
+      state.onRelease = undefined;
+      const progress = clamp((this.clock - this.epDelay - state.foldAt) / 230);
+      if (progress >= 1) {
+        if (this.hold === state) this.hold = undefined;
+        this.removeHoldSign();
+      } else this.holdSign?.fold(progress);
+    } else this.removeHoldSign();
+    this.holdSign?.setVisible(frame.visible);
+  }
+  private removeHoldSign(): void {
+    this.holdSign?.destroy();
+    this.holdSign = undefined;
+  }
   private playerBend():number {
+    const elapsed = this.clock - this.holdStart;
+    if (elapsed < HOLD_PULSE_MS) return holdBend(elapsed / HOLD_PULSE_MS);
     const fill=this.sources.epFill;
     if(fill.fillColor===0xffd1ea){
       this.resetStart=Infinity;
@@ -161,7 +198,7 @@ export class RibbonHud {
     return {visible:s.epBg.visible,width:s.epFill.displayWidth,color:s.epFill.fillColor,alpha:s.epFill.alpha,
       rim,rimElapsed,outward:rim&&!rim.release?this.outward:0,
       wet:this.wet,bands:this.bands,fade:this.residueFade,
-      bend:this.player?this.playerBend():this.rise,
+      bend:this.player?this.playerBend():this.rise,hold:this.hold,
       floor:clamp(s.epReserveFill.scaleX),releaseElapsed:this.releaseElapsed,releaseFromMax:this.releaseFromMax,
       overflow:this.overflow?{...this.overflow}:undefined,text:this.epText};
   }
@@ -271,6 +308,7 @@ export class RibbonHud {
     this.hp.setVisible(this.sources.hpBg.visible);
     this.epFrame=this.epHistory.sample(this.clock,this.sampleEp());
     const frame=this.epFrame;
+    if (frame.hold || this.holdSign) this.paintHold(frame);
     if(frame.text&&frame.text.key!==this.paintedText){frame.text.apply();this.paintedText=frame.text.key;}
     this.ep.setVisible(frame.visible||this.hasReleaseParticles(frame));
     if(this.frame<1000/Math.max(1,STYLE.fps))return;this.frame=0;this.paint();
@@ -394,6 +432,7 @@ export class RibbonHud {
     if(this.dead)return;this.dead=true;
     this.scene.events.off('update',this.update,this);this.scene.events.off('shutdown',this.destroy,this);
     this.sources.hpBg.off('destroy',this.destroy,this);this.scene.tweens.killTweensOf(this);
+    this.removeHoldSign();
     this.hp.destroy();this.ep.destroy();
     if(this.epEffectsTexture)this.scene.textures.remove(this.epEffectsTexture.key);
     this.scene.textures.remove(this.hpTexture.key);this.scene.textures.remove(this.epTexture.key);

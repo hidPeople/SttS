@@ -13,7 +13,7 @@ const priority = {base:0, cooldown:0, gaggedRelease:0, breath:1, end:2, touch:3,
 const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
 type Range = {start:number; end:number};
 export interface VoiceClip {
-  choice: VoiceChoice; event: VoiceEvent | 'cooldown' | 'gaggedRelease'; offset: number; range?: PeakCut; ending?: Range;
+  choice: VoiceChoice; event: VoiceEvent | 'cooldown' | 'gaggedRelease'; offset: number; range?: PeakCut; ending?: Range; endingGapMs?: number;
 }
 interface VoicePlayback extends VoiceClip {
   elapsed: number; track: VoiceMediaTrack; stops: number[];
@@ -160,6 +160,9 @@ export class BattleVoice {
     const pool = selectVoicePool(event, facts, (file, rule) => {
       const track = cues[file];
       if (!this.files[file] || !track) return false;
+      if (event === 'peak' && peakPhase === 'hold') {
+        return !rule.intervals && track.ends.length > 0 && track.peaks.some(cut => cut.climax && cut.climax.start > cut.start);
+      }
       const key = rule.intervals ?? (event === 'peak' ? 'peaks' : 'starts');
       return track[key === 'normalCue' ? 'starts' : key].length > 0;
     });
@@ -201,13 +204,15 @@ export class BattleVoice {
       offset = range.start;
       this.previousPeak = {file:choice.file, ...(range.climax ?? range)};
       if (track.ends.length) ending = pick(track.ends);
+      // Keep the original core timing for the bar rise, but never schedule its audio.
+      if (phase === 'hold' && range.climax) range = { ...range, end: range.climax.start };
     } else if (intervals) {
       range = pick(track[intervals]);
       offset = range.start;
     } else {
       offset = pick(track.starts);
     }
-    return this.playClip({choice,event,offset,range,ending},hit,fromBase);
+    return this.playClip({choice,event,offset,range,ending,endingGapMs:phase === 'hold' ? 500 : undefined},hit,fromBase);
   }
   private cooldownClips(source: string, origin: CooldownOrigin): VoiceClip[] {
     const cooldownFrom = origin === 'peakEnd' ? { peakEnd: source } : source;
@@ -264,7 +269,7 @@ export class BattleVoice {
   get playback(): VoicePlayback | undefined {
     const p = this.current;
     if (!p?.stream?.started) return;
-    return {choice:p.choice,event:p.event,offset:p.offset,range:p.range,ending:p.ending,
+    return {choice:p.choice,event:p.event,offset:p.offset,range:p.range,ending:p.ending,endingGapMs:p.endingGapMs,
       elapsed:p.stream.elapsed,track:p.stream.track,stops:cues[p.file].stops};
   }
   private scheduleRelease(p: Playing) {

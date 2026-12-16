@@ -181,7 +181,18 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
       const exhaustedPile = deck.exhaustedPile === undefined ? [] : cards(deck.exhaustedPile);
       const rt = object(s.statusRuntime), effects = object(s.turnEpEffects), touches = object(s.touchCounts);
       const validIndex = (v: unknown) => Number.isInteger(v) && Number(v) >= 0 && Number(v) < enemies.length;
+      const hold = object(s.epHold);
       const result: BattleSceneSaveState = {
+        ...(s.epHold === undefined ? {} : { epHold: {
+          armed: bool(hold.armed),
+          stored: arr(hold.stored).flatMap(value => {
+            const entry = object(value);
+            const hitParts = [...new Set(parts(entry.parts))];
+            const amount = int(entry.amount, 0, 0, Number.MAX_VALUE);
+            const multiplier = num(entry.multiplier, 1, 0, Number.MAX_VALUE);
+            return amount && hitParts.length ? [{ amount, multiplier, parts: hitParts }] : [];
+          }),
+        } }),
         voiceTurn: s.voiceTurn === undefined ? undefined : {
           paid: int(object(s.voiceTurn).paid ?? 0),
           hpDamage: int(object(s.voiceTurn).hpDamage ?? 0),

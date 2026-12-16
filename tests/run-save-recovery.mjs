@@ -153,6 +153,11 @@ try {
     assert.equal(repaired.save.sceneState.player.epResidue.wet,0);
     assert.deepEqual(repaired.save.sceneState.player.epResidue.bands,[]);
   }
+  const epHold = {armed:false,stored:[{amount:120,parts:['V','A'],multiplier:1.875}]};
+  const heldSave = normalizeSave({...saved,sceneState:{...saved.sceneState,epHold}}).save;
+  assert.deepEqual(heldSave.sceneState.epHold,epHold);
+  assert.equal(heldSave.run.epHold,undefined);
+  assert.equal(normalizeSave(saved).save.sceneState.epHold,undefined);
   const voiceTurn = {paid:2, continuous:'OrgasmsHell', hpDamage:5};
   const loadVoiceTurn = state => normalizeSave({...saved, sceneState:{...saved.sceneState, voiceTurn:state}});
   assert.deepEqual(loadVoiceTurn(voiceTurn).save.sceneState.voiceTurn, voiceTurn);

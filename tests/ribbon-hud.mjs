@@ -205,7 +205,14 @@ const {PresentationDelay}=load('src/models/presentationDelay.ts',['PresentationD
 const {ignorePortraitHoverOcclusion,portraitIsExposed}=load('src/ui/portraitHover.ts',['ignorePortraitHoverOcclusion','portraitIsExposed']);
 const hudMath=Object.create(Math);
 const overflowSounds=[];
-const {RibbonHud}=load('src/ui/ribbonHud.ts',['RibbonHud'],{playSe:key=>overflowSounds.push(key),Math:hudMath,STYLE,PresentationDelay,ignorePortraitHoverOcclusion,GAME_FONT:'sans-serif',paintCanvasText:noop,...motion,...drawing});
+const hold=load('src/models/epHold.ts',['HOLD_PULSE_MS','holdBend']);
+class TestSign {
+ show(amount){this.amount=amount;}
+ fold(progress){this.progress=progress;}
+ setVisible(){}
+ destroy(){this.destroyed=true;}
+}
+const {RibbonHud}=load('src/ui/ribbonHud.ts',['RibbonHud'],{EpHoldSign:TestSign,...hold,playSe:key=>overflowSounds.push(key),Math:hudMath,STYLE,PresentationDelay,ignorePortraitHoverOcclusion,GAME_FONT:'sans-serif',paintCanvasText:noop,...motion,...drawing});
 function fresh(blocked=()=>false,delay=0,baseRhythm){
  const events=new EventEmitter(),textures=new Map(),tweens=[];
  const scene={events,add:{image:(_x,_y,texture)=>Object.assign(new Shape(),{texture,setTexture(key){this.texture=textures.get(key);return this;}})},textures:{createCanvas(key,width,height){const t={key,width,height,context,refreshCount:0,refresh(){this.refreshCount++;}};textures.set(key,t);return t;},remove:key=>textures.delete(key)},tweens:{killTweensOf:noop,add:t=>tweens.push(t)}};
@@ -213,6 +220,48 @@ function fresh(blocked=()=>false,delay=0,baseRhythm){
  const hud=new RibbonHud(scene,sources,!!baseRhythm,blocked,delay,baseRhythm);
  return {hud,scene,sources,textures,tweens,tick:delta=>events.emit('update',0,delta)};
 }
+
+test('the hold sign and release number follow delayed EP presentation exactly once', () => {
+ const {hud,tick}=fresh(undefined,100,()=>undefined);
+ hud.setHold(0,10);
+ tick(1);tick(100);
+ const sign=hud.holdSign;
+ assert.equal(sign.amount,0);
+ hud.setHold(25,10);
+ tick(1);
+ assert.equal(sign.amount,0);
+ tick(100);
+ assert.equal(sign.amount,25);
+ let releases=0;
+ hud.clearHold(()=>releases++);
+ tick(1);tick(98);
+ assert.equal(releases,0);
+ tick(3);
+ assert.equal(releases,1);
+ tick(90);
+ assert.ok(sign.progress>0 && sign.progress<1);
+ tick(160);
+ assert.ok(sign.destroyed);
+ tick(300);
+ assert.equal(releases,1);
+ hud.destroy();
+});
+
+test('held gauge produces two smaller pulses and no overflow', () => {
+ const {hud,tick}=fresh(undefined,0,()=>undefined);
+ hud.pulseHold();
+ tick(hold.HOLD_PULSE_MS/4);
+ const first=hud.playerBend();
+ assert.ok(first>0 && first<1);
+ tick(hold.HOLD_PULSE_MS/4);
+ assert.ok(Math.abs(hud.playerBend())<1e-8);
+ tick(hold.HOLD_PULSE_MS/4);
+ assert.ok(hud.playerBend()>0 && hud.playerBend()<first);
+ tick(hold.HOLD_PULSE_MS/4);
+ assert.equal(hud.playerBend(),0);
+ assert.equal(hud.overflow,undefined);
+ hud.destroy();
+});
 
 test('only continuous flashes can skip a twitch, rerolling once per cycle',t=>{
  const {hud}=fresh();

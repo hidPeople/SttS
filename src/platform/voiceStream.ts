@@ -103,9 +103,10 @@ export class VoiceStream {
   private until: number;
   private filling = false;
   private nextAt = 0;
+  private endingAt = 0;
   started = false;
 
-  constructor(private clip: Pick<VoiceClip, 'offset' | 'range' | 'ending'>, readonly track: VoiceMediaTrack, private cache: VoicePieceCache,
+  constructor(private clip: Pick<VoiceClip, 'offset' | 'range' | 'ending' | 'endingGapMs'>, readonly track: VoiceMediaTrack, private cache: VoicePieceCache,
     private ctx: AudioContext, private gain: GainNode, private onStarted: () => void,
     private onEnd: (error?: unknown) => void) {
     this.until = clip.range ? clip.range.end - clip.offset + (clip.ending ? clip.ending.end - clip.ending.start : 0) : Infinity;
@@ -120,7 +121,7 @@ export class VoiceStream {
     return ms;
   }
   get inEnding() {
-    return !!this.clip.range && !!this.clip.ending && this.elapsed >= this.clip.range.end - this.clip.offset;
+    return !!this.clip.range && !!this.clip.ending && this.ctx.currentTime >= this.endingAt && this.elapsed >= this.clip.range.end - this.clip.offset;
   }
   release(stops: number[]) {
     if (this.clip.range || Number.isFinite(this.until)) return;
@@ -167,6 +168,11 @@ export class VoiceStream {
         node.start(at,(position-origin)/1000,length/1000);
         this.cursor += length;
         this.nextAt = at + length/1000;
+        // Insert the pause once at the join, even if the two sections span many pieces.
+        if (this.clip.endingGapMs && this.clip.ending && this.clip.range && this.cursor === this.clip.range.end - this.clip.offset) {
+          this.nextAt += this.clip.endingGapMs / 1000;
+          this.endingAt = this.nextAt;
+        }
         if (!this.started) { this.started = true; this.onStarted(); }
       }
     } catch (error) {
