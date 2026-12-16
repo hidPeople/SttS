@@ -104,7 +104,7 @@ test('initial hooks and draw finish without waiting for entrance, and cancelled 
  const fs=await import('node:fs'), {default:ts}=await import('typescript');
  const source=ts.createSourceFile('BattleScene.ts',fs.readFileSync(new URL('../src/scenes/BattleScene.ts',import.meta.url),'utf8'),ts.ScriptTarget.Latest,true);
  const battle=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
- const method=['startInitialTurn','presentDefeatedEnemies','finishPlayerTurnStart','canContinueAfterPlayerEffects'].map(name=>battle.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
+ const method=['startInitialTurn','startPlayerTurnRecovery','presentDefeatedEnemies','finishPlayerTurnStart','canContinueAfterPlayerEffects'].map(name=>battle.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
  const code=ts.transpileModule(`class Coordinator { ${method} }`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
  for(const completed of [true,false]) {
   let finishEntrance;

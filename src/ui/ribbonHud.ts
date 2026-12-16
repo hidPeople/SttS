@@ -78,7 +78,8 @@ export class RibbonHud {
   private resetStart=-Infinity;
 
   constructor(private scene: Phaser.Scene,private sources: Sources,private player=false,private overflowBlocked=()=>false,private epDelay=0,
-    private baseRhythm?:()=>BaseRhythm|undefined) {
+    private baseRhythm?:()=>BaseRhythm|undefined,
+    private bindHoldSign?: (image: Phaser.GameObjects.Image) => void) {
     this.epHistory=new PresentationDelay(epDelay);
     this.width=sources.hpBg.width;this.height=sources.hpBg.height;
     const id=++serial;
@@ -152,7 +153,10 @@ export class RibbonHud {
     const state = frame.hold;
     if (state && 'amount' in state) {
       const bg = this.sources.epBg;
-      this.holdSign ??= new EpHoldSign(this.scene, this.epTexture.key + '-hold', bg.x + this.width, bg.y);
+      if (!this.holdSign) {
+        this.holdSign = new EpHoldSign(this.scene, this.epTexture.key + '-hold', bg.x + this.width, bg.y);
+        this.bindHoldSign?.(this.holdSign.image);
+      }
       this.holdSign.show(state.amount, state.maxEp);
     } else if (state) {
       state.onRelease?.();

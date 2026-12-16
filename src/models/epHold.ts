@@ -6,6 +6,25 @@ export interface EpHold {
   stored: (EpPortion & { multiplier: number })[];
 }
 
+export function heldEpTotal(hold?: EpHold): number {
+  return hold?.stored.reduce((sum, entry) => sum + entry.amount, 0) ?? 0;
+}
+
+// Round the total only once. Keep each original hit's parts and multiplier together.
+export function resizeHeldEp(hold: EpHold, amount: number): void {
+  const total = heldEpTotal(hold);
+  if (!total || amount === total) return;
+  let before = 0;
+  let assigned = 0;
+  hold.stored = hold.stored.map(entry => {
+    before += entry.amount;
+    const next = Math.round(amount * (before / total));
+    const portion = { ...entry, amount: next - assigned };
+    assigned = next;
+    return portion;
+  }).filter(entry => entry.amount > 0);
+}
+
 export function holdExcess(hold: EpHold, amount: number, parts: EpDamagePart[], multiplier: number): void {
   hold.armed = false;
   if (amount > 0) hold.stored.push({ amount, parts: [...parts], multiplier });

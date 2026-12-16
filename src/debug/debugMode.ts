@@ -6,7 +6,7 @@ import { CARD_DEFINITIONS } from '../data/cards';
 import { ENEMY_DEFINITIONS } from '../data/enemies';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { PART_SENSITIVITY_LEVELS, STATUS_DESCRIPTIONS, sensitivityStatusId, type BaseSensitivityLevel, type SensitivityLevel } from '../data/statuses';
-import type { EpHold } from '../models/epHold';
+import { heldEpTotal, resizeHeldEp, type EpHold } from '../models/epHold';
 import { enemySpriteAssets } from '../models/sceneAssets';
 import { ensureSprites } from '../ui/sprites';
 import { Enemy, type Player } from '../models/Combatants';
@@ -1095,10 +1095,6 @@ function setMutableNumber(target: Record<string, number>, key: string, value: nu
   target[key] = value;
 }
 
-function heldEpTotal(hold?: EpHold): number {
-  return hold?.stored.reduce((sum, entry) => sum + entry.amount, 0) ?? 0;
-}
-
 function armEpHoldForDebug(scene: DebugScene): void {
   // STOP always starts a fresh test, even when there was already a stored amount.
   scene.epHold = undefined;
@@ -1116,19 +1112,9 @@ function setHeldEpForDebug(scene: DebugScene, value: number): void {
   }
 
   const previous: EpHold | undefined = scene.epHold;
-  const total = heldEpTotal(previous);
-  if (previous && total > 0) {
-    // Scale cumulative boundaries so rounding preserves the exact requested total.
-    let before = 0;
-    let assigned = 0;
-    const stored = previous.stored.map(entry => {
-      before += entry.amount;
-      const next = Math.round(amount * (before / total));
-      const portion = { ...entry, amount: next - assigned };
-      assigned = next;
-      return portion;
-    }).filter(entry => entry.amount > 0);
-    scene.epHold = { armed: false, stored };
+  if (previous && heldEpTotal(previous) > 0) {
+    resizeHeldEp(previous, amount);
+    previous.armed = false;
   } else {
     const parts: EpDamagePart[] = [...scene.player.lastEpDamageParts];
     scene.epHold = { armed: false, stored: [{ amount, parts, multiplier: scene.playerEpDamageMultiplier(parts) }] };

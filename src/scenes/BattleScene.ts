@@ -1,4 +1,4 @@
-import { holdExcess, releasedEp, HOLD_PULSE_MS, type EpHold, type EpPortion } from '../models/epHold';
+import { heldEpTotal, resizeHeldEp, holdExcess, releasedEp, HOLD_PULSE_MS, type EpHold, type EpPortion } from '../models/epHold';
 import { closeMenuPage, openMenuPage } from '../ui/menuPage';
 import { openMenuConfirmation } from '../ui/menuConfirmation';
 import { isNavigationInProgress, startScreen } from '../ui/navigation';
@@ -104,7 +104,7 @@ import { OrgasmPresentation } from '../models/orgasmPresentation';
 import { idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, relicTextReplacements, isOrgasmIntervalDue, relicStatusConsumptionBonus } from '../models/relicRules';
 import { relatedTipCards, relicTipDescription, type InlineTip } from '../models/tipTerms';
 import { intentTipDescription, type ChanceRule, type IntentEffectPreview } from '../models/intentTips';
-import type { DamageTrace } from '../models/damageTrace';
+import { epHoldTip, type DamageTrace } from '../models/damageTrace';
 import { raisedGroupStatus, sensitivityMultiplier, STATUS_DESCRIPTIONS, sensitivityStatusId, statusTriggersForTiming, type SensitivityLevel } from '../data/statuses';
 import { Enemy, Player } from '../models/Combatants';
 import { evaluateConditions, playerStateValues } from '../models/conditions';
@@ -1026,13 +1026,27 @@ export class BattleScene extends Phaser.Scene {
     this.resetRecentOrgasmsIfNoAftershocksAtTurnStart();
     await this.startTurnCounters();
     const beforeTurnStatuses = new Map(this.player.statuses);
-    const recoveryBlocked = this.player.startTurn(false, !blocksTurnStartEpRecovery(this.player));
+    const recoveryBlocked = this.startPlayerTurnRecovery();
     await this.notifyAutomaticStatusChanges(this.player, beforeTurnStatuses);
     this.showEnergyRecoveryBlocked(recoveryBlocked);
     this.syncPlayerEpReserveAfterTurnRecovery();
     this.updateHud();
     await this.runTurnStartHooks();
     await this.finishPlayerTurnStart();
+  }
+
+  private startPlayerTurnRecovery(): StatusEffect | undefined {
+    const hold = this.epHold;
+    if (hold && hold.stored.length) {
+      // Even 1 → 0 replaces this turn's EP loss. An unused STOP alone does not.
+      resizeHeldEp(hold, Math.floor(heldEpTotal(hold) / 2));
+      if (!hold.stored.length && !hold.armed) {
+        this.epHold = undefined;
+        this.playerBars.ribbon.clearHold();
+      }
+      return this.player.startTurn(false, false);
+    }
+    return this.player.startTurn(false, !blocksTurnStartEpRecovery(this.player));
   }
 
   private showEnergyRecoveryBlocked(status?: StatusEffect): void {
@@ -4101,7 +4115,16 @@ export class BattleScene extends Phaser.Scene {
 
     const ribbon = new RibbonHud(this, { hpBg, hpFill, epBg, epFill, epReserveFill }, owner === 'player',
       () => Boolean(this.isModalOpen() || this.conversation), EP_HEART_EFFECT.travelDuration,
-      owner === 'player' ? () => this.voice?.baseRhythm : undefined);
+      owner === 'player' ? () => this.voice?.baseRhythm : undefined,
+      image => {
+        image.setInteractive({ useHandCursor: true });
+        this.tooltipHover.bind(image, () => {
+          if (!this.epHold) return this.tooltipHover.cancelSource(image);
+          this.clearStatusTooltipSource();
+          this.showStatusTooltipText(epHoldTip(this.epHold, SETTINGS_STATE.language),
+            image.x - image.displayWidth / 2, image.y + image.displayHeight / 2 + 4);
+        });
+      });
     return { hpBg, hpFill, hpText, ribbon, epBg, epFill, epText, epMaxText, epReserveFill, hasEp, hpX: x, hpY: y, epX: x, epY };
   }
 
@@ -6257,8 +6280,7 @@ export class BattleScene extends Phaser.Scene {
 
   private refreshEpHold(): void {
     if (!this.epHold) return;
-    const amount = this.epHold.stored.reduce((sum, entry) => sum + entry.amount, 0);
-    this.playerBars.ribbon.setHold(amount, this.playerEffectiveMaxEp());
+    this.playerBars.ribbon.setHold(heldEpTotal(this.epHold), this.playerEffectiveMaxEp());
   }
 
   private async applyPlayerEpDamage(
@@ -7442,7 +7464,7 @@ export class BattleScene extends Phaser.Scene {
     this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerTurnStart, { source: 'system', actor: this.player });
     this.resetRecentOrgasmsIfNoAftershocksAtTurnStart();
     const beforeTurnStatuses = new Map(this.player.statuses);
-    const recoveryBlocked = this.player.startTurn(false, !blocksTurnStartEpRecovery(this.player));
+    const recoveryBlocked = this.startPlayerTurnRecovery();
     await this.notifyAutomaticStatusChanges(this.player, beforeTurnStatuses);
     this.showEnergyRecoveryBlocked(recoveryBlocked);
     this.syncPlayerEpReserveAfterTurnRecovery();

@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const deps = {};
 try {
-  for (const module of ['data/statuses', 'models/RunState', 'data/relics', 'data/player', 'models/Combatants', 'models/types', 'models/userSettings', 'ui/pointerActions']) {
+  for (const module of ['data/statuses', 'models/RunState', 'models/epHold', 'data/relics', 'data/player', 'models/Combatants', 'models/types', 'models/userSettings', 'ui/pointerActions']) {
     Object.assign(deps, await server.ssrLoadModule(`/src/${module}.ts`));
   }
 } finally { await server.close(); }

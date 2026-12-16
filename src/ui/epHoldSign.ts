@@ -23,7 +23,7 @@ function octagon(ctx: CanvasRenderingContext2D, r: number): void {
 export class EpHoldSign {
   private readonly face = document.createElement('canvas');
   private readonly texture: Phaser.Textures.CanvasTexture;
-  private readonly image: Phaser.GameObjects.Image;
+  readonly image: Phaser.GameObjects.Image;
   private amount = -1;
   private maxEp = 0;
 

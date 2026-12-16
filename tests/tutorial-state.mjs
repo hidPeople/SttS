@@ -213,7 +213,7 @@ test('energy gains can exceed the baseline, costs preserve overflow, and turn st
 test('battle-start dialogue follows status announcements/hooks and gates the first turn', async()=>{
  const source=ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),ts.ScriptTarget.Latest,true);
  const battle=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
- const methods=['startInitialTurn','waitForBattleUi', 'runBattleConversation','canContinueAfterPlayerEffects','presentDefeatedEnemies','finishPlayerTurnStart'].map(name=>battle.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
+ const methods=['startInitialTurn','startPlayerTurnRecovery','waitForBattleUi', 'runBattleConversation','canContinueAfterPlayerEffects','presentDefeatedEnemies','finishPlayerTurnStart'].map(name=>battle.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
  const code=ts.transpileModule('class Harness {'+methods+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
  startEventBattle('prologue');
  try {

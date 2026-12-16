@@ -9,13 +9,13 @@ const m = {};
 try {
   Object.assign(m, await server.ssrLoadModule('/src/data/voices.ts'));
   Object.assign(m, await server.ssrLoadModule('/src/models/peakTiming.ts'));
-  for (const name of ['data/soundEffects', 'data/epPresentation', 'models/passiveEffects', 'models/orgasmPresentation', 'models/Deck', 'models/comboRules', 'models/portraitOverlay', 'models/Combatants', 'models/types', 'models/localization', 'models/gameText', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/statusConsumption', 'models/relicRules', 'models/cardDescription', 'data/cards', 'data/relics', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders', 'data/bodyParts']) Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
+  for (const name of ['data/soundEffects', 'data/epPresentation', 'models/passiveEffects', 'models/damageTrace', 'models/orgasmPresentation', 'models/Deck', 'models/comboRules', 'models/portraitOverlay', 'models/Combatants', 'models/types', 'models/localization', 'models/gameText', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/statusConsumption', 'models/relicRules', 'models/cardDescription', 'data/cards', 'data/relics', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders', 'data/bodyParts']) Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
 } finally { await server.close(); }
 const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, CARD_DEFINITIONS, STATUS_DESCRIPTIONS, EFFECT_TIMINGS, FLAVOR_EVENTS, StatusRuntime, effect: makeEffect } = m;
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['showHealNumber', 'effectAmount', 'intentPlayerEpDamagePreview', 'intentEffectTotal', 'presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'applyExclusiveStatus', 'highestStatusInGroup', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'finalEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
-const methods = [...names, 'armEpHold', 'refreshEpHold', 'nextPlayerEpRecoveryValue', 'playerOrgasmRecoveryValueAfterReserveEffects',
+const methods = [...names, 'startPlayerTurnRecovery', 'armEpHold', 'refreshEpHold', 'nextPlayerEpRecoveryValue', 'playerOrgasmRecoveryValueAfterReserveEffects',
   'setPlayerEpReserveValue', 'statusEffectAmount', 'registerPlayerOrgasmInCycle', 'resolveFlavorLines', 'flashPlayerPeak'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const motionServer = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
@@ -23,7 +23,7 @@ const { EpHeartBudget } = await motionServer.ssrLoadModule('/src/models/epHeartM
 const hold = await motionServer.ssrLoadModule('/src/models/epHold.ts');
 await motionServer.close();
 const sounds = [];
-const deps = { ...m, holdExcess:hold.holdExcess, releasedEp:hold.releasedEp, HOLD_PULSE_MS:hold.HOLD_PULSE_MS, Phaser: { Math: { Clamp: (n, min, max) => Math.min(max, Math.max(min, n)) } }, BAR_WIDTH: 100,
+const deps = { ...m, ...hold, Phaser: { Math: { Clamp: (n, min, max) => Math.min(max, Math.max(min, n)) } }, BAR_WIDTH: 100,
   BATTLE_EFFECT_FONT:'test', ignorePortraitHoverOcclusion:()=>{}, playSe: key => sounds.push(key), ORGASM_CONTINUOUS_PLAYER_HP_DAMAGE_LIMIT: 10, PORTRAIT_SCREEN_REGION: { x: 0, y: 0, width: 640, height: 720 }, MAX_HAND_SIZE: 10, EpHeartBudget, portraitEpOriginKeys: parts => parts, portraitEpOrigin: () => ({x:0,y:0}), epHeartCountsByOrigin: (parts, count) => parts.map(() => count), EP_HEART_EFFECT: {singlePartMaxCount:20,multiPartMaxCount:10}, l: m.text, makeEffect, PLAYER_EFFECT_X: 0, PLAYER_VISUAL_X: 0, PLAYER_VISUAL_Y: 0, SCREEN_HEIGHT: 720, ORGASM_FLASH_CYCLE_DURATION: 120, ORGASM_BASE_FLASH_COUNT: 5, ORGASM_CONTINUOUS_ONE_FLASH_THRESHOLD: 5, ORGASM_CONTINUOUS_SPEED_MULTIPLIER: 1.1 };
 const Harness = new Function(...Object.keys(deps), code + ';return Harness;')(...Object.values(deps));
 
@@ -89,6 +89,53 @@ test('only normal HP healing plays the chime, while drain keeps its healing numb
   assert.deepEqual(sounds, ['hpHeal']);
   assert.deepEqual(values, ['3','4']);
   assert.equal(s.player.hp,77);
+});
+
+test('only stored EP replaces turn recovery, including the turn when the last point expires', () => {
+  const s = fresh();
+  const signs = [];
+  s.playerBars.ribbon = { setHold: n => signs.push(n), clearHold: () => signs.push('clear') };
+  s.player.ep = 10;
+  s.armEpHold();
+  s.startPlayerTurnRecovery();
+  assert.equal(s.player.ep,9);
+  assert.equal(s.epHold.armed,true);
+  assert.match(m.epHoldTip(s.epHold,'ja'), /蓄積した快感値：0$/);
+  hold.holdExcess(s.epHold,7,['B','C'],1.5);
+  s.player.energy=0;
+  s.player.block=4;
+  for (const total of [3,1,0]) {
+    s.startPlayerTurnRecovery();
+    s.refreshEpHold();
+    assert.equal(s.player.ep,9);
+    assert.equal(s.player.energy,s.player.maxEnergy);
+    assert.equal(s.player.block,4);
+    assert.equal(hold.heldEpTotal(s.epHold),total);
+    if (total) {
+      assert.equal(s.epHold.stored[0].multiplier,1.5);
+      assert.match(m.epHoldTip(s.epHold,'ja'), /刺激部位：胸、クリトリス\n感度倍率：×1.5$/);
+      assert.match(m.epHoldTip(s.epHold,'en'), /Stimulated areas: .+\nSensitivity multiplier: ×1.5$/);
+    }
+  }
+  assert.deepEqual(signs,[0,3,1,'clear']);
+  assert.equal(s.epHold,undefined);
+  s.startPlayerTurnRecovery();
+  assert.equal(s.player.ep,8);
+});
+
+test('multiple held hits halve as one sum and keep their original stimulation details', () => {
+  const s = fresh();
+  s.player.ep = 10;
+  s.epHold = {armed:false,stored:[
+    {amount:3,parts:['V'],multiplier:1},
+    {amount:3,parts:['A'],multiplier:2},
+  ]};
+  s.startPlayerTurnRecovery();
+  assert.equal(s.player.ep,10);
+  assert.equal(hold.heldEpTotal(s.epHold),3);
+  assert.deepEqual(s.epHold.stored.map(e=>e.amount),[2,1]);
+  const text=m.epHoldTip(s.epHold,'ja');
+  assert.match(text,/蓄積した快感値：3\n快感値\+2\n刺激部位：まんこ\n感度倍率：無し\n快感値\+1\n刺激部位：アナル\n感度倍率：×2/);
 });
 
 test('hold consumes one peak, keeps a full gauge and releases the original parts at their new rate', async () => {
