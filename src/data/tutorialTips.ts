@@ -38,6 +38,7 @@ export const TUTORIAL_TIPS: TutorialTipDefinition[] = [
         'Your status effects seem to prevent you from acting. End the turn.',
         '状態異常により何もできない様だ。ターン終了しよう。'),
       position: { anchor: 'endTurn', x: 0, y: -12 },
+      highlightPlayerStatuses: ['Starvation', 'ExtremeFatigue'],
     }],
   },
   {
@@ -45,23 +46,23 @@ export const TUTORIAL_TIPS: TutorialTipDefinition[] = [
     pages: [
       {
         text: l(
-          'Enemy lewd attacks increase your EP gauge.\nWhen EP reaches MAX, you reach orgasm.',
-          '敵からの性的な責めを受けると、快感値（EP）が上昇する。\nEPがMAXになるとイってしまう。'),
+          'Enemy lewd attacks increase your Pleasure (EP).\nYou reach orgasm when your Pleasure reaches its maximum.',
+          '敵からの性的な責めを受けると、快感値（EP）が上昇する。\n快感値がMAXになるとイってしまう。'),
         position: { anchor: 'playerEp', x: 12, y: 0 },
         highlightPlayerBars: ['ep'],
       },
       {
         text: l(
-          'Starvation limits each increase to Pleasure +1.\nNormally, you gain the amount shown above the enemy.',
-          '今は飢餓の影響で快感値+1に抑えられているが、\n通常は敵の頭上の数値分だけ快感値が上がるぞ。'),
+          'Starvation limits the Pleasure you gain to 1.\nNormally, you gain the amount shown above the enemy.',
+          '今は飢餓の影響で受ける快感値が1に抑えられているが、\n通常は敵の頭上の数値分だけ快感値が上がるぞ。'),
         position: { anchor: 'playerEp', x: 12, y: 0 },
         highlightPlayerBars: ['ep'],
         highlightPlayerStatuses: ['Starvation'],
       },
       {
         text: l(
-          'Pleasure -{turnStartEpRecovery} at the start of each turn.',
-          '毎ターン開始時に快感値-{turnStartEpRecovery}。'),
+          'Your Pleasure decreases by {turnStartEpRecovery} at the start of each turn.',
+          '快感値は毎ターン開始時に-{turnStartEpRecovery}される。'),
         position: { anchor: 'playerEp', x: 12, y: 0 },
         highlightPlayerBars: ['ep'],
       },
@@ -130,7 +131,7 @@ export const TUTORIAL_TIPS: TutorialTipDefinition[] = [
       },
       {
         text: l(
-          'Fainting brings EP way down and lets the aftershocks subside. However, {player} will be defenseless against enemies while unconscious, so be careful!',
+          'Fainting brings your Pleasure way down and lets the aftershocks subside. However, {player} will be defenseless against enemies while unconscious, so be careful!',
           '失神すると快感値がぐっと下がって、絶頂の余韻も収まるぞ。ただし失神中は敵に対して無防備になってしまうので注意だ！'
         ),
         position: { anchor: 'card', cardId: 'faint', x: 5, y: -5 },
@@ -150,8 +151,8 @@ export const TUTORIAL_TIPS: TutorialTipDefinition[] = [
     id: 'firstEnemyOrgasmDrain', battleId: 'prologue', event: 'enemyOrgasmDrain',
     pages: [{
       text: l(
-        'When a succubus makes an enemy reach orgasm, she can drain HP equal to that enemy’s maximum EP.',
-        'サキュバスが敵をイかせると、敵のEPゲージの最大値分だけHPを吸収できるぞ。'),
+        'When a succubus makes an enemy reach orgasm, she can drain HP equal to that enemy’s maximum Pleasure.',
+        'サキュバスが敵をイかせると、敵の快感値の最大値分だけHPを吸収できるぞ。'),
       position: { anchor: 'enemy', x: 0, y: -12 },
       highlightEnemy: true,
       highlightPlayerBars: ['hp'],

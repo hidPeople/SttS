@@ -8,7 +8,7 @@ import { statusLabelTone } from '../models/statusLabel';
 import { BATTLE_EFFECT_FONT } from './fonts';
 import { ignorePortraitHoverOcclusion } from './portraitHover';
 
-const COLORS = { pink: '#ce3986', red: '#bf3039', blue: '#397ab6' };
+export const STATUS_LABEL_COLORS = { pink: '#ce3986', red: '#bf3039', blue: '#397ab6' };
 const ENTER_MS = 420, HOLD_MS = 300, EXIT_MS = 320;
 const CONNECTION_REVEAL_OFFSET_X = 32;
 const CONNECTION_OVERSHOOT = 0.045;
@@ -79,7 +79,7 @@ export class StatusLabels<T> {
       const enterMs = point.direction ? CONNECTION_ENTER_MS : ENTER_MS;
       const sound = statusApplicationSound(id, STATUS_DESCRIPTIONS[id], tone);
       if (sound !== played) playSe(sound);
-      this.show(localizeGameText(STATUS_DESCRIPTIONS[id].name), COLORS[tone], point, enterMs);
+      this.show(localizeGameText(STATUS_DESCRIPTIONS[id].name), STATUS_LABEL_COLORS[tone], point, enterMs);
       this.spacing = this.scene.time.delayedCall(enterMs + HOLD_MS + EXIT_MS, () => this.next());
       return;
     }

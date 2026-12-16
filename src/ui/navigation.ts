@@ -9,6 +9,11 @@ type Action = () => void;
 const transitioning = new WeakSet<Phaser.Game>();
 let pressed: Button | undefined;
 
+/** The temporary button paint covers the canvas before the destination panel exists. */
+export function isNavigationInProgress(game: Phaser.Game): boolean {
+  return transitioning.has(game);
+}
+
 // Only the synchronous navigation request belongs to the press. Page changes,
 // sliders and toggles never request a panel or a new screen.
 export function activateButton(button: Button, action: Action, menu = false): void {

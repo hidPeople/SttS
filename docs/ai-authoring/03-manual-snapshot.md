@@ -408,9 +408,11 @@ positionはanchor・x・y必須。anchor=cardの場合だけcardIdも必須で�
 
 敵基準の位置やhighlightEnemyBarsを使う場合は、enemyStateまたはeventで対象敵を指定してください。必要なカードがまだない場合は表示を待ちます。
 
+強調した要素は暗転中も明るく表示し、白い光で囲みます。`position.anchor` が `endTurn` ならターン終了ボタン、`enemyIntent` なら対象の敵の行動予告も自動で強調します。
+
 任意の `relatedCardIds` は本文から開けるカードのID配列です。省略時は本文にカードリンクを作りません。`highlightCardId` は同じIDの手札を強調します。highlightPlayerBars / highlightEnemyBarsはhp・epの配列でバーを強調。highlightEnemy=trueは対象敵のSpriteを強調します。**強調はページごとの指定**なので、次ページでも同じ箇所を残すなら各ページに記述します。
 
-任意の`highlightPlayerStatuses`は、`statuses.ts`で定義された`StatusEffect`のID配列です（例：`['Starvation', 'ExtremeFatigue']`）。現在付与されている指定状態のアイコンを強調し、そのアイコン上で通常のホバーTipsを確認できます。省略時は状態アイコンを強調せず、他の操作も引き続き遮断します。ページ切替時にはホバーTipsを閉じます。
+任意の`highlightPlayerStatuses`は、`statuses.ts`で定義された`StatusEffect`のID配列です（例：`['Starvation', 'ExtremeFatigue']`）。現在付与されている指定状態のアイコンを強調し、アイコンと本文中の状態異常名の両方でホバーTipsを確認できます。省略時は状態アイコンを強調せず、他の操作も引き続き遮断します。ページ切替時にはホバーTipsを閉じます。
 
 Tipsは枠内・枠外どちらの左クリックでも次ページへ進み、最終ページなら閉じます。1ページのみの場合も同様です。出現時の暗転と入力抑止はui.tsのTUTORIAL_TIP_PRESENTATION。演出時間はゲーム速度に追従しますが、入力抑止は実時間です。
 
@@ -1602,7 +1604,7 @@ TS欄の入力はブラウザに保存するだけで、自動解析しません
 
 チュートリアルTipsで本文からカードを開く場合は、ページの `relatedCardIds` でカードIDを選択します。`highlightCardId` は手札の強調に使います。状態異常やレリックのTipsでは効果の `cardId` が自動で参照されます。
 
-チュートリアルTipsの`pages[].highlightPlayerStatuses`は状態異常IDを選択する配列です。「定義へ移動」で説明元へ移動できます。Tips全画面のプレビューはなく、強調・ホバー説明の動作はゲーム内で確認してください。`BattleEventContext.cardSelfEpDamagePlan`などの実行時情報は手入力する設定ではありません。
+チュートリアルTipsの`pages[].highlightPlayerStatuses`は状態異常IDを選択する配列です。指定した状態異常のアイコンを強調し、本文中の状態異常名にホバーTipsを付けます。位置に `endTurn` または `enemyIntent` を選ぶと、対応するボタンまたは行動予告も強調します。「定義へ移動」で説明元へ移動できます。Tips全画面のプレビューはなく、強調・ホバー説明の動作はゲーム内で確認してください。`BattleEventContext.cardSelfEpDamagePlan`などの実行時情報は手入力する設定ではありません。
 
 ファイル追加・変更時は周囲の引用符、キー表記、インライン／複数行形式をなるべく引き継ぎます。複雑な式を含む場合はTS表示も確認してください。ツールは単独フォルダとして削除可能で、本体の起動・ビルドには依存されません。
 

@@ -12,6 +12,22 @@ function drawHalo(halo: Phaser.GameObjects.Graphics, width: number, height: numb
   }
 }
 
+/** One non-interactive outline per highlighted element, disposed with the tutorial page. */
+export function addTutorialHalo(scene: Phaser.Scene, layer: Phaser.GameObjects.Container, bounds: Phaser.Geom.Rectangle): void {
+  const halo = scene.add.graphics().setPosition(bounds.centerX, bounds.centerY);
+  layer.add(halo);
+  const small = Math.min(bounds.width, bounds.height) <= 40;
+  const radius = small ? 5 : 10;
+  drawHalo(halo, bounds.width, bounds.height, 0xffffff, small ? 7 : 12, radius);
+  halo.lineStyle(1.5, 0xffffff, 0.95).strokeRoundedRect(
+    -bounds.width / 2 - 1, -bounds.height / 2 - 1, bounds.width + 2, bounds.height + 2, radius + 1);
+  const pulse = scene.tweens.add({
+    targets: halo, alpha: 0.48, duration: SELECTION_GLOW.card.pulseDuration / 2,
+    ease: 'Sine.easeInOut', yoyo: true, repeat: -1,
+  });
+  halo.once('destroy', () => pulse.remove());
+}
+
 /** Separate from gameplay tweens so rejecting a queued card cannot interrupt an energy gain. */
 export function flashRejectedSource(scene: Phaser.Scene, target: Phaser.GameObjects.Image | Phaser.GameObjects.Container, iconSize?: number): void {
   const previous = target.getData('rejectionHalo') as Phaser.GameObjects.Graphics | undefined;

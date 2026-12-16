@@ -539,7 +539,7 @@ export class RewardScene extends Phaser.Scene {
       const { group, icon, label, getLabelText } = createDataIcon(this, 'Relic', relic.id, relic, RELIC_HUD_LAYOUT.iconSize, { counter: relic.counter });
       group.setPosition(x, 0);
       this.bindLocalizedText(label, getLabelText);
-      this.tooltipHover.bind(icon, () => this.showTooltip(relicTipDescription(relic, RUN_STATE.playerOrgasmCount), this.relicIcons.x + x - 8, this.relicIcons.y + 28, false, relic.id));
+      this.tooltipHover.bind(icon, () => this.showTooltip(relicTipDescription(relic, RUN_STATE.playerOrgasmCount), this.relicIcons.x + x - 8, this.relicIcons.y + 28, false, relic.id, undefined, true));
       this.relicIcons.add(group);
     });
   }
@@ -723,15 +723,15 @@ export class RewardScene extends Phaser.Scene {
     this.tooltip.setVisible(false);
   }
 
-  private showTooltip(text: string, x: number, y: number, above = false, term?: string, mark?: DefeatMarkTip): void {
+  private showTooltip(text: string, x: number, y: number, above = false, term?: string, mark?: DefeatMarkTip, fromIcon = false): void {
     this.relayedTooltip = false;
-    this.tooltip.show(text, relatedTipCards(term), undefined, mark);
+    this.tooltip.show(text, relatedTipCards(term), undefined, mark, fromIcon ? undefined : term);
     this.tooltip.place(x, y, above);
   }
 
-  private showBattleTooltip(payload: { text: string; x: number; y: number; term?: string; mark?: DefeatMarkTip }): void {
+  private showBattleTooltip(payload: { text: string; x: number; y: number; term?: string; mark?: DefeatMarkTip; fromIcon?: boolean }): void {
     // BattleScene already applied the hover delay before relaying this Tips.
-    this.showTooltip(payload.text, payload.x, payload.y, false, payload.term, payload.mark);
+    this.showTooltip(payload.text, payload.x, payload.y, false, payload.term, payload.mark, payload.fromIcon);
     this.relayedTooltip = true;
   }
 

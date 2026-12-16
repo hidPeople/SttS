@@ -92,3 +92,26 @@ test('enemy selection replacement, shutdown and destruction release the local ef
     assert.equal(h.body.listenerCount('destroy'), 0);
   }
 });
+
+test('tutorial halos outline the target and drop their pulse on page teardown', () => {
+  const functions = source.statements.filter(n => ts.isFunctionDeclaration(n) && ['drawHalo','addTutorialHalo'].includes(n.name?.text))
+    .map(n => n.getText(source).replace('export function', 'function')).join('\n');
+  const js = ts.transpileModule(functions, {compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
+  const addHalo = new Function('SELECTION_GLOW', js + ';return addTutorialHalo;')(SELECTION_GLOW);
+  let tween, removed = false;
+  const outlines = [];
+  const graphic = Object.assign(new EventEmitter(), {
+    setPosition(x,y) { assert.deepEqual([x,y],[80,37]); return this; },
+    lineStyle(_width,color) { assert.equal(color,0xffffff); return this; },
+    strokeRoundedRect(x,y,w,h) { outlines.push([x,y,w,h]); },
+  });
+  const scene = { add:{ graphics:()=>graphic }, tweens:{ add(options) {
+    tween = options; return { remove:()=>{ removed = true; } };
+  } } };
+  addHalo(scene, {add:item=>assert.equal(item,graphic)}, {centerX:80,centerY:37,width:100,height:24});
+  assert.ok(outlines.length > 1);
+  assert.deepEqual(outlines.at(-1),[-51,-13,102,26]);
+  assert.ok(tween.yoyo && tween.repeat === -1 && tween.alpha > 0 && tween.alpha < 1);
+  graphic.emit('destroy');
+  assert.equal(removed,true);
+});

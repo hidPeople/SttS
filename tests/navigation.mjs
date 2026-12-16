@@ -73,8 +73,12 @@ test('ordinary events stay immediate, only panel opens wait for paint and reject
   api.activateButton(button,()=>api.openPanel(scene,()=>calls.push('dialog')));
   api.activateButton(button,()=>calls.push('repeat'));
   assert.deepEqual(calls,['toggle','no button']);
-  step(175);
-  assert.deepEqual(calls.slice(2),[['paint',1,false],'dialog','clear']);
+  step(110);
+  assert.equal(api.isNavigationInProgress(scene.game),true);
+  assert.deepEqual(calls.slice(2),[['paint',110/175,false]]);
+  step(65);
+  assert.equal(api.isNavigationInProgress(scene.game),false);
+  assert.deepEqual(calls.slice(3),[['paint',1,false],'dialog','clear']);
   api.activateButton(button,()=>calls.push('settings'),true);
   step(175);
   assert.deepEqual(calls.slice(-2),['settings','clear']);

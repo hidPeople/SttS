@@ -1,4 +1,5 @@
 import type { DefeatMarkTip } from '../models/defeat';
+import { tipHeadingIcon } from './dataIcon';
 import { loadMemoryPreview } from './memoryPreview';
 import { playSe } from '../platform/soundEffects';
 import { crayonArtwork, drawTipPaper } from './crayonMaterial';
@@ -28,6 +29,9 @@ export class TipPanel extends Phaser.GameObjects.Container {
   readonly surface: Phaser.GameObjects.Image;
   private motion?: Phaser.Tweens.Tween;
   private content?: string;
+  private iconTerm?: string;
+  private composition = 0;
+  private progress = 0;
   private viewport?: Phaser.Geom.Rectangle;
   private defeatMark?: DefeatMarkTip;
   private cardLinks: readonly string[] = [];
@@ -60,16 +64,17 @@ export class TipPanel extends Phaser.GameObjects.Container {
     });
   }
 
-  show(text: string, relatedCards: readonly string[] = [], inline: readonly InlineTip[] = [], defeatMark?: DefeatMarkTip): void {
+  show(text: string, relatedCards: readonly string[] = [], inline: readonly InlineTip[] = [], defeatMark?: DefeatMarkTip, iconTerm?: string): void {
     const opening = !this.visible;
     const linksChanged = inline.length !== this.inlineTips.length || inline.some(({ start, end, description, kind }, i) =>
       kind !== this.inlineTips[i].kind ||
       start !== this.inlineTips[i].start || end !== this.inlineTips[i].end || description !== this.inlineTips[i].description);
-    const changed = this.defeatMark?.text !== defeatMark?.text || this.defeatMark?.memory !== defeatMark?.memory
+    const changed = this.iconTerm !== iconTerm || this.defeatMark?.text !== defeatMark?.text || this.defeatMark?.memory !== defeatMark?.memory
       || linksChanged || text !== this.content || relatedCards.length !== this.cardLinks.length
       || relatedCards.some((id, index) => id !== this.cardLinks[index]);
     if (!opening && !changed) return;
     if (changed) {
+      this.iconTerm = iconTerm;
       this.defeatMark = defeatMark;
       this.inlineTips = inline;
       if (linksChanged && this.childId?.startsWith('inline:')) this.clearChild();
@@ -91,7 +96,8 @@ export class TipPanel extends Phaser.GameObjects.Container {
   }
 
   /** A fixed description uses the normal term layout. Crop only the text, never its child Tips. */
-  showEmbedded(text: string, relatedCards: string[], bounds: Phaser.Geom.Rectangle): void {
+  showEmbedded(text: string, relatedCards: string[], bounds: Phaser.Geom.Rectangle, iconTerm?: string): void {
+    this.iconTerm = iconTerm;
     this.viewport = bounds;
     this.surface.disableInteractive();
     this.compose(text, relatedCards);
@@ -123,9 +129,12 @@ export class TipPanel extends Phaser.GameObjects.Container {
   private compose(text: string, relatedCards: readonly string[]): void {
     const ctx = this.paper.getContext('2d')!;
     const heading = this.light ? null : text.match(/^([^\n]+?)[：:]\n/);
+    const version = ++this.composition;
+    const context = this.context?.();
+    const icon = heading && this.iconTerm ? tipHeadingIcon(this.iconTerm) : undefined;
     const excluded = new Set(this.excluded);
     // An action can have the exact same name as a status it applies.
-    for (const span of heading && !this.context?.().intent ? tipSpans(heading[1], new Set()) : []) {
+    for (const span of heading && !context?.intent ? tipSpans(heading[1], new Set()) : []) {
       if (!span.term) continue;
       excluded.add(span.term);
     }
@@ -163,15 +172,18 @@ export class TipPanel extends Phaser.GameObjects.Container {
     };
     const extraPadding = () => font * TOOLTIP_LAYOUT.edgePaddingRatio * (this.light ? 2 : 1);
     const padding = () => this.viewport ? { x: 9, y: 5 } : ({ x: TOOLTIP_LAYOUT.paddingX + extraPadding(), y: TOOLTIP_LAYOUT.paddingY + extraPadding() });
+    const iconSize = () => icon ? Math.min(24, font + 9) : 0;
     const layout = () => {
       const width = maxWidth - 2 * padding().x;
-      const lines: { spans: TipSpan[]; offset: number }[] = [];
+      const lines: { spans: TipSpan[]; offset: number; indent: number; rowHeight: number }[] = [];
       let height = 0;
       for (const { spans, gapBefore } of paragraphs) {
         height += gapBefore * (font + 7);
-        for (const line of wrapTextSegments([spans], width, measure)) {
-          lines.push({ spans: line, offset: height });
-          height += font + 7;
+        const indent = icon && spans[0]?.heading ? iconSize() + 6 : 0;
+        for (const line of wrapTextSegments([spans], width - indent, measure)) {
+          const rowHeight = indent ? iconSize() + 2 : font + 7;
+          lines.push({ spans: line, offset: height, indent, rowHeight });
+          height += rowHeight;
         }
       }
       return { lines, height };
@@ -182,7 +194,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
     }
     const { lines, height } = fitted;
     const pad = padding();
-    const w = Math.ceil(2 * pad.x + Math.max(...lines.map(({ spans }) => spans.reduce((total, s) => total + measure(s), 0))));
+    const w = Math.ceil(2 * pad.x + Math.max(...lines.map(({ spans, indent }) => indent + spans.reduce((total, s) => total + measure(s), 0))));
     const h = Math.ceil(2 * pad.y + height);
     this.setSize(w, h);
     this.paper.width = w * resolution; this.paper.height = h * resolution;
@@ -190,13 +202,14 @@ export class TipPanel extends Phaser.GameObjects.Container {
     if (!this.viewport) drawTipPaper(this.scene, ctx, crayonArtwork(w, h), this.light);
     ctx.textBaseline = 'middle';
     this.links = [];
-    lines.forEach(({ spans, offset }) => {
-      let x = pad.x;
+    lines.forEach(({ spans, offset, indent, rowHeight }) => {
+      let x = pad.x + indent;
       const y = pad.y + offset;
       for (const span of spans) {
         const width = measure(span);
         const cardLink = span.term?.startsWith('card:');
-        const connectionLink = span.term === 'insertion' || span.term === 'intrusion';
+        const tutorialLink = this.light && span.term && (span.term === 'insertion' || span.term === 'intrusion'
+          || context?.tutorialStatuses?.includes(span.term));
         const intentValue = span.term?.startsWith('inline:') ? this.inlineTips[Number(span.term.slice(7))]?.kind : undefined;
         const effect = intentValue ?? (span.term?.startsWith('value:') ? valueKind(span.term.slice(6) as ValueEffect) : undefined);
         if (span.defeatMarkHeading) {
@@ -208,16 +221,41 @@ export class TipPanel extends Phaser.GameObjects.Container {
         else if (intentValue === 'EP') ctx.fillStyle = ENEMY_INTENT_COLORS.epDamage;
         else if (effect) ctx.fillStyle = valueColors[effect].tip;
         else if (cardLink) ctx.fillStyle = this.light ? '#78579c' : '#dbc2ff';
-        else if (this.light) ctx.fillStyle = connectionLink ? '#20658e' : '#242026';
+        else if (this.light) ctx.fillStyle = tutorialLink ? '#20658e' : '#242026';
         else if (span.term) ctx.fillStyle = span.term.startsWith('part:') || span.term.startsWith('inline:') || span.term in CARD_SYSTEM_TERMS ? '#99d6ff' : '#ffaace';
         else ctx.fillStyle = span.secondary ? '#f4c5d9' : '#fff9fc';
-        paintCanvasText(ctx, span.text, x, y + (font + 7) / 2, font + (span.heading ? 2 : 0), !!span.heading, resolution, span.defeatMarkHeading);
-        if (span.term && (!this.light || cardLink || connectionLink)) this.links.push({ id: span.term, box: new Phaser.Geom.Rectangle(x, y, width, font + 7) });
+        paintCanvasText(ctx, span.text, x, y + rowHeight / 2, font + (span.heading ? 2 : 0), !!span.heading, resolution, span.defeatMarkHeading);
+        if (span.term && (!this.light || cardLink || tutorialLink)) this.links.push({ id: span.term, box: new Phaser.Geom.Rectangle(x, y, width, font + 7) });
         x += width;
       }
     });
     this.texture.setSize(this.paper.width, this.paper.height);
     this.surface.setSizeToFrame();
+    if (icon) {
+      const size = iconSize();
+      let composing = true;
+      icon.image(this.scene.textures, source => {
+        if (!this.active || version !== this.composition) return;
+        const x = Math.round(pad.x), y = Math.round(pad.y + 1);
+        ctx.save();
+        if (source) {
+          ctx.imageSmoothingQuality = 'high';
+          const scale = size / Math.max(source.width, source.height);
+          const iw = source.width * scale, ih = source.height * scale;
+          ctx.drawImage(source, x + (size - iw) / 2, y + (size - ih) / 2, iw, ih);
+        } else {
+          ctx.fillStyle = '#' + icon.color.toString(16).padStart(6, '0');
+          ctx.fillRect(x, y, size, size);
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 11px ' + GAME_FONT;
+          ctx.textAlign = 'center';
+          ctx.fillText(icon.text, x + size / 2, y + size / 2, size - 2);
+        }
+        ctx.restore();
+        if (!composing && this.visible) this.draw(this.progress);
+      });
+      composing = false;
+    }
   }
 
   showCard(id: string): void {
@@ -252,6 +290,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
   }
 
   private draw(progress: number): void {
+    this.progress = progress;
     const ctx = this.texture.context;
     ctx.clearRect(0, 0, this.paper.width, this.paper.height);
     if (progress > 0) {
@@ -322,7 +361,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
       }
       if (link.id.startsWith('card:')) this.child.showCard(link.id.slice(5));
       else if (link.id.startsWith('inline:')) this.child.show(this.inlineTips[Number(link.id.slice(7))].description);
-      else this.child.show(relatedTip(link.id, context()), relatedTipCards(link.id, context().extraTriggers));
+      else this.child.show(relatedTip(link.id, context()), relatedTipCards(link.id, context().extraTriggers), undefined, undefined, link.id);
       this.placeChild(this.child, link.box.y);
     }
     return true;

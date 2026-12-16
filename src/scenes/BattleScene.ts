@@ -1,6 +1,6 @@
 import { closeMenuPage, openMenuPage } from '../ui/menuPage';
 import { openMenuConfirmation } from '../ui/menuConfirmation';
-import { startScreen } from '../ui/navigation';
+import { isNavigationInProgress, startScreen } from '../ui/navigation';
 import { playSe, repeatSe, loopIntentSe, type IntentSoundHistory } from '../platform/soundEffects';
 import { BLOCK_SOUND_GAP_MS, SE_MIX, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, STATUS_REMOVAL_SOUNDS, impactSound, intentAttackSound, intentSound } from '../data/soundEffects';
 import { passiveCardEpBonus } from '../models/passiveEffects';
@@ -27,7 +27,7 @@ import { createDataIcon } from '../ui/dataIcon';
 import { attachStatusIcon, StatusIconLayout } from '../ui/statusIconMotion';
 import { statusTipCount } from '../models/iconImage';
 import { playRelicActivation } from '../ui/relicActivation';
-import { CardSelectionGlow, EnemySelectionGlow, flashRejectedSource } from '../ui/selectionGlow';
+import { CardSelectionGlow, EnemySelectionGlow, flashRejectedSource, addTutorialHalo } from '../ui/selectionGlow';
 import { blockImpact } from '../models/blockImpact';
 import { settingsButton } from '../ui/menuButton';
 import { onPrimaryClick, onButtonClick, installPointerBack, emitPrimaryClick } from '../ui/pointerActions';
@@ -37,7 +37,7 @@ import { bindPortraitTouch } from '../ui/portraitTouch';
 import type { PortraitTouchBOrigin, PortraitTouchHit } from '../models/portraitTouch';
 import { PORTRAIT_TOUCH } from '../data/portraitTouch';
 import { BATTLE_EFFECT_FONT, GAME_FONT } from '../ui/fonts';
-import { StatusLabels, statusLabelAnchor } from '../ui/statusLabels';
+import { STATUS_LABEL_COLORS, StatusLabels, statusLabelAnchor } from '../ui/statusLabels';
 import { enemySpriteAssets, commonBattleSprites } from '../models/sceneAssets';
 import { characterPortraitAssets, portraitGalleryId } from '../models/portraitAssets';
 import { PortraitLoading } from '../models/portraitLoading';
@@ -1136,7 +1136,7 @@ export class BattleScene extends Phaser.Scene {
     bindPortraitHover(this.playerBody, hovered => {
       this.portraitHovered = hovered;
       this.refreshPlayerPortrait();
-    }, () => this.modalOverlay?.visible);
+    }, () => this.modalOverlay?.visible || isNavigationInProgress(this.game));
     bindPortraitTouch(
       this.playerBody,
       () => this.currentPortraitId,
@@ -1957,7 +1957,7 @@ export class BattleScene extends Phaser.Scene {
           relicTipDescription(relic, this.player.orgasmCount, SETTINGS_STATE.language,
             text => this.localizeDisplayText(text, { relic, flavorValues: relicTextReplacements(relic, this.player.orgasmCount) })),
           this.relicIcons.x + x - 8,
-          this.relicIcons.y + 28, false, relic.id,
+          this.relicIcons.y + 28, false, relic.id, undefined, true,
         );
       });
 
@@ -4393,7 +4393,7 @@ export class BattleScene extends Phaser.Scene {
     if (countText) values.push(countText);
     const extraTriggers = enemy?.definition.statusTriggers?.[status];
     this.showStatusTooltipText(statusTipDescription(status, SETTINGS_STATE.language,
-      text => this.localizeDisplayText(text), ownerType, values.join('\n'), extraTriggers, RUN_STATE.eventBattleId), x, y, false, status, extraTriggers);
+      text => this.localizeDisplayText(text), ownerType, values.join('\n'), extraTriggers, RUN_STATE.eventBattleId), x, y, false, status, extraTriggers, true);
   }
 
   private cardTermDescription(term: CardTerm): string {
@@ -4435,7 +4435,7 @@ export class BattleScene extends Phaser.Scene {
     this.statusTooltipOwner = undefined;
   }
 
-  private showStatusTooltipText(content: string | { text: string; links: InlineTip[] }, x: number, y: number, above = false, term?: string, extraTriggers?: readonly StatusTriggerDefinition[]): void {
+  private showStatusTooltipText(content: string | { text: string; links: InlineTip[] }, x: number, y: number, above = false, term?: string, extraTriggers?: readonly StatusTriggerDefinition[], fromIcon = false): void {
     const text = typeof content === 'string' ? content : content.text;
     const duringTutorial = Boolean(this.tutorialTips?.active);
     if (duringTutorial && !(this.statusTooltipOwner === this.playerStatusIcons && this.statusTooltipStatus
@@ -4443,9 +4443,9 @@ export class BattleScene extends Phaser.Scene {
     this.statusTooltip.setDepth(duringTutorial ? 10003 : this.cardInspection?.active ? 9600 : 6500);
     const intent = this.statusTooltipOwner && this.enemyViews?.find(view => view.intentText === this.statusTooltipOwner)?.displayedIntent;
     const mark = term && this.statusTooltipOwner === this.playerStatusIcons ? defeatMarkTip(term, RUN_STATE) : undefined;
-    this.statusTooltip.show(text, relatedTipCards(term, extraTriggers, intent), typeof content === 'string' ? undefined : content.links, mark);
+    this.statusTooltip.show(text, relatedTipCards(term, extraTriggers, intent), typeof content === 'string' ? undefined : content.links, mark, fromIcon ? undefined : term);
     this.statusTooltip.place(intent ? x - this.statusTooltip.width / 2 : x, y, above);
-    this.game.events.emit('battle-tooltip-show', { text, x: this.statusTooltip.x, y: this.statusTooltip.y, term, ...(mark ? { mark } : {}) });
+    this.game.events.emit('battle-tooltip-show', { text, x: this.statusTooltip.x, y: this.statusTooltip.y, term, fromIcon, ...(mark ? { mark } : {}) });
   }
 
   private hideStatusTooltip(): void {
@@ -4716,6 +4716,8 @@ export class BattleScene extends Phaser.Scene {
       highlights: ({ page, enemyIndex }) => [
         ...handViews().filter(view => view.card.definition.id === page.highlightCardId).map(view => view.container),
         ...(page.highlightEnemy && enemyIndex !== undefined ? [this.enemyViews[enemyIndex].area] : []),
+        ...(page.position.anchor === 'enemyIntent' && enemyIndex !== undefined ? [this.enemyViews[enemyIndex].intentText] : []),
+        ...(page.position.anchor === 'endTurn' ? [this.endTurnButton] : []),
         ...this.tutorialBarHighlights(this.playerBars, page.highlightPlayerBars),
         ...this.tutorialBarHighlights(enemyIndex === undefined ? undefined : this.enemyViews[enemyIndex]?.bars, page.highlightEnemyBars),
       ],
@@ -4723,12 +4725,29 @@ export class BattleScene extends Phaser.Scene {
       beforeShow: () => { this.setHoveredCard(undefined); this.hideStatusTooltip(); },
       activeChanged: () => this.refreshSaveMenuAvailability(),
       clearPage: () => { this.hideStatusTooltip(); this.statusTooltip.setDepth(6500); },
-      decoratePage: ({ page }, layer) => {
+      decoratePage: ({ page, enemyIndex }, layer) => {
+        const halo = (bounds: Phaser.Geom.Rectangle) => addTutorialHalo(this, layer, bounds);
+        const enemy = enemyIndex === undefined ? undefined : this.enemyViews[enemyIndex];
+        if (page.position.anchor === 'endTurn') halo(this.endTurnButtonBg.getBounds());
+        if (page.position.anchor === 'enemyIntent' && enemy) halo(enemy.intentText.getBounds());
+        if (page.highlightEnemy && enemy) halo(this.enemyRestBounds(enemy));
+        if (page.highlightCardId) {
+          for (const view of handViews()) {
+            if (view.card.definition.id === page.highlightCardId) halo(view.hitArea.getBounds());
+          }
+        }
+        const glowBars = (bars: HudBars, kinds?: ('hp' | 'ep')[]) => {
+          if (kinds?.includes('hp')) halo(bars.hpBg.getBounds());
+          if (bars.hasEp && kinds?.includes('ep')) halo(bars.epBg.getBounds());
+        };
+        glowBars(this.playerBars, page.highlightPlayerBars);
+        if (enemy) glowBars(enemy.bars, page.highlightEnemyBars);
         for (const status of page.highlightPlayerStatuses ?? []) {
           const original = this.statusIconViews.get(this.playerStatusIcons)?.get(status);
           if (!original?.active || !this.player.hasStatus(status)) continue;
           // Counts extend past the icon; anchor the copy to its hit rectangle.
           const bounds = (original.getAt(0) as Phaser.GameObjects.Rectangle).getBounds();
+          halo(bounds);
           const stacks = this.player.statuses.get(status)!;
           // Draw an inspection copy above the input shield; leave HUD parents/order intact.
           const { group, icon } = this.createStatusIconVisual(status, stacks, PLAYER_STATUS_HUD_LAYOUT.iconSize);
@@ -9077,9 +9096,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private enemyIntentDisplay(intent: ReturnType<Enemy['currentIntent']>, enemy = this.enemy): { segments: CardEffectSegment[] } {
-    const cause = intent.causedByStatus ? this.statusDisplayName(intent.causedByStatus) : intent.causedByRelic && localize(RELIC_DEFINITIONS[intent.causedByRelic].name);
-    const prefix = cause ? cause + ': ' : '';
-    const segments: CardEffectSegment[] = [{ text: `${prefix}${localize(intent.label)} ` }];
+    const segments: CardEffectSegment[] = [{
+      text: localize(intent.label) + ' ',
+      color: intent.causedByStatus || intent.causedByRelic ? STATUS_LABEL_COLORS.pink : undefined,
+    }];
 
     const rawHpDamage = this.intentEffectTotal(intent, enemy, 'hpDamage', 'player');
     const hpDamage = this.modifiedPlayerHpDamage(rawHpDamage);

@@ -231,7 +231,9 @@ export class TutorialTips {
     this.host.decoratePage?.(this.match, this.pageOverlay);
     // Rebuild only the text panel; keep shade, input shield, shared highlights and paused sprites.
     this.panel?.destroy(true);
-    const panel = new TipPanel(this.scene, this.host.tipContext, true);
+    const panel = new TipPanel(this.scene, this.host.tipContext && (() => ({
+      ...this.host.tipContext!(), tutorialStatuses: page.highlightPlayerStatuses,
+    })), true);
     this.panel = panel;
     if (this.host.tipContext) {
       const visit = (pointer: Phaser.Input.Pointer) => {

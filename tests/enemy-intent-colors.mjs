@@ -10,7 +10,7 @@ const source=ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/Ba
 const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
 const methods=['enemyIntentDisplay','intentEffectTotal'].map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
 const code=ts.transpileModule(`class Harness {${methods}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-const Harness=new Function('ENEMY_INTENT_COLORS','localize',`${code};return Harness;`)(colors,x=>x);
+const Harness=new Function('ENEMY_INTENT_COLORS','localize','STATUS_LABEL_COLORS',`${code};return Harness;`)(colors,x=>x,{pink:'#ce3986'});
 const h=new Harness();h.player={};h.enemy={};h.effectAmount=e=>e.amount;h.effectRepeatCount=e=>e.times??1;h.modifiedPlayerHpDamage=x=>x*2;
 h.intentPlayerEpDamagePreview=()=>({raw:7,modified:9});
 h.modifiedEnemyEpDamage=amount=>amount;
@@ -29,4 +29,15 @@ test('single self-damage types and zero values keep the correct color and omit e
  }
  const segments=h.enemyIntentDisplay({label:'empty',effects:[effect('hpDamage','self',0),effect('epDamage','self',0)]}).segments;
  assert.equal(segments.some(s=>s.text.includes(' / self ')),false);
+});
+
+test('alternate tables tint only the action name without a source prefix',()=>{
+  const intent={label:'Strike',effects:[effect('hpDamage','player',3)]};
+  const normal=h.enemyIntentDisplay(intent).segments;
+  assert.equal(normal[0].color,undefined);
+  for(const cause of [{causedByStatus:'Charm'},{causedByStatus:'Restraint'},{causedByRelic:'test'}]){
+    const segments=h.enemyIntentDisplay({...intent,...cause}).segments;
+    assert.deepEqual(segments[0],{text:'Strike ',color:'#ce3986'});
+    assert.deepEqual(segments.slice(1),normal.slice(1));
+  }
 });

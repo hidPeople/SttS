@@ -243,7 +243,7 @@ export function populateInheritance(scene: Phaser.Scene, root: Container, run: R
         show: (text, bounds, term) => {
           hide();
           panel = new TipPanel(scene, () => context, false, [term]).setDepth(9600);
-          panel.show(text, relatedTipCards(term));
+          panel.show(text, relatedTipCards(term), undefined, undefined, term);
           panel.place(bounds.centerX - panel.width / 2, bounds.top - 4, true);
         },
       });
@@ -267,7 +267,7 @@ export function populateInheritance(scene: Phaser.Scene, root: Container, run: R
     const detail = new TipPanel(scene, () => context, false, [id]);
     relicDetails = detail;
     descriptionRoot.add(detail);
-    detail.showEmbedded(relatedTip(id, context), relatedTipCards(id), descriptionBounds);
+    detail.showEmbedded(relatedTip(id, context), relatedTipCards(id), descriptionBounds, id);
     scrollArea(scene, descriptionRoot, descriptionBounds, detail.height, offset => detail.scrollEmbedded(offset), blocked);
   };
   const visitDescription = (p: Phaser.Input.Pointer) => {

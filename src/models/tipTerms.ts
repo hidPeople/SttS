@@ -97,6 +97,7 @@ export function tipSpans(body: string, excluded: ReadonlySet<string>, language =
 }
 
 export type TipContext = {
+  tutorialStatuses?: readonly string[];
   eventBattleId?: string; orgasms: number; carryBlock: boolean; owner?: StatusOwner;
   consumptionBonus?: (status: StatusEffect) => number; extraTriggers?: readonly StatusTriggerDefinition[];
   spreadStatus?: StatusEffect; intent?: EnemyIntent; intentTriggers?: EnemyDefinition['statusTriggers'];

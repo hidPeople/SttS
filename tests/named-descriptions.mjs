@@ -338,3 +338,21 @@ test('an editorial action reads the amount of its own effect and leaves unrelate
   assert.match(result.ja, /体力が2回復.*体力が8回復.*エナジーを3得る/);
   assert.doesNotMatch(result.en + result.ja, /9/);
 });
+
+test('prologue identifies both disabling statuses and links Starvation in the Pleasure explanation', () => {
+  const pages = id => TUTORIAL_TIPS.find(tip => tip.id === id).pages;
+  assert.deepEqual(pages('endFirstTurn')[0].highlightPlayerStatuses, ['Starvation', 'ExtremeFatigue']);
+  assert.equal(pages('enemyAftershocks')[0].position.anchor, 'enemyIntent');
+  for (const lang of ['ja', 'en']) {
+    const text = page => localizeGameText(page.text, lang, { player: 'Player' });
+    const all = TUTORIAL_TIPS.flatMap(tip => tip.pages.map(text)).join('\n');
+    assert.equal(all.match(/EP/g)?.length, 1);
+    const [, limited, recovery] = pages('playerEpBasics');
+    const spans = tipSpans(text(limited), new Set(), lang);
+    assert.ok(spans.some(s => s.term === 'Starvation' && limited.highlightPlayerStatuses.includes(s.term)));
+    if (lang === 'ja') {
+      assert.match(text(limited), /受ける快感値が1に抑えられているが/);
+      assert.equal(text(recovery), '快感値は毎ターン開始時に-1される。');
+    }
+  }
+});

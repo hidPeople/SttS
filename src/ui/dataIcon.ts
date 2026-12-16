@@ -68,6 +68,27 @@ export function loadIconTexture(textures: Phaser.Textures.TextureManager, kind: 
   return request;
 }
 
+/** Resolve the same PNG (including iconImage aliases) or fallback as the HUD. */
+export function tipHeadingIcon(id: string) {
+  const kind: IconKind | undefined = Object.prototype.hasOwnProperty.call(registries.Status, id) ? 'Status'
+    : Object.prototype.hasOwnProperty.call(registries.Relic, id) ? 'Relic' : undefined;
+  if (!kind) return;
+  const definition = registries[kind][id];
+  const file = resolveIconFile(id, files[kind], registries[kind]);
+  return {
+    text: iconFallbackText(kind, id, definition),
+    color: definition.iconColor ?? ICON_APPEARANCE[kind].fallbackColor,
+    image(textures: Phaser.Textures.TextureManager, ready: (source?: HTMLImageElement) => void) {
+      if (!file) { ready(); return; }
+      const key = iconTextureKey(kind, file);
+      const apply = () => ready(textures.get(key).getSourceImage() as HTMLImageElement);
+      if (textures.exists(key)) apply();
+      else void loadIconTexture(textures, kind, file, sources[kind][`../../assets/image/icon/${kind}/${file}`])
+        .then(ok => ok && textures.exists(key) ? apply() : ready());
+    },
+  };
+}
+
 export function addIconImage(
   scene: Phaser.Scene, group: Phaser.GameObjects.Container, kind: IconKind, id: string, size: number,
   fallback: Phaser.GameObjects.Rectangle, onResolved: (imageShown: boolean) => void,

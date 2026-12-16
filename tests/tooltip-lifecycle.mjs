@@ -421,3 +421,35 @@ test('foreground terms win over underlying icons during transit and while readin
   move(430, 180); h.advance(300); // Still over the same underlying control after leaving the paper.
   assert.equal(hover.source, underneath);
 });
+
+test('a linked heading reserves icon space and rejects stale loads after switching to an icon hover', () => {
+  const file = ts.createSourceFile('tipPanel.ts',fs.readFileSync('src/ui/tipPanel.ts','utf8'),ts.ScriptTarget.Latest,true);
+  const panelClass = file.statements.find(n=>ts.isClassDeclaration(n) && n.name.text==='TipPanel');
+  const methods = panelClass.members.filter(n=>['show','compose'].includes(n.name?.getText(file))).map(n=>n.getText(file)).join('\n');
+  const js = ts.transpileModule('class Panel {' + methods + '}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
+  const loads = [], images = [], labels = [];
+  const deps = {
+    resolution:2, inset:4, GAME_FONT:'sans-serif',
+    TOOLTIP_LAYOUT:{fontSize:16,edgePaddingRatio:0,paddingX:8,paddingY:8,maxWidth:360},
+    tipHeadingIcon:()=>({image:(_,ready)=>loads.push(ready)}),
+    tipSpans:text=>[{text}], drawTipPaper(){}, crayonArtwork(){},
+    wrapTextSegments:spans=>spans, paintCanvasText:(_,text,x)=>labels.push([text,x]),
+  };
+  const Panel = new Function(...Object.keys(deps),js+';return Panel;')(...Object.values(deps));
+  const ctx = { measureText:s=>({width:s.length*8}),scale(){},save(){},restore(){},drawImage(...args){images.push(args);} };
+  const panel = Object.assign(new Panel(), {
+    visible:true,active:true,composition:0,excluded:new Set(),inlineTips:[],cardLinks:[],
+    paper:{getContext:()=>ctx},scene:{scale:{width:800,height:600}},texture:{setSize(){}},
+    surface:{setSizeToFrame(){}},setVisible(){},setSize(){},draw(){},
+  });
+  const content = '飢餓：\n説明';
+  panel.show(content,[],[],undefined,'Starvation');
+  assert.deepEqual(labels,[['飢餓',38],['説明',8]]);
+  panel.show(content);
+  assert.deepEqual(labels.at(-2),['飢餓',8]);
+  loads[0]({width:64,height:64});
+  assert.equal(images.length,0);
+  panel.show(content,[],[],undefined,'Starvation');
+  loads[1]({width:64,height:64});
+  assert.deepEqual(images[0].slice(1),[8,9,24,24]);
+});
