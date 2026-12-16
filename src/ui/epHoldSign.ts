@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { epHoldFill } from '../models/epHold';
+import { GAME_FONT } from './fonts';
 
 const SCALE = 4;
 const SIZE = 36;
@@ -74,14 +75,14 @@ export class EpHoldSign {
     c.textBaseline = 'middle';
     c.strokeStyle = '#702047';
     c.fillStyle = '#fffaff';
-    const label = (text: string, size: number, outline: number) => {
-      c.font = `900 ${size}px Arial, sans-serif`;
+    const label = (text: string, font: string, outline: number) => {
+      c.font = font;
       c.lineWidth = outline;
       c.strokeText(text, 0, .8, 24);
       c.fillText(text, 0, .8, 24);
     };
-    if (armed || !amount) label('STOP', 11, 1.6);
-    if (amount) label(String(amount), 17, 2.4);
+    if (armed || !amount) label('STOP', '900 11px Arial, sans-serif', 1.6);
+    if (amount) label(String(amount), `17px ${GAME_FONT}`, 2.4);
     const out = this.texture.context;
     out.clearRect(0, 0, this.face.width, this.face.height);
     out.drawImage(this.face, 0, 0);

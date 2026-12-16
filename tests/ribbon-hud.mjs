@@ -222,9 +222,13 @@ function fresh(blocked=()=>false,delay=0,baseRhythm){
 }
 
 test('rearming without changing the amount paints STOP behind the stored number', () => {
- const labels=[];
- const ctx=new Proxy(context,{get:(obj,key)=>key==='fillText'?text=>labels.push(text):obj[key]});
+ const labels=[],fonts=[];
+ const ctx=new Proxy(context,{
+   get:(obj,key)=>key==='fillText'?text=>labels.push(text):obj[key],
+   set:(obj,key,value)=>{if(key==='font')fonts.push(value);obj[key]=value;return true;}
+ });
  const {EpHoldSign}=load('src/ui/epHoldSign.ts',['EpHoldSign'],{
+   GAME_FONT:'test-game-font',
    document:{createElement:()=>({getContext:()=>ctx})},
    ...load('src/models/epHold.ts',['epHoldFill'])
  });
@@ -237,6 +241,7 @@ test('rearming without changing the amount paints STOP behind the stored number'
  sign.show(25,10,false);
  sign.show(0,10,true);
  assert.deepEqual(labels,['25','STOP','25','25','STOP']);
+ assert.deepEqual(fonts,labels.map(text=>text==='STOP'?'900 11px Arial, sans-serif':'17px test-game-font'));
  sign.destroy();hud.destroy();
 });
 
