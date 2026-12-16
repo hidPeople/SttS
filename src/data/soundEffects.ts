@@ -8,7 +8,7 @@ const sigilFiles = heartbeatFiles('sigil');
 
 // assets/se のファイル名（拡張子なし）。重ねる技も同じ素材を共有する。
 export const SE_FILES = {
-  titleNeon: 'titleNeon-B',
+  titleNeon: 'titleNeon-B', newGameStroke: 'hover-A-soft',
   hover: 'hover-B-soft', confirm: 'ok-A', back: 'back-B', menu: 'open-A', endTurn: 'end-A2', turnStart: 'turnStart-A',
   tip: 'hover-D', log: 'open-B', galleryStep: 'hover-C-soft',
   controlOn: 'hover-C-soft', controlOff: 'hover-D',
@@ -192,6 +192,7 @@ export type IntentLoop = { startMs: number; endMs: number; crossfadeMs: number; 
 type Mix = { orgasmOnly?: boolean; group?: string; gapMs?: number; gain?: number; repeatGain?: number; intentLoop?: IntentLoop };
 const hover: Mix = { group: 'hover', gapMs: 100, repeatGain: 0.75 };
 export const SE_MIX: Partial<Record<SoundEffect, Mix>> = {
+  newGameStroke: { gain: 0.83, repeatGain: 0.59, gapMs: 0 },
   hover, handHover: hover, galleryStep: { gapMs: 0, repeatGain: 0.8 },
   confirm: { gain: 0.30 }, back: { gain: 0.48 }, menu: { gain: 0.32 }, log: { gain: 0.40 },
   hideText: { gain: 0.42 }, showText: { gain: 0.48 }, save: { gain: 0.46 },

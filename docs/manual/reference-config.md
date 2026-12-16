@@ -1006,6 +1006,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
 | <code>titleNeon</code> | 必須 | <code>string</code> |  |
+| <code>newGameStroke</code> | 必須 | <code>string</code> |  |
 | <code>hover</code> | 必須 | <code>string</code> |  |
 | <code>confirm</code> | 必須 | <code>string</code> |  |
 | <code>back</code> | 必須 | <code>string</code> |  |
@@ -1274,6 +1275,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>sigil</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>blackLove</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>titleNeon</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>newGameStroke</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>hover</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>confirm</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>back</code> | 任意 | <code>Mix &#124; undefined</code> |  |

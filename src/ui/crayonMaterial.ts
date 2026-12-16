@@ -72,14 +72,18 @@ export function crayonArtwork(w: number, h: number, surface?: CrayonSurface, pap
 function drawStrokes(ctx: CanvasRenderingContext2D, sheet: CanvasImageSource, strokes: Stroke[], progress: number, sweepWidth?: number) {
   const count = strokes.length * Math.min(1, progress);
   const end = sweepWidth ? strokes.length : count;
+  // Each stroke advances monotonically, so the sum changes once per visible update.
+  let step = 0;
   for (let i = 0; i < end; i++) {
     const stroke = strokes[i];
     // Buttons sweep all rows together. End Turn and other effects keep their original stroke order.
     const amount = sweepWidth ? (progress * sweepWidth - stroke.x) / stroke.w : count - i;
     if (amount <= 0) continue;
     const frame = Math.min(frames - 1, Math.floor(amount * frames));
+    step += frame + 1;
     ctx.drawImage(sheet, frame * width, stroke.variant * height, width, height, stroke.x, stroke.y, stroke.w, stroke.h);
   }
+  return step;
 }
 
 /** Compose the paper before painting the text and revealing the finished tip. */
@@ -133,12 +137,12 @@ export function prepareButtonPaint(scene: Phaser.Scene, base: HTMLCanvasElement,
 /** Use the actual strokes of each button for both erasing and laying down wax.
  * The finished texture supplies its original paper grain and hover colour. */
 export function repaintButton(scene: Phaser.Scene, ctx: CanvasRenderingContext2D,
-  old: PaintedButton, fresh: PaintedButton, progress: number): void {
+  old: PaintedButton, fresh: PaintedButton, progress: number): number {
   const { width: w, height: h } = ctx.canvas;
   ctx.clearRect(0, 0, w, h);
   if (progress <= 0 || progress >= 1) {
     ctx.drawImage(progress <= 0 ? old.image : fresh.image, 0, 0, w, h);
-    return;
+    return 0;
   }
   const sheet = scene.textures.get(coverageKey).getSourceImage() as HTMLImageElement;
   ctx.drawImage(old.image, 0, 0, w, h);
@@ -150,12 +154,13 @@ export function repaintButton(scene: Phaser.Scene, ctx: CanvasRenderingContext2D
   const layer = buttonLayer(ctx, w, h);
   const brush = layer.getContext('2d')!;
   brush.clearRect(0, 0, w, h);
-  drawStrokes(brush, sheet, fresh.art.strokes, progress, fresh.art.w);
+  const step = drawStrokes(brush, sheet, fresh.art.strokes, progress, fresh.art.w);
   brush.save();
   brush.globalCompositeOperation = 'source-in';
   brush.drawImage(fresh.pigment ?? fresh.image, 0, 0, w, h);
   brush.restore();
   ctx.drawImage(layer, 0, 0);
+  return step;
 }
 
 function buttonLayer(ctx: CanvasRenderingContext2D, w: number, h: number) {

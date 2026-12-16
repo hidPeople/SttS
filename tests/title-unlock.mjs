@@ -14,16 +14,24 @@ const code = transpile(hold + '\nclass Title { '+methods.join('\n')+' }');
 function setup(ends = [], manual = false) {
   let now = 0, clicks = 0, progress = 0;
   const win = new EventTarget();
+  const sounds=[];
+  const start = key => {
+    sounds.push(key);
+    return () => sounds.push('stop');
+  };
   const settings = { value: { gallery:{clearedPrologueEndingIds:ends}, newGameUnlocked:manual },
     update(patch) {Object.assign(this.value,patch);} };
-  const Title = new Function('performance','window','USER_SETTINGS','EVENT_BATTLES','CRAYON_COLORS',
+  const Title = new Function('performance','window','USER_SETTINGS','EVENT_BATTLES','CRAYON_COLORS','playInterruptibleSe','playSe',
     'const MENU_X=0,MENU_TOP=0,BUTTON_WIDTH=320,BUTTON_HEIGHT=52;'+code+';return Title;')(
-    {now:()=>now},win,settings,{prologue:{victoryConversationId:'prologueAfterBattle'}},{button:1});
+    {now:()=>now},win,settings,{prologue:{victoryConversationId:'prologueAfterBattle'}}, {button:1},start,key=>sounds.push(key));
   const root = {alpha:0.72, add(){},setAlpha(a){this.alpha=a;}};
   const label = {color:'#7a828d', alpha:1, setColor(c){this.color=c;return this;},setAlpha(a){this.alpha=a;}};
   const bg = Object.assign(new EventEmitter(),{displayWidth:320,setInteractive(){},beginFillSweep(color,alpha){
     assert.equal(alpha,0.72);
-    return p=>{progress=p;};
+    return p=>{
+      const changed=Math.floor(p*8)>Math.floor(progress*8);
+      progress=p;return changed;
+    };
   }});
   const scene = Object.assign(new Title(),{input:new EventEmitter(),events:new EventEmitter(),ui:x=>x,
     enableButton(target,action){target.on('pointerup',action);target.on('pointerover',()=>{});},
@@ -33,7 +41,7 @@ function setup(ends = [], manual = false) {
     },showNewGameChoice(){clicks++;}});
   scene.createNewGameButton();
   const pointer = {button:0,leftButtonDown:()=>true};
-  return {scene, bg, win, settings, root, label, press:()=>bg.emit('pointerdown',pointer),
+  return {scene, bg, win, settings, root, label, sounds, press:()=>bg.emit('pointerdown',pointer),
     release(){bg.emit('pointerup',pointer);scene.input.emit('pointerup',pointer);},
     tick(ms){now+=ms;scene.events.emit('postupdate');return progress;},clicks:()=>clicks};
 }
@@ -74,11 +82,28 @@ test('unlock keeps one intact label at locked brightness until the background is
   assert.equal(h.label.alpha*h.root.alpha,1);
 });
 
+test('painting restarts the pencil only on a new stroke frame and ends with one confirmation',()=>{
+  const h=setup();h.press();h.tick(250);h.tick(20);
+  assert.deepEqual(h.sounds,['newGameStroke']);
+  h.tick(250);
+  assert.deepEqual(h.sounds,['newGameStroke','stop','newGameStroke']);
+  h.release();
+  assert.equal(h.sounds.at(-1),'stop');
+  assert.equal(h.bg.listenerCount('destroy'),1);
+  h.sounds.length=0;
+  h.press();h.tick(1000);h.tick(1000);h.tick(2000);h.release();
+  assert.deepEqual(h.sounds,['newGameStroke','stop','confirm']);
+  assert.equal(h.bg.listenerCount('destroy'),0);
+  const early=setup();early.press();early.tick(400);early.bg.emit('destroy');
+  assert.deepEqual(early.sounds,['newGameStroke','stop']);
+});
+
 test('leaving the button, losing focus, or opening a menu cancels the hold',()=>{
   for (const interrupt of [h=>h.bg.emit('pointerout'), h=>h.win.dispatchEvent(new Event('blur')),
     h=>{h.scene.newGameChoice={};}, h=>h.scene.input.emit('gameout')]) {
     const h=setup();h.press();h.tick(1200);interrupt(h);
     assert.equal(h.tick(900),0);
+    assert.deepEqual(h.sounds,['newGameStroke','stop']);
     assert.equal(h.settings.value.newGameUnlocked,false);
     assert.equal(h.bg.listenerCount('pointerup'),0);
   }

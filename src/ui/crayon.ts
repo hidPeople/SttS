@@ -100,7 +100,7 @@ export class CrayonPatch extends Phaser.GameObjects.Image {
   }
 
   /** Scrub a left-to-right repaint without rebuilding either texture on each frame. */
-  beginFillSweep(color: number, oldAlpha = 1): (progress: number) => void {
+  beginFillSweep(color: number, oldAlpha = 1): (progress: number) => boolean {
     const { canvas, context } = this.canvasTexture;
     const original = paintCanvas(canvas.width, canvas.height);
     // Only the old paint is translucent. The untouched side must stay as dim as it was.
@@ -109,20 +109,24 @@ export class CrayonPatch extends Phaser.GameObjects.Image {
     old.drawImage(canvas, 0, 0);
     const pigment = this.resolvedColor(color);
     const sweep = prepareButtonPaint(this.scene, original, this.artwork, pigment);
-    sweep.paint(context, 0);
+    let step = sweep.paint(context, 0);
     this.canvasTexture.refresh();
     return progress => {
       if (progress <= 0) {
         this.renderFrame?.();
-        return;
+        return false;
       }
-      sweep.paint(context, progress);
+      const next = sweep.paint(context, progress);
       this.canvasTexture.refresh();
       if (progress >= 1) {
         this.artwork = sweep.art;
         this.paintColor = color;
         this.targetColor = pigment;
+        return false;
       }
+      const advanced = next > step;
+      step = next;
+      return advanced;
     };
   }
 

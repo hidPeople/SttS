@@ -71,9 +71,11 @@ test('button repaint prepares fresh strokes once and retains them throughout the
   draws.length=0;
   sweep.paint(ctx,0);
   assert.equal(draws[0].image,base);
-  sweep.paint(ctx,.25);
-  sweep.paint(ctx,.75);
-  assert.equal(draws.filter(d=>d.image===pigment && d.op==='source-in').length,2);
+  const first = sweep.paint(ctx,.25);
+  assert.ok(first > 0);
+  assert.equal(sweep.paint(ctx,.25), first);
+  assert.ok(sweep.paint(ctx,.75) > first);
+  assert.equal(draws.filter(d=>d.image===pigment && d.op==='source-in').length,3);
   assert.ok(!draws.some(d=>d.image===sweep.ink),'intermediate frames never mask the finished translucent edges again');
   assert.ok(!draws.some(d=>d.image===paper));
   sweep.paint(ctx,1);

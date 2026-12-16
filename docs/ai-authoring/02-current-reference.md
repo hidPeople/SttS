@@ -1917,7 +1917,7 @@ const BGM_BINDINGS = {
 
 se 配列の各要素にIDを指定します。複数は同時再生です。
 
-titleNeon、hover、confirm、back、menu、endTurn、turnStart、tip、log、galleryStep、controlOn、controlOff、touchHead、touchBody、gruntSelect、machineIdle、machinePiston、footsteps、walk、cellStep、tvNoise、enemyRelease、swallow、hideText、showText、save、draw、handHover、use、discard、vanish、deny、queueCard、unqueueCard、buff、strongDebuff、debuff、miss、hpHeal、statusClear、blockGain、blockGuard、blockBreak、strike、crescent、slice、overflowA、overflow、overflowD、sigil、orgasmSigil、blackLove、love、loveMany、fizz、thick、magic、splash、waterBag、heavySplash、suction、spray、acidFoam、honey、deepSoak、moltenFilm、slurp、glide、pushThrough、spiral、torrent、slimyRise、waterWall、colonyCall、twinVortex、boilingSea、muffledSpray、muffledSuction、muffledGurgle、wetThread、lowSuction、lowDoubleGulp、twinSuction、lowTwinSuction、muffledDoubleGulp、deepDoubleGulp、smallPop、wetPop、stickyDrop、bouncingSplash、wetWriggle、gulpPop、stickyFilm、lowMurmur、squeak、deepGurgle、risingSwirl、muffledPush、slimeIntrusion、slimeInfestation、slimeWet
+titleNeon、newGameStroke、hover、confirm、back、menu、endTurn、turnStart、tip、log、galleryStep、controlOn、controlOff、touchHead、touchBody、gruntSelect、machineIdle、machinePiston、footsteps、walk、cellStep、tvNoise、enemyRelease、swallow、hideText、showText、save、draw、handHover、use、discard、vanish、deny、queueCard、unqueueCard、buff、strongDebuff、debuff、miss、hpHeal、statusClear、blockGain、blockGuard、blockBreak、strike、crescent、slice、overflowA、overflow、overflowD、sigil、orgasmSigil、blackLove、love、loveMany、fizz、thick、magic、splash、waterBag、heavySplash、suction、spray、acidFoam、honey、deepSoak、moltenFilm、slurp、glide、pushThrough、spiral、torrent、slimyRise、waterWall、colonyCall、twinVortex、boilingSea、muffledSpray、muffledSuction、muffledGurgle、wetThread、lowSuction、lowDoubleGulp、twinSuction、lowTwinSuction、muffledDoubleGulp、deepDoubleGulp、smallPop、wetPop、stickyDrop、bouncingSplash、wetWriggle、gulpPop、stickyFilm、lowMurmur、squeak、deepGurgle、risingSwirl、muffledPush、slimeIntrusion、slimeInfestation、slimeWet
 
 ## フレーバー呼出し配置の監査表
 
@@ -2004,17 +2004,17 @@ titleNeon、hover、confirm、back、menu、endTurn、turnStart、tip、log、ga
 
 ## 参照元と更新
 
-ソース指紋: `6ca3297bf58fff57cafa73e6134164b4b5a6b3871ec3ac3bce5427db9f6516f3`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `534d75eca481c761547f4455833b48bb6991b3292cfb36a816d00a38131d3e78`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
 | 参照元 | SHA256 |
 | --- | --- |
 | docs/manual/assets.md | ca0ef07f99d53e217e57f01e95ba96724f207d90cd39da741c601f233256a1f8 |
-| docs/manual/audio.md | 03f62be0fc2d7a866d133c4e5f43ae7effe3305d4daf7b735225ffd194fc5b38 |
+| docs/manual/audio.md | 8861aaaf7978e3864d3cc3dcd1169bb8ebe9b1a14de59a58699901784c16709a |
 | docs/manual/cards.md | 4dd482f14926928c84b691ceff127e19d2a68625626390a907f94580d4bbdf15 |
 | docs/manual/combatants.md | 334eca0d38619d5917814780f095271bc6ca24d9b8c09bdfb073052b8248eeae |
-| docs/manual/editor.md | 885ac83726797b58eae7d5278602b53e4c509e161b80e1577353dd76ab154581 |
+| docs/manual/editor.md | 39e65c597bd750686552d1f3c50df4be5af5e8e67b9df38019f9c25a6dcc3b2f |
 | docs/manual/effects.md | 332dfe7c74a1d62e28873a677f4e9f736e7593434753a2cbb16ff660ae44c819 |
 | docs/manual/events.md | 9470804d404c0ec0fd718c76a43d1a2634f294218d5b1f61f614f47d7d2f56e2 |
 | docs/manual/presentation.md | d1ce7c9223d57d4ef9889afc3e25c44d3c80658e25581b3e4324a17cd60911cd |
@@ -2030,7 +2030,7 @@ titleNeon、hover、confirm、back、menu、endTurn、turnStart、tip、log、ga
 | src/data/playerStates.ts | f031985aa216f674fa823b9ed67edf6b6caacac5694912d27460b87a67ccfd31 |
 | src/data/portraitTouch.ts | 7cfb354296094b1c758dc7bae226d9b3c1028538a31a606c6d2f041a4043984b |
 | src/data/relics.ts | b6cb32ca2a111409d6a3315a29896e6d955a0c0951c5dd25e9ea4e9b2e98c8f9 |
-| src/data/soundEffects.ts | 6ff3a416d7db405b0067c87f8fd7e03de76bda6f58112d74867ac9e1f17a413d |
+| src/data/soundEffects.ts | 1ed5859fa62ec2a73eb02bce9a18b2a79cd96cd711828359cef7cbfbb445d892 |
 | src/data/statuses.ts | 31adc88d6fcbd4d3437b3606c6eda2d4966ca0bf78cb3e39776e1b724b6623bb |
 | src/models/bgm.ts | e1f0837cba52009d09dfb0b6c742f6146e268cdfe25d7cb5b3f30ebafa158171 |
 | src/models/comboRules.ts | c7804360e27ea2af1d1731a83ec288654ce52930ed29a91fe836e4100423bdf5 |

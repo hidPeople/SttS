@@ -36,6 +36,9 @@ test('intent loops have usable crossfades and millisecond controls',()=>{
  const model=analyze(program,root,soundFile);
  assert.deepEqual(validateIntentLoops(model),[]);
  const mix=model.declarations.find(d=>d.name==='SE_MIX').node;
+ const stroke=mix.entries.find(e=>e.key==='newGameStroke').node;
+ assert.deepEqual(stroke.entries.map(e=>e.key).sort(),['gain','gapMs','repeatGain']);
+ for(const {key} of stroke.entries) assert.deepEqual(numericPolicy(key,{declaration:'SE_MIX'}),{step:key==='gapMs'?1:0.01,min:0});
  const loop=mix.entries.find(e=>e.key==='machinePiston').node.entries.find(e=>e.key==='intentLoop').node;
  for(const entry of loop.entries){
    const policy=numericPolicy(entry.key,{declaration:'SE_MIX'});

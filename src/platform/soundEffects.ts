@@ -24,7 +24,7 @@ export class SoundEffects {
     refresh();
     this.unsubscribe = USER_SETTINGS.subscribe(refresh);
     // Decode the ignition cue alongside the title artwork, before the first frame.
-    for (const key of ['titleNeon', 'hover', 'confirm', 'back', 'menu'] as const) void this.buffer(key);
+    for (const key of ['titleNeon', 'newGameStroke', 'hover', 'confirm', 'back', 'menu'] as const) void this.buffer(key);
   }
 
   private buffer(key: SoundEffect, loop?: IntentLoop): Promise<AudioBuffer | undefined> {
@@ -82,7 +82,7 @@ export class SoundEffects {
       (this.pendingPlays > 0 || this.activeLoops.size > 0 || this.context.currentTime < this.playingUntil);
   }
 
-  async play(cue: SoundCue, gain = 1, signal?: AbortSignal, history?: IntentSoundHistory): Promise<number | undefined> {
+  async play(cue: SoundCue, gain = 1, signal?: AbortSignal, history?: IntentSoundHistory, stopOnAbort = false): Promise<number | undefined> {
     const ctx = this.context;
     if (ctx.state !== 'running' || !this.output.gain.value) return;
     let take: SoundTake | undefined;
@@ -126,7 +126,16 @@ export class SoundEffects {
       const level = ctx.createGain();
       level.gain.value = gain * repeat * (SE_MIX[layer.sound]?.gain ?? 1) * (layer.gain ?? 1);
       source.connect(level).connect(this.output);
-      source.onended = () => { source.disconnect(); level.disconnect(); };
+      if (stopOnAbort && signal) {
+        const stop = () => {
+          const at = ctx.currentTime;
+          level.gain.setValueAtTime(level.gain.value, at);
+          level.gain.linearRampToValueAtTime(0, at + 0.005);
+          source.stop(at + 0.005);
+        };
+        signal.addEventListener('abort', stop, { once: true });
+        source.onended = () => { signal.removeEventListener('abort', stop); source.disconnect(); level.disconnect(); };
+      } else source.onended = () => { source.disconnect(); level.disconnect(); };
       const delay = layer.delayMs ?? 0;
       const start = now + delay / 1000;
       const duration = Math.min(buffer.duration, (layer.durationMs ?? Infinity) / 1000);
@@ -186,6 +195,13 @@ export function isSePlaying(): boolean {
 
 export function playSe(cue?: SoundCue, gain = 1, history?: IntentSoundHistory): void {
   if (cue) void player?.play(cue, gain, undefined, history);
+}
+
+/** Cancel both a pending decode and an already audible short UI cue. */
+export function playInterruptibleSe(key: SoundEffect): () => void {
+  const controller = new AbortController();
+  void player?.play(key, 1, controller.signal, undefined, true);
+  return () => controller.abort();
 }
 
 export function loopIntentSe(key: SoundEffect, loop: IntentLoop): (() => void) | undefined {

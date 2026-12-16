@@ -15,6 +15,7 @@ test('all configured cues have real MP3 assets and the selected softened takes',
   assert.deepEqual(['hover','handHover','draw','discard','vanish'].map(key => SE_FILES[key]),
     ['hover-B-soft','lift-A-soft','draw-A-soft','discard-A-soft','vanish-A-soft']);
   assert.equal(SE_FILES.titleNeon,'titleNeon-B');
+  assert.equal(SE_FILES.newGameStroke,'hover-A-soft');
   assert.equal(SE_FILES.slimeIntrusion, 'se_monster_voice03');
   assert.equal(SE_FILES.slimeInfestation, 'se_monster_slime');
   assert.deepEqual(SE_FILES.slimeWet, ['02','03','06','07','10','11'].map(id=>'se_kucha'+id));
@@ -329,6 +330,29 @@ test('two simultaneous footsteps fade together at 3s without truncating ordinary
     assert.deepEqual(starts,[[1,0,3],[1,0,3],[1]]);
     assert.deepEqual(fades,[[0,4],[0,4]]);
   } finally { audio.dispose(); }
+});
+
+test('stroke cancellation suppresses late starts and stops only the current stroke',async t=>{
+  const starts=[],stops=[];
+  const context={state:'running',currentTime:1,
+    createGain:()=>({gain:{value:1,setValueAtTime(){},linearRampToValueAtTime(){}},connect(){},disconnect(){}}),
+    createBufferSource:()=>({connect(n){return n;},start(){starts.push(this.buffer.name);},stop(at){stops.push([this.buffer.name,at]);}}),
+    async decodeAudioData(data){return {duration:.065,name:Buffer.from(data).toString()};}};
+  const urls=Object.fromEntries(Object.values(SE_FILES).flat().map(name=>[name,'data:text/plain,'+name]));
+  const audio=new SoundEffects(context,urls);
+  t.after(()=>audio.dispose());
+  const cancelled=new AbortController();
+  const pending=audio.play('newGameStroke',1,cancelled.signal,undefined,true);
+  cancelled.abort();
+  await pending;
+  assert.deepEqual(starts,[]);
+  const stroke=new AbortController();
+  await audio.play('newGameStroke',1,stroke.signal,undefined,true);
+  context.currentTime=1.02;
+  stroke.abort();
+  await audio.play('confirm');
+  assert.deepEqual(starts,['hover-A-soft','ok-A']);
+  assert.deepEqual(stops,[['hover-A-soft',context.currentTime+.005]]);
 });
 
 test('intent loop crossfades once, sustains on the audio clock and stops after the action fade',async t=>{

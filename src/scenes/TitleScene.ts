@@ -1,7 +1,7 @@
 import { bindHoldUnlock } from '../ui/holdUnlock';
 import { beginTitleIgnition, playTitleLogo, preloadTitleLogo } from '../ui/titleLogo';
 import { openPanel, startScreen, type EntranceImage } from '../ui/navigation';
-import { playSe } from '../platform/soundEffects';
+import { playInterruptibleSe, playSe } from '../platform/soundEffects';
 import { BGM } from '../platform/bgm';
 import { desktopQuitAction } from '../platform/desktopStorage';
 import { createMenuSettings } from '../ui/menuSettings';
@@ -151,7 +151,10 @@ export class TitleScene extends Phaser.Scene {
       bg.setInteractive(); // Only a hold target. No button sounds or keyboard navigation yet.
       bindHoldUnlock(this, bg, 2000, () => !this.opening && !this.newGameChoice,
         () => this.beginUnlockPaint(root, bg, text),
-        () => USER_SETTINGS.update({ newGameUnlocked: true }),
+        () => {
+          USER_SETTINGS.update({ newGameUnlocked: true });
+          playSe('confirm');
+        },
         () => this.enableButton(bg, action, 'confirm'));
     }
     return button;
@@ -163,8 +166,18 @@ export class TitleScene extends Phaser.Scene {
     // Keep the original text above the paint, as on a normal menu press.
     label.setAlpha(lockedAlpha);
     root.setAlpha(1);
+    let stopStroke: (() => void) | undefined;
+    const stop = () => stopStroke?.();
+    bg.once('destroy', stop);
     return (progress: number) => {
-      paint(progress);
+      const advanced = paint(progress);
+      if (progress === 0 || progress >= 1) {
+        bg.off('destroy', stop);
+        stop();
+      } else if (advanced) {
+        stop();
+        stopStroke = playInterruptibleSe('newGameStroke');
+      }
       if (progress === 0) {
         root.setAlpha(lockedAlpha);
         label.setAlpha(1);

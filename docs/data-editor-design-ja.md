@@ -180,6 +180,8 @@ BattleFlavorLine.conditionsは型から生成する任意のConditionDefinition�
 
 ## BGM
 
+SE_MIX の newGameStroke（ニューゲーム解放の筆音）も共通の gain・repeatGain・gapMs の数値フォームとヘルプを使う。タイトルの長押し演出と音の同期はプレビュー対象外。
+
 SE_MIX の intentLoop は汎用数値フォームを使う。保存前に4項目の整数・範囲とループ長に対する重ね時間を検査する。MP3の長さはデコード時に照合し、試聴は別の技別比較ページで行う。
 
 効果音の初期値 defaultSe は他の音量と共通の数値フォーム・検証を使う。soundEffects.ts のカード予約・解除を含む音源、敵選択音、技単位の攻撃音（attackSounds）、EP放出音、状態の付与・解除・発動音、汚れの付着音の対応表（SE_FILES、ENEMY_SELECTION_SOUNDS、statusSoundOverrides、STATUS_REMOVAL_SOUNDS、STATUS_TRIGGER_SOUNDS、OVERLAY_SOUNDS）、SoundCue の候補抽選と重ね音、REPEAT_INTENT_UNTIL_APPLIED の対象状態、防御音の遅延（BLOCK_SOUND_GAP_MS、ミリ秒）はコード側で管理し、BGM選択候補・ボイス区間・プレビューの対象には含めない。
