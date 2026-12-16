@@ -89,7 +89,7 @@ import { restrictionText, cardCategoryColor } from '../data/cardCategories';
 import { CARD_DEFINITIONS, createDeckDefinitions } from '../data/cards';
 // DEBUG_MODE_START
 import { installBattleAudioMonitor } from '../debug/battleAudio';
-import { appendDebugSettingsButtons, debugEncounterThreat } from '../debug/debugMode';
+import { appendDebugSettingsButtons, debugEncounterThreat, installDebugTurnRewind } from '../debug/debugMode';
 // DEBUG_MODE_END
 import { ENEMY_AFTERSHOCKS_OVERLOAD, ENEMY_DEFINITIONS, ENEMY_ORGASM_AFTERSHOCKS_INTENT } from '../data/enemies';
 import { ENEMY_SPRITES } from '../data/enemySprites';
@@ -115,6 +115,7 @@ import { RUN_STATE, MAX_ENCOUNTER_ENEMIES, currentEncounterThreat, resetRunState
 import { markedPart, defeatMarkTip } from '../models/defeat';
 import { snapshotRunState, restoreRunState, sensitivityLevelForProgress } from '../models/RunState';
 import { retryableBattleAutoSave, RUN_SAVES } from '../models/runSaves';
+import { BattleTurnHistory } from '../models/battleTurnHistory';
 import type { BattleSceneSaveState, PlayerBattleSnapshot } from '../models/battleSave';
 import { BattleVoice } from '../platform/battleVoice';
 import {
@@ -345,6 +346,7 @@ export const PLAYER_EFFECT_Y = 456;
 
 export class BattleScene extends Phaser.Scene {
   private resumeState?: BattleSceneSaveState;
+  private turnHistory!: BattleTurnHistory;
   private rngState = 1;
   private readonly battleRandom = (): number => {
     this.rngState = (Math.imul(this.rngState, 1664525) + 1013904223) >>> 0;
@@ -552,12 +554,18 @@ export class BattleScene extends Phaser.Scene {
 
   private openingConversation?: string;
 
-  init(data: { openingConversation?: string; resumeState?: BattleSceneSaveState; initialRngState?: number; freshRun?: boolean; bgm?: string | null } = {}): void {
+  init(data: { openingConversation?: string; resumeState?: BattleSceneSaveState; turnHistory?: BattleTurnHistory; initialRngState?: number; freshRun?: boolean; bgm?: string | null } = {}): void {
     this.initialBgm = data.bgm;
+    this.restartBgm = data.bgm !== undefined && !data.turnHistory;
     // A fresh run must not inherit event-battle state restored by a previously loaded save.
     if (data.freshRun) resetRunState();
     const resumeState = data.freshRun ? undefined : data.resumeState;
     this.resumeState = resumeState;
+    this.turnHistory = data.turnHistory ?? new BattleTurnHistory();
+    // A regular load starts a new timeline at the exact saved position.
+    if (!data.turnHistory && resumeState) {
+      this.turnHistory.record({ run: snapshotRunState(), sceneState: structuredClone(resumeState), bgm: data.bgm });
+    }
     this.openingConversation = resumeState ? undefined : data.openingConversation;
     if (!resumeState) RUN_SAVES.invalidateRetry();
     const rngSeed = resumeState?.rngState ?? data.initialRngState ?? ((Math.random() * 0xffffffff) >>> 0);
@@ -565,6 +573,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private initialBgm?: string | null;
+  private restartBgm = false;
   private preparedEnemies: Enemy[] = [];
 
   preload(): void {
@@ -574,7 +583,7 @@ export class BattleScene extends Phaser.Scene {
     // DEBUG_MODE_START
     encounterThreat = debugEncounterThreat(encounterThreat);
     // DEBUG_MODE_END
-    void BGM.play(this.initialBgm !== undefined ? this.initialBgm : battleBgm(RUN_STATE.stage, encounterThreat, RUN_STATE.eventBattleId), this.initialBgm !== undefined);
+    void BGM.play(this.initialBgm !== undefined ? this.initialBgm : battleBgm(RUN_STATE.stage, encounterThreat, RUN_STATE.eventBattleId), this.restartBgm);
     this.preparedEnemies = this.createEncounterEnemies(encounterThreat);
     this.enemies = this.preparedEnemies;
     this.restorePlayerForBattle();
@@ -750,12 +759,13 @@ export class BattleScene extends Phaser.Scene {
     });
     this.setPlayerEpReserveValue(this.playerEpReserveValue, this.playerEffectiveMaxEp(), false);
 
-    this.voiceTurn = this.resumeState?.voiceTurn ?? {paid:0, hpDamage:0};
+    this.voiceTurn = this.resumeState?.voiceTurn ? { ...this.resumeState.voiceTurn } : {paid:0, hpDamage:0};
     this.voiceConnectionAdded = false;
     this.victoryVoice = undefined;
     this.voice = new BattleVoice(event => this.voiceFacts(event));
     // DEBUG_MODE_START
     installBattleAudioMonitor(this, this.voice);
+    installDebugTurnRewind(this);
     // DEBUG_MODE_END
     this.voice.refreshBase();
     this.events.once('shutdown', () => {
@@ -860,8 +870,7 @@ export class BattleScene extends Phaser.Scene {
     this.setEndTurnEnabled(saved.canEndTurn && saved.isPlayerTurn);
   }
 
-  private captureRunSave() {
-    this.persistRunVitals();
+  private captureBattleState(): BattleSceneSaveState {
     const player: PlayerBattleSnapshot = {
       hp: this.player.hp, ep: this.player.ep, block: this.player.block, statuses: [...this.player.statuses],
       epResidue: this.playerBars.ribbon.snapshotResidue(),
@@ -872,7 +881,7 @@ export class BattleScene extends Phaser.Scene {
       epDamageRecords: this.player.epDamageRecords.map(record => ({ ...record, parts: [...record.parts] })),
       lastEpDamageParts: [...this.player.lastEpDamageParts],
     };
-    const sceneState: BattleSceneSaveState = {
+    return {
       voiceTurn: {...this.voiceTurn},
       rngState: this.rngState,
       statusRuntime: this.statusRuntime.snapshot([this.player, ...this.enemies]),
@@ -896,8 +905,32 @@ export class BattleScene extends Phaser.Scene {
           variant: definition.id as 'pullout' | 'purge' | 'wriggleFree' };
       }),
     };
+  }
+
+  private rememberTurnStart(): void {
+    const run = snapshotRunState();
+    this.persistRunVitals(run);
+    this.turnHistory.record({ run, sceneState: this.captureBattleState(), bgm: BGM.state.id });
+  }
+
+  public rewindTurn(): boolean {
+    if (!this.sys.isActive() || !this.canCaptureBattleSave() || !this.canRequestBattleAction()
+        || this.portraitTouchBusy || isNavigationInProgress(this.game)) return false;
+    const start = this.turnHistory.rewind(this.statusRuntime.turn, this.cardsPlayedThisTurn);
+    if (!start) return false;
+
+    // Phaser restarts on the next frame. Block duplicate inputs until the scene is rebuilt.
+    this.isAnimating = true;
+    this.canEndTurn = false;
+    restoreRunState(start.run);
+    this.scene.restart({ resumeState: start.sceneState, bgm: start.bgm, turnHistory: this.turnHistory });
+    return true;
+  }
+
+  private captureRunSave() {
+    this.persistRunVitals();
     return {
-      bgm: BGM.state.id, floor: RUN_STATE.stage, scene: 'battle' as const, run: snapshotRunState(), sceneState,
+      bgm: BGM.state.id, floor: RUN_STATE.stage, scene: 'battle' as const, run: snapshotRunState(), sceneState: this.captureBattleState(),
       preview: {
         kind: 'battle' as const, hp: this.player.hp, maxHp: this.player.maxHp,
         ep: this.player.ep, maxEp: this.playerEffectiveMaxEp(), turn: this.statusRuntime.turn,
@@ -905,8 +938,8 @@ export class BattleScene extends Phaser.Scene {
     };
   }
 
-  persistRunVitals(): void {
-    RUN_STATE.portraitMarks = this.portraitOverlay.snapshot();
+  persistRunVitals(target = RUN_STATE): void {
+    target.portraitMarks = this.portraitOverlay.snapshot();
     saveRunVitals(
       this.player.hp,
       this.player.ep,
@@ -917,6 +950,7 @@ export class BattleScene extends Phaser.Scene {
       this.player.recentOrgasmByPart,
       this.remainingPlayerStatuses(),
       this.player.statusActiveTurns,
+      target,
     );
   }
 
@@ -7336,6 +7370,7 @@ export class BattleScene extends Phaser.Scene {
     playSe('turnStart');
     this.updateHud();
     this.addPlayerActionReadySpacing();
+    this.rememberTurnStart();
   }
 
   private flashEnemy(enemy = this.enemy): void {

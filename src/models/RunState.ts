@@ -199,16 +199,17 @@ export function saveRunVitals(
   playerRecentOrgasmByPart: EpPartRecord,
   playerStatuses: SavedStatus[] = [],
   playerStatusActiveTurns: Partial<Record<StatusEffect, number>> = {},
+  target = RUN_STATE,
 ): void {
-  RUN_STATE.playerHp = playerHp;
-  RUN_STATE.playerEp = playerEp;
-  RUN_STATE.playerOrgasmCount = playerOrgasmCount;
-  RUN_STATE.playerEpReserveValue = playerEpReserveValue;
-  RUN_STATE.playerEpDamageByPart = cloneEpPartRecord(playerEpDamageByPart);
-  RUN_STATE.playerOrgasmByPart = cloneEpPartRecord(playerOrgasmByPart);
-  RUN_STATE.playerRecentOrgasmByPart = cloneEpPartRecord(playerRecentOrgasmByPart);
-  RUN_STATE.playerStatuses = [...playerStatuses];
-  RUN_STATE.playerStatusActiveTurns = { ...playerStatusActiveTurns };
+  target.playerHp = playerHp;
+  target.playerEp = playerEp;
+  target.playerOrgasmCount = playerOrgasmCount;
+  target.playerEpReserveValue = playerEpReserveValue;
+  target.playerEpDamageByPart = cloneEpPartRecord(playerEpDamageByPart);
+  target.playerOrgasmByPart = cloneEpPartRecord(playerOrgasmByPart);
+  target.playerRecentOrgasmByPart = cloneEpPartRecord(playerRecentOrgasmByPart);
+  target.playerStatuses = [...playerStatuses];
+  target.playerStatusActiveTurns = { ...playerStatusActiveTurns };
 }
 
 export function currentEncounterThreat(): number {

@@ -13,7 +13,7 @@ try {
   }
 } finally { await server.close(); }
 const source = ts.createSourceFile('debugMode.ts', fs.readFileSync('src/debug/debugMode.ts', 'utf8'), ts.ScriptTarget.Latest, true);
-const names = ['installTitleDebugSequence', 'installDebugBarControls', 'setPlayerEpForDebug', 'setPlayerEpFloorForDebug', 'setPlayerEpReserveForDebug',
+const names = ['installDebugTurnRewind', 'installTitleDebugSequence', 'installDebugBarControls', 'setPlayerEpForDebug', 'setPlayerEpFloorForDebug', 'setPlayerEpReserveForDebug',
   'selectDebugStat', 'syncSensitivityForDebug', 'setSensitivityLevelForDebug', 'sensitivityLevelForDebug', 'setMutableNumber',
   'applyStrongDebugPreset', 'applySensitivityDebugPreset', 'addAllRelicsForDebug', 'refreshBattleScene', 'refreshRelicsForDebug', 'createDebugPanel'];
 const declarations = source.statements.filter(node => names.includes(node.name?.text)
@@ -25,6 +25,11 @@ deps.Phaser = { Math: { Clamp: (value, min, max) => Math.max(min, Math.min(max, 
 Object.assign(deps, { playSe() {}, isDebugMode: () => enabled, RUN_STATE: run, GAME_FONT: 'test', showSettingsMenuFromDebug: scene => scene.showSettingsMenu() });
 const debugState = { enabled: false };
 Object.assign(deps, { DEBUG_FEATURES_AVAILABLE: true, DEBUG_STATE: debugState, showDebugActivated() {} });
+const keys = new EventEmitter();
+deps.window = {addEventListener:(type,fn,capture)=>{assert.equal(capture,true);keys.on(type,fn);},
+  removeEventListener:(type,fn,capture)=>{assert.equal(capture,true);keys.off(type,fn);}};
+deps.HTMLElement=class {};
+deps.enemyLoadsInProgress=new WeakSet();
 const api = new Function(...Object.keys(deps), `${code}; return { ${names.join(',')} };`)(...Object.values(deps));
 const player = () => new deps.Player(deps.PLAYER_DEFINITION);
 const scene = () => ({ player: player() });
@@ -277,4 +282,25 @@ test('presets cannot mutate state when debug mode is disabled', () => {
     api.applyStrongDebugPreset(s); api.applySensitivityDebugPreset(s); api.addAllRelicsForDebug(s);
     assert.equal(JSON.stringify(s.player), before);
   } finally { enabled = true; }
+});
+
+test('Ctrl+Z is debug-only, runs before Z confirmation and detaches on restart',()=>{
+  let top, rewinds=0, blocked=0;
+  const s={game:{scene:{getScenes:()=>[top]}},events:new EventEmitter(),rewindTurn:()=>rewinds++};
+  top=s;
+  const press=overrides=>keys.emit('keydown',{code:'KeyZ',ctrlKey:true,preventDefault(){},
+    stopImmediatePropagation(){blocked++;},...overrides});
+  enabled=false;
+  api.installDebugTurnRewind(s);press();
+  assert.equal(keys.listenerCount('keydown'),0);
+  enabled=true;
+  api.installDebugTurnRewind(s);
+  press({ctrlKey:false});press({shiftKey:true});press({code:'KeyX'});
+  top={};press();top=s;
+  assert.equal(blocked,0);
+  press();press({repeat:true});
+  assert.equal(rewinds,1);assert.equal(blocked,2);
+  s.events.emit('shutdown');press();
+  assert.equal(keys.listenerCount('keydown'),0);
+  assert.equal(rewinds,1);
 });

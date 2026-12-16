@@ -7,7 +7,7 @@ import ts from 'typescript';
 const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
 try {
-  for (const name of ['models/defeat', 'models/cardOrder', 'data/statuses', 'data/conversations', 'models/comboRules', 'models/runSaves', 'models/saveCompatibility', 'models/storageErrors', 'models/RunState', 'models/Deck', 'models/Combatants', 'models/statusRuntime', 'models/tutorialTips', 'data/player', 'data/enemies', 'data/cards', 'data/tutorialTips']) {
+  for (const name of ['models/defeat', 'models/cardOrder', 'data/statuses', 'data/conversations', 'models/comboRules', 'models/runSaves', 'models/battleTurnHistory', 'models/saveCompatibility', 'models/storageErrors', 'models/RunState', 'models/Deck', 'models/Combatants', 'models/statusRuntime', 'models/tutorialTips', 'data/player', 'data/enemies', 'data/cards', 'data/tutorialTips']) {
     Object.assign(m, await server.ssrLoadModule(`/src/${name}.ts`));
   }
   const { RunSaveStore, RUN_SAVES, retryableBattleAutoSave, normalizeSave, SAVE_VERSION, createInitialRunState,
@@ -432,5 +432,97 @@ try {
   assert.deepEqual(h.displayedHand, []); assert.equal(h.canEndTurn, true);
   assert.equal(h.dormantSigilTouchCount, 0);
   assert.deepEqual(h.deck.discardPile.map(card => card.uid), state.deck.hand.map(card => card.uid));
+  // Exercise live turn capture and the same scene restart as Ctrl+Z, without writing a save.
+  const methods = ['init','rememberTurnStart','captureBattleState','persistRunVitals','remainingPlayerStatuses',
+    'canCaptureBattleSave','canRequestBattleAction','rewindTurn'].map(name=>member(name).getText(source)).join('\n');
+  const rewindCode = ts.transpileModule('class Battle { '+methods+' }',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
+  const deps = { ...m, BGM:{state:{id:'battle'}}, isNavigationInProgress:()=>false };
+  const Battle = new Function(...Object.keys(deps),rewindCode+';return Battle;')(...Object.values(deps));
+  const battle = new Battle();
+  let restart;
+  m.restoreRunState(run);
+  const beforeAuto = RUN_SAVES.get(0), beforeRewindGeneration = RUN_SAVES.retryGeneration;
+  battle.init({resumeState:structuredClone(state)});
+  assert.equal(state.cardsPlayedThisTurn,2);
+  Object.assign(battle, {
+    sys:{isActive:()=>true}, scene:{restart:data=>{restart=data;}}, isModalOpen:()=>false,
+    queuedCards:[],comboActions:[],isPlayerTurn:true,canEndTurn:true,cardsPlayedThisTurn:0,
+    statusRuntime:clock, player, enemies, deck, selectedEnemyIndex:1, playerEpReserveValue:0,
+    completedTurnEvents:new Map(),overlayStatusesThisTurn:new Set(),voiceTurn:{paid:1,hpDamage:0},
+    comboRelics:new m.ComboRelics(), playerBars:{ribbon:{snapshotResidue:()=>({wet:1})}},
+    portraitOverlay:{snapshot:()=>[]},enemyViewFor:()=>undefined,counterCardTargetEnemy:()=>undefined,
+  });
+  const advance = () => {
+    clock.advance(player,enemies,0);
+    battle.cardsPlayedThisTurn=0;
+    battle.rngState = 100 + clock.turn;
+    player.energy = clock.turn;
+    m.RUN_STATE.battleLogs.push({id:clock.turn,text:'turn '+clock.turn,kind:'system'});
+    battle.rememberTurnStart();
+  };
+  const resume = () => {
+    assert.ok(restart);
+    const data=restart; restart=undefined;
+    battle.init(data);
+    assert.equal(battle.restartBgm,false,'rewinding should not restart the same music');
+    Object.assign(battle,{cardsPlayedThisTurn:data.resumeState.cardsPlayedThisTurn,canEndTurn:true,isAnimating:false});
+    clock.restore(data.resumeState.statusRuntime,[player,...enemies]);
+    return data.resumeState;
+  };
+  clock.restore(state.statusRuntime,[player,...enemies]);
+  battle.cardsPlayedThisTurn=state.cardsPlayedThisTurn;
+  assert.equal(battle.rewindTurn(),false,'no earlier history immediately after loading');
+  battle.cardsPlayedThisTurn++;
+  assert.equal(battle.rewindTurn(),true);
+  assert.deepEqual(resume(),state,'an additional play rewinds to the exact mid-turn save');
+  assert.equal(battle.rewindTurn(),false,'restoring the save preserves its original card count');
+  advance();
+  assert.equal(battle.rewindTurn(),true);
+  assert.deepEqual(resume(),state,'the following turn can return to the mid-turn save');
+  assert.equal(battle.rewindTurn(),false);
+  advance();
+  battle.cardsPlayedThisTurn=1;
+  assert.equal(battle.rewindTurn(),true);
+  assert.equal(resume().turn,state.turn+1);
+  assert.equal(battle.rewindTurn(),true);
+  assert.deepEqual(resume(),state,'two-step rewind also reaches the loaded position');
+  advance();
+  advance(); advance();
+  const turn=clock.turn;
+  battle.cardsPlayedThisTurn=2;
+  battle.voiceTurn.paid=8;
+  player.energy=0;
+  const removed=deck.hand.pop();
+  m.RUN_STATE.battleLogs.push({id:99,text:'played',kind:'system'});
+  battle.isAnimating=true;
+  assert.equal(battle.rewindTurn(),false);
+  battle.isAnimating=false;
+  assert.equal(battle.rewindTurn(),true);
+  assert.equal(battle.rewindTurn(),false,'only one restart per frame');
+  const current=resume();
+  assert.equal(current.turn,turn);
+  assert.equal(current.player.energy,turn);
+  assert.equal(current.deck.hand.at(-1).uid,removed.uid);
+  assert.equal(current.rngState,100+turn);
+  assert.equal(current.voiceTurn.paid,1);
+  assert.equal(m.RUN_STATE.battleLogs.at(-1).id,turn);
+  current.voiceTurn.paid=20;
+  battle.cardsPlayedThisTurn=1;
+  assert.equal(battle.rewindTurn(),true);
+  assert.equal(resume().voiceTurn.paid,1,'replays do not mutate the checkpoint');
+  assert.equal(battle.rewindTurn(),true);
+  assert.equal(resume().turn,turn-1);
+  assert.equal(m.RUN_STATE.battleLogs.at(-1).id,turn-1);
+  assert.equal(battle.rewindTurn(),false,'only two openings survive');
+  advance();
+  battle.cardsPlayedThisTurn=1;
+  assert.equal(battle.rewindTurn(),true);
+  assert.equal(resume().deck.hand.length,current.deck.hand.length-1,'a new branch replaces the discarded turn');
+  battle.init({resumeState:structuredClone(current),bgm:'battle'});
+  assert.equal(battle.restartBgm,true);
+  assert.equal(battle.turnHistory.rewind(turn,0),undefined,'a normal load drops the previous history');
+  assert.equal(battle.turnHistory.rewind(turn,1).sceneState.rngState,current.rngState);
+  assert.equal(RUN_SAVES.get(0),beforeAuto);
+  assert.equal(RUN_SAVES.retryGeneration,beforeRewindGeneration);
   console.log('Save recovery: round trips, dynamic links, timers, tips, retry gating, failures, compatibility and scene restore passed.');
 } finally { await server.close(); }

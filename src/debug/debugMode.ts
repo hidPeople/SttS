@@ -86,6 +86,21 @@ export function isDebugMode(): boolean {
   return DEBUG_FEATURES_AVAILABLE && DEBUG_STATE.enabled;
 }
 
+/** Reserve Ctrl+Z before Phaser routes Z to the selected card or menu item. */
+export function installDebugTurnRewind(scene: Phaser.Scene & { rewindTurn(): boolean }): void {
+  if (!isDebugMode()) return;
+  const onKey = (event: KeyboardEvent) => {
+    if (!isDebugMode() || !event.ctrlKey || event.altKey || event.metaKey || event.shiftKey
+        || event.code !== 'KeyZ' || event.isComposing || scene.game.scene.getScenes(true).slice(-1)[0] !== scene) return;
+    if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches('input, textarea, select'))) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat && !enemyLoadsInProgress.has(scene)) scene.rewindTurn();
+  };
+  window.addEventListener('keydown', onKey, true);
+  scene.events.once('shutdown', () => window.removeEventListener('keydown', onKey, true));
+}
+
 type DebugBars = { hpBg: Phaser.GameObjects.Rectangle; epBg: Phaser.GameObjects.Rectangle; hasEp: boolean };
 
 export function installDebugBarControls(scene: DebugScene): void {

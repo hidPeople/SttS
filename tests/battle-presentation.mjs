@@ -112,7 +112,7 @@ test('initial hooks and draw finish without waiting for entrance, and cancelled 
   const Coordinator=new Function('playSe','playBattleEntrance','RUN_STATE','EVENT_BATTLES','FLAVOR_EVENTS','blocksTurnStartEpRecovery','turnStartDrawAllowed','TURN_START_DRAW_COUNT',`${code}; return Coordinator;`)(cue=>assert.equal(cue,'turnStart'),()=>{calls.push('entrance');return entrance;},{},{},{Battle:{PlayerTurnStart:'turnStart'}},()=>false,()=>true,TURN_START_DRAW_COUNT);
   const scene=new Coordinator(),reticle={active:true,setVisible(value){this.visible=value;}};
   scene.enemies=[];scene.sys={isActive:()=>true};scene.setHandInputLocked=()=>{};scene.reticle=reticle;scene.player={statuses:new Map(),startTurn(){calls.push('energy');}};
-  for(const name of ['updateHud','setTurnOverlayColor','setEndTurnEnabled','notifyAutomaticStatusChanges','runBattleStartHooks','addBattleLogSpacing','addGlobalFlavorEvent','resetRecentOrgasmsIfNoAftershocksAtTurnStart','startTurnCounters','showEnergyRecoveryBlocked','syncPlayerEpReserveAfterTurnRecovery','runTurnStartHooks','clearPlayerBlockAfterTurnStartHooks','addBindingIntentWarnings','drawCards','runPlayerActionStartHooks','addPlayerActionReadySpacing'])scene[name]=()=>{calls.push(name);};
+  for(const name of ['updateHud','setTurnOverlayColor','setEndTurnEnabled','notifyAutomaticStatusChanges','runBattleStartHooks','addBattleLogSpacing','addGlobalFlavorEvent','resetRecentOrgasmsIfNoAftershocksAtTurnStart','startTurnCounters','showEnergyRecoveryBlocked','syncPlayerEpReserveAfterTurnRecovery','runTurnStartHooks','clearPlayerBlockAfterTurnStartHooks','addBindingIntentWarnings','drawCards','runPlayerActionStartHooks','addPlayerActionReadySpacing','rememberTurnStart'])scene[name]=()=>{calls.push(name);};
   scene.openingConversation = completed ? 'inheritanceStart' : undefined;
   scene.runBattleConversation=async id=>{ calls.push(id ?? 'noOpening'); return true; };
   scene.runBeforeDrawEvents=async()=>true;
@@ -125,7 +125,7 @@ test('initial hooks and draw finish without waiting for entrance, and cancelled 
    assert.ok(calls.indexOf('entrance')<calls.indexOf('notifyAutomaticStatusChanges'));
    const opening = calls.indexOf(completed ? 'inheritanceStart' : 'noOpening');
    assert.ok(calls.indexOf('runBattleStartHooks') < opening && opening < calls.indexOf('drawCards'));
-   assert.ok(calls.includes('runPlayerActionStartHooks'));
+   assert.ok(calls.indexOf('rememberTurnStart') > calls.indexOf('runPlayerActionStartHooks'));
   } finally { finishEntrance(completed);await startup;await entrance; }
   assert.equal(reticle.visible,completed);
  }
@@ -148,7 +148,8 @@ test('player action start waits for the complete damage chain, then defeats or e
    scene.runPlayerActionStartHooks=async()=>{scene.player.hp=0;await Promise.resolve();if(phase==='recovered')scene.player.hp=5;events.push('resolved');};
    scene.defeatPlayer=()=>events.push('defeat');
    scene.setEndTurnEnabled=()=>events.push('ready');
+   scene.rememberTurnStart=()=>events.push('checkpoint');
    await scene.finishPlayerTurnStart();
-   assert.deepEqual(events,phase==='turnStart'?['defeat']:phase==='draw'?['draw','defeat']:['draw','resolved',phase==='recovered'?'ready':'defeat']);
+   assert.deepEqual(events,phase==='turnStart'?['defeat']:phase==='draw'?['draw','defeat']:['draw','resolved',...(phase==='recovered'?['ready','checkpoint']:['defeat'])]);
  }
 });
