@@ -25,7 +25,10 @@ function setup(w,h) {
       globalAlpha:1, globalCompositeOperation:'source-over',
       save(){ stack.push([this.globalAlpha,this.globalCompositeOperation]); },
       restore(){ [this.globalAlpha,this.globalCompositeOperation] = stack.pop(); },
-      fillRect(){}, clearRect(){}, scale(){},
+      fillRect(x,y,w,h){
+        if(this.globalCompositeOperation==='source-over' && this.globalAlpha===1 && x===0 && y===0 && w===this.canvas.width && h===this.canvas.height)
+          this.canvas.opaque=true;
+      }, clearRect(){}, scale(){},
       drawImage(image,...args){ draws.push({image,args,ctx,op:this.globalCompositeOperation,alpha:this.globalAlpha}); },
     };
     ctx.canvas = {width,height,getContext:()=>ctx};
@@ -53,6 +56,28 @@ test('energy, labels, buttons and panels apply one continuous grain after all st
     drawCrayon(scene,ctx,crayonArtwork(w,h,surface,art.paperOrigin),0x63e68a);
     assert.deepEqual(draws.at(-1).args,grain.args);
   }
+});
+
+test('button repaint prepares fresh strokes once and retains them throughout the sweep',()=>{
+  const {draws,ctx,paintCanvas,crayonArtwork,prepareButtonPaint} = setup(320,52);
+  const base=paintCanvas(320,52);
+  const old=crayonArtwork(320,52,'button');
+  const sweep=prepareButtonPaint(scene,base,old,0x344860);
+  assert.notEqual(sweep.art.strokes,old.strokes);
+  assert.equal(sweep.art.surface,'button');
+  const pigment=draws.find(d=>d.ctx.canvas===sweep.ink && d.op==='source-in').image;
+  assert.ok(pigment.opaque,'the brush supplies the only alpha mask, including at the edges');
+  assert.equal(draws.filter(d=>d.image===paper).length,1);
+  draws.length=0;
+  sweep.paint(ctx,0);
+  assert.equal(draws[0].image,base);
+  sweep.paint(ctx,.25);
+  sweep.paint(ctx,.75);
+  assert.equal(draws.filter(d=>d.image===pigment && d.op==='source-in').length,2);
+  assert.ok(!draws.some(d=>d.image===sweep.ink),'intermediate frames never mask the finished translucent edges again');
+  assert.ok(!draws.some(d=>d.image===paper));
+  sweep.paint(ctx,1);
+  assert.equal(draws.at(-1).image,sweep.ink);
 });
 
 test('the wipe erases with coverage only and applies paper only to incoming strokes',()=>{

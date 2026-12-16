@@ -31,7 +31,7 @@ export function bindHoldUnlock(scene: Phaser.Scene, target: Phaser.GameObjects.G
   const advance = () => {
     if (unlocked) return;
     const fraction = Math.min(1, (performance.now() - started) / durationMs);
-    paint?.(fraction);
+    if (fraction > 0) paint?.(fraction);
     if (fraction === 1) {
       unlocked = true;
       unlock();
@@ -39,7 +39,7 @@ export function bindHoldUnlock(scene: Phaser.Scene, target: Phaser.GameObjects.G
   };
   const release = (pointer: Phaser.Input.Pointer) => {
     if (press !== pointer || pointer.button !== 0) return;
-    if (available()) advance();
+    if (available() && performance.now() - started >= durationMs) advance();
     if (unlocked) finish();
     else cancel();
   };

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { crayonArtwork, drawCrayon, paintCanvas, repaintButton } from './crayonMaterial';
+import { type crayonArtwork, paintCanvas, prepareButtonPaint, repaintButton } from './crayonMaterial';
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from './layout';
 
 const INK = 0xac246d;
@@ -211,10 +211,7 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
     button.setAlpha(0);
     if ('setHoverColor' in button && typeof button.setHoverColor === 'function') button.setHoverColor();
   }
-  const ink = paintCanvas(w, h);
-  const selectedArt = crayonArtwork(w, h, 'button');
-  const oldArt = (button as PaintButton).brushArtwork ?? selectedArt;
-  drawCrayon(scene, ink.getContext('2d')!, selectedArt, INK);
+  const selected = prepareButtonPaint(scene, base, (button as PaintButton).brushArtwork, INK);
   const context = surface.getContext('2d')!;
   context.drawImage(base, 0, 0);
   const preview = button.getData('selectionPreview') as Phaser.GameObjects.Container | undefined;
@@ -259,7 +256,7 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
       return element;
     },
     paint(progress: number, darken: boolean) {
-      repaintButton(scene, context, { image: base, art: oldArt }, { image: ink, art: selectedArt }, progress);
+      selected.paint(context, progress);
       if (darken) shade.style.opacity = String(Math.min(1, progress * 1.25));
     },
     reveal(progress: number) {
@@ -268,7 +265,7 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
       layer.style.maskImage = `radial-gradient(circle at ${cx * 100 / SCREEN_WIDTH}% ${cy * 100 / SCREEN_HEIGHT}%, transparent ${outer - edge}px, black ${outer}px)`;
     },
     hold(parent: Scope) {
-      holdPaint(button as PaintButton, ink, parent, selectedArt);
+      holdPaint(button as PaintButton, selected.ink, parent, selected.art);
       held = true;
     },
     remove() {

@@ -144,24 +144,30 @@ test('debug history deletion is scoped, survives reload, and permits another fir
   const body = debugSource.statements.find(node => node.name?.text === 'clearHistory').getText(debugSource);
   let debug = false;
   const clear = new Function('USER_SETTINGS', 'isDebugMode', ts.transpileModule(body, {}).outputText + ';return clearHistory;')(store, () => debug);
+  store.update({ newGameUnlocked: true });
   const original = store.value.gallery;
   for (const kind of ['prologue', 'portraits', 'events']) clear(kind);
   assert.deepEqual(store.value.gallery, original);
+  assert.equal(store.value.newGameUnlocked, true);
   debug = true;
   clear('prologue');
+  assert.equal(store.value.newGameUnlocked, undefined);
   assert.deepEqual(store.value.gallery, { ...original, clearedPrologueEndingIds: [] });
   await store.flush();
   const reloaded = new deps.UserSettingsStore();
   await reloaded.initialize(storage);
   assert.deepEqual(reloaded.value.gallery, store.value.gallery);
+  assert.equal(reloaded.value.newGameUnlocked, undefined);
   reloaded.markConversationSeen(ending); // Extra replay does not complete the route.
   assert.deepEqual(reloaded.value.gallery.clearedPrologueEndingIds, []);
   assert.equal(reloaded.markConversationSeen(ending, true), true);
   assert.equal(reloaded.markConversationSeen(ending, true), false);
   store.markConversationSeen(ending, true);
+  store.update({ newGameUnlocked: true });
   clear('events');
   assert.deepEqual(store.value.gallery, { ...original, seenConversationIds: [], forcedEventsUnlocked: false });
   clear('portraits');
+  assert.equal(store.value.newGameUnlocked, true);
   assert.deepEqual(store.value.gallery, { ...original, seenConversationIds: [], forcedEventsUnlocked: false, seenPortraitIds: [], forcedPortraitsUnlocked: false });
 });
 

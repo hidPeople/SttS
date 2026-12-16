@@ -10,7 +10,7 @@ import { isDebugMode } from './debugMode';
 const historyActions = {
   prologue: {
     label: text('Clear Prologue Endings', 'プロローグクリア情報削除'),
-    question: text('Clear all END and BAD END marks on the title screen?', 'タイトルのEND・BAD ENDのクリア情報をすべて削除しますか？'),
+    question: text('Clear all END and BAD END marks and lock New Game again?', 'END・BAD ENDのクリア情報をすべて削除し、ニューゲームを未解放に戻しますか？'),
   },
   portraits: {
     label: text('Clear Portrait History', '立ち絵表示履歴削除'),
@@ -27,7 +27,7 @@ function clearHistory(kind: keyof typeof historyActions): void {
   const gallery = USER_SETTINGS.value.gallery;
   switch (kind) {
     case 'prologue':
-      USER_SETTINGS.update({ gallery: { ...gallery, clearedPrologueEndingIds: [] } });
+      USER_SETTINGS.update({ newGameUnlocked: undefined, gallery: { ...gallery, clearedPrologueEndingIds: [] } });
       break;
     case 'portraits':
       USER_SETTINGS.update({ gallery: { ...gallery, seenPortraitIds: [], forcedPortraitsUnlocked: false } });

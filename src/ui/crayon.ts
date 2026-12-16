@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { crayonArtwork, drawCrayon, paintCanvas, repaintButton, type CrayonSurface } from './crayonMaterial';
+import { crayonArtwork, drawCrayon, paintCanvas, prepareButtonPaint, type CrayonSurface } from './crayonMaterial';
 import { CRAYON_ANIMATION } from '../data/ui';
 
 // Colour choices are shared; every generated patch has its own random strokes.
@@ -100,18 +100,26 @@ export class CrayonPatch extends Phaser.GameObjects.Image {
   }
 
   /** Scrub a left-to-right repaint without rebuilding either texture on each frame. */
-  beginFillSweep(color: number): (progress: number) => void {
-    const art = this.artwork!;
+  beginFillSweep(color: number, oldAlpha = 1): (progress: number) => void {
     const { canvas, context } = this.canvasTexture;
     const original = paintCanvas(canvas.width, canvas.height);
-    original.getContext('2d')!.drawImage(canvas, 0, 0);
-    const fresh = paintCanvas(canvas.width, canvas.height);
+    // Only the old paint is translucent. The untouched side must stay as dim as it was.
+    const old = original.getContext('2d')!;
+    old.globalAlpha = oldAlpha;
+    old.drawImage(canvas, 0, 0);
     const pigment = this.resolvedColor(color);
-    drawCrayon(this.scene, fresh.getContext('2d')!, art, pigment);
+    const sweep = prepareButtonPaint(this.scene, original, this.artwork, pigment);
+    sweep.paint(context, 0);
+    this.canvasTexture.refresh();
     return progress => {
-      repaintButton(this.scene, context, { image: original, art }, { image: fresh, art }, progress);
+      if (progress <= 0) {
+        this.renderFrame?.();
+        return;
+      }
+      sweep.paint(context, progress);
       this.canvasTexture.refresh();
       if (progress >= 1) {
+        this.artwork = sweep.art;
         this.paintColor = color;
         this.targetColor = pigment;
       }
@@ -171,7 +179,7 @@ export class CrayonPatch extends Phaser.GameObjects.Image {
     const pigment = (base: number) => this.hoverColor === undefined ? base : this.resolvedColor(this.hoverColor);
     const finish = () => {
       ctx.clearRect(0, 0, w, h);
-      drawCrayon(this.scene, ctx, artwork, pigment(this.targetColor ?? color));
+      drawCrayon(this.scene, ctx, this.artwork ?? artwork, pigment(this.targetColor ?? color));
       this.canvasTexture.refresh();
     };
     this.renderFrame = finish;

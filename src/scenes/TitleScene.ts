@@ -149,18 +149,29 @@ export class TitleScene extends Phaser.Scene {
     if (!enabled) {
       const { bg, text, root } = button;
       bg.setInteractive(); // Only a hold target. No button sounds or keyboard navigation yet.
-      bindHoldUnlock(this, bg, 2000, () => !this.opening && !this.newGameChoice, () => {
-        const paint = bg.beginFillSweep(CRAYON_COLORS.button);
-        return progress => {
-          paint(progress);
-          root.setAlpha(0.72 + 0.28 * progress);
-        };
-      }, () => {
-        text.setColor('#f8fafc');
-        USER_SETTINGS.update({ newGameUnlocked: true });
-      }, () => this.enableButton(bg, action, 'confirm'));
+      bindHoldUnlock(this, bg, 2000, () => !this.opening && !this.newGameChoice,
+        () => this.beginUnlockPaint(root, bg, text),
+        () => USER_SETTINGS.update({ newGameUnlocked: true }),
+        () => this.enableButton(bg, action, 'confirm'));
     }
     return button;
+  }
+
+  private beginUnlockPaint(root: Phaser.GameObjects.Container, bg: CrayonPatch, label: Phaser.GameObjects.Text) {
+    const lockedAlpha = root.alpha;
+    const paint = bg.beginFillSweep(CRAYON_COLORS.button, lockedAlpha);
+    // Keep the original text above the paint, as on a normal menu press.
+    label.setAlpha(lockedAlpha);
+    root.setAlpha(1);
+    return (progress: number) => {
+      paint(progress);
+      if (progress === 0) {
+        root.setAlpha(lockedAlpha);
+        label.setAlpha(1);
+      } else if (progress >= 1) {
+        label.setColor('#f8fafc').setAlpha(1);
+      }
+    };
   }
 
   private createPrologueEndStatus(newEndingId?: string): Phaser.GameObjects.Container {
