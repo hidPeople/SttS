@@ -37,7 +37,7 @@
 | status | 正の整数、status と statusGroup のどちらか一方 | status は指定状態を付与（stacks 優先）。statusGroup は現在の段階に amount を加算（stacks は指定不可）。どちらも付与先の制約に従う |
 | removeStatus | 0、statusまたはstatusGroup | 指定状態／排他グループを解除。状態trigger文脈では元状態を使う省略形も可 |
 | discardHand | 0、player | 手札全体を捨てる |
-| setEp / setEpReserve | 非負、player | 現在EP／下限を固定値へ。切上げ後に有効最大EPまで制限 |
+| setEp / setEpReserve | 非負、player | 現在EP／下限を固定値へ。切上げ後に有効最大EPまで制限。`setEp` で0にすると我慢の蓄積も消える。未発動の我慢は維持する |
 | setEpRatio / setEpReserveRatio | 0～1、player | ratioBaseの値×amountを切捨てて設定。省略基準はplayerMaxEp |
 | retainBlock | 0、player | ターンをまたぐブロック保持 |
 
@@ -1668,7 +1668,7 @@ EPハートの扇角度・曲線幅・放射終了時点のばらつきは「EP�
 
 `generatedExhaustDamage`のフレーバーは一度の除外処理につき1回です。この集約は本体の固定動作で、編集項目の追加はありません。
 
-我慢の付与には効果`epHold`、対象`player`、付与量1を指定します。カードの`availability.epHoldNotArmed`を有効にすると、待機中の使用を禁止できます。`message`に拒否時のログを日英で記入します。蓄積値は戦闘内で決まるため、説明プレビューでは共通の我慢の説明を確認できます。
+我慢の付与には効果`epHold`、対象`player`、付与量1を指定します。カードの`availability.epHoldNotArmed`を有効にすると、待機中の使用を禁止できます。`message`に拒否時のログを日英で記入します。`setEp` で0を指定すると我慢の蓄積分も消えます。未発動の我慢は残ります。蓄積値は戦闘内で決まるため、説明プレビューでは共通の我慢の説明を確認できます。
 
 カードの`connection`・`recallFromDiscard`・`availability.reserveRoomRatio`、効果の`sequence`・各消費量、レリックの`comboRules`は汎用フォームで編集できます。repeatSequence選択時はsequenceを自動追加します。状態ID・部位・カテゴリは型から選択し、数値の範囲は警告と適用時の検証で確認します。日英のカード説明プレビューは共通生成器を使用します。連鎖の実ダメージ・残り手札・反撃の発動回数・保留画面の動作をツール内でシミュレートする機能はありません。本体のデバッグ戦闘で確認してください。
 

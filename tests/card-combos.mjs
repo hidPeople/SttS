@@ -111,6 +111,26 @@ test('rounded block conversion spends once and enemy block still absorbs the ord
  await h.executeEffects(cards.thornArmor.effects,context(h,cards.thornArmor));const amount=Math.ceil(block/2);
  assert.equal(h.player.block,block-amount);assert.equal(h.enemy.hp,hp-Math.max(0,amount-1));}
 });
+test('Meditation resets held overflow, preserving a newly armed hold and its source',async()=>{
+ for (const armed of [false,true]) for (const ep of [0,100]) {
+  const h=fresh(), signs=[];
+  h.playerBars={ribbon:{setHold:(n,max,ready)=>signs.push([n,ready]),clearHold:()=>signs.push('clear')}};
+  h.player.ep=ep;
+  h.epHold={armed:false,stored:[{amount:23,parts:['V'],multiplier:1.5}]};
+  if (armed) h.armEpHold('countPrimes');
+  await h.executeEffects(cards.meditation.effects,context(h,cards.meditation));
+  h.refreshEpHold();
+  assert.equal(h.player.ep,0);
+  assert.ok(h.player.hasStatus('Focused'));
+  assert.deepEqual(h.epHold,armed?{armed:true,sourceCardId:'countPrimes',stored:[]}:undefined);
+  assert.deepEqual(signs,armed?[[23,true],[0,true]]:['clear']);
+ }
+ const h=fresh();
+ h.epHold={armed:false,stored:[{amount:23,parts:['A'],multiplier:1}]};
+ await h.executeEffects([m.effect('setEp','player',2)],context(h,cards.meditation));
+ assert.equal(m.heldEpTotal(h.epHold),23);
+});
+
 test('reserve gain raises current EP without damage and rejects insufficient cap room',async()=>{
  const h=fresh();h.playerEpReserveValue=80;h.player.ep=50;
  assert.equal(h.cardPlayBlockReason(cards.sensitization),undefined);

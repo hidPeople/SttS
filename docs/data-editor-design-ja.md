@@ -132,7 +132,7 @@ public/editor-session.jsはファイルごとの解析モデルとナビゲー�
 
 ## 選択効果と個体成長
 
-`epHold` の対象と固定量は `semantics.mjs` で検証する。`availability.epHoldNotArmed` は型から真偽値の入力欄を生成し、カード説明と用語Tipsはゲームと共通の定義を使う。
+`epHold` の対象と固定量は `semantics.mjs` で検証する。`setEp` による0設定時の蓄積消去は戦闘側で行い、追加の入力欄や説明プレビューは設けない。`availability.epHoldNotArmed` は型から真偽値の入力欄を生成し、カード説明と用語Tipsはゲームと共通の定義を使う。
 
 カード選択kindの条件付き必須項目はsemantics.mjsに集約する。ビルダーのchoices再帰型・availability・状態のepGrowthPerTurnはソースからフォームへ展開し、cardId等の既存参照解決を共有する。説明プレビューは共通生成器で初期のchoicesを展開し、戦闘個体の成長やモーダル演出は実行しない。実行時のCardInstance/BattleEventContextフィールドは編集対象ではない。
 

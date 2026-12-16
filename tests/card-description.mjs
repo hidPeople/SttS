@@ -222,6 +222,24 @@ test('random status stacks remain a range, and generated cards share their local
 });
 
 
+test('linked enemy identifiers stay plain while actual part codes still link', () => {
+  for (const suffix of ['A','B','C']) {
+    const relatedEnemyName = l('Grunt ' + suffix, '下級兵' + suffix);
+    const relatedIntrusionPart = l(relatedEnemyName.en + "'s body", relatedEnemyName.ja + 'の体');
+    for (const lang of ['ja','en']) {
+      for (const card of [cards.wriggleFree, cards.pullout, cards.purge]) {
+        for (const part of [undefined, relatedIntrusionPart]) {
+          const parts = lines({...card, relatedEnemyName, relatedIntrusionPart:part},lang).flat();
+          assert.ok(parts.some(s => !s.term && s.text.includes(relatedEnemyName[lang])));
+          assert.ok(!parts.some(s => s.term === 'part:' + suffix));
+        }
+      }
+    }
+    const mixed = lines({...cards.wriggleFree,relatedEnemyName,description:l('{relatedEnemyName}のA・V')},'ja').flat();
+    assert.deepEqual(mixed.filter(s=>s.term?.startsWith('part:')).map(s=>s.term),['part:A','part:V']);
+  }
+});
+
 test('zero EP self damage is hidden only in hand previews, and fractional base damage explains rounding', () => {
   for (const target of ['player', 'self']) for (const language of ['ja', 'en']) {
     const card = make({ effects: [effect('epDamage', 'selectedEnemy', 8), effect('epDamage', target, .5, { textId: 'selfDamage' })] });

@@ -29,7 +29,7 @@
 | status | 正の整数、status と statusGroup のどちらか一方 | status は指定状態を付与（stacks 優先）。statusGroup は現在の段階に amount を加算（stacks は指定不可）。どちらも付与先の制約に従う |
 | removeStatus | 0、statusまたはstatusGroup | 指定状態／排他グループを解除。状態trigger文脈では元状態を使う省略形も可 |
 | discardHand | 0、player | 手札全体を捨てる |
-| setEp / setEpReserve | 非負、player | 現在EP／下限を固定値へ。切上げ後に有効最大EPまで制限 |
+| setEp / setEpReserve | 非負、player | 現在EP／下限を固定値へ。切上げ後に有効最大EPまで制限。`setEp` で0にすると我慢の蓄積も消える。未発動の我慢は維持する |
 | setEpRatio / setEpReserveRatio | 0～1、player | ratioBaseの値×amountを切捨てて設定。省略基準はplayerMaxEp |
 | retainBlock | 0、player | ターンをまたぐブロック保持 |
 

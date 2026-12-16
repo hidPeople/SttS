@@ -293,11 +293,15 @@ export function cardDescriptionLines(card: CardDefinition, language: Language = 
   const effectData = new Map(card.effects.map(effect => [effect, describeEffect(effect, language, context, card)]));
   const used = new Map<EffectDefinition, Set<string>>();
   const customValues: Record<string, CardTextSegment[]> = {};
-  const custom = card.description ? localizeGameText(card.description, language, {
-    relatedEnemyName: card.relatedEnemyName ? local(card.relatedEnemyName) : language === 'ja' ? '敵' : 'the enemy',
-    relatedIntrusionPart: card.relatedIntrusionPart ? local(card.relatedIntrusionPart) : card.relatedEnemyName ? local(card.relatedEnemyName) : language === 'ja' ? '対象' : 'the target',
-  }) : '';
+  const custom = card.description ? local(card.description) : '';
   for(const [, token] of custom.matchAll(/\{([^{}]+)\}/g)) {
+    // Enemy labels (including A/B/C suffixes) are display text, not glossary or part codes.
+    if (token === 'relatedEnemyName' || token === 'relatedIntrusionPart') {
+      const name = card[token] ?? card.relatedEnemyName;
+      const fallback = token === 'relatedEnemyName' ? (language === 'ja' ? '敵' : 'the enemy') : (language === 'ja' ? '対象' : 'the target');
+      customValues[token] = segments(name ? local(name) : fallback);
+      continue;
+    }
     const ref = resolveReference(card, token);
     if(ref) {
       if(!used.has(ref.effect)) used.set(ref.effect, new Set());

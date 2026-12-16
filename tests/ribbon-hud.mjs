@@ -207,7 +207,7 @@ const hudMath=Object.create(Math);
 const overflowSounds=[];
 const hold=load('src/models/epHold.ts',['HOLD_PULSE_MS','holdBend']);
 class TestSign {
- show(amount){this.amount=amount;}
+ show(amount,maxEp,armed){this.amount=amount;this.armed=armed;}
  fold(progress){this.progress=progress;}
  setVisible(){}
  destroy(){this.destroyed=true;}
@@ -221,17 +221,42 @@ function fresh(blocked=()=>false,delay=0,baseRhythm){
  return {hud,scene,sources,textures,tweens,tick:delta=>events.emit('update',0,delta)};
 }
 
+test('rearming without changing the amount paints STOP behind the stored number', () => {
+ const labels=[];
+ const ctx=new Proxy(context,{get:(obj,key)=>key==='fillText'?text=>labels.push(text):obj[key]});
+ const {EpHoldSign}=load('src/ui/epHoldSign.ts',['EpHoldSign'],{
+   document:{createElement:()=>({getContext:()=>ctx})},
+   ...load('src/models/epHold.ts',['epHoldFill'])
+ });
+ const {scene,hud}=fresh();
+ const sign=new EpHoldSign(scene,'sign',0,0);
+ sign.image.setAlpha=noop;
+ sign.show(25,10,false);
+ sign.show(25,10,true);
+ sign.show(25,10,true);
+ sign.show(25,10,false);
+ sign.show(0,10,true);
+ assert.deepEqual(labels,['25','STOP','25','25','STOP']);
+ sign.destroy();hud.destroy();
+});
+
 test('the hold sign and release number follow delayed EP presentation exactly once', () => {
  const {hud,tick}=fresh(undefined,100,()=>undefined);
- hud.setHold(0,10);
+ hud.setHold(0,10,true);
  tick(1);tick(100);
  const sign=hud.holdSign;
  assert.equal(sign.amount,0);
- hud.setHold(25,10);
+ assert.equal(sign.armed,true);
+ hud.setHold(25,10,false);
  tick(1);
  assert.equal(sign.amount,0);
  tick(100);
  assert.equal(sign.amount,25);
+ assert.equal(sign.armed,false);
+ hud.setHold(25,10,true);
+ tick(1);tick(100);
+ assert.equal(sign.amount,25);
+ assert.equal(sign.armed,true);
  let releases=0;
  hud.clearHold(()=>releases++);
  tick(1);tick(98);

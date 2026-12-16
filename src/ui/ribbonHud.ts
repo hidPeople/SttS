@@ -23,7 +23,7 @@ let serial=0;
 interface EpFrame extends Residue {
   visible: boolean; width: number; color: number; alpha: number; floor: number;
   bend: number;
-  hold?: { amount: number; maxEp: number } | { foldAt: number; onRelease?: () => void };
+  hold?: { amount: number; maxEp: number; armed: boolean } | { foldAt: number; onRelease?: () => void };
   releaseElapsed?: number; releaseFromMax: boolean;
   overflow?: { elapsed: number; duration: number; outlets: Outlet[] };
   rim?: RimState; rimElapsed?: number; outward?: number;
@@ -141,9 +141,10 @@ export class RibbonHud {
     if(mode==='continuous')this.pulses=Math.random()<.5?0:1;
     else this.pulses=mode==='normal'&&Math.random()<.5?2:1;
   }
-  setHold(amount: number, maxEp: number): void {
-    if (this.hold && 'amount' in this.hold && this.hold.amount === amount && this.hold.maxEp === maxEp) return;
-    this.hold = { amount, maxEp };
+  setHold(amount: number, maxEp: number, armed: boolean): void {
+    if (this.hold && 'amount' in this.hold && this.hold.amount === amount
+      && this.hold.maxEp === maxEp && this.hold.armed === armed) return;
+    this.hold = { amount, maxEp, armed };
   }
   pulseHold(): void { this.holdStart = this.clock; }
   clearHold(onRelease?: () => void): void {
@@ -157,7 +158,7 @@ export class RibbonHud {
         this.holdSign = new EpHoldSign(this.scene, this.epTexture.key + '-hold', bg.x + this.width, bg.y);
         this.bindHoldSign?.(this.holdSign.image);
       }
-      this.holdSign.show(state.amount, state.maxEp);
+      this.holdSign.show(state.amount, state.maxEp, state.armed);
     } else if (state) {
       state.onRelease?.();
       state.onRelease = undefined;

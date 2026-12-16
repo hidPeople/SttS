@@ -26,6 +26,7 @@ export class EpHoldSign {
   readonly image: Phaser.GameObjects.Image;
   private amount = -1;
   private maxEp = 0;
+  private armed = false;
 
   constructor(private scene: Phaser.Scene, key: string, x: number, y: number) {
     this.face.width = this.face.height = SIZE * SCALE;
@@ -33,8 +34,9 @@ export class EpHoldSign {
     this.image = scene.add.image(x + RADIUS - 4, y, this.texture).setScale(1 / SCALE).setDepth(5);
   }
 
-  show(amount: number, maxEp: number): void {
-    if (amount === this.amount && maxEp === this.maxEp) return;
+  show(amount: number, maxEp: number, armed: boolean): void {
+    if (amount === this.amount && maxEp === this.maxEp && armed === this.armed) return;
+    this.armed = armed;
     this.amount = amount;
     this.maxEp = maxEp;
     const c = this.face.getContext('2d')!;
@@ -68,15 +70,18 @@ export class EpHoldSign {
     c.strokeStyle = '#fff0fa';
     c.lineWidth = 1.25;
     c.stroke();
-    const label = amount ? String(amount) : 'STOP';
-    c.font = '900 ' + (amount ? 17 : 11) + 'px Arial, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.strokeStyle = '#702047';
-    c.lineWidth = amount ? 2.4 : 1.6;
-    c.strokeText(label, 0, .8, 24);
     c.fillStyle = '#fffaff';
-    c.fillText(label, 0, .8, 24);
+    const label = (text: string, size: number, outline: number) => {
+      c.font = `900 ${size}px Arial, sans-serif`;
+      c.lineWidth = outline;
+      c.strokeText(text, 0, .8, 24);
+      c.fillText(text, 0, .8, 24);
+    };
+    if (armed || !amount) label('STOP', 11, 1.6);
+    if (amount) label(String(amount), 17, 2.4);
     const out = this.texture.context;
     out.clearRect(0, 0, this.face.width, this.face.height);
     out.drawImage(this.face, 0, 0);

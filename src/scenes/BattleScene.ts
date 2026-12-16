@@ -2545,7 +2545,16 @@ export class BattleScene extends Phaser.Scene {
           result.messages.push(`${repeatContext.sourceName}: Pleasure floor`);
         } else if ((effect.kind === 'setEp' || effect.kind === 'setEpRatio') && target === this.player) {
           const value = effect.kind === 'setEpRatio' ? Math.floor(this.epRatioBase(effect).value * effect.amount) : rawAmount;
-          if (value !== this.player.ep) result.onApplied?.(repeatContext);
+          // An explicit reset also empties stored overflow. A newly armed hold is still available.
+          const resetHold = effect.kind === 'setEp' && value === 0 && this.epHold?.stored.length ? this.epHold : undefined;
+          if (value !== this.player.ep || resetHold) result.onApplied?.(repeatContext);
+          if (resetHold) {
+            resetHold.stored = [];
+            if (!resetHold.armed) {
+              this.epHold = undefined;
+              this.playerBars.ribbon.clearHold();
+            }
+          }
           await this.setPlayerEpByEffect(value);
           this.addGlobalFlavorEvent(effect.kind === 'setEpRatio' ? FLAVOR_EVENTS.Effect.SetEpRatio : FLAVOR_EVENTS.Effect.SetEp, {
             ...repeatContext,
@@ -6293,7 +6302,7 @@ export class BattleScene extends Phaser.Scene {
 
   private refreshEpHold(): void {
     if (!this.epHold) return;
-    this.playerBars.ribbon.setHold(heldEpTotal(this.epHold), this.playerEffectiveMaxEp());
+    this.playerBars.ribbon.setHold(heldEpTotal(this.epHold), this.playerEffectiveMaxEp(), this.epHold.armed);
   }
 
   private async applyPlayerEpDamage(
