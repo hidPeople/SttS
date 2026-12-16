@@ -24,7 +24,7 @@ test('all existing cards have valid references; galleries/rewards share base tex
 test('custom damage sentence preserves prose, changes only the referenced value and retains other effects and keywords', () => {
   const card = { ...cards.crescentSlash, effects: [...cards.crescentSlash.effects, effect('drawCards', 'player', 2)] };
   const rows = lines(card, 'ja', { preview: e => ({ amounts: [e.amount === 15 ? 21 : e.amount], baseAmounts: [e.amount] }) });
-  assert.match(text(rows), /尻尾で斬りつけ、21ダメージ/);
+  assert.deepEqual(rows.slice(0, 2).map(row => text([row])), ['尻尾で斬りつける。', '対象に21ダメージ。']);
   assert.match(text(rows), /カードを2枚引く/);
   assert.equal(rows.flat().filter(s => s.bold).map(s => s.text).join(''), '21');
   assert.equal(rows.flat().filter(s => s.text === '21').length, 1);
@@ -38,11 +38,11 @@ test('faint includes every direct effect, current EP ratio, restriction and temp
 test('connection conditions expose status Tips and repeated effects keep separate dynamic damage lines', () => {
   for (const language of ['ja', 'en']) {
     const result = lines(cards.hazyPiston, language, { preview: e => ({ amounts: [e.kind === 'epDamage' ? 9 : e.amount], baseAmounts: [e.amount] }) });
-    assert.deepEqual(result[0].filter(s => s.term).map(s => s.term), ['InsertV', 'InsertA', 'InsertM']);
+    assert.deepEqual(result[0].filter(s => s.term).map(s => s.term), ['insertion']);
     assert.equal(result.flat().filter(s => s.text === '9' && s.bold).length, 2);
     assert.ok(result.flat().some(s => s.term === 'Aftershocks'));
     if (language === 'ja') {
-      assert.equal(text([result[0]]), '使用条件：挿入V・挿入A・挿入Mのいずれか。');
+      assert.equal(text([result[0]]), '使用条件：挿入中');
       assert.match(text(result), /HPを2、絶頂余韻を2消費する。\n対象に快感値\+9。\n自身に快感値\+9。\n上記を最大5回繰り返す。/);
     }
   }
@@ -51,6 +51,17 @@ test('connection conditions expose status Tips and repeated effects keep separat
   assert.ok(result.flat().some(s => s.term === 'Fainted'));
   const changed = { ...cards.faint, effects: cards.faint.effects.map(e => e.kind === 'status' ? { ...e, stacks: 3 } : e) };
   assert.match(text(lines(changed, 'ja')), /失神を3ターン付与/);
+});
+test('connection requirements link only complete groups and leave the M-only effects specific', () => {
+  for (const lang of ['ja', 'en']) {
+    const terms = row => row.filter(s => s.term).map(s => s.term);
+    const thrash = lines(cards.thrash, lang);
+    assert.deepEqual(terms(thrash[0]), ['insertion', 'intrusion', 'Binding']);
+    assert.deepEqual(terms(lines(cards.bite, lang)[0]), ['insertion', 'intrusion']);
+    assert.deepEqual(terms(lines({ ...cards.hazyPiston, connection: { parts: ['V'] } }, lang)[0]), ['InsertV']);
+    assert.ok(terms(lines(cards.cowgirlRiding, lang).flat()).includes('insertion'));
+    if (lang === 'ja') assert.match(thrash.map(row => text([row])).join('\n'), /^使用条件：挿入中、侵入中、拘束中\n対象の敵全員に6ダメージ。\n全ての挿入・侵入状態を解除する。/);
+  }
 });
 test('arousal gain stays the same in hand and deck while self-damage reflects the battle', () => {
   assert.match(text(lines(cards.rubOneOut, 'ja')), /最大EP.*20%/);
@@ -178,11 +189,11 @@ test('cowgirl hand text separates multiple targets from repeated self damage', (
   assert.deepEqual(result.map(row => text([row])), ['挿入中の相手に快感値+12。', '自身に快感値+6×2。']);
   for (const value of ['12', '6', '2']) assert.ok(result.flat().some(s => s.text === value && s.bold));
   enemies = [enemies[0]];
-  assert.deepEqual(b.cardEffectDisplay(cards.cowgirlRiding).lines.map(row => text([row])), ['対象に快感値+12、自身に快感値+6。']);
-  assert.deepEqual(lines(cards.cowgirlRiding, 'ja').map(row => text([row])), ['対象に快感値+10、自身に快感値+5。', '挿入中の敵がいる場合その全員を対象とする。']);
+  assert.deepEqual(b.cardEffectDisplay(cards.cowgirlRiding).lines.map(row => text([row])), ['対象に快感値+12。', '自身に快感値+6。']);
+  assert.deepEqual(lines(cards.cowgirlRiding, 'ja').map(row => text([row])), ['対象に快感値+10。', '自身に快感値+5。', '挿入中の敵がいる場合その全員を対象とする。']);
   for (const block of [0, 1, 9]) {
     b.player.block = block;
-    assert.ok(b.cardEffectDisplay(cards.thornArmor).lines.some(row => text([row]) === `${Math.ceil(block/2)}ブロック消費し、対象に${Math.ceil(block/2)}ダメージ。`));
+    assert.ok(b.cardEffectDisplay(cards.thornArmor).lines.some(row => text([row]) === `${Math.ceil(block/2)}ブロック消費する。\n対象に${Math.ceil(block/2)}ダメージ。`));
   }
 });
 test('individual display ordering never changes the effect execution input array', () => {
@@ -239,7 +250,7 @@ test('block conversion uses a formula in galleries and a concrete shared cost/da
  for(const block of [0,1,9,10]){
   const amount=Math.ceil(block*.5);
   const preview={preview:()=>({amounts:[amount],baseAmounts:[amount]})};
-  assert.match(text(lines(cards.thornArmor,'ja',preview)),new RegExp(`${amount}ブロック消費し、対象に${amount}ダメージ。`));
+  assert.match(text(lines(cards.thornArmor,'ja',preview)),new RegExp(`${amount}ブロック消費する。\n対象に${amount}ダメージ。`));
   assert.ok(!text(lines(cards.thornArmor,'ja',preview)).includes('50%'));
  }
 });

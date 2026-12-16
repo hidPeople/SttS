@@ -4,6 +4,7 @@ import { playSe } from '../platform/soundEffects';
 import { crayonArtwork, drawTipPaper } from './crayonMaterial';
 import { clipTipReveal, normalTipRevealMs } from './tipReveal';
 import Phaser from 'phaser';
+import { ENEMY_INTENT_COLORS } from '../data/ui';
 import { valueColors, valueKind, type ValueEffect } from '../models/effectValue';
 import { childTipContext, relatedTip, relatedTipCards, tipSpans, type InlineTip, type TipContext, type TipSpan } from '../models/tipTerms';
 import { CARD_SYSTEM_TERMS } from '../data/cardText';
@@ -195,20 +196,23 @@ export class TipPanel extends Phaser.GameObjects.Container {
       for (const span of spans) {
         const width = measure(span);
         const cardLink = span.term?.startsWith('card:');
-        const damage = span.term?.startsWith('inline:') ? this.inlineTips[Number(span.term.slice(7))]?.kind
-          : span.term?.startsWith('value:') ? valueKind(span.term.slice(6) as ValueEffect) : undefined;
+        const connectionLink = span.term === 'insertion' || span.term === 'intrusion';
+        const intentValue = span.term?.startsWith('inline:') ? this.inlineTips[Number(span.term.slice(7))]?.kind : undefined;
+        const effect = intentValue ?? (span.term?.startsWith('value:') ? valueKind(span.term.slice(6) as ValueEffect) : undefined);
         if (span.defeatMarkHeading) {
           ctx.fillStyle = '#98112b';
           ctx.strokeStyle = '#ffe5ea';
           ctx.lineWidth = 2;
           ctx.lineJoin = 'round';
-        } else if (damage) ctx.fillStyle = valueColors[damage].tip;
+        } else if (intentValue === 'HP') ctx.fillStyle = ENEMY_INTENT_COLORS.hpDamage;
+        else if (intentValue === 'EP') ctx.fillStyle = ENEMY_INTENT_COLORS.epDamage;
+        else if (effect) ctx.fillStyle = valueColors[effect].tip;
         else if (cardLink) ctx.fillStyle = this.light ? '#78579c' : '#dbc2ff';
-        else if (this.light) ctx.fillStyle = '#242026';
+        else if (this.light) ctx.fillStyle = connectionLink ? '#20658e' : '#242026';
         else if (span.term) ctx.fillStyle = span.term.startsWith('part:') || span.term.startsWith('inline:') || span.term in CARD_SYSTEM_TERMS ? '#99d6ff' : '#ffaace';
         else ctx.fillStyle = span.secondary ? '#f4c5d9' : '#fff9fc';
         paintCanvasText(ctx, span.text, x, y + (font + 7) / 2, font + (span.heading ? 2 : 0), !!span.heading, resolution, span.defeatMarkHeading);
-        if (span.term && (!this.light || cardLink)) this.links.push({ id: span.term, box: new Phaser.Geom.Rectangle(x, y, width, font + 7) });
+        if (span.term && (!this.light || cardLink || connectionLink)) this.links.push({ id: span.term, box: new Phaser.Geom.Rectangle(x, y, width, font + 7) });
         x += width;
       }
     });

@@ -114,7 +114,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     rarity: 'starter',
     categories: ['attack', 'noMotion'],
     cost: 2,
-    description: l('Slashes with its tail, dealing {selectedEnemy.hpDamage.amount} damage.', '尻尾で斬りつけ、{selectedEnemy.hpDamage.amount}ダメージ。'),
+    description: l('Slash with your tail.', '尻尾で斬りつける。'),
     effects: [effect('hpDamage', 'selectedEnemy', 15, { attackAttribute: 'slash' })],
     flavors: {
       [FLAVOR_EVENTS.Card.Play]: [
@@ -2256,7 +2256,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
       conditions: [condition('playerState', 'has', { playerState: 'BoundOrConnected' })],
       message: l('You must be bound or connected to an enemy.', '拘束・挿入・侵入のいずれも受けていないため、使用できない。'),
     },
-    description: l('Deal {allEnemies.hpDamage.amount} damage to each connected enemy. {effect.detach.text}\nIf bound, you have a {effect.escape.chance}% chance to break free.', '挿入・侵入状態の敵全員に{allEnemies.hpDamage.amount}ダメージ。{effect.detach.text}\n拘束中なら{effect.escape.chance}%の確率で拘束を解除する。'),
+    description: l('Deal {allEnemies.hpDamage.amount} damage to each connected enemy.\n{effect.detach.text}\nIf bound, you have a {effect.escape.chance}% chance to break free.', '対象の敵全員に{allEnemies.hpDamage.amount}ダメージ。\n{effect.detach.text}\n拘束中なら{effect.escape.chance}%の確率で拘束を解除する。'),
     textOrder: ['description'],
     effects: [
       effect('hpDamage', 'allEnemies', 6, { targetConditions: [condition('bodyPartStatus', 'has', { target: 'selectedEnemy', parts: ['V', 'A', 'M'] })] }),
@@ -2319,7 +2319,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
       conditions: [condition('bodyPartStatus', 'has', { target: 'selectedEnemy', parts: ['V', 'A', 'M'] })],
       message: l('Select an enemy connected to you.', '対象の敵が挿入・侵入状態ではないため、使用できない。'),
     },
-    description: l('Deal {effect.bite.amount} damage to a connected enemy. If it has InsertM or IntrudedM, deal another {effect.extra.amount} damage. {effect.detach.text}', '挿入・侵入状態の敵1体に{effect.bite.amount}ダメージ。対象が挿入M・侵入M状態なら追加で{effect.extra.amount}ダメージを与え、{effect.detach.text}'),
+    description: l('Deal {effect.bite.amount} damage to the target.\nIf it has InsertM or IntrudedM, deal another {effect.extra.amount} damage.\n{effect.detach.text}', '対象に{effect.bite.amount}ダメージ。\n対象が挿入M・侵入Mなら追加で{effect.extra.amount}ダメージ。\n{effect.detach.text}'),
     effects: [
       effect('hpDamage', 'selectedEnemy', 8, { textId: 'bite' }),
       effect('hpDamage', 'selectedEnemy', 8, { textId: 'extra', targetConditions: [condition('bodyPartStatus', 'has', { target: 'selectedEnemy', parts: ['M'] })] }),

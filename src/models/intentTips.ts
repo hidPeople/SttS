@@ -49,10 +49,10 @@ function effectLine(e: EffectDefinition, p: IntentEffectPreview, lang: Language,
   if (e.kind === 'hpDamage' || e.kind === 'epDamage' || e.kind === 'hpHeal' || e.kind === 'epHeal') {
     const kind = valueKind(e.kind);
     const n = p.damage ? range(p.damage, lang) : count;
-    const lead = !ja ? (kind === 'heal' ? 'Restore ' : '') : who + (kind === 'heal' ? 'のHPを' : 'に');
-    const value = kind === 'HP' ? n + (ja ? 'ダメージ' : ' damage')
+    const lead = !ja ? (kind === 'heal' ? 'Restore ' : '') : who + (kind === 'heal' ? 'のHPを' : 'に ');
+    const value = kind === 'HP' ? n + (ja ? ' ダメージ' : ' damage')
       : kind === 'heal' ? n + (ja ? '回復' : ' HP')
-      : (ja ? '快感値' : 'Pleasure ') + (e.kind === 'epHeal' ? '-' : '+') + n;
+      : (ja ? '快感値 ' : 'Pleasure ') + (e.kind === 'epHeal' ? '-' : '+') + n;
     const start = offset + lead.length;
     const details = p.trace && p.damage && kind !== 'heal'
       ? damageDetails(p.trace, lang, kind, p.base, p.damage) : valueExplanation(e.kind, lang);

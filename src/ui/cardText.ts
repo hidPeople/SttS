@@ -43,7 +43,9 @@ export function renderCardText(scene: Phaser.Scene, container: Phaser.GameObject
     const totalWidth = textObjects.reduce((sum, text) => sum + text.width, 0);
     // Measure locally so hand animations and preview magnification cannot change layout.
     const lineTop = Math.min(-fontSize / 2, ...textObjects.map((text) => -text.height / 2));
-    const lineBottom = Math.max(fontSize / 2, ...textObjects.map((text) => text.height / 2 + (text.getData('cardTerm') ? 0.5 : 0)));
+    // Bold digits and adjacent regular glyphs can have different font metrics.
+    const underlineY = Math.max(fontSize / 2, ...textObjects.map(text => text.height / 2));
+    const lineBottom = underlineY + (textObjects.some(text => text.getData('cardTerm')) ? 0.5 : 0);
     contentTop = Math.min(contentTop, lineContainer.y + lineTop);
     contentBottom = Math.max(contentBottom, lineContainer.y + lineBottom);
     let x = -totalWidth / 2;
@@ -54,7 +56,7 @@ export function renderCardText(scene: Phaser.Scene, container: Phaser.GameObject
     lineContainer.add(textObjects);
     textObjects.forEach((text) => {
       if (!text.getData('cardTerm')) return;
-      const underline = scene.add.rectangle(text.x, text.height / 2, text.width, 1, Phaser.Display.Color.HexStringToColor(String(text.style.color)).color);
+      const underline = scene.add.rectangle(text.x, underlineY, text.width, 1, Phaser.Display.Color.HexStringToColor(String(text.style.color)).color);
       underline.setOrigin(0, 0.5);
       lineContainer.add(underline);
     });

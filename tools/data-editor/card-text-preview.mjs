@@ -42,7 +42,7 @@ export function cardTextPreview(program, root, entry) {
   if(!card) throw Error('カードを選択してください。');
   if(card.effects.some(e => !e || typeof e.amount !== 'number')) throw Error('プレビューで解釈できない効果の式があります。リテラル値・四則演算・effect()が対応対象です。');
   const deps = {    
-...read('src/data/cardText.ts'), CARD_DEFINITIONS: cards, STATUS_DESCRIPTIONS: read('src/data/statuses.ts').STATUS_DESCRIPTIONS, RELIC_DEFINITIONS: read('src/data/relics.ts').RELIC_DEFINITIONS,
+    ...read('src/data/cardText.ts'), TIP_STATUS_GROUPS: read('src/data/ruleTipText.ts').TIP_STATUS_GROUPS, CARD_DEFINITIONS: cards, STATUS_DESCRIPTIONS: read('src/data/statuses.ts').STATUS_DESCRIPTIONS, RELIC_DEFINITIONS: read('src/data/relics.ts').RELIC_DEFINITIONS,
     SETTINGS_STATE: { language: 'ja' }, localizeGameText: (v, lang = 'ja', replacements = {}) => {
       const text = typeof v === 'string' ? v : v?.[lang] ?? '';
       return text.replace(/\{([^{}]+)\}/g, (match, key) => replacements[key] ?? match);

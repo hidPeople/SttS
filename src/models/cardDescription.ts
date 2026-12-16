@@ -239,7 +239,7 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
     connections: ['M', 'V', 'A'].every(part => effect.connectionParts?.includes(part as 'M' | 'V' | 'A'))
       ? segments(local(CARD_TEXT_PHRASES.allConnections))
       : (effect.connectionParts ?? []).flatMap(part => [`Insert${part}`, `Intruded${part}`] as StatusEffect[])
-        .flatMap((id, i) => [...segments(i ? '・' : ''), ...term(id)]),
+        .flatMap((id, i) => [...segments(i ? (language === 'ja' ? '・' : ' and ') : ''), ...term(id)]),
     amount, target: segments(local((card ? CARD_TEXT_TARGETS : ENEMY_STATUS_TARGETS)[effect.target])), status,
     each: (preview?.targetCount ?? 1) > 1 ? segments(local(CARD_TEXT_PHRASES.eachTarget)) : [],
     stacks: stackValue,
@@ -252,10 +252,11 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
     card: segments(effect.cardId ? local(CARD_DEFINITIONS[effect.cardId]?.name ?? effect.cardId) : ''), block: term('block'),
   };
   let template = effect.kind === 'blockToHpDamage' && preview ? CARD_TEXT_PHRASES.blockToHpDamageAmount : CARD_EFFECT_TEXT[effect.kind];
+  if (effect.kind === 'clearConnections' && effect.target === 'allEnemies') template = CARD_TEXT_PHRASES.clearEnemyConnections;
   if (effect.kind === 'blockToHpDamage') values.spent = amount.map(({ text, bold }) => ({ text, bold }));
   if (effect.kind === 'epDamage' && effect.percentOf && !preview) template = CARD_TEXT_PHRASES.pleasurePercent;
   if (effect.kind === 'epDamage' && effect.target === 'selectedEnemy' && card?.connection?.fallbackPart && (preview?.targetCount ?? 1) > 1) {
-    values.target = segments(local(CARD_TEXT_PHRASES.connectedTarget));
+    values.target = fill(CARD_TEXT_PHRASES.connectedTarget, {});
     values.each = [];
   }
   if(effect.kind === 'energyGain' && !effect.randomAmount) {
@@ -335,20 +336,35 @@ export function cardDescriptionLines(card: CardDefinition, language: Language = 
     return effect && !used.has(effect) ? [effectData.get(effect)!.line] : [];
   });
   if (card.recallFromDiscard) body.push(fill(CARD_TEXT_PHRASES.recallFromDiscard, {}));
-  if (card.connection && !card.connection.fallbackPart) body.unshift(fill(CARD_TEXT_PHRASES.connectionRequired, {
-    parts: card.connection.parts.flatMap((part, index) => [...segments(index ? (language === 'ja' ? '・' : ' / ') : ''), ...term(`Insert${part}` as StatusEffect)]),
-  }));
-  if (card.connection?.fallbackPart) {
-    const [hit, recoil] = card.effects;
-    if (language === 'ja' && hit?.kind === 'epDamage' && hit.target === 'selectedEnemy'
-      && recoil?.kind === 'epDamage' && recoil.target === 'player' && !used.has(hit) && !used.has(recoil)) {
-      const first = effectData.get(hit)!.line, second = effectData.get(recoil)!.line;
-      const index = body.indexOf(first);
-      if (index >= 0 && body[index + 1] === second && second.length && !effectData.get(recoil)!.values.repeat.length && first[first.length - 1]?.text === '。') {
-        body.splice(index, 2, [...first.slice(0, -1), ...segments('、'), ...second]);
-      }
+  const connectionRequirement = (terms: CardTerm[]) => fill(CARD_TEXT_PHRASES.groupedConnectionRequired, {
+    parts: terms.flatMap((id, i) => {
+      const separator = language === 'ja' ? '、' : i === terms.length - 1 ? ' or ' : ', ';
+      return [...segments(i ? separator : ''), ...term(id)];
+    }),
+  });
+  const groupForParts = (parts: readonly string[], prefix: 'Insert' | 'Intruded') => {
+    const ids = parts.map(part => (prefix + part) as StatusEffect);
+    return TIP_STATUS_GROUPS.find(g => g.statuses.length === ids.length && g.statuses.every(id => ids.includes(id)))?.term;
+  };
+  if (card.connection && !card.connection.fallbackPart) {
+    const group = groupForParts(card.connection.parts, 'Insert');
+    body.unshift(group ? connectionRequirement([group]) : fill(CARD_TEXT_PHRASES.connectionRequired, {
+      parts: card.connection.parts.flatMap((part, i) => [...segments(i ? (language === 'ja' ? '・' : ' / ') : ''), ...term(`Insert${part}` as StatusEffect)]),
+    }));
+  }
+  for (const c of card.availability?.conditions ?? []) {
+    if (c.operator !== 'has') continue;
+    if (c.kind === 'playerState' && c.playerState === 'BoundOrConnected') {
+      body.unshift(connectionRequirement(['insertion', 'intrusion', 'Binding']));
+    } else if (c.kind === 'bodyPartStatus' && c.target === 'selectedEnemy' && c.parts?.length) {
+      const parts = c.parts;
+      const groups = (c.bodyPartStatusKinds ?? ['insert', 'intruded']).map(kind =>
+        groupForParts(parts, kind === 'insert' ? 'Insert' : 'Intruded'));
+      if (groups.length && groups.every(g => g !== undefined)) body.unshift(connectionRequirement(groups));
     }
-    if (!context.preview || context.connectedCount === 0) body.push(fill(CARD_TEXT_PHRASES.connectionFallback, {}));
+  }
+  if (card.connection?.fallbackPart && (!context.preview || context.connectedCount === 0)) {
+    body.push(fill(CARD_TEXT_PHRASES.connectionFallback, {}));
   }
   const footerTerms: CardTerm[] = [];
   if (card.categories.includes('noMotion')) footerTerms.push('noMotion');

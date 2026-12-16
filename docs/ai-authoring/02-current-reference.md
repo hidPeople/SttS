@@ -2004,7 +2004,7 @@ titleNeon、newGameStroke、hover、confirm、back、menu、endTurn、turnStart�
 
 ## 参照元と更新
 
-ソース指紋: `85670d9048d35b1505877cd405426be20a8d2da1d462756eba389bc39c8e79ae`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `23b355a9b4c2c3e1f6f750ee84b929ca5dbbd6a47b012074ad0ec91fa5b4cbde`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -2012,15 +2012,15 @@ titleNeon、newGameStroke、hover、confirm、back、menu、endTurn、turnStart�
 | --- | --- |
 | docs/manual/assets.md | b52e696b803f52f46bfb511d1816cf767b1236dc3a7cddc87a68a3e12ecffb86 |
 | docs/manual/audio.md | dbbeb61bda734f37b95f0fa4d571fe56e8d3fd04d73cf51337b7afe3a322a212 |
-| docs/manual/cards.md | c466b749fc79c49676a6e23f1ae0baf6e725c8de97ab4c0c85c4e29d631f1036 |
-| docs/manual/combatants.md | 71a3f2f5d71c87b47ff720f6483a07abad49612c16454a2986d52a222c5f5fbc |
+| docs/manual/cards.md | 5c34d7e9f7b2404662aefb01ea2073df409d966a0c7c0cf7314f530ff464ab8d |
+| docs/manual/combatants.md | a241f69c05814ca7920cae4d8d3ee4cd03514dbc178cc8c1821c13bad7c50275 |
 | docs/manual/editor.md | d6bc28c68677db755231b74900e6deb5bbcc1c433716bb26b93cda7875cd0dd2 |
 | docs/manual/effects.md | 7030149fe6fa2907aad762498c9f1e32f6bed52dd033d74220e13d22489bf1ed |
 | docs/manual/events.md | c2d581325ca2d5e6ed4b7e0166a80507b13be04d321b14c7f88f512ee74a75b7 |
-| docs/manual/presentation.md | e46e9b27387895b860d6e1db828c900bea0ee737df6828a8ee19f3770dd44c69 |
+| docs/manual/presentation.md | 7e082cd53cc864cce1ed93fc5b3c8f6305efc9b8cf6ddf84fc3d215d1b17538a |
 | src/data/bgm.ts | 28fd5367393b9759400a36da7b576ab5de746ae2c6298cb7d753aeb7486da460 |
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
-| src/data/cards.ts | 8eaf791670e89473ae0cf3ddb769e65d1cc422eecbfa7f35622cb9ea0b705d61 |
+| src/data/cards.ts | a65952141524418cc601cabde8168c76e72b1390fdd6693e602ff6bf797b9c28 |
 | src/data/conversationTransitions.ts | 667208a22271c04c8f7c6fab3bbd04f5ff117daba974a8e7bdadc50443ea9aae |
 | src/data/conversations.ts | e853afba9c4bd9f74d02c33aebdd6720a0a36b310826342b324563c552fcc2e7 |
 | src/data/effectBuilders.ts | a1477c8803209dfbe9977255d011ae6ab7be4cbe10c65c22330ab5c3e49da2ef |

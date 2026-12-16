@@ -23,8 +23,10 @@ test('optional description and all current base cards preview without evaluating
   assert.match(text(gain.ja), /欲情Lvを1段階上げる/);
   assert.match(text(gain.en), /Arousal Level by 1/);
   assert.doesNotMatch(text(gain.ja), /ムラムラ/);
+  assert.equal(text([cardTextPreview(p, root, 'thrash').ja[0]]), '使用条件：挿入中、侵入中、拘束中');
+  assert.equal(text([cardTextPreview(p, root, 'bite').ja[0]]), '使用条件：挿入中、侵入中');
   const repeated = cardTextPreview(p, root, 'hazyPiston');
-  assert.deepEqual(repeated.ja[0].filter(s => s.term).map(s => s.term), ['InsertV', 'InsertA', 'InsertM']);
+  assert.deepEqual(repeated.ja[0].filter(s => s.term).map(s => s.term), ['insertion']);
   assert.match(text(repeated.ja), /対象に快感値\+5。\n自身に快感値\+5。/);
 });
 test('draft numeric edits, custom references and presentation-only order appear in the shared preview', () => {

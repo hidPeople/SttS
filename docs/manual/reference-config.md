@@ -432,6 +432,12 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>multipleOrgasmStates</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
 | <code>multipleOrgasmStates.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>multipleOrgasmStates.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>insertion</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
+| <code>insertion.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>insertion.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>intrusion</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
+| <code>intrusion.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>intrusion.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>mucosalContact</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
 | <code>mucosalContact.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>mucosalContact.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
@@ -519,6 +525,8 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>noPlayerOrgasm</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>arousalGain</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>recallFromDiscard</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>groupedConnectionRequired</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>clearEnemyConnections</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>connectionRequired</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>connectionFallback</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>allConnections</code> | 必須 | <code>LocalizedText</code> |  |
@@ -978,7 +986,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 ### TIP_STATUS_GROUPS
 
-型: <code>{ statuses: ("MultipleOrgasms" &#124; "OrgasmsHell" &#124; "MultipleOrgasmsTorture")[]; term: "multipleOrgasmStates"; }[]</code>
+型: <code>({ statuses: ("MultipleOrgasms" &#124; "OrgasmsHell" &#124; "MultipleOrgasmsTorture")[]; term: "multipleOrgasmStates"; } &#124; { statuses: ("InsertA" &#124; "InsertV" &#124; "InsertM")[]; term: "insertion"; } &#124; { statuses: ("IntrudedA" &#124; "IntrudedV" &#124; "IntrudedM")[]; term: "intrusion"; })[]</code>
 
 ### RULE_TIP_TEXT
 

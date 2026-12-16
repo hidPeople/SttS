@@ -9,6 +9,8 @@ export const CARD_SYSTEM_TERMS = {
   charmActions: { name: l('Charm actions', '誘惑時の行動'), description: l('Actions vary by enemy. Many try to arouse you through penetration or intrusion, or hold you in place.', '敵によって異なる。挿入や侵入で快感を与えたり、こちらの体を拘束したりする敵が多い。') },
   bindingActions: { name: l('Binding actions', '拘束時の行動'), description: l('Actions vary by enemy. Many use powerful moves while holding you in place.', '敵によって異なる。強力な行動をとる敵が多い。') },
   multipleOrgasmStates: { name: l('Multiple-orgasm state', '連続絶頂系'), description: l('Any of the following statuses:\n{groupStatuses}', '次のいずれかの状態。\n{groupStatuses}') },
+  insertion: { name: l('Insertion', '挿入中'), description: l('An enemy has one of the following statuses:\n{groupStatuses}', '敵に次のいずれかが付与されている状態。\n{groupStatuses}') },
+  intrusion: { name: l('Intrusion', '侵入中'), description: l('An enemy has one of the following statuses:\n{groupStatuses}', '敵に次のいずれかが付与されている状態。\n{groupStatuses}') },
   mucosalContact: { name: l('Mucosal contact', '粘膜接触'), description: l('1. While the enemy has any of these statuses:\n{contactStatuses}.\n\n2. When a card deals damage or gives Pleasure to an enemy and also stimulates your {contactParts}.', '① 敵に次のいずれかが付与されている間。\n{contactStatuses}\n\n② カードで敵にダメージか快感値を与え、その反動で自身の{contactParts}のいずれかに快感値を受けるとき。') },
   cardCategory: { name: l('Category', '属性'), description: l('Categories are shown at the bottom of the card. Some cards have more than one.', 'カード下部に表示される分類。複数の属性を持つカードもある。') },
   arousalLevel: { name: l('Arousal Level', '欲情Lv'), description: l('Each increase advances you one stage.\nKeeping It Together → Horny → In Heat → Frustrated → Desperate to Cum', '欲情Lvが1段階上がるごとに、次の状態へ進む。\nヤセ我慢 → ムラムラ → 火照り → 快楽焦燥 → 快楽渇望') },
@@ -52,7 +54,7 @@ export const CARD_VALUE_BASES: Record<EffectPercentOf | EpRatioBase, LocalizedTe
 /** Every effect kind must have an authored rule; adding a kind without one is a type error. */
 export const CARD_EFFECT_TEXT: Record<EffectKind, LocalizedText> = {
   repeatSequence: l('Consume {hpCost} HP and {statusCost} {costStatus}.\n{sequence}\nRepeat the above up to {amount} times.', 'HPを{hpCost}、{costStatus}を{statusCost}消費する。\n{sequence}\n上記を最大{amount}回繰り返す。'),
-  blockToHpDamage: l('Consume {ratio}% of your Block (rounded up); deal that much damage to {target}.', 'ブロックの{ratio}%（切り上げ）を消費し、{target}に消費量と同じダメージ。'),
+  blockToHpDamage: l('Consume {ratio}% of your Block (rounded up).\nDeal that much damage to {target}.', 'ブロックの{ratio}%（切り上げ）を消費する。\n{target}に消費量と同じダメージ。'),
   epReserveGain: l('Pleasure floor +{amount}{repeat}.', '快感値下限+{amount}{repeat}。'),
   inspectDeck: l('Inspect the top {amount} cards. Take {take} into your hand; discard any of the rest.', '山札上{amount}枚を見て{take}枚を手札へ、好きな枚数を捨て札へ送る。'),
   exhaustHandDraw: l('Remove any cards from your hand for this battle, then draw that many.', '手札から好きな枚数をこの戦闘中除外し、その枚数引く。'),
@@ -81,14 +83,16 @@ export const CARD_EFFECT_TEXT: Record<EffectKind, LocalizedText> = {
 };
 export const CARD_TEXT_PHRASES = {
   pleasurePercent: l('Give {target} Pleasure equal to {amount}{repeat}.', '{target}に{amount}の快感値を与える{repeat}。'),
-  connectedTarget: l('each inserted enemy', '挿入中の相手'),
+  connectedTarget: l('each enemy with an Insertion status', '挿入中の相手'),
   sharedStatusTarget: l('yourself and {target}', '自身と{target}'),
-  blockToHpDamageAmount: l('Consume {spent} Block and deal {amount} damage to {target}.', '{spent}ブロック消費し、{target}に{amount}ダメージ。'),
+  blockToHpDamageAmount: l('Consume {spent} Block.\nDeal {amount} damage to {target}.', '{spent}ブロック消費する。\n{target}に{amount}ダメージ。'),
   noPlayerOrgasm: l('If you did not reach orgasm during this use: ', 'このカードで自身が絶頂しなかった場合、'),
   arousalGain: l('Raise your {arousalLevel} by {levels}.', '自身の{arousalLevel}を{levels}段階上げる。'),
   recallFromDiscard: l('Return this card from discard to hand whenever you reach orgasm.', '自身の絶頂時、捨て札にあるこのカードを手札に戻す。'),
+  groupedConnectionRequired: l('Requires: {parts}', '使用条件：{parts}'),
+  clearEnemyConnections: l('Remove {connections}.', '{connections}を解除する。'),
   connectionRequired: l('Playable when an enemy has any of: {parts}.', '使用条件：{parts}のいずれか。'),
-  connectionFallback: l('If any enemies are inserted, target all of them.', '挿入中の敵がいる場合その全員を対象とする。'),
+  connectionFallback: l('If any enemies have an Insertion status, target all of them.', '挿入中の敵がいる場合その全員を対象とする。'),
 
   allConnections: l('all insertion and intrusion statuses', '全ての挿入・侵入状態'),
   eachTarget: l(' each', 'それぞれ'),

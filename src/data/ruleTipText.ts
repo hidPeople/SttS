@@ -6,6 +6,12 @@ import type { CARD_SYSTEM_TERMS } from './cardText';
 export const TIP_STATUS_GROUPS = [{
   statuses: ['MultipleOrgasms', 'OrgasmsHell', 'MultipleOrgasmsTorture'],
   term: 'multipleOrgasmStates',
+}, {
+  statuses: ['InsertV', 'InsertA', 'InsertM'],
+  term: 'insertion',
+}, {
+  statuses: ['IntrudedV', 'IntrudedA', 'IntrudedM'],
+  term: 'intrusion',
 }] satisfies { statuses: StatusEffect[]; term: keyof typeof CARD_SYSTEM_TERMS }[];
 
 // 専用ルールの値がある時に追加するTips。キーは効果定義からのパス。

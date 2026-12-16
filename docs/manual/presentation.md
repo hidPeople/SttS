@@ -83,7 +83,7 @@
 
 | 定数・項目 | 意味・範囲 |
 | --- | --- |
-| ENEMY_INTENT_COLORS.hpDamage / epDamage | 敵行動予告のHP／EP数値色。攻撃と敵自傷で共通、#RRGGBB |
+| ENEMY_INTENT_COLORS.hpDamage / epDamage | 敵行動予告と行動詳細Tipsのダメージ・快感値の色。攻撃と敵自傷で共通、#RRGGBB |
 | ENEMY_INTENT_TEXT.fontSize / numberFontSize | 行動名・区切り／数値の文字サイズpx |
 | CRAYON_ANIMATION.redrawDuration | 描き替え全体の**秒数**。非負、0即時 |
 | PLAYER_PORTRAIT_RENDERING.transitionDuration | 立ち絵の切り替え全体ms。前半新画像フェードイン、後半旧画像フェードアウト |

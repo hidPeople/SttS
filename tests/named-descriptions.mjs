@@ -217,6 +217,8 @@ test('related terms use localized names, link through multiple levels and exclud
       assert.ok(!termsIn('Charm', ['Charm']).includes('Binding'));
       assert.match(relatedTip('Bound', context), language === 'ja' ? /（拘束中の敵を除く）/ : /unless it has Binding/);
       assert.ok(termsIn('Aphrodisiac', ['Aphrodisiac']).includes('mucosalContact'));
+      assert.deepEqual(termsIn('insertion', ['insertion']), ['InsertV', 'InsertA', 'InsertM']);
+      assert.deepEqual(termsIn('intrusion', ['intrusion']), ['IntrudedV', 'IntrudedA', 'IntrudedM']);
       assert.deepEqual(termsIn('mucosalContact', ['Aphrodisiac', 'mucosalContact']), ['InsertV', 'InsertA', 'InsertM', 'IntrudedV', 'IntrudedA', 'IntrudedM']);
       const parts = ['M', 'V', 'A'].map(part => localize(bodyPartDefaultName(part), language));
       assert.ok(relatedTip('mucosalContact', context).includes(parts.join(language === 'ja' ? '、' : ' or ')));
