@@ -62,6 +62,30 @@ function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample',
   return {c,scene,tweens,sounds,complete:()=>tweens.at(-1).onComplete()};
 }
 
+test('defeat retry uses the linked opening, never an unrelated save or the post-defeat run', () => {
+  const calls = [];
+  const saves = {};
+  let auto;
+  const Scene = new Function('RUN_SAVES','RUN_STATE','retryableBattleAutoSave','restoreRunState','startScreen',
+    classCode('src/scenes/DefeatEventScene.ts','DefeatEventScene',['canRetryAutoSave','retryBattle']) + ';return DefeatEventScene;')(
+    saves, {playerHp:0}, () => auto, run=>calls.push(run), (_scene,target,data)=>calls.push([target,data]));
+  const scene = new Scene();
+  scene.normalDefeat = true;
+  assert.equal(scene.canRetryAutoSave(),false);
+  scene.retryBattle();
+  assert.deepEqual(calls,[]);
+  saves.battleOrigin = {run:{playerHp:23, encounterEnemyIds:['grunt']},seed:123};
+  assert.equal(scene.canRetryAutoSave(),true);
+  scene.retryBattle();
+  assert.deepEqual(calls,[saves.battleOrigin.run,['BattleScene',{initialRngState:123}]]);
+  scene.normalDefeat = false;
+  assert.equal(scene.canRetryAutoSave(),false);
+  scene.normalDefeat = true;
+  auto = { run:{playerHp:31}, sceneState:{turn:1}, bgm:'track' };
+  scene.retryBattle();
+  assert.deepEqual(calls.slice(-2),[auto.run,['BattleScene',{resumeState:auto.sceneState,bgm:auto.bgm}]]);
+});
+
 test('ordinary defeat keeps the artwork, releases novel input and applies the penalty only once', async () => {
   const h = setup(null, false, 'defeatSlime');
   h.c.keepBackdrop = true;
@@ -73,15 +97,39 @@ test('ordinary defeat keeps the artwork, releases novel input and applies the pe
   assert.equal(h.c.root.active, true);
   assert.equal(h.c.window.active, false);
   const changes = [];
-  const Scene = new Function('USER_SETTINGS', 'RUN_STATE', 'snapshotRunState', 'CONVERSATION_EVENTS', 'applyDefeatStatuses',
-    classCode('src/scenes/DefeatEventScene.ts', 'DefeatEventScene', ['finishConversation', 'captureRunSave']) + ';return DefeatEventScene;')(
-    new UserSettingsStore(), RUN_STATE, () => structuredClone(RUN_STATE),
-    {defeatSlime:{defeatStatuses:[{effect:'TurnedOn',stacks:1}]}}, statuses => changes.push(...statuses));
-  const scene = new Scene();
-  Object.assign(scene,{conversationId:'defeatSlime',normalDefeat:true,completion:'title',showDefeatChoices:()=>changes.push('choices')});
+  let unblock;
+  class Labels {
+    constructor(_, anchor, options) {
+      assert.deepEqual(anchor(), {x:640,y:360});
+      assert.equal(options.size,1.5);
+      unblock = options.onIdle;
+    }
+    add(_, id) { changes.push(id); return true; }
+  }
+  const deps = {
+    USER_SETTINGS:new UserSettingsStore(), RUN_STATE, snapshotRunState:() => structuredClone(RUN_STATE),
+    SCREEN_CENTER_X:640, SCREEN_CENTER_Y:360, StatusLabels:Labels, ConversationWindow:h.c.constructor,
+    CONVERSATION_EVENTS:{defeatSlime:{defeatFlavor:{ja:'結果',en:'Result'},defeatStatuses:[{effect:'TurnedOn',stacks:1}]}},
+    applyDefeatStatuses: statuses => statuses.map(s=>s.effect),
+  };
+  const Scene = new Function(...Object.keys(deps),
+    classCode('src/scenes/DefeatEventScene.ts', 'DefeatEventScene', ['finishConversation','showDefeatEffects','captureRunSave']) + ';return DefeatEventScene;')(...Object.values(deps));
+  const scene = Object.assign(new Scene(),h.scene,{conversationId:'defeatSlime',normalDefeat:true,completion:'title',
+    sys:{isActive:()=>true}, settingsButtonBg:{parentContainer:new Node()},modalOverlay:{visible:false},
+    showDefeatChoices:()=>changes.push('choices')});
   scene.finishConversation();
   scene.finishConversation();
-  assert.deepEqual(changes,[{effect:'TurnedOn',stacks:1},'choices']);
+  assert.deepEqual(changes, []);
+  assert.equal(scene.conversation.surface.page[0], '結果');
+  h.complete();
+  assert.deepEqual(changes,['TurnedOn']);
+  scene.conversation.next();
+  assert.equal(scene.conversation.transitioning,false);
+  unblock();
+  scene.conversation.next();
+  h.complete();
+  await scene.conversation.finished;
+  assert.deepEqual(changes,['TurnedOn','choices']);
   const captured = scene.captureRunSave();
   assert.equal(captured.scene,'defeat');
   assert.equal(captured.preview.kind,'defeat');

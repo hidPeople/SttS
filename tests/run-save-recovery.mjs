@@ -7,7 +7,7 @@ import ts from 'typescript';
 const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
 try {
-  for (const name of ['models/defeat', 'models/comboRules', 'models/runSaves', 'models/saveCompatibility', 'models/storageErrors', 'models/RunState', 'models/Deck', 'models/Combatants', 'models/statusRuntime', 'models/tutorialTips', 'data/player', 'data/enemies', 'data/cards', 'data/tutorialTips']) {
+  for (const name of ['models/defeat', 'models/cardOrder', 'data/statuses', 'data/conversations', 'models/comboRules', 'models/runSaves', 'models/saveCompatibility', 'models/storageErrors', 'models/RunState', 'models/Deck', 'models/Combatants', 'models/statusRuntime', 'models/tutorialTips', 'data/player', 'data/enemies', 'data/cards', 'data/tutorialTips']) {
     Object.assign(m, await server.ssrLoadModule(`/src/${name}.ts`));
   }
   const { RunSaveStore, RUN_SAVES, retryableBattleAutoSave, normalizeSave, SAVE_VERSION, createInitialRunState,
@@ -15,6 +15,76 @@ try {
   const memory = (raw = null) => ({ raw, fail: false, async read() { return this.raw; }, async write(v) {
     if (this.fail) throw { code: 'ENOSPC' }; this.raw = v;
   }, async remove() { if (this.fail) throw { code: 'EACCES' }; this.raw = null; } });
+  {
+    const { memoryLayout } = await server.ssrLoadModule('/src/ui/memoryPreview.ts');
+    for (const [width,height] of [[1584,944],[528,314],[640,360],[960,1280]]) {
+      const layout = memoryLayout(width,height,1830,1200);
+      assert.ok(layout.width <= 360.001 && layout.height <= 270.001);
+      assert.ok(Math.abs(layout.imageWidth / layout.width - 1584 / 1830) < 1e-6);
+      assert.ok(Math.abs(layout.imageHeight / layout.height - 944 / 1200) < 1e-6);
+    }
+    assert.equal(m.CONVERSATIONS.inheritanceStart.length, 1);
+    assert.equal(m.CONVERSATIONS.inheritanceStart[0].speaker, 'quote');
+    assert.equal(m.CONVERSATION_EVENTS.inheritanceStart.gallery, false);
+    assert.deepEqual(m.inheritanceCardGroups(['strike','adapt','strike','defend','strike'], ['strike','strike','defend']), {
+      starter: [{ id:'strike', indices:[0,2] }, { id:'defend', indices:[3] }],
+      acquired: [{ id:'strike', indices:[4] }, { id:'adapt', indices:[1] }],
+    });
+    assert.equal(m.inheritanceCardGroups(PLAYER_DEFINITION.startingDeckIds).acquired.length, 0);
+    const groups = m.groupInheritanceItems(['strike', 'adapt', 'strike', 'strike']);
+    assert.deepEqual(groups.map(g => g.indices), [[0, 2, 3], [1]]);
+    const selected = new Set();
+    const click = (i, expected) => {
+      m.cycleInheritanceSelection(selected, groups[i].indices);
+      assert.deepEqual([...selected], expected);
+    };
+    click(0, [0]); click(0, [0, 2]); click(1, [0, 2]); click(0, []);
+    click(1, [1]); click(0, [1, 0]); click(0, [1]); click(1, []);
+    const start = createInitialRunState();
+    start.playerEpDamageByPart.C = 100;
+    start.playerOrgasmByPart.V = 0;
+    start.playerEpDamageByPart.V = 0;
+    start.playerOrgasmByPart.C = 0;
+    start.playerStatuses = [{effect:'CSensitivityLv1', stacks:1}];
+    m.restoreRunState(start);
+    const { defeatStatuses, defeatFlavor } = m.CONVERSATION_EVENTS.defeatGrunt;
+    assert.ok(defeatFlavor.ja.includes('{defaultC}') && defeatFlavor.en.includes('{defaultV}'));
+    assert.deepEqual(m.applyDefeatStatuses(defeatStatuses), ['CSensitivityLv2','VSensitivityLv1']);
+    const final = m.snapshotRunState();
+    assert.deepEqual(final.playerEpDamageByPart, start.playerEpDamageByPart);
+    assert.deepEqual(final.playerOrgasmByPart, start.playerOrgasmByPart);
+    assert.deepEqual(final.playerStatuses.map(s => s.effect), ['CSensitivityLv2','VSensitivityLv1']);
+    m.continueAfterDefeat();
+    assert.equal(m.RUN_STATE.playerSensitivityBonus.C, 1);
+    const store = new RunSaveStore();
+    await store.initialize(memory());
+    await store.save(3, { scene:'defeat', floor:1, run:final, preview:{kind:'defeat'}, sceneState:{conversationId:'defeatGrunt'} });
+    const saved = normalizeSave(store.get(3, true)).save;
+    m.resetRunState();
+    assert.equal(m.RUN_STATE.playerSensitivityBonus.V, 0);
+    assert.ok(m.inheritDefeat(saved,[],[]));
+    assert.equal(m.sensitivityLevelForProgress(0,450,m.RUN_STATE.playerSensitivityBonus.C),3);
+    assert.equal(m.RUN_STATE.playerSensitivityBonus.V,1);
+    assert.deepEqual(m.applyDefeatStatuses(defeatStatuses),[]);
+    assert.equal(m.RUN_STATE.playerSensitivityBonus.C,1);
+    assert.equal(m.markedPart('CSensitivityLv2',final),'C');
+    assert.equal(m.markedPart('ASensitivityLv1',final),undefined);
+    assert.match(m.defeatMarkTip('CSensitivityLv2',final,'ja').text,/^敗北刻印（下級兵）：\n[^{}\n]+。\n\n・感度Lv \+1$/);
+    assert.match(m.defeatMarkTip('VSensitivityLv1',final,'en').text,/^Defeat Mark \(Grunt\):\n[^{}\n]+\.\n\n• Sensitivity Lv \+1$/);
+    assert.equal(m.defeatMarkTip('CSensitivityLv2',final,'ja').memory, 'event/defeatGrunt6.png');
+    assert.equal(m.finalEventImage('missing'), undefined);
+    assert.equal(m.defeatMarkTip('CSensitivityLv1',start),undefined);
+    start.playerEpDamageByPart.C=5000;
+    m.restoreRunState(start);
+    assert.equal(m.sensitivityLevelForProgress(0,5000),5);
+    assert.deepEqual(m.applyDefeatStatuses(defeatStatuses),['CSensitivityLv6','VSensitivityLv1']);
+    assert.equal(m.sensitivityLevelForProgress(0,5000,m.RUN_STATE.playerSensitivityBonus.C),6);
+    assert.ok(m.sensitivityMultiplier(6)>m.sensitivityMultiplier(5));
+    assert.deepEqual(m.RUN_STATE.playerStatuses.map(s => s.effect), ['CSensitivityLv6','VSensitivityLv1']);
+    delete saved.run.playerSensitivityBonus;
+    assert.equal(normalizeSave(saved).save.run.playerSensitivityBonus.C,0);
+    m.resetRunState();
+  }
   const run = createInitialRunState(); run.encounterEnemyIds = ['grunt', 'grunt'];
   const player = new Player(PLAYER_DEFINITION), enemies = run.encounterEnemyIds.map(id => new Enemy(ENEMY_DEFINITIONS[id]));
   const clock = new StatusRuntime(); clock.advance(player, enemies, 0);
@@ -217,7 +287,8 @@ try {
     await store.save(4, { scene:'defeat', floor:1, run:final, preview:{ kind:'defeat', image, hp:0, ep:6 },
       sceneState:{conversationId:'defeatGrunt'} });
     await store.initialize(storage);
-    const defeat = store.get(4);
+    const defeat = store.get(4, true);
+    assert.equal(store.get(4),undefined);
     assert.equal(store.hasEligibleBodySave(), true);
     assert.equal(defeat.scene,'defeat');
     assert.equal(defeat.preview.image,image);
@@ -249,9 +320,59 @@ try {
     assert.equal(m.inheritDefeat(defeat,[],[]),true);
     assert.deepEqual(m.RUN_STATE.deckIds,PLAYER_DEFINITION.startingDeckIds);
     assert.deepEqual(m.RUN_STATE.relicIds,PLAYER_DEFINITION.relics);
-    await store.delete(4);
+    await store.delete(4, true);
     assert.equal(store.hasEligibleBodySave(),false);
     m.resetRunState();
+  }
+  {
+    const store = new RunSaveStore();
+    const old = { ...saved, slot: 4, scene: 'defeat', sceneState: { conversationId:'defeatGrunt' } };
+    const storage = memory(JSON.stringify({ version:SAVE_VERSION, slots:[old] }));
+    await store.initialize(storage);
+    assert.equal(store.get(4), undefined);
+    assert.equal(store.get(4,true).scene,'defeat');
+    store.battleOrigin = {run:structuredClone(run),seed:129};
+    store.setCaptureProvider(() => ({...capture}));
+    await store.save(4,store.capture());
+    await store.saveAuto(capture);
+    await assert.rejects(store.toggleLock(0));
+    await assert.rejects(store.save(0,old));
+    await store.save(100,{...old,slot:100});
+    assert.equal(store.defeatLastPage,9);
+    assert.equal(store.lastPage,0);
+    await store.toggleLock(4,true);
+    await store.toggleLock(4);
+    await store.initialize(storage);
+    assert.equal(store.get(4).battleOrigin.seed,129);
+    assert.deepEqual(store.get(4).battleOrigin.run,{...run,eventBattleId:undefined});
+    assert.equal(store.get(100,true).slot,100);
+    assert.equal(store.defeatLastPage,9);
+    assert.equal(store.get(4,true).locked,true);
+    assert.equal(store.get(4).locked,true);
+    assert.equal(store.get(4).scene,'battle');
+    assert.equal(store.get(4,true).scene,'defeat');
+    await assert.rejects(store.save(4,capture));
+    await assert.rejects(store.save(4,old));
+    await assert.rejects(store.delete(4,true));
+    await assert.rejects(store.delete(4));
+    await assert.rejects(store.clear());
+    await store.deleteUnlocked(false);
+    assert.equal(store.get(0),undefined);
+    assert.equal(store.list(true).length,2);
+    await store.deleteUnlocked(true);
+    assert.equal(store.list(true).length,1);
+    storage.fail = true;
+    await assert.rejects(store.toggleLock(4));
+    assert.equal(store.get(4).locked,true);
+    storage.fail = false;
+    await store.toggleLock(4);
+    await store.delete(4);
+    assert.equal(store.get(4,true).locked,true);
+    await store.toggleLock(4,true);
+    await store.save(4,old);
+    await store.initialize(storage);
+    assert.equal(store.get(4),undefined);
+    assert.equal(store.get(4,true).scene,'defeat');
   }
   const oldStorage = memory(JSON.stringify({ version: SAVE_VERSION - 1, slots: [saved] }));
   const oldStore = new RunSaveStore(); await oldStore.initialize(oldStorage);

@@ -17,27 +17,83 @@ function harness(name, names, dependencies = {}) {
   new Function('playSe', 'emitPrimaryClick', 'KeyboardNavigation', (back?.getText(source) ?? '') + '\n' + setup.getText(source)).call(instance, () => {}, button=>button.activate(), { for: () => ({ configure: value => { options = value; } }) });
   return { instance, options };
 }
+// Rebuilding a slot on unlock must not depend on a fresh pointerover.
+{
+  const { instance } = harness('SaveLoadScene', ['addSlotLock','canChoose'], {
+    CRAYON_COLORS: { hover: 123 }, onButtonClick() {},
+  });
+  const pointer = { x: 46, y: 113 };
+  let move;
+  let visible, color;
+  const icon = new Proxy({}, { get: (_, key) => value => {
+    if (key === 'setVisible') visible = value;
+    return icon;
+  } });
+  const bg = {width:230, height:242, on(){}, setHoverColor(v){color=v;}};
+  Object.assign(instance, { mode:'save', input:{activePointer:pointer,once:(_,fn)=>{move=fn;}},
+    add:{ zone:(x,y,width,height)=>({x,y,width,height,setInteractive(){return this;},on(){}}),graphics:()=>icon } });
+  instance.addSlotLock({x:140,y:218,once(){},add(){}}, bg, {slot:1,locked:false});
+  assert.equal(visible, true);
+  assert.equal(color, 123);
+  pointer.x = 510;
+  move();
+  assert.equal(visible, false);
+  assert.equal(color, undefined);
+}
+// Only the transition from a defeat save selection starts the inheritance conversation.
+{
+  let destination;
+  const { instance } = harness('SaveLoadScene', ['startDestination'], {
+    startScreen: (_, key, data) => { destination = { key, data }; },
+  });
+  instance.mode = 'body';
+  instance.startDestination('battle');
+  assert.deepEqual(destination, { key: 'BattleScene', data: { openingConversation: 'inheritanceStart' } });
+  instance.mode = 'load';
+  instance.startDestination('battle', { turn: 2 });
+  assert.equal(destination.data.openingConversation, undefined);
+  assert.equal(destination.data.resumeState.turn, 2);
+}
 // Save, ordinary load and New Game share the grid, with different eligibility rules.
 {
   const { instance } = harness('SaveLoadScene', ['canChoose', 'choose', 'loadSlot']);
   const defeat = { scene:'defeat' };
-  for (const mode of ['save','body','load']) {
-    instance.mode = mode;
-    assert.equal(instance.canChoose(0, {scene:'battle'}), mode === 'load');
-    assert.equal(instance.canChoose(1), mode === 'save');
-    assert.equal(instance.canChoose(3, defeat), mode !== 'load');
-    for (const scene of ['battle','novel','reward']) assert.equal(instance.canChoose(2,{scene}), mode !== 'body');
-  }
+  instance.mode = 'save';
+  assert.equal(instance.canChoose(0, {scene:'battle'}),false);
+  assert.equal(instance.canChoose(1),true);
+  assert.equal(instance.canChoose(2,{scene:'battle',locked:true}), false);
+  instance.defeatList = false;
   instance.mode = 'load';
+  assert.equal(instance.canChoose(2,{scene:'battle',locked:true}), true);
   instance.choose(3, defeat);
   instance.loadSlot(defeat);
   instance.mode = 'body';
+  instance.defeatList = true;
   instance.choose(1,{scene:'novel'});
   let opened;
   instance.confirmCompatibility = (_slot, action) => action();
   instance.showInheritance = slot => { opened = slot; };
   instance.choose(3, defeat);
   assert.equal(opened, defeat);
+}
+for (const defeat of [false,true]) {
+  const actions = [];
+  const {instance, options} = harness('SaveLoadScene',['canChoose','choose','close','runStorageAction'], {
+    RUN_SAVES:{ capture:()=>({scene:defeat?'defeat':'battle', preview:{}}), save:async index=>actions.push(index), invalidateRetry(){} },
+    resetRunState(){}, navigate:(_scene, change)=>change(),
+  });
+  Object.assign(instance,{mode:'save',defeatSave:defeat,defeatList:defeat,exitAfterSave:true,
+    ui:(_en,ja)=>ja,renderPage(){},goToTitle:()=>actions.push('title'),
+    backButton:{activate:()=>instance.close(),regenerate:()=>actions.push('redraw')},
+    backLabel:{setText:t=>actions.push(t)},scene:{isPaused:()=>true,stop(){},resume:()=>actions.push('resume')}});
+  options.escape();
+  instance.choose(1);
+  await new Promise(resolve=>setImmediate(resolve));
+  instance.choose(2);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(actions,['resume',1,'redraw','タイトルに戻る',2]);
+  options.escape();
+  assert.equal(actions.at(-1),'title');
 }
 const textureSet = new Set(['battle-portrait']);
 const textures = { exists: key => textureSet.has(key), remove: key => textureSet.delete(key) };

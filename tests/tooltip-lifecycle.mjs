@@ -368,6 +368,26 @@ test('an adjacent icon replaces the previous branch only after its own uninterru
   assert.equal(h.counts().shows, 2);
 });
 
+test('scrolling an embedded relic description clips its links but leaves child Tips outside the viewport usable', () => {
+  const source = ts.createSourceFile('tipPanel.ts', fs.readFileSync('src/ui/tipPanel.ts','utf8'),ts.ScriptTarget.Latest,true);
+  const cls = source.statements.find(node => ts.isClassDeclaration(node) && node.name.text === 'TipPanel');
+  const methods = ['visit','containsTree','scrollEmbedded'].map(name => cls.members.find(node => node.name?.getText(source) === name).getText(source));
+  const code = ts.transpileModule('class Tip {' + methods.join('\n') + '}', { compilerOptions:{target:ts.ScriptTarget.ES2020} }).outputText;
+  const Tip = new Function('resolution', code + ';return Tip;')(2);
+  let crop;
+  const detail = Object.assign(new Tip(), { viewport: new Rectangle(950,380,280,250), width:265, height:400, visible:true,
+    links:[], surface:{setCrop(...args){crop=args;}}, setPosition(x,y){this.x=x;this.y=y;}, clearChild(){this.child=undefined;} });
+  detail.scrollEmbedded(100);
+  assert.deepEqual(crop,[0,200,530,500]);
+  assert.equal(detail.visit(970,350),false);
+  assert.equal(detail.containsTree(970,640),false);
+  assert.equal(detail.visit(970,390),true);
+  detail.child=Object.assign(new Tip(),{x:-160,y:130,width:160,height:100,visible:true,links:[]});
+  assert.equal(detail.visit(840,420),true);
+  detail.scrollEmbedded(150);
+  assert.equal(detail.containsTree(840,420),false);
+});
+
 test('foreground terms win over underlying icons during transit and while reading a grandchild', () => {
   const h = setup(), hover = h.s.tooltipHover;
   const visits = [];

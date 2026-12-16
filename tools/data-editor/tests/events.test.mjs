@@ -36,9 +36,13 @@ function validate(overrides = {}) {
 test('normal defeat status applications reference persistent player statuses with positive stacks', () => {
   assert.deepEqual(referenceFieldRule('effect', 'CONVERSATION_EVENTS'), ['statuses', 'key']);
   assert.equal(numericPolicy('stacks', { declaration: 'CONVERSATION_EVENTS' }).min, 1);
-  const draft = (id, count) => validate({ [conversationFile]: read(conversationFile).replace("defeatEnemyId: 'grunt'",
-    "defeatEnemyId: 'grunt', defeatStatuses: [{ effect: '" + id + "', stacks: " + count + " }]") });
+  const draft = (id, count) => validate({ [conversationFile]: read(conversationFile).replace(/defeatStatuses: \[[^\]]*\]/,
+    "defeatStatuses: [{ effect: '" + id + "', stacks: " + count + " }]") });
   assert.deepEqual(draft('TurnedOn', 1), []);
+  assert.ok(draft('CSensitivityLv6', 1).some(i => i.message.includes('敗北刻印')));
+  assert.ok(draft('VSensitivityLv1', 2).some(i => i.message.includes('敗北刻印')));
+  assert.ok(validate({ [conversationFile]: read(conversationFile).replace(/defeatStatuses: \[[^\]]*\]/, 'defeatStatuses: []') })
+    .some(i => i.message.includes('defeatFlavor')));
   assert.ok(draft('Charm', 0).some(i => i.message.includes('正の整数')));
   assert.ok(draft('Charm', 1).some(i => i.message.includes('remain')));
 });

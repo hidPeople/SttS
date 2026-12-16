@@ -50,6 +50,9 @@ export function validateEventModels(root, conversations, battles, sprites, statu
     [key, fields(node.args?.[0] ?? node)]));
   for (const entry of entries(conversations, 'CONVERSATION_EVENTS')) {
     const metadata = fields(entry.node);
+    if (metadata.defeatFlavor && !metadata.defeatStatuses?.items?.length) {
+      add(conversations, metadata.defeatFlavor, 'defeatFlavorを表示するにはdefeatStatusesを1件以上設定してください。');
+    }
     if (metadata.defeatStatuses && (metadata.category?.value !== 'normal'
         || !(metadata.defeatEnemyId || metadata.defeatWhen || entry.key === defaultDefeat))) {
       add(conversations, metadata.defeatStatuses, 'defeatStatusesは通常の敗北イベントに指定してください。');
@@ -57,6 +60,9 @@ export function validateEventModels(root, conversations, battles, sprites, statu
     for (const status of metadata.defeatStatuses?.items ?? []) {
       const { effect, stacks } = fields(status);
       if (!Number.isInteger(stacks?.value) || stacks.value < 1) add(conversations, status, 'defeatStatusesのstacksは正の整数です。');
+      if (/^[ABCVM]SensitivityLv\d+$/.test(effect?.value) && (!effect.value.endsWith('Lv1') || stacks?.value !== 1)) {
+        add(conversations, status, '敗北刻印は対象部位のSensitivityLv1をstacks=1で指定してください。');
+      }
       const def = statusDefinitions.get(effect?.value);
       if (def && (def.remain?.value !== 1 || !def.allowedOwners?.items?.some(owner => owner.value === 'player'))) {
         add(conversations, status, 'defeatStatusesはremainが1のプレイヤー用状態を指定してください。');

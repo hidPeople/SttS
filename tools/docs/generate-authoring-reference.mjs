@@ -128,7 +128,7 @@ const namedStatuses = statusObject.properties.filter(ts.isPropertyAssignment);
 for (const id of ids) {
   const entry = namedStatuses.find(p => propName(p) === id);
   if (!entry) {
-    const m = /^([ABCVM])SensitivityLv([1-5])$/.exec(id);
+    const m = /^([ABCVM])SensitivityLv([1-6])$/.exec(id);
     if (!m) throw new Error(`Status has no definition: ${id}`);
     ref += `| \`${id}\` | ${m[1]} Sensitivity Lv.${m[2]} | ${m[1]}開発 Lv.${m[2]} | player | 部位別レベル | — |\n`;
     continue;

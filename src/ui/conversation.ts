@@ -79,11 +79,12 @@ export class ConversationWindow {
   private log?: ConversationLog;
   private hidden = false;
 
-  constructor(private scene: Phaser.Scene, readonly id: string, private blocked: () => boolean = () => false, private originalPortrait?: Phaser.GameObjects.Container, private presentation?: ConversationPresentation, initialPage = 0, context?: ConversationContext, initialBgm?: BgmSelection, private keepBackdrop = false) {
+  constructor(private scene: Phaser.Scene, readonly id: string, private blocked: () => boolean = () => false, private originalPortrait?: Phaser.GameObjects.Container, private presentation?: ConversationPresentation, initialPage = 0, context?: ConversationContext, initialBgm?: BgmSelection, private keepBackdrop = false,
+    private epilogue?: { text: ConversationPage['text']; opened: () => void }) {
     this.previousMusic = BGM.state.id;
-    this.pages = selectConversationPages(CONVERSATIONS[id] ?? [], context);
+    this.pages = epilogue ? [{ speaker: 'narration', text: epilogue.text }] : selectConversationPages(CONVERSATIONS[id] ?? [], context);
     this.index = Math.max(0, Math.min(this.pages.length - 1, initialPage));
-    const initialMusic = initialBgm !== undefined ? initialBgm : conversationBgm(id, this.pages, this.index);
+    const initialMusic = epilogue ? undefined : initialBgm !== undefined ? initialBgm : conversationBgm(id, this.pages, this.index);
     if (initialMusic !== undefined) void BGM.play(initialMusic, initialBgm !== undefined);
     this.musicPageIndex = this.index;
     this.finished = new Promise(resolve => { this.finish = resolve; });
@@ -200,6 +201,7 @@ export class ConversationWindow {
       onComplete: () => {
         this.surface.setOpeningProgress(1);
         this.ready = true;
+        this.epilogue?.opened();
         if (!this.pages.length) this.close();
       },
     });

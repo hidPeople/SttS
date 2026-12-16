@@ -42,6 +42,17 @@ function setup(t) {
   return {inspector,scene,card,pointer,down,tick,release,key,uses:()=>uses,closed:()=>closed,disable:()=>{enabled=false;}};
 }
 
+test('closing an inventory cancels an unfinished hold and detaches the scene listeners',t=>{
+ const h=setup(t);h.down();h.tick(config.progressStartMs);
+ h.inspector.dispose();
+ h.tick(config.openMs+10);h.release();
+ assert.equal(h.uses(),0);
+ assert.equal(h.inspector.active,false);
+ assert.equal(h.scene.events.listenerCount('postupdate'),0);
+ assert.equal(h.scene.events.listenerCount('shutdown'),0);
+ assert.equal(h.scene.input.listenerCount('pointerup'),0);
+});
+
 test('short primary release plays once; keyboard confirmation still activates directly',t=>{
  const h=setup(t);h.down();h.tick(config.progressStartMs-1);h.release();assert.equal(h.uses(),1);assert.equal(h.inspector.active,false);
  h.card.emit('pointerup',{button:0,event:undefined});assert.equal(h.uses(),2);

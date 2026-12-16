@@ -8,19 +8,19 @@ import { createServer } from 'vite';
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const deps = {};
 try {
-  for (const module of ['data/statuses', 'data/relics', 'data/player', 'models/Combatants', 'models/types', 'models/userSettings', 'ui/pointerActions']) {
+  for (const module of ['data/statuses', 'models/RunState', 'data/relics', 'data/player', 'models/Combatants', 'models/types', 'models/userSettings', 'ui/pointerActions']) {
     Object.assign(deps, await server.ssrLoadModule(`/src/${module}.ts`));
   }
 } finally { await server.close(); }
 const source = ts.createSourceFile('debugMode.ts', fs.readFileSync('src/debug/debugMode.ts', 'utf8'), ts.ScriptTarget.Latest, true);
 const names = ['installTitleDebugSequence', 'installDebugBarControls', 'setPlayerEpForDebug', 'setPlayerEpFloorForDebug', 'setPlayerEpReserveForDebug',
-  'selectDebugStat', 'setSensitivityLevelForDebug', 'sensitivityLevelForDebug', 'setMutableNumber',
+  'selectDebugStat', 'syncSensitivityForDebug', 'setSensitivityLevelForDebug', 'sensitivityLevelForDebug', 'setMutableNumber',
   'applyStrongDebugPreset', 'applySensitivityDebugPreset', 'addAllRelicsForDebug', 'refreshBattleScene', 'refreshRelicsForDebug', 'createDebugPanel'];
 const declarations = source.statements.filter(node => names.includes(node.name?.text)
   || (ts.isVariableStatement(node) && node.declarationList.declarations.some(d => ['DEBUG_PRESETS', 'DEBUG_SEQUENCE'].includes(d.name.getText(source)))));
 const code = ts.transpileModule(declarations.map(node => node.getText(source).replace(/^export /, '')).join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 let enabled = true;
-const run = { relicIds: [] };
+const run = { relicIds: [], playerSensitivityBonus: deps.createInitialRunState().playerSensitivityBonus };
 deps.Phaser = { Math: { Clamp: (value, min, max) => Math.max(min, Math.min(max, value)) } };
 Object.assign(deps, { playSe() {}, isDebugMode: () => enabled, RUN_STATE: run, GAME_FONT: 'test', showSettingsMenuFromDebug: scene => scene.showSettingsMenu() });
 const debugState = { enabled: false };
@@ -210,6 +210,21 @@ test('all development levels update both prerequisites from config, including lo
     api.setSensitivityLevelForDebug(p, 'V', 2);
     assert.equal(p.orgasmByPart.V, 75); assert.equal(p.epDamageByPart.V, 333);
   } finally { Object.assign(config, saved); }
+});
+
+test('mark toggles keep progress and combine with the normal level through Lv.6', () => {
+  const p = player();
+  api.setSensitivityLevelForDebug(p, 'C', 5);
+  p.epDamageByPart.C += 19;
+  run.playerSensitivityBonus.C = 1;
+  api.syncSensitivityForDebug(p, 'C');
+  assert.equal(api.sensitivityLevelForDebug(p,'C'),6);
+  assert.equal(p.statuses.has('CSensitivityLv5'),false);
+  run.playerSensitivityBonus.C = 0;
+  api.syncSensitivityForDebug(p, 'C');
+  assert.equal(api.sensitivityLevelForDebug(p,'C'),5);
+  assert.equal(p.epDamageByPart.C, deps.PART_SENSITIVITY_LEVELS[5].requiredEpDamage + 19);
+  assert.equal(p.statuses.has('CSensitivityLv6'),false);
 });
 
 test('strong preset sets both current/max HP and energy and updates HUD once', () => {

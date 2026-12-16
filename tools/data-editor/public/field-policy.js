@@ -5,6 +5,7 @@ export function isColorField(key, declaration) {
         || declaration === 'CARD_FRAME' && key === 'background';
 }
 export function numericPolicy(key, context = {}) {
+    if (context.declaration === 'MARKED_SENSITIVITY_MULTIPLIER' || key === 'MARKED_SENSITIVITY_MULTIPLIER') return { step: 0.1, min: 1 };
     if (['ENEMY_AFTERSHOCKS_OVERLOAD', 'CONVERSATION_EVENTS'].includes(context.declaration) && key === 'stacks') return { step: 1, min: 1, integer: true };
     if (context.declaration === 'SE_MIX' && ['startMs','endMs','crossfadeMs','fadeOutMs'].includes(key))
         return { step: 1, min: key === 'endMs' ? 1 : 0, integer: true };

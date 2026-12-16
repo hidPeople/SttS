@@ -2134,7 +2134,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
         },
         {
           conditions: [
-            condition('status', 'has', { target: 'player', statuses: ['CSensitivityLv3', 'CSensitivityLv4', 'CSensitivityLv5'] }),
+            condition('status', 'has', { target: 'player', statuses: ['CSensitivityLv3', 'CSensitivityLv4', 'CSensitivityLv5', 'CSensitivityLv6'] }),
             condition('hasEp', 'eq', { target: 'selectedEnemy', value: true }),
           ],
           lines: [

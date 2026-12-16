@@ -243,7 +243,8 @@ export function inspectModel(model) {
           if (value.kind === 'number' && (!Number.isInteger(value.value) || value.value < 0)) issue(value, path + '.statusConsumptionBonus.' + status, '0以上の整数を指定してください。');
         }
       }
-      if (map.idleOrgasmsRule) {
+      // Template pass-throughs (input.idleOrgasmsRule) have no literal fields to validate.
+      if (unwrap(map.idleOrgasmsRule)?.kind === 'object') {
         const idle = fieldsOf(map.idleOrgasmsRule);
         if (!!idle.status === !!idle.statusGroup) issue(n, path + '.idleOrgasmsRule', 'status または statusGroup のどちらか一方を指定してください。');
         for (const key of ['turns', 'stacks']) {

@@ -8,7 +8,7 @@ import { USER_SETTINGS } from '../models/userSettings';
 import { SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_HEIGHT, SCREEN_WIDTH } from '../ui/layout';
 import { GAME_FONT } from '../ui/fonts';
 import { bindMenuHover, menuButtonLabel, type MenuButtonLabel } from '../ui/menuButton';
-import { CachedCrayonPatch as CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
+import { CrayonPatch as AnimatedPatch, CachedCrayonPatch as CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
 import { onBackdropClick, onButtonClick, installPointerBack, emitPrimaryClick } from '../ui/pointerActions';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
 import { localize, SETTINGS_STATE } from '../models/localization';
@@ -16,10 +16,8 @@ import { PLAYER_DEFINITION } from '../data/player';
 import { eventThumbnail } from '../models/gallery';
 import { galleryThumbnailAsset } from '../models/galleryThumbnailAssets';
 import { CONVERSATION_EVENTS } from '../data/conversations';
-import { CARD_DEFINITIONS } from '../data/cards';
-import { STATUS_DESCRIPTIONS } from '../data/statuses';
-import { RELIC_DEFINITIONS } from '../data/relics';
-import { inheritanceChoices, inheritDefeat, INHERIT_LIMIT } from '../models/defeat';
+import { inheritDefeat } from '../models/defeat';
+import { populateInheritance } from '../ui/inheritance';
 import { captureSavePreview, eventSavePreview } from '../ui/savePreview';
 
 export type SaveLoadMode = 'save' | 'load' | 'body';
@@ -65,7 +63,10 @@ function launchSaveLoad(scene: Phaser.Scene, data: Omit<SaveLoadSceneData, 'sour
 export class SaveLoadScene extends Phaser.Scene {
   private mode: SaveLoadMode = 'load';
   private sourceScene = 'TitleScene';
-  private backButton!: Phaser.GameObjects.GameObject;
+  private backButton!: AnimatedPatch;
+  private backLabel!: Phaser.GameObjects.Text;
+  private savedForExit = false;
+  private defeatList = false;
   private exitAfterSave = false;
   private defeatSave = false;
   private page = 0;
@@ -102,7 +103,9 @@ export class SaveLoadScene extends Phaser.Scene {
     this.onReturn = data.onReturn;
     delete data.onReturn;
     this.previewViews.clear();
-    this.page = RUN_SAVES.lastPage;
+    this.savedForExit = false;
+    this.defeatList = this.defeatSave || this.mode === 'body';
+    this.page = this.defeatList ? RUN_SAVES.defeatLastPage : RUN_SAVES.lastPage;
     this.dialog = undefined; this.busy = false;
     this.clearPreviewTextures();
     this.failedPreviewKeys.clear();
@@ -121,7 +124,14 @@ export class SaveLoadScene extends Phaser.Scene {
     installPointerBack(this, () => { back(); return true; });
     this.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x090c11, 1);
     this.add.text(640, 38, this.heading(), this.textStyle(30, '#f8fafc')).setOrigin(0.5);
-    this.backButton = this.createButton(80, 38, 130, 38, this.ui('Back', '戻る'), () => this.close(), true, false, 'back').getAt(0);
+    const backRoot = this.add.container(109, 38);
+    this.backButton = new AnimatedPatch(this, 0, 0, 182, 38, CRAYON_COLORS.button, 1, { surface: 'button' });
+    this.backLabel = this.add.text(0, 0, this.ui('Back', '戻る'), this.textStyle(16, '#f8fafc')).setOrigin(0.5);
+    backRoot.add([this.backButton, this.backLabel]);
+    this.backButton.setInteractive({ useHandCursor: true });
+    bindMenuHover(this.backButton, () => !this.busy && !this.dialog);
+    onButtonClick(this.backButton, () => this.close(), 'back', () => !this.busy && !this.dialog);
+    KeyboardNavigation.for(this).register(this.backButton);
     this.content = this.add.container(0, 0);
     this.renderPage();
     // The previous screen is paused. Do not keep drawing it through the background.
@@ -142,7 +152,7 @@ export class SaveLoadScene extends Phaser.Scene {
   private renderPage(): void {
     this.content.removeAll(true);
     this.previewViews.clear();
-    const pageStart = this.page * RUN_SAVE_PAGE_SIZE;
+    const pageStart = this.page * RUN_SAVE_PAGE_SIZE + (this.defeatList ? 1 : 0);
     for (let local = 0; local < RUN_SAVE_PAGE_SIZE; local += 1) {
       const slotIndex = pageStart + local;
       const x = 140 + (local % 5) * 250;
@@ -152,45 +162,89 @@ export class SaveLoadScene extends Phaser.Scene {
     this.content.add(this.createButton(480, 680, 100, 36, { arrow: 'left' }, () => this.changePage(-1), this.page > 0));
     this.content.add(this.add.text(640, 680, `${this.page + 1} / 10`, this.textStyle(18, '#dbe5f2')).setOrigin(0.5));
     this.content.add(this.createButton(800, 680, 100, 36, { arrow: 'right' }, () => this.changePage(1), this.page < 9));
-    this.content.add(this.createButton(1145, 649, 230, 30, this.ui('Delete All Save Data', 'セーブデータの全削除'), () => this.confirmDeleteAllSaves(), true, true));
-    this.content.add(this.createButton(1145, 686, 230, 30, this.ui('Delete All User Data', 'ユーザーデータの全削除'), () => this.confirmDeleteAll(), true, true));
+    this.content.add(this.createButton(1145, 649, 230, 30, this.ui('Delete Unlocked Saves', '未ロックのデータを全削除'), () => this.confirmDeleteAllSaves(), true, true));
+    this.content.add(this.createButton(1145, 686, 230, 30, this.ui('Delete All User Data', 'ユーザーデータの全削除'), () => this.confirmDeleteAll(), !RUN_SAVES.hasLocks(), true));
+    if (RUN_SAVES.hasLocks()) this.content.add(this.add.text(1014, 686,
+      this.ui('Unlock all slots first', '全枠のロック解除が必要です'), this.textStyle(12, '#e6c887')).setOrigin(1, 0.5));
     // Paint the page shell before starting any thumbnail decoding.
     this.events.once(Phaser.Scenes.Events.RENDER, () => this.queuePagePreviewImages());
   }
 
   private canChoose(slotIndex: number, slot?: RunSaveSlot): boolean {
-    if (this.mode === 'save') return slotIndex !== 0;
-    if (!slot) return false;
-    return this.mode === 'body' ? slot.scene === 'defeat' : slot.scene !== 'defeat';
+    if (this.mode === 'save') return slotIndex !== 0 && !slot?.locked;
+    return Boolean(slot);
   }
 
   private createSlot(slotIndex: number, x: number, y: number): Phaser.GameObjects.Container {
-    const slot = RUN_SAVES.get(slotIndex);
+    const slot = RUN_SAVES.get(slotIndex, this.defeatList);
     const root = this.add.container(x, y);
     const isAuto = slotIndex === 0;
     const selectable = this.canChoose(slotIndex, slot);
-    const bg = new CrayonPatch(this, 0, 0, 230, 242, slot && !selectable ? 0x35373d : isAuto ? 0x173b2d : slot ? 0x26303e : 0x1b2029, selectable ? 1 : 0.62, { menuPaper: true });
+    const bg = new CrayonPatch(this, 0, 0, 230, 242, isAuto ? 0x173b2d : slot ? 0x26303e : 0x1b2029, this.mode === 'save' && isAuto ? 0.62 : 1, { menuPaper: true });
     bg.setStrokeStyle(2, isAuto ? 0x63c98e : slot ? 0x7d93ad : 0x4b5665, 0.9);
-    const number = this.add.text(-104, -111, isAuto ? '0  AUTO SAVE' : `${slotIndex}`, this.textStyle(14, isAuto ? '#79e4a7' : '#91a4bd'));
+    const number = this.add.text(slot && !isAuto ? -75 : -104, -111, isAuto ? '0  AUTO SAVE' : `${slotIndex}`, this.textStyle(14, isAuto ? '#79e4a7' : '#91a4bd'));
     root.add([bg, number]);
     if (slot) {
       const preview = this.add.container(0, 0);
-      if (!selectable && this.mode !== 'save') preview.setAlpha(0.38);
+      bg.setData('selectionPreview', preview);
       root.add(preview); this.previewViews.set(slotIndex, preview);
       this.addSlotPreview(preview, slot);
     }
     else root.add(this.add.text(0, 0, this.ui('Empty', '空き'), this.textStyle(18, '#667180')).setOrigin(0.5));
+    if (slot || selectable) bg.setInteractive({ useHandCursor: selectable });
     if (selectable) {
-      bg.setInteractive({ useHandCursor: true });
       bindMenuHover(bg, () => !this.busy && !this.dialog);
       onButtonClick(bg, () => this.choose(slotIndex, slot), this.mode === 'save' && !slot ? false : 'confirm', () => !this.busy && !this.dialog);
       KeyboardNavigation.for(this).register(bg);
     }
     if (slot) {
-      const remove = this.createButton(100, -105, 28, 26, '×', () => this.confirmDelete(slot), true, true);
-      root.add(remove);
+      const remove = slot.locked ? undefined : this.createButton(100, -105, 28, 26, '×', () => this.confirmDelete(slot), true, true);
+      if (remove) root.add(remove);
+      if (!isAuto) this.addSlotLock(root, bg, slot, remove?.getAt(0));
     }
     return root;
+  }
+
+  private addSlotLock(root: Phaser.GameObjects.Container, bg: CrayonPatch, slot: RunSaveSlot, remove?: Phaser.GameObjects.GameObject): void {
+    const locked = Boolean(slot.locked);
+    const button = this.add.zone(-94, -105, 30, 28).setInteractive({ useHandCursor: true });
+    const icon = this.add.graphics({ x: button.x, y: button.y });
+    const draw = (hover: boolean) => {
+      const color = hover ? 0xffffff : locked ? 0xffd084 : 0xd0dfef;
+      icon.clear().fillStyle(hover ? 0x475a74 : 0x151c27, 0.96).fillRoundedRect(-13, -12, 26, 24, 6);
+      icon.lineStyle(2, color).strokeRoundedRect(-7, -1, 14, 10, 2);
+      icon.beginPath().moveTo(-4.5, -1).lineTo(-4.5, -5);
+      icon.arc(0, -5, 4.5, Math.PI, Math.PI * 2).lineTo(4.5, locked ? -1 : -4).strokePath();
+      icon.fillStyle(color).fillCircle(0, 3, 1.5).fillRect(-0.8, 3, 1.6, 3);
+    };
+    // A rebuild under a stationary pointer doesn't necessarily emit pointerover.
+    const selectable = this.canChoose(slot.slot, slot);
+    const sync = () => {
+      const pointer = this.input.activePointer;
+      const dx = pointer.x - root.x, dy = pointer.y - root.y;
+      const overSlot = !this.dialog && Math.abs(dx) <= bg.width / 2 && Math.abs(dy) <= bg.height / 2;
+      const overLock = overSlot && Math.abs(dx - button.x) <= button.width / 2 && Math.abs(dy - button.y) <= button.height / 2;
+      draw(overLock);
+      icon.setVisible(locked || overSlot);
+      if (selectable) bg.setHoverColor(overSlot ? CRAYON_COLORS.hover : undefined);
+      return overSlot;
+    };
+    // If the pointer exits before Phaser tracks the new objects there is no pointerout either.
+    if (sync()) {
+      this.input.once('pointermove', sync);
+      root.once('destroy', () => this.input.off('pointermove', sync));
+    }
+    for (const target of [button, remove]) {
+      target?.on('pointerover', sync);
+      target?.on('pointerout', sync);
+    }
+    bg.on('pointerover', () => icon.setVisible(true));
+    bg.on('pointerout', sync);
+    onButtonClick(button, () => this.runStorageAction(async () => {
+      await RUN_SAVES.toggleLock(slot.slot, this.defeatList);
+      this.renderPage();
+    }), 'confirm', () => !this.busy && !this.dialog);
+    root.add([button, icon]);
   }
 
   private addSlotPreview(root: Phaser.GameObjects.Container, slot: RunSaveSlot): void {
@@ -232,7 +286,7 @@ export class SaveLoadScene extends Phaser.Scene {
   }
 
   private previewTextureKey(slot: number): string {
-    const image = RUN_SAVES.get(slot)?.preview.image;
+    const image = RUN_SAVES.get(slot, this.defeatList)?.preview.image;
     const current = this.previewKeys.get(slot);
     if (current && current.image === image) return current.key;
     if (current && this.textures.exists(current.key)) this.textures.remove(current.key);
@@ -245,10 +299,10 @@ export class SaveLoadScene extends Phaser.Scene {
     // A page changed while loading: the existing completion callback will queue
     // the new visible page. Never preload neighbouring pages.
     if (this.load.isLoading()) return;
-    const start = this.page * RUN_SAVE_PAGE_SIZE;
+    const start = this.page * RUN_SAVE_PAGE_SIZE + (this.defeatList ? 1 : 0);
     let queued = false;
     for (let slot = start; slot < start + RUN_SAVE_PAGE_SIZE; slot += 1) {
-      const save = RUN_SAVES.get(slot);
+      const save = RUN_SAVES.get(slot, this.defeatList);
       const key = this.previewTextureKey(slot);
       if (!save?.preview.image || this.textures.exists(key) || this.failedPreviewKeys.has(key)) continue;
       this.ownedPreviewKeys.add(key);
@@ -264,7 +318,7 @@ export class SaveLoadScene extends Phaser.Scene {
       cleanup();
       if (!this.sys.isActive()) return;
       for (const [index, preview] of this.previewViews) {
-        const slot = RUN_SAVES.get(index);
+        const slot = RUN_SAVES.get(index, this.defeatList);
         if (!slot || !preview.active) continue;
         preview.removeAll(true); this.addSlotPreview(preview, slot);
       }
@@ -290,19 +344,24 @@ export class SaveLoadScene extends Phaser.Scene {
       const perform = () => { this.runStorageAction(async () => {
         if (pending) captured.preview.image = await pending;
         await RUN_SAVES.save(slotIndex, captured);
-        if (captured.scene === 'defeat') { RUN_SAVES.invalidateRetry(); resetRunState(); }
         playSe('save');
-        if (!this.exitAfterSave) this.renderPage();
-      }, 'save', this.exitAfterSave); };
+        this.renderPage();
+        if (this.exitAfterSave && !this.savedForExit) {
+          this.savedForExit = true;
+          this.backButton.regenerate(182, 38, 0x803659);
+          this.backLabel.setText(this.ui('Return to Title', 'タイトルに戻る'));
+        }
+      }); };
       if (slot) this.confirm(this.ui('Overwrite this save?', '上書きしてよろしいですか？'), perform, undefined, false);
       else perform();
       return;
     }
     if (!slot) return;
     if (this.mode === 'body') {
-      this.confirmCompatibility(slot, () => this.showInheritance(slot));
+      if (slot.scene === 'defeat') this.confirmCompatibility(slot, () => this.showInheritance(slot));
       return;
     }
+    if (slot.scene === 'defeat') return;
     this.confirm(this.ui('Load this save?', 'ロードしてよろしいですか？'), () => this.confirmCompatibility(slot, () => this.loadSlot(slot)));
   }
 
@@ -311,61 +370,10 @@ export class SaveLoadScene extends Phaser.Scene {
       this.dialog?.destroy(true);
       const root = this.add.container(0, 0).setDepth(5000);
       this.dialog = root;
-      const shade = this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.74).setInteractive();
-      onBackdropClick(shade, () => this.close());
-      const panel = new CrayonPatch(this, 640, 360, 1080, 648, 0x202733, 1, { menuPaper: true }).setInteractive();
-      const label = (x: number, y: number, text: string, size = 16, color = '#dbe5f2', maxWidth = 940) => {
-        const view = this.add.text(x, y, text, this.textStyle(size, color)).setOrigin(0.5);
-        if (view.width > maxWidth) view.setScale(maxWidth / view.width);
-        return view;
-      };
-      const statuses = slot.run.playerStatuses.map(({ effect, stacks }) =>
-        localize(STATUS_DESCRIPTIONS[effect].name) + (stacks > 1 ? ' ×' + stacks : ''));
-      root.add([shade, panel, label(640, 83, this.ui('Choose what to keep', '引き継ぐ持ち物を選択'), 26, '#ffffff'),
-        label(640, 123, this.ui('Body conditions', '身体の状態異常') + '　' + (statuses.join(' / ') || this.ui('None', 'なし')), 16, '#ffc3da'),
-        label(640, 154, this.ui('Add up to two of each to your starting items. You can also start without selecting anything.',
-          '初期所持品にカードを2枚、レリックを2つまで追加できます。何も選ばずに開始することもできます。'), 15),
-        this.add.rectangle(640, 383, 1, 388, 0x8496ac, 0.45)]);
-      const choices = inheritanceChoices(slot.run);
-      const column = (x: number, title: string, names: string[]) => {
-        const selected = new Set<number>();
-        const content = this.add.container(0, 0);
-        root.add(content);
-        const perPage = 6;
-        const pages = Math.max(1, Math.ceil(names.length / perPage));
-        let page = 0;
-        const refresh = () => {
-          content.removeAll(true);
-          content.add(label(x, 200, title + '　' + selected.size + ' / ' + INHERIT_LIMIT, 20, '#fff3c2'));
-          if (!names.length) content.add(label(x, 350, this.ui('No items to inherit', '引き継げるものがありません'), 16, '#98a7bc'));
-          const first = page * perPage;
-          names.slice(first, first + perPage).forEach((name, offset) => {
-            const index = first + offset;
-            const checked = selected.has(index);
-            const row = this.createButton(x, 244 + offset * 43, 410, 35, (checked ? '✓　' : '') + name, () => {
-              if (checked) selected.delete(index);
-              else selected.add(index);
-              refresh();
-            }, checked || selected.size < INHERIT_LIMIT);
-            if (checked) (row.getAt(0) as CrayonPatch).setFillStyle(0x873963);
-            content.add(row);
-          });
-          if (pages > 1) content.add([
-            this.createButton(x - 104, 507, 74, 31, { arrow: 'left' }, () => { page--; refresh(); }, page > 0),
-            label(x, 507, (page + 1) + ' / ' + pages),
-            this.createButton(x + 104, 507, 74, 31, { arrow: 'right' }, () => { page++; refresh(); }, page + 1 < pages),
-          ]);
-          content.add(label(x, 555, [...selected].map(i => names[i]).join('  /  ') || this.ui('Nothing selected', '選択なし'),
-            16, selected.size ? '#ffbbd3' : '#98a7bc', 456));
-        };
-        refresh();
-        return selected;
-      };
-      const cards = column(388, this.ui('Cards', 'カード'), choices.cards.map(id => localize(CARD_DEFINITIONS[id].name)));
-      const relics = column(892, this.ui('Relics', 'レリック'), choices.relics.map(id => localize(RELIC_DEFINITIONS[id].name)));
+      const { cards, relics } = populateInheritance(this, root, slot.run, this.previewTextureKey(slot.slot));
       root.add([
-        this.createButton(479, 615, 218, 44, this.ui('Back', '戻る'), () => this.close(), true, false, 'back'),
-        this.createButton(777, 615, 280, 44, this.ui('Start New Game', '引き継いで開始'), () => {
+        this.createButton(150, 668, 218, 44, this.ui('Back', '戻る'), () => this.close(), true, false, 'back'),
+        this.createButton(1100, 668, 280, 44, this.ui('Start New Game', '引き継いで開始'), () => {
           if (!inheritDefeat(slot, [...cards], [...relics])) return;
           RUN_SAVES.invalidateRetry();
           this.startDestination('battle');
@@ -377,6 +385,9 @@ export class SaveLoadScene extends Phaser.Scene {
   private loadSlot(slot: RunSaveSlot): void {
     if (slot.scene === 'defeat') return;
     RUN_SAVES.invalidateRetry();
+    RUN_SAVES.battleOrigin = slot.battleOrigin;
+    if (slot.slot === 0 && slot.scene === 'battle' && !slot.run.eventBattleId && !slot.compatibility?.restartedBattle)
+      RUN_SAVES.enableRetry(slot, RUN_SAVES.retryGeneration);
     restoreRunState(slot.run);
     this.startDestination(slot.scene, slot.sceneState, slot.bgm);
   }
@@ -384,24 +395,25 @@ export class SaveLoadScene extends Phaser.Scene {
   private startDestination(scene: Exclude<RunSaveSlot['scene'], 'defeat'>, state?: unknown, bgm?: string | null): void {
     const stop = [this.sourceScene, 'BattleScene', 'RewardScene', 'DefeatEventScene'];
     if (scene === 'novel') startScreen(this, 'DefeatEventScene', { ...(state as object ?? {}), resume: true, bgm }, stop);
+    else if (this.mode === 'body') startScreen(this, 'BattleScene', { openingConversation: 'inheritanceStart' }, stop);
     else startScreen(this, scene === 'reward' ? 'RewardScene' : 'BattleScene', { resumeState: state, bgm }, stop);
   }
 
   private confirmDelete(slot: RunSaveSlot): void {
     this.confirm(this.ui('Delete this save?', 'このセーブデータを削除しますか？'), () => {
-      this.runStorageAction(async () => { await RUN_SAVES.delete(slot.slot); this.renderPage(); }, 'delete');
+      this.runStorageAction(async () => { await RUN_SAVES.delete(slot.slot, this.defeatList); this.renderPage(); }, 'delete');
     }, this.ui('Delete', '削除'));
   }
 
   private confirmDeleteAllSaves(): void {
     this.confirm(this.ui(
-      'All save data will be deleted. Continue?',
-      '全セーブデータが削除されます。続けますか？',
+      this.defeatList ? 'Delete all unlocked defeat saves?' : 'Delete all unlocked regular saves, including autosave?',
+      this.defeatList ? 'ロックしていない敗北データをすべて削除しますか？' : 'オートセーブを含む未ロックの通常セーブをすべて削除しますか？',
     ), () => this.confirm(this.ui(
-      'Delete all save data. Are you absolutely sure?',
+      'Delete these unlocked saves. Are you sure?',
       '削除します。本当によろしいですか？',
     ), () => {
-      this.runStorageAction(async () => { await RUN_SAVES.clear(); this.clearPreviewTextures(); this.page = 0; this.renderPage(); }, 'delete');
+      this.runStorageAction(async () => { await RUN_SAVES.deleteUnlocked(this.defeatList); this.clearPreviewTextures(); this.page = 0; this.renderPage(); }, 'delete');
     }, this.ui('Delete', '削除')), this.ui('Continue', '続ける'));
   }
 
@@ -466,6 +478,12 @@ export class SaveLoadScene extends Phaser.Scene {
   private close(): void {
     if (this.busy) return;
     if (this.dialog) { this.dialog.destroy(true); this.dialog = undefined; return; }
+    if (this.savedForExit) {
+      RUN_SAVES.invalidateRetry();
+      resetRunState();
+      this.goToTitle();
+      return;
+    }
     if (!this.scene.isPaused(this.sourceScene)) { this.scene.stop(); return; }
     navigate(this, () => {
       this.scene.stop();

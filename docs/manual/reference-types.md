@@ -997,6 +997,7 @@
 | <code>category</code> | 必須 | <code>'prologue' &#124; 'normal'</code> |  |
 | <code>gallery</code> | 必須 | <code>boolean</code> |  |
 | <code>thumbnail</code> | 任意 | <code>string</code> | Extra一覧の表紙に使うevent/またはbackground/直下のPNG。空欄・省略時は会話の最初の背景。 |
+| <code>defeatFlavor</code> | 任意 | <code>LocalizedText</code> | 通常敗北の本編終了後、状態付与時に別のウインドウで表示する地の文。 |
 | <code>defeatStatuses</code> | 任意 | <code>StatusApplication[]</code> | 通常敗北イベント完了時に加える、戦闘をまたぐプレイヤーの状態。 |
 | <code>defeatEnemyId</code> | 任意 | <code>string</code> | 通常敗北用。ENEMY_DEFINITIONSのID。生存敵のうち危険度が最も高い登録敵を採用。 |
 | <code>defeatWhen</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
@@ -1261,7 +1262,7 @@
 
 定義: [src/data/statuses.ts](../../src/data/statuses.ts) ／ [使い方](effects.md)
 
-<code>'PleasureReflection' &#124; 'SharedSensation' &#124; 'SensitivityTransfer' &#124; 'SuccubusFluid' &#124; 'Starvation' &#124; 'Hunger' &#124; 'ExtremeFatigue' &#124; 'Charm' &#124; 'Aphrodisiac' &#124; 'TurnedOn' &#124; 'InfestedA_AphrodisiacSlime' &#124; 'InfestedV_AphrodisiacSlime' &#124; 'Aftershocks' &#124; 'KeepingItTogether' &#124; 'Horny' &#124; 'InHeat' &#124; 'Frustrated' &#124; 'DesperateToCum' &#124; 'IntrudedA' &#124; 'IntrudedV' &#124; 'IntrudedM' &#124; 'InsertA' &#124; 'InsertV' &#124; 'InsertM' &#124; 'InfestedA_Slime' &#124; 'InfestedV_Slime' &#124; 'MultipleOrgasms' &#124; 'OrgasmsHell' &#124; 'MultipleOrgasmsTorture' &#124; 'Fainted' &#124; 'Focused' &#124; 'Bound' &#124; 'Escaping' &#124; 'Binding' &#124; 'ASensitivityLv1' &#124; 'ASensitivityLv2' &#124; 'ASensitivityLv3' &#124; 'ASensitivityLv4' &#124; 'ASensitivityLv5' &#124; 'BSensitivityLv1' &#124; 'BSensitivityLv2' &#124; 'BSensitivityLv3' &#124; 'BSensitivityLv4' &#124; 'BSensitivityLv5' &#124; 'CSensitivityLv1' &#124; 'CSensitivityLv2' &#124; 'CSensitivityLv3' &#124; 'CSensitivityLv4' &#124; 'CSensitivityLv5' &#124; 'VSensitivityLv1' &#124; 'VSensitivityLv2' &#124; 'VSensitivityLv3' &#124; 'VSensitivityLv4' &#124; 'VSensitivityLv5' &#124; 'MSensitivityLv1' &#124; 'MSensitivityLv2' &#124; 'MSensitivityLv3' &#124; 'MSensitivityLv4' &#124; 'MSensitivityLv5'</code>
+<code>'PleasureReflection' &#124; 'SharedSensation' &#124; 'SensitivityTransfer' &#124; 'SuccubusFluid' &#124; 'Starvation' &#124; 'Hunger' &#124; 'ExtremeFatigue' &#124; 'Charm' &#124; 'Aphrodisiac' &#124; 'TurnedOn' &#124; 'InfestedA_AphrodisiacSlime' &#124; 'InfestedV_AphrodisiacSlime' &#124; 'Aftershocks' &#124; 'KeepingItTogether' &#124; 'Horny' &#124; 'InHeat' &#124; 'Frustrated' &#124; 'DesperateToCum' &#124; 'IntrudedA' &#124; 'IntrudedV' &#124; 'IntrudedM' &#124; 'InsertA' &#124; 'InsertV' &#124; 'InsertM' &#124; 'InfestedA_Slime' &#124; 'InfestedV_Slime' &#124; 'MultipleOrgasms' &#124; 'OrgasmsHell' &#124; 'MultipleOrgasmsTorture' &#124; 'Fainted' &#124; 'Focused' &#124; 'Bound' &#124; 'Escaping' &#124; 'Binding' &#124; 'ASensitivityLv1' &#124; 'ASensitivityLv2' &#124; 'ASensitivityLv3' &#124; 'ASensitivityLv4' &#124; 'ASensitivityLv5' &#124; 'ASensitivityLv6' &#124; 'BSensitivityLv1' &#124; 'BSensitivityLv2' &#124; 'BSensitivityLv3' &#124; 'BSensitivityLv4' &#124; 'BSensitivityLv5' &#124; 'BSensitivityLv6' &#124; 'CSensitivityLv1' &#124; 'CSensitivityLv2' &#124; 'CSensitivityLv3' &#124; 'CSensitivityLv4' &#124; 'CSensitivityLv5' &#124; 'CSensitivityLv6' &#124; 'VSensitivityLv1' &#124; 'VSensitivityLv2' &#124; 'VSensitivityLv3' &#124; 'VSensitivityLv4' &#124; 'VSensitivityLv5' &#124; 'VSensitivityLv6' &#124; 'MSensitivityLv1' &#124; 'MSensitivityLv2' &#124; 'MSensitivityLv3' &#124; 'MSensitivityLv4' &#124; 'MSensitivityLv5' &#124; 'MSensitivityLv6'</code>
 
 ## StatusDefinitionInput
 
@@ -1271,11 +1272,19 @@
 
 <code>Omit&lt;StatusDefinition, 'description'&gt; & { description?: StatusDefinition['description']; }</code>
 
-## SensitivityLevel
+## BaseSensitivityLevel
 
 定義: [src/data/statuses.ts](../../src/data/statuses.ts) ／ [使い方](combatants.md)
 
 <code>1 &#124; 2 &#124; 3 &#124; 4 &#124; 5</code>
+
+## SensitivityLevel
+
+定義: [src/data/statuses.ts](../../src/data/statuses.ts) ／ [使い方](combatants.md)
+
+関連する型: [BaseSensitivityLevel](reference-types.md#basesensitivitylevel)
+
+<code>BaseSensitivityLevel &#124; 6</code>
 
 ## SensitivityLevelConfig
 

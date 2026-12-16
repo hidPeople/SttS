@@ -190,7 +190,7 @@ def tremble(a, color, strength=1, variant=0):
 
 def tile(a, text, level, shade=0):
     v=a.variant
-    colors=['#d673a4','#c2538b','#ad3977','#962764','#7c1d56']
+    colors=['#d673a4','#c2538b','#ad3977','#962764','#7c1d56','#710e32']
     fill='#4088c9' if level==0 else colors[shade]
     edge='#163f71' if level==0 else '#642044'
     radius=[4,7,3][v]
@@ -444,7 +444,7 @@ def tentacle(a):
 
 def make_art(id, variant):
     a=Art(variant)
-    sensitivity=re.fullmatch(r'([ABCVM])SensitivityLv([1-5])',id)
+    sensitivity=re.fullmatch(r'([ABCVM])SensitivityLv([1-6])',id)
     if sensitivity:
         part,lv=sensitivity.groups(); tile(a,part+'感',int(lv),int(lv)-1)
     elif id in ('Starvation','Hunger'): stomach(a,'餓' if id=='Starvation' else '空','#bd2f48' if id=='Starvation' else '#ac561c')

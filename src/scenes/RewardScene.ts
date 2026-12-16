@@ -1,3 +1,4 @@
+import type { DefeatMarkTip } from '../models/defeat';
 import { closeMenuPage, openMenuPage } from '../ui/menuPage';
 import { openMenuConfirmation } from '../ui/menuConfirmation';
 import { openPanel, startScreen } from '../ui/navigation';
@@ -722,15 +723,15 @@ export class RewardScene extends Phaser.Scene {
     this.tooltip.setVisible(false);
   }
 
-  private showTooltip(text: string, x: number, y: number, above = false, term?: string): void {
+  private showTooltip(text: string, x: number, y: number, above = false, term?: string, mark?: DefeatMarkTip): void {
     this.relayedTooltip = false;
-    this.tooltip.show(text, relatedTipCards(term));
+    this.tooltip.show(text, relatedTipCards(term), undefined, mark);
     this.tooltip.place(x, y, above);
   }
 
-  private showBattleTooltip(payload: { text: string; x: number; y: number; term?: string }): void {
+  private showBattleTooltip(payload: { text: string; x: number; y: number; term?: string; mark?: DefeatMarkTip }): void {
     // BattleScene already applied the hover delay before relaying this Tips.
-    this.showTooltip(payload.text, payload.x, payload.y, false, payload.term);
+    this.showTooltip(payload.text, payload.x, payload.y, false, payload.term, payload.mark);
     this.relayedTooltip = true;
   }
 

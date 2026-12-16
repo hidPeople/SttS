@@ -113,7 +113,8 @@ test('initial hooks and draw finish without waiting for entrance, and cancelled 
   const scene=new Coordinator(),reticle={active:true,setVisible(value){this.visible=value;}};
   scene.enemies=[];scene.sys={isActive:()=>true};scene.setHandInputLocked=()=>{};scene.reticle=reticle;scene.player={statuses:new Map(),startTurn(){calls.push('energy');}};
   for(const name of ['updateHud','setTurnOverlayColor','setEndTurnEnabled','notifyAutomaticStatusChanges','runBattleStartHooks','addBattleLogSpacing','addGlobalFlavorEvent','resetRecentOrgasmsIfNoAftershocksAtTurnStart','startTurnCounters','showEnergyRecoveryBlocked','syncPlayerEpReserveAfterTurnRecovery','runTurnStartHooks','clearPlayerBlockAfterTurnStartHooks','addBindingIntentWarnings','drawCards','runPlayerActionStartHooks','addPlayerActionReadySpacing'])scene[name]=()=>{calls.push(name);};
-  scene.runBattleConversation=async()=>true;
+  scene.openingConversation = completed ? 'inheritanceStart' : undefined;
+  scene.runBattleConversation=async id=>{ calls.push(id ?? 'noOpening'); return true; };
   scene.runBeforeDrawEvents=async()=>true;
   let startupDone=false;
   const startup=scene.startInitialTurn().then(()=>{startupDone=true;});
@@ -122,7 +123,8 @@ test('initial hooks and draw finish without waiting for entrance, and cancelled 
    assert.equal(startupDone,true);assert.equal(scene.isAnimating,false);
    assert.equal(reticle.visible,false);
    assert.ok(calls.indexOf('entrance')<calls.indexOf('notifyAutomaticStatusChanges'));
-   assert.ok(calls.indexOf('runBattleStartHooks')<calls.indexOf('drawCards'));
+   const opening = calls.indexOf(completed ? 'inheritanceStart' : 'noOpening');
+   assert.ok(calls.indexOf('runBattleStartHooks') < opening && opening < calls.indexOf('drawCards'));
    assert.ok(calls.includes('runPlayerActionStartHooks'));
   } finally { finishEntrance(completed);await startup;await entrance; }
   assert.equal(reticle.visible,completed);

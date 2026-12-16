@@ -77,7 +77,7 @@ class BadgeRevision(Art):
 
 def badge_icon(id, outlined):
     art = BadgeRevision(make_art(id, 0), outlined)
-    match = re.fullmatch(r'([ABCVM])SensitivityLv([1-5])', id)
+    match = re.fullmatch(r'([ABCVM])SensitivityLv([1-6])', id)
     if match:
         part, level = match.groups()
         tile(art, part+'感', int(level), int(level)-1)

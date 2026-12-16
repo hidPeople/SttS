@@ -20,7 +20,7 @@ test('every current status uses its gameplay colour or an explicit presentation 
     red: ['ExtremeFatigue', 'Hunger', 'Fainted'],
     blue: ['Focused'],
   };
-  for (const part of ['M','B','C','V','A']) for (let i = 1; i <= 5; i++) expected.pink.push(sensitivityStatusId(part, i));
+  for (const part of ['M','B','C','V','A']) for (let i = 1; i <= 6; i++) expected.pink.push(sensitivityStatusId(part, i));
   for (const [tone, ids] of Object.entries(expected)) for (const id of ids) assert.equal(statusLabelTone(id), tone, id);
   assert.equal(statusLabelTone('Aftershocks'), undefined);
   for (const id of expected.pink.filter(id => /^(Insert|Intruded)/.test(id))) {

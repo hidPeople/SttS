@@ -210,4 +210,4 @@ bgm.tsは汎用フォームで編集する。reference-fieldsのbgm参照はサ�
 
 ## 通常敗北イベントの完了時に付与する状態
 
-CONVERSATION_EVENTS.defeatStatuses は StatusApplication 配列の汎用フォームを使う。effect の候補・参照移動は statuses、stacks は1以上の整数。event-validation で通常敗北のイベントか、プレイヤー用か、remain が1かを検査する。会話プレビューは状態を変更しない。
+CONVERSATION_EVENTS.defeatStatuses は StatusApplication 配列の汎用フォームを使う。effect の候補・参照移動は statuses、stacks は1以上の整数。event-validation で通常敗北のイベントか、プレイヤー用か、remain が1かを検査する。部位感度の敗北刻印はLv1かつstacks=1かを検査する。通常の閾値は5段階を維持し、実効Lv.6の倍率を独立した数値欄で扱う。Lv.6も状態IDの候補・定義移動に含める。任意の defeatFlavor は日英入力欄を使い、対応する defeatStatuses が空なら警告する。会話プレビューは敗北後の地の文や付与演出を再生せず、状態を変更しない。

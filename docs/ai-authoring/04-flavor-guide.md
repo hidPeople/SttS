@@ -297,7 +297,7 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 | 寄生 | playerのInfestedA/V_Slime、InfestedA/V_AphrodisiacSlime | 敵にあるIntrudedA/Vとは別 |
 | 失神 | playerの`Fainted` | 戦闘quoteは自動抑止。narrationを使う |
 | 集中 | playerの`Focused` | 有効最大EPなどに補正あり |
-| 部位成長 | ASensitivityLv1〜5等、A/B/C/V/M各5段階 | `ASensitivityLv3`のvalue>=3でLv3以上とは判定できない。Lv3/4/5のIDをORで列挙 |
+| 部位成長 | ASensitivityLv1〜6等、通常Lv.5まで、敗北刻印で＋1 | `ASensitivityLv3`のvalue>=3でLv3以上とは判定できない。Lv3/4/5/6のIDをORで列挙 |
 | 飢え・消耗 | Starvation / Hunger / ExtremeFatigue | それぞれ別の状態・制限。被EP固定値やドロー制限等は登録表を参照 |
 
 複合状態は重なり得ます。GaggedかつBreathlessなら「発声の制約＋短さ」を併せて扱います。ArousedかつBreathlessも可能です。優先度を数値欄に書く機能はなく、候補の並び順で表します。

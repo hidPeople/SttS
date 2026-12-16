@@ -166,7 +166,10 @@ export class CardInspection {
     this.openingRelease = undefined;
   };
 
-  private dispose = (): void => {
+  // Temporary screens can be reopened several times without shutting down the scene.
+  dispose = (): void => {
+    this.scene.events.off('shutdown', this.dispose);
+    this.press = undefined;
     this.scene.events.off('postupdate', this.update);
     this.scene.input.off('pointerup', this.cancelPress);
     this.scene.input.off('gameout', this.leaveGame);

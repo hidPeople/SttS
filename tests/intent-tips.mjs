@@ -15,7 +15,7 @@ const { SETTINGS_STATE } = await load('models/localization');
 const { receivedEpDamage } = await load('models/statusRestrictions');
 const { evaluateConditions } = await load('models/conditions');
 const { CARD_EFFECT_TEXT } = await load('data/cardText');
-const { statusTriggersForTiming, STATUS_DESCRIPTIONS, PART_SENSITIVITY_LEVELS, sensitivityStatusId } = await load('data/statuses');
+const { statusTriggersForTiming, STATUS_DESCRIPTIONS, sensitivityMultiplier, sensitivityStatusId } = await load('data/statuses');
 const { EFFECT_TIMINGS } = await load('models/types');
 const { relicEpDamageTakenMultiplier } = await load('models/relicRules');
 const { StatusRuntime } = await load('models/statusRuntime');
@@ -32,7 +32,7 @@ const methods = ['intentEffectPreview', 'effectChance', 'chanceBonusFromStatus',
 const body = methods.map(name => battle.members.find(m => m.name?.getText(scene) === name).getText(scene)).join('\n');
 const code = ts.transpileModule('class Harness {' + body + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const deps = { Enemy, receivedEpDamage, evaluateConditions, intentTipDescription, SETTINGS_STATE,
-  statusTriggersForTiming, STATUS_DESCRIPTIONS, PART_SENSITIVITY_LEVELS, sensitivityStatusId, EFFECT_TIMINGS, relicEpDamageTakenMultiplier,
+  statusTriggersForTiming, STATUS_DESCRIPTIONS, sensitivityMultiplier, sensitivityStatusId, EFFECT_TIMINGS, relicEpDamageTakenMultiplier,
   EP_DAMAGE_PARTS: ['A','B','C','M','V'], Phaser: { Math: { Clamp: (v, min, max) => Math.min(max, Math.max(min, v)) } } };
 const Harness = new Function(...Object.keys(deps), code + '; return Harness;')(...Object.values(deps));
 

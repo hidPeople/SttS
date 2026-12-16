@@ -27,6 +27,7 @@ export interface ConversationEventMetadata {
   category: 'prologue' | 'normal';
   gallery: boolean;
   thumbnail?: string; // Extra一覧の表紙に使うevent/またはbackground/直下のPNG。空欄・省略時は会話の最初の背景。
+  defeatFlavor?: LocalizedText; // 通常敗北の本編終了後、状態付与時に別のウインドウで表示する地の文。
   defeatStatuses?: StatusApplication[]; // 通常敗北イベント完了時に加える、戦闘をまたぐプレイヤーの状態。
   defeatEnemyId?: string; // 通常敗北用。ENEMY_DEFINITIONSのID。生存敵のうち危険度が最も高い登録敵を採用。
   defeatWhen?: { // 特殊敗北用。敵別の会話より先に定義順で判定。各項目はAND。
@@ -37,6 +38,11 @@ export interface ConversationEventMetadata {
 }
 
 export const CONVERSATIONS: Record<string, ConversationPage[]> = {
+  inheritanceStart: [
+    { speaker: 'quote', text: l(
+      '"Ugh… That was awful… I can’t let them catch me again!"',
+      '「ううぅ……酷い目にあった……。もう捕まらないようにしないと！」') },
+  ],
   prologueBeforeBattle: [
     { speaker: 'narration', text: l(
       'In the depths of the royal castle dungeon, a lone succubus lies imprisoned.', 
@@ -409,11 +415,17 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
 
 /** 独立イベントの一覧情報と、通常戦闘の敗北会話への接続。キーはCONVERSATIONSと共通。 */
 export const CONVERSATION_EVENTS: Record<string, ConversationEventMetadata> = {
+  inheritanceStart: { title: l('A Fresh Start', '引き継ぎ開始'), category: 'normal', gallery: false },
   prologueBeforeBattle: { title: l('A Captive Succubus', '囚われのサキュバス'), category: 'prologue', gallery: true },
   prologueAfterBattle: { title: l('The Lewd God\'s Contract', '淫神との契約'), category: 'prologue', gallery: true, thumbnail: 'event/prologue_inmon3.png' },
   prologueDefeat1: { title: l('Bad End: Still Starving', 'BAD END：飢えたままで……'), category: 'prologue', gallery: true },
   prologueDefeat2: { title: l('Bad End: Overcome by Pleasure', 'BAD END：快感には勝てなかったよ……'), category: 'prologue', gallery: true },
-  defeatGrunt: { title: l('Defeat (Grunt): No Escape', '敗北(下級兵)：もう逃げられない'), category: 'normal', gallery: true, defeatEnemyId: 'grunt' },
+  defeatGrunt: { title: l('Defeat (Grunt): No Escape', '敗北(下級兵)：もう逃げられない'), category: 'normal', gallery: true, defeatEnemyId: 'grunt',
+    defeatFlavor: l(
+      'After being forced to climax over and over for so long, the succubus has become more sensitive in her {defaultC} and {defaultV}.',
+      'サキュバスは長時間執拗にイかされ続け、{defaultC}と{defaultV}が開発されてしまった。'),
+    defeatStatuses: [{ effect: 'CSensitivityLv1', stacks: 1 }, { effect: 'VSensitivityLv1', stacks: 1 }],
+  },
   defeatSlime: { title: l('Defeat (Slime):', '敗北(スライム)：'), category: 'normal', gallery: true, defeatEnemyId: 'slime' },
   defeatAphrodisiacSlime: { title: l('Defeat (Aphrodisiac Slime):', '敗北(媚毒スライム)：'), category: 'normal', gallery: true, defeatEnemyId: 'aphrodisiacSlime' },
   defeatSlimeColony: { title: l('Defeat (Slime Colony):', '敗北(スライム群生体)：'), category: 'normal', gallery: true, defeatEnemyId: 'slimeColony' },

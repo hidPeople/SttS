@@ -22,13 +22,16 @@ export class HoverTooltip {
     scene.input.on('pointermove', this.pointerMove, this);
     scene.events.on(Phaser.Scenes.Events.PAUSE, this.cancel, this);
     scene.events.on(Phaser.Scenes.Events.SLEEP, this.cancel, this);
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.cancel();
-      scene.input.off('gameout', this.cancel, this);
-      scene.input.off('pointermove', this.pointerMove, this);
-      scene.events.off(Phaser.Scenes.Events.PAUSE, this.cancel, this);
-      scene.events.off(Phaser.Scenes.Events.SLEEP, this.cancel, this);
-    });
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy, this);
+  }
+
+  destroy(): void {
+    this.cancel();
+    this.scene.input.off('gameout', this.cancel, this);
+    this.scene.input.off('pointermove', this.pointerMove, this);
+    this.scene.events.off(Phaser.Scenes.Events.PAUSE, this.cancel, this);
+    this.scene.events.off(Phaser.Scenes.Events.SLEEP, this.cancel, this);
+    this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.destroy, this);
   }
 
   bind(source: Phaser.GameObjects.GameObject, show: () => void): void {

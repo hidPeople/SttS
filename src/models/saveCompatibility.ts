@@ -45,7 +45,7 @@ const known = (registry: object, id: unknown): id is string => typeof id === 'st
 /** Whitelist persisted fields. Unknown IDs/fields never become executable game state. */
 export function normalizeSave(value: unknown): CompatibleSave | undefined {
   const input = object(value);
-  if (!Number.isInteger(input.slot) || Number(input.slot) < 0 || Number(input.slot) >= 100) return;
+  if (!Number.isInteger(input.slot) || Number(input.slot) < (input.scene === 'defeat' ? 1 : 0) || Number(input.slot) > (input.scene === 'defeat' ? 100 : 99)) return;
   let repaired = false;
   const bad = <T>(fallback: T): T => { repaired = true; return fallback; };
   const num = (v: unknown, fallback = 0, min = 0, max = Number.MAX_SAFE_INTEGER): number =>
@@ -68,29 +68,35 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
   const activeTurns = (v: unknown) => Object.fromEntries(statusMap(Object.entries(object(v))));
   const pairs = (v: unknown): [number, number][] => arr(v).flatMap(entry => Array.isArray(entry) && entry.length === 2
     ? [[int(entry[0]), int(entry[1])] as [number, number]] : bad([]));
-  const d = createInitialRunState(), r = object(input.run);
-  const run: RunStateSnapshot = {
-    stage: int(r.stage, d.stage, 1), battleIndex: int(r.battleIndex),
-    eventBattleId: r.eventBattleId === undefined ? undefined : known(EVENT_BATTLES, r.eventBattleId) ? r.eventBattleId : bad(undefined),
-    deckIds: ids(r.deckIds, CARD_DEFINITIONS, d.deckIds), relicIds: savedRelics(r.relicIds, d.relicIds),
-    encounterEnemyIds: ids(r.encounterEnemyIds, ENEMY_DEFINITIONS).slice(0, MAX_ENCOUNTER_ENEMIES),
-    portraitMarks: savedPortraitMarks(r.portraitMarks),
-    playerHp: num(r.playerHp, d.playerHp), playerEp: num(r.playerEp), playerOrgasmCount: int(r.playerOrgasmCount),
-    playerEpReserveValue: num(r.playerEpReserveValue), playerEpDamageByPart: partRecord(r.playerEpDamageByPart, d.playerEpDamageByPart),
-    playerOrgasmByPart: partRecord(r.playerOrgasmByPart, d.playerOrgasmByPart), playerRecentOrgasmByPart: partRecord(r.playerRecentOrgasmByPart),
-    playerStatuses: arr(r.playerStatuses).flatMap(v => { const s = object(v); return known(STATUS_DESCRIPTIONS, s.effect)
-      ? [{ effect: s.effect as StatusEffect, stacks: num(s.stacks) }] : bad([]); }),
-    playerStatusActiveTurns: activeTurns(r.playerStatusActiveTurns), battleLogs: [], nextBattleLogId: int(r.nextBattleLogId, 1, 1),
+  const d = createInitialRunState();
+  const normalizeRun = (r: Record<string, unknown>): RunStateSnapshot => {
+    const run: RunStateSnapshot = {
+      stage: int(r.stage, d.stage, 1), battleIndex: int(r.battleIndex),
+      eventBattleId: r.eventBattleId === undefined ? undefined : known(EVENT_BATTLES, r.eventBattleId) ? r.eventBattleId : bad(undefined),
+      deckIds: ids(r.deckIds, CARD_DEFINITIONS, d.deckIds), relicIds: savedRelics(r.relicIds, d.relicIds),
+      encounterEnemyIds: ids(r.encounterEnemyIds, ENEMY_DEFINITIONS).slice(0, MAX_ENCOUNTER_ENEMIES),
+      portraitMarks: savedPortraitMarks(r.portraitMarks),
+      playerHp: num(r.playerHp, d.playerHp), playerEp: num(r.playerEp), playerOrgasmCount: int(r.playerOrgasmCount),
+      playerEpReserveValue: num(r.playerEpReserveValue), playerEpDamageByPart: partRecord(r.playerEpDamageByPart, d.playerEpDamageByPart),
+      playerOrgasmByPart: partRecord(r.playerOrgasmByPart, d.playerOrgasmByPart), playerRecentOrgasmByPart: partRecord(r.playerRecentOrgasmByPart),
+      playerSensitivityBonus: r.playerSensitivityBonus === undefined ? d.playerSensitivityBonus
+        : Object.fromEntries(EP_DAMAGE_PARTS.map(part => [part, Math.min(1, int(object(r.playerSensitivityBonus)[part], 0, 0, 5))])) as typeof d.playerSensitivityBonus,
+      playerStatuses: arr(r.playerStatuses).flatMap(v => { const s = object(v); return known(STATUS_DESCRIPTIONS, s.effect)
+        ? [{ effect: s.effect as StatusEffect, stacks: num(s.stacks) }] : bad([]); }),
+      playerStatusActiveTurns: activeTurns(r.playerStatusActiveTurns), battleLogs: [], nextBattleLogId: int(r.nextBattleLogId, 1, 1),
+    };
+    const logKinds = ['system', 'narration', 'quote', 'important', 'status'];
+    run.battleLogs = arr(r.battleLogs).flatMap(v => {
+      const e = object(v), t = object(e.text);
+      if (!logKinds.includes(String(e.kind)) || !(typeof e.text === 'string' || (typeof t.en === 'string' && typeof t.ja === 'string'))) return bad([]);
+      return [{ id: int(e.id), kind: e.kind as RunStateSnapshot['battleLogs'][number]['kind'],
+        text: typeof e.text === 'string' ? e.text : { en: t.en as string, ja: t.ja as string },
+        ...(e.spacing === undefined ? {} : { spacing: num(e.spacing) }) }];
+    });
+    run.nextBattleLogId = run.battleLogs.reduce((next, e) => Math.max(next, e.id + 1), run.nextBattleLogId);
+    return run;
   };
-  const logKinds = ['system', 'narration', 'quote', 'important', 'status'];
-  run.battleLogs = arr(r.battleLogs).flatMap(v => {
-    const e = object(v), t = object(e.text);
-    if (!logKinds.includes(String(e.kind)) || !(typeof e.text === 'string' || (typeof t.en === 'string' && typeof t.ja === 'string'))) return bad([]);
-    return [{ id: int(e.id), kind: e.kind as RunStateSnapshot['battleLogs'][number]['kind'],
-      text: typeof e.text === 'string' ? e.text : { en: t.en as string, ja: t.ja as string },
-      ...(e.spacing === undefined ? {} : { spacing: num(e.spacing) }) }];
-  });
-  run.nextBattleLogId = run.battleLogs.reduce((next, e) => Math.max(next, e.id + 1), run.nextBattleLogId);
+  const run = normalizeRun(object(input.run));
   let scene = ['battle', 'reward', 'novel', 'defeat'].includes(String(input.scene)) ? input.scene as RunSaveSlot['scene'] : bad('battle' as const);
   let sceneState: unknown;
   let restartedBattle = false;
@@ -259,5 +265,14 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
       ...(preview.maxHp === undefined ? {} : { maxHp: num(preview.maxHp, 1, 1) }),
       ...(preview.maxEp === undefined ? {} : { maxEp: num(preview.maxEp, 1, 1) }),
       ...(preview.turn === undefined ? {} : { turn: int(preview.turn) }) } };
+  if (save.slot !== 0 && input.locked === true) save.locked = true;
+  if (input.battleOrigin && (scene === 'battle' || scene === 'novel') && !run.eventBattleId) {
+    const origin = object(input.battleOrigin);
+    const start = normalizeRun(object(origin.run));
+    if (start.stage === run.stage && start.battleIndex === run.battleIndex && !start.eventBattleId
+      && start.encounterEnemyIds.length && start.playerHp > 0) {
+      save.battleOrigin = { run: start, seed: int(origin.seed, 1, 1, 0xffffffff) };
+    }
+  }
   return { save, repaired, restartedBattle };
 }

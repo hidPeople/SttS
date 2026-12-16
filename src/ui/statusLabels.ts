@@ -46,7 +46,8 @@ export class StatusLabels<T> {
   private queue: { owner: T; id: StatusEffect; played?: SoundCue }[] = [];
   private spacing?: Phaser.Time.TimerEvent;
 
-  constructor(private scene: Phaser.Scene, private anchor: (owner: T, id: StatusEffect) => Anchor | undefined) {
+  constructor(private scene: Phaser.Scene, private anchor: (owner: T, id: StatusEffect) => Anchor | undefined,
+    private options: { size?: number; depth?: number; onIdle?: () => void } = {}) {
     scene.events.once('shutdown', () => {
       scene.events.off('postupdate', this.flush, this);
       this.batch = [];
@@ -54,10 +55,11 @@ export class StatusLabels<T> {
     });
   }
 
-  add(owner: T, id: StatusEffect, played?: SoundCue): void {
-    if (STATUS_DESCRIPTIONS[id].visuals?.appliedLabel === 'hidden') return;
+  add(owner: T, id: StatusEffect, played?: SoundCue): boolean {
+    if (STATUS_DESCRIPTIONS[id].visuals?.appliedLabel === 'hidden') return false;
     if (!this.batch.length) this.scene.events.once('postupdate', this.flush, this);
     this.batch.push({ owner, id, played });
+    return true;
   }
 
   private flush(): void {
@@ -79,15 +81,16 @@ export class StatusLabels<T> {
       if (sound !== played) playSe(sound);
       this.show(localizeGameText(STATUS_DESCRIPTIONS[id].name), COLORS[tone], point, enterMs);
       this.spacing = this.scene.time.delayedCall(enterMs + HOLD_MS + EXIT_MS, () => this.next());
-      break;
+      return;
     }
+    if (!this.batch.length) this.options.onIdle?.();
   }
 
   private show(name: string, color: string, point: Anchor, enterMs: number): void {
     const scene = this.scene;
     const text = scene.add.text(point.x, point.y, name, {
-      fontFamily: BATTLE_EFFECT_FONT, fontSize: 41, fontStyle: 'bold', color, stroke: '#fff6fa', strokeThickness: 5,
-    }).setDepth(2601);
+      fontFamily: BATTLE_EFFECT_FONT, fontSize: 41 * (this.options.size ?? 1), fontStyle: 'bold', color, stroke: '#fff6fa', strokeThickness: 5 * (this.options.size ?? 1),
+    }).setDepth(this.options.depth ?? 2601);
     ignorePortraitHoverOcclusion(text);
     const { width, height } = scene.scale;
     const minX = Math.max(0, point.left ?? 0) + 4;

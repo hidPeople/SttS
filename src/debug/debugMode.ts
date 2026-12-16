@@ -5,12 +5,12 @@ import Phaser from 'phaser';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { ENEMY_DEFINITIONS } from '../data/enemies';
 import { RELIC_DEFINITIONS } from '../data/relics';
-import { PART_SENSITIVITY_LEVELS, STATUS_DESCRIPTIONS, sensitivityStatusId, type SensitivityLevel } from '../data/statuses';
+import { PART_SENSITIVITY_LEVELS, STATUS_DESCRIPTIONS, sensitivityStatusId, type BaseSensitivityLevel, type SensitivityLevel } from '../data/statuses';
 import { enemySpriteAssets } from '../models/sceneAssets';
 import { ensureSprites } from '../ui/sprites';
 import { Enemy, type Player } from '../models/Combatants';
 import { localizeGameText as localize } from '../models/gameText';
-import { RUN_STATE, MAX_ENCOUNTER_ENEMIES, setCurrentEncounterEnemyIds } from '../models/RunState';
+import { RUN_STATE, sensitivityLevelForProgress, MAX_ENCOUNTER_ENEMIES, setCurrentEncounterEnemyIds } from '../models/RunState';
 import { EP_DAMAGE_PARTS, type CardDefinition, type CardInstance, type EpDamagePart, type StatusEffect, type StatusOwner } from '../models/types';
 
 // DEBUG_MODE_START
@@ -341,15 +341,26 @@ function showStatusDebugPanel(scene: DebugScene, targetId = 'player'): void {
     EP_DAMAGE_PARTS.forEach((part, index) => {
       const y = startY + index * DEBUG_COMPACT_ROW_HEIGHT;
       const level = sensitivityLevelForDebug(target.value, part);
+      const marked = RUN_STATE.playerSensitivityBonus[part] > 0;
+      const base = Math.max(0, level - Number(marked));
+      const refresh = () => {
+        const shown = sensitivityLevelForDebug(target.value, part);
+        if (shown > level) scene.statusLabels?.add(target.value, sensitivityStatusId(part, shown as SensitivityLevel));
+        refreshBattleScene(scene);
+        showStatusDebugPanel(scene, target.id);
+      };
       scrollArea.content.add(scene.add.text(210, y, `${part}: Lv.${level}`, debugTextStyle(15)));
       for (let nextLevel = 0; nextLevel <= 5; nextLevel += 1) {
         scrollArea.content.add(createDebugButton(scene, 330 + nextLevel * 48, y + 10, 48, 40, String(nextLevel), () => {
           setSensitivityLevelForDebug(target.value, part, nextLevel);
-          if (nextLevel > 0) scene.statusLabels?.add(target.value, sensitivityStatusId(part, nextLevel as SensitivityLevel));
-          refreshBattleScene(scene);
-          showStatusDebugPanel(scene, target.id);
-        }, { disabled: level === nextLevel }));
+          refresh();
+        }, { disabled: base === nextLevel }));
       }
+      scrollArea.content.add(createDebugButton(scene, 690, y + 10, 162, 40, marked ? '敗北刻印　ON' : '敗北刻印　OFF', () => {
+        RUN_STATE.playerSensitivityBonus[part] = marked ? 0 : 1;
+        syncSensitivityForDebug(target.value, part);
+        refresh();
+      }));
     });
     startY += EP_DAMAGE_PARTS.length * DEBUG_COMPACT_ROW_HEIGHT + 20;
   } else {
@@ -1090,11 +1101,11 @@ function debugTargets(scene: DebugScene): DebugTarget[] {
 }
 
 function isSensitivityStatus(status: StatusEffect): boolean {
-  return /^(A|B|C|V|M)SensitivityLv[1-5]$/.test(status);
+  return /^(A|B|C|V|M)SensitivityLv[1-6]$/.test(status);
 }
 
 function sensitivityLevelForDebug(target: { statuses: Map<StatusEffect, number> }, part: EpDamagePart): number {
-  for (let level = 5; level >= 1; level -= 1) {
+  for (let level = 6; level >= 1; level -= 1) {
     if (target.statuses.has(sensitivityStatusId(part, level as SensitivityLevel))) {
       return level;
     }
@@ -1110,10 +1121,18 @@ function setSensitivityLevelForDebug(
 ): void {
   // Set both prerequisites so the selected level survives the next progress calculation,
   // including when lowering a level or switching the configured rule from OR to AND.
-  const config = level > 0 ? PART_SENSITIVITY_LEVELS[level as SensitivityLevel] : undefined;
+  const config = level > 0 ? PART_SENSITIVITY_LEVELS[level as BaseSensitivityLevel] : undefined;
   target.orgasmByPart[part] = config?.requiredOrgasmCount ?? 0;
   target.epDamageByPart[part] = config?.requiredEpDamage ?? 0;
-  for (let currentLevel = 1; currentLevel <= 5; currentLevel += 1) {
+  syncSensitivityForDebug(target, part);
+}
+
+function syncSensitivityForDebug(
+  target: Pick<Player, 'statuses' | 'orgasmByPart' | 'epDamageByPart'>,
+  part: EpDamagePart,
+): void {
+  const level = sensitivityLevelForProgress(target.orgasmByPart[part], target.epDamageByPart[part], RUN_STATE.playerSensitivityBonus[part]);
+  for (let currentLevel = 1; currentLevel <= 6; currentLevel += 1) {
     target.statuses.delete(sensitivityStatusId(part, currentLevel as SensitivityLevel));
   }
 
@@ -1136,9 +1155,10 @@ function applySensitivityDebugPreset(scene: DebugScene): void {
   if (!isDebugMode()) return;
   const preset = DEBUG_PRESETS.sensitivity;
   for (const part of EP_DAMAGE_PARTS) {
-    const status = sensitivityStatusId(part, preset.level);
-    if (!scene.player.hasStatus(status)) scene.statusLabels?.add(scene.player, status);
+    const before = sensitivityLevelForDebug(scene.player, part);
     setSensitivityLevelForDebug(scene.player, part, preset.level);
+    const after = sensitivityLevelForDebug(scene.player, part);
+    if (after && before !== after) scene.statusLabels?.add(scene.player, sensitivityStatusId(part, after as SensitivityLevel));
   }
   const group = STATUS_DESCRIPTIONS[preset.status].exclusiveGroup;
   for (const status of scene.player.statuses.keys() as Iterable<StatusEffect>) {

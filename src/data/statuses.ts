@@ -54,26 +54,31 @@ export type StatusEffect =
   | 'ASensitivityLv3'
   | 'ASensitivityLv4'
   | 'ASensitivityLv5'
+  | 'ASensitivityLv6'
   | 'BSensitivityLv1'
   | 'BSensitivityLv2'
   | 'BSensitivityLv3'
   | 'BSensitivityLv4'
   | 'BSensitivityLv5'
+  | 'BSensitivityLv6'
   | 'CSensitivityLv1'
   | 'CSensitivityLv2'
   | 'CSensitivityLv3'
   | 'CSensitivityLv4'
   | 'CSensitivityLv5'
+  | 'CSensitivityLv6'
   | 'VSensitivityLv1'
   | 'VSensitivityLv2'
   | 'VSensitivityLv3'
   | 'VSensitivityLv4'
   | 'VSensitivityLv5'
+  | 'VSensitivityLv6'
   | 'MSensitivityLv1'
   | 'MSensitivityLv2'
   | 'MSensitivityLv3'
   | 'MSensitivityLv4'
-  | 'MSensitivityLv5';
+  | 'MSensitivityLv5'
+  | 'MSensitivityLv6';
 
 type StatusDefinitionInput = Omit<StatusDefinition, 'description'> & { description?: StatusDefinition['description'] };
 
@@ -81,7 +86,8 @@ function defineStatus(input: StatusDefinitionInput): StatusDefinition {
   return { ...input, description: input.description ?? '' };
 }
 
-export type SensitivityLevel = 1 | 2 | 3 | 4 | 5;
+export type BaseSensitivityLevel = 1 | 2 | 3 | 4 | 5;
+export type SensitivityLevel = BaseSensitivityLevel | 6;
 export type SensitivityLevelConfig = {
   requiredOrgasmCount: number;
   requiredEpDamage: number;
@@ -90,13 +96,20 @@ export type SensitivityLevelConfig = {
 };
 
 /** Shared by all parts. Both totals accumulate per part throughout the run. */
-export const PART_SENSITIVITY_LEVELS: Record<SensitivityLevel, SensitivityLevelConfig> = {
+export const PART_SENSITIVITY_LEVELS: Record<BaseSensitivityLevel, SensitivityLevelConfig> = {
   1: { requiredOrgasmCount: 20, requiredEpDamage: 100, conditionMode: 'or', epDamageMultiplier: 1.2 },
   2: { requiredOrgasmCount: 90, requiredEpDamage: 450, conditionMode: 'or', epDamageMultiplier: 1.5 },
   3: { requiredOrgasmCount: 320, requiredEpDamage: 1600, conditionMode: 'or', epDamageMultiplier: 2 },
   4: { requiredOrgasmCount: 600, requiredEpDamage: 3000, conditionMode: 'or', epDamageMultiplier: 3 },
   5: { requiredOrgasmCount: 1000, requiredEpDamage: 5000, conditionMode: 'or', epDamageMultiplier: 5 },
 };
+
+// Lv.6 is only reachable with a defeat mark. It has no progress threshold.
+export const MARKED_SENSITIVITY_MULTIPLIER = 7;
+
+export function sensitivityMultiplier(level: SensitivityLevel): number {
+  return level === 6 ? MARKED_SENSITIVITY_MULTIPLIER : PART_SENSITIVITY_LEVELS[level].epDamageMultiplier;
+}
 
 export type SensitivityStatusEffect = `${EpDamagePart}SensitivityLv${SensitivityLevel}`;
 
@@ -106,48 +119,53 @@ export function sensitivityStatusId(part: EpDamagePart, level: SensitivityLevel)
 
 function defineSensitivityStatuses(): Record<SensitivityStatusEffect, StatusDefinition> {
   return EP_DAMAGE_PARTS.reduce((definitions, part) => {
-    for (let level = 1; level <= 5; level += 1) {
+    for (let level = 1; level <= 6; level += 1) {
       const sensitivityLevel = level as SensitivityLevel;
 // ===================================================================
       definitions[sensitivityStatusId(part, sensitivityLevel)] = defineStatus({
-        visuals: { appliedLabel: PART_SENSITIVITY_LEVELS[sensitivityLevel].epDamageMultiplier > 1 ? 'pink' : 'blue' },
+        visuals: { appliedLabel: sensitivityMultiplier(sensitivityLevel) > 1 ? 'pink' : 'blue' },
         name: l(`${localize(BODY_PART_MENU_NAMES[part], 'en')} Sensitivity Lv.${sensitivityLevel}`, `${localize(BODY_PART_MENU_NAMES[part], 'ja')}の感度 Lv.${sensitivityLevel}`),
 // ===================================================================
         description: l(
-          `• EP damage to this part is multiplied by ${PART_SENSITIVITY_LEVELS[sensitivityLevel].epDamageMultiplier}.`,
-          `・この部位に受けるEPダメージが${PART_SENSITIVITY_LEVELS[sensitivityLevel].epDamageMultiplier}倍になる。`,
+          `• EP damage to this part is multiplied by ${sensitivityMultiplier(sensitivityLevel)}.`,
+          `・この部位に受けるEPダメージが${sensitivityMultiplier(sensitivityLevel)}倍になる。`,
         ),
         remain: 1,
         consumeEachTurn: 0,
         allowedOwners: ['player'],
         noticeLevel: 'important',
         // 開発レベルの画像IDは「部位SensitivityLvレベル」。SensitivityLevel.pngではありません。
-        // 以下は生成される全25種類の画像名とデザイン案の記入欄です（assets/image/icon/Status/配下）。
+        // 以下は生成される全30種類の画像名とデザイン案の記入欄です（assets/image/icon/Status/配下）。
         // アイコン画像: ASensitivityLv1.png / デザイン案: ピンク背景の角丸四角に白よりの淡いピンク文字で「A感」、右下に小さくLv1を付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
         // アイコン画像: ASensitivityLv2.png / デザイン案: Lv1の色を少し濃くして、右下の数値をLv2に。
         // アイコン画像: ASensitivityLv3.png / デザイン案: Lv2の色を少し濃くして、右下の数値をLv3に。
         // アイコン画像: ASensitivityLv4.png / デザイン案: Lv3の色を少し濃くして、右下の数値をLv4に。
         // アイコン画像: ASensitivityLv5.png / デザイン案: Lv4の色を少し濃くして、右下の数値をLv5に。
+        // アイコン画像: ASensitivityLv6.png / デザイン案: Lv5より濃い赤寄りのピンク背景に、右下の数値をLv6に。
         // アイコン画像: BSensitivityLv1.png / デザイン案: ピンク背景の角丸四角に白よりの淡いピンク文字で「B感」、右下に小さくLv1を付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
         // アイコン画像: BSensitivityLv2.png / デザイン案: Lv1の色を少し濃くして、右下の数値をLv2に。
         // アイコン画像: BSensitivityLv3.png / デザイン案: Lv2の色を少し濃くして、右下の数値をLv3に。
         // アイコン画像: BSensitivityLv4.png / デザイン案: Lv3の色を少し濃くして、右下の数値をLv4に。
         // アイコン画像: BSensitivityLv5.png / デザイン案: Lv4の色を少し濃くして、右下の数値をLv5に。
+        // アイコン画像: BSensitivityLv6.png / デザイン案: Lv5より濃い赤寄りのピンク背景に、右下の数値をLv6に。
         // アイコン画像: CSensitivityLv1.png / デザイン案: ピンク背景の角丸四角に白よりの淡いピンク文字で「C感」、右下に小さくLv1を付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
         // アイコン画像: CSensitivityLv2.png / デザイン案: Lv1の色を少し濃くして、右下の数値をLv2に。
         // アイコン画像: CSensitivityLv3.png / デザイン案: Lv2の色を少し濃くして、右下の数値をLv3に。
         // アイコン画像: CSensitivityLv4.png / デザイン案: Lv3の色を少し濃くして、右下の数値をLv4に。
         // アイコン画像: CSensitivityLv5.png / デザイン案: Lv4の色を少し濃くして、右下の数値をLv5に。
+        // アイコン画像: CSensitivityLv6.png / デザイン案: Lv5より濃い赤寄りのピンク背景に、右下の数値をLv6に。
         // アイコン画像: VSensitivityLv1.png / デザイン案: ピンク背景の角丸四角に白よりの淡いピンク文字で「V感」、右下に小さくLv1を付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
         // アイコン画像: VSensitivityLv2.png / デザイン案: Lv1の色を少し濃くして、右下の数値をLv2に。
         // アイコン画像: VSensitivityLv3.png / デザイン案: Lv2の色を少し濃くして、右下の数値をLv3に。
         // アイコン画像: VSensitivityLv4.png / デザイン案: Lv3の色を少し濃くして、右下の数値をLv4に。
         // アイコン画像: VSensitivityLv5.png / デザイン案: Lv4の色を少し濃くして、右下の数値をLv5に。
+        // アイコン画像: VSensitivityLv6.png / デザイン案: Lv5より濃い赤寄りのピンク背景に、右下の数値をLv6に。
         // アイコン画像: MSensitivityLv1.png / デザイン案: ピンク背景の角丸四角に白よりの淡いピンク文字で「M感」、右下に小さくLv1を付ける。Lv表示は小さくても見える様直線のみで構成された様な字体にする。Lv表示とアイコンの文字は少し重なって良い。
         // アイコン画像: MSensitivityLv2.png / デザイン案: Lv1の色を少し濃くして、右下の数値をLv2に。
         // アイコン画像: MSensitivityLv3.png / デザイン案: Lv2の色を少し濃くして、右下の数値をLv3に。
         // アイコン画像: MSensitivityLv4.png / デザイン案: Lv3の色を少し濃くして、右下の数値をLv4に。
         // アイコン画像: MSensitivityLv5.png / デザイン案: Lv4の色を少し濃くして、右下の数値をLv5に。
+        // アイコン画像: MSensitivityLv6.png / デザイン案: Lv5より濃い赤寄りのピンク背景に、右下の数値をLv6に。
         iconText: `${part}${sensitivityLevel}`,
         iconColor: 0xc24c8a,
         triggers: [],

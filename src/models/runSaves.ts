@@ -19,7 +19,14 @@ export interface RunSavePreview {
   turn?: number;
 }
 
+export interface BattleOrigin {
+  run: RunStateSnapshot;
+  seed: number;
+}
+
 export interface RunSaveSlot {
+  locked?: boolean;
+  battleOrigin?: BattleOrigin;
   slot: number;
   savedAt: string;
   floor: number;
@@ -42,6 +49,9 @@ type CaptureProvider = () => Omit<RunSaveSlot, 'slot' | 'savedAt'>;
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value)
   ? value as Record<string, unknown> : {};
 
+// Public slot numbers are local to their list. Only the in-memory map uses composite keys.
+const slotKey = (slot: number, defeat: boolean) => defeat ? RUN_SAVE_SLOT_COUNT + slot : slot;
+
 export class RunSaveStore {
   private slots = new Map<number, RunSaveSlot>();
   private originals = new Map<number, unknown>();
@@ -53,25 +63,31 @@ export class RunSaveStore {
   private retrySave?: RunSaveSlot;
   private battleGeneration = 0;
   lastPage = 0;
+  defeatLastPage = 0;
+  battleOrigin?: BattleOrigin;
 
   async initialize(storage: RunSaveStorage): Promise<void> {
     this.storage = storage;
-    this.slots.clear(); this.originals.clear(); this.readFailure = undefined; this.lastPage = 0; this.invalidateRetry();
+    this.slots.clear(); this.originals.clear(); this.readFailure = undefined; this.lastPage = this.defeatLastPage = 0; this.invalidateRetry();
     try {
       const raw = await storage.read();
       if (!raw) return;
       const saved = record(JSON.parse(raw));
       if (!Array.isArray(saved.slots)) throw new SyntaxError('Invalid save container');
       this.lastPage = clampPage(saved.lastPage);
-      for (const candidate of saved.slots) {
+      this.defeatLastPage = clampPage(saved.defeatLastPage);
+      if (saved.defeatSlots !== undefined && !Array.isArray(saved.defeatSlots)) throw new SyntaxError('Invalid defeat saves');
+      // Older files mixed defeat records into slots. Move them without renumbering.
+      for (const candidate of [...saved.slots, ...(saved.defeatSlots ?? [])]) {
         const result = normalizeSave(candidate);
         if (!result) continue;
         const previous = record(record(candidate).compatibility);
         if (saved.version !== SAVE_VERSION || result.repaired || previous.repaired) result.save.compatibility = {
           repaired: true, restartedBattle: result.restartedBattle || previous.restartedBattle === true,
         };
-        this.slots.set(result.save.slot, result.save);
-        this.originals.set(result.save.slot, { ...record(candidate), compatibility: result.save.compatibility });
+        const key = slotKey(result.save.slot, result.save.scene === 'defeat');
+        this.slots.set(key, result.save);
+        this.originals.set(key, { ...record(candidate), compatibility: result.save.compatibility });
       }
     } catch (error) {
       this.readFailure = error;
@@ -79,10 +95,16 @@ export class RunSaveStore {
     }
   }
 
-  list(): RunSaveSlot[] { return [...this.slots.values()].sort((a, b) => a.slot - b.slot); }
-  get(slot: number): RunSaveSlot | undefined { return this.slots.get(slot); }
-  hasEligibleBodySave(): boolean { return this.list().some(save => save.scene === 'defeat'); }
-  invalidateRetry(): number { this.retrySave = undefined; return ++this.battleGeneration; }
+  list(defeat = false): RunSaveSlot[] {
+    return [...this.slots.values()].filter(save => (save.scene === 'defeat') === defeat).sort((a, b) => a.slot - b.slot);
+  }
+  get(slot: number, defeat = false): RunSaveSlot | undefined {
+    if (slot < Number(defeat) || slot >= RUN_SAVE_SLOT_COUNT + Number(defeat)) return;
+    return this.slots.get(slotKey(slot, defeat));
+  }
+  hasEligibleBodySave(): boolean { return this.list(true).length > 0; }
+  hasLocks(): boolean { return [...this.slots.values()].some(save => save.locked); }
+  invalidateRetry(): number { this.battleOrigin = undefined; this.retrySave = undefined; return ++this.battleGeneration; }
   get retryGeneration(): number { return this.battleGeneration; }
   canRetry(save: RunSaveSlot): boolean { return save === this.retrySave; }
   enableRetry(save: RunSaveSlot, generation: number): void {
@@ -93,40 +115,78 @@ export class RunSaveStore {
     this.captureProvider = provider;
     return () => { if (this.captureProvider === provider) this.captureProvider = undefined; };
   }
-  capture(): Omit<RunSaveSlot, 'slot' | 'savedAt'> | undefined { return this.captureProvider?.(); }
+  capture(): Omit<RunSaveSlot, 'slot' | 'savedAt'> | undefined {
+    const captured = this.captureProvider?.();
+    if (captured && !captured.run.eventBattleId && (captured.scene === 'battle' || captured.scene === 'novel') && this.battleOrigin)
+      captured.battleOrigin = this.battleOrigin;
+    return captured;
+  }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
     const next = this.writes.then(operation);
     this.writes = next.catch(() => undefined);
     return next;
   }
-  private async write(slots: Map<number, RunSaveSlot>, page: number): Promise<void> {
+  private async write(slots: Map<number, RunSaveSlot>, page: number, defeatPage = this.defeatLastPage, lockedKey?: number): Promise<void> {
     if (this.readFailure) throw this.readFailure;
     if (!this.storage) throw { code: 'StorageUnavailable' };
     // Keep untouched slots in their original form, even when a compatibility load was declined.
     const originals = new Map([...slots].map(([id, save]) => [id,
+      id === lockedKey ? { ...record(this.originals.get(id)), locked: save.locked } :
       this.slots.get(id) === save ? this.originals.get(id) ?? save : save]));
-    await this.storage.write(JSON.stringify({ version: SAVE_VERSION, lastPage: page, slots: [...originals.values()] }));
+    const normal: unknown[] = [], defeat: unknown[] = [];
+    for (const [id, value] of originals) (slots.get(id)?.scene === 'defeat' ? defeat : normal).push(value);
+    await this.storage.write(JSON.stringify({ version: SAVE_VERSION, lastPage: page, slots: normal,
+      defeatLastPage: defeatPage, defeatSlots: defeat }));
+    this.defeatLastPage = defeatPage;
     this.originals = originals; this.slots = slots; this.lastPage = page;
   }
   save(slot: number, captured: Omit<RunSaveSlot, 'slot' | 'savedAt'>): Promise<RunSaveSlot> {
     return this.store(slot, captured, false);
   }
   saveAuto(captured: Omit<RunSaveSlot, 'slot' | 'savedAt'>): Promise<RunSaveSlot> {
-    return this.store(0, captured, true);
+    return this.store(0, { ...captured, battleOrigin: this.battleOrigin }, true);
   }
   private store(slot: number, captured: Omit<RunSaveSlot, 'slot' | 'savedAt'>, auto: boolean): Promise<RunSaveSlot> {
     const snapshot = JSON.parse(JSON.stringify(captured)) as typeof captured;
     return this.enqueue(async () => {
-      if (!Number.isInteger(slot) || slot < 0 || slot >= RUN_SAVE_SLOT_COUNT) throw { code: 'EINVAL' };
+      const defeat = captured.scene === 'defeat';
+      const key = slotKey(slot, defeat);
+      const page = Math.floor((slot - Number(defeat)) / RUN_SAVE_PAGE_SIZE);
+      if (!Number.isInteger(slot) || page < 0 || page >= 10 || (auto && defeat)) throw { code: 'EINVAL' };
+      if (this.slots.get(key)?.locked) throw { code: 'EACCES' };
       const value: RunSaveSlot = { ...snapshot, slot, savedAt: new Date().toISOString() };
-      const next = new Map(this.slots); next.set(slot, value);
-      await this.write(next, auto ? this.lastPage : Math.floor(slot / RUN_SAVE_PAGE_SIZE));
+      const next = new Map(this.slots); next.set(key, value);
+      await this.write(next, auto || defeat ? this.lastPage : page, defeat ? page : this.defeatLastPage);
       return value;
     });
   }
-  delete(slot: number): Promise<void> {
-    return this.enqueue(async () => { const next = new Map(this.slots); next.delete(slot); await this.write(next, this.lastPage); });
+  toggleLock(slot: number, defeat = false): Promise<void> {
+    return this.enqueue(async () => {
+      const current = this.get(slot, defeat);
+      if (!current || slot === 0) throw { code: 'EINVAL' };
+      const key = slotKey(slot, defeat);
+      const next = new Map(this.slots);
+      next.set(key, { ...current, locked: !current.locked });
+      await this.write(next, this.lastPage, this.defeatLastPage, key);
+    });
+  }
+  delete(slot: number, defeat = false): Promise<void> {
+    return this.enqueue(async () => {
+      const current = this.get(slot, defeat);
+      if (!current) return;
+      if (current.locked) throw { code: 'EACCES' };
+      const next = new Map(this.slots);
+      next.delete(slotKey(slot, defeat));
+      await this.write(next, this.lastPage);
+    });
+  }
+  deleteUnlocked(defeat: boolean): Promise<void> {
+    return this.enqueue(async () => {
+      const next = new Map(this.slots);
+      for (const save of this.list(defeat)) if (!save.locked) next.delete(slotKey(save.slot, defeat));
+      await this.write(next, defeat ? this.lastPage : 0, defeat ? 0 : this.defeatLastPage);
+    });
   }
   setLastPage(page: number): Promise<void> {
     return this.enqueue(() => this.write(new Map(this.slots), clampPage(page)));
@@ -134,8 +194,9 @@ export class RunSaveStore {
   clear(): Promise<void> {
     return this.enqueue(async () => {
       if (!this.storage) throw { code: 'StorageUnavailable' };
+      if (this.hasLocks()) throw { code: 'EACCES' };
       await this.storage.remove();
-      this.slots.clear(); this.originals.clear(); this.lastPage = 0; this.readFailure = undefined; this.invalidateRetry();
+      this.slots.clear(); this.originals.clear(); this.lastPage = this.defeatLastPage = 0; this.readFailure = undefined; this.invalidateRetry();
     });
   }
 }

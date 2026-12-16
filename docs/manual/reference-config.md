@@ -1154,26 +1154,31 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>ASensitivityLv3</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>ASensitivityLv4</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>ASensitivityLv5</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>ASensitivityLv6</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>BSensitivityLv1</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>BSensitivityLv2</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>BSensitivityLv3</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>BSensitivityLv4</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>BSensitivityLv5</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>BSensitivityLv6</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>CSensitivityLv1</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>CSensitivityLv2</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>CSensitivityLv3</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>CSensitivityLv4</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>CSensitivityLv5</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>CSensitivityLv6</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>VSensitivityLv1</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>VSensitivityLv2</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>VSensitivityLv3</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>VSensitivityLv4</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>VSensitivityLv5</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>VSensitivityLv6</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>MSensitivityLv1</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>MSensitivityLv2</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>MSensitivityLv3</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>MSensitivityLv4</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>MSensitivityLv5</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>MSensitivityLv6</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 
 ### OVERLAY_SOUNDS
 
@@ -1223,26 +1228,31 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>ASensitivityLv3</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>ASensitivityLv4</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>ASensitivityLv5</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>ASensitivityLv6</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>BSensitivityLv1</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>BSensitivityLv2</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>BSensitivityLv3</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>BSensitivityLv4</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>BSensitivityLv5</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>BSensitivityLv6</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>CSensitivityLv1</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>CSensitivityLv2</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>CSensitivityLv3</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>CSensitivityLv4</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>CSensitivityLv5</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>CSensitivityLv6</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>VSensitivityLv1</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>VSensitivityLv2</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>VSensitivityLv3</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>VSensitivityLv4</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>VSensitivityLv5</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>VSensitivityLv6</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>MSensitivityLv1</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>MSensitivityLv2</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>MSensitivityLv3</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>MSensitivityLv4</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>MSensitivityLv5</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>MSensitivityLv6</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 
 ### ENEMY_SELECTION_SOUNDS
 
@@ -1387,9 +1397,13 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 ### PART_SENSITIVITY_LEVELS
 
-構造: <code>Record&lt;SensitivityLevel, SensitivityLevelConfig&gt;</code>
+構造: <code>Record&lt;BaseSensitivityLevel, SensitivityLevelConfig&gt;</code>
 
-値の詳細: [SensitivityLevel](reference-types.md#sensitivitylevel) / [SensitivityLevelConfig](reference-types.md#sensitivitylevelconfig)
+値の詳細: [BaseSensitivityLevel](reference-types.md#basesensitivitylevel) / [SensitivityLevelConfig](reference-types.md#sensitivitylevelconfig)
+
+### MARKED_SENSITIVITY_MULTIPLIER
+
+型: <code>number</code>
 
 ### STATUS_DESCRIPTIONS
 

@@ -103,7 +103,7 @@ import { idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, relicTextRep
 import { relatedTipCards, relicTipDescription, type InlineTip } from '../models/tipTerms';
 import { intentTipDescription, type ChanceRule, type IntentEffectPreview } from '../models/intentTips';
 import type { DamageTrace } from '../models/damageTrace';
-import { raisedGroupStatus, PART_SENSITIVITY_LEVELS, STATUS_DESCRIPTIONS, sensitivityStatusId, statusTriggersForTiming, type SensitivityLevel } from '../data/statuses';
+import { raisedGroupStatus, sensitivityMultiplier, STATUS_DESCRIPTIONS, sensitivityStatusId, statusTriggersForTiming, type SensitivityLevel } from '../data/statuses';
 import { Enemy, Player } from '../models/Combatants';
 import { evaluateConditions, playerStateValues } from '../models/conditions';
 import { normalDefeatConversation } from '../models/defeatConversation';
@@ -112,7 +112,8 @@ import { resolveEnemySpriteKey } from '../models/enemySprites';
 import { localizeGameText as localize } from '../models/gameText';
 import { SETTINGS_STATE, text as l, toggleLanguage, type Language, type LocalizedText } from '../models/localization';
 import { RUN_STATE, MAX_ENCOUNTER_ENEMIES, currentEncounterThreat, resetRunState, saveRunVitals, setCurrentEncounterEnemyIds, type SavedBattleLogEntry } from '../models/RunState';
-import { snapshotRunState, restoreRunState } from '../models/RunState';
+import { markedPart, defeatMarkTip } from '../models/defeat';
+import { snapshotRunState, restoreRunState, sensitivityLevelForProgress } from '../models/RunState';
 import { retryableBattleAutoSave, RUN_SAVES } from '../models/runSaves';
 import type { BattleSceneSaveState, PlayerBattleSnapshot } from '../models/battleSave';
 import { BattleVoice } from '../platform/battleVoice';
@@ -546,12 +547,15 @@ export class BattleScene extends Phaser.Scene {
     super('BattleScene');
   }
 
-  init(data: { resumeState?: BattleSceneSaveState; initialRngState?: number; freshRun?: boolean; bgm?: string | null } = {}): void {
+  private openingConversation?: string;
+
+  init(data: { openingConversation?: string; resumeState?: BattleSceneSaveState; initialRngState?: number; freshRun?: boolean; bgm?: string | null } = {}): void {
     this.initialBgm = data.bgm;
     // A fresh run must not inherit event-battle state restored by a previously loaded save.
     if (data.freshRun) resetRunState();
     const resumeState = data.freshRun ? undefined : data.resumeState;
     this.resumeState = resumeState;
+    this.openingConversation = resumeState ? undefined : data.openingConversation;
     if (!resumeState) RUN_SAVES.invalidateRetry();
     const rngSeed = resumeState?.rngState ?? data.initialRngState ?? ((Math.random() * 0xffffffff) >>> 0);
     this.rngState = rngSeed || 1;
@@ -579,6 +583,7 @@ export class BattleScene extends Phaser.Scene {
     this.currentPortraitId = this.portraitSelection.select(this.playerPortraitContext());
     const event = RUN_STATE.eventBattleId ? EVENT_BATTLES[RUN_STATE.eventBattleId] : undefined;
     preloadConversationAssets(this, [
+      ...(this.openingConversation ? [this.openingConversation] : []),
       ...(event?.battleStartConversationId ? [event.battleStartConversationId] : []),
       ...(event?.beforeDrawEvents ?? []).flatMap(entry => entry.conversationId ? [entry.conversationId] : []),
     ]);
@@ -609,7 +614,7 @@ export class BattleScene extends Phaser.Scene {
     // Restore levels before the first HUD/card preview or battle-start hook.
     for (const part of EP_DAMAGE_PARTS) {
       this.setPlayerSensitivityLevel(part, this.sensitivityLevelForProgress(
-        this.player.orgasmByPart[part], this.player.epDamageByPart[part],
+        this.player.orgasmByPart[part], this.player.epDamageByPart[part], part,
       ));
     }
   }
@@ -938,7 +943,7 @@ export class BattleScene extends Phaser.Scene {
     await this.notifyAutomaticStatusChanges(this.player, beforeInitialStatuses);
     await this.runBattleStartHooks();
     if (!this.canContinueAfterPlayerEffects()) return;
-    if (!await this.runBattleConversation(event?.battleStartConversationId)) return;
+    if (!await this.runBattleConversation(event?.battleStartConversationId ?? this.openingConversation)) return;
     this.addBattleLogSpacing(0.5);
     this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerTurnStart, { source: 'system', actor: this.player });
     this.resetRecentOrgasmsIfNoAftershocksAtTurnStart();
@@ -4414,9 +4419,10 @@ export class BattleScene extends Phaser.Scene {
       && this.tutorialTips?.allowsPlayerStatusTooltip(this.statusTooltipStatus))) return;
     this.statusTooltip.setDepth(duringTutorial ? 10003 : this.cardInspection?.active ? 9600 : 6500);
     const intent = this.statusTooltipOwner && this.enemyViews?.find(view => view.intentText === this.statusTooltipOwner)?.displayedIntent;
-    this.statusTooltip.show(text, relatedTipCards(term, extraTriggers, intent), typeof content === 'string' ? undefined : content.links);
+    const mark = term && this.statusTooltipOwner === this.playerStatusIcons ? defeatMarkTip(term, RUN_STATE) : undefined;
+    this.statusTooltip.show(text, relatedTipCards(term, extraTriggers, intent), typeof content === 'string' ? undefined : content.links, mark);
     this.statusTooltip.place(intent ? x - this.statusTooltip.width / 2 : x, y, above);
-    this.game.events.emit('battle-tooltip-show', { text, x: this.statusTooltip.x, y: this.statusTooltip.y, term });
+    this.game.events.emit('battle-tooltip-show', { text, x: this.statusTooltip.x, y: this.statusTooltip.y, term, ...(mark ? { mark } : {}) });
   }
 
   private hideStatusTooltip(): void {
@@ -4502,7 +4508,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createStatusIconVisual(status: StatusEffect, stacks: number, size: number) {
-    return createDataIcon(this, 'Status', status, STATUS_DESCRIPTIONS[status], size, { stacks });
+    return createDataIcon(this, 'Status', status, STATUS_DESCRIPTIONS[status], size, { stacks, defeatMark: Boolean(markedPart(status, RUN_STATE)) });
   }
 
   private orderedStatusEntries(statuses: Map<StatusEffect, number>): [StatusEffect, number][] {
@@ -6424,7 +6430,7 @@ export class BattleScene extends Phaser.Scene {
       const currentLevel = this.currentPlayerSensitivityLevel(part);
       const nextLevel = this.sensitivityLevelForProgress(
         this.player.orgasmByPart[part] ?? 0,
-        this.player.epDamageByPart[part] ?? 0,
+        this.player.epDamageByPart[part] ?? 0, part,
       );
       if (nextLevel === currentLevel) {
         continue;
@@ -6453,7 +6459,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private clearPlayerSensitivityStatusesForPart(part: EpDamagePart): void {
-    for (let level = 1; level <= 5; level += 1) {
+    for (let level = 1; level <= 6; level += 1) {
       this.player.statuses.delete(sensitivityStatusId(part, level as SensitivityLevel));
     }
   }
@@ -6465,20 +6471,12 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  private sensitivityLevelForProgress(orgasmCount: number, epDamage: number): number {
-    let level = 0;
-    Object.entries(PART_SENSITIVITY_LEVELS).forEach(([key, config]) => {
-      const orgasmReached = orgasmCount >= config.requiredOrgasmCount;
-      const damageReached = epDamage >= config.requiredEpDamage;
-      if (config.conditionMode === 'and' ? orgasmReached && damageReached : orgasmReached || damageReached) {
-        level = Math.max(level, Number(key));
-      }
-    });
-    return level;
+  private sensitivityLevelForProgress(orgasmCount: number, epDamage: number, part?: EpDamagePart): number {
+    return sensitivityLevelForProgress(orgasmCount, epDamage, part && RUN_STATE.playerSensitivityBonus[part]);
   }
 
   private currentPlayerSensitivityLevel(part: EpDamagePart): number {
-    for (let level = 5; level >= 1; level -= 1) {
+    for (let level = 6; level >= 1; level -= 1) {
       if (this.player.hasStatus(sensitivityStatusId(part, level as SensitivityLevel))) {
         return level;
       }
@@ -6700,7 +6698,7 @@ export class BattleScene extends Phaser.Scene {
     const sensitivity: { status: StatusEffect; multiplier: number }[] | undefined = trace ? [] : undefined;
     const totalBonus = normalizedParts.reduce((sum, part) => {
       const level = this.currentPlayerSensitivityLevel(part);
-      const multiplier = level > 0 ? PART_SENSITIVITY_LEVELS[level as SensitivityLevel].epDamageMultiplier : 1;
+      const multiplier = level > 0 ? sensitivityMultiplier(level as SensitivityLevel) : 1;
       if (multiplier !== 1) sensitivity?.push({ status: sensitivityStatusId(part, level as SensitivityLevel), multiplier });
       return sum + (multiplier - 1);
     }, 0);
@@ -7844,6 +7842,10 @@ export class BattleScene extends Phaser.Scene {
       .filter((definition): definition is EnemyDefinition => Boolean(definition));
     const definitions = savedDefinitions.length > 0 ? savedDefinitions : this.chooseEncounterEnemies(encounterThreat);
     setCurrentEncounterEnemyIds(definitions.map((definition) => definition.id));
+    // Remember the actual formation and seed after rolling the encounter, before battle-start effects.
+    if (!this.resumeState && !RUN_STATE.eventBattleId) {
+      RUN_SAVES.battleOrigin = { run: snapshotRunState(), seed: this.rngState };
+    }
     return definitions.map((definition) => new Enemy(definition, this.battleRandom));
   }
 
@@ -9458,7 +9460,7 @@ export class BattleScene extends Phaser.Scene {
 
   private bodyPartDisplayName(part: BodyPartToken, language: Language): string {
     const statPart = bodyPartStatPart(part);
-    const sensitivityLevel = this.currentPlayerSensitivityLevel(statPart) as BodyPartNameLevel;
+    const sensitivityLevel = Math.min(5, this.currentPlayerSensitivityLevel(statPart)) as BodyPartNameLevel;
     const name = localize(bodyPartName(part, sensitivityLevel), language);
     const prefixes = this.bodyPartPrefixes(part, language, sensitivityLevel);
     return `${prefixes.join('')}${name}`;

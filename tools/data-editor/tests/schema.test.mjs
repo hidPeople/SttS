@@ -53,6 +53,8 @@ test('player initial EP progress exposes all parts and numeric fields', () => {
 
 test('sensitivity thresholds expose five required levels and editable numeric counts', () => {
   const model = analyze(program, root, 'src/data/statuses.ts');
+  const overflow = model.declarations.find(d => d.name === 'MARKED_SENSITIVITY_MULTIPLIER');
+  assert.equal(overflow.node.kind, 'number');
   const config = model.declarations.find(d => d.name === 'PART_SENSITIVITY_LEVELS').node;
   assert.deepEqual(config.entries.map(e => e.key), ['1', '2', '3', '4', '5']);
   assert.ok(model.schemas[config.schema].properties.every(p => !p.optional));

@@ -1,3 +1,4 @@
+import { PART_SENSITIVITY_LEVELS } from '../data/statuses';
 import { PLAYER_DEFINITION } from '../data/player';
 import { EVENT_BATTLES } from '../data/eventBattles';
 import type { LocalizedText } from './localization';
@@ -30,6 +31,7 @@ export type RunState = {
   playerEpReserveValue: number;
   playerEpDamageByPart: EpPartRecord;
   playerOrgasmByPart: EpPartRecord;
+  playerSensitivityBonus: EpPartRecord;
   playerRecentOrgasmByPart: EpPartRecord;
   playerStatuses: SavedStatus[];
   portraitMarks: PortraitMark[];
@@ -41,6 +43,18 @@ export type RunState = {
 
 export type RunStateSnapshot = RunState;
 export const MAX_ENCOUNTER_ENEMIES = 3;
+
+export function sensitivityLevelForProgress(orgasmCount: number, epDamage: number, bonus = 0): number {
+  let level = 0;
+  Object.entries(PART_SENSITIVITY_LEVELS).forEach(([key, config]) => {
+    const orgasmReached = orgasmCount >= config.requiredOrgasmCount;
+    const damageReached = epDamage >= config.requiredEpDamage;
+    if (config.conditionMode === 'and' ? orgasmReached && damageReached : orgasmReached || damageReached) {
+      level = Math.max(level, Number(key));
+    }
+  });
+  return Math.min(5, level) + (bonus > 0 ? 1 : 0);
+}
 
 function createEpPartRecord(initialField?: 'epDamage' | 'orgasmCount'): EpPartRecord {
   return EP_DAMAGE_PARTS.reduce((record, part) => {
@@ -68,6 +82,7 @@ export function createInitialRunState(): RunState { return {
   playerEpDamageByPart: createEpPartRecord('epDamage'),
   playerOrgasmByPart: createEpPartRecord('orgasmCount'),
   playerRecentOrgasmByPart: createEpPartRecord(),
+  playerSensitivityBonus: createEpPartRecord(),
   playerStatuses: [],
   portraitMarks: [],
   playerStatusActiveTurns: {},
@@ -91,6 +106,7 @@ export function resetRunState(): void {
   RUN_STATE.playerEpDamageByPart = createEpPartRecord('epDamage');
   RUN_STATE.playerOrgasmByPart = createEpPartRecord('orgasmCount');
   RUN_STATE.playerRecentOrgasmByPart = createEpPartRecord();
+  RUN_STATE.playerSensitivityBonus = createEpPartRecord();
   RUN_STATE.playerStatuses = [];
   RUN_STATE.portraitMarks = [];
   RUN_STATE.playerStatusActiveTurns = {};
@@ -117,6 +133,7 @@ export function restoreRunState(snapshot: RunStateSnapshot): void {
   RUN_STATE.playerEpDamageByPart = cloneEpPartRecord(snapshot.playerEpDamageByPart);
   RUN_STATE.playerOrgasmByPart = cloneEpPartRecord(snapshot.playerOrgasmByPart);
   RUN_STATE.playerRecentOrgasmByPart = cloneEpPartRecord(snapshot.playerRecentOrgasmByPart);
+  RUN_STATE.playerSensitivityBonus = cloneEpPartRecord(snapshot.playerSensitivityBonus ?? createEpPartRecord());
   RUN_STATE.playerStatuses = snapshot.playerStatuses.map(status => ({ ...status }));
   RUN_STATE.portraitMarks = (snapshot.portraitMarks ?? []).map(mark => ({ ...mark }));
   RUN_STATE.playerStatusActiveTurns = { ...snapshot.playerStatusActiveTurns };
@@ -134,6 +151,7 @@ export function restoreBodyProgress(snapshot: RunStateSnapshot): void {
   RUN_STATE.playerOrgasmCount = snapshot.playerOrgasmCount;
   RUN_STATE.playerEpDamageByPart = cloneEpPartRecord(snapshot.playerEpDamageByPart);
   RUN_STATE.playerOrgasmByPart = cloneEpPartRecord(snapshot.playerOrgasmByPart);
+  RUN_STATE.playerSensitivityBonus = cloneEpPartRecord(snapshot.playerSensitivityBonus ?? createEpPartRecord());
   RUN_STATE.playerStatuses = snapshot.playerStatuses.map(status => ({ ...status }));
   RUN_STATE.playerStatusActiveTurns = { ...snapshot.playerStatusActiveTurns };
 }

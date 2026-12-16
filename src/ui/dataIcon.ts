@@ -95,7 +95,7 @@ export function addIconImage(
 /** Same drawing and loading path for status HUD, relic HUD and reward choices. */
 export function createDataIcon(
   scene: Phaser.Scene, kind: IconKind, id: string, definition: IconDefinition, size: number,
-  options: { stacks?: number; counter?: number; fontSize?: number; interactive?: boolean } = {},
+  options: { stacks?: number; counter?: number; fontSize?: number; interactive?: boolean; defeatMark?: boolean } = {},
 ) {
   const style = ICON_APPEARANCE[kind];
   const stacks = options.stacks ?? 1;
@@ -115,10 +115,11 @@ export function createDataIcon(
   if (kind === 'Status') {
     const c = ICON_APPEARANCE.statusCounter;
     const statusDefinition = STATUS_DESCRIPTIONS[id as keyof typeof STATUS_DESCRIPTIONS];
-    const text = statusDefinition ? statusIconCount(statusDefinition, stacks) : '';
+    const text = options.defeatMark ? '＋' : statusDefinition ? statusIconCount(statusDefinition, stacks) : '';
     const counter = scene.add.text(size / 2 + c.offsetX, -size / 2 + c.offsetY, text, {
       fontFamily: GAME_FONT, fontSize: c.fontSize, fontStyle: 'bold', color: ICON_APPEARANCE.textColor,
     }).setOrigin(1, 0.5).setStroke(ICON_APPEARANCE.imageCountStrokeColor, ICON_APPEARANCE.imageCountStrokeWidth);
+    if (options.defeatMark) counter.setFontSize(c.fontSize + 4).setColor('#98112b').setStroke('#fff1ed', 3);
     group.add(counter);
     statusCounter = counter;
   }
@@ -139,7 +140,7 @@ export function createDataIcon(
     label.setText(getLabelText());
     label.setFontSize(options.fontSize ?? (value > ICON_APPEARANCE.compactCountThreshold ? style.compactFontSize : style.fontSize));
     const statusDefinition = STATUS_DESCRIPTIONS[id as keyof typeof STATUS_DESCRIPTIONS];
-    statusCounter?.setText(statusDefinition ? statusIconCount(statusDefinition, value) : '');
+    statusCounter?.setText(options.defeatMark ? '＋' : statusDefinition ? statusIconCount(statusDefinition, value) : '');
   };
   return { group, icon, label, getLabelText, updateStacks };
 }

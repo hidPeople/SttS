@@ -7,7 +7,7 @@ import { KeyboardNavigation } from './keyboardNavigation';
 import Phaser from 'phaser';
 import { CARD_HEIGHT, CARD_WIDTH } from './cardPresentation';
 import { CARD_INSPECTION } from '../data/ui';
-import { CARD_CATEGORY_NAMES } from '../data/cardCategories';
+import { compareCardCategories } from '../models/cardOrder';
 import { localizeGameText } from '../models/gameText';
 import { SETTINGS_STATE } from '../models/localization';
 import type { CardInstance } from '../models/types';
@@ -103,21 +103,9 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
   };
   const sortLabel = scene.add.text(682, 107, ja ? '並び順：標準' : 'ORDER: DEFAULT', { fontFamily: GAME_FONT, fontSize: '11px', color: '#a4afbf' });
   host.add(sortLabel);
-  const categoryOrder = Object.keys(CARD_CATEGORY_NAMES);
   const compareNames = (a: CardInstance, b: CardInstance) =>
     localizeGameText(a.definition.name).localeCompare(localizeGameText(b.definition.name), ja ? 'ja' : 'en');
-  const compareCategories = (a: CardInstance, b: CardInstance) => {
-    const left = a.definition.categories;
-    const right = b.definition.categories;
-    const primaryOrder = categoryOrder.indexOf(left[0]) - categoryOrder.indexOf(right[0]);
-    if (primaryOrder !== 0) return primaryOrder;
-    if (left.length !== right.length) return left.length - right.length;
-    for (let i = 1; i < left.length; i++) {
-      const difference = categoryOrder.indexOf(left[i]) - categoryOrder.indexOf(right[i]);
-      if (difference !== 0) return difference;
-    }
-    return compareNames(a, b) || a.definition.id.localeCompare(b.definition.id);
-  };
+  const compareCategories = (a: CardInstance, b: CardInstance) => compareCardCategories(a.definition, b.definition);
   button(725, 84, ja ? 'コスト' : 'Cost', () => {
     ordered = [...cards].sort((a, b) => a.definition.cost - b.definition.cost || compareCategories(a, b));
     sortLabel.setText(ja ? '並び順：コスト' : 'ORDER: COST');

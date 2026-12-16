@@ -9,7 +9,7 @@ import { relicTextReplacements } from './relicRules';
 import type { EffectDefinition, EnemyDefinition, EnemyIntent, RelicDefinition, StatusEffect, StatusOwner, StatusTriggerDefinition } from './types';
 
 const dictionaries = new Map<string, { names: Map<string, string>; pattern: RegExp }>();
-export type TipSpan = { text: string; term?: string; heading?: boolean; secondary?: boolean };
+export type TipSpan = { text: string; term?: string; heading?: boolean; secondary?: boolean; defeatMarkHeading?: boolean };
 /** Ordered, non-overlapping ranges in the body. Equal numbers can have different explanations. */
 export type InlineTip = { kind?: 'EP' | 'HP'; start: number; end: number; description: string };
 

@@ -11,7 +11,7 @@ test('icon references include generated IDs and retain existing labels and defin
   const options = statusReferenceOptions(program, root, [{ key: 'Starvation', label: '飢餓' }]);
   assert.equal(options.filter(item => item.key === 'Starvation').length, 1);
   assert.equal(options.find(item => item.key === 'Starvation').label, '飢餓');
-  for (const part of ['A', 'B', 'C', 'V', 'M']) for (let level = 1; level <= 5; level++) {
+  for (const part of ['A', 'B', 'C', 'V', 'M']) for (let level = 1; level <= 6; level++) {
     assert.ok(options.find(item => item.key === part + 'SensitivityLv' + level)?.definition);
   }
   assert.deepEqual(REFERENCE_FIELDS.iconImage, ['statuses', 'key']);

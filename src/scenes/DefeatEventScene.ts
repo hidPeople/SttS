@@ -9,6 +9,7 @@ import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '.
 import { GAME_FONT } from '../ui/fonts';
 import { CachedCrayonPatch, CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
+import { StatusLabels } from '../ui/statusLabels';
 import { ConversationWindow, preloadConversationAssets } from '../ui/conversation';
 import { CONVERSATION_EVENTS, DEFEAT_CONVERSATIONS, NOVEL_PRESENTATION } from '../data/conversations';
 import { EVENT_BATTLES } from '../data/eventBattles';
@@ -21,6 +22,7 @@ import { USER_SETTINGS } from '../models/userSettings';
 import { applyDefeatStatuses, continueAfterDefeat, isNormalDefeat } from '../models/defeat';
 import { openSaveLoad, saveMenuActions } from './SaveLoadScene';
 import { PLAYER_DEFINITION } from '../data/player';
+import type { StatusApplication } from '../models/types';
 import type { ConversationContext } from '../models/conversationPages';
 
 interface DefeatEventSceneData {
@@ -104,11 +106,38 @@ export class DefeatEventScene extends Phaser.Scene {
     const firstEnding = USER_SETTINGS.markConversationSeen(this.conversationId, this.completion === 'title');
     if (this.normalDefeat) {
       this.choosingAction = true;
-      applyDefeatStatuses(CONVERSATION_EVENTS[this.conversationId]?.defeatStatuses);
-      this.showDefeatChoices();
+      const event = CONVERSATION_EVENTS[this.conversationId];
+      if (event?.defeatStatuses?.length) {
+        this.showDefeatEffects(event.defeatFlavor, event.defeatStatuses);
+      } else this.showDefeatChoices();
     } else if (this.completion === 'battle' || this.completion === 'newGame') this.startBattle();
     else if (this.completion === 'extra') this.returnToEventList();
     else this.returnToTitle(firstEnding ? this.conversationId : undefined);
+  }
+
+  private showDefeatEffects(flavor: LocalizedText | undefined, statuses: readonly StatusApplication[]): void {
+    this.settingsButtonBg.parentContainer.setVisible(false);
+    const apply = (done: () => void) => {
+      const labels = new StatusLabels<void>(this, () => ({ x: SCREEN_CENTER_X, y: SCREEN_CENTER_Y }),
+        { size: 1.5, depth: 5600, onIdle: done });
+      const applied = applyDefeatStatuses(statuses);
+      let showing = false;
+      for (const id of applied) if (labels.add(undefined, id)) showing = true;
+      if (!showing) done();
+    };
+    if (!flavor) {
+      apply(() => this.showDefeatChoices());
+      return;
+    }
+    // Keep the last illustration. Block page advance through the final application sound and label.
+    let playing = true;
+    this.conversation = new ConversationWindow(this, this.conversationId, () => playing || this.modalOverlay.visible,
+      undefined, undefined, 0, undefined, undefined, false, {
+        text: flavor, opened: () => apply(() => { playing = false; }),
+      });
+    void this.conversation.finished.then(completed => {
+      if (completed && this.sys.isActive()) this.showDefeatChoices();
+    });
   }
 
   private showDefeatChoices(): void {
@@ -120,7 +149,7 @@ export class DefeatEventScene extends Phaser.Scene {
     const caption = (y: number, en: string, ja: string, size = 16) =>
       this.add.text(640, y, this.uiText(en, ja), { ...this.centerStyle(size), lineSpacing: 5,
         color: size > 20 ? '#f8fafc' : '#c4cfe1' }).setOrigin(0.5);
-    const save = this.createButton(640, 253, 420, 46, this.uiText('Save and Give Up', 'セーブして諦める'), () => {
+    const save = this.createButton(640, 253, 420, 46, this.uiText('Save Defeat Data and Give Up', '敗北データをセーブして諦める'), () => {
       openSaveLoad(this, { mode: 'save', exitAfterSave: true, defeatId: this.conversationId,
         onReturn: () => this.showDefeatChoices() });
     });
@@ -131,8 +160,8 @@ export class DefeatEventScene extends Phaser.Scene {
       this.startBattle();
     });
     this.modalOverlay.add([shade, panel, caption(186, 'Choose your next action', '次の行動を選択', 28), save,
-      caption(318, 'Start a new game with your current conditions to keep up to\n2 cards and 2 relics. This save cannot resume the battle.',
-        'ニューゲームで身体の状態異常を引き継ぐ代わりに、\nカードを2枚、レリックを2つまで引き継げます。\nこの敗北データからは再挑戦できません。'),
+      caption(318, 'Carry over your physical condition when starting a new game\nto choose up to 2 cards and 2 relics to keep.',
+        'ゲーム開始時、身体の状態を引き継ぐ代わりに、\nカードを2枚、レリックを2つまで選んで持ち越せます。'),
       retry, accept, caption(522, 'Keep your conditions and face the same threat level at 50% HP.',
         '身体の状態異常を残し、最大HPの50%で同じ危険度の戦闘に進みます。')]);
     this.modalOverlay.setVisible(true);
@@ -329,13 +358,19 @@ export class DefeatEventScene extends Phaser.Scene {
 
   private retryBattle(): void {
     const autoSave = retryableBattleAutoSave(RUN_STATE, 'afterBattle');
-    if (!autoSave) return;
+    if (!autoSave) {
+      const origin = this.normalDefeat && RUN_SAVES.battleOrigin;
+      if (!origin) return;
+      restoreRunState(origin.run);
+      startScreen(this, 'BattleScene', { initialRngState: origin.seed });
+      return;
+    }
     restoreRunState(autoSave.run);
     startScreen(this, 'BattleScene', { resumeState: autoSave.sceneState, bgm: autoSave.bgm });
   }
 
   private canRetryAutoSave(): boolean {
-    return Boolean(retryableBattleAutoSave(RUN_STATE, 'afterBattle'));
+    return Boolean(retryableBattleAutoSave(RUN_STATE, 'afterBattle') || (this.normalDefeat && RUN_SAVES.battleOrigin));
   }
 
   private centerStyle(fontSize: number): Phaser.Types.GameObjects.Text.TextStyle {
