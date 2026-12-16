@@ -2,6 +2,42 @@ import type Phaser from 'phaser';
 import { SELECTION_GLOW } from '../data/ui';
 import { CARD_FRAME } from '../data/cardAppearance';
 
+function drawHalo(halo: Phaser.GameObjects.Graphics, width: number, height: number, color: number, spread: number, radius: number) {
+  for (let offset = spread; offset >= 1; offset -= 1) {
+    const alpha = 0.5 * Math.pow(1 - (offset - 1) / spread, 2);
+    halo.lineStyle(2, color, alpha).strokeRoundedRect(
+      -width / 2 - offset, -height / 2 - offset,
+      width + offset * 2, height + offset * 2, offset + radius,
+    );
+  }
+}
+
+/** Separate from gameplay tweens so rejecting a queued card cannot interrupt an energy gain. */
+export function flashRejectedSource(scene: Phaser.Scene, target: Phaser.GameObjects.Image | Phaser.GameObjects.Container, iconSize?: number): void {
+  const previous = target.getData('rejectionHalo') as Phaser.GameObjects.Graphics | undefined;
+  previous?.destroy();
+  const halo = scene.add.graphics();
+  const config = SELECTION_GLOW.card;
+  if ('addAt' in target) {
+    // Slot 0 is the input rectangle used by status dismissal and tutorial positioning.
+    target.addAt(halo, 1);
+    drawHalo(halo, iconSize!, iconSize!, config.unusableColor, Math.min(9, config.spread), 5);
+  } else {
+    halo.setPosition(target.x, target.y).setDepth(target.depth - 1);
+    drawHalo(halo, target.displayWidth, target.displayHeight, config.unusableColor, config.spread, 12);
+  }
+  target.setData('rejectionHalo', halo);
+  halo.setAlpha(0);
+  const pulse = scene.tweens.add({
+    targets: halo, alpha: 1, duration: 120, ease: 'Sine.easeInOut', yoyo: true, repeat: 1,
+    onComplete: () => halo.destroy(),
+  });
+  halo.once('destroy', () => {
+    pulse.remove();
+    if (target.active) target.setData('rejectionHalo', undefined);
+  });
+}
+
 /** A soft halo behind the card. Parent transforms/opacity apply to the halo too. */
 export class CardSelectionGlow {
   private halo: Phaser.GameObjects.Graphics;
@@ -50,14 +86,7 @@ export class CardSelectionGlow {
     if (color !== this.color) {
       this.color = color;
       this.halo.clear();
-      const spread = Math.max(1, SELECTION_GLOW.card.spread);
-      for (let offset = spread; offset >= 1; offset -= 1) {
-        const alpha = 0.5 * Math.pow(1 - (offset - 1) / spread, 2);
-        this.halo.lineStyle(2, color, alpha).strokeRoundedRect(
-          -this.width / 2 - offset, -this.height / 2 - offset,
-          this.width + offset * 2, this.height + offset * 2, offset + CARD_FRAME.cornerRadius,
-        );
-      }
+      drawHalo(this.halo, this.width, this.height, color, Math.max(1, SELECTION_GLOW.card.spread), CARD_FRAME.cornerRadius);
     }
   }
 

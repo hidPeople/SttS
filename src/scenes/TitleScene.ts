@@ -1,3 +1,4 @@
+import { bindHoldUnlock } from '../ui/holdUnlock';
 import { beginTitleIgnition, playTitleLogo, preloadTitleLogo } from '../ui/titleLogo';
 import { openPanel, startScreen, type EntranceImage } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
@@ -114,7 +115,7 @@ export class TitleScene extends Phaser.Scene {
       from: 0, to: 1, duration: 190,
       onUpdate: tween => draw(tween.getValue() ?? 0),
       onComplete: () => {
-        for (const { bg } of enabled) bg.setInteractive({ useHandCursor: true });
+        for (const { bg } of enabled) bg.setInteractive();
         this.menu.add(this.createPrologueEndStatus(newEndingId));
         this.opening = false;
       },
@@ -131,12 +132,35 @@ export class TitleScene extends Phaser.Scene {
     });
     const buttons = [
       prologue,
-      this.createButton(MENU_X, MENU_TOP, BUTTON_WIDTH, BUTTON_HEIGHT, this.ui('New Game', 'ニューゲーム'), () => this.showNewGameChoice()),
+      this.createNewGameButton(),
       this.createButton(MENU_X, MENU_TOP + ROW_STEP, BUTTON_WIDTH, BUTTON_HEIGHT, this.ui('Load Game', 'セーブデータから続ける'), () => openSaveLoad(this, { mode: 'load' }), RUN_SAVES.list().length > 0),
       this.createButton(MENU_X, MENU_TOP + 2 * ROW_STEP, BUTTON_WIDTH, BUTTON_HEIGHT, this.ui('Extras', 'Extra'), () => startScreen(this, 'ExtraScene')),
     ];
     this.menu.add(buttons.map(button => button.root));
     return buttons;
+  }
+
+  private createNewGameButton() {
+    const settings = USER_SETTINGS.value;
+    const ending = EVENT_BATTLES.prologue.victoryConversationId;
+    const enabled = settings.newGameUnlocked || Boolean(ending && settings.gallery.clearedPrologueEndingIds.includes(ending));
+    const action = () => this.showNewGameChoice();
+    const button = this.createButton(MENU_X, MENU_TOP, BUTTON_WIDTH, BUTTON_HEIGHT, this.ui('New Game', 'ニューゲーム'), action, enabled);
+    if (!enabled) {
+      const { bg, text, root } = button;
+      bg.setInteractive(); // Only a hold target. No button sounds or keyboard navigation yet.
+      bindHoldUnlock(this, bg, 2000, () => !this.opening && !this.newGameChoice, () => {
+        const paint = bg.beginFillSweep(CRAYON_COLORS.button);
+        return progress => {
+          paint(progress);
+          root.setAlpha(0.72 + 0.28 * progress);
+        };
+      }, () => {
+        text.setColor('#f8fafc');
+        USER_SETTINGS.update({ newGameUnlocked: true });
+      }, () => this.enableButton(bg, action, 'confirm'));
+    }
+    return button;
   }
 
   private createPrologueEndStatus(newEndingId?: string): Phaser.GameObjects.Container {
@@ -214,6 +238,14 @@ export class TitleScene extends Phaser.Scene {
     });
   }
 
+  private enableButton(bg: CrayonPatch, onClick: () => void, sound: 'confirm' | 'back') {
+    bg.setInteractive({ useHandCursor: true });
+    bg.input!.cursor = 'pointer';
+    bindMenuHover(bg);
+    onButtonClick(bg, onClick, sound);
+    KeyboardNavigation.for(this).register(bg);
+  }
+
   private createButton(
     x: number,
     y: number,
@@ -235,10 +267,7 @@ export class TitleScene extends Phaser.Scene {
     });
     label.setOrigin(0.5);
     if (enabled) {
-      bg.setInteractive({ useHandCursor: true });
-      bindMenuHover(bg);
-      onButtonClick(bg, onClick, sound);
-      KeyboardNavigation.for(this).register(bg);
+      this.enableButton(bg, onClick, sound);
     } else {
       bg.setFillStyle(0x454b55); label.setColor('#7a828d'); button.setAlpha(0.72);
     }

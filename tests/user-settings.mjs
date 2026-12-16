@@ -15,6 +15,15 @@ const gallery = {clearedPrologueEndingIds:[],seenConversationIds:[],seenPortrait
 function memory(raw=null) {
  return {raw,writes:[],async read(){return this.raw;},async write(value){this.writes.push(value);this.raw=value;}};
 }
+test('New Game manual unlock persists without marking the prologue as complete',async()=>{
+ const storage=memory(), a=new UserSettingsStore(); await a.initialize(storage);
+ assert.equal(normalizeUserSettings({newGameUnlocked:'true'}).newGameUnlocked,undefined);
+ a.update({newGameUnlocked:true});
+ await a.flush();
+ const b=new UserSettingsStore(); await b.initialize(storage);
+ assert.equal(b.value.newGameUnlocked,true);
+ assert.deepEqual(b.value.gallery,gallery);
+});
 test('all user choices persist together and restore independently of a new run',async()=>{
  const storage=memory(),a=new UserSettingsStore();await a.initialize(storage);
  a.update({language:'en'});a.update({conversation:{design:'paper'}});a.update({conversation:{opacity:0}});a.update({cardHoverLevel:2});

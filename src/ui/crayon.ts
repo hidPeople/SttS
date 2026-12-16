@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { crayonArtwork, drawCrayon, paintCanvas, type CrayonSurface } from './crayonMaterial';
+import { crayonArtwork, drawCrayon, paintCanvas, repaintButton, type CrayonSurface } from './crayonMaterial';
 import { CRAYON_ANIMATION } from '../data/ui';
 
 // Colour choices are shared; every generated patch has its own random strokes.
@@ -99,6 +99,25 @@ export class CrayonPatch extends Phaser.GameObjects.Image {
     this.canvasTexture.refresh();
   }
 
+  /** Scrub a left-to-right repaint without rebuilding either texture on each frame. */
+  beginFillSweep(color: number): (progress: number) => void {
+    const art = this.artwork!;
+    const { canvas, context } = this.canvasTexture;
+    const original = paintCanvas(canvas.width, canvas.height);
+    original.getContext('2d')!.drawImage(canvas, 0, 0);
+    const fresh = paintCanvas(canvas.width, canvas.height);
+    const pigment = this.resolvedColor(color);
+    drawCrayon(this.scene, fresh.getContext('2d')!, art, pigment);
+    return progress => {
+      repaintButton(this.scene, context, { image: original, art }, { image: fresh, art }, progress);
+      this.canvasTexture.refresh();
+      if (progress >= 1) {
+        this.paintColor = color;
+        this.targetColor = pigment;
+      }
+    };
+  }
+
   /** Force a fresh shape, including when only the associated intent changed. */
   regenerate(width = this.displayWidth, height = this.displayHeight, color = this.paintColor): this {
     this.paintColor = color;
@@ -152,7 +171,7 @@ export class CrayonPatch extends Phaser.GameObjects.Image {
     const pigment = (base: number) => this.hoverColor === undefined ? base : this.resolvedColor(this.hoverColor);
     const finish = () => {
       ctx.clearRect(0, 0, w, h);
-      drawCrayon(this.scene, ctx, artwork, pigment(color));
+      drawCrayon(this.scene, ctx, artwork, pigment(this.targetColor ?? color));
       this.canvasTexture.refresh();
     };
     this.renderFrame = finish;

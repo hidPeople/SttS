@@ -19,6 +19,7 @@ export interface UserSettings {
   language: Language;
   cardHoverLevel: 0 | 1 | 2;
   battleLogHeight?: number;
+  newGameUnlocked?: true; // Manual unlock, independent of prologue ending history.
   // Unset fields follow the editable defaults in CONVERSATION_APPEARANCE.
   conversation: { design?: ConversationDesign; opacity?: number };
   gallery: {
@@ -65,6 +66,7 @@ export function normalizeUserSettings(value: unknown): UserSettings {
     },
     language: source.language === 'en' ? 'en' : 'ja',
     cardHoverLevel: source.cardHoverLevel === 1 || source.cardHoverLevel === 2 ? source.cardHoverLevel : 0,
+    ...(source.newGameUnlocked === true ? { newGameUnlocked: true as const } : {}),
     ...(typeof source.battleLogHeight === 'number' && Number.isFinite(source.battleLogHeight) && source.battleLogHeight > 0
       ? { battleLogHeight: Math.round(source.battleLogHeight) } : {}),
     conversation: {
@@ -124,7 +126,7 @@ export class UserSettingsStore {
     if (!this.storage || this.futureVersion) return;
     // Unlocks occur once per new entry, not every frame. Persist immediately so
     // closing a private browsing session cannot discard a debounce-only change.
-    if (patch.gallery) { void this.flush(); return; }
+    if (patch.gallery || patch.newGameUnlocked) { void this.flush(); return; }
     clearTimeout(this.timer);
     this.timer = setTimeout(() => { void this.flush(); }, SAVE_DEBOUNCE_MS);
   }

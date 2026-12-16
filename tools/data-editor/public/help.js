@@ -133,7 +133,7 @@ export const help = {
     maxDisplayedStacks: '状態異常アイコンに表示するスタック数の上限。実際のスタック数は変えません。',
     SELECTION_GLOW: 'カード選択時の脈動と敵選択時の一度きりの発光。色は0xRRGGBB、広がりはpx、時間はms（Ctrl早送り対象）。下部で色・強さ・タイミングの概略を再生できます。',
     usableColor: '使用可能なカードの発光色。数値色0xRRGGBB。',
-    unusableColor: 'エナジー不足・使用条件不成立のカードの発光色。数値色0xRRGGBB。',
+    unusableColor: '使用不可カードと、使用を妨げるエナジー枠・状態異常などの発光色。数値色0xRRGGBB。',
     spread: '輪郭から外側へ広がる光の幅px。カードは等倍カード基準、敵は画面px。正の値。',
     maxAlpha: 'カード発光の最も強い時の不透明度。0～1。minAlpha以上を指定。',
     minAlpha: 'カード発光の最も弱い時の不透明度。0～maxAlpha。',

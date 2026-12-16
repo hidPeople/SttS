@@ -1,7 +1,9 @@
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import type { Player } from './Combatants';
-import type { CardCategory, CardCategoryRestriction, StatusEffect } from './types';
+import { targetOccupancyFailure } from './comboRules';
+import { conditionTarget, evaluateConditions } from './conditions';
+import type { BattleEventContext, CardCategory, CardCategoryRestriction, CardDefinition, StatusEffect } from './types';
 
 export function activeRestrictions(player: Player) {
   return [...player.statuses].filter(([, count]) => count > 0)
@@ -53,16 +55,55 @@ export function recordHpDrain(player: Player): void {
   }
 }
 
+function preventsCard(rule: CardCategoryRestriction, categories: CardCategory[]): boolean {
+  const matches = categories.some(category => rule.categories.includes(category));
+  return rule.mode === 'forbid' ? matches : !matches;
+}
+
 export function blockingCardRestriction(statuses: ReadonlyMap<StatusEffect, number>, relics: readonly string[], categories: CardCategory[]): CardCategoryRestriction | undefined {
   let blocked: CardCategoryRestriction | undefined;
   const consider = (rule?: CardCategoryRestriction) => {
     if (!rule || (blocked && (blocked.priority ?? 0) >= (rule.priority ?? 0))) return;
-    const matches = categories.some(category => rule.categories.includes(category));
-    if (rule.mode === 'forbid' ? matches : !matches) blocked = rule;
+    if (preventsCard(rule, categories)) blocked = rule;
   };
   for (const [status, count] of statuses) {
     if (count > 0) consider(STATUS_DESCRIPTIONS[status]?.cardRestriction);
   }
   for (const id of relics) consider(RELIC_DEFINITIONS[id]?.cardRestriction);
   return blocked;
+}
+
+/** Only collect visible causes on a rejected attempt, never during hand layout. */
+export function cardRejectionSources(card: CardDefinition, context: BattleEventContext) {
+  const { player, selectedEnemy, enemies } = context;
+  const statuses = new Map<BattleEventContext['actor'], Set<StatusEffect>>();
+  const mark = (owner: BattleEventContext['actor'], status: StatusEffect) => {
+    if (!owner.hasStatus(status)) return;
+    if (!statuses.has(owner)) statuses.set(owner, new Set());
+    statuses.get(owner)!.add(status);
+  };
+  for (const [id, count] of player.statuses) {
+    const rule = STATUS_DESCRIPTIONS[id]?.cardRestriction;
+    if (count > 0 && rule && preventsCard(rule, card.categories)) mark(player, id);
+  }
+  const relics = player.relicIds.filter(id => {
+    const rule = RELIC_DEFINITIONS[id]?.cardRestriction;
+    return rule && preventsCard(rule, card.categories);
+  });
+  const occupied = targetOccupancyFailure(card, selectedEnemy, enemies);
+  if (occupied?.kind === 'full') {
+    for (const enemy of enemies) if (!enemy.isDefeated) for (const part of occupied.parts) {
+      mark(enemy, `Insert${part}`);
+      mark(enemy, `Intruded${part}`);
+    }
+  } else if (occupied) {
+    const prefix = occupied.kind === 'occupied' && occupied.occupancy === 'intruded' ? 'Intruded' : 'Insert';
+    mark(occupied.enemy, `${prefix}${occupied.part}`);
+  }
+  for (const condition of [...card.conditions, ...(card.availability?.conditions ?? [])]) {
+    if (condition.kind !== 'status' || evaluateConditions([condition], context)) continue;
+    const owner = conditionTarget(condition.target ?? 'actor', context);
+    if (owner) for (const id of condition.statuses ?? (condition.status ? [condition.status] : [])) mark(owner, id);
+  }
+  return { statuses, relics, energy: player.energy < card.cost };
 }

@@ -27,7 +27,7 @@ import { createDataIcon } from '../ui/dataIcon';
 import { attachStatusIcon, StatusIconLayout } from '../ui/statusIconMotion';
 import { statusTipCount } from '../models/iconImage';
 import { playRelicActivation } from '../ui/relicActivation';
-import { CardSelectionGlow, EnemySelectionGlow } from '../ui/selectionGlow';
+import { CardSelectionGlow, EnemySelectionGlow, flashRejectedSource } from '../ui/selectionGlow';
 import { blockImpact } from '../models/blockImpact';
 import { settingsButton } from '../ui/menuButton';
 import { onPrimaryClick, onButtonClick, installPointerBack, emitPrimaryClick } from '../ui/pointerActions';
@@ -83,7 +83,7 @@ import { populatePileBrowser } from '../ui/pileBrowser';
 import { HoverTooltip } from '../ui/hoverTooltip';
 import { setPunctuationAwareWordWrap, TOOLTIP_LAYOUT } from '../ui/textLayout';
 import { BODY_PART_TOKENS, bodyPartDefaultName, bodyPartName, bodyPartStatPart, isBodyPartToken, type BodyPartNameLevel, type BodyPartToken } from '../data/bodyParts';
-import { blockingCardRestriction } from '../models/statusRestrictions';
+import { blockingCardRestriction, cardRejectionSources } from '../models/statusRestrictions';
 import type { CardCategoryRestriction } from '../models/types';
 import { restrictionText, cardCategoryColor } from '../data/cardCategories';
 import { CARD_DEFINITIONS, createDeckDefinitions } from '../data/cards';
@@ -1691,7 +1691,7 @@ export class BattleScene extends Phaser.Scene {
     this.modalOverlay.setVisible(false);
 
     this.pileOverlay = this.add.container(0, 0);
-    this.pileOverlay.setDepth(4200);
+    this.pileOverlay.setDepth(6100); // Above Settings, below card Tips.
     this.pileOverlay.setVisible(false);
     this.cardInspection = new CardInspection(this, () => this.hideStatusTooltip(), () => this.restoreHandHoverAfterInspection());
 
@@ -4089,7 +4089,7 @@ export class BattleScene extends Phaser.Scene {
 
   private createSettingsButton(): void {
     const { root, bg } = settingsButton(this, this.uiText('Settings', '設定'),
-      () => this.showSettingsMenu(), 'settings', () => !this.cardTactics);
+      () => this.showSettingsMenu(), 'settings', () => !this.cardTactics && !this.pileOverlay?.visible);
     this.settingsButtonBg = bg;
     root.setDepth(6000);
   }
@@ -5335,8 +5335,31 @@ export class BattleScene extends Phaser.Scene {
     ), { selectedEnemy: failure.enemy, triggerEnemy: failure.enemy });
   }
 
+  private highlightCardRejection(definition: CardDefinition, selectedEnemy: Enemy): void {
+    const causes = cardRejectionSources(definition, this.battleEventContext({
+      source: 'card', actor: this.player, card: definition, selectedEnemy,
+    }));
+    if (causes.energy) flashRejectedSource(this, this.energyPanel);
+    for (const [owner, statuses] of causes.statuses) {
+      const enemy = owner instanceof Enemy;
+      const row = enemy ? this.enemyViewFor(owner)?.statusIcons : this.playerStatusIcons;
+      if (!row) continue;
+      for (const status of statuses) {
+        const icon = this.statusIconViews.get(row)?.get(status);
+        if (!icon) continue;
+        flashRejectedSource(this, icon, enemy ? ICON_HUD_LAYOUT.enemyStatusSize : PLAYER_STATUS_HUD_LAYOUT.iconSize);
+        void this.pulseIconContainer(icon);
+      }
+    }
+    for (const id of causes.relics) {
+      const icon = this.relicIconViews.get(id);
+      if (icon) flashRejectedSource(this, icon, RELIC_HUD_LAYOUT.iconSize);
+    }
+  }
+
   private rejectCardPlay(container: Phaser.GameObjects.Container, reason: 'energy' | CardCategoryRestriction | 'condition', definition?: CardDefinition, selectedEnemy = this.enemy): void {
     playSe('deny');
+    if (definition) this.highlightCardRejection(definition, selectedEnemy);
     const event = reason === 'energy'
       ? FLAVOR_EVENTS.Card.RejectEnergy
       : typeof reason === 'object' && reason.rejectEvent ? reason.rejectEvent : FLAVOR_EVENTS.Card.RejectCondition;
@@ -5475,7 +5498,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (this.player.energy < card.definition.cost) {
-      this.rejectCardPlay(container, 'energy');
+      this.rejectCardPlay(container, 'energy', card.definition, selectedEnemy);
       return false;
     }
 

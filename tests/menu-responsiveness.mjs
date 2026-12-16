@@ -77,6 +77,23 @@ assert.equal(queued.length, 20, 'completed previews cannot loop/reload');
 
 // Save availability updates only on relevant state changes, including cards that
 // finish while settings is already open. Disabled buttons are not recreated.
+// Settings stays behind the pile browser until the browser closes.
+{
+  const scene = harness('src/scenes/BattleScene.ts', 'BattleScene', ['createSettingsButton'], {
+    settingsButton: (scene, text, open, id, enabled) => ({ root: { setDepth() {} }, bg: { enabled } }),
+  });
+  scene.uiText = en => en;
+  scene.createSettingsButton();
+  const { enabled } = scene.settingsButtonBg;
+  assert.equal(enabled(), true);
+  scene.pileOverlay = { visible: true };
+  assert.equal(enabled(), false);
+  scene.pileOverlay.visible = false;
+  assert.equal(enabled(), true);
+  scene.cardTactics = {};
+  assert.equal(enabled(), false);
+}
+
 const battle = harness('src/scenes/BattleScene.ts', 'BattleScene', [
   '_isAnimating', 'isAnimating', '_handInputLocked', 'handInputLocked', '_isPlayerTurn', 'isPlayerTurn', '_isGameOver', 'isGameOver',
   'comboActions', 'queuedCards', 'refreshSaveMenuAvailability', 'canCaptureBattleSave',

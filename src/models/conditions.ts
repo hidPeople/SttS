@@ -101,7 +101,7 @@ function evaluateBodyPartStatusCondition(condition: ConditionDefinition, context
   }
 
   const holders = condition.target
-    ? [conditionTarget(condition.target, context)].filter((target): target is StatusHolder => Boolean(target))
+    ? [conditionTarget(condition.target, context)].filter((target): target is BattleEventContext['actor'] => Boolean(target))
     : context.enemies.filter((enemy) => !enemy.isDefeated);
   const count = holders.reduce((sum, holder) => (
     sum + statuses.reduce((statusSum, status) => statusSum + ((holder.statuses.get(status) ?? 0) > 0 ? 1 : 0), 0)
@@ -280,7 +280,7 @@ function conditionValue(condition: ConditionDefinition, context: BattleEventCont
   return undefined;
 }
 
-function conditionTarget(target: ConditionTarget, context: BattleEventContext): StatusHolder | undefined {
+export function conditionTarget(target: ConditionTarget, context: BattleEventContext): BattleEventContext['actor'] | undefined {
   if (target === 'player') {
     return context.player;
   }

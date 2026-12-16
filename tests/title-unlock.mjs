@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import EventEmitter from 'eventemitter3';
+import ts from 'typescript';
+
+const transpile = code => ts.transpileModule(code, {compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
+const hold = readFileSync('src/ui/holdUnlock.ts','utf8').replace(/^import .*$/m,'').replace('export function','function');
+const source = ts.createSourceFile('TitleScene.ts',readFileSync('src/scenes/TitleScene.ts','utf8'),ts.ScriptTarget.Latest,true);
+const method = source.statements.find(ts.isClassDeclaration).members.find(n=>n.name?.getText(source)==='createNewGameButton');
+const code = transpile(hold + '\nclass Title { '+method.getText(source)+' }');
+
+function setup(ends = [], manual = false) {
+  let now = 0, clicks = 0, progress = 0;
+  const win = new EventTarget();
+  const settings = { value: { gallery:{clearedPrologueEndingIds:ends}, newGameUnlocked:manual },
+    update(patch) {Object.assign(this.value,patch);} };
+  const Title = new Function('performance','window','USER_SETTINGS','EVENT_BATTLES','CRAYON_COLORS',
+    'const MENU_X=0,MENU_TOP=0,BUTTON_WIDTH=320,BUTTON_HEIGHT=52;'+code+';return Title;')(
+    {now:()=>now},win,settings,{prologue:{victoryConversationId:'prologueAfterBattle'}},{button:1});
+  const bg = Object.assign(new EventEmitter(),{setInteractive(){},beginFillSweep:()=>p=>{progress=p;}});
+  const scene = Object.assign(new Title(),{input:new EventEmitter(),events:new EventEmitter(),ui:x=>x,
+    enableButton(target,action){target.on('pointerup',action);target.on('pointerover',()=>{});},
+    createButton(x,y,w,h,label,action,enabled){
+      if(enabled)this.enableButton(bg,action);
+      return {bg,root:{setAlpha(){}},text:{setColor(){}}};
+    },showNewGameChoice(){clicks++;}});
+  scene.createNewGameButton();
+  const pointer = {button:0,leftButtonDown:()=>true};
+  return {scene, bg, win, settings, press:()=>bg.emit('pointerdown',pointer),
+    release(){bg.emit('pointerup',pointer);scene.input.emit('pointerup',pointer);},
+    tick(ms){now+=ms;scene.events.emit('postupdate');return progress;},clicks:()=>clicks};
+}
+
+test('New Game accepts END or a manual unlock. BAD END alone adds no button actions or hover sound',()=>{
+  for (const [ends,manual,expected] of [[[],false,0],[['prologueDefeat1','prologueDefeat2'],false,0],
+    [['prologueAfterBattle'],false,1],[[],true,1]]) {
+    const h=setup(ends,manual);
+    assert.equal(h.bg.listenerCount('pointerover'),expected);
+    h.release();assert.equal(h.clicks(),expected);
+  }
+});
+
+test('two seconds of uninterrupted real time unlocks without activating New Game on release',()=>{
+  const h=setup();
+  h.press();assert.equal(h.tick(1000),0.5);
+  h.release();assert.equal(h.tick(0),0);
+  h.press();h.tick(1999);assert.equal(h.settings.value.newGameUnlocked,false);
+  h.tick(1);assert.equal(h.settings.value.newGameUnlocked,true);
+  h.release();assert.equal(h.clicks(),0);
+  assert.equal(h.scene.events.listenerCount('postupdate'),0);
+  h.press();h.release();assert.equal(h.clicks(),1);
+});
+
+test('leaving the button, losing focus, or opening a menu cancels the hold',()=>{
+  for (const interrupt of [h=>h.bg.emit('pointerout'), h=>h.win.dispatchEvent(new Event('blur')),
+    h=>{h.scene.newGameChoice={};}, h=>h.scene.input.emit('gameout')]) {
+    const h=setup();h.press();h.tick(1200);interrupt(h);
+    assert.equal(h.tick(900),0);
+    assert.equal(h.settings.value.newGameUnlocked,false);
+    assert.equal(h.bg.listenerCount('pointerup'),0);
+  }
+});

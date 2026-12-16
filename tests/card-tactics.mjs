@@ -16,9 +16,9 @@ const player = () => new Player(PLAYER_DEFINITION);
 const enemy = () => new Enemy(ENEMY_DEFINITIONS.grunt);
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync('src/scenes/BattleScene.ts', 'utf8'), 99, true);
 const cls = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
-const methods = ['cardPlayBlockReason', 'rejectCardPlay', 'cardTargetOccupancyMessage', 'cardEffectsInExecutionOrder', 'effectsByPriority', 'isEnemyTargetEffect', 'executeEffects', 'executeEffect', 'executeCardTactic', 'effectTargets', 'removeStatusByEffect', 'clearBindingDependents'];
+const methods = ['cardPlayBlockReason', 'rejectCardPlay', 'highlightCardRejection', 'cardTargetOccupancyMessage', 'cardEffectsInExecutionOrder', 'effectsByPriority', 'isEnemyTargetEffect', 'executeEffects', 'executeEffect', 'executeCardTactic', 'effectTargets', 'removeStatusByEffect', 'clearBindingDependents'];
 const js = ts.transpileModule(`class Harness { ${methods.map(name => cls.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n')} }`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-const deps = { ...m, playSe() {}, localize: m.localize, l: m.text, makeEffect: m.effect, HAND_Y: 660, cardBurst() {},
+const deps = { ...m, playSe() {}, flashRejectedSource: (scene, target) => {scene.rejected = target;}, localize: m.localize, l: m.text, makeEffect: m.effect, HAND_Y: 660, cardBurst() {},
   animateCardTransformation: async (scene, card) => {
     assert.equal(scene.handInputLocked, true);
     scene.transformationPhases++;
@@ -114,7 +114,9 @@ test('status growth starts at next turn, additional stacks accelerate future gro
 
 test('availability and rejection messages cover empty decks, turn-only cards, selected targets and generated hands', () => {
   const s = fresh();
+  s.energyPanel = {}; s.player.energy = 0;
   assert.equal(s.cardPlayBlockReason(cards.shrewd), 'condition'); s.rejectCardPlay({}, 'condition', cards.shrewd); assert.match(s.logs.pop(), /山札/);
+  assert.equal(s.rejected, s.energyPanel);
   s.deck.drawPile.push({ uid: 'd', definition: cards.strike }); assert.equal(s.cardPlayBlockReason(cards.shrewd), undefined);
   s.cardsPlayedThisTurn = 1; assert.equal(s.cardPlayBlockReason(cards.dozeOff), 'condition'); s.cardsPlayedThisTurn = 0; assert.equal(s.cardPlayBlockReason(cards.dozeOff), undefined);
   assert.equal(s.cardPlayBlockReason(cards.thrash), 'condition'); s.enemies[1].addStatus('InsertA'); assert.equal(s.cardPlayBlockReason(cards.thrash), undefined);

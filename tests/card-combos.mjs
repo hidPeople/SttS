@@ -10,14 +10,18 @@ finally { await server.close(); }
 const { Deck, ComboRelics, Player, Enemy, CARD_DEFINITIONS: cards, RELIC_DEFINITIONS: relics, PLAYER_DEFINITION, ENEMY_DEFINITIONS } = m;
 const source = ts.createSourceFile('battle.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),99,true);
 const cls = source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
-const names = ['enemyAction','enemyIntentEffectsInExecutionOrder','consumeStatusWithNotice','addEffectCardsToHand','applyStatusToCombatant','canApplyEnemyBodyPartStatus','enemyHasBodyPartStatus','bodyPartStatusForKind','enemyBodyPartStatus','drawCards','executeEffect','executeEffects','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardPlayBlockReason','cardPrimaryTargetEnemy','selectEnemy','cardTargetOccupancyMessage','rejectCardPlay','playCard','resolveFlavorLines','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','queueComboEvent','flushComboActions','presentDefeatedEnemies','applyCardEffect','applyExclusiveStatus','highestStatusInGroup'];
+const names = ['enemyAction','enemyIntentEffectsInExecutionOrder','consumeStatusWithNotice','addEffectCardsToHand','applyStatusToCombatant','canApplyEnemyBodyPartStatus','enemyHasBodyPartStatus','bodyPartStatusForKind','enemyBodyPartStatus','drawCards','executeEffect','executeEffects','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardPlayBlockReason','cardPrimaryTargetEnemy','selectEnemy','cardTargetOccupancyMessage','rejectCardPlay','highlightCardRejection','playCard','resolveFlavorLines','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','queueComboEvent','flushComboActions','presentDefeatedEnemies','applyCardEffect','applyExclusiveStatus','highestStatusInGroup'];
 names.push('applyEffectStatus','applyStatusToCombatantWithTriggers');
 const js = ts.transpileModule('class Harness {'+names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-const deps = {...m, playSe() {}, BATTLE_ACTION_TIMING: {minStartIntervalMs: 1000}, makeEffect:m.effect, MAX_HAND_SIZE:10, localize:m.localize, l:m.text};
+const deps = {...m, playSe() {}, ICON_HUD_LAYOUT:{enemyStatusSize:32}, PLAYER_STATUS_HUD_LAYOUT:{iconSize:32},
+ flashRejectedSource:(scene,icon)=>scene.feedback.push(['glow',icon]), BATTLE_ACTION_TIMING: {minStartIntervalMs: 1000}, makeEffect:m.effect, MAX_HAND_SIZE:10, localize:m.localize, l:m.text};
 const Harness = new Function(...Object.keys(deps),js+';return Harness;')(...Object.values(deps));
 function fresh(ids=[]) {
  const h=new Harness();h.player=new Player({...PLAYER_DEFINITION,relics:ids,maxHp:100});h.player.hp=100;
  h.voiceTurn={paid:0,hpDamage:0};
+ h.feedback=[]; h.energyPanel={}; h.playerStatusIcons={}; h.statusIconViews=new Map();
+ h.enemyViewFor=enemy=>({statusIcons:enemy});
+ h.pulseIconContainer=icon=>h.feedback.push(['pulse',icon]);
  h.enemies=[new Enemy(ENEMY_DEFINITIONS.grunt),new Enemy(ENEMY_DEFINITIONS.grunt)];h.enemy=h.enemies[0];
  h.deck=new Deck([]);h.comboRelics=new ComboRelics();h.comboActions=[];h.events=[];h.flavors=[];h.exitingCardUids=new Set();
  h.deck.onDiscard=cards=>h.queueComboEvent({kind:'discard',count:cards.length});
@@ -387,10 +391,33 @@ test('removal flavor batches are separate per operation and use the first applie
 });
 
 
+test('rejected cards highlight simultaneous energy and active restrictions, never inactive or missing icons',()=>{
+ const h=fresh(), sources=card=>m.cardRejectionSources(card,h.battleEventContext({card}));
+ h.player.energy=0;
+ h.player.addStatus('Bound');h.player.addStatus('DesperateToCum');
+ const blocked=sources(cards.strike);
+ assert.equal(blocked.energy,true);
+ h.statusIconViews.set(h.playerStatusIcons,new Map([['Bound','bound'],['DesperateToCum','craving']]));
+ h.highlightCardRejection(cards.strike,h.enemy);
+ assert.deepEqual(h.feedback,[['glow',h.energyPanel],['glow','bound'],['pulse','bound'],['glow','craving'],['pulse','craving']]);
+ assert.deepEqual(blocked.statuses.get(h.player),new Set(['Bound','DesperateToCum']));
+ h.player.energy=10;
+ const allowed=sources({...cards.strike,categories:['lust','noMotion']});
+ assert.equal(allowed.energy,false);
+ assert.equal(allowed.statuses.size,0);
+ h.player.statuses.clear();
+ h.player.addStatus('Aftershocks',1);
+ assert.deepEqual(sources(cards.hazyPiston).statuses.get(h.player),new Set(['Aftershocks']));
+ h.player.addStatus('Aftershocks',1);
+ assert.equal(sources(cards.hazyPiston).statuses.size,0);
+ assert.equal(sources(cards.feverPiston).statuses.size,0);
+});
+
 test('oral target restriction recognizes insertion/intrusion, permits its owner and ignores defeated owners',()=>{
  for(const status of ['InsertM','IntrudedM']){
   const h=fresh();h.enemies[1].addStatus(status);
   assert.equal(h.cardPlayBlockReason(cards.blowjob),'condition');
+  assert.deepEqual(m.cardRejectionSources(cards.blowjob,h.battleEventContext({})).statuses,new Map([[h.enemies[1],new Set([status])]]));
   const failure=m.targetOccupancyFailure(cards.blowjob,h.enemy,h.enemies);
   assert.equal(failure.enemy,h.enemies[1]);assert.equal(failure.part,'M');
   assert.equal(failure.occupancy,status==='InsertM'?'insert':'intruded');
@@ -428,10 +455,12 @@ test('target rejection precedes card removal and energy spending and logs the oc
  for(const id of ['blowjob','bite']) {
  const h=fresh();h.enemies[1].addStatus('IntrudedM');h.player.energy=5;
  const card={uid:123,definition:cards[id]},container={x:10};
+ const icon={};h.statusIconViews.set(h.enemies[1],new Map([['IntrudedM',icon]]));
  h.isModalOpen=()=>false;h.cardViews=new Map([[123,{}]]);h.isHandCardReady=()=>true;
  h.tweens={add:()=>{}};h.deck.hand=[card];const logs=[];h.addBattleLog=(kind,text)=>logs.push({kind,text});
  h.interpolateFlavorText=(text,c)=>({en:text.en.replace('{enemy}',c?.triggerEnemy===h.enemies[1]?'Grunt 2':'').replace('{defaultM}','mouth'),ja:text.ja.replace('{enemy}',c?.triggerEnemy===h.enemies[1]?'下級兵2':'').replace('{defaultM}','口')});
  h.playCard(card,container,{});
+ assert.deepEqual(h.feedback,[['glow',icon],['pulse',icon]]);
  assert.equal(h.player.energy,5);assert.deepEqual(h.deck.hand,[card]);assert.equal(h.cardsPlayedThisTurn,0);
  assert.equal(logs[0].text.ja,'口は下級兵2に侵入されている。');assert.match(logs[0].text.en,/Grunt 2.*intruded/);
  }
