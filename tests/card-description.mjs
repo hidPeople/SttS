@@ -56,11 +56,13 @@ test('connection requirements link only complete groups and leave the M-only eff
   for (const lang of ['ja', 'en']) {
     const terms = row => row.filter(s => s.term).map(s => s.term);
     const thrash = lines(cards.thrash, lang);
-    assert.deepEqual(terms(thrash[0]), ['insertion', 'intrusion', 'Binding']);
+    assert.doesNotMatch(text(thrash), /拘束中なら|If bound/i);
+    assert.match(text(thrash), /20%/);
+    assert.deepEqual(terms(thrash[0]), ['insertion', 'intrusion', 'Bound']);
     assert.deepEqual(terms(lines(cards.bite, lang)[0]), ['insertion', 'intrusion']);
     assert.deepEqual(terms(lines({ ...cards.hazyPiston, connection: { parts: ['V'] } }, lang)[0]), ['InsertV']);
     assert.ok(terms(lines(cards.cowgirlRiding, lang).flat()).includes('insertion'));
-    if (lang === 'ja') assert.match(thrash.map(row => text([row])).join('\n'), /^使用条件：挿入中、侵入中、拘束中\n対象の敵全員に6ダメージ。\n全ての挿入・侵入状態を解除する。/);
+    if (lang === 'ja') assert.match(thrash.map(row => text([row])).join('\n'), /^使用条件：挿入中、侵入中、拘束\n対象の敵全員に6ダメージ。\n全ての挿入・侵入状態を解除する。/);
   }
 });
 test('arousal gain stays the same in hand and deck while self-damage reflects the battle', () => {

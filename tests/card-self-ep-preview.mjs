@@ -36,6 +36,23 @@ function setup() {
   h.battleRandom = () => { throw new Error('Preview must not roll RNG'); };
   return h;
 }
+test('hand preview tracks affected enemies, including nested effects and filtered all-enemy removal', () => {
+  const h = setup();
+  const a = h.enemy, b = new Enemy(ENEMY_DEFINITIONS.grunt), c = new Enemy(ENEMY_DEFINITIONS.grunt);
+  h.enemies.push(b, c);
+  const targets = id => [...h.cardEffectDisplay(cards[id]).previewTargets].map(enemy => h.enemies.indexOf(enemy)).sort();
+  assert.deepEqual(targets('thrash'), []);
+  assert.deepEqual(targets('cowgirlRiding'), [0]);
+  b.addStatus('InsertV'); c.addStatus('IntrudedA');
+  assert.deepEqual(targets('thrash'), [1, 2]);
+  assert.deepEqual(targets('cowgirlRiding'), [1]);
+  assert.deepEqual(targets('hazyPiston'), [1]);
+  c.statuses.clear(); c.addStatus('InsertA');
+  assert.deepEqual(targets('cowgirlRiding'), [1, 2]);
+  assert.deepEqual(targets('feverPiston'), [1, 2]);
+  assert.deepEqual(targets('strike'), [0]);
+  assert.equal(h.enemy, a);
+});
 function selfSegments(h, card) {
   return h.cardEffectDisplay(card).lines.map(row => row.slice(Math.max(0, row.findIndex(s => s.text === '自身')))).find(row => row.map(s => s.text).join('').startsWith('自身に快感値+'));
 }

@@ -355,7 +355,7 @@ export function cardDescriptionLines(card: CardDefinition, language: Language = 
   for (const c of card.availability?.conditions ?? []) {
     if (c.operator !== 'has') continue;
     if (c.kind === 'playerState' && c.playerState === 'BoundOrConnected') {
-      body.unshift(connectionRequirement(['insertion', 'intrusion', 'Binding']));
+      body.unshift(connectionRequirement(['insertion', 'intrusion', 'Bound']));
     } else if (c.kind === 'bodyPartStatus' && c.target === 'selectedEnemy' && c.parts?.length) {
       const parts = c.parts;
       const groups = (c.bodyPartStatusKinds ?? ['insert', 'intruded']).map(kind =>

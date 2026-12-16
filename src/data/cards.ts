@@ -2256,7 +2256,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
       conditions: [condition('playerState', 'has', { playerState: 'BoundOrConnected' })],
       message: l('You must be bound or connected to an enemy.', '拘束・挿入・侵入のいずれも受けていないため、使用できない。'),
     },
-    description: l('Deal {allEnemies.hpDamage.amount} damage to each connected enemy.\n{effect.detach.text}\nIf bound, you have a {effect.escape.chance}% chance to break free.', '対象の敵全員に{allEnemies.hpDamage.amount}ダメージ。\n{effect.detach.text}\n拘束中なら{effect.escape.chance}%の確率で拘束を解除する。'),
+    description: l('Deal {allEnemies.hpDamage.amount} damage to each connected enemy.\n{effect.detach.text}\n{effect.escape.chance}% chance to break free.', '対象の敵全員に{allEnemies.hpDamage.amount}ダメージ。\n{effect.detach.text}\n{effect.escape.chance}%の確率で拘束を解除する。'),
     textOrder: ['description'],
     effects: [
       effect('hpDamage', 'allEnemies', 6, { targetConditions: [condition('bodyPartStatus', 'has', { target: 'selectedEnemy', parts: ['V', 'A', 'M'] })] }),

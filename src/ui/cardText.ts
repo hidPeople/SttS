@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { fitCardTextLayout } from '../models/cardTextLayout';
+import { cardLineMetrics, fitCardTextLayout } from '../models/cardTextLayout';
 import { CARD_BODY_Y, CARD_BODY_HEIGHT, CARD_BODY_PANEL_HEIGHT, CARD_WIDTH, CARD_FONT, CARD_INK } from './cardPresentation';
 import { wrapTextSegments } from './textLayout';
 import type { CardTextSegment } from '../models/cardDescription';
@@ -19,8 +19,7 @@ export function renderCardText(scene: Phaser.Scene, container: Phaser.GameObject
   // block (which left unused horizontal space on long descriptions).
   const fitted = fitCardTextLayout(maxHeight, fontSize => {
     const wrapped = wrapCardEffectLines(scene, resolvedLines, maxWidth, fontSize);
-    const lineHeight = fontSize + 3 * Math.min(1, fontSize / 10);
-    return { ...wrapped, lineHeight, height: Math.max(0, wrapped.lines.length - 1) * lineHeight + wrapped.glyphHeight + 0.5 };
+    return { ...wrapped, ...cardLineMetrics(wrapped.lines.length, fontSize, wrapped.glyphHeight, maxHeight) };
   });
   const { fontSize, lines: visualLines, lineHeight } = fitted;
   let contentTop = Infinity;
@@ -111,6 +110,15 @@ function wrapCardEffectLines(scene: Phaser.Scene, lines: CardTextSegment[][], ma
     widths.set(key, width);
     return width;
   };
-  // Keep the keyword footer on one line; the existing width fit scales it if needed.
-  return { lines: lines.flatMap(line => line.length && line.every(segment => segment.noWrap) ? [line] : wrapTextSegments([line], maxWidth, measure)), glyphHeight };
+  const wrapped = lines.flatMap(line => {
+    if (line.length && line.every(segment => segment.noWrap)) return [line];
+    const rows = wrapTextSegments([line], maxWidth, measure);
+    // Avoid shrinking the whole card for a single trailing glyph. The line's
+    // existing width fit can absorb a small overrun without changing its height.
+    if (rows.length === 2 && rows[1].length === 1 && rows[1][0].text.length === 1
+      && !line.some(s => /[\r\n]/.test(s.text))
+      && line.reduce((width, s) => width + measure(s), 0) <= maxWidth * 1.05) return [line];
+    return rows;
+  });
+  return { lines: wrapped, glyphHeight };
 }

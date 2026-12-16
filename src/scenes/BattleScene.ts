@@ -162,6 +162,7 @@ const STATUS_REMOVAL_TRANSITIONS: Partial<Record<StatusEffect, StatusEffect>> = 
 type BlockImpact = ReturnType<typeof blockImpact>;
 
 type CardView = {
+  previewTargets: ReadonlySet<Enemy>;
   queueBadge?: Phaser.GameObjects.Text;
   selectionGlow: CardSelectionGlow;
   card: CardInstance;
@@ -1643,12 +1644,24 @@ export class BattleScene extends Phaser.Scene {
     this.reticle.clear();
     const view = this.currentEnemyView();
     if (!this.enemyArea || !view || view.enemy.isDefeated) return;
+    const hovered = this.hoveredCardUid && this.cardViews.get(this.hoveredCardUid);
+    if (hovered && !this.handSelection && !this.isGameOver && this.isHandCardReady(hovered)) {
+      for (const other of this.enemyViews) {
+        if (other !== view && !other.enemy.isDefeated && hovered.previewTargets.has(other.enemy)) {
+          this.drawEnemyReticle(other, 0xffffff);
+        }
+      }
+    }
+    this.drawEnemyReticle(view, 0xf3c75f);
+  }
+
+  private drawEnemyReticle(view: EnemyView, color: number): void {
     // Use the resting layout, independent of damage/attack motion and the
     // expanded pointer target. Only the reticle's own pulse moves its corners.
     const bounds = this.enemyRestBounds(view);
     const inset = 10 - this.reticlePulse.offset;
     const size = 12;
-    this.reticle.fillStyle(0xf3c75f, 1);
+    this.reticle.fillStyle(color, 1);
     this.reticle.lineStyle(1, 0x392c15, 0.9);
     for (const sx of [-1, 1]) {
       for (const sy of [-1, 1]) {
@@ -5187,9 +5200,10 @@ export class BattleScene extends Phaser.Scene {
   private createCardView(card: CardInstance, x: number, y: number): CardView {
     const { container, bg, costText, nameText, selectionGlow, description: effectText } = createCardShell(this, card.definition, this.localizeDisplayText(this.cardDisplayName(card.definition)));
     container.setPosition(x,y).setDepth(30);
-    this.renderCardEffectText(effectText, this.cardEffectDisplay(cardInstanceDefinition(card)).lines);
+    const { lines, previewTargets } = this.cardEffectDisplay(cardInstanceDefinition(card));
+    this.renderCardEffectText(effectText, lines);
     bg.setInteractive({useHandCursor:true});
-    const view: CardView = {card,container,hitArea:bg,costText,nameText,effectText,selectionGlow,baseX:x,baseY:y,ready:true};
+    const view: CardView = {card,previewTargets,container,hitArea:bg,costText,nameText,effectText,selectionGlow,baseX:x,baseY:y,ready:true};
     this.bindCardTermTooltip(view);
     onPrimaryClick(bg, () => { this.handSelection?.(card.uid); });
     bg.on('wheel', (_pointer: Phaser.Input.Pointer, _dx: number, dy: number, _dz: number, event: Phaser.Types.Input.EventData) => {
@@ -5253,16 +5267,23 @@ export class BattleScene extends Phaser.Scene {
     return definition.name;
   }
 
-  private cardEffectDisplay(definition: CardDefinition): { lines: CardEffectLine[] } {
+  private cardEffectDisplay(definition: CardDefinition): { lines: CardEffectLine[]; previewTargets: ReadonlySet<Enemy> } {
+    // Share the resolved hand preview with the reticle pulse; never re-evaluate effects per frame.
+    const previewTargets = new Set<Enemy>();
     const selectedEnemy = this.cardPrimaryTargetEnemy(definition, this.enemy);
     const context = this.battleEventContext({ source: 'card', actor: this.player, card: definition, selectedEnemy, triggerEnemy: selectedEnemy, status: definition.purgeStatus });
-    return { lines: cardDescriptionLines(definition, SETTINGS_STATE.language, {
+    const lines = cardDescriptionLines(definition, SETTINGS_STATE.language, {
       connectedCount: definition.connection?.fallbackPart ? connectedTargets(definition, this.enemies).length : undefined,
       preview: effect => {
         const targets = this.effectTargets(effect, context);
         const baseAmounts: number[] = [], amounts: number[] = [];
         const traces: DamageTrace[] | undefined = effect.kind === 'epDamage' ? [] : undefined;
         for (const target of targets) {
+          // clearConnections visits every enemy, but only matching statuses are affected.
+          if (target instanceof Enemy && (effect.kind !== 'clearConnections' || effect.connectionParts?.some(part =>
+            target.hasStatus(`Insert${part}`) || target.hasStatus(`Intruded${part}`)))) {
+            previewTargets.add(target);
+          }
           const rawValues = effect.kind === 'blockToHpDamage' ? [Math.min(this.player.block, Math.ceil(this.player.block * effect.amount))] : effect.randomAmount ? [Math.ceil(effect.randomAmount.min), Math.ceil(effect.randomAmount.max)] : [this.effectAmount(effect, target)];
           const trace: DamageTrace | undefined = traces ? { multiplier: 1, factors: [] } : undefined;
           if (trace && target === this.player) trace.parts = this.resolvePlayerEpDamageParts(effect, context);
@@ -5283,7 +5304,8 @@ export class BattleScene extends Phaser.Scene {
         if (!amounts.length) { amounts.push(effect.amount); baseAmounts.push(effect.amount); }
         return { amounts, baseAmounts, traces, targetCount: targets.length, times: this.cardPreviewEffectTimes(definition, effect), chance: this.effectChance(effect, context) };
       },
-    }) };
+    });
+    return { lines, previewTargets };
   }
 
   private cardPreviewEffectAmount(definition: CardDefinition, effect: EffectDefinition): number {
@@ -5319,6 +5341,7 @@ export class BattleScene extends Phaser.Scene {
       }
       view.container.getData('refreshCardLabels')?.();
       const renderedEffect = this.cardEffectDisplay(cardInstanceDefinition(view.card));
+      view.previewTargets = renderedEffect.previewTargets;
       this.renderCardEffectText(view.effectText, renderedEffect.lines);
     });
   }
