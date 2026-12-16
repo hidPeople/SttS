@@ -19,6 +19,14 @@ test('only other live targets have white markers while hovering a playable hand 
  h.updateReticlePosition();assert.deepEqual(colors,[0xffffff,0xffffff,0xf3c75f]);
  b.enemy.isDefeated=true;
  h.updateReticlePosition();assert.deepEqual(colors,[0xffffff,0xf3c75f]);
+ const targets=h.cardViews.get('card').previewTargets;
+ targets.delete(a.enemy);
+ h.updateReticlePosition();assert.deepEqual(colors,[0xffffff]);
+ h.hoveredCardUid=undefined;
+ h.updateReticlePosition();assert.deepEqual(colors,[0xf3c75f]);
+ h.hoveredCardUid='card';
+ targets.clear();
+ h.updateReticlePosition();assert.deepEqual(colors,[]);
  h.handSelection=()=>{}; h.updateReticlePosition();assert.deepEqual(colors,[0xf3c75f]);
  h.handSelection=undefined;h.hoveredCardUid=undefined;
  h.updateReticlePosition();assert.deepEqual(colors,[0xf3c75f]);

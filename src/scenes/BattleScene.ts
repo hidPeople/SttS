@@ -1651,6 +1651,7 @@ export class BattleScene extends Phaser.Scene {
           this.drawEnemyReticle(other, 0xffffff);
         }
       }
+      if (!hovered.previewTargets.has(view.enemy)) return;
     }
     this.drawEnemyReticle(view, 0xf3c75f);
   }
