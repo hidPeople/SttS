@@ -221,7 +221,7 @@ export function triggerTipLines(triggers: readonly Trigger[], catalog: TipCatalo
     const cards = [...new Set(suppliers.filter(s => s.timing === t.timing).map(s => s.card))];
     let timing = timings.map(tm => localize(ENEMY_STATUS_TIMINGS[tm], lang)).join(choose(' and ', 'と'));
     if (t.tipTiming) timing = expandDescriptionText(localize(t.tipTiming, lang), { triggers: [t] }, lang);
-    else if (timings.length === 2 && timings.includes('statusApplied') && timings.includes('playerActionStart')) timing = choose('When applied and while active at player action start', '付与時と有効中のプレイヤー行動開始時');
+    else if (timings.length === 2 && timings.includes('statusApplied') && timings.includes('playerActionStart')) timing = choose('When applied and at the start of your action phase', '付与時とプレイヤー行動開始時');
     else if (cards.length) timing = choose('When you use ', '') + cards.join(choose(' or ', '・')) + choose('', 'を使った時');
     else if (t.orgasmInterval) timing = choose('Every ' + t.orgasmInterval + ' orgasms', '絶頂' + t.orgasmInterval + '回ごとに');
     if (!t.tipTiming && timings.length === 1 && t.timing === 'playerOrgasm' && !t.orgasmInterval) timing = choose('When you reach orgasm', '絶頂時');

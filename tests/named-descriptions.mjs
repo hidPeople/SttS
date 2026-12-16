@@ -317,6 +317,9 @@ test('combines identical gameplay, preserves different conditions, rolls and out
   for (const lang of ['en', 'ja']) {
     const render = t => triggerTipLines([first, t], catalog, lang);
     assert.equal(render(second).length, 1);
+    assert.match(statuses.Fainted.description[lang], lang === 'ja'
+      ? /付与時とプレイヤー行動開始時、手札を全て捨てる。/
+      : /When applied and at the start of your action phase, discard your entire hand\./i);
     for (const change of [{ chance: 0.5 }, { effects: [hit, hit] }, { effects: [{ ...hit, amount: 3 }] },
       { effects: [{ ...hit, target: 'selectedEnemy' }] }, { conditions: [{ kind: 'block', target: 'player', operator: 'gt', value: 0 }] }]) {
       assert.equal(render({ ...second, ...change }).length, 2);
