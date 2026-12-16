@@ -13,11 +13,14 @@ function model(expression){return analyze(programFor(root,{[file]:source.replace
 function firstEffect(m){return m.declarations.find(d=>d.name==='CARD_DEFINITIONS').node.entries.find(e=>e.key==='strike').node.args[0].entries.find(e=>e.key==='effects').node.items[0];}
 test('new data fields expose typed forms and card text previews without unresolved tokens',()=>{
  const p=programFor(root),m=analyze(p,root,file);assert.deepEqual(m.issues,[]);
- for(const id of ['feverPiston','reprisal','reflexCaress','hazyPiston','thornArmor','sensitization']){
+ for(const id of ['feverPiston','reprisal','reflexCaress','hazyPiston','thornArmor','sensitization','countPrimes']){
   const preview=cardTextPreview(p,root,id);assert.deepEqual(preview.issues,[]);
   for(const lang of ['ja','en'])assert.doesNotMatch(preview[lang].flat().map(s=>s.text).join(''),/\{[^}]+\}/);
  }
- for(const key of ['connection','targetOccupancy','requireFreePart','recallFromDiscard','sequence','hpCost','statusCost','unlessPlayerOrgasm','reserveRoomRatio'])assert.ok(Object.values(m.schemas).some(s=>s.properties?.some(p=>p.name===key)),key);
+ for(const key of ['connection','targetOccupancy','requireFreePart','recallFromDiscard','sequence','hpCost','statusCost','unlessPlayerOrgasm','reserveRoomRatio','epHoldNotArmed'])assert.ok(Object.values(m.schemas).some(s=>s.properties?.some(p=>p.name===key)),key);
+ const hold = cardTextPreview(p, root, 'countPrimes');
+ assert.match(hold.ja.flat().map(s=>s.text).join(''), /自身に我慢を付与する。/);
+ assert.match(hold.en.flat().map(s=>s.text).join(''), /Gain Hold Back\./);
  const statuses = analyze(p, root, 'src/data/statuses.ts');
  assert.deepEqual(statuses.issues, []);
  for (const key of ['epRetaliation', 'selfAmount']) assert.ok(Object.values(statuses.schemas).some(s => s.properties?.some(p => p.name === key)), key);

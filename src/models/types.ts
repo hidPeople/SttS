@@ -12,6 +12,7 @@ export type EffectTarget = 'player' | 'self' | 'selectedEnemy' | 'triggerEnemy' 
 export type EffectKind =
   | 'repeatSequence' // hpCost/statusCostを各回の前に支払いsequenceを最大amount回。生存接続先・HP余力・スタック不足で停止。times/chance/percentOf/perStackは子効果側で設定。
   | 'blockToHpDamage' // playerのblock×amountを切上げて消費し、対象へ同量のダメージ。0<amount<=1。
+  | 'epHold' // player専用。amount=1。次の絶頂を1回だけ我慢する。既存の蓄積分を保ち、待機回数は重複しない。
   | 'epReserveGain' // player専用。amount×percentOf等の分だけ快感値下限を増加。上限は有効最大EP×快感値下限の上限率。
   | 'inspectDeck' // 山札上amount枚を閲覧。takeCount枚を手札へ、残りを任意に捨てる。player専用。
   | 'exhaustHandDraw' // 手札から任意枚数を戦闘中除外し、同枚数ドロー。player専用、amount=0。
@@ -455,7 +456,7 @@ export interface CardDefinition {
   }; // 選択対象の使用前制限。指定時はconnectionによる主対象の自動変更を行わない。
   recallFromDiscard?: 'playerOrgasm'; // 捨て札にある時のみ手札へ戻る。満杯時は移動しない。
 
-  availability?: { conditions?: ConditionDefinition[]; drawPileNotEmpty?: boolean; generatedHandCard?: boolean; reserveRoomRatio?: number; message: LocalizedText }; // 使用前ガード。生成カード判定は変換先と同じカードを除外。失敗ログはmessage。
+  availability?: { conditions?: ConditionDefinition[]; drawPileNotEmpty?: boolean; generatedHandCard?: boolean; epHoldNotArmed?: boolean; reserveRoomRatio?: number; message: LocalizedText }; // 使用前ガード。生成カード判定は変換先と同じカードを除外。失敗ログはmessage。
   id: string;
   name: LocalizedText;
   rarity: Rarity;

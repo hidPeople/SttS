@@ -190,7 +190,15 @@ for (const [file, text] of outputs) {
 }
 // Validate local Markdown targets, including generated anchors. Ignore code fences and external URLs.
 const markdown = [path.join(root, 'README.md'), path.join(root, 'AGENT.md'), path.join(root, 'tools/data-editor/README.md')];
-function collect(dir) { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) collect(p); else if (e.name.endsWith('.md')) markdown.push(p); } }
+function collect(dir) {
+  // The local handoff folder contains flat copies whose links are relative to the originals.
+  if (dir === path.join(root, 'docs/ai-authoring/handoff/files')) return;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) collect(p);
+    else if (e.name.endsWith('.md')) markdown.push(p);
+  }
+}
 collect(path.join(root, 'docs'));
 for (const file of markdown) {
   const content = fs.readFileSync(file, 'utf8').replace(/(?:`{3}|~{3})[^\n]*\n[\s\S]*?(?:`{3}|~{3})/g, '');

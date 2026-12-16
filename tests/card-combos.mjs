@@ -5,13 +5,13 @@ import ts from 'typescript';
 import { createServer } from 'vite';
 const server = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
-try { for (const name of ['models/Deck','models/Combatants','models/comboRules','models/cardTactics','models/conditions','models/statusRestrictions','models/statusRuntime','models/statusChanges','models/types','models/localization','models/RunState','models/saveCompatibility','data/cards','data/relics','data/player','data/enemies','data/statuses','data/soundEffects','data/effectBuilders']) Object.assign(m, await server.ssrLoadModule('/src/'+name+'.ts')); }
+try { for (const name of ['models/Deck','models/epHold','models/Combatants','models/comboRules','models/cardTactics','models/conditions','models/statusRestrictions','models/statusRuntime','models/statusChanges','models/types','models/localization','models/RunState','models/saveCompatibility','data/cards','data/relics','data/player','data/enemies','data/statuses','data/soundEffects','data/effectBuilders']) Object.assign(m, await server.ssrLoadModule('/src/'+name+'.ts')); }
 finally { await server.close(); }
 const { Deck, ComboRelics, Player, Enemy, CARD_DEFINITIONS: cards, RELIC_DEFINITIONS: relics, PLAYER_DEFINITION, ENEMY_DEFINITIONS } = m;
 const source = ts.createSourceFile('battle.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),99,true);
 const cls = source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
 const names = ['enemyAction','enemyIntentEffectsInExecutionOrder','consumeStatusWithNotice','addEffectCardsToHand','applyStatusToCombatant','canApplyEnemyBodyPartStatus','enemyHasBodyPartStatus','bodyPartStatusForKind','enemyBodyPartStatus','drawCards','executeEffect','executeEffects','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardPlayBlockReason','cardPrimaryTargetEnemy','selectEnemy','cardTargetOccupancyMessage','rejectCardPlay','highlightCardRejection','playCard','resolveFlavorLines','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','queueComboEvent','flushComboActions','presentDefeatedEnemies','applyCardEffect','applyExclusiveStatus','highestStatusInGroup'];
-names.push('applyEffectStatus','applyStatusToCombatantWithTriggers');
+names.push('armEpHold','refreshEpHold','applyEffectStatus','applyStatusToCombatantWithTriggers');
 const js = ts.transpileModule('class Harness {'+names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 const deps = {...m, playSe() {}, ICON_HUD_LAYOUT:{enemyStatusSize:32}, PLAYER_STATUS_HUD_LAYOUT:{iconSize:32},
  flashRejectedSource:(scene,icon)=>scene.feedback.push(['glow',icon]), BATTLE_ACTION_TIMING: {minStartIntervalMs: 1000}, makeEffect:m.effect, MAX_HAND_SIZE:10, localize:m.localize, l:m.text};
@@ -43,6 +43,36 @@ function fresh(ids=[]) {
  return h;
 }
 const context=(h,card)=>h.battleEventContext({card,cardOrgasmStart:h.player.orgasmsThisBattle});
+
+test('Count the Primes arms one hold while bound, refuses another play, and preserves excess on rearming', async () => {
+ const h=fresh(), def=cards.countPrimes;
+ assert.equal(def.cost,0);
+ assert.equal(def.rarity,'uncommon');
+ assert.deepEqual(def.categories,['utility','noMotion']);
+ assert.equal(Boolean(def.vanish),false);
+ h.player.energy=0;
+ h.player.addStatus('Bound');
+ const amounts=[];
+ h.playerBars={ribbon:{setHold:n=>amounts.push(n)}};
+ assert.equal(h.cardPlayBlockReason(def),undefined);
+ await h.executeEffects(def.effects,context(h,def));
+ assert.deepEqual(h.epHold,{armed:true,stored:[]});
+ assert.deepEqual(amounts,[0]);
+ assert.equal(h.cardPlayBlockReason(def),'condition');
+ h.isModalOpen=()=>false;h.cardViews=new Map([[123,{}]]);h.isHandCardReady=()=>true;h.tweens={add:()=>{}};
+ const card={uid:123,definition:def};h.deck.hand=[card];let logged;
+ h.addBattleLog=(_kind,text)=>{logged=text;};
+ await h.playCard(card,{x:10},{});
+ assert.equal(logged.ja,'すでに我慢しているため、使用できない。');
+ assert.equal(logged.en,'You are already holding back.');
+ assert.deepEqual(h.deck.hand,[card]);
+ assert.equal(h.cardsPlayedThisTurn,0);
+ m.holdExcess(h.epHold,7,['C'],1.5);
+ assert.equal(h.cardPlayBlockReason(def),undefined);
+ await h.executeEffects(def.effects,context(h,def));
+ assert.deepEqual(h.epHold,{armed:true,stored:[{amount:7,parts:['C'],multiplier:1.5}]});
+ assert.deepEqual(amounts,[0,7]);
+});
 
 test('shared connection rules choose V/A/M, preserve data order, reject intrusion and require connection only without fallback',()=>{
  const h=fresh();h.enemy.addStatus('InsertM');h.enemies[1].addStatus('InsertV');

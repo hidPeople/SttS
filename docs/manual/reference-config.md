@@ -420,6 +420,9 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>epHold</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
+| <code>epHold.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>epHold.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>pleasureFloor</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
 | <code>pleasureFloor.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>pleasureFloor.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |

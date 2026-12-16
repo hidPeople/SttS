@@ -1048,6 +1048,19 @@
 アニメ調ファンタジーゲームイベントスチル、綺麗で細かな線画、柔らかくニュートラルなライティング。
 ```
 
+### 素数を数えて… countPrimes
+
+- カードID：`countPrimes`
+
+- 画像ファイル：`assets/image/card/countPrimes_normal.png`
+- 衣装・外見：通常時
+- 使用AI・モデル・生成設定：未記入
+- メモ：未記入
+
+```text
+未記入
+```
+
 ### 鋭敏化 sensitization
 
 - カードID：`sensitization`

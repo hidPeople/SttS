@@ -1,3 +1,4 @@
+import { CARD_SYSTEM_TERMS } from '../data/cardText';
 import { heldEpTotal, type EpHold } from './epHold';
 import { bodyPartDefaultName } from '../data/bodyParts';
 import { RELIC_DEFINITIONS } from '../data/relics';
@@ -36,17 +37,8 @@ function sensitivityLine(multiplier: number | undefined, lang: Language): string
 
 export function epHoldTip(hold: EpHold, lang: Language): string {
   const ja = lang === 'ja';
-  const rows = ja ? [
-    '我慢',
-    '・1度だけ絶頂を我慢し、快感値を保留する。',
-    '・溜まった快感値は次の絶頂時にまとめて受ける。',
-    '・蓄積がある間は、ターン開始時に快感値を1減らす代わりに、蓄積値を半減する（端数切り捨て）。',
-  ] : [
-    'Hold Back',
-    '• Prevent one orgasm and store excess Pleasure.',
-    '• Receive all stored Pleasure at the next orgasm.',
-    '• While Pleasure is stored, halve the stored amount at turn start (round down) instead of losing 1 Pleasure.',
-  ];
+  const { name, description } = CARD_SYSTEM_TERMS.epHold;
+  const rows = [localize(name, lang), localize(description, lang)];
   rows.push('', (ja ? '蓄積した快感値：' : 'Stored Pleasure: ') + heldEpTotal(hold));
   for (const entry of hold.stored) {
     if (hold.stored.length > 1) rows.push((ja ? '快感値+' : 'Pleasure +') + entry.amount);

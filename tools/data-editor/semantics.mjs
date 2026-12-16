@@ -10,7 +10,7 @@ export function fieldsOf(node) {
   }
   return {};
 }
-export const playerOnlyEffects = ['repeatSequence', 'epReserveGain', 'inspectDeck', 'exhaustHandDraw', 'removeGeneratedCards', 'transformGeneratedCards', 'chooseEffect', 'discardHand', 'setEpReserveRatio', 'setEpReserve', 'setEp', 'setEpRatio', 'retainBlock', 'epReserveHeal'];
+export const playerOnlyEffects = ['repeatSequence', 'epHold', 'epReserveGain', 'inspectDeck', 'exhaustHandDraw', 'removeGeneratedCards', 'transformGeneratedCards', 'chooseEffect', 'discardHand', 'setEpReserveRatio', 'setEpReserve', 'setEp', 'setEpRatio', 'retainBlock', 'epReserveHeal'];
 export const presenceConditions = ['status', 'relic', 'enemyTrait', 'bodyPartStatus', 'activeCardSelfEpPart', 'playerState'];
 export function requirements(node, schemas, context = {}) {
   const f = fieldsOf(node), value = key => unwrap(f[key])?.value;
@@ -84,6 +84,11 @@ export function inspectModel(model) {
     if (rule.effect && val('kind') === 'status' && rule.fields.statusGroup) {
       if (rule.fields.status || rule.fields.stacks) issue(n, path + '.statusGroup', '段階上昇には status と stacks を指定せず、amount に上昇量を指定してください。');
       if (!Number.isInteger(val('amount')) || val('amount') < 1) issue(n, path + '.amount', '上昇量は正の整数です。');
+    }
+    if (rule.effect && val('kind') === 'epHold') {
+      if (val('amount') !== 1) issue(n, path + '.amount', '我慢の付与量は1です。');
+      if (rule.fields.times && val('times') !== 1) issue(n, path + '.times', '我慢の待機回数は重複しません。');
+      for (const key of ['percentOf', 'randomAmount', 'perStack']) if (rule.fields[key]) issue(n, path + '.' + key, '我慢の付与量は固定です。');
     }
     if (rule.effect && ['repeatSequence', 'blockToHpDamage', 'epReserveGain'].includes(val('kind'))) {
       const kind = val('kind'), amount = val('amount');

@@ -218,6 +218,7 @@ Battle.EnemyOrgasmでも `condition('flavorValue', 'eq', { valueKey: 'playerWill
 | --- | --- | --- | --- |
 | repeatSequence | player / 最大巡回数（正の整数） | sequence（EffectDefinition配列、1件以上） | hpCostは1巡ごとの直接HP消費、省略0。statusCostはstatus（STATUS_DESCRIPTIONSのID）とamount（個数）の両方が必須。カードのconnectionで生存対象が見つかり、HPを払った後1以上残り、状態個数が足りる間だけ続行。sequenceは記載順で最後まで解決してから次巡を判定。繰り返しの入れ子は編集ツールで拒否 |
 | blockToHpDamage | 敵 / 消費割合（0より大きく1以下） | なし | 自身の現在ブロック×割合を切り上げて一度消費。消費量を通常のダメージとして対象へ与える。敵のブロックは有効。attackAttributeで演出指定 |
+| epHold | player / 1固定 | なし | 次の絶頂を1回だけ我慢する。待機回数は重複せず、蓄積分は維持する。使用前の制限はカードの `availability.epHoldNotArmed` で指定する |
 | epReserveGain | player / 加算量 | なし | percentOfを付けると割合加算。快感値下限の上限まで増加し、現在EPがそれ未満なら同値へ上げる。快感値として扱わず絶頂を起こさない |
 
 `unlessPlayerOrgasm`は任意の真偽値。trueにしたカードの効果は通常効果の後へ並び、使用開始からその時点までにプレイヤーが絶頂していなければ実行します。説明にも条件を追加します。敵行動や単独レリックに付ける設定ではありません。
@@ -429,7 +430,7 @@ Ctrlを押し直して保持すると、現在のTipsの全ページを順にス
 
 ## 我慢
 
-戦闘中に `BattleScene.armEpHold()` を呼ぶと、次にプレイヤーの快感値が上限に達したとき、一度だけ絶頂を防ぎます。現時点でこれを付与するカードや状態異常はありません。待機中はゲージ右端にSTOP標識が出ます。
+「素数を数えて…」などの `effect('epHold', 'player', 1)` で我慢を付与すると、次にプレイヤーの快感値が上限に達したとき、一度だけ絶頂を防ぎます。待機中はゲージ右端にSTOP標識が出ます。
 
 - 上限までは通常どおり加算し、ゲージが小さく2回膨らんだ後も満タンを保ちます。絶頂回数・下限・絶頂時の効果は進みません。
 - 超過分があると標識に合計値が残ります。最大EPと同量で半分、10倍で全体が染まります。表示が上限に達しても超過分は切り捨てません。
@@ -720,6 +721,10 @@ sample: defineCard({
 ~~~
 
 カード下部には登録した全カテゴリの表示名（CARD_CATEGORY_NAMES）が定義順に「 / 」区切りで並びます。枠の色は先頭カテゴリで決まります。カテゴリの表示色は [cardCategories.ts](../../src/data/cardCategories.ts) の CARD_CATEGORY_COLORSです。快楽渇望や拘束中に使用できる属性は、それぞれの状態定義の cardRestriction に設定します。[特殊行動・カード制限の設定](../manual/combatants.md#特殊行動カード制限の設定)を参照してください。
+
+## 我慢の付与
+
+「素数を数えて…」(`countPrimes`) は `effect('epHold', 'player', 1)` で我慢を付与します。説明と「我慢」のTipsは共通定義から生成します。`availability.epHoldNotArmed: true` を指定すると、待機中は使用できず、クリックすると `availability.message` がログに出ます。未指定ならこの制限はありません。我慢を消費済みで蓄積だけが残っている場合は、その値を保って再付与できます。
 
 ## 選択・生成カード・戦闘中の成長
 
@@ -1657,6 +1662,8 @@ EPハートの扇角度・曲線幅・放射終了時点のばらつきは「EP�
 レリック定義の`flavors`は既存の汎用フォームで編集できます。`comboRules`の実行キューからも定義側の`Relic.Trigger`が呼ばれますが、対象の抽選・発火回数・条件による文章選択の実戦プレビューはありません。表示タイミングは本体で確認してください。
 
 `generatedExhaustDamage`のフレーバーは一度の除外処理につき1回です。この集約は本体の固定動作で、編集項目の追加はありません。
+
+我慢の付与には効果`epHold`、対象`player`、付与量1を指定します。カードの`availability.epHoldNotArmed`を有効にすると、待機中の使用を禁止できます。`message`に拒否時のログを日英で記入します。蓄積値は戦闘内で決まるため、説明プレビューでは共通の我慢の説明を確認できます。
 
 カードの`connection`・`recallFromDiscard`・`availability.reserveRoomRatio`、効果の`sequence`・各消費量、レリックの`comboRules`は汎用フォームで編集できます。repeatSequence選択時はsequenceを自動追加します。状態ID・部位・カテゴリは型から選択し、数値の範囲は警告と適用時の検証で確認します。日英のカード説明プレビューは共通生成器を使用します。連鎖の実ダメージ・残り手札・反撃の発動回数・保留画面の動作をツール内でシミュレートする機能はありません。本体のデバッグ戦闘で確認してください。
 

@@ -46,6 +46,10 @@ sample: defineCard({
 
 カード下部には登録した全カテゴリの表示名（CARD_CATEGORY_NAMES）が定義順に「 / 」区切りで並びます。枠の色は先頭カテゴリで決まります。カテゴリの表示色は [cardCategories.ts](../../src/data/cardCategories.ts) の CARD_CATEGORY_COLORSです。快楽渇望や拘束中に使用できる属性は、それぞれの状態定義の cardRestriction に設定します。[特殊行動・カード制限の設定](combatants.md#特殊行動カード制限の設定)を参照してください。
 
+## 我慢の付与
+
+「素数を数えて…」(`countPrimes`) は `effect('epHold', 'player', 1)` で我慢を付与します。説明と「我慢」のTipsは共通定義から生成します。`availability.epHoldNotArmed: true` を指定すると、待機中は使用できず、クリックすると `availability.message` がログに出ます。未指定ならこの制限はありません。我慢を消費済みで蓄積だけが残っている場合は、その値を保って再付与できます。
+
 ## 選択・生成カード・戦闘中の成長
 
 `availability`を置く場合、`message: l(en, ja)`は必須です。`conditions`（任意）は通常の条件配列、`drawPileNotEmpty`（任意）は山札が空でないこと、`generatedHandCard`（任意）は使用するカード自身と変換先IDを除いた生成カードが手札にあることを確認します。指定した制限はANDです。使用不可時の半透明表示・選択発光・クリック時の拒否・End Turn誘導は同じ判定を使います。`conditions`不成立の拒否ログにもこのmessageを使います。エナジー不足や拘束による拒否は既存ログを優先します。

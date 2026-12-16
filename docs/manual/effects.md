@@ -210,6 +210,7 @@ Battle.EnemyOrgasmでも `condition('flavorValue', 'eq', { valueKey: 'playerWill
 | --- | --- | --- | --- |
 | repeatSequence | player / 最大巡回数（正の整数） | sequence（EffectDefinition配列、1件以上） | hpCostは1巡ごとの直接HP消費、省略0。statusCostはstatus（STATUS_DESCRIPTIONSのID）とamount（個数）の両方が必須。カードのconnectionで生存対象が見つかり、HPを払った後1以上残り、状態個数が足りる間だけ続行。sequenceは記載順で最後まで解決してから次巡を判定。繰り返しの入れ子は編集ツールで拒否 |
 | blockToHpDamage | 敵 / 消費割合（0より大きく1以下） | なし | 自身の現在ブロック×割合を切り上げて一度消費。消費量を通常のダメージとして対象へ与える。敵のブロックは有効。attackAttributeで演出指定 |
+| epHold | player / 1固定 | なし | 次の絶頂を1回だけ我慢する。待機回数は重複せず、蓄積分は維持する。使用前の制限はカードの `availability.epHoldNotArmed` で指定する |
 | epReserveGain | player / 加算量 | なし | percentOfを付けると割合加算。快感値下限の上限まで増加し、現在EPがそれ未満なら同値へ上げる。快感値として扱わず絶頂を起こさない |
 
 `unlessPlayerOrgasm`は任意の真偽値。trueにしたカードの効果は通常効果の後へ並び、使用開始からその時点までにプレイヤーが絶頂していなければ実行します。説明にも条件を追加します。敵行動や単独レリックに付ける設定ではありません。

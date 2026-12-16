@@ -5,6 +5,13 @@ import type { EffectKind, EffectTarget, EffectTiming, EffectPercentOf, EpRatioBa
 export const TIP_PLAIN_PHRASES: string[] = ['集中できない'];
 
 export const CARD_SYSTEM_TERMS = {
+  epHold: {
+    name: l('Hold Back', '我慢'),
+    description: l(
+      '• Prevent one orgasm and store excess Pleasure.\n• Receive all stored Pleasure at the next orgasm.\n• While Pleasure is stored, halve the stored amount at turn start (round down) instead of losing 1 Pleasure.',
+      '・1度だけ絶頂を我慢し、快感値を保留する。\n・溜まった快感値は次の絶頂時にまとめて受ける。\n・蓄積がある間は、ターン開始時に快感値を1減らす代わりに、蓄積値を半減する（端数切り捨て）。',
+    ),
+  },
   pleasureFloor: { name: l('Pleasure floor', '快感値下限'), description: l('After an orgasm, Pleasure resets to this value.\nAt turn start, the floor drops by 1 if Pleasure is at the floor.', '絶頂後の快感値リセット時、この数値までしか減らない。\nターン開始時、現在快感値が下限値のとき-1される。') },
   charmActions: { name: l('Charm actions', '誘惑時の行動'), description: l('Actions vary by enemy. Many try to arouse you through penetration or intrusion, or hold you in place.', '敵によって異なる。挿入や侵入で快感を与えたり、こちらの体を拘束したりする敵が多い。') },
   bindingActions: { name: l('Binding actions', '拘束時の行動'), description: l('Actions vary by enemy. Many use powerful moves while holding you in place.', '敵によって異なる。強力な行動をとる敵が多い。') },
@@ -55,6 +62,7 @@ export const CARD_VALUE_BASES: Record<EffectPercentOf | EpRatioBase, LocalizedTe
 export const CARD_EFFECT_TEXT: Record<EffectKind, LocalizedText> = {
   repeatSequence: l('Consume {hpCost} HP and {statusCost} {costStatus}.\n{sequence}\nRepeat the above up to {amount} times.', 'HPを{hpCost}、{costStatus}を{statusCost}消費する。\n{sequence}\n上記を最大{amount}回繰り返す。'),
   blockToHpDamage: l('Consume {ratio}% of your Block (rounded up).\nDeal that much damage to {target}.', 'ブロックの{ratio}%（切り上げ）を消費する。\n{target}に消費量と同じダメージ。'),
+  epHold: l('Gain Hold Back.', '自身に我慢を付与する。'),
   epReserveGain: l('Pleasure floor +{amount}{repeat}.', '快感値下限+{amount}{repeat}。'),
   inspectDeck: l('Inspect the top {amount} cards. Take {take} into your hand; discard any of the rest.', '山札上{amount}枚を見て{take}枚を手札へ、好きな枚数を捨て札へ送る。'),
   exhaustHandDraw: l('Remove any cards from your hand for this battle, then draw that many.', '手札から好きな枚数をこの戦闘中除外し、その枚数引く。'),

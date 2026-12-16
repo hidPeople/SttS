@@ -3195,6 +3195,28 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     },
   }),
 // ===================================================================
+  countPrimes: defineCard({
+    name: l('Count the Primes…', '素数を数えて…'),
+// ===================================================================
+    rarity: 'uncommon',
+    categories: ['utility', 'noMotion'],
+    cost: 0,
+    availability: {
+      epHoldNotArmed: true,
+      message: l('You are already holding back.', 'すでに我慢しているため、使用できない。'),
+    },
+    effects: [effect('epHold', 'player', 1)],
+    flavors: {
+      [FLAVOR_EVENTS.Card.Play]: [
+        {
+          lines: [
+            { kind: 'quote', text: l('"(2, 3, 5, 7… Stay calm…!)"', '「（2、3、5、7……落ち着け、あたし……！）」') },
+          ],
+        },
+      ],
+    },
+  }),
+// ===================================================================
   sensitization: defineCard({
     name: l('Sensitization', '鋭敏化'),
 // ===================================================================

@@ -2493,7 +2493,12 @@ export class BattleScene extends Phaser.Scene {
           continue;
         }
 
-        if (effect.kind === 'epReserveGain' && target === this.player) {
+        if (effect.kind === 'epHold' && target === this.player) {
+          if (!this.epHold?.armed) {
+            this.armEpHold();
+            result.onApplied?.(repeatContext);
+          }
+        } else if (effect.kind === 'epReserveGain' && target === this.player) {
           const next = Math.min(Math.floor(this.playerEffectiveMaxEp() * 0.9), this.playerEpReserveValue + rawAmount);
           if (next > this.playerEpReserveValue) result.onApplied?.(repeatContext);
           this.setPlayerEpReserveValue(next, this.playerEffectiveMaxEp(), true);
@@ -4122,7 +4127,7 @@ export class BattleScene extends Phaser.Scene {
           if (!this.epHold) return this.tooltipHover.cancelSource(image);
           this.clearStatusTooltipSource();
           this.showStatusTooltipText(epHoldTip(this.epHold, SETTINGS_STATE.language),
-            image.x - image.displayWidth / 2, image.y + image.displayHeight / 2 + 4);
+            image.x - image.displayWidth / 2, image.y + image.displayHeight / 2 + 4, false, 'epHold');
         });
       });
     return { hpBg, hpFill, hpText, ribbon, epBg, epFill, epText, epMaxText, epReserveFill, hasEp, hpX: x, hpY: y, epX: x, epY };
@@ -5105,6 +5110,7 @@ export class BattleScene extends Phaser.Scene {
     if (definition.connection && !definition.connection.fallbackPart && !connectedTargets(definition, this.enemies).length) return 'condition';
     const rule = definition.availability;
     if (rule && ((rule.reserveRoomRatio !== undefined && this.playerEpReserveValue + this.playerEffectiveMaxEp() * rule.reserveRoomRatio > Math.floor(this.playerEffectiveMaxEp() * 0.9) + 1e-8)
+      || (rule.epHoldNotArmed && this.epHold?.armed)
       || (rule.drawPileNotEmpty && this.deck.drawPile.length === 0)
       || (rule.generatedHandCard && !transformCandidates(this.deck.hand.filter(card => !this.exitingCardUids.has(card.uid)), definition.effects.find(e => e.kind === 'transformGeneratedCards')?.cardId).some(card => card !== (instance ?? this.deck.hand.find(item => item.definition === definition))))
       || !evaluateConditions(rule.conditions, this.battleEventContext({ source: 'card', actor: this.player, card: definition, selectedEnemy })))) return 'condition';

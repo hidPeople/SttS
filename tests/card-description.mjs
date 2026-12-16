@@ -14,6 +14,15 @@ const l = (en, ja = en) => ({ en, ja });
 const text = (rows) => rows.flat().map(s => s.text).join('');
 const make = (options) => defineCard({ name: l('Test'), rarity: 'common', categories: ['utility'], cost: 0, ...options });
 
+test('Count the Primes links the hold rules and Motionless keyword in both languages', () => {
+  for (const lang of ['ja','en']) {
+    const parts = lines(cards.countPrimes, lang).flat();
+    assert.equal(parts.find(s => s.term === 'epHold')?.text, lang === 'ja' ? '我慢' : 'Hold Back');
+    assert.ok(parts.some(s => s.term === 'noMotion'));
+    assert.match(cardTermDescription('epHold', false, lang), lang === 'ja' ? /蓄積値を半減/ : /halve the stored amount/);
+  }
+});
+
 test('all existing cards have valid references; galleries/rewards share base text with the common generator', () => {
   for(const card of Object.values(cards)) for(const lang of ['ja', 'en']) {
     assert.deepEqual(cardTextIssues(card), []);

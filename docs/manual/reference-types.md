@@ -37,7 +37,7 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
 
-<code>'repeatSequence' &#124; 'blockToHpDamage' &#124; 'epReserveGain' &#124; 'inspectDeck' &#124; 'exhaustHandDraw' &#124; 'removeGeneratedCards' &#124; 'transformGeneratedCards' &#124; 'chooseEffect' &#124; 'clearConnections' &#124; 'hpDamage' &#124; 'epDamage' &#124; 'hpHeal' &#124; 'epHeal' &#124; 'epReserveHeal' &#124; 'block' &#124; 'drawCards' &#124; 'addCardToHand' &#124; 'energyGain' &#124; 'status' &#124; 'removeStatus' &#124; 'discardHand' &#124; 'setEpReserve' &#124; 'setEpReserveRatio' &#124; 'setEp' &#124; 'setEpRatio' &#124; 'retainBlock' &#124; 'hpDrain'</code>
+<code>'repeatSequence' &#124; 'blockToHpDamage' &#124; 'epHold' &#124; 'epReserveGain' &#124; 'inspectDeck' &#124; 'exhaustHandDraw' &#124; 'removeGeneratedCards' &#124; 'transformGeneratedCards' &#124; 'chooseEffect' &#124; 'clearConnections' &#124; 'hpDamage' &#124; 'epDamage' &#124; 'hpHeal' &#124; 'epHeal' &#124; 'epReserveHeal' &#124; 'block' &#124; 'drawCards' &#124; 'addCardToHand' &#124; 'energyGain' &#124; 'status' &#124; 'removeStatus' &#124; 'discardHand' &#124; 'setEpReserve' &#124; 'setEpReserveRatio' &#124; 'setEp' &#124; 'setEpRatio' &#124; 'retainBlock' &#124; 'hpDrain'</code>
 
 ## StatusOwner
 
@@ -1067,7 +1067,7 @@
 | <code>purgeTargetName</code> | 任意 | <code>string</code> |  |
 | <code>purgeStatus</code> | 任意 | <code>StatusEffect</code> | StatusEffect（生成した除去カードの原因） |
 | <code>displayNameRules</code> | 任意 | <code>CardDisplayNameRule[]</code> |  |
-| <code>availability</code> | 任意 | <code>{ conditions?: ConditionDefinition[]; drawPileNotEmpty?: boolean; generatedHandCard?: boolean; reserveRoomRatio?: number; message: import("C:/Git/repos/SttS/src/models/localization").LocalizedText; } &#124; undefined</code> |  |
+| <code>availability</code> | 任意 | <code>{ conditions?: ConditionDefinition[]; drawPileNotEmpty?: boolean; generatedHandCard?: boolean; epHoldNotArmed?: boolean; reserveRoomRatio?: number; message: import("C:/Git/repos/SttS/src/models/localization").LocalizedText; } &#124; undefined</code> |  |
 | <code>flavors</code> | 任意 | <code>BattleFlavorSet</code> | types.ts / FLAVOR_EVENTS → BattleFlavorSet |
 
 ## EnemyIntentInput
