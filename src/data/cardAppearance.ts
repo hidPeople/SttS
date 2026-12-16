@@ -30,7 +30,7 @@ export const CARD_ARTWORK: Record<string, CardArtworkEntry> = {
   reflexCaress: { normal: { offsetX: 2, offsetY: -23.5, rotation: 28.5, scale: 0.189, edgeFade: 4 } },
   hazyPiston: { normal: { offsetX: 5.5, offsetY: -32, rotation: 20.2, scale: 0.185, edgeFade: 4 } },
   thornArmor: { normal: { offsetX: 3.5, offsetY: -6.5, rotation: -10.7, scale: 0.172, edgeFade: 3 } },
-  countPrimes: { normal: {} },
+  countPrimes: { normal: { scale: 0.163, offsetX: 0, offsetY: -32.5, rotation: 0, edgeFade: 4 } },
   sensitization: { normal: { offsetX: -5.5, offsetY: -10.5, rotation: 7.8, scale: 0.244, edgeFade: 4 } },
 
   shrewd: { normal: { offsetX: 0, offsetY: -28.5, rotation: 0, scale: 0.171, edgeFade: 0 } },
