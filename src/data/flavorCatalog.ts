@@ -520,6 +520,164 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
         { kind: 'quote', text: l('"...This... is rough..."', '「……これ…きつい……」') },
       ],
     },
+    // A single source-card roll selects the pool. Band limits apply to the full incoming amount.
+    {
+      conditions: [condition('flavorValue', 'lt', { valueKey: 'epHoldCardRoll_countPrimes', value: 0.3 }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 11 })],
+      lines: [
+        { kind: 'quote', text: l('"(11, 13, 17, 19...)"', '「（11、13、17、19……）」') },
+        { kind: 'quote', text: l('"(23, 29, 31... So far, so good...)"', '「（23、29、31……よしよし……）」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'lt', { valueKey: 'epHoldCardRoll_countPrimes', value: 0.3 }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 44 })],
+      lines: [
+        { kind: 'quote', text: l('"(11, 13... 17, 19...!)"', '「（11、13……17、19……！）」') },
+        { kind: 'quote', text: l('"(23, 29... Next is 31...!)"', '「（23、29……次は31……！）」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'lt', { valueKey: 'epHoldCardRoll_countPrimes', value: 0.3 }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 88 })],
+      lines: [
+        { kind: 'quote', text: l('"(11, 13... Um, 17...!)"', '「（11、13……えっと、17……！）」') },
+        { kind: 'quote', text: l('"(19, 23... What comes next... 29!)"', '「（19、23……次、次は……29！）」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'lt', { valueKey: 'epHoldCardRoll_countPrimes', value: 0.3 }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 143 })],
+      lines: [
+        { kind: 'quote', text: l('"(11, 13, 15... No, 17!)"', '「（11、13、15……違う、17っ！）」') },
+        { kind: 'quote', text: l('"(23... Wait, what\'s next again...!?)"', '「（23……え、次いくつだっけ……！？）」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'lt', { valueKey: 'epHoldCardRoll_countPrimes', value: 0.3 }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 242 })],
+      lines: [
+        { kind: 'quote', text: l('"(11, 13, 17... 17... 17...!)"', '「（11、13、17……17……17……！）」') },
+        { kind: 'quote', text: l('"(19, 21... No! That\'s wrong...!)"', '「（19、21……違う！　違うってば……！）」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'lt', { valueKey: 'epHoldCardRoll_countPrimes', value: 0.3 }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 484 })],
+      lines: [
+        { kind: 'quote', text: l('"(11, 12, 13... Huh...?)"', '「（11、12、13……あれ……？）」') },
+        { kind: 'quote', text: l('"(2, 3, 5... Start over... 2, 3...!)"', '「（2、3、5……もう一回……2、3……！）」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'lt', { valueKey: 'epHoldCardRoll_countPrimes', value: 0.3 })],
+      lines: [
+        { kind: 'quote', text: l('"(2... 2... two...?)"', '「（2……2……に……？）」') },
+        { kind: 'quote', text: l('"(...What\'s a prime number again...?)"', '「（……素数って、なんだっけ……）」') },
+        { kind: 'quote', text: l('"(...One... two... lots...)"', '「（……いち……に……いっぱい……）」') },
+      ],
+    },
+    // Before the gauge fills, mix in restrained reactions from the ordinary pool.
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldArmed', value: true }), condition('playerState', 'has', { playerState: 'Gagged' }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 11 })],
+      lines: [
+        { kind: 'quote', text: l('"(...I\'m still fine.)"', '「（……まだ平気。）」') },
+        { kind: 'quote', text: l('"(...Okay. I held on.)"', '「（……よし、耐えた。）」') },
+        { kind: 'quote', text: l('"(...!)"', '「（……っ）」'), conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldTriggered', value: false })] },
+        { kind: 'quote', text: l('"(Nn...)"', '「（んん…）」'), conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldTriggered', value: false })] },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldArmed', value: true }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 11 })],
+      lines: [
+        { kind: 'quote', text: l('"...I\'m still fine."', '「……まだ平気。」') },
+        { kind: 'quote', text: l('"...Okay. I held on."', '「……よし、耐えた。」') },
+        { kind: 'quote', text: l('"...!"', '「……っ」'), conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldTriggered', value: false })] },
+        { kind: 'quote', text: l('"Nn..."', '「んん…」'), conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldTriggered', value: false })] },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldArmed', value: true }), condition('playerState', 'has', { playerState: 'Gagged' }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 44 })],
+      lines: [
+        { kind: 'quote', text: l('"(Phew... That was close...)"', '「（ふぅ……危なかった……）」') },
+        { kind: 'quote', text: l('"(...I\'m still okay...!)"', '「（……まだ、大丈夫……！）」') },
+        { kind: 'quote', text: l('"(Nnh... wait...)"', '「（んっ……まって…）」'), conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldTriggered', value: false })] },
+        { kind: 'quote', text: l('"(Hah... this might be too much...)"', '「（はっ……だめかも…）」'), conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldTriggered', value: false })] },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldArmed', value: true }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 44 })],
+      lines: [
+        { kind: 'quote', text: l('"Phew... That was close..."', '「ふぅ……危なかった……」') },
+        { kind: 'quote', text: l('"...I\'m still okay...!"', '「……まだ、大丈夫……！」') },
+        { kind: 'quote', text: l('"Nnh... wait..."', '「んっ……まって…」'), conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldTriggered', value: false })] },
+        { kind: 'quote', text: l('"Hah... this might be too much..."', '「はっ……だめかも…」'), conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldTriggered', value: false })] },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldArmed', value: true }), condition('playerState', 'has', { playerState: 'Gagged' }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 88 })],
+      lines: [
+        { kind: 'quote', text: l('"(...I\'m not giving in now...!)"', '「（……ここで負けるもんか……！）」') },
+        { kind: 'quote', text: l('"(Calm down... Get a grip, girl...!)"', '「（落ち着け……落ち着け、あたし……！）」') },
+        { kind: 'quote', text: l('"(Hah... no, not yet...)"', '「（はっ……だめ、まだ…）」'), conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldTriggered', value: false })] },
+        { kind: 'quote', text: l('"(Hah... hah... I can still hold it...)"', '「（はっ……はっ……我慢っ…）」'), conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldTriggered', value: false })] },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldArmed', value: true }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 88 })],
+      lines: [
+        { kind: 'quote', text: l('"...I\'m not giving in now...!"', '「……ここで負けるもんか……！」') },
+        { kind: 'quote', text: l('"Calm down... Get a grip, girl...!"', '「落ち着け……落ち着け、あたし……！」') },
+        { kind: 'quote', text: l('"Hah... no, not yet..."', '「はっ……だめ、まだ…」'), conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldTriggered', value: false })] },
+        { kind: 'quote', text: l('"Hah... hah... I can still hold it..."', '「はっ……はっ……我慢っ…」'), conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldTriggered', value: false })] },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldArmed', value: true }), condition('playerState', 'has', { playerState: 'Gagged' }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 143 })],
+      lines: [
+        { kind: 'quote', text: l('"(...Ngh, just barely...!)"', '「（……っ、なんとか……！）」') },
+        { kind: 'quote', text: l('"(Whoa... That was way too close...!)"', '「（危なっ……今のは危なかった……！）」') },
+        { kind: 'quote', text: l('"(...I can still hold on...!)"', '「（……まだ、耐えられる……！）」') },
+        { kind: 'quote', text: l('"(Ah... no, I am close...)"', '「（あっ……だめ、もうっ…）」'), conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldTriggered', value: false })] },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldArmed', value: true }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 143 })],
+      lines: [
+        { kind: 'quote', text: l('"...Ngh, just barely...!"', '「……っ、なんとか……！」') },
+        { kind: 'quote', text: l('"Whoa... That was way too close...!"', '「危なっ……今のは危なかった……！」') },
+        { kind: 'quote', text: l('"...I can still hold on...!"', '「……まだ、耐えられる……！」') },
+        { kind: 'quote', text: l('"Ah... no, I am close..."', '「あっ……だめ、もうっ…」'), conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldTriggered', value: false })] },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldArmed', value: true }), condition('playerState', 'has', { playerState: 'Gagged' }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 242 })],
+      lines: [
+        { kind: 'quote', text: l('"(...I did it... I held on...!)"', '「（……っ、耐えた……耐えたぞ……！）」') },
+        { kind: 'quote', text: l('"(...I deserve a medal for holding out through that...)"', '「（……今のを耐えたあたし、偉すぎ……）」') },
+        { kind: 'quote', text: l('"(...I don\'t think I can do that again...)"', '「（……もう一回は、無理かも……）」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldArmed', value: true }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 242 })],
+      lines: [
+        { kind: 'quote', text: l('"...I did it... I held on...!"', '「……っ、耐えた……耐えたぞ……！」') },
+        { kind: 'quote', text: l('"...I deserve a medal for holding out through that..."', '「……今のを耐えたあたし、偉すぎ……」') },
+        { kind: 'quote', text: l('"...I don\'t think I can do that again..."', '「……もう一回は、無理かも……」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldArmed', value: true }), condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 484 })],
+      lines: [
+        { kind: 'quote', text: l('"(...Wait, I held out through that...?)"', '「（……え、あたし今の耐えたの……？）」') },
+        { kind: 'quote', text: l('"(...Clear my mind... Don\'t think about anything...!)"', '「（……何も考えるな……何も考えるな……！）」') },
+        { kind: 'quote', text: l('"(...I\'m still... okay... I think...)"', '「（……まだ……大丈夫……たぶん……）」') },
+        { kind: 'quote', text: l('"(...Please, let me catch my breath...)"', '「（……お願い、ちょっと休ませて……）」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'epHoldArmed', value: true })],
+      lines: [
+        { kind: 'quote', text: l('"(...No way... I made it...?)"', '「（……うそ……耐えた……？）」') },
+        { kind: 'quote', text: l('"(...My mind\'s gone blank...)"', '「（……頭、真っ白……）」') },
+        { kind: 'quote', text: l('"(...I can\'t even think anymore...)"', '「（……もう、何も考えられない……）」') },
+        { kind: 'quote', text: l('"(...I did pretty well, right...?)"', '「（……あたし、頑張ったよね……？）」') },
+      ],
+    },
     {
       conditions: [condition('flavorValue', 'lte', { valueKey: 'epDamagePercentOfRange', value: 11 }), condition('playerState', 'has', { playerState: 'Gagged' })],
       lines: [

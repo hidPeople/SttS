@@ -311,6 +311,24 @@ const result = () => ({ messages: [], causedPlayerOrgasm: false, damagedEnemies:
 const context = (s, extra = {}) => s.battleEventContext(extra);
 const hit = (s, target, amount) => s.applyEffectEpDamage(makeEffect('epDamage', target === s.player ? 'player' : 'selectedEnemy', amount), target, amount, context(s), result());
 
+test('hold quotes see the entire modified hit once, even with no gauge space', async () => {
+  for (const [ep,amount,shown,triggered] of [[2,1,2,false],[8,1,2,true],[9,25,1,true],[10,25,0,true]]) {
+    const s = fresh(), quotes = [], logs = [];
+    s.playerEffectiveMaxEp = () => 10;
+    s.player.ep = ep;
+    s.playerBars.ribbon = {setHold(){},pulseHold(){},clearHold(){}};
+    s.modifiedPlayerEpDamage = n => n * 2;
+    s.armEpHold('countPrimes');
+    s.addPlayerEpDamageQuote = (n,ctx,hold,fired) => quotes.push([n,hold?.sourceCardId,fired]);
+    s.addEpDamageBattleLog = (_,n) => logs.push(n);
+    await hit(s,s.player,amount);
+    assert.deepEqual(quotes,[[2*amount,'countPrimes',triggered]]);
+    assert.deepEqual(logs,shown ? [shown] : []);
+    assert.deepEqual(s.hits.map(x=>x.amount),logs);
+    assert.equal(s.epHold?.sourceCardId,triggered ? undefined : 'countPrimes');
+  }
+});
+
 test('voice is chosen at positive impact before EP fills and repeated peaks keep the hit identity', async () => {
   const s = fresh(), events = [];
   s.playerBars.ribbon = { epEntryX:0 };

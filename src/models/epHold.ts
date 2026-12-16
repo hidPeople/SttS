@@ -3,6 +3,7 @@ import type { EpDamagePart } from './types';
 export interface EpPortion { amount: number; parts: EpDamagePart[] }
 export interface EpHold {
   armed: boolean;
+  sourceCardId?: string;
   stored: (EpPortion & { multiplier: number })[];
 }
 
@@ -27,6 +28,7 @@ export function resizeHeldEp(hold: EpHold, amount: number): void {
 
 export function holdExcess(hold: EpHold, amount: number, parts: EpDamagePart[], multiplier: number): void {
   hold.armed = false;
+  delete hold.sourceCardId;
   if (amount > 0) hold.stored.push({ amount, parts: [...parts], multiplier });
 }
 

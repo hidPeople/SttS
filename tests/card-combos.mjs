@@ -56,7 +56,7 @@ test('Count the Primes arms one hold while bound, refuses another play, and pres
  h.playerBars={ribbon:{setHold:n=>amounts.push(n)}};
  assert.equal(h.cardPlayBlockReason(def),undefined);
  await h.executeEffects(def.effects,context(h,def));
- assert.deepEqual(h.epHold,{armed:true,stored:[]});
+ assert.deepEqual(h.epHold,{armed:true,sourceCardId:'countPrimes',stored:[]});
  assert.deepEqual(amounts,[0]);
  assert.equal(h.cardPlayBlockReason(def),'condition');
  h.isModalOpen=()=>false;h.cardViews=new Map([[123,{}]]);h.isHandCardReady=()=>true;h.tweens={add:()=>{}};
@@ -68,10 +68,15 @@ test('Count the Primes arms one hold while bound, refuses another play, and pres
  assert.deepEqual(h.deck.hand,[card]);
  assert.equal(h.cardsPlayedThisTurn,0);
  m.holdExcess(h.epHold,7,['C'],1.5);
+ assert.equal(h.epHold.sourceCardId,undefined);
  assert.equal(h.cardPlayBlockReason(def),undefined);
  await h.executeEffects(def.effects,context(h,def));
- assert.deepEqual(h.epHold,{armed:true,stored:[{amount:7,parts:['C'],multiplier:1.5}]});
+ assert.deepEqual(h.epHold,{armed:true,sourceCardId:'countPrimes',stored:[{amount:7,parts:['C'],multiplier:1.5}]});
  assert.deepEqual(amounts,[0,7]);
+ m.holdExcess(h.epHold,0,[],1);
+ await h.executeEffects(def.effects,{...context(h,def),source:'relic'});
+ assert.equal(h.epHold.armed,true);
+ assert.equal(h.epHold.sourceCardId,undefined);
 });
 
 test('shared connection rules choose V/A/M, preserve data order, reject intrusion and require connection only without fallback',()=>{

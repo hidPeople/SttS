@@ -220,7 +220,12 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 
 `BattleFlavorLine.conditions`は個々の文章の抽選条件です。任意のAND配列で、省略・空配列なら常に候補に残ります。グループのconditionsと行のconditionsをともに満たす行だけを抽選します。あるkindの全行が不成立なら、そのkindは後続グループへ進みます。ただしsuppressKindsによる明示的な抑止は維持します。条件なしの平坦な配列も従来どおり全候補から抽選します。候補の一部だけを発生源で除外したい場合、グループ全体を複製する必要はありません。
 
-`Battle.PlayerEpDamageQuote`では、`epDamageFromCard`／`epDamageFromEnemy`／`epDamageFromRelic`／`epDamageFromStatus`／`epDamageFromSystem`（すべて真偽値）で直接の発生源を区別できます。敵のカード反応はEnemy、レリック効果はRelic、状態効果はStatus、感覚共有の派生やタッチはSystemです。起点を記録するdamageOriginや、引き継がれたcardだけでは判定しません。元のflavorValuesは引き継がず、amount・epDamagePercentOfRangeとこの5値だけを渡します。他イベントではこれらの値を保証しません。
+`Battle.PlayerEpDamageQuote`では、`epDamageFromCard`／`epDamageFromEnemy`／`epDamageFromRelic`／`epDamageFromStatus`／`epDamageFromSystem`（すべて真偽値）で直接の発生源を区別できます。敵のカード反応はEnemy、レリック効果はRelic、状態効果はStatus、感覚共有の派生やタッチはSystemです。起点を記録するdamageOriginや、引き継がれたcardだけでは判定しません。元のflavorValuesは引き継ぎません。
+
+我慢中も `amount` と `epDamagePercentOfRange` は保留分を含む補正後の全量で判定します。上限に達していて表示上の増加が0でも、正の快感値を受ければ反応します。極限疲労・飢餓の既存の専用反応が優先されます。
+
+- `epHoldArmed` は受ける直前の我慢待機中、`epHoldTriggered` は今回上限に達して我慢が発動する場合にtrueです。蓄積だけ残っている場合は両方falseです。
+- `epHoldCardRoll_カードID` はそのカードから直接付与された我慢の待機中だけ、被快感ごとに一つ渡す0以上1未満の乱数です。`epHoldCardRoll_countPrimes` を `lt 0.3` で判定すると、上限未到達でも発動時でも30%で「素数を数えて…」専用の候補群を使います。全段階で同じ乱数を参照します。専用候補は我慢共通候補より前に置きます。
 
 次は共通EP反応のlines内に置く1行の例です（納品はflavors全体にします）。
 
@@ -316,7 +321,7 @@ BodyPartStatusの数値比較はスタック合計ではありません。AとV�
 | Battle.PlayerTurnStart | 共通。初回・次回のプレイヤーターン開始 | なし |
 | Battle.EnemyTurnStart | 共通。敵ターン開始 | なし |
 | Battle.ContinuousOrgasms | 共通。1ダメージ処理内の連続演出モードへ入る時 | なし |
-| Battle.PlayerEpDamageQuote | 共通。正のプレイヤー快感値の適用前 | amount:N、epDamagePercentOfRange:N、epDamageFromCard/Enemy/Relic/Status/System:B |
+| Battle.PlayerEpDamageQuote | 共通。正のプレイヤー快感値の適用前 | amount:N、epDamagePercentOfRange:N、epDamageFromCard/Enemy/Relic/Status/System:B、epHoldArmed/epHoldTriggered:B、epHoldCardRoll_カードID:N（対応する我慢の待機中のみ） |
 | Battle.PlayerEpDamageUnfelt | 共通。正の基本量が最終0以下。sourceがenemyIntent/relic/statusの経路 | partCount:N、defaultPart:T。元のflavorValuesも引継ぎ |
 | Battle.PlayerOrgasmAfterglow | 共通。1ダメージ処理の最初の絶頂で、前回余韻による演出短縮がある時 | なし |
 | Battle.PlayerOrgasmFirstQuote | 共通。1ダメージ処理内の最初の絶頂台詞 | なし |
@@ -330,7 +335,7 @@ BodyPartStatusの数値比較はスタック合計ではありません。AとV�
 | Battle.PortraitBodyTouch | 共通。身体クリックの1・2回目 | touchCount:N、touchPartIsM:B、portraitTouchBOrigin:Tまたは未定義、prologueTouchDebilitated:B |
 | Battle.PortraitHeadTouch | 共通。頭クリック時 | touchCount:N、prologueBeforeTurn3:B、prologueTouchDebilitated:B |
 
-`PlayerEpDamageQuote` は敵攻撃だけでなくカード自傷、状態、レリック等でも発火します。`amount` はその時点の補正後ダメージ量で、HPや回数ではありません。`epDamagePercentOfRange = ceil(amount / (有効最大EP − 快感値下限) × 100)`、分母が0以下なら999です。「現在EPから最大までの残り」に対する割合ではありません。このイベントは元のflavorValuesをamount・割合・5つの発生源フラグに置き換えます。touchCountやカード予測値がそのまま使えるとは限りません。
+`PlayerEpDamageQuote` は敵攻撃だけでなくカード自傷、状態、レリック等でも発火します。`amount` はその時点の補正後ダメージ量で、HPや回数ではありません。`epDamagePercentOfRange = ceil(amount / (有効最大EP − 快感値下限) × 100)`、分母が0以下なら999です。「現在EPから最大までの残り」に対する割合ではありません。このイベントは元のflavorValuesを上表の値に置き換えます。touchCountやカード予測値がそのまま使えるとは限りません。
 
 `PlayerOrgasmFirst` のFirstは人生初や戦闘初ではありません。通常のこの文章表示では、今回の `recoverFromOrgasm` による戦闘回数加算・Aftershocks追加より前です。戦闘初の通常表示なら `playerOrgasmsThisBattle eq 0` が基準になります。フックによる解除前に残っている状態と、回復後の状態を混同しないでください。Card.Resolvedの回数・結果判定は処理後です。
 

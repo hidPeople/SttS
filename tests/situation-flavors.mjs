@@ -85,6 +85,53 @@ test('S01/S20: EP reactions classify the immediate source, keep all strength ban
   }
 });
 
+test('EP hold reactions use seven bands and a separate 30% roll tied to the granting card', () => {
+  const h = fresh(), entries = global['battle.playerEpDamageQuote'];
+  let rolls = 0, roll;
+  h.battleRandom = () => { rolls++; return roll; };
+  let pool;
+  h.addGlobalFlavorEvent = (event, c) => {
+    assert.equal(event, 'battle.playerEpDamageQuote');
+    pool = quote(h.resolve(entries, c));
+  };
+  const react = (amount, sourceCardId, triggered = true) => {
+    // The incoming hit need not come from the card that granted the hold.
+    h.addPlayerEpDamageQuote(amount, h.battleEventContext({source:'enemyIntent', card:cards.countPrimes}),
+      { armed:true, stored:[], sourceCardId }, triggered);
+    assert.ok(pool.every(x => x.text.en && x.text.ja));
+    return pool.map(x => x.text.ja);
+  };
+  const amounts = [10,20,60,90,200,300,600];
+  const primeLines = ['11、13、17、19','次は31','えっと、17','違う、17','17……17','11、12、13','素数って'];
+  const commonLines = ['まだ平気','危なかった','ここで負ける','なんとか','耐えたぞ','何も考えるな','頭、真っ白'];
+  for (const gagged of [false,true]) {
+    if (gagged) h.enemy.addStatus('IntrudedM');
+    for (const [i,n] of amounts.entries()) {
+      const common = react(n,undefined);
+      assert.ok(common.some(s => s.includes(commonLines[i])));
+      if (gagged) assert.ok(common.every(s => s.startsWith('「（')));
+      roll = 0.299999;
+      const before = rolls;
+      const primes = react(n,'countPrimes');
+      assert.equal(rolls, before + 1);
+      assert.ok(primes.every(s => s.startsWith('「（')));
+      assert.ok(primes.some(s => s.includes(primeLines[i])));
+      assert.deepEqual(react(n,'strike'), common);
+      roll = 0.3;
+      assert.deepEqual(react(n,'countPrimes'), common);
+      if (n < 100) {
+        const waiting = react(n,'countPrimes',false);
+        assert.ok(waiting.length > common.length && common.every(s => waiting.includes(s)));
+        const ordinary = h.resolve(entries,{flavorValues:{epDamagePercentOfRange:n}}).map(l => l.text.ja);
+        assert.ok(waiting.some(s => ordinary.includes(s)));
+        assert.ok(common.every(s => !ordinary.includes(s)));
+        roll = 0;
+        assert.deepEqual(react(n,'countPrimes',false), primes);
+      }
+    }
+  }
+});
+
 test('MultipleOrgasmsTorture: connection swaps one candidate while retaining both common alternatives', () => {
   const entries = statuses.MultipleOrgasmsTorture.triggers.find(t => t.flavors?.['status.trigger']).flavors['status.trigger'];
   for (const occupied of [undefined, 'InsertV', 'InsertA', 'InsertM', 'IntrudedV', 'IntrudedA', 'IntrudedM']) {

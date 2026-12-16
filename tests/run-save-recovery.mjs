@@ -156,6 +156,11 @@ try {
   const epHold = {armed:false,stored:[{amount:120,parts:['V','A'],multiplier:1.875}]};
   const heldSave = normalizeSave({...saved,sceneState:{...saved.sceneState,epHold}}).save;
   assert.deepEqual(heldSave.sceneState.epHold,epHold);
+  const armedHold = { ...epHold, armed: true, sourceCardId: 'countPrimes' };
+  const restoreHold = hold => normalizeSave({...saved,sceneState:{...saved.sceneState,epHold:hold}}).save.sceneState.epHold;
+  assert.deepEqual(restoreHold(armedHold),armedHold);
+  assert.deepEqual(restoreHold({...armedHold,sourceCardId:'removedCard'}),{...epHold,armed:true});
+  assert.deepEqual(restoreHold({...epHold,armed:true}),{...epHold,armed:true});
   assert.equal(heldSave.run.epHold,undefined);
   assert.equal(normalizeSave(saved).save.sceneState.epHold,undefined);
   const voiceTurn = {paid:2, continuous:'OrgasmsHell', hpDamage:5};

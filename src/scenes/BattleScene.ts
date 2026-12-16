@@ -2495,7 +2495,7 @@ export class BattleScene extends Phaser.Scene {
 
         if (effect.kind === 'epHold' && target === this.player) {
           if (!this.epHold?.armed) {
-            this.armEpHold();
+            this.armEpHold(repeatContext.source === 'card' ? repeatContext.card?.id : undefined);
             result.onApplied?.(repeatContext);
           }
         } else if (effect.kind === 'epReserveGain' && target === this.player) {
@@ -3330,13 +3330,16 @@ export class BattleScene extends Phaser.Scene {
             this.portraitOverlay.add(epDamageParts.map(part => ({ rule, part })));
           }
         }
+        // React to the whole hit before the hold is consumed, even if the gauge is already full.
+        const holding = !!this.epHold?.armed;
+        const capacity = holding ? Math.max(0, this.playerEffectiveMaxEp() - this.player.ep) : Infinity;
+        if (holding) this.addPlayerEpDamageQuote(modifiedAmount, context, this.epHold, modifiedAmount >= capacity);
         const show = (total: number) => {
           if (attribute !== 'love') this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), total, context);
           this.showDamageNumber(total, PLAYER_EFFECT_X, this.playerEffectY(), 'ep');
-          this.addPlayerEpDamageQuote(total, context);
+          if (!holding) this.addPlayerEpDamageQuote(total, context);
           this.addEpDamageBattleLog(target, total);
         };
-        const capacity = this.epHold?.armed ? Math.max(0, this.playerEffectiveMaxEp() - this.player.ep) : Infinity;
         const immediate = Math.min(modifiedAmount, capacity);
         if (immediate > 0) {
           if (this.orgasmPresentation) this.orgasmPresentation.sum(target, 'ep:' + attribute, immediate, show);
@@ -3569,12 +3572,16 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private addPlayerEpDamageQuote(amount: number, context: BattleEventContext): void {
+  private addPlayerEpDamageQuote(amount: number, context: BattleEventContext, hold?: EpHold, triggered = false): void {
     this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerEpDamageQuote, {
       ...context,
       flavorValues: {
         amount,
         epDamagePercentOfRange: this.playerEpDamagePercentOfRange(amount),
+        epHoldArmed: !!hold?.armed,
+        epHoldTriggered: triggered,
+        // Roll once per hit, independently of the number of lines in either pool.
+        ...(hold?.armed && hold.sourceCardId ? { [`epHoldCardRoll_${hold.sourceCardId}`]: this.battleRandom() } : {}),
         // Classify the immediate source, not damageOrigin or an inherited card reference.
         epDamageFromCard: context.source === 'card',
         epDamageFromEnemy: context.source === 'enemyIntent',
@@ -6279,8 +6286,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Arm one hold. A later grant can preserve excess already waiting for release. */
-  armEpHold(): void {
-    this.epHold = { armed: true, stored: this.epHold?.stored ?? [] };
+  armEpHold(sourceCardId?: string): void {
+    this.epHold = { armed: true, ...(sourceCardId ? { sourceCardId } : {}), stored: this.epHold?.stored ?? [] };
     this.refreshEpHold();
   }
 

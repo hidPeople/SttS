@@ -185,6 +185,7 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
       const result: BattleSceneSaveState = {
         ...(s.epHold === undefined ? {} : { epHold: {
           armed: bool(hold.armed),
+          ...(hold.armed === true && known(CARD_DEFINITIONS, hold.sourceCardId) ? { sourceCardId: hold.sourceCardId } : {}),
           stored: arr(hold.stored).flatMap(value => {
             const entry = object(value);
             const hitParts = [...new Set(parts(entry.parts))];
