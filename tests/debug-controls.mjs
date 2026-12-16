@@ -14,6 +14,7 @@ try {
 } finally { await server.close(); }
 const source = ts.createSourceFile('debugMode.ts', fs.readFileSync('src/debug/debugMode.ts', 'utf8'), ts.ScriptTarget.Latest, true);
 const names = ['installDebugTurnRewind', 'installTitleDebugSequence', 'installDebugBarControls', 'setPlayerEpForDebug', 'setPlayerEpFloorForDebug', 'setPlayerEpReserveForDebug',
+  'heldEpTotal', 'armEpHoldForDebug', 'setHeldEpForDebug',
   'selectDebugStat', 'syncSensitivityForDebug', 'setSensitivityLevelForDebug', 'sensitivityLevelForDebug', 'setMutableNumber',
   'applyStrongDebugPreset', 'applySensitivityDebugPreset', 'addAllRelicsForDebug', 'refreshBattleScene', 'refreshRelicsForDebug', 'createDebugPanel'];
 const declarations = source.statements.filter(node => names.includes(node.name?.text)
@@ -44,6 +45,41 @@ test('title debug command ends in B, A and rejects the old A, B ending', () => {
   assert.equal(debugState.enabled, false);
   press({ code: 'KeyA' });
   assert.equal(debugState.enabled, true);
+});
+
+test('STOP arms a fresh hold, while editing the stored amount simulates a consumed hold without changing EP', () => {
+  let cleared = 0;
+  const s = {
+    ...scene(),
+    playerBars: {ribbon: {clearHold: () => cleared++}},
+    armEpHold() { this.epHold = {armed: true, stored: this.epHold?.stored ?? []}; },
+    playerEpDamageMultiplier: parts => parts.includes('V') ? 1.75 : 1,
+  };
+  s.player.ep = 3;
+  s.player.lastEpDamageParts = ['V', 'A'];
+  assert.equal(api.heldEpTotal(s.epHold),0);
+  api.armEpHoldForDebug(s);
+  assert.deepEqual(s.epHold, {armed:true,stored:[]});
+  api.setHeldEpForDebug(s, 123);
+  assert.deepEqual(s.epHold, {armed:false,stored:[{amount:123,parts:['V','A'],multiplier:1.75}]});
+  s.player.lastEpDamageParts = ['C'];
+  s.playerEpDamageMultiplier = () => 3;
+  api.setHeldEpForDebug(s, 22);
+  assert.deepEqual(s.epHold.stored,[{amount:22,parts:['V','A'],multiplier:1.75}]);
+  s.epHold.stored.push({amount:11,parts:['B'],multiplier:2});
+  api.setHeldEpForDebug(s, 10);
+  assert.deepEqual(s.epHold.stored,[{amount:7,parts:['V','A'],multiplier:1.75},{amount:3,parts:['B'],multiplier:2}]);
+  assert.equal(api.heldEpTotal(s.epHold),10);
+  api.armEpHoldForDebug(s);
+  assert.deepEqual(s.epHold,{armed:true,stored:[]});
+  api.setHeldEpForDebug(s,-1);
+  assert.equal(s.epHold,undefined);
+  assert.equal(cleared,1);
+  api.setHeldEpForDebug(s,20);
+  assert.deepEqual(s.epHold,{armed:false,stored:[{amount:20,parts:['C'],multiplier:3}]});
+  api.setHeldEpForDebug(s,0);
+  assert.equal(s.epHold,undefined);
+  assert.equal(s.player.ep,3);
 });
 
 test('debug bar clicks round up, respect effective max and floor, and target the current enemy views', t => {

@@ -6,6 +6,7 @@ import { CARD_DEFINITIONS } from '../data/cards';
 import { ENEMY_DEFINITIONS } from '../data/enemies';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { PART_SENSITIVITY_LEVELS, STATUS_DESCRIPTIONS, sensitivityStatusId, type BaseSensitivityLevel, type SensitivityLevel } from '../data/statuses';
+import type { EpHold } from '../models/epHold';
 import { enemySpriteAssets } from '../models/sceneAssets';
 import { ensureSprites } from '../ui/sprites';
 import { Enemy, type Player } from '../models/Combatants';
@@ -46,6 +47,7 @@ type DebugStatRow = {
   label: string;
   value: () => number;
   set: (value: number) => void;
+  onRefresh?: () => void;
 };
 type DebugStatSelectionEntry = {
   row: DebugStatRow;
@@ -286,6 +288,7 @@ function showStatsDebugPanel(scene: DebugScene): void {
   const scrollArea = createDebugScrollArea(scene, overlay, 250, 128, 780, 497);
   overlay.add(scene.add.text(285, 105, 'Ctrl: 複数選択　Shift: 範囲選択　Ctrl+Shift: 範囲追加', debugTextStyle(14)));
   const player = scene.player;
+  const holdRow = statRow('我慢値', () => heldEpTotal(scene.epHold), value => setHeldEpForDebug(scene, value));
   const rows = [
     statRow('最大HP', () => player.maxHp, (value) => setMutableNumber(player, 'maxHp', Math.max(1, value))),
     statRow('現在HP', () => player.hp, (value) => {
@@ -299,6 +302,7 @@ function showStatsDebugPanel(scene: DebugScene): void {
     statRow('最大EP', () => player.maxEp, (value) => setMutableNumber(player, 'maxEp', Math.max(1, value))),
     statRow('現在EP', () => player.ep, (value) => setPlayerEpForDebug(scene, value)),
     statRow('快感値下限', () => scene.playerEpReserveValue, (value) => setPlayerEpFloorForDebug(scene, value)),
+    holdRow,
     statRow('最大エナジー', () => player.maxEnergy, (value) => setMutableNumber(player, 'maxEnergy', Math.max(0, value))),
     statRow('現在エナジー', () => player.energy, (value) => { player.energy = Math.max(0, value); }),
     statRow('累計絶頂回数（感度倍率用）', () => player.orgasmCount, (value) => {
@@ -319,6 +323,16 @@ function showStatsDebugPanel(scene: DebugScene): void {
     const y = 143 + index * 34;
     const rowId = `stat-${index}`;
     scrollArea.content.add(scene.add.text(285, y, row.label, debugTextStyle(14)));
+    if (row === holdRow) {
+      const state = scene.add.text(941, y, '', debugTextStyle(14));
+      row.onRefresh = () => state.setText(scene.epHold?.armed ? '待機中' : scene.epHold ? '蓄積中' : '未付与');
+      row.onRefresh();
+      scrollArea.content.add(state);
+      scrollArea.content.add(createDebugButton(scene, 896, y + 10, 68, 32, 'STOP', () => {
+        armEpHoldForDebug(scene);
+        refreshDebugStatInputs(overlay);
+      }));
+    }
     scrollArea.content.add(createDebugNumberInput(scene, overlay, 535, y + 10, 80, 32, rowId, row, () => showStatsDebugPanel(scene)));
     [-100, -10, -1, 1, 10, 100].forEach((delta, buttonIndex) => {
       const widths = [48, 44, 40, 38, 46, 50];
@@ -761,7 +775,10 @@ function createDebugNumberInput(
   const setSelected = (selected: boolean) => {
     bg.setStrokeStyle(selected ? 2 : 1, selected ? 0xfacc15 : 0x64748b, selected ? 1 : 0.9);
   };
-  const refresh = () => label.setText(String(row.value()));
+  const refresh = () => {
+    label.setText(String(row.value()));
+    row.onRefresh?.();
+  };
 
   const selectionState = debugStatSelectionState(overlay);
   selectionState.entries.set(id, { row, setSelected, refresh });
@@ -1076,6 +1093,46 @@ function clampPlayerAfterStatChange(scene: DebugScene): void {
 
 function setMutableNumber(target: Record<string, number>, key: string, value: number): void {
   target[key] = value;
+}
+
+function heldEpTotal(hold?: EpHold): number {
+  return hold?.stored.reduce((sum, entry) => sum + entry.amount, 0) ?? 0;
+}
+
+function armEpHoldForDebug(scene: DebugScene): void {
+  // STOP always starts a fresh test, even when there was already a stored amount.
+  scene.epHold = undefined;
+  scene.armEpHold();
+  refreshBattleScene(scene);
+}
+
+function setHeldEpForDebug(scene: DebugScene, value: number): void {
+  if (!Number.isFinite(value)) return;
+  const amount = Math.max(0, Math.floor(value));
+  if (!amount) {
+    scene.epHold = undefined;
+    scene.playerBars.ribbon.clearHold();
+    return;
+  }
+
+  const previous: EpHold | undefined = scene.epHold;
+  const total = heldEpTotal(previous);
+  if (previous && total > 0) {
+    // Scale cumulative boundaries so rounding preserves the exact requested total.
+    let before = 0;
+    let assigned = 0;
+    const stored = previous.stored.map(entry => {
+      before += entry.amount;
+      const next = Math.round(amount * (before / total));
+      const portion = { ...entry, amount: next - assigned };
+      assigned = next;
+      return portion;
+    }).filter(entry => entry.amount > 0);
+    scene.epHold = { armed: false, stored };
+  } else {
+    const parts: EpDamagePart[] = [...scene.player.lastEpDamageParts];
+    scene.epHold = { armed: false, stored: [{ amount, parts, multiplier: scene.playerEpDamageMultiplier(parts) }] };
+  }
 }
 
 function setPlayerEpForDebug(scene: DebugScene, value: number): void {
