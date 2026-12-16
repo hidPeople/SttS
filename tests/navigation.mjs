@@ -317,33 +317,57 @@ for (const {bootStart,priorAlpha} of [
   const code=ts.transpileModule(methods,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
   let tap, zone, pulse, touch, fade, finishLine, pressB, releaseB, busy=false, bodyInput, pixelReads=0, touches=0, open=false, disposed=false, cancelled=false;
   const calls=[], reveals=[], events=new EventEmitter();
-  const layers=[];
+  const layers=[], warps=[], kicks=[];
+  let finishReveal, topLayer;
   const inputs={
+    attachPointerLayer:(target,variants,crop,enabled)=>{
+      assert.equal(target,scene);
+      const side=warps.length?'l':'r';
+      assert.deepEqual(variants.map(v=>[v.base.key,v.key]),[
+        ['title-background','title-shake-'+side], ['title-touch','title-touch-shake-'+side],
+        ['title-turned-on','title-turned-on-shake-'+side],
+      ]);
+      assert.equal(variants[2].base.visible,false);
+      warps.push(enabled);
+      return pointer=>{
+        if(!enabled() || variants[0].key!==pointer.hitLayer)return false;
+        const variant=variants.findLast(({base})=>base.active&&base.visible&&base.alpha>0);
+        kicks.push(variant.key);return true;
+      };
+    },
     revealInitialBackground:(target,origin,start)=>{assert.equal(target,scene);layers.push(['cover',origin,start])},
     createSmog:(target,parent,fadeIn)=>{assert.equal(target,scene);assert.equal(parent,undefined);layers.push(['smog',fadeIn])},
     W:1280,H:720,PORTRAIT_SIGIL_EFFECT:{duration:1000},PLAYER_PORTRAIT_RENDERING:{transitionDuration:200},
     onPrimaryClick:(obj,fn)=>{if(obj.w===1280)releaseB=fn;else tap=fn},playSe:key=>calls.push(key),
     isSePlaying:()=>busy,pointerActionHandled:p=>p.handled,
     TitleVoice:class {
-      canTouchB=true; touchB(){touches++}
-      play(n,onPlaying){this.stop();calls.push(n);onPlaying?.(true);finishLine=()=>onPlaying?.(false)}
+      isSigilPlaying=false;
+      get canTouchB(){return !this.isSigilPlaying}
+      touchB(){touches++}
+      play(n,onPlaying){
+        this.stop();calls.push(n);this.isSigilPlaying=true;onPlaying?.(true);
+        finishLine=()=>{this.isSigilPlaying=false;onPlaying?.(false)};
+      }
       stop(){finishLine?.();finishLine=undefined}
       dispose(){this.stop();disposed=true}
     },
     applySigilFrame:(image,width,count)=>calls.push([image.x,image.y,width,count]),
-    transitionConversationBackground:(_,root,prev,next,cfg)=>{
+    transitionConversationBackground:(_,root,prev,next,cfg,complete)=>{
+      assert.equal(next.visible,true);
+      finishReveal=()=>{prev.active=false;complete()};
       reveals.push([prev.key,next.key,cfg]);return {cancel:()=>cancelled=true};
     },
   };
   const mouse={x:0,y:0,event:null};
   const input={mousePointer:mouse,isOver:true,pollRate:-1,setPollAlways(){this.pollRate=0},setPollRate(rate){this.pollRate=rate}};
   const position={setPosition(x,y){this.x=x;this.y=y;return this}};
-  const root={...position,x:0,y:0,add(img){layers.push(img.key);if(img.key==='title-touch')touch=img},addAt(){}};
+  const root={...position,x:0,y:0,add(img){layers.push(img.key);if(img.key==='title-touch')touch=img},addAt(){},
+    bringToTop(img){topLayer=img.key},sendToBack(img){assert.equal(img.key,topLayer);topLayer=undefined}};
   const scene={events,input,sys:{isActive:()=>true},textures:{getPixelAlpha(x,y,key){
     pixelReads++;assert.equal(key,'title-b-mask');return x===1343 && y===531 ? 1 : 0;
   }},add:{
     container:()=>root,
-    image:(x,y,key)=>({...position,x,y,key,active:true,destroy(){assert.equal(key,'title-background');this.active=false},width:key==='title-sigil'?401:2206,height:key==='title-sigil'?134:1242,
+    image:(x,y,key)=>({...position,x,y,key,active:true,alpha:1,visible:true,setVisible(v){this.visible=v;return this},destroy(){assert.equal(key,'title-background');this.active=false},width:key==='title-sigil'?401:2206,height:key==='title-sigil'?134:1242,
       setAlpha(alpha){this.alpha=alpha;return this},setScale(scale){this.scale=scale;return this}}),
     zone:(x,y,w,h)=>zone={...position,x,y,w,h,on(event,fn){assert.equal(event,'pointerdown');pressB=fn},setInteractive(config){if(w===1280)bodyInput=config;return this},disableInteractive(){this.disabled=true}},
   },tweens:{
@@ -356,8 +380,9 @@ for (const {bootStart,priorAlpha} of [
   const art=['title-background','title-touch'];
   assert.deepEqual(layers,bootStart===undefined ? [...art,['smog',false]]
     : [...art,['cover',{x:zone.x,y:zone.y},bootStart],['smog',true]]);
+  assert.deepEqual(warps.map(enabled=>enabled()),[false,false]);
   tap();assert.deepEqual(calls,[]);
-  const p={button:0,downTime:1};
+  const p={button:0,downTime:1,hitLayer:'title-shake-r'};
   assert.equal(bodyInput.useHandCursor,true);
   const hitB=x=>bodyInput.hitAreaCallback(bodyInput.hitArea,x,300);
   assert.equal(hitB(800),false,'no hand through a menu');
@@ -367,6 +392,7 @@ for (const {bootStart,priorAlpha} of [
     if(hitB(up))releaseB(p);
   };
   pressB(p,800,300);open=true;releaseB(p,800,300); // dismissal cannot trigger the background
+  assert.deepEqual(warps.map(enabled=>enabled()),[true,true]);
   busy=true;clickB();busy=false;
   p.handled=true;clickB();p.handled=false;
   assert.equal(hitB(800),true,'even alpha 1 shows the hand');
@@ -374,7 +400,10 @@ for (const {bootStart,priorAlpha} of [
   assert.equal(hitB(801),false,'transparent pixels have no hand');
   clickB(801);clickB(800,801);clickB(801,800);
   assert.equal(touches,0);
+  assert.deepEqual(kicks,[]);
   clickB();assert.equal(touches,1);
+  p.hitLayer='title-shake-l';clickB();assert.equal(touches,2);
+  assert.deepEqual(kicks,['title-shake-r','title-shake-l']);
   const tick=(frames=1)=>{for(let i=0;i<frames;i++)events.emit('update',0,1000/60)};
   const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6, [a,b].join(' != '));
   open=false;
@@ -431,9 +460,17 @@ for (const {bootStart,priorAlpha} of [
       assert.deepEqual([touch.alpha,fade.alpha,fade.duration],[0,1,100]);
       touch.setAlpha(n===1?1:priorAlpha);
       if(n===1){
+        assert.deepEqual(warps.map(enabled=>enabled()),[true,true]);
+        busy=true;clickB();busy=false;
+        assert.equal(kicks.at(-1),'title-touch-shake-l','sigil SE must not block the kick');
+        assert.equal(touches,2);
+        pressB(p);
         finishLine();
+        releaseB(p);
+        assert.equal(touches,2,'a click begun during the line must stay silent');
         assert.deepEqual([touch.alpha,fade.alpha,fade.duration],[1,0,100]);
         touch.setAlpha(0);
+        assert.deepEqual(warps.map(enabled=>enabled()),[true,true]);
       }
     } else {
       if(priorAlpha<1){
@@ -443,6 +480,8 @@ for (const {bootStart,priorAlpha} of [
         fade.onComplete();
       } else assert.equal(fade,undefined);
       assert.equal(reveals.length,1);
+      assert.equal(topLayer,'title-turned-on');
+      if(priorAlpha!==1){finishReveal();assert.equal(topLayer,undefined)}
     }
   }
   assert.ok(!zone.disabled);
@@ -452,10 +491,13 @@ for (const {bootStart,priorAlpha} of [
   }
   open=false;tap();open=true;
   assert.equal(calls.length,15);
-  clickB();assert.equal(touches,2);
+  clickB();assert.equal(touches,2,'repeat sigil line keeps priority after the reveal');
+  assert.deepEqual(kicks,['title-shake-r','title-shake-l','title-touch-shake-l','title-touch-shake-l','title-turned-on-shake-l']);
+  finishLine();
+  clickB();assert.equal(touches,3);
   assert.deepEqual(reveals,[['title-touch','title-turned-on',
     {type:'radial',...revealAt,duration:1000,feather:.16}]]);
   assert.ok(Math.abs(zone.y-938*720/1080)<1e-6);
-  events.emit('shutdown');assert.ok(disposed&&cancelled);
+  events.emit('shutdown');assert.ok(disposed);assert.equal(cancelled,priorAlpha===1);
   assert.equal(events.listenerCount('update'),0);
 });

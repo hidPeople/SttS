@@ -8,18 +8,29 @@ import { applySigilFrame } from './epHeartEffect';
 import { SCREEN_WIDTH as W, SCREEN_HEIGHT as H } from './layout';
 import { revealInitialBackground } from './navigation';
 import { onPrimaryClick, pointerActionHandled } from './pointerActions';
+import { attachPointerLayer, preloadPointerLayer } from './pointerWarp';
 import { createSmog, preloadSmog } from './smog';
 
+const warpImages = {
+  'title-shake-r': new URL('../../assets/image/background/title/title_B_ShakeR.png', import.meta.url).href,
+  'title-shake-l': new URL('../../assets/image/background/title/title_B_ShakeL.png', import.meta.url).href,
+  'title-touch-shake-r': new URL('../../assets/image/background/title/titleTouch_B_ShakeR.png', import.meta.url).href,
+  'title-touch-shake-l': new URL('../../assets/image/background/title/titleTouch_B_ShakeL.png', import.meta.url).href,
+  'title-turned-on-shake-r': new URL('../../assets/image/background/title/titleTurnedOn_B_ShakeR.png', import.meta.url).href,
+  'title-turned-on-shake-l': new URL('../../assets/image/background/title/titleTurnedOn_B_ShakeL.png', import.meta.url).href,
+};
+
 const images = {
-  'title-background': new URL('../../assets/image/background/title.png', import.meta.url).href,
-  'title-b-mask': new URL('../../assets/image/background/title_B.png', import.meta.url).href,
-  'title-touch': new URL('../../assets/image/background/titleTouch.png', import.meta.url).href,
-  'title-turned-on': new URL('../../assets/image/background/titleTurnedOn.png', import.meta.url).href,
+  'title-background': new URL('../../assets/image/background/title/title.png', import.meta.url).href,
+  'title-b-mask': new URL('../../assets/image/background/title/title_B.png', import.meta.url).href,
+  'title-touch': new URL('../../assets/image/background/title/titleTouch.png', import.meta.url).href,
+  'title-turned-on': new URL('../../assets/image/background/title/titleTurnedOn.png', import.meta.url).href,
   'title-sigil': new URL('../../assets/image/ui/SigilTitle.png', import.meta.url).href,
 };
 
 export function preloadTitleBackground(scene: Phaser.Scene): void {
   preloadSmog(scene);
+  for (const [key, url] of Object.entries(warpImages)) preloadPointerLayer(scene, key, url);
   for (const [key, url] of Object.entries(images)) {
     if (!scene.textures.exists(key)) scene.load.image(key, url);
   }
@@ -85,6 +96,16 @@ export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boole
   root.add(normal);
   const touch = background('title-touch').setAlpha(0);
   root.add(touch);
+  const next = background('title-turned-on').setVisible(false);
+  root.addAt(next, 0);
+  // All three variants share the same source coordinates and motion on each side.
+  const variants = (side: 'r' | 'l') => [
+    { base: normal, key: `title-shake-${side}` },
+    { base: touch, key: `title-touch-shake-${side}` },
+    { base: next, key: `title-turned-on-shake-${side}` },
+  ];
+  const shakeR = attachPointerLayer(scene, variants('r'), { x: 1160, y: 520, width: 288, height: 244 }, canTouch);
+  const shakeL = attachPointerLayer(scene, variants('l'), { x: 1432, y: 538, width: 376, height: 294 }, canTouch);
   const limitX = Math.max(0, (normal.width * scale - W) / 2);
   const limitY = Math.max(0, (normal.height * scale - H) / 2);
   const x = 1029 * scale, y = 938 * scale;
@@ -112,16 +133,24 @@ export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boole
       return lastHit;
     },
   });
-  let pressed: Phaser.Input.Pointer | undefined;
-  let downTime = 0;
+  // The sigil voice keeps the audio channel, including while its SE overlaps.
+  const bodyTouchMode = () => {
+    if (voice.isSigilPlaying) return 'shake';
+    if (voice.canTouchB && !isSePlaying()) return 'voice';
+  };
+  let pressed: { pointer: Phaser.Input.Pointer; downTime: number; voiced: boolean } | undefined;
   bodyZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-    pressed = pointer.button === 0 && canTouch() && voice.canTouchB && !isSePlaying() ? pointer : undefined;
-    downTime = pointer.downTime;
+    const mode = pointer.button === 0 && canTouch() && bodyTouchMode();
+    pressed = mode ? { pointer, downTime: pointer.downTime, voiced: mode === 'voice' } : undefined;
   });
   onPrimaryClick(bodyZone, pointer => {
-    const startedHere = pressed === pointer && downTime === pointer.downTime;
+    const start = pressed;
     pressed = undefined;
-    if (startedHere && canTouch() && !pointerActionHandled(pointer) && !isSePlaying()) voice.touchB();
+    if (start?.pointer !== pointer || start.downTime !== pointer.downTime || !canTouch() || pointerActionHandled(pointer)) return;
+    const mode = bodyTouchMode();
+    if (!mode) return;
+    if (!shakeR?.(pointer)) shakeL?.(pointer);
+    if (start.voiced && mode === 'voice') voice.touchB();
   });
   const zone = scene.add.zone(x, y, width, sigil.height * scale).setInteractive({ useHandCursor: true });
   followTitleBackground(scene, root, zone, limitX, limitY, canTouch);
@@ -157,11 +186,16 @@ export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boole
       const originX = zone.x / W, originY = zone.y / H;
       showTouch(true, () => {
         normal.destroy();
-        const next = background('title-turned-on');
-        root.addAt(next, 0);
+        next.setVisible(true);
         reveal = transitionConversationBackground(scene, root, touch, next,
           { type: 'radial', originX, originY, duration: 1000, feather: 0.16 },
-          () => { reveal = undefined; });
+          () => {
+            reveal = undefined;
+            root.sendToBack(next);
+          });
+        // Cover the outgoing patches with the same radial mask as the outgoing artwork.
+        // The new patches remain behind the opaque touch image until reveal completes.
+        root.bringToTop(next);
       });
     }
   });

@@ -35,8 +35,12 @@ export class TitleVoice {
     else this.resumeBase();
   }
 
+  get isSigilPlaying(): boolean {
+    return this.current?.kind === 'sigil';
+  }
+
   get canTouchB(): boolean {
-    return !this.paused && this.current?.kind !== 'sigil';
+    return !this.paused && !this.isSigilPlaying;
   }
 
   touchB(): void {
