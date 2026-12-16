@@ -122,14 +122,16 @@ export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boole
   });
   const zone = scene.add.zone(x, y, width, sigil.height * scale).setInteractive({ useHandCursor: true });
   followTitleBackground(scene, root, zone, limitX, limitY, canTouch);
-  const showTouch = (playing: boolean) => {
+  const showTouch = (playing: boolean, onComplete?: () => void) => {
     if (!touch.active) return;
     scene.tweens.killTweensOf(touch);
     const alpha = playing ? 1 : 0;
     // Opaque artwork only needs the foreground half of the portrait transition.
     const duration = PLAYER_PORTRAIT_RENDERING.transitionDuration * 0.5 * Math.abs(alpha - touch.alpha);
-    if (duration <= 0 || !scene.sys.isActive()) touch.setAlpha(alpha);
-    else scene.tweens.add({ targets: touch, alpha, duration, ease: 'Linear' });
+    if (duration <= 0 || !scene.sys.isActive()) {
+      touch.setAlpha(alpha);
+      onComplete?.();
+    } else scene.tweens.add({ targets: touch, alpha, duration, ease: 'Linear', onComplete });
   };
   let count = 0;
   let pulse: Phaser.Tweens.Tween | undefined;
@@ -148,11 +150,16 @@ export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boole
       onComplete: () => { pulse = undefined; sigil.setAlpha(0); },
     });
     if (count === 3) {
-      const next = background('title-turned-on');
-      root.addAt(next, 0);
-      reveal = transitionConversationBackground(scene, root, normal, next,
-        { type: 'radial', originX: zone.x / W, originY: zone.y / H, duration: 1000, feather: 0.16 },
-        () => { reveal = undefined; });
+      // Keep the pulse centre fixed even if parallax moves during the touch fade.
+      const originX = zone.x / W, originY = zone.y / H;
+      showTouch(true, () => {
+        normal.destroy();
+        const next = background('title-turned-on');
+        root.addAt(next, 0);
+        reveal = transitionConversationBackground(scene, root, touch, next,
+          { type: 'radial', originX, originY, duration: 1000, feather: 0.16 },
+          () => { reveal = undefined; });
+      });
     }
   });
   const pause = () => { pressed = undefined; voice.pause(); };

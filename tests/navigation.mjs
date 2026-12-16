@@ -308,7 +308,7 @@ test('title buttons finish together before the ending award, keeping an unavaila
   assert.deepEqual(buttons.map(({bg})=>bg.input.enabled),[true,true,false,true,true]);
 });
 
-test('the title sigil reveals once from the pulse centre and stays interactive at the second pulse size',()=>{
+for (const priorAlpha of [0, .4, 1]) test(`third sigil tap reveals from the touch artwork (initial alpha ${priorAlpha}) at the pressed position`,()=>{
   const raw=fs.readFileSync('src/ui/titleBackground.ts','utf8');
   const tree=ts.createSourceFile('titleBackground.ts',raw,ts.ScriptTarget.Latest,true);
   const methods=tree.statements.filter(ts.isFunctionDeclaration).map(n=>n.getText(tree)).join('\n');
@@ -339,7 +339,7 @@ test('the title sigil reveals once from the pulse centre and stays interactive a
     pixelReads++;assert.equal(key,'title-b-mask');return x===1343 && y===531 ? 1 : 0;
   }},add:{
     container:()=>root,
-    image:(x,y,key)=>({...position,x,y,key,active:true,width:key==='title-sigil'?401:2206,height:key==='title-sigil'?134:1242,
+    image:(x,y,key)=>({...position,x,y,key,active:true,destroy(){assert.equal(key,'title-background');this.active=false},width:key==='title-sigil'?401:2206,height:key==='title-sigil'?134:1242,
       setAlpha(alpha){this.alpha=alpha;return this},setScale(scale){this.scale=scale;return this}}),
     zone:(x,y,w,h)=>zone={...position,x,y,w,h,on(event,fn){assert.equal(event,'pointerdown');pressB=fn},setInteractive(config){if(w===1280)bodyInput=config;return this},disableInteractive(){this.disabled=true}},
   },tweens:{
@@ -420,18 +420,23 @@ test('the title sigil reveals once from the pulse centre and stays interactive a
     pulse.onUpdate({getValue:()=>.3});
     assert.deepEqual(calls.slice(-3),['sigil',n,[...pressedAt,401*1280/1920,n]]);
     Object.assign(mouse,{x:0,y:719});
-    assert.equal(reveals.length,n===3?1:0);
     if(n<3){
+      assert.equal(reveals.length,0);
       assert.deepEqual([touch.alpha,fade.alpha,fade.duration],[0,1,100]);
-      touch.setAlpha(n===1?1:.4);
+      touch.setAlpha(n===1?1:priorAlpha);
       if(n===1){
         finishLine();
         assert.deepEqual([touch.alpha,fade.alpha,fade.duration],[1,0,100]);
         touch.setAlpha(0);
       }
     } else {
-      // The third tap starts the radial reveal while the partial fade reverses.
-      assert.deepEqual([touch.alpha,fade.alpha,fade.duration],[.4,0,40]);
+      if(priorAlpha<1){
+        assert.equal(reveals.length,0);
+        assert.deepEqual([touch.alpha,fade.alpha,fade.duration],[priorAlpha,1,100*(1-priorAlpha)]);
+        touch.setAlpha(1);
+        fade.onComplete();
+      } else assert.equal(fade,undefined);
+      assert.equal(reveals.length,1);
     }
   }
   assert.ok(!zone.disabled);
@@ -442,7 +447,7 @@ test('the title sigil reveals once from the pulse centre and stays interactive a
   open=false;tap();open=true;
   assert.equal(calls.length,15);
   clickB();assert.equal(touches,2);
-  assert.deepEqual(reveals,[['title-background','title-turned-on',
+  assert.deepEqual(reveals,[['title-touch','title-turned-on',
     {type:'radial',...revealAt,duration:1000,feather:.16}]]);
   assert.ok(Math.abs(zone.y-938*720/1080)<1e-6);
   events.emit('shutdown');assert.ok(disposed&&cancelled);

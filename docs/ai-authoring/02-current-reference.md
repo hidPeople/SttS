@@ -2004,14 +2004,14 @@ titleNeon、newGameStroke、hover、confirm、back、menu、endTurn、turnStart�
 
 ## 参照元と更新
 
-ソース指紋: `10d29a90b51ae7dcc441b1cb33fadd0a334f270121fc685a6f93c84c8dc01771`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `1df656d5b2b0e5457bb1206bf62b12e733f78924d8209aefa380d28c2685c4f3`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
 | 参照元 | SHA256 |
 | --- | --- |
 | docs/manual/assets.md | ca0ef07f99d53e217e57f01e95ba96724f207d90cd39da741c601f233256a1f8 |
-| docs/manual/audio.md | 8861aaaf7978e3864d3cc3dcd1169bb8ebe9b1a14de59a58699901784c16709a |
+| docs/manual/audio.md | 2b65e358dcfff70caa16dd61c45c908ec404617623de49e90e2f00472ca94105 |
 | docs/manual/cards.md | 4dd482f14926928c84b691ceff127e19d2a68625626390a907f94580d4bbdf15 |
 | docs/manual/combatants.md | 334eca0d38619d5917814780f095271bc6ca24d9b8c09bdfb073052b8248eeae |
 | docs/manual/editor.md | 39e65c597bd750686552d1f3c50df4be5af5e8e67b9df38019f9c25a6dcc3b2f |
