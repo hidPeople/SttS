@@ -44,17 +44,17 @@ test('rewind captures once before restart and uncovers the new scene countercloc
   const logic=source.statements.filter(n=>!ts.isImportDeclaration(n)).map(n=>n.getText(source)).join('\n');
   const script=ts.transpileModule(logic,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
   let now=0;
-  const layer={style:{},append(){},remove(){calls.push('remove')}};
+  const layer={style:{},append(child){child.parentNode=this;},remove(){calls.push('remove')}};
   const surface={style:{},getContext:()=>({drawImage:src=>calls.push(src)}),animate(){}};
   const deps={exports:{},performance:{now:()=>now},document:{createElement:()=>surface},
     holdNavigation:api.holdNavigation,createTransitionLayer:()=>({layer,unbind(){calls.push('unbind')}}),
-    TURN_REWIND_SE:'cue',playSe:cue=>calls.push(cue),
+    TURN_REWIND_SE:'cue',beginExclusiveSe:cue=>{calls.push(cue);return ()=>calls.push('resume SE')},
     beginRewindBgm:()=>{calls.push('muffle');return ()=>calls.push('normal')}};
   scene.sys.pause=()=>calls.push('pause');
   const rewind=new Function(...Object.keys(deps),script+';return exports.playTurnRewind;')(...Object.values(deps));
   const {game,events}=scene;
   game.canvas={width:1280,height:720};
-  rewind(scene,()=>{calls.push('restore');events.emit('shutdown')});
+  rewind(scene,()=>{calls.push('restore');events.emit('shutdown')},()=>calls.push('resume base'));
   assert.deepEqual(calls,['pause','muffle','cue']);
   game.events.emit('postrender');
   game.events.emit('postrender');
@@ -68,9 +68,10 @@ test('rewind captures once before restart and uncovers the new scene countercloc
     events.emit('render');
     assert.ok(layer.style.maskImage.startsWith('conic-gradient(black '+angle+'deg,'));
   }
+  assert.equal(calls.includes('resume base'),false);
   now=1850; events.emit('render');
   assert.equal(api.isNavigationInProgress(game),false);
-  assert.deepEqual(calls.slice(5),['normal','unbind','remove']);
+  assert.deepEqual(calls.slice(5),['resume SE','normal','unbind','remove','resume base']);
   assert.equal(events.listenerCount('render'),0);
   assert.equal(game.events.listenerCount('destroy'),0);
 });

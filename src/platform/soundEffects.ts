@@ -12,6 +12,9 @@ export class SoundEffects {
   private readonly buffers = new Map<string, Promise<AudioBuffer | undefined>>();
   private readonly last = new Map<string, number>();
   private pendingPlays = 0;
+  private generation = 0;
+  private exclusive = false;
+  private readonly sources = new Set<AudioBufferSourceNode>();
   private playingUntil = 0;
   private readonly activeLoops = new Set<() => void>();
   private readonly output: GainNode;
@@ -51,6 +54,40 @@ export class SoundEffects {
     return pending;
   }
 
+  private track(source: AudioBufferSourceNode, level: GainNode, signal?: AbortSignal): void {
+    const stop = () => {
+      if (!this.sources.has(source)) return;
+      const at = this.context.currentTime;
+      level.gain.setValueAtTime(level.gain.value, at);
+      level.gain.linearRampToValueAtTime(0, at + 0.005);
+      source.stop(at + 0.005);
+    };
+    this.sources.add(source);
+    signal?.addEventListener('abort', stop, { once: true });
+    source.onended = () => {
+      signal?.removeEventListener('abort', stop);
+      this.sources.delete(source);
+      source.disconnect();
+      level.disconnect();
+    };
+  }
+
+  /** Cancel audible and scheduled layers, including any still decoding or fading. */
+  beginExclusive(cue: SoundCue): () => void {
+    const generation = ++this.generation;
+    for (const stop of this.activeLoops) stop();
+    for (const source of this.sources) source.stop();
+    this.sources.clear();
+    this.last.clear();
+    this.playingUntil = this.pendingPlays = 0;
+    this.exclusive = false;
+    void this.play(cue);
+    this.exclusive = true;
+    return () => {
+      if (generation === this.generation) this.exclusive = false;
+    };
+  }
+
   loopIntent(key: SoundEffect, loop: IntentLoop): () => void {
     const ctx = this.context;
     let stopped = false;
@@ -61,7 +98,7 @@ export class SoundEffects {
       this.activeLoops.delete(stop);
       fade?.(ctx.currentTime);
     };
-    if (ctx.state === 'running' && this.output.gain.value) {
+    if (!this.exclusive && ctx.state === 'running' && this.output.gain.value) {
       this.activeLoops.add(stop);
       void this.buffer(key, loop).then(buffer => {
         if (!buffer || stopped) return;
@@ -70,7 +107,7 @@ export class SoundEffects {
         source.buffer = buffer;
         level.gain.value = SE_MIX[key]?.gain ?? 1;
         source.connect(level).connect(this.output);
-        source.onended = () => { source.disconnect(); level.disconnect(); };
+        this.track(source, level);
         fade = startIntentLoop(source, level, loop, ctx.currentTime);
       });
     }
@@ -84,7 +121,8 @@ export class SoundEffects {
 
   async play(cue: SoundCue, gain = 1, signal?: AbortSignal, history?: IntentSoundHistory, stopOnAbort = false): Promise<number | undefined> {
     const ctx = this.context;
-    if (ctx.state !== 'running' || !this.output.gain.value) return;
+    if (this.exclusive || ctx.state !== 'running' || !this.output.gain.value) return;
+    const generation = this.generation;
     let take: SoundTake | undefined;
     let index: number | undefined;
     if (typeof cue === 'object' && 'choices' in cue) {
@@ -113,10 +151,10 @@ export class SoundEffects {
     try {
       buffers = await Promise.all(parts.map(layer => this.buffer(layer.sound)));
     } finally {
-      this.pendingPlays--;
+      if (generation === this.generation) this.pendingPlays--;
     }
     const now = ctx.currentTime;
-    if (signal?.aborted || ctx.state !== 'running' || now - at > 0.18 || !this.output.gain.value) return;
+    if (generation !== this.generation || signal?.aborted || ctx.state !== 'running' || now - at > 0.18 || !this.output.gain.value) return;
     let durationMs = 0;
     parts.forEach((layer, i) => {
       const buffer = buffers[i];
@@ -126,16 +164,7 @@ export class SoundEffects {
       const level = ctx.createGain();
       level.gain.value = gain * repeat * (SE_MIX[layer.sound]?.gain ?? 1) * (layer.gain ?? 1);
       source.connect(level).connect(this.output);
-      if (stopOnAbort && signal) {
-        const stop = () => {
-          const at = ctx.currentTime;
-          level.gain.setValueAtTime(level.gain.value, at);
-          level.gain.linearRampToValueAtTime(0, at + 0.005);
-          source.stop(at + 0.005);
-        };
-        signal.addEventListener('abort', stop, { once: true });
-        source.onended = () => { signal.removeEventListener('abort', stop); source.disconnect(); level.disconnect(); };
-      } else source.onended = () => { source.disconnect(); level.disconnect(); };
+      this.track(source, level, stopOnAbort ? signal : undefined);
       const delay = layer.delayMs ?? 0;
       const start = now + delay / 1000;
       const duration = Math.min(buffer.duration, (layer.durationMs ?? Infinity) / 1000);
@@ -154,13 +183,14 @@ export class SoundEffects {
   }
 
   repeat(cue: SoundCue, schedule: Schedule, history?: IntentSoundHistory): () => void {
+    const generation = this.generation;
     const controller = new AbortController();
     let timer: ReturnType<Schedule> | undefined;
     const next = async () => {
       timer = undefined;
-      if (controller.signal.aborted) return;
+      if (generation !== this.generation || controller.signal.aborted) return;
       const duration = await this.play(cue, 1, controller.signal, history);
-      if (!duration || controller.signal.aborted) return;
+      if (generation !== this.generation || !duration || controller.signal.aborted) return;
       // From 2/3 overlap to 1/3 silence, measured across the whole take.
       timer = schedule(duration * (1 / 3 + Math.random()), next);
     };
@@ -173,7 +203,9 @@ export class SoundEffects {
   }
 
   dispose(): void {
+    this.generation++;
     for (const stop of this.activeLoops) stop();
+    this.sources.clear();
     this.unsubscribe();
     this.output.disconnect();
     this.buffers.clear();
@@ -191,6 +223,10 @@ export function installSoundEffects(context: AudioContext): () => void {
 
 export function isSePlaying(): boolean {
   return player?.playing ?? false;
+}
+
+export function beginExclusiveSe(cue: SoundCue): (() => void) | undefined {
+  return player?.beginExclusive(cue);
 }
 
 export function playSe(cue?: SoundCue, gain = 1, history?: IntentSoundHistory): void {

@@ -434,11 +434,12 @@ try {
   assert.deepEqual(h.deck.discardPile.map(card => card.uid), state.deck.hand.map(card => card.uid));
   // Exercise live turn capture and the same scene restart as Ctrl+Z, without writing a save.
   const methods = ['init','rememberTurnStart','captureBattleState','persistRunVitals','remainingPlayerStatuses',
-    'canCaptureBattleSave','canRequestBattleAction','waitForBattleUi','rewindTurn'].map(name=>member(name).getText(source)).join('\n');
+    'canCaptureBattleSave','canRequestBattleAction','waitForBattleUi','stopBattleAudio','rewindTurn'].map(name=>member(name).getText(source)).join('\n');
   const rewindCode = ts.transpileModule('class Battle { '+methods+' }',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-  let rewindEffects = 0;
+  let rewindEffects = 0, reveal;
+  const audio = [];
   const deps = { ...m, BGM:{state:{id:'battle'}}, isNavigationInProgress:()=>false,
-    playTurnRewind:(_scene, restore)=>{rewindEffects++; restore();} };
+    playTurnRewind:(_scene, restore, done)=>{rewindEffects++; audio.push('rewind'); reveal=done; restore();} };
   const Battle = new Function(...Object.keys(deps),rewindCode+';return Battle;')(...Object.values(deps));
   const battle = new Battle();
   let restart;
@@ -448,6 +449,8 @@ try {
   assert.equal(state.cardsPlayedThisTurn,2);
   Object.assign(battle, {
     sys:{isActive:()=>true}, scene:{restart:data=>{restart=data;}}, isModalOpen:()=>false,
+    intentAudio:{stop:()=>audio.push('stop repeat')}, voice:{dispose:()=>audio.push('stop voice')},
+    startBattleVoice(){ audio.push('start base'); this.voice={dispose:()=>audio.push('stop voice')}; },
     queuedCards:[],comboActions:[],isPlayerTurn:true,canEndTurn:true,cardsPlayedThisTurn:0,
     statusRuntime:clock, player, enemies, deck, selectedEnemyIndex:1, playerEpReserveValue:0,
     completedTurnEvents:new Map(),overlayStatusesThisTurn:new Set(),voiceTurn:{paid:1,hpDamage:0},
@@ -470,12 +473,18 @@ try {
     Object.assign(battle,{cardsPlayedThisTurn:data.resumeState.cardsPlayedThisTurn,canEndTurn:true,isAnimating:false,
       isPlayerTurn:true,handInputLocked:false,portraitTouchBusy:false,isGameOver:false,cardTactics:undefined});
     clock.restore(data.resumeState.statusRuntime,[player,...enemies]);
+    assert.equal(battle.voice,undefined);
+    assert.equal(battle.rewinding,true);
+    assert.equal(audio.at(-1),'rewind');
+    reveal();
+    assert.equal(audio.at(-1),'start base');
     return data.resumeState;
   };
   clock.restore(state.statusRuntime,[player,...enemies]);
   battle.cardsPlayedThisTurn=state.cardsPlayedThisTurn;
   assert.equal(battle.rewindTurn(),false,'no earlier history immediately after loading');
   assert.equal(rewindEffects,0);
+  assert.deepEqual(audio,[],'unavailable rewind leaves audio alone');
   for (const activity of [
     {isPlayerTurn:false,canEndTurn:false,isAnimating:true},
     {isAnimating:true,cardTactics:{}},
@@ -486,6 +495,7 @@ try {
     assert.equal(battle.rewindTurn(),true);
     assert.deepEqual(resume(),state,'mid-action rewind returns to the loaded checkpoint even with no additional play');
   }
+  assert.deepEqual(audio.slice(0,4),['stop repeat','stop voice','rewind','start base']);
   // Enemy turn ended, but the new hand and start effects have not finished.
   clock.advance(player,enemies,0);
   Object.assign(battle,{cardsPlayedThisTurn:0,canEndTurn:false,handInputLocked:true});

@@ -405,3 +405,36 @@ test('intent loop crossfades once, sustains on the audio clock and stops after t
   assert.equal(decoded.filter(n=>n==='se_machine_idle').length,1);
   second();
 });
+
+test('rewind cuts active, delayed, looping and pending SE and permits only the rewind cue during restore', async t=>{
+  const sources=[];
+  const context={state:'running',currentTime:1,
+    createGain:()=>({gain:{value:1,setValueAtTime(){},linearRampToValueAtTime(){}},connect(){},disconnect(){}}),
+    createBufferSource:()=>({connect(node){return node;},start(at){this.at=at;sources.push(this);},
+      stop(at=0){this.stopped=at;},disconnect(){}}),
+    async decodeAudioData(data){return {name:Buffer.from(data).toString(),duration:5,length:5000,sampleRate:1000,numberOfChannels:0};}};
+  const urls=Object.fromEntries(Object.values(SE_FILES).flat().map(name=>[name,'data:text/plain,'+name]));
+  const audio=new SoundEffects(context,urls);
+  t.after(()=>audio.dispose());
+  await audio.play([{sound:'confirm'},{sound:'menu',delayMs:500}]);
+  audio.loopIntent('machinePiston',SE_MIX.machinePiston.intentLoop);
+  let repeat;
+  audio.repeat('use',(_ms,next)=>{repeat=next;return {remove(){}}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sources.length,4);
+  assert.equal(sources[1].at,1.5);
+  assert.ok(sources.some(s=>s.loop));
+  const pending=audio.play('draw');
+  const release=audio.beginExclusive(TURN_REWIND_SE);
+  assert.ok(sources.every(s=>s.stopped===0));
+  assert.equal(await pending,undefined);
+  await audio.play('turnStart');
+  audio.loopIntent('machinePiston',SE_MIX.machinePiston.intentLoop);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(sources.slice(4).map(s=>s.buffer.name),['se_time_ability01','se_clock01_speedy']);
+  release();
+  context.currentTime=3;
+  await repeat();
+  await audio.play('confirm');
+  assert.deepEqual(sources.slice(6).map(s=>s.buffer.name),[SE_FILES.confirm]);
+});

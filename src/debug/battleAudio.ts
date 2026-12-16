@@ -38,7 +38,12 @@ export function installBattleAudioMonitor(scene: BattleScene, voice: BattleVoice
   const music = scene.add.text(0, waveHeight, '', {...style, color: '#ffdf98', backgroundColor: '#252831', padding: {x: 4, y: 2}});
   root.add([waveBg, wave, highlight, wrapped, climax, cursor, name, interval, detail, condition, music]);
   const history = new VoiceHistory(voice);
-  scene.events.once('shutdown', () => history.dispose());
+  const stopPreview = () => history.stop();
+  scene.events.once('turn-rewind-start', stopPreview);
+  scene.events.once('shutdown', () => {
+    scene.events.off('turn-rewind-start', stopPreview);
+    history.dispose();
+  });
   const tooltip = scene.add.text(0, -3, '', {...style, backgroundColor: '#252831',
     padding: {x: 4, y: 2}}).setOrigin(.5, 1).setVisible(false);
   let hovered = -1;

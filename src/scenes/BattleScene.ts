@@ -557,7 +557,7 @@ export class BattleScene extends Phaser.Scene {
   private openingConversation?: string;
 
   init(data: { openingConversation?: string; resumeState?: BattleSceneSaveState; turnHistory?: BattleTurnHistory; initialRngState?: number; freshRun?: boolean; bgm?: string | null } = {}): void {
-    this.rewinding = false;
+    this.rewinding = !!data.turnHistory;
     this.initialBgm = data.bgm;
     this.restartBgm = data.bgm !== undefined && !data.turnHistory;
     // A fresh run must not inherit event-battle state restored by a previously loaded save.
@@ -771,18 +771,12 @@ export class BattleScene extends Phaser.Scene {
     this.voiceTurn = this.resumeState?.voiceTurn ? { ...this.resumeState.voiceTurn } : {paid:0, hpDamage:0};
     this.voiceConnectionAdded = false;
     this.victoryVoice = undefined;
-    this.voice = new BattleVoice(event => this.voiceFacts(event));
+    // The scene is live behind the rewind mask. Leave all HUD refreshes silent until the reveal ends.
+    if (!this.rewinding) this.startBattleVoice();
     // DEBUG_MODE_START
-    installBattleAudioMonitor(this, this.voice);
     installDebugTurnRewind(this);
     // DEBUG_MODE_END
-    this.voice.refreshBase();
-    this.events.once('shutdown', () => {
-      this.intentAudio?.stop();
-      this.intentAudio = undefined;
-      this.voice?.dispose();
-      this.voice = undefined;
-    });
+    this.events.once('shutdown', () => this.stopBattleAudio());
 
     const releaseSaveCapture = RUN_SAVES.setCaptureProvider(() => this.captureRunSave());
     this.events.once('shutdown', releaseSaveCapture);
@@ -791,6 +785,21 @@ export class BattleScene extends Phaser.Scene {
       const generation = RUN_SAVES.retryGeneration;
       void this.startInitialTurn().then(() => this.saveBattleStartAutoSave(generation));
     }
+  }
+
+  private startBattleVoice(): void {
+    this.voice = new BattleVoice(event => this.voiceFacts(event));
+    // DEBUG_MODE_START
+    installBattleAudioMonitor(this, this.voice);
+    // DEBUG_MODE_END
+    this.voice.refreshBase();
+  }
+
+  private stopBattleAudio(): void {
+    this.intentAudio?.stop();
+    this.intentAudio = undefined;
+    this.voice?.dispose();
+    this.voice = undefined;
   }
 
   private async saveBattleStartAutoSave(generation: number): Promise<void> {
@@ -932,9 +941,13 @@ export class BattleScene extends Phaser.Scene {
     this.rewinding = true;
     this.isAnimating = true;
     this.canEndTurn = false;
+    this.stopBattleAudio();
     playTurnRewind(this, () => {
       restoreRunState(start.run);
       this.scene.restart({ resumeState: start.sceneState, bgm: start.bgm, turnHistory: this.turnHistory });
+    }, () => {
+      this.rewinding = false;
+      this.startBattleVoice();
     });
     return true;
   }
