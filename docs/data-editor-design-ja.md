@@ -182,6 +182,8 @@ BattleFlavorLine.conditionsは型から生成する任意のConditionDefinition�
 
 ## BGM
 
+巻き戻し音の timeAbility と rewindClock は SE_FILES の共通候補と SE_MIX の音量フォームを使う。TURN_REWIND_SE の重ね音と再生時間はコード側で管理し、巻き戻し演出のプレビューは行わない。
+
 SE_MIX の newGameStroke（ニューゲーム解放の筆音）も共通の gain・repeatGain・gapMs の数値フォームとヘルプを使う。タイトルの長押し演出と音の同期はプレビュー対象外。
 
 SE_MIX の intentLoop は汎用数値フォームを使う。保存前に4項目の整数・範囲とループ長に対する重ね時間を検査する。MP3の長さはデコード時に照合し、試聴は別の技別比較ページで行う。

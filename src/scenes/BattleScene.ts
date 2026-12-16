@@ -1,6 +1,7 @@
 import { closeMenuPage, openMenuPage } from '../ui/menuPage';
 import { openMenuConfirmation } from '../ui/menuConfirmation';
 import { isNavigationInProgress, startScreen } from '../ui/navigation';
+import { playTurnRewind } from '../ui/turnRewind';
 import { playSe, repeatSe, loopIntentSe, type IntentSoundHistory } from '../platform/soundEffects';
 import { BLOCK_SOUND_GAP_MS, SE_MIX, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, STATUS_REMOVAL_SOUNDS, impactSound, intentAttackSound, intentSound } from '../data/soundEffects';
 import { passiveCardEpBonus } from '../models/passiveEffects';
@@ -347,6 +348,7 @@ export const PLAYER_EFFECT_Y = 456;
 export class BattleScene extends Phaser.Scene {
   private resumeState?: BattleSceneSaveState;
   private turnHistory!: BattleTurnHistory;
+  private rewinding = false;
   private rngState = 1;
   private readonly battleRandom = (): number => {
     this.rngState = (Math.imul(this.rngState, 1664525) + 1013904223) >>> 0;
@@ -555,6 +557,7 @@ export class BattleScene extends Phaser.Scene {
   private openingConversation?: string;
 
   init(data: { openingConversation?: string; resumeState?: BattleSceneSaveState; turnHistory?: BattleTurnHistory; initialRngState?: number; freshRun?: boolean; bgm?: string | null } = {}): void {
+    this.rewinding = false;
     this.initialBgm = data.bgm;
     this.restartBgm = data.bgm !== undefined && !data.turnHistory;
     // A fresh run must not inherit event-battle state restored by a previously loaded save.
@@ -633,6 +636,12 @@ export class BattleScene extends Phaser.Scene {
 
   create(): void {
     this.portraitTouchBusy = false;
+    // Interrupting an action can skip its normal finally blocks.
+    this.isResolvingCardEffects = false;
+    this.voiceCardId = undefined;
+    this.enemyOrgasmDrains = undefined;
+    this.hpDrainLogBatch = undefined;
+    this.handSelectionEligible = undefined;
     this.dormantSigilTouchCount = 0;
     this.arousedSigilTouchCount = 0;
     this.bodyTouchCount = 0;
@@ -914,17 +923,31 @@ export class BattleScene extends Phaser.Scene {
   }
 
   public rewindTurn(): boolean {
-    if (!this.sys.isActive() || !this.canCaptureBattleSave() || !this.canRequestBattleAction()
-        || this.portraitTouchBusy || isNavigationInProgress(this.game)) return false;
-    const start = this.turnHistory.rewind(this.statusRuntime.turn, this.cardsPlayedThisTurn);
+    if (this.rewinding || !this.sys.isActive() || isNavigationInProgress(this.game)) return false;
+    const inProgress = !this.isPlayerTurn || !this.canEndTurn || this.isAnimating || this.handInputLocked
+      || this.portraitTouchBusy || this.isGameOver || !!this.cardTactics || this.flushingComboActions;
+    const start = this.turnHistory.rewind(this.statusRuntime.turn, this.cardsPlayedThisTurn, inProgress);
     if (!start) return false;
 
-    // Phaser restarts on the next frame. Block duplicate inputs until the scene is rebuilt.
+    this.rewinding = true;
     this.isAnimating = true;
     this.canEndTurn = false;
-    restoreRunState(start.run);
-    this.scene.restart({ resumeState: start.sceneState, bgm: start.bgm, turnHistory: this.turnHistory });
+    playTurnRewind(this, () => {
+      restoreRunState(start.run);
+      this.scene.restart({ resumeState: start.sceneState, bgm: start.bgm, turnHistory: this.turnHistory });
+    });
     return true;
+  }
+
+  // Some UI promises settle on shutdown (e.g. a destroyed selection or block).
+  // As with Phaser timers, discard their continuations when the battle is replaced.
+  private waitForBattleUi<T>(task: Promise<T>): Promise<T> {
+    const runtime = this.statusRuntime;
+    return new Promise((resolve, reject) => {
+      task.then(value => {
+        if (!this.rewinding && runtime === this.statusRuntime) resolve(value);
+      }, reject);
+    });
   }
 
   private captureRunSave() {
@@ -1007,7 +1030,7 @@ export class BattleScene extends Phaser.Scene {
     this.hideStatusTooltip();
     this.conversation = new ConversationWindow(this, conversationId, () => this.modalOverlay.visible, this.playerArea, undefined, 0, { battleTurn: this.statusRuntime.turn });
     this.refreshSaveMenuAvailability();
-    const completed = await this.conversation.finished;
+    const completed = await this.waitForBattleUi(this.conversation.finished);
     this.conversation = undefined;
     this.refreshSaveMenuAvailability();
     if (completed) USER_SETTINGS.markConversationSeen(conversationId);
@@ -2583,7 +2606,7 @@ export class BattleScene extends Phaser.Scene {
       const wasLocked = this.handInputLocked;
       this.setHandInputLocked(true);
       try {
-        await Promise.all(candidates.map(async card => {
+        await this.waitForBattleUi(Promise.all(candidates.map(async card => {
           const old = this.cardViews.get(card.uid);
           if (old) {
             old.ready = false;
@@ -2603,7 +2626,7 @@ export class BattleScene extends Phaser.Scene {
           cardBurst(this, x, y, this.cardColor(definition), 100);
           await animateCardTransformation(this, next.container, 1, 1,
             CARD_TACTICS_UI.transformInDuration, 'Back.easeOut');
-        }));
+        })));
         if (this.sys.isActive()) await this.renderHand();
       } finally {
         if (this.sys.isActive()) this.setHandInputLocked(wasLocked);
@@ -2624,7 +2647,8 @@ export class BattleScene extends Phaser.Scene {
       try {
         if (effect.kind === 'inspectDeck') {
           const cards = this.deck.drawPile.slice(0, Math.max(0, Math.floor(effect.amount)));
-          const { selection, origins } = await overlay.inspect(cards, effect.takeCount ?? 1, (card, x, y, scale) => this.createCardPreview(cardInstanceDefinition(card), x, y, scale));
+          const { selection, origins } = await this.waitForBattleUi(overlay.inspect(cards, effect.takeCount ?? 1,
+            (card, x, y, scale) => this.createCardPreview(cardInstanceDefinition(card), x, y, scale)));
           this.cardTactics = undefined;
           if (!this.sys.isActive()) return true;
           const drawn = this.deck.resolveInspection(cards, selection.hand, selection.discard, 10);
@@ -2639,13 +2663,13 @@ export class BattleScene extends Phaser.Scene {
           let selected: Set<string>;
           this.handSelectionUids.clear();
           try {
-            selected = await overlay.selectHand(toggle => {
+            selected = await this.waitForBattleUi(overlay.selectHand(toggle => {
               this.handSelection = toggle;
               this.refreshHandCardUsabilities(); this.updateHandDepths();
             }, ids => {
               this.handSelectionUids = new Set(ids);
               this.refreshHandCardUsabilities();
-            }, { selectSound: 'vanish' });
+            }, { selectSound: 'vanish' }));
           } finally {
             this.handSelectionUids.clear();
             this.handSelection = undefined; this.cardTactics = undefined;
@@ -2663,9 +2687,9 @@ export class BattleScene extends Phaser.Scene {
             .map(line => line.map(segment => segment.text).join('')).join('\n');
           const state = context.cardInstance?.choiceGrowth?.[effect.textId ?? 'choice'];
           const canGrow = (state?.uses ?? 0) < (effect.growthUses ?? 0);
-          const selected = await overlay.choose(choices.map(describe), choices.map((choice, index) => canGrow
+          const selected = await this.waitForBattleUi(overlay.choose(choices.map(describe), choices.map((choice, index) => canGrow
             ? localize(CARD_TACTICS_UI.growthNext) + '\n' + describe({ ...choice, amount: choice.amount + effect.choices![index].amount })
-            : localize(CARD_TACTICS_UI.growthFixed)));
+            : localize(CARD_TACTICS_UI.growthFixed))));
           this.cardTactics = undefined;
           if (selected < 0 || !this.sys.isActive()) return true;
           this.mergeEffectExecutionResult(result, await this.executeEffects([choices[selected]], context, undefined, result.overlayHits));
@@ -3173,7 +3197,7 @@ export class BattleScene extends Phaser.Scene {
     const body = enemy ? this.enemyViewFor(enemy)?.body : this.playerBody;
     const x = enemy ? this.enemyEffectX(enemy) : PLAYER_EFFECT_X;
     const y = enemy ? this.enemyEffectY(enemy) : this.playerEffectY();
-    if (impact === 'break') await this.blockEffects.break(body, x, y);
+    if (impact === 'break') await this.waitForBattleUi(this.blockEffects.break(body, x, y));
     else this.blockEffects.guard(body, x, y);
     return impact;
   }
@@ -6082,9 +6106,11 @@ export class BattleScene extends Phaser.Scene {
       this.enemyOrgasmDrains = previousDrains;
     }
     if (drains.length) {
-      await Promise.all(drains.map(drain => drain.animation));
+      await this.waitForBattleUi(Promise.all(drains.map(drain => drain.animation)));
       const index = this.enemyViews.findIndex(view => view.enemy === drains[0].enemy);
-      if (index >= 0 && this.sys.isActive() && !this.isGameOver) await this.tutorialTips?.showEvent('enemyOrgasmDrain', index);
+      if (index >= 0 && this.sys.isActive() && !this.isGameOver && this.tutorialTips) {
+        await this.waitForBattleUi(this.tutorialTips.showEvent('enemyOrgasmDrain', index));
+      }
     }
 
     return messages;
@@ -7170,10 +7196,10 @@ export class BattleScene extends Phaser.Scene {
     this.handSelectionEligible = card => !card.definition.temporary;
     this.hoveredCardUid = undefined;
     try {
-      const selected = await overlay.selectHand(toggle => {
+      const selected = await this.waitForBattleUi(overlay.selectHand(toggle => {
         this.handSelection = uid => { const card = this.deck.hand.find(card => card.uid === uid); if (card && this.handSelectionEligible?.(card)) toggle(uid); };
         this.refreshHandCardUsabilities(); this.updateHandDepths();
-      }, ids => { this.handSelectionUids = new Set(ids); this.refreshHandCardUsabilities(); }, { title: localize(CARD_TACTICS_UI.retain), limit });
+      }, ids => { this.handSelectionUids = new Set(ids); this.refreshHandCardUsabilities(); }, { title: localize(CARD_TACTICS_UI.retain), limit }));
       if (selected.size) this.pulseRelicIcons(relics.map(relic => relic.id));
       return selected;
     } finally {
@@ -8487,7 +8513,7 @@ export class BattleScene extends Phaser.Scene {
           resolve();
         },
       });
-      const cancel = () => { tween.stop(); resolve(); };
+      const cancel = () => { tween.stop(); if (!this.rewinding) resolve(); };
       icon.once('destroy', cancel);
     });
     icon.setData('activePulse', pulse);

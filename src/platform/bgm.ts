@@ -11,6 +11,7 @@ export const bgmAssets = Object.fromEntries(Object.entries(files).map(([path, ur
 const output = new WebBgmOutput();
 export const BGM = new BgmPlayer(output, bgmAssets);
 export const gameAudioContext = () => output.getContext();
+export const beginRewindBgm = () => output.beginRewind();
 
 export function installBgm(game: Phaser.Game): void {
   let unfocused = document.hidden || !document.hasFocus();

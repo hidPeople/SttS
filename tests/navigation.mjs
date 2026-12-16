@@ -37,6 +37,44 @@ function setup() {
   return {api,scene,button,target,step,calls,returns,removed};
 }
 
+test('rewind captures once before restart and uncovers the new scene counterclockwise on real time',()=>{
+  const {api,scene,calls}=setup();
+  const file=fs.readFileSync('src/ui/turnRewind.ts','utf8');
+  const source=ts.createSourceFile('turnRewind.ts',file,ts.ScriptTarget.Latest,true);
+  const logic=source.statements.filter(n=>!ts.isImportDeclaration(n)).map(n=>n.getText(source)).join('\n');
+  const script=ts.transpileModule(logic,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
+  let now=0;
+  const layer={style:{},append(){},remove(){calls.push('remove')}};
+  const surface={style:{},getContext:()=>({drawImage:src=>calls.push(src)}),animate(){}};
+  const deps={exports:{},performance:{now:()=>now},document:{createElement:()=>surface},
+    holdNavigation:api.holdNavigation,createTransitionLayer:()=>({layer,unbind(){calls.push('unbind')}}),
+    TURN_REWIND_SE:'cue',playSe:cue=>calls.push(cue),
+    beginRewindBgm:()=>{calls.push('muffle');return ()=>calls.push('normal')}};
+  scene.sys.pause=()=>calls.push('pause');
+  const rewind=new Function(...Object.keys(deps),script+';return exports.playTurnRewind;')(...Object.values(deps));
+  const {game,events}=scene;
+  game.canvas={width:1280,height:720};
+  rewind(scene,()=>{calls.push('restore');events.emit('shutdown')});
+  assert.deepEqual(calls,['pause','muffle','cue']);
+  game.events.emit('postrender');
+  game.events.emit('postrender');
+  assert.deepEqual(calls,['pause','muffle','cue',game.canvas,'restore']);
+  assert.ok(api.isNavigationInProgress(game));
+  now=320; events.emit('render');
+  assert.equal(layer.style.maskImage,undefined);
+  events.emit('create');
+  for(const [fraction,angle] of [[.25,270],[.5,180],[.75,90]]){
+    now=120+(1850-120)*fraction;
+    events.emit('render');
+    assert.ok(layer.style.maskImage.startsWith('conic-gradient(black '+angle+'deg,'));
+  }
+  now=1850; events.emit('render');
+  assert.equal(api.isNavigationInProgress(game),false);
+  assert.deepEqual(calls.slice(5),['normal','unbind','remove']);
+  assert.equal(events.listenerCount('render'),0);
+  assert.equal(game.events.listenerCount('destroy'),0);
+});
+
 test('initial title holds black for the button paint, reveals from the sigil and releases the cover',()=>{
   const {api,scene,step,removed}=setup();
   const fills=[], gradients=[];

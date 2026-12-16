@@ -1018,6 +1018,8 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>timeAbility</code> | 必須 | <code>string</code> |  |
+| <code>rewindClock</code> | 必須 | <code>string</code> |  |
 | <code>titleNeon</code> | 必須 | <code>string</code> |  |
 | <code>newGameStroke</code> | 必須 | <code>string</code> |  |
 | <code>hover</code> | 必須 | <code>string</code> |  |
@@ -1120,6 +1122,10 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>slimeIntrusion</code> | 必須 | <code>string</code> |  |
 | <code>slimeInfestation</code> | 必須 | <code>string</code> |  |
 | <code>slimeWet</code> | 必須 | <code>string[]</code> |  |
+
+### TURN_REWIND_SE
+
+型: <code>SoundTake</code>
 
 ### REPEAT_INTENT_UNTIL_APPLIED
 
@@ -1287,6 +1293,8 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>slice</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>sigil</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>blackLove</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>timeAbility</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>rewindClock</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>titleNeon</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>newGameStroke</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>hover</code> | 任意 | <code>Mix &#124; undefined</code> |  |

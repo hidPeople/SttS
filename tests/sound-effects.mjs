@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createServer } from 'vite';
 
 const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
-const { OVERLAY_SOUNDS, STATUS_REMOVAL_SOUNDS, SE_FILES, SE_MIX, ENEMY_SELECTION_SOUNDS, intentSound, impactSound, intentAttackSound, statusApplicationSound } = await server.ssrLoadModule('/src/data/soundEffects.ts');
+const { OVERLAY_SOUNDS, STATUS_REMOVAL_SOUNDS, SE_FILES, SE_MIX, TURN_REWIND_SE, ENEMY_SELECTION_SOUNDS, intentSound, impactSound, intentAttackSound, statusApplicationSound } = await server.ssrLoadModule('/src/data/soundEffects.ts');
 const { ENEMY_DEFINITIONS } = await server.ssrLoadModule('/src/data/enemies.ts');
 const { SoundEffects } = await server.ssrLoadModule('/src/platform/soundEffects.ts');
 const { USER_SETTINGS, audioGain } = await server.ssrLoadModule('/src/models/userSettings.ts');
@@ -329,6 +329,11 @@ test('two simultaneous footsteps fade together at 3s without truncating ordinary
     assert.equal(await audio.play('tvNoise'),4500);
     assert.deepEqual(starts,[[1,0,3],[1,0,3],[1]]);
     assert.deepEqual(fades,[[0,4],[0,4]]);
+    assert.deepEqual(TURN_REWIND_SE.map(layer=>SE_FILES[layer.sound]), ['se_time_ability01','se_clock01_speedy']);
+    starts.length=fades.length=0;
+    await audio.play(TURN_REWIND_SE);
+    assert.deepEqual(starts,[[1],[1,0,2.25]],'rewind shares a start time and only cuts the clock after tick four');
+    assert.deepEqual(fades,[[0,3.25]]);
   } finally { audio.dispose(); }
 });
 

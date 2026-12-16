@@ -24,7 +24,7 @@ test('only consumed block causes presentation; equal damage is a full guard and 
 
 const source=ts.createSourceFile('battle.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),ts.ScriptTarget.Latest,true);
 const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
-const code=ts.transpileModule('class Battle {'+cls.members.filter(n=>['applyEffectHpDamage','showBlockResultEffect','playDamageEffect'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
+const code=ts.transpileModule('class Battle {'+cls.members.filter(n=>['waitForBattleUi','applyEffectHpDamage','showBlockResultEffect','playDamageEffect'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 class Player { hp=30; maxHp=30; block=5; takeHpDamage(amount){const absorbed=Math.min(this.block,amount);this.block-=absorbed;this.hp-=amount-absorbed;return amount-absorbed;} takeDirectHpDamage(amount){this.hp-=amount;} }
 class Enemy extends Player {}
 const {impactSound,BLOCK_SOUND_GAP_MS}=load('src/data/soundEffects.ts',['impactSound','BLOCK_SOUND_GAP_MS']);

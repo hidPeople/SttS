@@ -22,7 +22,7 @@ await server.close();
 function eventCoordinator(ConversationWindow, definitions = EVENT_BATTLES) {
   const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
   const battle = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
-  const method = ['runBattleConversation', 'runBeforeDrawEvents'].map(name => battle.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
+  const method = ['waitForBattleUi', 'runBattleConversation', 'runBeforeDrawEvents'].map(name => battle.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
   const code = ts.transpileModule(`class Coordinator { ${method} }`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
   const Coordinator = new Function('EVENT_BATTLES', 'RUN_STATE', 'ConversationWindow', 'makeEffect', 'EFFECT_TIMINGS', 'USER_SETTINGS', `${code}; return Coordinator;`)(definitions, RUN_STATE, ConversationWindow, makeEffect, EFFECT_TIMINGS, { markConversationSeen() {} });
   const calls = [], scene = new Coordinator();
@@ -213,7 +213,7 @@ test('energy gains can exceed the baseline, costs preserve overflow, and turn st
 test('battle-start dialogue follows status announcements/hooks and gates the first turn', async()=>{
  const source=ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),ts.ScriptTarget.Latest,true);
  const battle=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
- const methods=['startInitialTurn','runBattleConversation','canContinueAfterPlayerEffects','presentDefeatedEnemies','finishPlayerTurnStart'].map(name=>battle.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
+ const methods=['startInitialTurn','waitForBattleUi', 'runBattleConversation','canContinueAfterPlayerEffects','presentDefeatedEnemies','finishPlayerTurnStart'].map(name=>battle.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
  const code=ts.transpileModule('class Harness {'+methods+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
  startEventBattle('prologue');
  try {

@@ -145,3 +145,45 @@ test('Web output sets native loop boundaries, preserves a paused voice and frees
   }
   output.dispose();assert.equal(context.closed,true);
 });
+
+test('rewind filters only the music bus and restores its direct route after a rapid second rewind',async t=>{
+  const param=()=>({value:1,setTargetAtTime(v){this.value=v},cancelScheduledValues(){},setValueAtTime(v){this.value=v},
+    exponentialRampToValueAtTime(v,at){this.value=v;this.at=at;}});
+  const node=()=>({outputs:new Set(),connect(dest){this.outputs.add(dest)},disconnect(dest){if(dest)this.outputs.delete(dest);else this.outputs.clear()}});
+  class Context {
+    currentTime=2;sampleRate=48000;destination={};gains=[];filters=[];
+    createGain(){const gain={...node(),gain:param()};this.gains.push(gain);return gain;}
+    createBiquadFilter(){const filter={...node(),frequency:param(),Q:param()};this.filters.push(filter);return filter;}
+    close(){this.state='closed'}
+  }
+  const prior=globalThis.AudioContext;globalThis.AudioContext=Context;
+  t.after(()=>{if(prior)globalThis.AudioContext=prior;else delete globalThis.AudioContext;});
+  const output=new WebBgmOutput();
+  output.beginRewind()(); // no audio context yet
+  const ctx=output.getContext(),master=ctx.gains[0];
+  output.volume(0.4);
+  const release=output.beginRewind();
+  const filter=ctx.filters[0],level=ctx.gains[1];
+  assert.equal(filter.type,'lowpass');
+  assert.equal(filter.frequency.value,720);
+  assert.equal(filter.frequency.at,2.12);
+  assert.equal(level.gain.value,0.72);
+  assert.equal(master.gain.value,0.4);
+  assert.deepEqual([...master.outputs],[filter]);
+  assert.deepEqual([...filter.outputs],[level]);
+  assert.deepEqual([...level.outputs],[ctx.destination]);
+  output.volume(0);
+  release();
+  assert.equal(filter.frequency.value,24000);
+  assert.equal(level.gain.value,1);
+  const releaseAgain=output.beginRewind();
+  assert.equal(ctx.filters.length,1);
+  await new Promise(resolve=>setTimeout(resolve,220));
+  assert.ok(master.outputs.has(filter));
+  releaseAgain();
+  await new Promise(resolve=>setTimeout(resolve,220));
+  assert.deepEqual([...master.outputs],[ctx.destination]);
+  assert.equal(master.gain.value,0,'mute survives the effect');
+  assert.equal(filter.outputs.size+level.outputs.size,0);
+  output.dispose();
+});

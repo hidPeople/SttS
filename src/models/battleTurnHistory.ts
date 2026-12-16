@@ -19,10 +19,13 @@ export class BattleTurnHistory {
     this.current = { run, sceneState, bgm };
   }
 
-  rewind(turn: number, cardsPlayed: number): BattleTurnStart | undefined {
-    if (this.current?.sceneState.turn !== turn) return;
+  rewind(turn: number, cardsPlayed: number, inProgress = false): BattleTurnStart | undefined {
+    if (!this.current) return;
+    const recorded = this.current.sceneState;
+    // Turn counters advance before start-of-turn effects and draws finish.
+    if (turn !== recorded.turn && !(inProgress && turn === recorded.turn + 1)) return;
     // On a mid-turn load the checkpoint already includes the cards played before saving.
-    if (cardsPlayed === this.current.sceneState.cardsPlayedThisTurn) {
+    if (!inProgress && cardsPlayed === recorded.cardsPlayedThisTurn) {
       if (!this.previous) return;
       // Discard the abandoned future. A new playthrough will record its own next turn.
       this.current = this.previous;

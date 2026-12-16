@@ -14,6 +14,11 @@ export function isNavigationInProgress(game: Phaser.Game): boolean {
   return transitioning.has(game);
 }
 
+export function holdNavigation(game: Phaser.Game): Action {
+  transitioning.add(game);
+  return () => transitioning.delete(game);
+}
+
 // Only the synchronous navigation request belongs to the press. Page changes,
 // sliders and toggles never request a panel or a new screen.
 export function activateButton(button: Button, action: Action, menu = false): void {
@@ -65,11 +70,11 @@ export function navigate(scene: Phaser.Scene, change: Action, destination?: stri
     effect.blackout();
   }) : undefined;
   const game = scene.game;
-  transitioning.add(game);
+  const release = holdNavigation(game);
   let frame = 0;
   const finish = () => {
     cancelAnimationFrame(frame);
-    transitioning.delete(game);
+    release();
     scene.events.off('shutdown', finish);
     target?.events.off('create', created);
     target?.events.off('resume', created);
@@ -224,23 +229,47 @@ function holdPaint(button: PaintButton, ink: HTMLCanvasElement, parent: Scope, s
 }
 
 // A short-lived layer above the game canvas survives scene shutdown and stays
-// out of save snapshots. Only the button-sized canvases need any paint work.
-function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | Phaser.GameObjects.Text) {
-  cancelPaint.get(button)?.();
-  const bounds = button.getBounds();
-  const { x, y, width: w, height: h, centerX: cx, centerY: cy } = bounds;
+// out of save snapshots.
+export function createTransitionLayer(game: Phaser.Game) {
   const layer = document.createElement('div');
-  const shade = document.createElement('div');
   layer.style.cssText = 'position:fixed;z-index:2147483646;overflow:hidden;touch-action:none;cursor:default';
-  shade.style.cssText = 'position:absolute;inset:0;background:#09060e;opacity:0';
-  layer.append(shade);
   let scale = 1;
   const fit = () => {
-    const rect = scene.game.canvas.getBoundingClientRect();
+    const rect = game.canvas.getBoundingClientRect();
     scale = rect.width / SCREEN_WIDTH;
     Object.assign(layer.style, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' });
   };
   fit();
+  const blockKey = (event: KeyboardEvent) => {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.key.startsWith('F')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  // Phaser also listens for mouse releases on window, outside its canvas.
+  layer.onmousedown = layer.onmouseup = event => event.stopPropagation();
+  layer.oncontextmenu = event => event.preventDefault();
+  window.addEventListener('keydown', blockKey, true);
+  window.addEventListener('resize', fit);
+  document.body.append(layer);
+  return {
+    layer,
+    get scale() { return scale; },
+    unbind() {
+      window.removeEventListener('keydown', blockKey, true);
+      window.removeEventListener('resize', fit);
+    },
+  };
+}
+
+function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | Phaser.GameObjects.Text) {
+  cancelPaint.get(button)?.();
+  const bounds = button.getBounds();
+  const { x, y, width: w, height: h, centerX: cx, centerY: cy } = bounds;
+  const overlay = createTransitionLayer(scene.game);
+  const { layer } = overlay;
+  const shade = document.createElement('div');
+  shade.style.cssText = 'position:absolute;inset:0;background:#09060e;opacity:0';
+  layer.append(shade);
   const canvas = (left: number, top: number, width: number, height: number, resolution = 1) => {
     const surface = paintCanvas(width * resolution, height * resolution);
     surface.style.cssText = `position:absolute;left:${left * 100 / SCREEN_WIDTH}%;top:${top * 100 / SCREEN_HEIGHT}%;width:${width * 100 / SCREEN_WIDTH}%;height:${height * 100 / SCREEN_HEIGHT}%`;
@@ -275,17 +304,6 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
     const label = canvas(box.x, box.y, box.width, box.height, text.style.resolution);
     label.getContext('2d')!.drawImage(text.canvas, 0, 0, label.width, label.height);
   }
-  const blockKey = (event: KeyboardEvent) => {
-    if (event.ctrlKey || event.altKey || event.metaKey || event.key.startsWith('F')) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  };
-  // Phaser also listens for mouse releases on window, outside its canvas.
-  layer.onmousedown = layer.onmouseup = event => event.stopPropagation();
-  layer.oncontextmenu = event => event.preventDefault();
-  window.addEventListener('keydown', blockKey, true);
-  window.addEventListener('resize', fit);
-  document.body.append(layer);
   let held = false;
   return {
     blackout() {
@@ -303,8 +321,8 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
       if (darken) shade.style.opacity = String(Math.min(1, progress * 1.25));
     },
     reveal(progress: number) {
-      const edge = REVEAL_EDGE * scale;
-      const outer = revealRadius(cx, cy, progress) * scale;
+      const edge = REVEAL_EDGE * overlay.scale;
+      const outer = revealRadius(cx, cy, progress) * overlay.scale;
       layer.style.maskImage = `radial-gradient(circle at ${cx * 100 / SCREEN_WIDTH}% ${cy * 100 / SCREEN_HEIGHT}%, transparent ${outer - edge}px, black ${outer}px)`;
     },
     hold(parent: Scope) {
@@ -313,8 +331,7 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
     },
     remove() {
       if (button.active && button.type === 'Image') button.setAlpha(originalAlpha);
-      window.removeEventListener('keydown', blockKey, true);
-      window.removeEventListener('resize', fit);
+      overlay.unbind();
       if (!held) { layer.remove(); return; }
       // Keep the last painted frame until Phaser presents the same ink under the modal.
       const detach = () => {

@@ -6,6 +6,7 @@ export class WebBgmOutput implements BgmOutput {
   private context?: AudioContext;
   private master?: GainNode;
   private level = 1;
+  private rewind?: { filter: BiquadFilterNode; gain: GainNode; cleanup?: ReturnType<typeof setTimeout> };
   private paused = false;
   private activated = false;
   getContext(): AudioContext {
@@ -57,6 +58,44 @@ export class WebBgmOutput implements BgmOutput {
       timer = setTimeout(stop, Math.max(0, seconds * 1000));
     }) };
   }
+  /** Temporarily filter just the music bus, independently of user volume and SE. */
+  beginRewind(): () => void {
+    const ctx = this.context, master = this.master;
+    if (!ctx || !master || ctx.state === 'closed') return () => {};
+    if (!this.rewind) {
+      const filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+      filter.type = 'lowpass';
+      filter.frequency.value = ctx.sampleRate / 2;
+      filter.Q.value = -3;
+      master.disconnect(ctx.destination);
+      master.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      this.rewind = { filter, gain };
+    }
+    const bus = this.rewind;
+    clearTimeout(bus.cleanup);
+    const ramp = (param: AudioParam, target: number, seconds: number) => {
+      const now = ctx.currentTime, from = param.value;
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(from, now);
+      param.exponentialRampToValueAtTime(target, now + seconds);
+    };
+    ramp(bus.filter.frequency, 720, 0.12);
+    ramp(bus.gain.gain, 0.72, 0.12);
+    return () => {
+      if (ctx.state === 'closed' || this.rewind !== bus) return;
+      ramp(bus.filter.frequency, ctx.sampleRate / 2, 0.16);
+      ramp(bus.gain.gain, 1, 0.16);
+      bus.cleanup = setTimeout(() => {
+        master.disconnect(bus.filter);
+        master.connect(ctx.destination);
+        bus.filter.disconnect();
+        bus.gain.disconnect();
+        this.rewind = undefined;
+      }, 200);
+    };
+  }
   volume(value: number): void {
     this.level = value;
     if (this.master && this.context) this.master.gain.setTargetAtTime(value, this.context.currentTime, 0.015);
@@ -72,5 +111,9 @@ export class WebBgmOutput implements BgmOutput {
     this.activated = true;
     if (!this.paused) void this.getContext().resume().catch(() => {});
   }
-  dispose(): void { if (this.context) void this.context.close(); }
+  dispose(): void {
+    clearTimeout(this.rewind?.cleanup);
+    this.rewind = undefined;
+    if (this.context) void this.context.close();
+  }
 }

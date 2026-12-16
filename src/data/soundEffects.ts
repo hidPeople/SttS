@@ -8,6 +8,7 @@ const sigilFiles = heartbeatFiles('sigil');
 
 // assets/se のファイル名（拡張子なし）。重ねる技も同じ素材を共有する。
 export const SE_FILES = {
+  timeAbility: 'se_time_ability01', rewindClock: 'se_clock01_speedy',
   titleNeon: 'titleNeon-B', newGameStroke: 'hover-A-soft',
   hover: 'hover-B-soft', confirm: 'ok-A', back: 'back-B', menu: 'open-A', endTurn: 'end-A2', turnStart: 'turnStart-A',
   tip: 'hover-D', log: 'open-B', galleryStep: 'hover-C-soft',
@@ -49,6 +50,9 @@ export type SoundEffect = keyof typeof SE_FILES;
 type Layer = { sound: SoundEffect; delayMs?: number; gain?: number; durationMs?: number };
 export type SoundTake = SoundEffect | readonly Layer[];
 export type SoundCue = SoundTake | { choices: readonly SoundTake[] };
+
+// 4音目の余韻まで。5音目は約2.52秒から。
+export const TURN_REWIND_SE: SoundTake = [{ sound: 'timeAbility' }, { sound: 'rewindClock', durationMs: 2250 }];
 
 // 状態名の出現、効果の発動、新たな付着は別々のタイミングで鳴らす。
 const slimeInfestations: StatusEffect[] = [
@@ -212,6 +216,7 @@ export const SE_MIX: Partial<Record<SoundEffect, Mix>> = {
   torrent: { gain: 0.8 }, slimyRise: { gain: 0.8 },
   waterWall: { gain: 0.79 }, colonyCall: { gain: 0.95 }, twinVortex: { gain: 0.77 }, boilingSea: { gain: 0.78 },
   // 持ち込み音源は合成音より大きいので、原音を維持して再生側で合わせる。
+  timeAbility: { gain: 0.06 }, rewindClock: { gain: 0.11 },
   machineIdle: { gain: 0.86 },
   machinePiston: {
     gain: 0.094,

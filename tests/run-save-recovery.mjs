@@ -434,9 +434,11 @@ try {
   assert.deepEqual(h.deck.discardPile.map(card => card.uid), state.deck.hand.map(card => card.uid));
   // Exercise live turn capture and the same scene restart as Ctrl+Z, without writing a save.
   const methods = ['init','rememberTurnStart','captureBattleState','persistRunVitals','remainingPlayerStatuses',
-    'canCaptureBattleSave','canRequestBattleAction','rewindTurn'].map(name=>member(name).getText(source)).join('\n');
+    'canCaptureBattleSave','canRequestBattleAction','waitForBattleUi','rewindTurn'].map(name=>member(name).getText(source)).join('\n');
   const rewindCode = ts.transpileModule('class Battle { '+methods+' }',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-  const deps = { ...m, BGM:{state:{id:'battle'}}, isNavigationInProgress:()=>false };
+  let rewindEffects = 0;
+  const deps = { ...m, BGM:{state:{id:'battle'}}, isNavigationInProgress:()=>false,
+    playTurnRewind:(_scene, restore)=>{rewindEffects++; restore();} };
   const Battle = new Function(...Object.keys(deps),rewindCode+';return Battle;')(...Object.values(deps));
   const battle = new Battle();
   let restart;
@@ -465,15 +467,34 @@ try {
     const data=restart; restart=undefined;
     battle.init(data);
     assert.equal(battle.restartBgm,false,'rewinding should not restart the same music');
-    Object.assign(battle,{cardsPlayedThisTurn:data.resumeState.cardsPlayedThisTurn,canEndTurn:true,isAnimating:false});
+    Object.assign(battle,{cardsPlayedThisTurn:data.resumeState.cardsPlayedThisTurn,canEndTurn:true,isAnimating:false,
+      isPlayerTurn:true,handInputLocked:false,portraitTouchBusy:false,isGameOver:false,cardTactics:undefined});
     clock.restore(data.resumeState.statusRuntime,[player,...enemies]);
     return data.resumeState;
   };
   clock.restore(state.statusRuntime,[player,...enemies]);
   battle.cardsPlayedThisTurn=state.cardsPlayedThisTurn;
   assert.equal(battle.rewindTurn(),false,'no earlier history immediately after loading');
+  assert.equal(rewindEffects,0);
+  for (const activity of [
+    {isPlayerTurn:false,canEndTurn:false,isAnimating:true},
+    {isAnimating:true,cardTactics:{}},
+    {portraitTouchBusy:true},
+    {isGameOver:true,canEndTurn:false},
+  ]) {
+    Object.assign(battle,activity);
+    assert.equal(battle.rewindTurn(),true);
+    assert.deepEqual(resume(),state,'mid-action rewind returns to the loaded checkpoint even with no additional play');
+  }
+  // Enemy turn ended, but the new hand and start effects have not finished.
+  clock.advance(player,enemies,0);
+  Object.assign(battle,{cardsPlayedThisTurn:0,canEndTurn:false,handInputLocked:true});
+  assert.equal(battle.rewindTurn(),true);
+  assert.deepEqual(resume(),state);
+  const effectsBeforeCard = rewindEffects;
   battle.cardsPlayedThisTurn++;
   assert.equal(battle.rewindTurn(),true);
+  assert.equal(rewindEffects,effectsBeforeCard+1);
   assert.deepEqual(resume(),state,'an additional play rewinds to the exact mid-turn save');
   assert.equal(battle.rewindTurn(),false,'restoring the save preserves its original card count');
   advance();
@@ -495,11 +516,17 @@ try {
   const removed=deck.hand.pop();
   m.RUN_STATE.battleLogs.push({id:99,text:'played',kind:'system'});
   battle.isAnimating=true;
-  assert.equal(battle.rewindTurn(),false);
-  battle.isAnimating=false;
-  assert.equal(battle.rewindTurn(),true);
+  let continueOldAction=false,finishOldUi;
+  void battle.waitForBattleUi(new Promise(resolve=>{finishOldUi=resolve;})).then(()=>{continueOldAction=true;});
+  assert.equal(battle.rewindTurn(),true,'interrupt an active card or damage animation');
   assert.equal(battle.rewindTurn(),false,'only one restart per frame');
   const current=resume();
+  const oldRuntime = battle.statusRuntime;
+  battle.statusRuntime = new m.StatusRuntime();
+  finishOldUi();
+  await Promise.resolve(); await Promise.resolve();
+  assert.equal(continueOldAction,false,'a late UI completion cannot advance the restored battle');
+  battle.statusRuntime = oldRuntime;
   assert.equal(current.turn,turn);
   assert.equal(current.player.energy,turn);
   assert.equal(current.deck.hand.at(-1).uid,removed.uid);
