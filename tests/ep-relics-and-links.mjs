@@ -15,13 +15,15 @@ const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, 
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['showHealNumber', 'effectAmount', 'intentPlayerEpDamagePreview', 'intentEffectTotal', 'presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'applyExclusiveStatus', 'highestStatusInGroup', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'finalEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
-const methods = [...names, 'registerPlayerOrgasmInCycle', 'resolveFlavorLines', 'flashPlayerPeak'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
+const methods = [...names, 'nextPlayerEpRecoveryValue', 'playerOrgasmRecoveryValueAfterReserveEffects',
+  'setPlayerEpReserveValue', 'statusEffectAmount', 'registerPlayerOrgasmInCycle', 'resolveFlavorLines', 'flashPlayerPeak'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const motionServer = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const { EpHeartBudget } = await motionServer.ssrLoadModule('/src/models/epHeartMotion.ts');
 await motionServer.close();
 const sounds = [];
-const deps = { ...m, BATTLE_EFFECT_FONT:'test', ignorePortraitHoverOcclusion:()=>{}, playSe: key => sounds.push(key), ORGASM_CONTINUOUS_PLAYER_HP_DAMAGE_LIMIT: 10, PORTRAIT_SCREEN_REGION: { x: 0, y: 0, width: 640, height: 720 }, MAX_HAND_SIZE: 10, EpHeartBudget, portraitEpOriginKeys: parts => parts, portraitEpOrigin: () => ({x:0,y:0}), epHeartCountsByOrigin: (parts, count) => parts.map(() => count), EP_HEART_EFFECT: {singlePartMaxCount:20,multiPartMaxCount:10}, l: m.text, makeEffect, PLAYER_EFFECT_X: 0, PLAYER_VISUAL_X: 0, PLAYER_VISUAL_Y: 0, SCREEN_HEIGHT: 720, ORGASM_FLASH_CYCLE_DURATION: 120, ORGASM_BASE_FLASH_COUNT: 5, ORGASM_CONTINUOUS_ONE_FLASH_THRESHOLD: 5, ORGASM_CONTINUOUS_SPEED_MULTIPLIER: 1.1 };
+const deps = { ...m, Phaser: { Math: { Clamp: (n, min, max) => Math.min(max, Math.max(min, n)) } }, BAR_WIDTH: 100,
+  BATTLE_EFFECT_FONT:'test', ignorePortraitHoverOcclusion:()=>{}, playSe: key => sounds.push(key), ORGASM_CONTINUOUS_PLAYER_HP_DAMAGE_LIMIT: 10, PORTRAIT_SCREEN_REGION: { x: 0, y: 0, width: 640, height: 720 }, MAX_HAND_SIZE: 10, EpHeartBudget, portraitEpOriginKeys: parts => parts, portraitEpOrigin: () => ({x:0,y:0}), epHeartCountsByOrigin: (parts, count) => parts.map(() => count), EP_HEART_EFFECT: {singlePartMaxCount:20,multiPartMaxCount:10}, l: m.text, makeEffect, PLAYER_EFFECT_X: 0, PLAYER_VISUAL_X: 0, PLAYER_VISUAL_Y: 0, SCREEN_HEIGHT: 720, ORGASM_FLASH_CYCLE_DURATION: 120, ORGASM_BASE_FLASH_COUNT: 5, ORGASM_CONTINUOUS_ONE_FLASH_THRESHOLD: 5, ORGASM_CONTINUOUS_SPEED_MULTIPLIER: 1.1 };
 const Harness = new Function(...Object.keys(deps), code + ';return Harness;')(...Object.values(deps));
 
 test('same-event relics start presentation on application while their effects keep source order', async () => {
@@ -738,6 +740,63 @@ test('card EP totals include shared and retaliation damage but exclude relic-ori
     const s=fresh();s.cardEpTotals={player:0,enemy:0};share(s, s.enemy);
     await s.applyEffectEpDamage(makeEffect('epDamage','player',3),s.player,3,context(s,{source}),result());
     assert.deepEqual(s.cardEpTotals,source==='card'?{player:3,enemy:3}:{player:0,enemy:0});
+  }
+});
+
+test('fatal and subsequent peaks reset to the previewed floor, including after the burst HP cap', async () => {
+  for (const [id, reduction] of [['MultipleOrgasms', 1], ['OrgasmsHell', 1], ['MultipleOrgasmsTorture', 2]]) {
+    const s = fresh();
+    s.player.maxEp = 10;
+    s.player.hp = 1;
+    s.player.addStatus(id);
+    s.playerEpReserveValue = 7;
+    s.epDamageDepth = 1;
+    delete s.nextPlayerEpRecoveryValue;
+    delete s.playerOrgasmRecoveryValueAfterReserveEffects;
+    delete s.resolveRegularPlayerOrgasm;
+    const definition = STATUS_DESCRIPTIONS[id];
+    const trigger = definition.triggers.find(t => t.timing === EFFECT_TIMINGS.PlayerOrgasm);
+    const entry = { status: id, definition, trigger, owner: s.player };
+    s.statusTriggersForTiming = () => [entry];
+    s.runStatusTriggersForTiming = async timing => {
+      if (timing === EFFECT_TIMINGS.PlayerOrgasm) await s.executeStatusTriggerEffects(entry);
+      return [];
+    };
+    for (const name of ['registerPlayerOrgasmInCycle', 'setPlayerEpReserveWidth', 'setEpFillImmediate',
+      'showBlockResultEffect', 'showHpDamageBarChip', 'flashPlayer', 'addHpDamageBattleLog']) s[name] = () => {};
+    let preview;
+    s.flashPlayerPeak = async (_, value) => { preview = value; };
+    s.animatePlayerEpReserveTo = async value => { preview = value; };
+    const burst = new m.OrgasmPresentation();
+    for (const ordinal of [0, 1, 11]) {
+      s.player.ep = 10;
+      const before = s.playerEpReserveValue;
+      if (!ordinal) await s.resolveRegularPlayerOrgasm(1, 1, false);
+      else {
+        burst.ordinal = ordinal;
+        await s.resolveContinuousPlayerOrgasm(24, burst, []);
+      }
+      assert.equal(s.player.hp, 0);
+      assert.equal(preview, before + 1 - reduction);
+      assert.equal(s.player.ep, preview, id + ' step ' + ordinal);
+      assert.equal(s.playerEpReserveValue, preview);
+    }
+  }
+});
+
+test('defeat skips unrelated effects and preserves turn conditions on EP floor reductions', async () => {
+  const s = fresh();
+  s.isPlayerTurn = false;
+  s.setPlayerEpReserveWidth = () => {};
+  s.orgasmPresentation = new m.OrgasmPresentation();
+  const effects = [makeEffect('hpDamage','player',1), makeEffect('hpHeal','player',4),
+    makeEffect('epReserveHeal','player',3,{onlyDuringPlayerTurn:true}), makeEffect('epReserveHeal','player',1)];
+  for (const timing of [EFFECT_TIMINGS.PlayerOrgasm, EFFECT_TIMINGS.TurnStart]) {
+    s.player.hp = 1;
+    s.playerEpReserveValue = 7;
+    await s.executeEffects(effects, context(s,{source:'status',statusTrigger:{timing,effects}}));
+    assert.equal(s.player.hp,0);
+    assert.equal(s.playerEpReserveValue,timing === EFFECT_TIMINGS.PlayerOrgasm ? 6 : 7);
   }
 });
 

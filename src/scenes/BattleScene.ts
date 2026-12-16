@@ -2253,7 +2253,9 @@ export class BattleScene extends Phaser.Scene {
     const orderedEffects = enemyAction ? this.effectsByPriority(effects, effect =>
       effect.kind === 'status' && effect.target === 'self' && effect.status && this.isIntrudedStatus(effect.status) ? 0 : 1,
     ) : effects;
+    let finishEpResetOnly = false;
     for (const effect of orderedEffects) {
+      if (finishEpResetOnly && (effect.kind !== 'epReserveHeal' || effect.target !== 'player')) continue;
       // An orgasm-triggered counter can defeat the actor before its remaining effects.
       if (enemyAction && context.actor.isDefeated) break;
       if (context.skipEffectKinds?.has(effect.kind)) {
@@ -2268,7 +2270,10 @@ export class BattleScene extends Phaser.Scene {
       await this.flushComboActions(result);
 
       if (this.player.isDefeated) {
-        break;
+        // Remaining EP damage still resolves after a lethal hit. Finish this
+        // peak's floor adjustment with the usual conditions and stack rules.
+        if (context.statusTrigger?.timing !== EFFECT_TIMINGS.PlayerOrgasm) break;
+        finishEpResetOnly = true;
       }
     }
 
