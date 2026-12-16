@@ -29,13 +29,42 @@ function setup() {
   };
   scene.tweens = {add: config => {returns.push(config);return {stop(){}};}};
 
-  const api = new Function('exports','performance','requestAnimationFrame','cancelAnimationFrame','paintSelection',code+';return {...exports,holdPaint};')(
-    {}, {now:()=>now}, f=>{frames.add(f);return f;}, f=>frames.delete(f),
+  const api = new Function('SCREEN_WIDTH','SCREEN_HEIGHT','exports','performance','requestAnimationFrame','cancelAnimationFrame','paintSelection',code+';return {...exports,holdPaint};')(
+    1280,720,{}, {now:()=>now}, f=>{frames.add(f);return f;}, f=>frames.delete(f),
     () => ({blackout:()=>calls.push('black'),hold:parent=>hold(button,{width:80,height:40},parent,{strokes:[],w:80}),paint:(p,dark)=>calls.push(['paint',p,dark]),reveal:p=>calls.push(['reveal',p]),remove:()=>calls.push('clear')}));
   const hold = api.holdPaint;
   const step = ms => {now+=ms;for(const f of [...frames]){frames.delete(f);f(now);}};
   return {api,scene,button,target,step,calls,returns,removed};
 }
+
+test('initial title holds black for the button paint, reveals from the sigil and releases the cover',()=>{
+  const {api,scene,step,removed}=setup();
+  const fills=[], gradients=[];
+  const context={
+    scale(){},clearRect(){},
+    fillRect(...rect){fills.push([this.fillStyle,...rect])},
+    createRadialGradient(...args){gradients.push(args);return {addColorStop(){}}},
+  };
+  scene.textures.createCanvas=key=>({key,context,refresh(){}});
+  const cover=Object.assign(new EventEmitter(),{
+    setDisplaySize(w,h){assert.deepEqual([w,h],[1280,720]);return this},
+    destroy(){this.emit('destroy')},
+  });
+  scene.add={image:(x,y,key)=>{cover.key=key;return cover}};
+  const tick=ms=>{step(ms);scene.events.emit('update')};
+  step(900);
+  const x=686,y=938*1280/1920;
+  api.revealInitialBackground(scene,{x,y},900);
+  tick(175);
+  assert.deepEqual(fills,[['#000',0,0,1280,720]]);
+  tick(150);
+  const outer=0.75*(Math.hypot(x,y)+170);
+  assert.deepEqual(gradients,[[x,y,outer-170,x,y,outer]]);
+  assert.deepEqual(removed,[]);
+  tick(150);
+  assert.deepEqual(removed,[cover.key]);
+  assert.equal(scene.events.listenerCount('update'),0);
+});
 
 test('ordinary events stay immediate, only panel opens wait for paint and reject repeated activation',()=>{
   const {api,scene,button,step,calls}=setup();
@@ -319,7 +348,8 @@ test('the title sigil reveals once from the pulse centre and stays interactive a
     add:t=>{assert.equal(t.targets,touch);assert.equal(fade,undefined);fade=t},
   }};
   const setup=new Function('exports',...Object.keys(inputs),code+';return exports.createTitleBackground;')({},...Object.values(inputs));
-  setup(scene,()=>open);
+  const sigil=setup(scene,()=>open);
+  assert.deepEqual(sigil,{x:zone.x,y:zone.y});
   tap();assert.deepEqual(calls,[]);
   const p={button:0,downTime:1};
   assert.equal(bodyInput.useHandCursor,true);

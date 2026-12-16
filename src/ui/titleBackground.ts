@@ -75,7 +75,7 @@ function followTitleBackground(scene: Phaser.Scene, root: Phaser.GameObjects.Con
   });
 }
 
-export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boolean, firstVisit = false): void {
+export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boolean, firstVisit = false) {
   const root = scene.add.container(0, 0);
   // Keep the original 1920 x 1080 composition centred at its authored scale.
   const scale = W / 1920;
@@ -165,4 +165,5 @@ export function createTitleBackground(scene: Phaser.Scene, canTouch: () => boole
     reveal?.cancel();
     voice.dispose();
   });
+  return { x, y };
 }

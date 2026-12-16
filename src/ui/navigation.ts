@@ -118,6 +118,45 @@ const panelPaints = new WeakMap<Phaser.Scene, Set<(scope: Scope) => void>>();
 const cancelPaint = new WeakMap<Button, Action>();
 let nextPaint = 0;
 
+// Logical screen pixels. The boot cover and the menu transition share this curve.
+const REVEAL_EDGE = 170;
+function revealRadius(cx: number, cy: number, progress: number): number {
+  const radius = Math.hypot(Math.max(cx, SCREEN_WIDTH - cx), Math.max(cy, SCREEN_HEIGHT - cy));
+  return (1 - (1 - progress) ** 2) * (radius + REVEAL_EDGE);
+}
+
+/** Cover the initial background below the live logo. Only the soft gradient needs a texture. */
+export function revealInitialBackground(scene: Phaser.Scene, origin: { x: number; y: number }, start: number): void {
+  const scale = 0.25;
+  const texture = scene.textures.createCanvas('initial-cover-' + nextPaint++, SCREEN_WIDTH * scale, SCREEN_HEIGHT * scale)!;
+  const ctx = texture.context;
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+  texture.refresh();
+  const cover = scene.add.image(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, texture.key).setDisplaySize(SCREEN_WIDTH, SCREEN_HEIGHT);
+  const { x, y } = origin;
+  const update = () => {
+    const elapsed = performance.now() - start - PAINT_MS;
+    if (elapsed <= 0) return;
+    if (elapsed >= REVEAL_MS) { cover.destroy(); return; }
+    const outer = revealRadius(x, y, elapsed / REVEAL_MS);
+    // Canvas disallows a negative radius. Match the CSS mask's partially opaque centre at first.
+    const fade = ctx.createRadialGradient(x, y, Math.max(0, outer - REVEAL_EDGE), x, y, outer);
+    fade.addColorStop(0, 'rgba(0,0,0,' + Math.max(0, 1 - outer / REVEAL_EDGE) + ')');
+    fade.addColorStop(1, '#000');
+    ctx.clearRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+    texture.refresh();
+  };
+  scene.events.on('update', update);
+  cover.once('destroy', () => {
+    scene.events.off('update', update);
+    scene.textures.remove(texture.key);
+  });
+}
+
 // The keyboard and pointer controls share the same modal boundaries. A nested
 // page keeps the outer button selected until its original scope returns.
 export function syncPanelScope(scene: Phaser.Scene, scope: Scope): void {
@@ -243,7 +282,6 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
   window.addEventListener('resize', fit);
   document.body.append(layer);
   let held = false;
-  const radius = Math.hypot(Math.max(cx, SCREEN_WIDTH - cx), Math.max(cy, SCREEN_HEIGHT - cy));
   return {
     blackout() {
       shade.style.background = '#000';
@@ -260,8 +298,8 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
       if (darken) shade.style.opacity = String(Math.min(1, progress * 1.25));
     },
     reveal(progress: number) {
-      const edge = 170 * scale;
-      const outer = (1 - (1 - progress) ** 2) * (radius * scale + edge);
+      const edge = REVEAL_EDGE * scale;
+      const outer = revealRadius(cx, cy, progress) * scale;
       layer.style.maskImage = `radial-gradient(circle at ${cx * 100 / SCREEN_WIDTH}% ${cy * 100 / SCREEN_HEIGHT}%, transparent ${outer - edge}px, black ${outer}px)`;
     },
     hold(parent: Scope) {
