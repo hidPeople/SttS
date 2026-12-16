@@ -281,7 +281,7 @@ test('the pointer may cross the anchor gap and a child tip, then dismiss the bra
 
 test('the paper captures presses, releases and scroll events but lets term navigation receive moves', () => {
   const code = ts.transpileModule(fs.readFileSync('src/ui/tipPanel.ts', 'utf8')
-    .replace(/^import [^\r\n]*;\r?$/gm, '').replace('export class', 'class'),
+    .replace(/^import [^\r\n]*;\r?$/gm, '').replace(/^export /gm, ''),
     { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
   class Image extends EventEmitter {
     setOrigin() { return this; }

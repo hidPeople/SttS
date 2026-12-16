@@ -293,7 +293,7 @@ export const help = {
     hpDrainProgress: '状態中に成功したHPドレインの回数で変化・解除。nextStatusなしなら解除。変化した先の回数は0から始まります。',
     count: '必要な回数。hpDrainProgressでは1以上の整数を指定します。',
     nextStatus: '指定回数に達した時に変化する状態。省略すると元の状態を解除します。',
-    ENEMY_INTENT_TEXT: '敵行動予告の文字サイズ（px）。fontSizeは行動名・区切り、numberFontSizeは攻撃・自傷のダメージ数値です。',
+    ENEMY_INTENT_TEXT: '敵行動予告の文字サイズ（px）。fontSizeは行動名・区切り、selfはその70%、numberFontSizeは攻撃・自傷のダメージ数値です。',
     numberFontSize: '敵行動予告の数値部分の文字サイズ（px）。初期値28。',
     ENEMY_INTENT_COLORS: '敵の行動予告と行動詳細Tipsの数値色。hpDamageはHP用、epDamageはEP用。プレイヤーへの攻撃と敵自身の自傷で共通。#RRGGBBで指定します。',
     PLAYER_PORTRAIT_FLASH: 'プレイヤー立ち絵の点滅。通常Tintで色を重ね、透明度を変えずに元画像へ戻します。連続絶頂では点灯時間が周期に比例して短くなります。',
@@ -483,7 +483,7 @@ export function explain(key, schema, property, declaration) {
         sigilTurnedOn:'4回目以降の淫紋タッチで1区間再生し、ベースボイスに戻ります。',
         touchBTurnedOn:'背景が変わった後のBタッチで1区間再生し、ベースボイスに戻ります。',
     })[key] : declaration === 'RIBBON_HUD' ? ribbonHelp[key] : declaration === 'VOICE_COOLDOWN' ? ({
-        bands:'指標の下限が高い順に並べます。どれにも該当しないときは無音になります。',
+        bands:'指標の下限が高い順に並べます。該当なしなら無音です。絶頂終了区間の後に無音へ戻る場合は指標に関係なく末尾の行を使います。',
         files:'再生順に指定します。同じ音源を続けると、その数だけ連続した区間を流します。',
     })[key] : undefined;
     return [specific ?? help[key] ?? `${key} を設定します。選択肢・構造は本体の型定義から自動取得しています。`, property?.doc, `型: ${schema?.name ?? 'TypeScript式'}`, property?.origin ? `定義: ${property.origin}` : ''].filter(Boolean).join('\n');

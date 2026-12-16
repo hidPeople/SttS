@@ -32,8 +32,14 @@ function breathCuts(file:string, count:number, duration:number):Cut[] {
   return cuts;
 }
 
-export function cooldownCuts(source:string, direct:boolean, duration:(file:string)=>number|undefined) {
-  const {files,release} = cooldownRoute(source,direct);
+export type CooldownOrigin = 'base' | 'ep' | 'peakEnd';
+
+export function cooldownCuts(source:string, origin:CooldownOrigin, duration:(file:string)=>number|undefined) {
+  // The ending already winds down. Use only the lightest configured band, regardless of the peak track.
+  const {bands} = VOICE_COOLDOWN;
+  const {files,release} = origin === 'peakEnd'
+    ? {files:bands[bands.length-1]?.files ?? [], release:[]}
+    : cooldownRoute(source,origin === 'base');
   const result:(Cut & {event:'gaggedRelease'|'cooldown'})[] = [];
   function append(event:'gaggedRelease'|'cooldown', pool:Cut[]) {
     if (pool.length) result.push({...pool[Math.floor(Math.random()*pool.length)],event});

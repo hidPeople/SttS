@@ -3,7 +3,7 @@ import { BASE_VOICE_PROFILES } from '../data/baseVoice';
 import { VICTORY_DEFAULT_VOICE, type VoiceEvent } from '../data/voices';
 import { audioGain, USER_SETTINGS } from '../models/userSettings';
 import { voiceAllowed, selectBaseVoices, selectVoicePool, type VoiceChoice, type VoiceFacts } from '../models/voiceSelection';
-import { cooldownCuts } from '../models/voiceCooldown';
+import { cooldownCuts, type CooldownOrigin } from '../models/voiceCooldown';
 import { gameAudioContext } from './bgm';
 import { peakGroups, type PeakCut, type PeakPhase } from '../models/peakTiming';
 
@@ -28,6 +28,7 @@ export class BattleVoice {
   private current?: Playing;
   private previousPeak?: {file:string; start:number; end?:number};
   private baseHolds = 0;
+  private pendingPeakEnd?: string;
   private base: VoiceChoice[] = [];
   private baseKey = '';
   private baseIntensity?: number;
@@ -96,6 +97,19 @@ export class BattleVoice {
         this.scheduleRelease(this.current);
       }
       return;
+    }
+    // An ending may finish during turn-start consumption. Wait for its final base selection.
+    if (this.pendingPeakEnd) {
+      const source = this.pendingPeakEnd;
+      this.pendingPeakEnd = undefined;
+      if (this.canCoolDown(currentFacts ?? this.facts('base'))) {
+        const remaining = this.cooldownClips(source, 'peakEnd');
+        const next = remaining.shift();
+        if (next) {
+          this.playClip(next, undefined, false, remaining);
+          return;
+        }
+      }
     }
     if (this.base.length) {
       const facts = currentFacts ?? this.facts('base');
@@ -195,6 +209,12 @@ export class BattleVoice {
     }
     return this.playClip({choice,event,offset,range,ending},hit,fromBase);
   }
+  private cooldownClips(source: string, origin: CooldownOrigin): VoiceClip[] {
+    const cooldownFrom = origin === 'peakEnd' ? { peakEnd: source } : source;
+    return cooldownCuts(source, origin, file => this.files[file]?.duration).map(({ event, file, start, end }) => ({
+      event, choice: { file, cooldownFrom }, offset: start, range: { start, end },
+    }));
+  }
   private playClip(clip: VoiceClip, hit?: symbol, fromBase = false, remaining: VoiceClip[] = []): Playing {
     const {choice,event} = clip;
     const playback: Playing = {...clip,file:choice.file,action:this.action,hit,released:false,fromBase};
@@ -203,12 +223,11 @@ export class BattleVoice {
       if (this.current !== playback) return;
       if (error) console.warn('Voice playback failed', playback.file, error);
       this.clear();
-      if (!error && this.canCoolDown(this.facts('base'))) {
+      if (!error && event === 'peak' && playback.ending) {
+        this.pendingPeakEnd = playback.file;
+      } else if (!error && this.canCoolDown(this.facts('base'))) {
         if (playback.released && (event === 'base' || fromBase)) {
-          const cuts = cooldownCuts(playback.file,event === 'base',file => this.files[file]?.duration);
-          remaining = cuts.map(({event,file,start,end}) => ({
-            event,choice:{file,cooldownFrom:playback.file},offset:start,range:{start,end},
-          }));
+          remaining = this.cooldownClips(playback.file, event === 'base' ? 'base' : 'ep');
         }
         const next = remaining.shift();
         if (next) {
@@ -252,6 +271,7 @@ export class BattleVoice {
     p.stream?.release(cues[p.file].stops);
   }
   private clear() {
+    this.pendingPeakEnd = undefined;
     this.current?.stream?.stop();
     this.current = undefined;
   }

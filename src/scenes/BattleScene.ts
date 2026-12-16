@@ -4,7 +4,7 @@ import { isNavigationInProgress, startScreen } from '../ui/navigation';
 import { playSe, repeatSe, loopIntentSe, type IntentSoundHistory } from '../platform/soundEffects';
 import { BLOCK_SOUND_GAP_MS, SE_MIX, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, STATUS_REMOVAL_SOUNDS, impactSound, intentAttackSound, intentSound } from '../data/soundEffects';
 import { passiveCardEpBonus } from '../models/passiveEffects';
-import { TipPanel } from '../ui/tipPanel';
+import { STATUS_TIP_COLOR, TipPanel } from '../ui/tipPanel';
 import { BattleLogPaper } from '../ui/battleLogPaper';
 import { battleBgm } from '../models/bgm';
 import { openAudioSettings } from '../ui/audioSettings';
@@ -37,7 +37,7 @@ import { bindPortraitTouch } from '../ui/portraitTouch';
 import type { PortraitTouchBOrigin, PortraitTouchHit } from '../models/portraitTouch';
 import { PORTRAIT_TOUCH } from '../data/portraitTouch';
 import { BATTLE_EFFECT_FONT, GAME_FONT } from '../ui/fonts';
-import { STATUS_LABEL_COLORS, StatusLabels, statusLabelAnchor } from '../ui/statusLabels';
+import { StatusLabels, statusLabelAnchor } from '../ui/statusLabels';
 import { enemySpriteAssets, commonBattleSprites } from '../models/sceneAssets';
 import { characterPortraitAssets, portraitGalleryId } from '../models/portraitAssets';
 import { PortraitLoading } from '../models/portraitLoading';
@@ -182,6 +182,8 @@ type CardEffectSegment = {
   color?: string;
   term?: CardTerm;
 };
+
+type IntentSegment = CardEffectSegment & { small?: boolean; startsSelf?: boolean };
 
 type CardEffectLine = CardEffectSegment[];
 
@@ -9095,10 +9097,10 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private enemyIntentDisplay(intent: ReturnType<Enemy['currentIntent']>, enemy = this.enemy): { segments: CardEffectSegment[] } {
-    const segments: CardEffectSegment[] = [{
+  private enemyIntentDisplay(intent: ReturnType<Enemy['currentIntent']>, enemy = this.enemy): { segments: IntentSegment[] } {
+    const segments: IntentSegment[] = [{
       text: localize(intent.label) + ' ',
-      color: intent.causedByStatus || intent.causedByRelic ? STATUS_LABEL_COLORS.pink : undefined,
+      color: intent.causedByStatus || intent.causedByRelic ? STATUS_TIP_COLOR : undefined,
     }];
 
     const rawHpDamage = this.intentEffectTotal(intent, enemy, 'hpDamage', 'player');
@@ -9120,10 +9122,11 @@ export class BattleScene extends Phaser.Scene {
     const selfHpDamage = this.intentEffectTotal(intent, enemy, 'hpDamage', 'self');
     const selfEpDamage = this.intentEffectTotal(intent, enemy, 'epDamage', 'self');
     if (selfHpDamage > 0 || selfEpDamage > 0) {
-      segments.push({ text: ' / self ' });
+      segments.push({ text: segments.length > 1 ? ' (' : '(', startsSelf: true }, { text: 'self ', small: true });
       if (selfHpDamage > 0) segments.push({ text: String(selfHpDamage), color: ENEMY_INTENT_COLORS.hpDamage });
       if (selfHpDamage > 0 && selfEpDamage > 0) segments.push({ text: ' / ' });
       if (selfEpDamage > 0) segments.push({ text: `+${selfEpDamage}`, color: ENEMY_INTENT_COLORS.epDamage });
+      segments.push({ text: ')' });
     }
 
     return {
@@ -9167,9 +9170,30 @@ export class BattleScene extends Phaser.Scene {
       }, 0);
   }
 
+  private layoutIntentSegments(labels: Phaser.GameObjects.Text[], selfStart: number): number {
+    let width = 0;
+    let trailing = 0;
+    labels.forEach((label, index) => {
+      // Count both literal spaces and the margins Phaser adds around each outlined glyph.
+      if (selfStart >= 0 && index >= selfStart - 1) {
+        const metrics = label.context.measureText(label.text);
+        const inset = label.style.strokeThickness / 2;
+        if (index >= selfStart) {
+          const gap = trailing + inset - metrics.actualBoundingBoxLeft;
+          width -= Math.max(0, Math.min(Math.round(gap / 2), Math.floor(gap - 2)));
+        }
+        trailing = label.width - inset - metrics.actualBoundingBoxRight;
+      }
+      label.setX(width);
+      width += label.width;
+    });
+    for (const label of labels) label.setX(label.x - width / 2);
+    return width;
+  }
+
   private renderEnemyIntentText(
     view: EnemyView,
-    segments: CardEffectSegment[],
+    segments: IntentSegment[],
     color: string,
     visible = true,
     backgroundColor = CRAYON_COLORS.hpIntent,
@@ -9193,7 +9217,8 @@ export class BattleScene extends Phaser.Scene {
     const textObjects = segments.map((segment) => {
       const text = this.add.text(0, 0, segment.text, {
         fontFamily: GAME_FONT,
-        fontSize: /^\d+(?:\.\d+)?$/.test(segment.text) ? ENEMY_INTENT_TEXT.numberFontSize : ENEMY_INTENT_TEXT.fontSize,
+        fontSize: segment.small ? Math.round(ENEMY_INTENT_TEXT.fontSize * 0.7)
+          : /^\d+(?:\.\d+)?$/.test(segment.text) ? ENEMY_INTENT_TEXT.numberFontSize : ENEMY_INTENT_TEXT.fontSize,
         fontStyle: segment.bold ? 'bold' : 'normal',
         color: segment.color ?? color,
         stroke: Phaser.Display.Color.IntegerToColor(backgroundColor).rgba,
@@ -9202,7 +9227,7 @@ export class BattleScene extends Phaser.Scene {
       text.setOrigin(0, 0.5);
       return text;
     });
-    const totalWidth = textObjects.reduce((sum, text) => sum + text.width, 0);
+    const totalWidth = this.layoutIntentSegments(textObjects, segments.findIndex(segment => segment.startsSelf));
     // Clamp only the lettering; the crayon strokes may extend beyond the screen.
     const scale = totalWidth > SCREEN_WIDTH ? SCREEN_WIDTH / totalWidth : 1;
     const halfWidth = totalWidth * scale / 2;
@@ -9220,12 +9245,6 @@ export class BattleScene extends Phaser.Scene {
       bg.setName('intent-paint').setOrigin(0.5);
       container.add(bg);
     }
-
-    let x = -totalWidth / 2;
-    textObjects.forEach((text) => {
-      text.setX(x);
-      x += text.width;
-    });
 
     container.add(textObjects);
   }

@@ -3,6 +3,7 @@ import type { BattleVoice } from '../platform/battleVoice';
 import { BASE_VOICE_PROFILES } from '../data/baseVoice';
 
 export function selectedVoiceConditions(choice: VoiceChoice): string[] {
+  if (typeof choice.cooldownFrom === 'object') return [`絶頂終了後 ／ ${choice.cooldownFrom.peakEnd}`];
   if (choice.cooldownFrom) return [`指標 ${BASE_VOICE_PROFILES[choice.cooldownFrom].intensity} ／ ${choice.cooldownFrom}`];
   if (choice.baseTarget) {
     const t = choice.baseTarget;

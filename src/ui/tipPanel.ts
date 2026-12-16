@@ -18,6 +18,7 @@ import { GAME_FONT } from './fonts';
 import { paintCanvasText } from './canvasUiText';
 import { TOOLTIP_LAYOUT, tooltipPosition, wrapTextSegments } from './textLayout';
 
+export const STATUS_TIP_COLOR = '#ffaace';
 let nextTexture = 0;
 const resolution = 2;
 const inset = TOOLTIP_LAYOUT.screenMargin;
@@ -222,7 +223,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
         else if (effect) ctx.fillStyle = valueColors[effect].tip;
         else if (cardLink) ctx.fillStyle = this.light ? '#78579c' : '#dbc2ff';
         else if (this.light) ctx.fillStyle = tutorialLink ? '#20658e' : '#242026';
-        else if (span.term) ctx.fillStyle = span.term.startsWith('part:') || span.term.startsWith('inline:') || span.term in CARD_SYSTEM_TERMS ? '#99d6ff' : '#ffaace';
+        else if (span.term) ctx.fillStyle = span.term.startsWith('part:') || span.term.startsWith('inline:') || span.term in CARD_SYSTEM_TERMS ? '#99d6ff' : STATUS_TIP_COLOR;
         else ctx.fillStyle = span.secondary ? '#f4c5d9' : '#fff9fc';
         paintCanvasText(ctx, span.text, x, y + rowHeight / 2, font + (span.heading ? 2 : 0), !!span.heading, resolution, span.defeatMarkHeading);
         if (span.term && (!this.light || cardLink || tutorialLink)) this.links.push({ id: span.term, box: new Phaser.Geom.Rectangle(x, y, width, font + 7) });

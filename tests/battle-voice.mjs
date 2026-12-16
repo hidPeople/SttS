@@ -179,7 +179,7 @@ test('cooldown matches the comparison routes and uses source intensity for all r
       candidates.filter(c => (c.file === file(43)) === (BASE_VOICE_PROFILES[file(id)].intensity >= 50)));
   }
   const tracks = load('voiceSilence').tracks;
-  const cuts = cooldownCuts(file(37),true,f => tracks[f].durationMs);
+  const cuts = cooldownCuts(file(37),'base',f => tracks[f].durationMs);
   assert.deepEqual(cuts.map(c=>c.file),[43,15,14].map(file));
   const double = cuts[1];
   assert.ok(index[double.file].starts.includes(double.start));
@@ -490,6 +490,46 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   await flush();
   assert.ok(chain.playback.choice.file.startsWith('49_'));
   chain.dispose();
+
+  // The next turn can consume the last stack either side of the audio ending.
+  for (const mode of ['silent','duringHold','newBase','interrupted','gagged']) {
+    const facts = {Aftershocks:1};
+    const player = new BattleVoice(()=>facts,files);
+    t.after(()=>player.dispose());
+    const clips=[];
+    player.onPlaybackStarted(c=>clips.push(c));
+    player.play('peak',{MultipleOrgasms:1},Symbol())?.();
+    player.refreshBase();
+    await flush();
+    const main = player.playback;
+    assert.ok(main.ending);
+    await advance((main.range.end-main.offset)/1000+.01);
+    assert.equal(playingSection(player.playback).event,'end');
+    const resume=player.holdBase();
+    facts.Aftershocks=0;
+    if (mode==='newBase') facts.InsertV=1;
+    if (mode==='gagged') facts.Gagged=1;
+    player.refreshBase();
+    if (mode==='duringHold' || mode==='interrupted') {
+      await advance(20);
+      assert.equal(player.playback,undefined);
+      if (mode==='interrupted') player.play('touch',{'touch:head':1});
+    }
+    resume();
+    await flush();
+    await advance(20);
+    const breaths=clips.filter(c=>c.event==='cooldown');
+    if (mode==='silent' || mode==='duringHold') {
+      assert.deepEqual(clips.map(c=>c.event),['peak','cooldown']);
+      assert.equal(breaths[0].choice.file,'14_吐息.mp3');
+      assert.equal(selectedVoiceConditions(breaths[0].choice)[0],'絶頂終了後 ／ '+main.choice.file);
+      assert.equal(player.playback,undefined);
+    } else {
+      assert.equal(breaths.length,0,mode);
+      if (mode==='newBase') assert.equal(player.playback.event,'base');
+    }
+    player.dispose();
+  }
 
   const state = {Gagged:1,InsertM:1};
   const cooling = new BattleVoice(() => state,files);

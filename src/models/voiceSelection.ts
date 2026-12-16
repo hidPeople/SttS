@@ -46,7 +46,7 @@ function compare(a: number[], b: number[]) {
 }
 export interface VoiceChoice {
   file: string;
-  cooldownFrom?: string;
+  cooldownFrom?: string | { peakEnd: string };
   rule?: VoiceRule;
   facts?: VoiceFacts;
   baseTarget?: {intensity:number; bpm:number; lufs:number};
