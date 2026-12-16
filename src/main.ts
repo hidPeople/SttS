@@ -7,6 +7,7 @@ import './styles.css';
 import { loadGameFont } from './ui/fonts';
 import { UiTextRendering } from './ui/uiTextRendering';
 import { installGameSpeed } from './ui/gameSpeed';
+import { installClickEffects } from './ui/clickEffects';
 import { SELECTION_GLOW } from './data/ui';
 import { BattleScene } from './scenes/BattleScene';
 import { DefeatEventScene } from './scenes/DefeatEventScene';
@@ -23,6 +24,7 @@ const config: Phaser.Types.Core.GameConfig & { fx: { glow: { quality: number; di
   type: Phaser.AUTO,
   callbacks: { postBoot: game => {
     installGameSpeed(game);
+    installClickEffects(game);
     installStorageNotifications(game);
     installBgm(game);
     game.events.once('destroy', installSoundEffects(gameAudioContext()));

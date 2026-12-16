@@ -57,6 +57,7 @@ function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample',
     ConversationLog: class { constructor(_scene,entries,_title,onClose,design){this.entries=entries;this.root=new Node();this.onClose=onClose;this.design=design;} scroll(delta){this.delta=delta;} destroy(){this.root.destroy(true);} } };
   const Controller = new Function(...Object.keys(deps), classCode('src/ui/conversation.ts','ConversationWindow')+';return ConversationWindow;')(...Object.values(deps));
   const tweens = [], scene = {events:new EventEmitter(),textures:{exists:()=>true},add:{container:()=>new Node(),rectangle:()=>new Node(),text:()=>new Node(),image:(x,y,key)=>Object.assign(new Node(),{x,y,key})},tweens:{add:config=>{const tween={...config,stop(){this.stopped=true;}};tweens.push(tween);return tween;}}};
+  scene.tweens.chain=scene.tweens.add;
   scene.game={loop:{now:0},scene:{getScenes:()=>[scene]}};
  const c = new Controller(scene,id,()=>false,battle ? new Node() : undefined,presentation,initialPage,context);
   return {c,scene,tweens,sounds,complete:()=>tweens.at(-1).onComplete()};
@@ -482,24 +483,24 @@ test('the title can fade in its smog on startup and show it immediately later',(
   for(const boot of [true,false]){
     const {scene,tweens}=setup();
     const start=tweens.length;
-    const chains=[];
-    scene.tweens.chain=config=>chains.push(config);
     createSmog(scene,undefined,boot);
+    const chains=tweens.slice(start).filter(t=>t.tweens);
     const fades=tweens.slice(start).filter(t=>t.alpha===1);
-    assert.deepEqual(fades.map(t=>t.delay),boot?[600,300,0]:[]);
+    assert.deepEqual(fades.map(t=>t.delay),boot?[400,200,0]:[]);
     assert.ok(fades.every(t=>t.targets.alpha===0 && t.duration===300));
     assert.equal(chains.length,boot?3:0);
     const scale=1280/1920;
     const layers=tweens.slice(start).filter(t=>t.repeat===-1);
     assert.equal(layers.length,3);
     for(const [i,{targets:img}] of layers.entries()){
-      const [initial,minimum]=[[.90,.80],[.95,.90],[.99,.97]][i];
+      const [initial,minimum]=[[.95,.90],[.98,.95],[.99,.98]][i];
       assert.equal(img.scale,boot?scale*initial:scale);
       if(!boot)continue;
       assert.deepEqual(img.origin,[.5,.5]);
       assert.equal(chains[i].targets,img);
       const [shrink,expand]=chains[i].tweens;
       assert.equal(shrink.delay,fades[i].delay);
+      assert.deepEqual([shrink.duration,expand.duration],[300,480]);
       assert.deepEqual([shrink.scale,expand.scale],[scale*minimum,scale]);
       for(const step of [shrink,expand])assert.ok(!('x' in step || 'y' in step));
     }
@@ -518,12 +519,17 @@ test('turn 3 smog mirrors title centres, stays across narration and fades out in
   const images=spins.map(t=>t.targets);
   assert.deepEqual(images.map(i=>i.key),['title-smog3','title-smog2','title-smog1']);
   assert.deepEqual(h.c.root.children.slice(-4),[...images,h.c.window]);
-  const title=[];
-  createSmog({...h.scene,tweens:{add:t=>title.push(t)}});
+  const boot=setup();
+  createSmog(boot.scene,undefined,true);
+  const title=boot.tweens.filter(spin);
+  const motion=(tweens,img)=>tweens.find(t=>t.targets===img && t.tweens);
   const scale=1280/1920;
   for(const [i,[x,y]] of [[52,-152],[39,-117],[8,-92]].entries()){
     const t=title[i], img=t.targets;
     assert.equal(img.key,images[i].key);
+    assert.equal(images[i].scale,img.scale);
+    assert.deepEqual(images[i].origin,img.origin);
+    assert.deepEqual(motion(h.tweens,images[i]).tweens,motion(boot.tweens,img).tweens);
     assert.equal(img.x,640+x*scale);assert.equal(img.y,360+y*scale);
     assert.ok(Math.abs(images[i].x-(1280-img.x-(2-i)*10))<1e-6);
     assert.equal(images[i].y,img.y);
@@ -531,7 +537,7 @@ test('turn 3 smog mirrors title centres, stays across narration and fades out in
   }
   assert.ok(title[0].duration>title[1].duration && title[1].duration>title[2].duration);
   const fades=alpha=>h.tweens.filter(t=>images.includes(t.targets)&&t.alpha===alpha);
-  assert.deepEqual(fades(1).map(t=>t.delay),[600,300,0]);
+  assert.deepEqual(fades(1).map(t=>t.delay),[400,200,0]);
   images.forEach(i=>i.setAlpha(1));
   h.c.refresh();h.c.next();h.c.next();
   assert.equal(h.tweens.filter(spin).length,3);assert.equal(fades(0).length,0);
@@ -539,6 +545,7 @@ test('turn 3 smog mirrors title centres, stays across narration and fades out in
   assert.equal(h.c.pages[h.c.index].text.ja,'「！？」');
   assert.equal(h.c.dimTarget,0);
   assert.deepEqual(fades(0).map(t=>t.delay),[0,100,200]);
+  assert.ok(images.every(img=>motion(h.tweens,img).stopped));
   fades(0).forEach(t=>t.onComplete());
   assert.ok(spins.every(t=>t.stopped&&!t.targets.active));
   h.c.cancel();
@@ -550,7 +557,7 @@ test('advancing past turn 3 smog before it appears cancels pending layers',()=>{
   h.complete();h.complete();
   h.c.next();h.c.next();h.c.next();
   const effects=h.tweens.filter(t=>t.targets.key?.startsWith('title-smog'));
-  assert.equal(effects.length,6);
+  assert.equal(effects.length,9);
   assert.ok(effects.every(t=>t.stopped&&!t.targets.active));
   h.c.cancel();
 });

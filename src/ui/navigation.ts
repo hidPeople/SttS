@@ -226,7 +226,7 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
   const { x, y, width: w, height: h, centerX: cx, centerY: cy } = bounds;
   const layer = document.createElement('div');
   const shade = document.createElement('div');
-  layer.style.cssText = 'position:fixed;z-index:2147483647;overflow:hidden;touch-action:none;cursor:default';
+  layer.style.cssText = 'position:fixed;z-index:2147483646;overflow:hidden;touch-action:none;cursor:default';
   shade.style.cssText = 'position:absolute;inset:0;background:#09060e;opacity:0';
   layer.append(shade);
   let scale = 1;

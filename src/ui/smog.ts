@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { SCREEN_WIDTH as W, SCREEN_HEIGHT as H } from './layout';
 
 // Back to front. Offsets use the original title artwork's pixel coordinates.
-// Boot scale factors are relative to each layer's full size.
+// Entrance scale factors are relative to each layer's full size.
 const layers = [
   { key: 'title-smog3', url: new URL('../../assets/image/overlay/title_smog3.png', import.meta.url).href, x: 52, y: -152, seconds: 150, startScale: 0.95, minScale: 0.90 },
   { key: 'title-smog2', url: new URL('../../assets/image/overlay/title_smog2.png', import.meta.url).href, x: 39, y: -117, seconds: 90, startScale: 0.98, minScale: 0.95 },
@@ -29,17 +29,16 @@ export function createSmog(scene: Phaser.Scene, conversation?: Phaser.GameObject
     conversation?.addAt(image, conversation.length - 1);
     const delay = frontIndex * 200;
     let fade = scene.tweens.add({ targets: image, alpha: 1, delay, duration: 300, ease: 'Sine.easeOut' });
-    if (!conversation) {
-      image.setOrigin(0.5, 0.5).setScale(scale * startScale);
-      scene.tweens.chain({ targets: image, tweens: [
-        { scale: scale * minScale, delay, duration: 300, ease: 'Sine.easeInOut' },
-        { scale, duration: 480, ease: 'Sine.easeInOut' },
-      ] });
-      return;
-    }
-    image.once('destroy', () => { spin.stop(); fade.stop(); });
+    image.setOrigin(0.5, 0.5).setScale(scale * startScale);
+    const motion = scene.tweens.chain({ targets: image, tweens: [
+      { scale: scale * minScale, delay, duration: 300, ease: 'Sine.easeInOut' },
+      { scale, duration: 480, ease: 'Sine.easeInOut' },
+    ] });
+    if (!conversation) return;
+    image.once('destroy', () => { spin.stop(); fade.stop(); motion.stop(); });
     return () => {
       fade.stop();
+      motion.stop();
       if (!image.alpha) { image.destroy(); return; }
       fade = scene.tweens.add({
         targets: image, alpha: 0, delay: index * 100, duration: 100, ease: 'Linear',
