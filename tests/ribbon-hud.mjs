@@ -326,6 +326,28 @@ test('each base beat scales both axes together, even where horizontal spread is 
  assert.equal(random.mock.callCount(),2);
 });
 
+test('portrait phases use the visible ribbon clock, including a split rise, holds and continuous flashes',()=>{
+ const {hud,sources,tick}=fresh(()=>false,620,()=>undefined);
+ tick(20);
+ hud.damageRise(.5,9);tick(20);tick(620);
+ assert.equal(hud.presentedPeak,undefined);
+ hud.peakRise(.8,'head');tick(20);
+ assert.equal(hud.presentedPeak,undefined);
+ tick(620);assert.equal(hud.presentedPeak,.4);
+ hud.peakRise(.5,{duration:760,extra:600,pass:600});tick(20);tick(620);
+ assert.equal(hud.presentedPeak,.75);
+ hud.peakRise(0);hud.pulseHold();tick(20);tick(620);
+ assert.equal(hud.presentedPeak,undefined);
+ hud.peakRise(.9);tick(20);tick(620);
+ assert.equal(hud.presentedPeak,.9);
+ hud.peakRise(0);hud.beginFlash('continuous');sources.epFill.fillColor=0xffd1ea;tick(20);
+ assert.equal(hud.presentedPeak,.9);
+ tick(620);assert.equal(hud.presentedPeak,'flash');
+ sources.epFill.fillColor=0;tick(20);tick(620);
+ assert.equal(hud.presentedPeak,undefined);
+ hud.destroy();
+});
+
 test('idle compression uses live voice time, peak motion follows delayed EP, model width never changes',()=>{
  const beat={bpm:60,elapsed:380,intensity:20};
  const light=motion.idleCompression(beat);

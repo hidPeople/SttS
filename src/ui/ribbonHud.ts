@@ -23,6 +23,7 @@ let serial=0;
 interface EpFrame extends Residue {
   visible: boolean; width: number; color: number; alpha: number; floor: number;
   bend: number;
+  peakProgress?: number;
   hold?: { amount: number; maxEp: number; armed: boolean } | { foldAt: number; onRelease?: () => void };
   releaseElapsed?: number; releaseFromMax: boolean;
   overflow?: { elapsed: number; duration: number; outlets: Outlet[] };
@@ -68,6 +69,7 @@ export class RibbonHud {
   private holdSign?: EpHoldSign;
   private holdStart = -Infinity;
   private rise=0;
+  private peakProgress?: number;
   private pulses:0|1|2=1;
   private idleBeat=-1;
   private idleScale=1;
@@ -133,7 +135,13 @@ export class RibbonHud {
   damageRise(progress:number,damage:number):void {
     this.rise=damageBend(progress,damage);
   }
-  peakRise(progress:number,tail?:Parameters<typeof riseBend>[1]):void {
+  /** Read the same delayed frame as the bar, including resistance and extra flashes. */
+  get presentedPeak(): number | 'flash' | undefined {
+    return this.epFrame?.color===0xffd1ea ? 'flash' : this.epFrame?.peakProgress;
+  }
+  peakRise(progress:number,phase?:'head'|Parameters<typeof riseBend>[1]):void {
+    const tail=phase==='head'?undefined:phase;
+    this.peakProgress=phase==='head'?progress/2:tail?(1+progress)/2:progress||undefined;
     this.rise=riseBend(progress,tail);
     if(this.rise<0)this.outward=-this.rise;
   }
@@ -203,7 +211,7 @@ export class RibbonHud {
     return {visible:s.epBg.visible,width:s.epFill.displayWidth,color:s.epFill.fillColor,alpha:s.epFill.alpha,
       rim,rimElapsed,outward:rim&&!rim.release?this.outward:0,
       wet:this.wet,bands:this.bands,fade:this.residueFade,
-      bend:this.player?this.playerBend():this.rise,hold:this.hold,
+      bend:this.player?this.playerBend():this.rise,peakProgress:this.peakProgress,hold:this.hold,
       floor:clamp(s.epReserveFill.scaleX),releaseElapsed:this.releaseElapsed,releaseFromMax:this.releaseFromMax,
       overflow:this.overflow?{...this.overflow}:undefined,text:this.epText};
   }

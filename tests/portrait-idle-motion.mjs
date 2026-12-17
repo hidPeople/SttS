@@ -5,6 +5,7 @@ import { createServer } from 'vite';
 
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const { bindPortraitIdleMotion } = await server.ssrLoadModule('/src/ui/portraitIdleMotion.ts');
+const { PortraitActionMotion } = await server.ssrLoadModule('/src/ui/portraitActionMotion.ts');
 const { PORTRAIT_IDLE_MOTION: config } = await server.ssrLoadModule('/src/data/ui.ts');
 await server.close();
 Object.assign(config, { breathHeight: 0, accentMinIntervalMs: 2000, accentMaxIntervalMs: 2000, connectionLeadMs: 100 });
@@ -15,6 +16,80 @@ function layer() {
     setPosition(x, y) { this.x = x; this.y = y; },
   });
 }
+function action(random = () => .25) {
+  const events = new EventEmitter(), portrait = layer();
+  portrait.scene = { events };
+  let phase;
+  const motion = new PortraitActionMotion(portrait, () => phase, random);
+  const step = (p, ms = 10) => {
+    phase = p;
+    events.emit('postupdate', 0, ms);
+    return portrait.y;
+  };
+  return { motion, portrait, step, events };
+}
+
+test('seduction sways both ways on its own layer, then releases the update handler on destruction', () => {
+  const { motion, portrait, step, events } = action();
+  motion.cardPlayed('strike');
+  step(undefined, 180);
+  assert.equal(portrait.x, 0);
+  motion.cardPlayed('seduction');
+  step(undefined, 180);
+  assert.ok(portrait.x > 0 && portrait.x < 12);
+  step(undefined, 360);
+  assert.ok(portrait.x < 0 && portrait.x > -12);
+  step(undefined, 180);
+  assert.equal(portrait.x, 0);
+  portrait.emit('destroy');
+  assert.equal(events.listenerCount('postupdate'), 0);
+});
+
+test('the rise quivers and sinks, stops before MAX, and settles without a flash on hold', () => {
+  for (const duration of [320, 1600]) {
+    const { motion, step } = action();
+    const y = Array.from({ length: duration / 10 }, (_, i) => step(i * 10 / duration));
+    assert.ok(y[2] > y[6]);
+    assert.ok(y.at(-1) > y[2]);
+    assert.equal(new Set(y.slice(-4)).size, 1);
+    assert.equal(step(undefined), y.at(-1));
+    assert.equal(step(undefined, 150), 0);
+    assert.equal(motion.inPeak, false);
+  }
+});
+
+test('the initial jump stops at a fixed ceiling and only rebounds slightly while pressed against it', () => {
+  for (const value of [0, .3, .6, .999]) {
+    const { step } = action(() => value);
+    step(.95);
+    const y = Array.from({ length: 81 }, () => step('flash'));
+    assert.equal(y[6], -8);
+    assert.ok(y.every(v => v >= -8));
+    const high = y.slice(6, 33);
+    assert.ok(high.every(v => v <= -5.5));
+    assert.ok(high.filter((v, i) => v > -7.5 && high[i-1] <= -7.5).length >= 2);
+    assert.ok(y.filter(v => v <= -5.5).length > 40);
+  }
+});
+
+test('the entire visible flash runs as one motion with variable bursts, low pauses and a clean reset', () => {
+  function sample(random) {
+    const { step, motion } = action(random);
+    step(.95);
+    const y = Array.from({ length: 220 }, () => step('flash'));
+    assert.ok(y[0] > 0 && y[9] < 0);
+    assert.ok(y.every(v => Math.abs(v) <= 12));
+    assert.ok(Math.min(...y.slice(100)) < -6 && Math.max(...y.slice(100)) > 6);
+    step(undefined);
+    assert.equal(step(undefined, 140), 0);
+    assert.equal(motion.inPeak, false);
+    return y;
+  }
+  const first = sample(() => .25);
+  assert.notDeepEqual(first, sample(() => .85));
+  assert.ok(first.some((v, i) => i > 80 && v > 0 && first.slice(i - 7, i).every(n => n === v)));
+});
+
 function setup() {
   const events = new EventEmitter(), portrait = layer(), v = layer(), a = layer();
   portrait.scene = { events };

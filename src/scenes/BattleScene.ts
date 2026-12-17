@@ -51,6 +51,7 @@ import { CHARACTER_PORTRAIT_CARD_ALIASES } from '../data/characterPortraits';
 import { preloadBattleBackgrounds, addBattleBackground } from '../ui/battleBackground';
 import { playBattleEntrance } from '../ui/battleEntrance';
 import { bindPortraitIdleMotion } from '../ui/portraitIdleMotion';
+import { PortraitActionMotion } from '../ui/portraitActionMotion';
 import { createPortraitMenuStats } from '../ui/portraitMenuStats';
 import { TUTORIAL_TIPS } from '../data/tutorialTips';
 import { TutorialTips } from '../ui/tutorialTips';
@@ -436,6 +437,7 @@ export class BattleScene extends Phaser.Scene {
   private playerArea!: Phaser.GameObjects.Container;
   private playerEntranceArea!: Phaser.GameObjects.Container;
   private syncIdleMotion?: () => void;
+  private portraitMotion?: PortraitActionMotion;
   private playerBody!: Phaser.GameObjects.Sprite;
   private portraitSigil?: PortraitSigil;
   private playerPortraitFlash!: PortraitFlash;
@@ -1192,13 +1194,15 @@ export class BattleScene extends Phaser.Scene {
     this.playerPortraitFlash = new PortraitFlash(this, this.playerBody, EP_HEART_EFFECT.travelDuration);
     // Separate entrance transforms from per-image sizing and the outer damage/status motion.
     const idleLayer = this.add.container(0, 0, [this.playerBody]);
-    this.playerEntranceArea = this.add.container(0, 0, [idleLayer]);
+    const actionLayer = this.add.container(0, 0, [idleLayer]);
+    this.portraitMotion = new PortraitActionMotion(actionLayer, () => this.playerBars?.ribbon.presentedPeak);
+    this.playerEntranceArea = this.add.container(0, 0, [actionLayer]);
     this.playerArea.add(this.playerEntranceArea);
     this.syncIdleMotion = bindPortraitIdleMotion(idleLayer,
       () => {
         if (!this.playerBody.visible || this.isGameOver || this.isModalOpen() || this.conversation
           || this.playerEntranceArea.alpha !== 1) return 'paused';
-        if (this.portraitSelection?.hasActiveEvent || this.portraitTouchBusy) return 'reaction';
+        if (this.portraitMotion?.inPeak || this.portraitSelection?.hasActiveEvent || this.portraitTouchBusy) return 'reaction';
         return this.isPlayerTurn && !this.isAnimating && !this.handInputLocked ? 'all' : 'aftershocksOnly';
       },
       part => this.enemyViews.find(({ enemy }) => !enemy.isDefeated && enemy.hasStatus(`Insert${part}`))?.idleMotionLayer,
@@ -1209,7 +1213,7 @@ export class BattleScene extends Phaser.Scene {
         // An activation already in progress may have battle logic waiting for its completion.
         if (icon && !this.tweens.isTweening(icon)) void this.pulseIconContainer(icon);
       });
-    idleLayer.once('destroy', () => { this.syncIdleMotion = undefined; });
+    idleLayer.once('destroy', () => { this.syncIdleMotion = undefined; this.portraitMotion = undefined; });
     this.portraitSigil = new PortraitSigil(this, this.playerBody, () => this.currentPortraitId);
     this.portraitOverlay = new PortraitOverlay(this.playerBody, () => this.currentPortraitId, point => overlayFallbackPoint(point, this.playerVisualY()));
     this.portraitOverlay.restore(this.resumeState?.portraitMarks ?? RUN_STATE.portraitMarks);
@@ -5702,6 +5706,7 @@ export class BattleScene extends Phaser.Scene {
     playSe('use');
     // Track every successful use, including cards with no registered portrait.
     this.lastPortraitCardId = card.definition.id;
+    this.portraitMotion?.cardPlayed(card.definition.id);
     this.portraitSelection?.recordCardUse(this.playerPortraitContext());
     this.prefetchPlayerPortraitEffects(this.cardEffectsInExecutionOrder(card.definition), true);
     this.refreshPlayerPortrait();
@@ -8211,7 +8216,7 @@ export class BattleScene extends Phaser.Scene {
           displayWidth: from + (targetWidth - from) * Math.SQRT1_2,
           duration: duration / 2,
           ease: peakRiseHead,
-          onUpdate: (tween: Phaser.Tweens.Tween) => bars.ribbon.peakRise(tween.data[0].progress),
+          onUpdate: (tween: Phaser.Tweens.Tween) => bars.ribbon.peakRise(tween.data[0].progress, 'head'),
           onStop: settle,
           onComplete: () => {
             const untilCore = this.voice?.peakTiming(peakHit)?.start ?? 0;
