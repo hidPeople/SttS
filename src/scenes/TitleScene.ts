@@ -1,13 +1,14 @@
 import { bindHoldUnlock } from '../ui/holdUnlock';
 import { beginTitleIgnition, playTitleLogo, preloadTitleLogo } from '../ui/titleLogo';
-import { openPanel, startScreen, type EntranceImage } from '../ui/navigation';
+import { isNavigationInProgress, openPanel, startScreen, type EntranceImage } from '../ui/navigation';
 import { playInterruptibleSe, playSe } from '../platform/soundEffects';
 import { BGM } from '../platform/bgm';
 import { desktopQuitAction } from '../platform/desktopStorage';
 import { createMenuSettings } from '../ui/menuSettings';
-import { emitPrimaryClick, onBackdropClick, onButtonClick, installPointerBack } from '../ui/pointerActions';
+import { emitPrimaryClick, onBackdropClick, onButtonClick, onPrimaryClick, installPointerBack } from '../ui/pointerActions';
 import { createTitleBackground, preloadTitleBackground } from '../ui/titleBackground';
 import { GAME_FONT } from '../ui/fonts';
+import { SCREEN_HEIGHT, SCREEN_WIDTH } from '../ui/layout';
 import { CachedCrayonPatch, CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
 import { preloadCrayonMaterial } from '../ui/crayonMaterial';
 import { bindMenuHover, settingsButton } from '../ui/menuButton';
@@ -33,6 +34,8 @@ export class TitleScene extends Phaser.Scene {
   private settings?: ReturnType<typeof createMenuSettings>;
   private settingsLabel!: Phaser.GameObjects.Text;
   private menu!: Phaser.GameObjects.Container;
+  private titleUi!: Phaser.GameObjects.Container;
+  private visibilityIcon!: Phaser.GameObjects.Graphics;
   private opening = false;
   private firstVisit = true;
   private ignitionAt?: number;
@@ -68,17 +71,19 @@ export class TitleScene extends Phaser.Scene {
     this.newGameChoice = undefined;
     this.settings = undefined;
     const back = () => {
-      if (!this.newGameChoice) return;
+      if (this.opening) return;
+      if (!this.newGameChoice) {
+        if (!this.titleUi.visible) this.setUiVisible(true);
+        else emitPrimaryClick(this.settingsBg);
+        return;
+      }
       playSe('back');
       if (this.settings) this.settings.back(); else this.closeChoice();
     };
-    KeyboardNavigation.for(this).configure({ scope: () => this.newGameChoice, escape: back });
-    installPointerBack(this, () => {
-      if (this.opening) return true;
-      if (this.newGameChoice) back();
-      else emitPrimaryClick(this.settingsBg);
-      return true;
+    KeyboardNavigation.for(this).configure({
+      scope: () => this.newGameChoice, escape: back, space: () => this.toggleUi(),
     });
+    installPointerBack(this, () => { back(); return true; });
     // DEBUG_MODE_START
     installTitleDebugSequence(this);
     // DEBUG_MODE_END
@@ -92,6 +97,7 @@ export class TitleScene extends Phaser.Scene {
 
     const newEndingId = data.newEndingId;
     delete data.newEndingId;
+    this.titleUi = this.add.container(0, 0);
     this.menu = this.add.container(0, 0);
     playTitleLogo(this, () => {
       const buttons = this.renderButtons();
@@ -99,8 +105,9 @@ export class TitleScene extends Phaser.Scene {
       const settings = settingsButton(this, this.ui('Settings', '設定'), () => this.openSettings());
       this.settingsBg = settings.bg;
       this.settingsLabel = settings.text;
+      this.titleUi.add([this.menu, settings.root]);
       this.drawMenu([...buttons, settings], newEndingId);
-    }, start);
+    }, start, this.titleUi);
   }
 
   private drawMenu(buttons: { bg: CrayonPatch; text: Phaser.GameObjects.Text }[], newEndingId?: string): void {
@@ -119,8 +126,44 @@ export class TitleScene extends Phaser.Scene {
       onComplete: () => {
         for (const { bg } of enabled) bg.setInteractive();
         this.menu.add(this.createPrologueEndStatus(newEndingId));
+        this.createVisibilityToggle();
         this.opening = false;
       },
+    });
+  }
+
+  private setUiVisible(visible: boolean): void {
+    if (!visible) KeyboardNavigation.for(this).clearSelection();
+    this.titleUi.setVisible(visible);
+    this.visibilityIcon.setVisible(visible).setAlpha(0.45);
+  }
+
+  private toggleUi(): void {
+    if (this.opening || this.newGameChoice || isNavigationInProgress(this.game)) return;
+    this.setUiVisible(!this.titleUi.visible);
+  }
+
+  private createVisibilityToggle(): void {
+    const x = SCREEN_WIDTH - 30, y = SCREEN_HEIGHT - 30;
+    const icon = this.visibilityIcon = this.add.graphics({ x, y }).setAlpha(0.45);
+    icon.fillStyle(0xffffff);
+    for (const left of [-12, 4]) for (const top of [-12, 4]) {
+      icon.fillRect(left, top < 0 ? -12 : 10, 8, 2);
+      icon.fillRect(left < 0 ? -12 : 10, top, 2, 8);
+    }
+    // Keep only the hit area active when the rest of the title UI is hidden.
+    const zone = this.add.zone(x, y, 60, 60).setInteractive({ useHandCursor: true });
+    const reveal = () => icon.setVisible(true).setAlpha(0.85);
+    zone.on('pointerover', reveal);
+    zone.on('pointermove', reveal);
+    zone.on('pointerout', () => icon.setVisible(this.titleUi.visible).setAlpha(0.45));
+    let pressedAt: number | undefined;
+    zone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      pressedAt = pointer.button === 0 ? pointer.downTime : undefined;
+    });
+    onPrimaryClick(zone, pointer => {
+      if (pressedAt === pointer.downTime) this.toggleUi();
+      pressedAt = undefined;
     });
   }
 
@@ -151,7 +194,7 @@ export class TitleScene extends Phaser.Scene {
     if (!enabled) {
       const { bg, text, root } = button;
       bg.setInteractive(); // Only a hold target. No button sounds or keyboard navigation yet.
-      bindHoldUnlock(this, bg, 2000, () => !this.opening && !this.newGameChoice,
+      bindHoldUnlock(this, bg, 2000, () => !this.opening && !this.newGameChoice && this.titleUi.visible,
         () => this.beginUnlockPaint(root, bg, text),
         () => {
           USER_SETTINGS.update({ newGameUnlocked: true });

@@ -333,6 +333,8 @@ test('title buttons finish together before the ending award, keeping an unavaila
   const title=new Title(),captions=[];
   let tween;
   title.tweens={addCounter:t=>tween=t};
+  let toggleCreated=false;
+  title.createVisibilityToggle=()=>{toggleCreated=true;};
   title.createPrologueEndStatus=id=>id;
   title.menu={add:id=>captions.push(id)};
   const buttons=Array.from({length:5},(_,i)=>({
@@ -344,8 +346,10 @@ test('title buttons finish together before the ending award, keeping an unavaila
     tween.onUpdate({getValue:()=>p});
     assert.ok(buttons.every(({bg})=>bg.progress===p && !bg.input.enabled));
     assert.deepEqual(captions,[]);
+    assert.equal(toggleCreated,false);
   }
   tween.onComplete();
+  assert.equal(toggleCreated,true);
   assert.deepEqual(captions,['ending']);
   assert.ok(buttons.every(({text})=>text.alpha===1));
   assert.deepEqual(buttons.map(({bg})=>bg.input.enabled),[true,true,false,true,true]);

@@ -135,9 +135,46 @@ saves.confirmCompatibility({ compatibility: { restartedBattle: true } }, () => {
 assert.equal(accepted, false); assert.match(confirm.message, /古いバージョン/); assert.match(confirm.message, /開始時/);
 confirm.action(); assert.equal(accepted, true);
 
-const { instance: title, options: titleNav } = harness('TitleScene', ['closeChoice']);
+const { instance: title, options: titleNav } = harness('TitleScene',
+  ['closeChoice','setUiVisible','toggleUi','createVisibilityToggle'], {
+    SCREEN_WIDTH:1280, SCREEN_HEIGHT:720, isNavigationInProgress:()=>false,
+    KeyboardNavigation:{for:()=>({clearSelection(){}})},
+    onPrimaryClick:(zone,fn)=>zone.on('pointerup',fn),
+  });
+const layer = () => ({visible:true,setVisible(value){this.visible=value;return this;},setAlpha(){return this;},fillStyle(){},fillRect(){}});
+const corner = {setInteractive(){return this;},on(key,fn){this[key]=fn;}};
+title.titleUi = layer();
+title.add = {graphics:layer,zone:()=>corner};
+title.opening = true;
+titleNav.space();
+assert.equal(title.titleUi.visible,true);
+title.createVisibilityToggle();
+title.opening = false;
+titleNav.space();
+assert.equal(title.titleUi.visible,false);
+assert.equal(title.visibilityIcon.visible,false);
+corner.pointerover();
+assert.equal(title.visibilityIcon.visible,true);
+corner.pointerup({downTime:1}); // A press that began elsewhere is not a toggle.
+assert.equal(title.titleUi.visible,false);
+corner.pointerout();
+assert.equal(title.visibilityIcon.visible,false);
+const clickCorner = () => { const p={button:0,downTime:2};corner.pointerover();corner.pointerdown(p);corner.pointerup(p); };
+clickCorner();
+assert.equal(title.titleUi.visible,true);
+clickCorner();
+assert.equal(title.titleUi.visible,false);
+let settingsOpened = 0;
+title.settingsBg = {activate(){assert.equal(title.titleUi.visible,true);settingsOpened++;}};
+titleNav.escape();
+assert.equal(title.titleUi.visible,true);
+assert.equal(settingsOpened,0);
+titleNav.escape();
+assert.equal(settingsOpened,1);
 title.newGameChoice = { destroy: () => calls.push('choice') }; assert.equal(titleNav.scope(), title.newGameChoice);
+titleNav.space(); assert.equal(title.titleUi.visible,true);
 titleNav.escape(); assert.equal(title.newGameChoice, undefined);
+assert.equal(settingsOpened,1);
 
 const physical = { textureKey: 'battle-portrait', source: 'image.png', displayHeight: 700 };
 let finishLoad;

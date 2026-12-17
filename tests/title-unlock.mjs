@@ -33,7 +33,7 @@ function setup(ends = [], manual = false) {
       progress=p;return changed;
     };
   }});
-  const scene = Object.assign(new Title(),{input:new EventEmitter(),events:new EventEmitter(),ui:x=>x,
+  const scene = Object.assign(new Title(),{titleUi:{visible:true},input:new EventEmitter(),events:new EventEmitter(),ui:x=>x,
     enableButton(target,action){target.on('pointerup',action);target.on('pointerover',()=>{});},
     createButton(x,y,w,h,caption,action,enabled){
       if(enabled)this.enableButton(bg,action);
@@ -100,7 +100,7 @@ test('painting restarts the pencil only on a new stroke frame and ends with one 
 
 test('leaving the button, losing focus, or opening a menu cancels the hold',()=>{
   for (const interrupt of [h=>h.bg.emit('pointerout'), h=>h.win.dispatchEvent(new Event('blur')),
-    h=>{h.scene.newGameChoice={};}, h=>h.scene.input.emit('gameout')]) {
+    h=>{h.scene.newGameChoice={};}, h=>{h.scene.titleUi.visible=false;}, h=>h.scene.input.emit('gameout')]) {
     const h=setup();h.press();h.tick(1200);interrupt(h);
     assert.equal(h.tick(900),0);
     assert.deepEqual(h.sounds,['newGameStroke','stop']);

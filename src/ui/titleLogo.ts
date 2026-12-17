@@ -77,10 +77,12 @@ export function beginTitleIgnition(scene: Phaser.Scene, image: EntranceImage, st
   return () => cancelAnimationFrame(frame);
 }
 
-export function playTitleLogo(scene: Phaser.Scene, onLit: () => void, start?: number): void {
+export function playTitleLogo(scene: Phaser.Scene, onLit: () => void, start?: number, parent?: Phaser.GameObjects.Container): void {
   const echo = scene.add.image(X, Y, logos.weak.key).setScale(SCALE).setVisible(false);
   const glow = createGlow(scene);
   const main = scene.add.image(X, Y, logos.main.key).setScale(SCALE);
+  // The echo changes its own visibility on a timer, so hide all three layers through their parent.
+  parent?.add([echo, glow, main]);
   const draw = (ms: number) => {
     const alpha = ignitionFrame(ms);
     main.setAlpha(alpha.main);

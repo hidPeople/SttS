@@ -19,6 +19,7 @@ type Options = {
   scope?: () => Phaser.GameObjects.Container | undefined;
   move?: (direction: Direction, current: NavigationItem | undefined, items: NavigationItem[]) => NavigationItem | undefined;
   escape?: () => void;
+  space?: () => void;
 };
 const instances = new WeakMap<Phaser.Scene, KeyboardNavigation>();
 const directions: Record<string, Direction> = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down' };
@@ -150,6 +151,11 @@ export class KeyboardNavigation {
   }
   private key(event: KeyboardEvent): void {
     if (!this.topScene() || event.altKey || event.metaKey || (event.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName))) return;
+    if (event.code === 'Space' && this.options.space && !event.ctrlKey && !event.isComposing) {
+      event.preventDefault();
+      if (!event.repeat) this.options.space();
+      return;
+    }
     const value = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     const direction = directions[value], confirm = value === 'Enter' || value === 'z';
     if (!direction && !confirm && value !== 'Escape') return;
