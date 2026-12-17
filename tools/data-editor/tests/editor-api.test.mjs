@@ -1,3 +1,4 @@
+import {enemyTables} from '../public/enemy-tables.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -106,6 +107,10 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     const initialCatalog=await api('catalog');
     const tip=await api('definition-preview',{group:'STATUS_DESCRIPTIONS',entry:'Starvation',initial:true});
     assert.match(tip.variants[0].ja,/飢餓/);
+    const enemies=await api('file?file=src/data/enemies.ts');
+    const forecast=await api('enemy-preview',{initial:true,data:enemyTables(enemies,'grunt').snapshot(),scenario:{enemy:{Charm:1}}});
+    assert.equal(forecast.active,'e');
+    assert.ok(forecast.forecast.length);
     assert.deepEqual(initialCatalog.assets, []);
     assert.equal(initialCatalog.refs.cards.find(c=>c.key==='strike').english,'Strike');
     await fs.mkdir(path.join(root,'assets/se'));

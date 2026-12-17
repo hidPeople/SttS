@@ -18,7 +18,7 @@ const labels={
     epDamageTakenMultiplier:'受ける快感値',hpDamageTakenMultiplier:'受けるダメージ',epMaxMultiplier:'最大EP',
     starter:'初期',common:'コモン',uncommon:'アンコモン',rare:'レア',event:'イベント',none:'消費なし',one:'1つ消費',allWhileEnergy:'エナジーの限り消費'
 };
-const label=k=>labels[k]??k;
+export const label=k=>labels[k]??k;
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const row=()=>el('div',null,'cv-line');
 const btn=(name,fn)=>{const b=el('button',name);b.onclick=fn;return b;};
@@ -35,19 +35,19 @@ function select(title,choices,current,change) {
 const choiceKinds=['drawCards','block','energyGain'];
 const noChance=['addCardToHand','drawCards','repeatSequence','blockToHpDamage','inspectDeck','exhaustHandDraw','removeGeneratedCards','transformGeneratedCards','chooseEffect','clearConnections'];
 const fixedAmount=['retainBlock','discardHand','removeStatus','chooseEffect','exhaustHandDraw','removeGeneratedCards','transformGeneratedCards','clearConnections'];
-export function ruleSeed(type,kind,status,card,textId='choice'){
+export function ruleSeed(type,kind,status,card,textId='choice',enemy=false){
     if(type==='triggers')return '{ timing: EFFECT_TIMINGS.'+kind+', effects: [] }';
     if(type==='modifiers')return sourceValue({kind,target:'player',amount:1.5});
     if(type==='condition'){
         const option=({status:{status},relic:{relicId:card},enemyTrait:{enemyTrait:'male'},bodyPartStatus:{parts:['V'],bodyPartStatusKinds:['insert']},activeCardSelfEpPart:{parts:['M']},playerState:{playerState:'Gagged'}})[kind];
         const test=['hp','ep','hpPercent','epPercent','cardsPlayedThisTurn','aliveEnemyCount','intentUsageCount','playerOrgasmsThisBattle','block'].includes(kind);
-        const target=kind.startsWith('enemy')||kind==='hasEp'?'selectedEnemy':'player';
+        const target=enemy&&kind==='status'?'self':kind.startsWith('enemy')||kind==='hasEp'?'selectedEnemy':'player';
         return "condition("+sourceLiteral(kind)+", "+sourceLiteral(test?'gte':option?'has':'eq')+", "+sourceValue({target,...(option??{value:test?1:true})})+")";
     }
     if(kind==='chooseEffect')return "effect('chooseEffect', 'player', 0, { textId: "+sourceLiteral(textId)+", choices: [effect('drawCards', 'player', 1), effect('block', 'player', 1)] })";
     if(kind==='repeatSequence')return "effect('repeatSequence', 'player', 1, { hpCost: 1, sequence: [effect('hpDamage', 'selectedEnemy', 1)] })";
     const amount=fixedAmount.includes(kind)?0:1;
-    const target=['clearConnections','epDamage','hpDamage','hpDrain','blockToHpDamage'].includes(kind)?'selectedEnemy':'player';
+    const target=enemy?(['hpHeal','block'].includes(kind)?'self':'player'):['clearConnections','epDamage','hpDamage','hpDrain','blockToHpDamage'].includes(kind)?'selectedEnemy':'player';
     const opt=({status:{status},removeStatus:{status},addCardToHand:{cardId:card},epDamage:{epDamageParts:['V']},clearConnections:{connectionParts:['V','A']},inspectDeck:{takeCount:1},transformGeneratedCards:{cardId:card}})[kind];
     return "effect("+sourceLiteral(kind)+", "+sourceLiteral(target)+", "+amount+(opt?', '+sourceValue(opt):'')+")";
 }
@@ -67,7 +67,7 @@ export function addRuleList(parent,key,seed) {
     return objectSource(parent,entries);
 }
 const saved=new Map();
-export function ruleEditor(host,{model,node,group,entry,catalog,api,write,save,detail,artwork}){
+export function ruleEditor(host,{model,node,group,entry,catalog,api,write,save,detail,artwork,chooseAddition}){
     const def=node.args?.[0]??node,card=group==='CARD_DEFINITIONS',status=group==='STATUS_DESCRIPTIONS';
     const cacheKey=group+'/'+entry;
     const state=saved.get(cacheKey)??{lang:'ja',variant:0,count:0,scroll:0};
@@ -118,6 +118,47 @@ export function ruleEditor(host,{model,node,group,entry,catalog,api,write,save,d
             }catch(e){if(!dead&&current===version){result=null;output.replaceChildren();note.textContent='設定を確認してください。'+e.message;}}
         },140);
     }
+    const {sequence,control,advanced}=ruleControls({model,def,catalog,write,save,detail,pending,schedule,status,chooseAddition});
+    const patch=(n,key,value)=>write(n,()=>patchFields(n,{[key]:value}));
+    const basic=el('section'),fields=row();
+    for(const [k,title] of [['cost','コスト'],['durationTurns','持続ターン'],['consumeEachTurn','毎ターン消費'],['remain','残存数']]){
+        const n=child(def,k);if(n?.kind==='number')fields.append(control(n,title));
+    }
+    const rarity=child(def,'rarity');
+    if(rarity)fields.append(named('レアリティ',select('レアリティ',model.schemas[rarity.schema]?.values??['starter','common','uncommon','rare','event'],rarity.value,v=>patch(def,'rarity',v))));
+    basic.append(fields);left.append(basic);
+    if(card){
+        sequence(left,def,'conditions','使用条件（すべて）','condition');
+        sequence(left,def,'effects','使用時の効果','effect');
+        const availability=child(def,'availability');
+        if(availability){
+            const gate=el('section');
+            for(const [key,title] of [['drawPileNotEmpty','山札がある'],['generatedHandCard','生成された手札がある'],['epHoldNotArmed','我慢が待機していない']]){
+                const n=child(availability,key);
+                if(n?.kind==='boolean')gate.append(named(title,select(title,[['true','必要'],['false','不要']],String(n.value),v=>patch(availability,key,v==='true'))));
+            }
+            if(child(availability,'reserveRoomRatio'))gate.append(control(child(availability,'reserveRoomRatio'),'快感値下限の空き（%）',100));
+            sequence(gate,availability,'conditions','使用前の追加判定','condition');
+            left.append(gate);
+        }
+    }else{
+        if(status)sequence(left,def,'applyConditions','付与できる条件（すべて）','condition');
+        sequence(left,def,'triggers','発動のタイミング','triggers');
+    }
+    const text=el('section');text.append(el('strong','名前・表示文'));
+    for(const [k,title] of [['name','名前'],['tipFlavor','フレーバー'],['description','補足説明'],['tipValue','末尾の数値']]){
+        const v=child(def,k);if(!v)continue;
+        const pair=lineText(v);
+        for(const lang of ['ja','en'])if(pair[lang]?.kind==='string')text.append(control(pair[lang],title+(lang==='ja'?' · 日本語':' · English')));
+    }
+    left.append(text);
+    left.append(el('small','固有ルールや台詞の追加・編集は「詳細フォーム」から行えます。'));
+    left.scrollTop=state.scroll;
+    schedule();
+    return {update(n){if(n&&pending.get(n)===n.value)pending.delete(n);schedule();},dispose(){dead=true;clearTimeout(timer);state.scroll=left.scrollTop;}};
+}
+
+export function ruleControls({model,def,catalog,write,save,detail,pending,schedule,status=false,enemy=false,chooseAddition}){
     const choices=key=>(catalog.refs[key]??[]).map(r=>[r.key,r.label&&r.label!==r.key?r.label+' · '+r.key:r.key]);
     const args=(name,i)=>model.schemas[model.constructors.find(c=>c.name===name)?.parameters[i]?.schema]?.values??[];
     const patch=(n,key,value)=>write(n,()=>patchFields(n,{[key]:value}));
@@ -144,6 +185,10 @@ export function ruleEditor(host,{model,node,group,entry,catalog,api,write,save,d
     function options(area,n,kind,type) {
         const isEffect=type==='effect',opt=n.args?.[isEffect?3:2]??(!n.args?n:null);
         const set=(k,v)=>opt?patch(opt,k,v):write(n,()=>n.source.slice(0,-1).trimEnd().replace(/,$/,'')+', '+sourceValue({[k]:v})+')');
+        if(enemy&&isEffect&&['hpDamage','epDamage'].includes(kind)){
+            const attrs=[['','行動の標準'],['strike','打撃'],['slice','斬撃'],['slash','スラッシュ'],['love','ハート'],['blackLove','黒ハート'],['mucus','粘液'],['aphrodisiacMucus','媚毒粘液']];
+            area.append(named('攻撃演出',select('攻撃演出',attrs,child(opt,'attackAttribute')?.value??'',v=>set('attackAttribute',v||undefined))));
+        }
         if(isEffect&&['hpDamage','epDamage','hpHeal','epHeal','epReserveHeal','epReserveGain'].includes(kind)){
             area.append(named('数値の基準',select('数値の基準',[['','固定値'],'playerMaxHp','playerMaxEp','playerBaseMaxEp','selfCurrentHp','selfMaxEp','targetMaxEp'],child(opt,'percentOf')?.value??'',v=>set('percentOf',v||undefined))));
         }
@@ -194,13 +239,18 @@ export function ruleEditor(host,{model,node,group,entry,catalog,api,write,save,d
         const head=row();
         head.append(el('strong',title));
         const kinds=type==='triggers'?Object.entries(moments):type==='modifiers'?['epDamageTakenMultiplier','hpDamageTakenMultiplier','epMaxMultiplier']:args(type,0).filter(k=>k!=='flavorValue'&&(key!=='choices'||choiceKinds.includes(k))&&(key!=='sequence'||k!=='repeatSequence'));
-        const choose=select(title+'を追加',[['','＋ 追加する内容'],...kinds],'',kind=>{
-            if(!kind)return;
+        const choose=btn('＋ '+({triggers:'発動時点',modifiers:'補正',condition:'条件',effect:'効果'})[type]+'を追加…',()=>{
             let i=1;
             while(def.source.includes('choice'+i))i++;
-            const seed=ruleSeed(type,kind,choices('statuses')[0]?.[0],choices(kind==='relic'?'relics':'cards')[0]?.[0],'choice'+i);
-            if(arr)write(arr,()=>arraySource([...items,{source:seed}],arr,model.source));
-            else write(parent,()=>addRuleList(parent,key,seed));
+            const entries=kinds.map(option=>{
+                const [kind,caption]=Array.isArray(option)?option:[option,label(option)];
+                const source=ruleSeed(type,kind,choices('statuses')[0]?.[0],choices(kind==='relic'?'relics':'cards')[0]?.[0],'choice'+i,enemy);
+                return {id:kind,title:caption,source,description:title+' に追加します。数値・対象などは追加後に調整できます。'};
+            });
+            chooseAddition(title,entries,({source})=>{
+                if(arr)write(arr,()=>arraySource([...items,{source}],arr,model.source));
+                else write(parent,()=>addRuleList(parent,key,source));
+            });
         });
         if(key==='choices'&&items.length>=3)choose.disabled=true;
         head.append(choose);area.append(head);
@@ -292,40 +342,5 @@ export function ruleEditor(host,{model,node,group,entry,catalog,api,write,save,d
             advanced(block,item,key);
         });
     }
-    const basic=el('section'),fields=row();
-    for(const [k,title] of [['cost','コスト'],['durationTurns','持続ターン'],['consumeEachTurn','毎ターン消費'],['remain','残存数']]){
-        const n=child(def,k);if(n?.kind==='number')fields.append(control(n,title));
-    }
-    const rarity=child(def,'rarity');
-    if(rarity)fields.append(named('レアリティ',select('レアリティ',model.schemas[rarity.schema]?.values??['starter','common','uncommon','rare','event'],rarity.value,v=>patch(def,'rarity',v))));
-    basic.append(fields);left.append(basic);
-    if(card){
-        sequence(left,def,'conditions','使用条件（すべて）','condition');
-        sequence(left,def,'effects','使用時の効果','effect');
-        const availability=child(def,'availability');
-        if(availability){
-            const gate=el('section');
-            for(const [key,title] of [['drawPileNotEmpty','山札がある'],['generatedHandCard','生成された手札がある'],['epHoldNotArmed','我慢が待機していない']]){
-                const n=child(availability,key);
-                if(n?.kind==='boolean')gate.append(named(title,select(title,[['true','必要'],['false','不要']],String(n.value),v=>patch(availability,key,v==='true'))));
-            }
-            if(child(availability,'reserveRoomRatio'))gate.append(control(child(availability,'reserveRoomRatio'),'快感値下限の空き（%）',100));
-            sequence(gate,availability,'conditions','使用前の追加判定','condition');
-            left.append(gate);
-        }
-    }else{
-        if(status)sequence(left,def,'applyConditions','付与できる条件（すべて）','condition');
-        sequence(left,def,'triggers','発動のタイミング','triggers');
-    }
-    const text=el('section');text.append(el('strong','名前・表示文'));
-    for(const [k,title] of [['name','名前'],['tipFlavor','フレーバー'],['description','補足説明'],['tipValue','末尾の数値']]){
-        const v=child(def,k);if(!v)continue;
-        const pair=lineText(v);
-        for(const lang of ['ja','en'])if(pair[lang]?.kind==='string')text.append(control(pair[lang],title+(lang==='ja'?' · 日本語':' · English')));
-    }
-    left.append(text);
-    left.append(el('small','固有ルールや台詞の追加・編集は「詳細フォーム」から行えます。'));
-    left.scrollTop=state.scroll;
-    schedule();
-    return {update(n){if(n&&pending.get(n)===n.value)pending.delete(n);schedule();},dispose(){dead=true;clearTimeout(timer);state.scroll=left.scrollTop;}};
+    return {sequence,control,advanced,options};
 }

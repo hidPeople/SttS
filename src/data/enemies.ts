@@ -178,246 +178,246 @@ function sexToyRubOneReaction(): EnemyReactionRule {
 }
 
 const GRUNT_DEFINITION: EnemyDefinition = {
-    id: 'grunt',
-    sprite: 'grunt',
-    spriteRules: [
-      { sprite: 'gruntCharm', conditions: [condition('status', 'has', { target: 'self', statuses: ['Charm', ...inserted] })] },
-      { sprite: 'gruntCharm', intentIds: ['orgasmAftershocks'] },
-    ],
-    name: l('Grunt', '下級兵'),
-    maxHp: 54,
-    maxEp: 12,
-    stages: [1],
-    threat: 1,
-    traits: ['male'],
-    intrusionPart: manIntrusionPart,
-    reactionRules: [
-      maleInsertReaction('V'),
-      maleInsertFallbackAReaction(),
-    ],
-    deathNarrations: [
-      { cause: 'hpDamage', text: l('{enemy} was defeated.', '{enemy}を倒した。') },
-      { cause: 'hpDrain', text: l('{enemy} was drained dry.', '{enemy}の精気を吸いつくした。') },
-    ],
-    intents: [
-      defineEnemyIntent({
-        label: l('slice', '斬撃'),
-        effects: [effect('hpDamage', 'player', 7, { attackAttribute: 'slice' })],
-        conditions: notInserted,
-        flavors: {
-          [FLAVOR_EVENTS.Enemy.Intent]: [{ kind: 'narration', text: l('The Grunt swings with desperate force.', '下級兵が必死の力で剣を振るう。') }],
-        },
-      }),
-      defineEnemyIntent({
-        label: l('strike', '打撃'),
-        effects: [effect('hpDamage', 'player', 4, { attackAttribute: 'strike' })],
-        conditions: notInserted,
-      }),
-      defineEnemyIntent({
-        id: 'inOut', label: l('Slamming Hips', '連続ピストン'),
-        effects: [
-          effect('epDamage', 'player', 5, { attackAttribute: 'love', epDamageParts: ['V'], epDamagePartMode: 'actorIntruded' }),
-          effect('epDamage', 'self', 7, { attackAttribute: 'love' }),
+  id: 'grunt',
+  sprite: 'grunt',
+  spriteRules: [
+    { sprite: 'gruntCharm', conditions: [condition('status', 'has', { target: 'self', statuses: ['Charm', ...inserted] })] },
+    { sprite: 'gruntCharm', intentIds: ['orgasmAftershocks'] },
+  ],
+  name: l('Grunt', '下級兵'),
+  maxHp: 54,
+  maxEp: 12,
+  stages: [1],
+  threat: 1,
+  traits: ['male'],
+  intrusionPart: manIntrusionPart,
+  reactionRules: [
+    maleInsertReaction('V'),
+    maleInsertFallbackAReaction(),
+  ],
+  deathNarrations: [
+    { cause: 'hpDamage', text: l('{enemy} was defeated.', '{enemy}を倒した。') },
+    { cause: 'hpDrain', text: l('{enemy} was drained dry.', '{enemy}の精気を吸いつくした。') },
+  ],
+  intents: [
+    defineEnemyIntent({
+      label: l('slice', '斬撃'),
+      effects: [effect('hpDamage', 'player', 7, { attackAttribute: 'slice' })],
+      conditions: notInserted,
+      flavors: {
+        [FLAVOR_EVENTS.Enemy.Intent]: [{ kind: 'narration', text: l('The Grunt swings with desperate force.', '下級兵が必死の力で剣を振るう。') }],
+      },
+    }),
+    defineEnemyIntent({
+      label: l('strike', '打撃'),
+      effects: [effect('hpDamage', 'player', 4, { attackAttribute: 'strike' })],
+      conditions: notInserted,
+    }),
+    defineEnemyIntent({
+      id: 'inOut', label: l('Slamming Hips', '連続ピストン'),
+      effects: [
+        effect('epDamage', 'player', 5, { attackAttribute: 'love', epDamageParts: ['V'], epDamagePartMode: 'actorIntruded' }),
+        effect('epDamage', 'self', 7, { attackAttribute: 'love' }),
+      ],
+      conditions: hasInsertedAV,
+      flavors: {
+        [FLAVOR_EVENTS.Enemy.Intent]: [
+          {
+            conditions: [condition('status', 'has', { target: 'actor', status: 'InsertV' })],
+            lines: [
+              { kind: 'narration', text: l("The grunt thrusts into {player}'s {V}.", "下級兵は{V}に挿入したまま腰を打ち付ける。") },
+            ],
+          },
+          {
+            conditions: [condition('status', 'has', { target: 'actor', status: 'InsertA' })],
+            lines: [
+              { kind: 'narration', text: l("The grunt thrusts into {player}'s {A}.", "下級兵は{A}に挿入したまま腰を打ち付ける。") },
+            ],
+          },
+          {
+            lines: [
+              { kind: 'narration', text: l("{enemy} moves against the connected part.", "{enemy}は繋がった部位に動きを伝える。") },
+            ],
+          }
         ],
-        conditions: hasInsertedAV,
-        flavors: {
-          [FLAVOR_EVENTS.Enemy.Intent]: [
-            {
-              conditions: [condition('status', 'has', { target: 'actor', status: 'InsertV' })],
-              lines: [
-                { kind: 'narration', text: l("The grunt thrusts into {player}'s {V}.", "下級兵は{V}に挿入したまま腰を打ち付ける。") },
-              ],
-            },
-            {
-              conditions: [condition('status', 'has', { target: 'actor', status: 'InsertA' })],
-              lines: [
-                { kind: 'narration', text: l("The grunt thrusts into {player}'s {A}.", "下級兵は{A}に挿入したまま腰を打ち付ける。") },
-              ],
-            },
-            {
-              lines: [
-                { kind: 'narration', text: l("{enemy} moves against the connected part.", "{enemy}は繋がった部位に動きを伝える。") },
-              ],
-            }
-          ],
-        },
-      }),
-      defineEnemyIntent({
-        id: 'irrumatio', label: l('Irrumatio', 'イラマチオ'),
-        effects: [
-          effect('epDamage', 'player', 1, { attackAttribute: 'love', epDamageParts: ['M'] }),
-          effect('hpDamage', 'player', 2, { attackAttribute: 'strike' }),
-          effect('epDamage', 'self', 7, { attackAttribute: 'love' }),
+      },
+    }),
+    defineEnemyIntent({
+      id: 'irrumatio', label: l('Irrumatio', 'イラマチオ'),
+      effects: [
+        effect('epDamage', 'player', 1, { attackAttribute: 'love', epDamageParts: ['M'] }),
+        effect('hpDamage', 'player', 2, { attackAttribute: 'blackLove' }),
+        effect('epDamage', 'self', 7, { attackAttribute: 'love' }),
+      ],
+      conditions: hasInsertedM,
+      flavors: {
+        [FLAVOR_EVENTS.Enemy.Intent]: [
+          { kind: 'narration', text: l("Still inside {player}'s {MI}, the grunt grabs her head and presses it firmly against him.", '下級兵は{MI}に挿入したまま{player}の頭を掴んで強く押し付ける。') },
         ],
-        conditions: hasInsertedM,
-        flavors: {
-          [FLAVOR_EVENTS.Enemy.Intent]: [
-            { kind: 'narration', text: l("Still inside {player}'s {MI}, the grunt grabs her head and presses it firmly against him.", '下級兵は{MI}に挿入したまま{player}の頭を掴んで強く押し付ける。') },
-          ],
-        },
-      }),
-    ],
-    intents_E: [
-      defineEnemyIntent({
-        id: 'insertV', label: l('Fuck', '挿入'),
-        effects: [
-          effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['V'] }),
-          effect('epDamage', 'self', 6, { attackAttribute: 'love' }),
-          effect('status', 'self', 1, { status: 'InsertV', stacks: 1 }),
+      },
+    }),
+  ],
+  intents_E: [
+    defineEnemyIntent({
+      id: 'insertV', label: l('Fuck', '挿入'),
+      effects: [
+        effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['V'] }),
+        effect('epDamage', 'self', 6, { attackAttribute: 'love' }),
+        effect('status', 'self', 1, { status: 'InsertV', stacks: 1 }),
+      ],
+      conditions: [...notInserted, ...noInsertOrIntrusionAt('V')],
+      flavors: {
+        [FLAVOR_EVENTS.Enemy.Intent]: [
+          {
+            conditions: [condition('status', 'has', { target: 'player', statuses: ['Fainted', 'Bound'] })],
+            lines: [
+              { kind: 'narration', text: l("Emboldened by {player}'s inability to resist, {enemy} closes in.", "抵抗できない{player}の様子に勢いづき、{enemy}が迫る。") },
+            ],
+          },
+          { // 飢餓
+            conditions: [
+              condition('status', 'has', { target: 'player', status: 'Starvation' }),
+            ],
+            lines: [
+              { kind: 'narration', text: l("Led on by her invitation, the grunt plunged right into {player}\'s parched {defaultV}.", '誘われるがまま、下級兵はまだ濡れていない{defaultV}へと突き入れてきた。') }
+            ],
+          },
+          { // 通常
+            lines: [
+              { kind: 'narration', text: l("Led on by her invitation, the grunt plunged right into her.", '誘われるがまま、下級兵は{V}へと突き入れてきた。') }
+            ],
+          },
         ],
-        conditions: [...notInserted, ...noInsertOrIntrusionAt('V')],
-        flavors: {
-          [FLAVOR_EVENTS.Enemy.Intent]: [
-            {
-              conditions: [condition('status', 'has', { target: 'player', statuses: ['Fainted', 'Bound'] })],
-              lines: [
-                { kind: 'narration', text: l("Emboldened by {player}'s inability to resist, {enemy} closes in.", "抵抗できない{player}の様子に勢いづき、{enemy}が迫る。") },
-              ],
-            },
-            { // 飢餓
-              conditions: [
-                condition('status', 'has', { target: 'player', status: 'Starvation' }),
-              ],
-              lines: [
-                { kind: 'narration', text: l("Led on by her invitation, the grunt plunged right into {player}\'s parched {defaultV}.", '誘われるがまま、下級兵はまだ濡れていない{defaultV}へと突き入れてきた。') }
-              ],
-            },
-            { // 通常
-              lines: [
-                { kind: 'narration', text: l("Led on by her invitation, the grunt plunged right into her.", '誘われるがまま、下級兵は{V}へと突き入れてきた。') }
-              ],
-            },
-          ],
-        },
-      }),
-      defineEnemyIntent({
-        id: 'insertA', label: l('Fuck', '挿入'),
-        effects: [
-          effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['A'] }),
-          effect('epDamage', 'self', 6, { attackAttribute: 'love' }),
-          effect('status', 'self', 1, { status: 'InsertA', stacks: 1 }),
+      },
+    }),
+    defineEnemyIntent({
+      id: 'insertA', label: l('Fuck', '挿入'),
+      effects: [
+        effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['A'] }),
+        effect('epDamage', 'self', 6, { attackAttribute: 'love' }),
+        effect('status', 'self', 1, { status: 'InsertA', stacks: 1 }),
+      ],
+      conditions: [...notInserted, ...hasInsertOrIntrusionAt('V'), ...noInsertOrIntrusionAt('A')],
+      flavors: {
+        [FLAVOR_EVENTS.Enemy.Intent]: [{ kind: 'narration', text: l('{enemy} found {defaultV} occupied and inserted into {defaultA}.', '{enemy}は{defaultV}が埋まっていたので{defaultA}に挿入してきた。') }],
+      },
+    }),
+    defineEnemyIntent({
+      id: 'lustfulThrust', label: l('Lustful Thrust', '欲情高速ピストン'),
+      effects: [
+        effect('epDamage', 'player', 6, { attackAttribute: 'love', epDamageParts: ['V'], epDamagePartMode: 'actorIntruded' }),
+        effect('epDamage', 'self', 10, { attackAttribute: 'love' }),
+      ],
+      conditions: hasInsertedAV,
+      flavors: {
+        [FLAVOR_EVENTS.Enemy.Intent]: [
+          {
+            conditions: [condition('status', 'has', { target: 'actor', status: 'InsertV' })],
+            lines: [
+              { kind: 'narration', text: l("Driven by pure lust, the grunt thrusts into {player}'s {V}.", "下級兵は欲望のままに、{player}の{V}に挿入したまま腰を打ち付ける。") },
+            ],
+          },
+          {
+            conditions: [condition('status', 'has', { target: 'actor', status: 'InsertA' })],
+            lines: [
+              { kind: 'narration', text: l("Driven by pure lust, the grunt thrusts into {player}'s {A}.", "下級兵は欲望のままに、{player}の{A}に挿入したまま腰を打ち付ける。") },
+            ],
+          },
+          {
+            lines: [
+              { kind: 'narration', text: l("{enemy} moves against the connected part.", "{enemy}は繋がった部位に動きを伝える。") },
+            ],
+          }
         ],
-        conditions: [...notInserted, ...hasInsertOrIntrusionAt('V'), ...noInsertOrIntrusionAt('A')],
-        flavors: {
-          [FLAVOR_EVENTS.Enemy.Intent]: [{ kind: 'narration', text: l('{enemy} found {defaultV} occupied and inserted into {defaultA}.', '{enemy}は{defaultV}が埋まっていたので{defaultA}に挿入してきた。') }],
-        },
-      }),
-      defineEnemyIntent({
-        id: 'lustfulThrust', label: l('Lustful Thrust', '欲情高速ピストン'),
-        effects: [
-          effect('epDamage', 'player', 6, { attackAttribute: 'love', epDamageParts: ['V'], epDamagePartMode: 'actorIntruded' }),
-          effect('epDamage', 'self', 10, { attackAttribute: 'love' }),
+      },
+    }),
+    defineEnemyIntent({
+      id: 'lustfulIrrumatio', label: l('Lustful irrumatio', '欲情高速イラマ'),
+      effects: [
+        effect('epDamage', 'player', 1, { attackAttribute: 'love', epDamageParts: ['M'] }),
+        effect('hpDamage', 'player', 2, { attackAttribute: 'blackLove' }),
+        effect('epDamage', 'self', 10, { attackAttribute: 'love' }),
+      ],
+      conditions: hasInsertedM,
+      flavors: {
+        [FLAVOR_EVENTS.Enemy.Intent]: [
+          { kind: 'narration', text: l("Driven by lust, the grunt thrusts his hips roughly while still inside {player}'s {MI}.", '下級兵は欲望のままに、{player}の{MI}に挿入したまま腰を乱暴に打ち付ける。') },
         ],
-        conditions: hasInsertedAV,
-        flavors: {
-          [FLAVOR_EVENTS.Enemy.Intent]: [
-            {
-              conditions: [condition('status', 'has', { target: 'actor', status: 'InsertV' })],
-              lines: [
-                { kind: 'narration', text: l("Driven by pure lust, the grunt thrusts into {player}'s {V}.", "下級兵は欲望のままに、{player}の{V}に挿入したまま腰を打ち付ける。") },
-              ],
-            },
-            {
-              conditions: [condition('status', 'has', { target: 'actor', status: 'InsertA' })],
-              lines: [
-                { kind: 'narration', text: l("Driven by pure lust, the grunt thrusts into {player}'s {A}.", "下級兵は欲望のままに、{player}の{A}に挿入したまま腰を打ち付ける。") },
-              ],
-            },
-            {
-              lines: [
-                { kind: 'narration', text: l("{enemy} moves against the connected part.", "{enemy}は繋がった部位に動きを伝える。") },
-              ],
-            }
-          ],
-        },
-      }),
-      defineEnemyIntent({
-        id: 'lustfulIrrumatio', label: l('Lustful irrumatio', '欲情高速イラマ'),
-        effects: [
-          effect('epDamage', 'player', 1, { attackAttribute: 'love', epDamageParts: ['M'] }),
-          effect('hpDamage', 'player', 2, { attackAttribute: 'strike' }),
-          effect('epDamage', 'self', 10, { attackAttribute: 'love' }),
+      },
+    }),
+    defineEnemyIntent({
+      id: 'fingering', label: l('Fingering', '手マン'),
+      effects: [effect('epDamage', 'player', 5, {
+        attackAttribute: 'love', epDamageParts: ['V'],
+        epDamagePartRules: [{
+          conditions: [condition('bodyPartStatus', 'has', { parts: ['V'], bodyPartStatusKinds: ['insert'] })],
+          parts: ['C'],
+        }],
+      })],
+      conditions: notInserted,
+      flavors: {
+        [FLAVOR_EVENTS.Enemy.Intent]: [
+          { // C：飢餓・EP50%以下かつこの戦闘中の絶頂回数0
+            conditions: [
+              condition('bodyPartStatus', 'has', { parts: ['V'], bodyPartStatusKinds: ['insert'] }),
+              condition('status', 'has', { target: 'player', status: 'Starvation' }),
+              condition('epPercent', 'lte', { target: 'player', value: 50 }),
+              condition('playerOrgasmsThisBattle', 'eq', { value: 0 }),
+            ],
+            lines: [
+              { kind: 'narration', text: l('The Grunt\'s fingers are kneading {defaultC}!', "下級兵の指が{defaultC}を執拗にこね回す。") },
+            ],
+          },
+          { // C：飢餓・上記以外
+            conditions: [
+              condition('bodyPartStatus', 'has', { parts: ['V'], bodyPartStatusKinds: ['insert'] }),
+              condition('status', 'has', { target: 'player', status: 'Starvation' }),
+            ],
+            lines: [
+              { kind: 'narration', text: l('The Grunt\'s fingers are kneading {defaultC}!', "下級兵の指が、{defaultC}を執拗にこね回す。") },
+            ],
+          },
+          { // C：通常
+            conditions: [
+              condition('bodyPartStatus', 'has', { parts: ['V'], bodyPartStatusKinds: ['insert'] }),
+            ],
+            lines: [
+              { kind: 'narration', text: l('The Grunt\'s fingers are kneading {defaultC}!', "下級兵の指が、{defaultC}を執拗にこね回す。") },
+            ],
+          },
+          { // V：飢餓・EP50%以下かつこの戦闘中の絶頂回数0
+            conditions: [
+              condition('bodyPartStatus', 'notHas', { parts: ['V'], bodyPartStatusKinds: ['insert'] }),
+              condition('status', 'has', { target: 'player', status: 'Starvation' }),
+              condition('epPercent', 'lte', { target: 'player', value: 50 }),
+              condition('playerOrgasmsThisBattle', 'eq', { value: 0 }),
+            ],
+            lines: [
+              { kind: 'narration', text: l('The grunt\'s finger stirs inside {player}\'s {defaultVI} as she struggles to react.', '下級兵の指が、反応の鈍い{player}の{defaultVI}をかき回す。') },
+            ],
+          },
+          { // V：飢餓・上記以外
+            conditions: [
+              condition('bodyPartStatus', 'notHas', { parts: ['V'], bodyPartStatusKinds: ['insert'] }),
+              condition('status', 'has', { target: 'player', status: 'Starvation' }),
+            ],
+            lines: [
+              { kind: 'narration', text: l('The grunt\'s finger stirs inside her {defaultVI}.', '下級兵の指が{defaultVI}をかき回す。') },
+            ],
+          },
+          { // V：通常
+            conditions: [
+              condition('bodyPartStatus', 'notHas', { parts: ['V'], bodyPartStatusKinds: ['insert'] }),
+            ],
+            lines: [
+              { kind: 'narration', text: l('The grunt\'s finger stirs inside her {VI}.', '下級兵の指が{VI}をかき回す。') },
+            ],
+          },
         ],
-        conditions: hasInsertedM,
-        flavors: {
-          [FLAVOR_EVENTS.Enemy.Intent]: [
-            { kind: 'narration', text: l("Driven by lust, the grunt thrusts his hips roughly while still inside {player}'s {MI}.", '下級兵は欲望のままに、{player}の{MI}に挿入したまま腰を乱暴に打ち付ける。') },
-          ],
-        },
-      }),
-      defineEnemyIntent({
-        id: 'fingering', label: l('Fingering', '手マン'),
-        effects: [effect('epDamage', 'player', 5, {
-          attackAttribute: 'love', epDamageParts: ['V'],
-          epDamagePartRules: [{
-            conditions: [condition('bodyPartStatus', 'has', { parts: ['V'], bodyPartStatusKinds: ['insert'] })],
-            parts: ['C'],
-          }],
-        })],
-        conditions: notInserted,
-        flavors: {
-          [FLAVOR_EVENTS.Enemy.Intent]: [
-            { // C：飢餓・EP50%以下かつこの戦闘中の絶頂回数0
-              conditions: [
-                condition('bodyPartStatus', 'has', { parts: ['V'], bodyPartStatusKinds: ['insert'] }),
-                condition('status', 'has', { target: 'player', status: 'Starvation' }),
-                condition('epPercent', 'lte', { target: 'player', value: 50 }),
-                condition('playerOrgasmsThisBattle', 'eq', { value: 0 }),
-              ],
-              lines: [
-                { kind: 'narration', text: l('The Grunt\'s fingers are kneading {defaultC}!', "下級兵の指が{defaultC}を執拗にこね回す。") },
-              ],
-            },
-            { // C：飢餓・上記以外
-              conditions: [
-                condition('bodyPartStatus', 'has', { parts: ['V'], bodyPartStatusKinds: ['insert'] }),
-                condition('status', 'has', { target: 'player', status: 'Starvation' }),
-              ],
-              lines: [
-                { kind: 'narration', text: l('The Grunt\'s fingers are kneading {defaultC}!', "下級兵の指が、{defaultC}を執拗にこね回す。") },
-              ],
-            },
-            { // C：通常
-              conditions: [
-                condition('bodyPartStatus', 'has', { parts: ['V'], bodyPartStatusKinds: ['insert'] }),
-              ],
-              lines: [
-                { kind: 'narration', text: l('The Grunt\'s fingers are kneading {defaultC}!', "下級兵の指が、{defaultC}を執拗にこね回す。") },
-              ],
-            },
-            { // V：飢餓・EP50%以下かつこの戦闘中の絶頂回数0
-              conditions: [
-                condition('bodyPartStatus', 'notHas', { parts: ['V'], bodyPartStatusKinds: ['insert'] }),
-                condition('status', 'has', { target: 'player', status: 'Starvation' }),
-                condition('epPercent', 'lte', { target: 'player', value: 50 }),
-                condition('playerOrgasmsThisBattle', 'eq', { value: 0 }),
-              ],
-              lines: [
-                { kind: 'narration', text: l('The grunt\'s finger stirs inside {player}\'s {defaultVI} as she struggles to react.', '下級兵の指が、反応の鈍い{player}の{defaultVI}をかき回す。') },
-              ],
-            },
-            { // V：飢餓・上記以外
-              conditions: [
-                condition('bodyPartStatus', 'notHas', { parts: ['V'], bodyPartStatusKinds: ['insert'] }),
-                condition('status', 'has', { target: 'player', status: 'Starvation' }),
-              ],
-              lines: [
-                { kind: 'narration', text: l('The grunt\'s finger stirs inside her {defaultVI}.', '下級兵の指が{defaultVI}をかき回す。') },
-              ],
-            },
-            { // V：通常
-              conditions: [
-                condition('bodyPartStatus', 'notHas', { parts: ['V'], bodyPartStatusKinds: ['insert'] }),
-              ],
-              lines: [
-                { kind: 'narration', text: l('The grunt\'s finger stirs inside her {VI}.', '下級兵の指が{VI}をかき回す。') },
-              ],
-            },
-          ],
-        },
-      }),
-    ],
-  };
+      },
+    }),
+  ],
+};
 
 export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
   ForcedOrgasmMachine: {
@@ -1511,4 +1511,5 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
         ],
       }),
     ],
-  },};
+  },
+};

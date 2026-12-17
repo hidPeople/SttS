@@ -15,7 +15,7 @@ function number(node) {
   }
   return NaN;
 }
-function value(node) {
+export function value(node) {
   if(!node) return undefined;
   if(node.kind === 'wrap') return value(node.inner);
   if(['string', 'number', 'boolean'].includes(node.kind)) return node.value;
@@ -34,7 +34,7 @@ function value(node) {
     }
     if(node.callee === 'effect') return { kind: value(node.args[0]), target: value(node.args[1]), amount: value(node.args[2]), times: 1, ...value(node.args[3]) };
     if(node.callee === 'condition') return { kind: value(node.args[0]), operator: value(node.args[1]), ...value(node.args[2]) };
-    if(['defineStatus', 'defineRelic'].includes(node.callee)) return value(node.args[0]);
+    if(['defineEnemyIntent','defineStatus', 'defineRelic'].includes(node.callee)) return value(node.args[0]);
   }
   if(!node.source || !/^[0-9.\s+*/()\-]+$/.test(node.source))return undefined;
   const source = ts.createSourceFile('number.ts', '(' + node.source + ')', ts.ScriptTarget.Latest, true);
@@ -48,9 +48,9 @@ function value(node) {
 const compiled=new Map(), catalogs=new WeakMap();
 const permitted=new Set(['types','localization','descriptionValues','descriptionReferences','passiveEffects',
   'triggerTips','statusConsumption','statusCountUnit','effectValue','damageTrace','epHold','relicRules',
-  'gameText','tipTerms','cardDescription']);
+  'gameText','tipTerms','cardDescription','Combatants','enemySprites','statusRuntime','conditions','comboRules','statusRestrictions','intentTips','intentPools','soundEffects','effectBuilders']);
 function implementation(root,name) {
-  const file=path.join(root,'src',name==='cardCategories'?'data':'models',name+'.ts');
+  const file=path.join(root,'src',['cardCategories','intentPools','soundEffects','effectBuilders'].includes(name)?'data':'models',name+'.ts');
   const stamp=fs.statSync(file).mtimeMs;
   if(compiled.get(file)?.stamp===stamp)return compiled.get(file).fn;
   let source=fs.readFileSync(file,'utf8');
@@ -74,7 +74,7 @@ function catalog(program,root) {
   catalogs.set(program,result);
   return result;
 }
-function renderer(program,root,group,entry,node) {
+export function renderer(program,root,group,entry,node) {
   const data=catalog(program,root);
   const definitions=(name,key)=>({...data[name][key],...(group===key&&node?{[entry]:value(node)}:{})});
   const cards=definitions('cards','CARD_DEFINITIONS'),statuses=definitions('statuses','STATUS_DESCRIPTIONS'),relics=definitions('relics','RELIC_DEFINITIONS');
@@ -83,6 +83,10 @@ function renderer(program,root,group,entry,node) {
   const sources={...data,cards:{CARD_DEFINITIONS:cards},relics:{RELIC_DEFINITIONS:relics},
     statuses:{STATUS_DESCRIPTIONS:statuses,TIP_CATALOG:{statuses,cards}},
     cardCategories:{...data.cardCategories},bodyParts:{BODY_PART_TOKENS:Object.keys(names),bodyPartDefaultName:id=>names[id]}};
+  if(group==='ENEMY_DEFINITIONS'){
+    sources.enemies={ENEMY_TRAIT_REACTIONS:{},ENEMY_AFTERSHOCKS_OVERLOAD:node.overload,ENEMY_ORGASM_AFTERSHOCKS_INTENT:node.aftershocks};
+    sources.statuses.statusTriggersForTiming=(id,timing)=>(statuses[id]?.triggers??[]).filter(t=>t.timing===timing);
+  }
   function load(id){
     const name=path.basename(id);
     if(id.startsWith('../data/')&&Object.hasOwn(sources,name))return sources[name];
@@ -92,8 +96,9 @@ function renderer(program,root,group,entry,node) {
     implementation(root,name)(mod,load);
     return mod;
   }
+  if(group==='ENEMY_DEFINITIONS')implementation(root,'intentPools')(sources.intentPools,load);
   implementation(root,'cardCategories')(sources.cardCategories,load);
-  return {cards,statuses,relics,load,tipCatalog:sources.statuses.TIP_CATALOG};
+  return {cards,statuses,relics,load,sources,tipCatalog:sources.statuses.TIP_CATALOG};
 }
 
 export function definitionPreview(program,root,{group,entry,node,count=0}) {

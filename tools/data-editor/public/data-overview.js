@@ -1,3 +1,4 @@
+import {enemyTables} from './enemy-tables.js';
 import { child, lineText, transitions } from './conversation-fields.js';
 import { literal } from './sprite-values.js';
 
@@ -15,6 +16,7 @@ const obj=n=>n?.args?.length===1?n.args[0]:n;
 const jp=(n,key)=>lineText(child(obj(n),key)).ja?.value;
 export function displayName(decl,key,n,model) {
     if(!groups[decl])return key;
+    if(decl==='ENEMY_DEFINITIONS'&&n.kind==='expression')n=model.declarations.find(d=>d.name===n.source)?.node??n;
     const meta=decl==='CONVERSATIONS'?child(model.declarations.find(d=>d.name==='CONVERSATION_EVENTS')?.node,key):n;
     return jp(meta,'name')||jp(meta,'title')||key;
 }
@@ -45,7 +47,7 @@ export function summary(decl,node) {
 export function overview(host,name,node,model,open) {
     const labels=groups[name];
     if(!labels || !node?.entries)return false;
-    const rows=node.entries.filter(e=>e.key && (e.node.entries||e.node.items||e.node.args));
+    const rows=node.entries.filter(e=>e.key && (name==='ENEMY_DEFINITIONS'||e.node.entries||e.node.items||e.node.args));
     const head=el('div',null,'cv-line');
     const search=el('input');search.type='search';search.placeholder='名称・ID・表示内容で絞り込み';
     const count=el('strong');head.append(count,search);host.append(head);
@@ -59,7 +61,14 @@ export function overview(host,name,node,model,open) {
         const button=el('button',label);button.onclick=()=>open(key);
         if(label!==key)button.append(el('small',key));
         row.insertCell().append(button);
-        for(const value of summary(name,n))row.insertCell().textContent=Array.isArray(value)?value.join(' / '):value??'—';
+        let values=summary(name,n);
+        if(name==='ENEMY_DEFINITIONS'){
+            try{
+                const enemy=enemyTables(model,key);
+                values=[[enemy.get('maxHp')?.value,enemy.get('maxEp')?.value],enemy.get('threat')?.value,enemy.pools.slice(0,3).map(p=>p.items.length)];
+            }catch{values=['—','—','参照を確認'];}
+        }
+        for(const value of values)row.insertCell().textContent=Array.isArray(value)?value.join(' / '):value??'—';
         row.onclick=e=>{if(!button.contains(e.target))button.click();};
     }
     search.oninput=()=>{

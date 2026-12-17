@@ -1,3 +1,5 @@
+import {chooseAddition,arrayChoices} from './add-picker.js';
+import {enemyEditor} from './enemy-editor.js';
 import {ruleEditor} from './rule-editor.js';
 import {visualEditor} from './visual-settings.js';
 import { soundEditor } from './sound-library.js';
@@ -591,29 +593,12 @@ function field(n, key, context = {}, property, depth = 0) {
             });
             const itemSchema = s.items?.[n.items.length] ?? s.element;
             const addRow = element('div', undefined, 'controls');
-            const itemS = model.schemas[itemSchema];
-            let variant = itemSchema;
-            if (itemS?.kind === 'union') {
-                const choice = element('select');
-                choice.setAttribute('aria-label', '追加する形式');
-                itemS.variants.forEach(id => {
-                    const variantSchema = model.schemas[id];
-                    let label = variantSchema.name;
-                    if (declaration === 'PORTRAIT_FACTORS' && key === 'priority') {
-                        const type = variantSchema.properties.find(p => p.name === 'type');
-                        const group = model.schemas[type.schema].values[0];
-                        label = optionLabel(group, 'type');
-                    }
-                    const opt = element('option', label);
-                    opt.value = id;
-                    choice.append(opt);
-                });
-                variant = choice.value;
-                choice.onchange = () => variant = choice.value;
-                addRow.append(choice);
+            if(itemSchema){
+                const open=element('button',key==='conditions'?'＋ 条件を追加…':'＋ 要素を追加…','add');
+                open.onclick=()=>chooseAddition(key+' に追加',arrayChoices({model,key,declaration,itemSchema,refs,defaultSource,optionLabel,catalog}),
+                    choice=>guard(()=>replace(n,arrayText([...n.items,{source:choice.source}],n))));
+                addRow.append(open);
             }
-            if (itemSchema)
-                addRow.append(button(key === 'conditions' ? '＋ 条件を追加' : '＋ 要素を追加', () => replace(n, arrayText([...n.items, defaultSource(variant)], n)), 'add'));
             body.append(addRow);
         }
     }
@@ -1021,25 +1006,26 @@ function renderContent() {
     const index=entry===null && groupTitle(declaration) && n?.entries;
     const mode=declaration+(script?':page':':index');
     const sounds=declaration==='SE_FILES',priority=declaration==='PORTRAIT_FACTORS'&&entry===null&&!!child(n,'priority')?.items;
+    const enemy=declaration==='ENEMY_DEFINITIONS'&&entry!==null;
     const rule=entry!==null&&['CARD_DEFINITIONS','STATUS_DESCRIPTIONS','RELIC_DEFINITIONS'].includes(declaration)&&object(n)?.entries;
     const visual=['PORTRAIT_TOUCH','CONVERSATION_TRANSITIONS'].includes(declaration);
-    const custom=(script||index||sounds||priority||rule||visual) && !rawForms.has(mode);
+    const custom=(script||index||sounds||priority||rule||enemy||visual) && !rawForms.has(mode);
     const toolbar=document.querySelector('.workspace-title');
-    if(script||index||sounds||priority||rule||visual)toolbar.append(navigationButton(custom?'詳細フォーム':script?'会話エディター':rule?'効果エディター':visual?'動作プレビュー':'一覧表示',()=>{
+    if(script||index||sounds||priority||rule||enemy||visual)toolbar.append(navigationButton(custom?'詳細フォーム':script?'会話エディター':enemy?'行動エディター':rule?'効果エディター':visual?'動作プレビュー':'一覧表示',()=>{
         if(custom)rawForms.add(mode);else rawForms.delete(mode);
         render();
     },'mode-control'));
-    if(custom && (rule||visual)){
+    if(custom && (rule||enemy||visual)){
         main.classList.add('cv-mode');
         document.querySelector('.workspace').scrollTop=0;
         toolbar.append(navigationButton('TypeScript',()=>main.classList.toggle('cv-code'),'mode-control'));
-        const options={model,node:n,group:declaration,entry,catalog,api,
+        const options={model,node:n,group:declaration,entry,catalog,api,chooseAddition,
             readModel:stem=>session.read('src/data/'+stem+'.ts',name=>api('file?file='+encodeURIComponent(name))),
             write:(node,source)=>guard(()=>replace(node,source(),target)),
             save:(node,value,wrap,key)=>queueLiteral(()=>saveLiteral(node,value,wrap,key,{declaration},target),wrap,node,target,value),
             detail:(part,key)=>field(part,key,{},undefined,0),
             artwork:()=>navigate(()=>goToDefinition({file:'src/data/cardAppearance.ts',declaration:'CARD_ARTWORK',entry,name:entry}))};
-        activeStudio=rule?ruleEditor(form,options):visualEditor(form,options);
+        activeStudio=enemy?enemyEditor(form,options):rule?ruleEditor(form,options):visualEditor(form,options);
     } else if(custom && script) {
         document.querySelector('.workspace').scrollTop=0;
         main.classList.add('cv-mode');
@@ -1464,7 +1450,7 @@ const buttonDescriptions = {
     '条件を付ける': 'この文章を条件付きにします。文章はそのまま残り、条件を追加できます。',
     '形式を変更': '比較値の入力型を切り替えます。現在の値は初期値に置き換わります。'
     ,'＋ 項目を追加': '隣の選択欄で選んだ任意項目を、この設定に追加します。'
-    ,'＋ 要素を追加': 'この配列の末尾に新しい要素を追加します。'
+    ,'＋ 要素を追加…': '追加できる候補と内容を確認します。確定するまで下書きには保存しません。'
     ,'＋ 条件を追加': '実行・表示する状況を絞り込む条件を追加します。複数条件はすべて成立した場合に実行されます。'
     ,'＋ 要因を追加': '選択したイベントに対する文章の設定を追加します。'
     ,'＋ 文章を追加': 'このイベント・条件で表示する文章の候補を追加します。'

@@ -117,3 +117,35 @@ aside .outline-row .outline-toggle{width:28px;padding:0;text-align:center;color:
 .time-graph{cursor:grab;margin:10px 0}
 .time-graph:active{cursor:grabbing}
 @media(max-width:980px){.rule-panel{display:flex;flex-direction:column;overflow:auto}.rule-output{order:-1;min-height:200px;max-height:48vh}.rule-inputs{overflow:visible}}
+
+dialog.add-picker{width:min(900px,94vw);max-width:94vw;color:#e7f1fa;border:1px solid #486479;border-radius:14px;background:#132232;padding:20px}
+.add-picker::backdrop{background:#030b15ad}
+.add-picker h2{font-size:18px;margin:0 auto 0 0}
+.add-picker .cv-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.add-picker .cv-line small{margin-right:auto}
+.add-grid{display:grid;grid-template-columns:minmax(152px,32%) minmax(0,1fr);height:min(56vh,510px);margin:16px 0;gap:12px}
+.add-grid>div{overflow:auto;scrollbar-width:thin}
+.add-grid>div+div{background:#1e3041;padding:16px;line-height:1.55;border-radius:8px;overflow-wrap:anywhere}
+.add-grid button{display:block;width:100%;text-align:left;padding:10px;margin-bottom:4px;white-space:normal}
+.add-grid small{display:block;color:#c1d0dc;margin-bottom:10px}
+.add-grid pre{padding:10px;white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1622;color:#97e0cf}
+.enemy-tabs{display:flex;overflow:auto;gap:6px;padding:8px 0;scrollbar-width:thin}
+.enemy-tabs button{flex:none}
+.enemy-panel{grid-template-columns:minmax(0,1.35fr) minmax(315px,1fr)}
+.enemy-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:5px;margin:12px 0 18px}
+.enemy-list button{text-align:left;min-height:52px}
+.enemy-list strong,.enemy-list small{display:block}
+.enemy-list .current{background:#1d414a;box-shadow:inset 3px 0 #8cebd7;border-color:#5ec8b3}
+.enemy-list button.eligible small,.enemy-checks .pass,.enemy-panel output{color:#8cebd7}
+.enemy-checks .fail,.enemy-warning{color:#ffb68f}
+.enemy-panel output,.enemy-warning,.enemy-checks{font-size:13px;line-height:1.7}
+.enemy-panel .rule-output>section{margin:0;padding:0;border:none}
+.enemy-panel .cv-field:has(textarea){flex:1;min-width:115px}
+.enemy-panel .cv-field textarea{min-width:0}
+.enemy-stage canvas{display:block;width:100%;background:linear-gradient(#142034,#233949);border-radius:9px}
+.enemy-panel .enemy-forecast{display:block;background:#0a1221;width:100%;font-size:17px;padding:9px 0;margin-bottom:7px}
+.enemy-panel .enemy-tips button{background:transparent;border:0;font-size:inherit;padding:0 2px;color:#aa275e;text-decoration:underline dotted}
+.enemy-panel .enemy-tips .HP{color:#a42032}
+.enemy-detail{white-space:pre-line;line-height:1.6;font-size:13px;color:#c5d5e3}
+.enemy-panel [hidden]{display:none!important}
+@media(max-width:980px){.enemy-panel .rule-output{flex-shrink:0;max-height:45vh}}

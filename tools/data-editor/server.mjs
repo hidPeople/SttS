@@ -1,3 +1,4 @@
+import {enemyPreview} from './enemy-preview.mjs';
 import { frameCatalog, saveFrame } from './background-frames.mjs';
 import { bgmFiles, validateBgm, validateIntentLoops } from './bgm-validation.mjs';
 import { loadVoiceReview, saveVoiceReview, voiceBytes } from './voice-review.mjs';
@@ -126,10 +127,11 @@ async function imageNames(relative = '') {
 function referenceOptions(program) {
     const result = {};
     for (const [file, name, group = file] of [['soundEffects', 'SE_FILES'], ['intentPools', 'INTENT_POOL_NAMES'], ['cards', 'CARD_DEFINITIONS'], ['relics', 'RELIC_DEFINITIONS'], ['statuses', 'STATUS_DESCRIPTIONS'], ['enemies', 'ENEMY_DEFINITIONS'], ['enemySprites', 'ENEMY_SPRITES'], ['sprites', 'EFFECT_SPRITES', 'effectSprites'], ['sprites', 'UI_SPRITES', 'uiSprites'], ['characterPortraits', 'CHARACTER_PORTRAITS', 'characterSprites'], ['conversations', 'CONVERSATIONS'], ['conversations', 'CONVERSATION_EVENTS', 'conversationEvents'], ['eventBattles', 'EVENT_BATTLES'], ['playerStates', 'PLAYER_STATE_CONDITIONS']]) {
-        const rawDeclaration = analyze(program, root, `src/data/${file}.ts`).declarations.find(d => d.name === name)?.node;
+        const declarations = analyze(program, root, `src/data/${file}.ts`).declarations;
+        const rawDeclaration = declarations.find(d => d.name === name)?.node;
         const decl = rawDeclaration?.kind === 'wrap' ? rawDeclaration.inner : rawDeclaration;
         result[group] = decl?.entries?.filter(e => e.key).map(e => {
-            const obj = e.node.kind === 'call' ? e.node.args[0] : e.node;
+            const obj = name==='ENEMY_DEFINITIONS'&&e.node.kind==='expression'?declarations.find(d=>d.name===e.node.source)?.node??e.node:e.node.kind === 'call' ? e.node.args[0] : e.node;
             const localizedName = name === 'INTENT_POOL_NAMES' ? e.node : obj?.entries?.find(p => p.key === 'name')?.node;
             return { key: e.key, ...(name==='STATUS_DESCRIPTIONS'?{exclusiveGroup:obj?.entries?.find(p=>p.key==='exclusiveGroup')?.node.value}:{}), id: obj?.entries?.find(p => p.key === 'id')?.node.value ?? (name === 'CARD_DEFINITIONS' || name === 'RELIC_DEFINITIONS' ? e.key : undefined), english: localizedName?.args?.[0]?.value ?? localizedName?.entries?.find(p=>p.key==='en')?.node.value, label: localizedName?.args?.[1]?.value ?? localizedName?.entries?.find(p => p.key === 'ja')?.node.value ?? localizedName?.value ?? e.key,
                 assetFile: name === 'CHARACTER_PORTRAITS' ? e.key + '.png' : obj?.entries?.find(p => p.key === 'source')?.node.source.match(/image\/character\/([^'"`]+)/)?.[1],
@@ -261,6 +263,11 @@ const server = http.createServer(async (req, res) => {
             }
             if (req.method !== 'POST')
                 return json(res, { error: '未対応の操作です。' }, 404);
+            if (url.pathname === '/api/enemy-preview') {
+                const input=await body(req);
+                if(input.initial)ensureProgram();
+                return json(res,enemyPreview(currentProgram,root,input));
+            }
             if (url.pathname === '/api/definition-preview') {
                 const input=await body(req);
                 if(input.initial)ensureProgram();
@@ -460,6 +467,10 @@ const server = http.createServer(async (req, res) => {
             return;
         }
         const allowed = { '/source-format.js': ['source-format.js', 'text/javascript'], '/diagnostic-navigation.js': ['diagnostic-navigation.js', 'text/javascript'], '/portrait-preview.js': ['portrait-preview.js', 'text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/reference-fields.js': ['reference-fields.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/help.js': ['help.js', 'text/javascript'], '/field-policy.js': ['field-policy.js', 'text/javascript'], '/sprite-checker.js': ['sprite-checker.js', 'text/javascript'], '/sprite-edit.js': ['sprite-edit.js', 'text/javascript'], '/sprite-values.js': ['sprite-values.js', 'text/javascript'] };
+        allowed['/enemy-tables.js'] = ['enemy-tables.js','text/javascript'];
+        allowed['/enemy-editor.js'] = ['enemy-editor.js','text/javascript'];
+        allowed['/enemy-stage.js'] = ['enemy-stage.js','text/javascript'];
+        allowed['/add-picker.js'] = ['add-picker.js','text/javascript'];
         allowed['/rule-editor.js'] = ['rule-editor.js', 'text/javascript'];
         allowed['/visual-settings.js'] = ['visual-settings.js', 'text/javascript'];
         allowed['/editor-outline.js'] = ['editor-outline.js', 'text/javascript'];
