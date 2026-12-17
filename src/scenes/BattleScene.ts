@@ -3572,12 +3572,15 @@ export class BattleScene extends Phaser.Scene {
     target.messages.push(...source.messages);
   }
 
-  private addEpDamageBattleLog(target: Player | Enemy, amount: number): void {
+  private addEpDamageBattleLog(target: Player | Enemy, amount: number, hold?: 'held' | 'released'): void {
     this.addGlobalFlavorEvent(FLAVOR_EVENTS.Effect.EpDamage, {
       source: 'system',
       actor: this.player,
       target,
-      flavorValues: { target: this.combatantDisplayNames(target), amount },
+      flavorValues: {
+        target: this.combatantDisplayNames(target), amount,
+        epHeld: hold === 'held', epReleased: hold === 'released',
+      },
     });
   }
 
@@ -6426,6 +6429,11 @@ export class BattleScene extends Phaser.Scene {
         if (releasing) this.epHold = undefined;
         if (hold?.armed) {
           holdExcess(hold, remaining, hitParts, multiplier);
+          if (remaining > 0) {
+            const logHeld = (total: number) => this.addEpDamageBattleLog(this.player, total, 'held');
+            if (this.orgasmPresentation) this.orgasmPresentation.sum(this.player, 'epHeld', remaining, logHeld);
+            else logHeld(remaining);
+          }
           this.refreshEpHold();
           this.playerBars.ribbon.pulseHold();
           await this.wait(HOLD_PULSE_MS);
@@ -6490,7 +6498,7 @@ export class BattleScene extends Phaser.Scene {
             this.playerBars.ribbon.clearHold(() => {
               if (total > 0) this.showDamageNumber(total, PLAYER_EFFECT_X, this.playerEffectY(), 'ep');
             });
-            if (total > 0) this.addEpDamageBattleLog(this.player, total);
+            if (total > 0) this.addEpDamageBattleLog(this.player, total, 'released');
           } : undefined,
         );
         oneFlashOrgasmsInDamage = flashCount <= 1 ? oneFlashOrgasmsInDamage + 1 : 0;

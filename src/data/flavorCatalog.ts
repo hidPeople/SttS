@@ -975,6 +975,14 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
     },
   ],
   [FLAVOR_EVENTS.Effect.EpDamage]: [
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'epReleased', value: true })],
+      lines: [{ kind: 'system', text: l('{target} releases stored Pleasure +{amount}', '{target}は我慢していた快感値+{amount}を解放') }],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'epHeld', value: true })],
+      lines: [{ kind: 'system', text: l('{target} holds back Pleasure +{amount}', '{target}は快感値+{amount}を我慢') }],
+    },
     { kind: 'system', text: l('{target}: Pleasure +{amount}', '{target}に快感値+{amount}') },
   ],
   [FLAVOR_EVENTS.Effect.HpDrain]: [

@@ -9,13 +9,13 @@ const m = {};
 try {
   Object.assign(m, await server.ssrLoadModule('/src/data/voices.ts'));
   Object.assign(m, await server.ssrLoadModule('/src/models/peakTiming.ts'));
-  for (const name of ['data/soundEffects', 'data/epPresentation', 'models/passiveEffects', 'models/damageTrace', 'models/orgasmPresentation', 'models/Deck', 'models/comboRules', 'models/portraitOverlay', 'models/Combatants', 'models/types', 'models/localization', 'models/gameText', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/statusConsumption', 'models/relicRules', 'models/cardDescription', 'data/cards', 'data/relics', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders', 'data/bodyParts']) Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
+  for (const name of ['data/soundEffects', 'data/flavorCatalog', 'data/epPresentation', 'models/passiveEffects', 'models/damageTrace', 'models/orgasmPresentation', 'models/Deck', 'models/comboRules', 'models/portraitOverlay', 'models/Combatants', 'models/types', 'models/localization', 'models/gameText', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/statusConsumption', 'models/relicRules', 'models/cardDescription', 'data/cards', 'data/relics', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders', 'data/bodyParts']) Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
 } finally { await server.close(); }
 const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, CARD_DEFINITIONS, STATUS_DESCRIPTIONS, EFFECT_TIMINGS, FLAVOR_EVENTS, StatusRuntime, effect: makeEffect } = m;
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['showHealNumber', 'effectAmount', 'intentPlayerEpDamagePreview', 'intentEffectTotal', 'presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'applyExclusiveStatus', 'highestStatusInGroup', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'finalEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
-const methods = [...names, 'startPlayerTurnRecovery', 'armEpHold', 'refreshEpHold', 'nextPlayerEpRecoveryValue', 'playerOrgasmRecoveryValueAfterReserveEffects',
+const methods = [...names, 'addEpDamageBattleLog', 'startPlayerTurnRecovery', 'armEpHold', 'refreshEpHold', 'nextPlayerEpRecoveryValue', 'playerOrgasmRecoveryValueAfterReserveEffects',
   'setPlayerEpReserveValue', 'statusEffectAmount', 'registerPlayerOrgasmInCycle', 'resolveFlavorLines', 'flashPlayerPeak'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const motionServer = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
@@ -320,12 +320,63 @@ test('hold quotes see the entire modified hit once, even with no gauge space', a
     s.modifiedPlayerEpDamage = n => n * 2;
     s.armEpHold('countPrimes');
     s.addPlayerEpDamageQuote = (n,ctx,hold,fired) => quotes.push([n,hold?.sourceCardId,fired]);
-    s.addEpDamageBattleLog = (_,n) => logs.push(n);
+    s.addEpDamageBattleLog = (_,n,hold) => { if (hold !== 'held') logs.push(n); };
     await hit(s,s.player,amount);
     assert.deepEqual(quotes,[[2*amount,'countPrimes',triggered]]);
     assert.deepEqual(logs,shown ? [shown] : []);
     assert.deepEqual(s.hits.map(x=>x.amount),logs);
     assert.equal(s.epHold?.sourceCardId,triggered ? undefined : 'countPrimes');
+  }
+});
+
+function captureEpLogs(s,logs) {
+  s.addEpDamageBattleLog = Harness.prototype.addEpDamageBattleLog;
+  s.addGlobalFlavorEvent = (event,c) => {
+    if (event !== FLAVOR_EVENTS.Effect.EpDamage) return;
+    const lines = s.resolveFlavorLines(m.globalFlavorEntries(event),c);
+    assert.equal(lines.length,1);
+    assert.equal(lines[0].kind,'system');
+    logs.push(m.localizeGameText(lines[0].text,'ja',{target:c.flavorValues.target.ja,amount:String(c.flavorValues.amount)}));
+  };
+}
+
+test('released EP is logged once at the adjusted total, separately from the triggering hit', async () => {
+  const s = fresh(), logs = [];
+  captureEpLogs(s,logs);
+  s.playerEffectiveMaxEp = () => 10;
+  s.player.ep = 9;
+  s.playerBars.ribbon = {clearHold: release => release()};
+  s.modifiedPlayerEpDamage = n => n;
+  s.playerEpDamageMultiplier = parts => parts.includes('V') ? 3 : 1;
+  s.epHold = {armed:false,stored:[
+    {amount:10,parts:['V'],multiplier:2},
+    {amount:4,parts:['A'],multiplier:1},
+  ]};
+  s.resolveRegularPlayerOrgasm = async (...args) => { args[6]?.(); s.player.ep = 0; };
+  await hit(s,s.player,1);
+  assert.deepEqual(logs,['サキュバスに快感値+1','サキュバスは我慢していた快感値+19を解放']);
+  assert.deepEqual(s.hits.map(x=>x.amount),[1,19]);
+});
+
+test('EP logs distinguish immediate gain from newly held overflow, including delayed presentation', async () => {
+  for (const batch of [false,true]) for (const [ep,amount,expected] of [
+    [9,10,['サキュバスに快感値+1','サキュバスは快感値+9を我慢']],
+    [10,10,['サキュバスは快感値+10を我慢']],
+    [9,1,['サキュバスに快感値+1']],
+    [5,1,['サキュバスに快感値+1']],
+  ]) {
+    const s = fresh(), logs = [];
+    s.playerEffectiveMaxEp = () => 10;
+    s.player.ep = ep;
+    s.playerBars.ribbon = {setHold(){},pulseHold(){},clearHold(){}};
+    s.modifiedPlayerEpDamage = n => n;
+    s.epHold = {armed:true,stored:[{amount:4,parts:['V'],multiplier:1}]};
+    captureEpLogs(s,logs);
+    if (batch) s.orgasmPresentation = new m.OrgasmPresentation();
+    await hit(s,s.player,amount);
+    if (batch) { assert.deepEqual(logs,[]); s.orgasmPresentation.flush(); }
+    assert.deepEqual(logs,expected);
+    assert.equal(hold.heldEpTotal(s.epHold),4 + Math.max(0,ep+amount-10));
   }
 });
 

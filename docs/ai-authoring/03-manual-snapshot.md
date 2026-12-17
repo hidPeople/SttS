@@ -241,6 +241,8 @@ Gaggedの判定は各イベントの発火時点で行います。カード由�
 
 `BattleFlavorLine.conditions`は個々の文章の抽選条件です。任意のAND配列で、省略・空配列なら常に候補に残ります。グループのconditionsと行のconditionsをともに満たす行だけを抽選します。あるkindの全行が不成立なら、そのkindは後続グループへ進みます。ただしsuppressKindsによる明示的な抑止は維持します。条件なしの平坦な配列も従来どおり全候補から抽選します。候補の一部だけを発生源で除外したい場合、グループ全体を複製する必要はありません。
 
+`Effect.EpDamage` のシステムログでは、実際に上昇した分と、今回我慢して新たに蓄積した分を順に表示します。`amount` は各行の量で、0の行は省きます。解放時には倍率を再計算した合計を別の行に表示します。`flavorValue` の `epHeld` は蓄積分、`epReleased` は解放分の行だけtrueです。
+
 `Battle.PlayerEpDamageQuote`では、`epDamageFromCard`／`epDamageFromEnemy`／`epDamageFromRelic`／`epDamageFromStatus`／`epDamageFromSystem`（すべて真偽値）で直接の発生源を区別できます。敵のカード反応はEnemy、レリック効果はRelic、状態効果はStatus、感覚共有の派生やタッチはSystemです。起点を記録するdamageOriginや、引き継がれたcardだけでは判定しません。元のflavorValuesは引き継ぎません。
 
 我慢中も `amount` と `epDamagePercentOfRange` は保留分を含む補正後の全量で判定します。上限に達していて表示上の増加が0でも、正の快感値を受ければ反応します。極限疲労・飢餓の既存の専用反応が優先されます。
@@ -1684,7 +1686,7 @@ targetOccupancyのkindsにinsertを含む設定では、選択敵がparts外に�
 Gaggedの発声差し替えは既存のconditions／linesで編集します。カード処理中の自身が快感を受ける部位だけを条件にする場合は `activeCardSelfEpPart` と対象部位を選びます。条件付き候補と無条件候補を同じ配列で扱い、元のランダム候補を保つ場合は無条件候補もlinesへまとめます。新しい入力項目や専用フォームはありません。各イベント時点の口の占有や抽選を編集ツール内でシミュレートする機能はありません。
 
 
-フレーバーの個々の行にも任意のconditionsを汎用フォームで保存できます。kind・textを保ち、必要な条件だけを追加します。グループ条件は優先順位、行条件は同じ候補群からの除外に使います。EP反応の我慢条件は `flavorValue` の `valueKey` に `epHoldArmed`・`epHoldTriggered`（真偽値）、または `epHoldCardRoll_カードID`（0以上1未満の乱数、IDを直接記入）を指定します。詳細は[EP反応の発生源](../manual/effects.md#個々の文章の条件とep反応の発生源)を参照してください。これらの値やEP反応の発生源フラグ、敵死亡時connectionPartsの実値は実行時に構築され、静的プレビューでは評価しません。targetOccupancy.allowOtherInsertedPartsは任意の真偽値で、噛みつく等の非挿入行動にのみtrueを指定します。日英の拒否ログに部位・敵名・占有種別を表示します。
+フレーバーの個々の行にも任意のconditionsを汎用フォームで保存できます。kind・textを保ち、必要な条件だけを追加します。グループ条件は優先順位、行条件は同じ候補群からの除外に使います。快感値ログ（`Effect.EpDamage`）の我慢分は `flavorValue` の `epHeld`、解放分は `epReleased` がtrueの行です。EP反応の我慢条件は `flavorValue` の `valueKey` に `epHoldArmed`・`epHoldTriggered`（真偽値）、または `epHoldCardRoll_カードID`（0以上1未満の乱数、IDを直接記入）を指定します。詳細は[EP反応の発生源](../manual/effects.md#個々の文章の条件とep反応の発生源)を参照してください。これらの値やEP反応の発生源フラグ、敵死亡時connectionPartsの実値は実行時に構築され、静的プレビューでは評価しません。targetOccupancy.allowOtherInsertedPartsは任意の真偽値で、噛みつく等の非挿入行動にのみtrueを指定します。日英の拒否ログに部位・敵名・占有種別を表示します。
 
 ## 立ち絵の派生
 

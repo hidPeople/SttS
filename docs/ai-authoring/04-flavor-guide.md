@@ -391,7 +391,7 @@ Card.ResolvedでplayerCummedだけを条件にする候補や、playerCummedとe
 | Effect.EpHeal | 共通。快感値減少 | target:T、amount:N（渡された効果量。実減少量と同一とは限らない） |
 | Effect.BlockGain | 共通。Block付与 | target:T、amount:N |
 | Effect.HpDamage | 共通。ダメージログ | target:T、actualHpDamage:N、incomingHpDamage:N |
-| Effect.EpDamage | 共通。player/enemy両方の快感値ログ | target:T、amount:N |
+| Effect.EpDamage | 共通。player/enemy両方の快感値ログ。今回の我慢分や倍率再計算後の解放分を通常の上昇分と別行で表示し、0の行は省く | target:T、amount:N（その行の量）、epHeld:B（我慢分のみtrue）、epReleased:B（解放分のみtrue） |
 | Effect.HpDrain | 共通。敵HP吸収 | amount:N。対象・selectedEnemy・triggerEnemyは吸収された敵 |
 
 Effectの名前が付くイベントをすべて `effect.flavors` へ置けるわけではありません。たとえば `Effect.EpDamage` は共通側の呼出しであり、個別effect内では `Effect.Trigger` 等を使います。drawCards/addCardToHandは共通の専用経路で処理し、効果固有flavors・times・chance・perStackは使えません。
