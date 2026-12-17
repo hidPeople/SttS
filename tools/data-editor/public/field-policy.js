@@ -11,6 +11,8 @@ export function numericPolicy(key, context = {}) {
     if (context.declaration === 'SE_MIX' && key === 'gapMs') return { step: 1, min: 0 };
     if (context.declaration === 'SE_MIX' && ['startMs','endMs','crossfadeMs','fadeOutMs'].includes(key))
         return { step: 1, min: key === 'endMs' ? 1 : 0, integer: true };
+    if (['shakeStartMs', 'shakeDurationMs'].includes(key)) return { step: 1, min: 0 };
+    if (context.declaration === 'CONVERSATION_TRANSITIONS' && key === 'at') return { step: 0.01, min: 0, max: 1 };
     if (key === 'seDurationMs') return { step: 1, min: 1, integer: true };
     if (key === 'groupRank') return {step: 1, min: 0, integer: true};
     if (context.declaration === 'VOICE_COOLDOWN') return {step:1, min:0, max:100};

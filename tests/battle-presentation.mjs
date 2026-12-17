@@ -9,7 +9,32 @@ const { battleBackgroundFile, entranceSchedule, entranceProgress } = await serve
 const { playBattleEntrance } = await server.ssrLoadModule('/src/ui/battleEntrance.ts');
 const { RUN_STATE, resetRunState, startEventBattle } = await server.ssrLoadModule('/src/models/RunState.ts');
 const { preloadBattleBackgrounds, addBattleBackground } = await server.ssrLoadModule('/src/ui/battleBackground.ts');
+const { fitBackground } = await server.ssrLoadModule('/src/ui/backgroundFrame.ts');
+const { default: framing } = await server.ssrLoadModule('/src/data/backgroundFrames.json');
 await server.close();
+
+test('a crop is cached per position without changing the next event using the same texture', () => {
+ const file='event/test-framing.png', scope='conversation:test-framing';
+ framing.overrides[scope] = {[file]:{mode:'crop',position:100}};
+ const frames = new Map();
+ const texture = {
+   firstFrame:'__BASE', get:()=>({width:1584,height:944,sourceIndex:0}), has:key=>frames.has(key),
+   add(key,_src,x,y,w,h){this.firstFrame=key;frames.set(key,[x,y,w,h]);},
+ };
+ const makeImage = () => ({
+   texture, frame:{name:texture.firstFrame}, setFrame(name){this.frame={name};return this;},
+   setDisplaySize(w,h){this.size=[w,h];return this;},
+ });
+ try {
+   const image = fitBackground(makeImage(),file,scope,1280,720);
+   assert.deepEqual(frames.get(image.frame.name),[0,53,1584,891]);
+   assert.equal(texture.firstFrame,'__BASE');
+   assert.equal(fitBackground(makeImage(),file,'another',320,180).frame.name,'__BASE');
+   fitBackground(image,file,scope,320,180);
+   assert.equal(frames.size,1);
+   assert.equal(fitBackground(image,file,'another',320,180).frame.name,'__BASE');
+ } finally {delete framing.overrides[scope];}
+});
 
 test('background resolution uses event, stage, then fallback and new runs reset stage to 1',()=>{
  assert.equal(battleBackgroundFile(1),'Prison.png');assert.equal(battleBackgroundFile(1,'prologue'),'Prison_cell.png');

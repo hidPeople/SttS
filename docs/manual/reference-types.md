@@ -949,8 +949,10 @@
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
-| <code>type</code> | 必須 | <code>'crossfade' &#124; 'radial' &#124; 'flash' &#124; 'pageTurn' &#124; 'fade' &#124; 'blink'</code> | 画像を重ねてフェード／円形ぼかし／連続白フラッシュ／横ページめくり／黒暗転／まばたき。 |
-| <code>duration</code> | 任意 | <code>number</code> | 演出全体の時間。0なら即時切り替え。 |
+| <code>type</code> | 必須 | <code>'cut' &#124; 'crossfade' &#124; 'radial' &#124; 'flash' &#124; 'pageTurn' &#124; 'fade' &#124; 'blink'</code> | 即時交換／画像を重ねてフェード／円形ぼかし／連続白フラッシュ／横ページめくり／黒暗転／まばたき。 |
+| <code>duration</code> | 任意 | <code>number</code> | 背景の切り替え時間。0なら即時切り替え。振動とは独立。 |
+| <code>shakeStartMs</code> | 任意 | <code>number</code> | 切り替え開始から振動開始まで。省略時0。 |
+| <code>shakeDurationMs</code> | 任意 | <code>number</code> | 振動の長さ。省略または0なら振動なし。 |
 | <code>showText</code> | 任意 | <code>boolean</code> | 切り替え中も次ページのテキストを表示する。省略時true。 |
 | <code>originX</code> | 任意 | <code>number</code> | radialの中心X。0=左端、1=右端。 |
 | <code>originY</code> | 任意 | <code>number</code> | radialの中心Y。0=上端、1=下端。 |

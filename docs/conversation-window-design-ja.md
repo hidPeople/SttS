@@ -32,7 +32,9 @@ End Turnを含む共通UIの筆跡と会話Aの専用素材は同時に切り替
 
 ## 背景・立ち絵の遷移
 
-[conversationBackgroundTransition.ts](../src/ui/conversationBackgroundTransition.ts) と [conversationTransition.ts](../src/models/conversationTransition.ts) がページ切り替え演出を扱う。指定は遷移先ページに属し、同一画像でも有効。初回表示、背景なし、通常交換を区別する。
+[表示設定](data-editor-design-ja.md#背景スチルの構図) は使用先と画像から決定する。切り取りは元テクスチャに16:9のフレームを追加して再利用する。元画像を変更せず、画面切り替えは構図確定後の画像に適用する。Extraの表紙にも会話IDと各画像で設定を引く。敗北刻印のTipsは原画全体を元の縦横比で縮小表示し、1584×944を基準に装飾枠の中心を合わせる。
+
+[conversationBackgroundTransition.ts](../src/ui/conversationBackgroundTransition.ts) と [conversationTransition.ts](../src/models/conversationTransition.ts) がページ切り替え演出を扱う。指定は遷移先ページに属し、同一画像でも有効。背景切り替えと振動は別々の時間指定を持つ。共通の経過時間から各進捗を計算し、両方が終了した時点で完了する。振動時は前後の画像ごとにフレームを複製し、同じ変位で読み取り位置を上下に動かす。cutで即時交換するときは次の画像だけを動かす。揺れの幅は論理座標から原画の単位へ変換し、画像の外へ出ないよう制限する。完了・中断のどちらでも元のフレームに戻す。初回表示、背景なし、通常交換を区別する。
 
 背景のdimと画像交換のマスク、シーン全体の暗転を混同しない。showTextがfalseの遷移中はテキストを閉じ、完了後に新ページを表示する。終了・スキップ・シーン破棄時はTween、マスク、一時画像、入力リスナーを解放する。
 

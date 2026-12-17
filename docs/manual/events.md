@@ -31,6 +31,8 @@ beforeDrawEvents: [{ turn: 1, conversationId: 'opening' }],
 
 [conversations.ts](../../src/data/conversations.ts) のCONVERSATIONS[会話ID]はページ配列です。ページ数は会話開始時の表示条件で絞り込んだ配列から決まります。DEFEAT_CONVERSATIONSは敗北原因ID→会話ID、defaultが既定の会話です。新しい原因キーを記述するだけでは敗北検知処理は増えません。
 
+画像の比率と切り取り位置は[背景・スチル](editor.md#背景スチル)で指定できます。会話IDごとの設定は本編とExtra再生で共用し、一覧用の表紙にもその画像の設定を使います。
+
 Extraのイベント一覧へ出す独立イベントは、同じファイルのCONVERSATION_EVENTSへ会話IDをキーとして登録します。titleは一覧の表示名、categoryは現在`prologue`または`normal`、gallery=falseなら一覧から除外します。イベント戦闘の参照関係と通常敗北の対象敵から解放条件の案内を生成します。サムネイルは会話内で最初に指定されたbackgroundを使います。別の表紙にする場合は、イベントの `thumbnail` に `event/prologue_inmon3.png` のような画像パスを指定します。
 
 敗北イベントの案内には「下級兵に敗北」のように相手の名前を表示します。同じ相手に複数の敗北イベントがある場合も、案内文は共通です。
@@ -101,12 +103,13 @@ Badend1の先頭と7ページ目は`minBattleTurn: 3`です。2ターン目以�
 | --- | --- | --- |
 | crossfade | 前後の背景を重ねて滑らかに切り替える | duration |
 | radial | 中心から円状に新画像が広がる（Canvas描画時はクロスフェード） | originX/Yは左上基準0～1。featherは境界ぼかし比率0～0.9 |
-| flash | 白フラッシュの途中で交換 | 共通flashFrames、flashSwitchAt |
+| cut | 即時交換。振動だけを使う場合にも指定 | durationは無効 |
+| flash | 最後の白フラッシュで交換 | 共通flashFrames、flashSwitchAt |
 | pageTurn | 横方向のページめくり | 共通pageFoldWidth(px)、pageFoldAlpha(0～1) |
 | fade | 黒暗転して交換 | duration |
 | blink | 上下の幕を閉じて交換 | duration |
 
-共通のdurationは全体ms、0は即時。showText=falseで切り替え中の本文を隠します。省略時は共通showTextを使います。**画像が同じページでも指定演出は実行します**。最初のページや、背景画像がない箇所の遷移には適用しません。
+durationは背景の切り替え時間（ms）で、0は即時交換です。showText=falseで切り替え中の本文を隠します。省略時は共通showTextを使います。**画像が同じページでも指定演出は実行します**。最初のページや、背景画像がない箇所の遷移には適用しません。
 
 ~~~ts
 background: 'event/example.png',
@@ -115,6 +118,19 @@ backgroundTransition: {
   showText: false,
 },
 ~~~
+
+振動はどの切り替えにも追加できます。shakeStartMsはページ切り替え開始から振動までの時間（省略時0ms）、shakeDurationMsは振動の長さ（省略・0で無効）です。背景の切り替えと振動を並行して再生し、両方が終わるとページ送りが可能になります。
+
+~~~ts
+// 点滅だけ
+backgroundTransition: { type: 'flash', duration: 800 }
+// 振動だけ
+backgroundTransition: { type: 'cut', shakeDurationMs: 500 }
+// 点滅と振動。最後の光の立ち上がりは現在のflashFramesで800msの44%（352ms）
+backgroundTransition: { type: 'flash', duration: 800, shakeStartMs: 352, shakeDurationMs: 500 }
+~~~
+
+振幅・方向は共通のshakeFramesで指定します。atは振動内の0～1の位置、yは下向きを正とする論理pxです。始点・終点はyを0にします。[背景・スチル](editor.md#背景スチル)の切り取りで上下に残した余白を使い、下→上→下→上→元の構図へ戻ります。上下に余白がない画像は振動しません。切り取り位置が端に近いときは、その方向だけ動きが小さくなります。
 
 共通flashFramesの各点はat（全時間に対する0～1の位置）とalpha（白さ0～1）必須。at順に並べ、flashSwitchAtを白い期間に置きます。maskResolutionは円形ぼかし用マスクの解像度で、素材画像のサイズを変更しません。
 

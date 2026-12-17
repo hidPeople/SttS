@@ -1,3 +1,4 @@
+import { fitBackground } from './backgroundFrame';
 import { playSe } from '../platform/soundEffects';
 import { BGM } from '../platform/bgm';
 import { conversationBgm, type BgmSelection } from '../models/bgm';
@@ -258,13 +259,15 @@ export class ConversationWindow {
     this.backgroundFile = file;
     this.background = undefined;
     if (file && this.scene.textures.exists(conversationBackgroundTextureKey(file))) {
-      this.background = this.scene.add.image(SCREEN_CENTER_X, SCREEN_CENTER_Y, conversationBackgroundTextureKey(file)).setDisplaySize(SCREEN_WIDTH, SCREEN_HEIGHT);
+      this.background = fitBackground(this.scene.add.image(SCREEN_CENTER_X, SCREEN_CENTER_Y, conversationBackgroundTextureKey(file)),
+        file, 'conversation:' + this.id, SCREEN_WIDTH, SCREEN_HEIGHT);
       this.root.addAt(this.background, 0);
     }
     const config = page.backgroundTransition ?? { type: 'crossfade' };
-    if (previous && this.background && backgroundTransitionSettings(config).duration > 0) {
+    const options = backgroundTransitionSettings(config);
+    if (previous && this.background && options.totalDuration > 0) {
       this.ready = false;
-      this.window.setVisible(backgroundTransitionSettings(config).showText && !this.hidden);
+      this.window.setVisible(options.showText && !this.hidden);
       this.backgroundTransition = transitionConversationBackground(this.scene, this.root, previous, this.background, config, () => {
         this.backgroundTransition = undefined;
         if (this.done) return;

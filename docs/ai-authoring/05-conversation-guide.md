@@ -216,7 +216,7 @@ afterDefeatExhaustion: { title: l('Too Exhausted', '力尽きて'), category: 'p
     { speaker: 'narration', text: l(
       'Ignoring the succubus\'s will, her body suddenly reaches climax, convulsing and twitching violently.', 
       'サキュバスの意志を無視して、唐突に身体が絶頂を迎え、びくびくと痙攣する。'), portrait: '', background: 'event/prologue_inmon1a.png',
-      backgroundTransition: { type: 'flash', duration: 1000, showText: false } },
+      backgroundTransition: { type: 'flash', duration: 1000, shakeStartMs: 440, shakeDurationMs: 625, showText: false } },
     { speaker: 'narration', text: l(
       'At the same time, her lower abdomen begins to glow faintly.', 
       '同時に下腹部が淡く輝き始めた。'), portrait: '', background: 'event/prologue_inmon1a.png' },
@@ -227,7 +227,7 @@ afterDefeatExhaustion: { title: l('Too Exhausted', '力尽きて'), category: 'p
     { speaker: 'quote', text: l(
       '"...♡ ...Haah♡ ............Haah♡"', 
       '「……っ♡ ……はぁっ♡ …………はぁっ♡」'), portrait: '', background: 'event/prologue_inmon3.png',
-      backgroundTransition: { type: 'flash', duration: 1800, showText: false } },
+      backgroundTransition: { type: 'flash', duration: 1800, shakeStartMs: 792, shakeDurationMs: 1125, showText: false } },
     { speaker: 'user', text: l(
       '<<--It seems your body could not withstand the inscription of the crest-->>', 
       '≪――淫紋の刻印に身体が耐えられなかったようだ――≫'), portrait: '', background: 'event/prologue_inmon3.png', backgroundDim: 0.6 },

@@ -1,3 +1,5 @@
+import { createBackgroundFrames } from './background-frames.js';
+import { frameSetting } from '../../../src/models/backgroundFrame.mjs';
 import { createBgmPreview } from './bgm-preview.js';
 import { sourceLiteral, propertyKey, sourceValue, objectSource, arraySource, definitionEntry, portraitId, portraitChoices } from './source-format.js';
 import { diagnosticLinks, diagnosticRange, diagnosticNode } from './diagnostic-navigation.js';
@@ -21,7 +23,7 @@ let catalog, model, file, declaration, entry = null, focused = null, fullFile = 
 let spriteFrame = 0, spriteAnimation = 0;
 let spriteChecker;
 let branchTab;
-let voiceTab;
+let voiceTab, frameTab;
 let bgmPreview;
 let portraitDetailRequested = false, releasePortraitDetail;
 const editorSidebar = document.querySelector('main > aside');
@@ -790,11 +792,28 @@ async function askKey(n, suggested) { const name = window.prompt('登録キー�
     throw Error('登録キーが空です。'); return name; }
 function renderTabs() { const tabs = $('tabs'); tabs.replaceChildren(); for (const f of catalog.files) {
     const stem = f.file.split('/').at(-1).replace('.ts', '');
-    tabs.append(navigationButton(`${labels[stem] ?? stem}${f.dirty ? ' ●' : ''}${f.conflict ? ' ⚠' : ''}`, async () => { confirmCodeNavigation(); await load(f.file); }, file === f.file && $('portrait-branches').hidden && $('voice-review').hidden ? 'active' : ''));
+    tabs.append(navigationButton(`${labels[stem] ?? stem}${f.dirty ? ' ●' : ''}${f.conflict ? ' ⚠' : ''}`, async () => { confirmCodeNavigation(); await load(f.file); }, file === f.file && $('portrait-branches').hidden && $('voice-review').hidden && $('background-frames').hidden ? 'active' : ''));
+    if (stem === 'battlePresentation') tabs.append(navigationButton('背景・スチル', openBackgroundFrames, $('background-frames').hidden ? '' : 'active'));
     if (stem === 'bgm') tabs.append(navigationButton('ボイス試聴', openVoiceReview, $('voice-review').hidden ? '' : 'active'));
     if (stem === 'characterPortraits') tabs.append(navigationButton('立ち絵の派生', openPortraitBranches, $('portrait-branches').hidden ? '' : 'active'));
 } }
+async function openBackgroundFrames() {
+    closeVoiceReview();
+    $('portrait-branches').hidden = true;
+    branchTab?.updateVisibility();
+    document.body.classList.add('branch-tab');
+    $('background-frames').hidden = false;
+    cancelAnimationFrame(spriteAnimation);
+    spriteChecker?.setActive(false);
+    bgmPreview?.dispose(); bgmPreview = undefined;
+    selectionGlowPreview?.dispose(); selectionGlowPreview = undefined;
+    renderTabs();
+    notice('画像の共通設定と、使用先ごとの上書きを編集します。保存すると直接反映されます。');
+    frameTab ??= createBackgroundFrames($('background-frames'), api);
+    await frameTab.open();
+}
 async function openVoiceReview() {
+    $('background-frames').hidden = true;
     $('portrait-branches').hidden = true;
     branchTab?.updateVisibility();
     document.body.classList.add('branch-tab');
@@ -815,6 +834,7 @@ function closeVoiceReview() {
 }
 async function openPortraitBranches() {
     closeVoiceReview();
+    $('background-frames').hidden = true;
     const panel = $('portrait-branches');
     panel.hidden = false;
     document.body.classList.add('branch-tab');
@@ -934,6 +954,7 @@ async function load(next, { preserveSelection = false } = {}) {
     const result = await session.read(next, name => api('file?file=' + encodeURIComponent(name)));
     if (!session.current(revision) && !(preserveSelection && file === next)) return false;
     closeVoiceReview();
+    $('background-frames').hidden = true;
     $('portrait-branches').hidden = true;
     branchTab?.updateVisibility();
     document.body.classList.remove('branch-tab');
@@ -1151,11 +1172,19 @@ function renderSpriteContent(n) {
         api('portrait-preview').then(config => {
             if (!panel.isConnected) return;
             gameConfig = config;background = new Image();
-            const options = new Map([[config.backgrounds.fallback, '既定背景'], ...Object.entries(config.backgrounds.stages).map(([key,name]) => [name, 'ステージ ' + key]), ...Object.entries(config.backgrounds.events).map(([key,name]) => [name, key])]);
-            for (const [name,label] of options) {const option = element('option', label + ' / ' + name);option.value = name;backgrounds.append(option);}
+            const options = [
+                ['', config.backgrounds.fallback, '既定背景'],
+                ...Object.entries(config.backgrounds.stages).map(([id,name]) => ['stage:' + id,name,'ステージ ' + id]),
+                ...Object.entries(config.backgrounds.events).map(([id,name]) => ['battle:' + id,name,id]),
+            ];
+            for (const [scope,name,label] of options) {const option = element('option', label + ' / ' + name);option.value = scope;backgrounds.append(option);}
             const eventId = Object.keys(config.backgrounds.events).find(key => entry?.includes('_' + key + '_'));
-            backgrounds.value = config.backgrounds.events[eventId] ?? config.backgrounds.stages[1] ?? config.backgrounds.fallback;
-            const loadBackground = () => background.src = '/asset?name=' + encodeURIComponent('background/' + backgrounds.value);
+            backgrounds.value = eventId ? 'battle:' + eventId : config.backgrounds.stages[1] ? 'stage:1' : '';
+            const loadBackground = () => {
+                const name = 'background/' + options.find(([key]) => key === backgrounds.value)[1];
+                previewOptions.framing = frameSetting(config.framing, name, backgrounds.value);
+                background.src = '/asset?name=' + encodeURIComponent(name);
+            };
             backgrounds.onchange = loadBackground;loadBackground();
         }).catch(error => {if(panel.isConnected) {gameInfo.textContent = error.message;gameInfo.classList.add('warning');}});
     } else panel.append(canvas);
@@ -1332,7 +1361,7 @@ const hoverHelp = $('hover-help');
 let helpOwner;
 function showHelp(target) {
     const owner = target.closest('[data-help],button');
-    if (!owner || owner.closest('#declarations, #portrait-branches, #voice-review')) return hideHelp();
+    if (!owner || owner.closest('#declarations, #portrait-branches, #voice-review, #background-frames')) return hideHelp();
     const host = owner.closest('dialog') ?? document.body;
     if (hoverHelp.parentElement !== host) host.append(hoverHelp);
     const text = owner.dataset.help ?? buttonDescriptions[owner.textContent.trim()] ?? `${owner.textContent.trim()}：${owner.closest('#tabs') ? 'このデータ種別を表示します。' : owner.closest('#declarations') ? 'このデータを編集画面に表示します。' : '選択中の項目に対してこの操作を行います。変更は下書きに保存されます。'}`;

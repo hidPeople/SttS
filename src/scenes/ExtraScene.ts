@@ -1,3 +1,4 @@
+import { fitBackground } from '../ui/backgroundFrame';
 import { openPanel, startScreen } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
 import { BGM, bgmAssets } from '../platform/bgm';
@@ -399,7 +400,7 @@ export class ExtraScene extends Phaser.Scene {
     const background = this.eventThumbnailAsset(event.thumbnail);
     if (background && this.textures.exists(background.textureKey)) {
       const image = this.add.image(0, 0, background.textureKey);
-      image.setScale(Math.min(width / image.width, height / image.height));
+      fitBackground(image, event.thumbnail!, 'conversation:' + event.conversationId, width, height);
       if (!unlocked) {
         image.setTint(0xa0a0a0).setAlpha(0.8);
         image.preFX?.addBlur(0, 2, 2, 1, 0xffffff, 4);

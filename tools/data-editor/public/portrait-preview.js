@@ -1,3 +1,4 @@
+import { drawBackground } from '../../../src/models/backgroundFrame.mjs';
 // Coordinates match the game's top-centred portrait with an outer battle scale.
 export function previewGamePoint(clientX, clientY, bounds, canvas, config) {
     const zoom = Math.min(canvas.width / config.width, canvas.height / config.height);
@@ -33,7 +34,7 @@ export function drawPortraitGame(ctx,image,placement,config,options={}) {
     ctx.save();ctx.translate((width-config.width*zoom)/2,(height-config.height*zoom)/2);ctx.scale(zoom,zoom);
     ctx.beginPath();ctx.rect(0,0,config.width,config.height);ctx.clip();
     ctx.fillStyle='#394149';ctx.fillRect(0,0,config.width,config.height);
-    if(options.background?.complete&&options.background.naturalWidth) ctx.drawImage(options.background,0,0,config.width,config.height);
+    if(options.background?.complete&&options.background.naturalWidth) drawBackground(ctx,options.background,options.framing,0,0,config.width,config.height);
     const rect=portraitGameRect(image,placement,config,options.fainted);
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
     if(image.complete&&image.naturalWidth&&Number.isFinite(rect.width)&&rect.height>0) ctx.drawImage(image,rect.x,rect.y,rect.width,rect.height);

@@ -13,6 +13,8 @@ const { RUN_STATE, startEventBattle, resetRunState } = await server.ssrLoadModul
 const {startScreen}=await server.ssrLoadModule('/src/ui/navigation.ts');
 const {pointerActionHandled,markPointerActionHandled,onPrimaryClick}=await server.ssrLoadModule('/src/ui/pointerActions.ts');
 const { NovelPlayback, novelAutoDuration } = await server.ssrLoadModule('/src/models/novelPlayback.ts');
+const { backgroundTransitionSettings } = await server.ssrLoadModule('/src/models/conversationTransition.ts');
+const { fitBackground } = await server.ssrLoadModule('/src/ui/backgroundFrame.ts');
 const { createSmog } = await server.ssrLoadModule('/src/ui/smog.ts');
 const { CONVERSATION_THEMES } = await server.ssrLoadModule('/src/data/conversationAppearance.ts');
 const { isControlKeyHeld } = await server.ssrLoadModule('/src/ui/gameSpeed.ts');
@@ -25,6 +27,14 @@ function classCode(file, name, members) {
   return ts.transpileModule(text, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 }
 class Node extends EventEmitter {
+  frames = new Map([['__BASE', { name: '__BASE', width: 1600, height: 1000, sourceIndex: 0 }]]);
+  texture = {
+    has: key => this.frames.has(key),
+    get: key => this.frames.get(key),
+    add: (name, sourceIndex, cutX, cutY, width, height) =>
+      this.frames.set(name, { name, sourceIndex, cutX, cutY, width, height })
+  };
+  setFrame(key) { this.frame = this.texture.get(key); return this; }
   active = true; visible = true; children = []; height = 26; style = { fontSize: '26px' };
   setDepth() { return this; } setInteractive() { return this; } setScale(scale) { this.scale = scale; return this; }
   setStrokeStyle() { return this; } setOrigin(x,y) { this.origin = [x,y]; return this; } setColor() { return this; }
@@ -40,7 +50,7 @@ class Node extends EventEmitter {
 function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample', context, initialPage = 0) {
   const sounds = [];
   const deps = { createSmog, playSe: key => sounds.push(key), SCREEN_WIDTH:1280, SCREEN_HEIGHT:720, SCREEN_CENTER_X:640, SCREEN_CENTER_Y:360,
-    backgroundTransitionSettings: config => ({ duration: config.duration ?? 1800, showText: config.showText ?? true }),
+    backgroundTransitionSettings,
     transitionConversationBackground: (scene,root,previous,next,config,complete) => {
       const record={config,complete:()=>{previous.destroy();complete();},cancel(){this.cancelled=true;}};
       (scene.backgroundTransitions ??= []).push(record);return record;
@@ -52,7 +62,7 @@ function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample',
     CONVERSATION_WINDOW, CrayonPatch:Node, CRAYON_COLORS:{},
     KeyboardNavigation:{for:()=>({register(){}})}, setPunctuationAwareWordWrap(){},
     localize:t=>t.ja, PLAYER_DEFINITION:{name:{ja:'Player'}}, battleLogColor:()=>'', l:(en,ja)=>({en,ja}),
-    conversationBackgroundTextureKey:f=>f, CHARACTER_IMAGE_EXTENSION:'.png', characterPortraitAssets:{},
+    fitBackground, conversationBackgroundTextureKey:f=>f, CHARACTER_IMAGE_EXTENSION:'.png', characterPortraitAssets:{},
     ConversationControls: class { constructor(_scene,host){this.host=host;} destroy(){this.destroyed=true;} },
     ConversationLog: class { constructor(_scene,entries,_title,onClose,design){this.entries=entries;this.root=new Node();this.onClose=onClose;this.design=design;} scroll(delta){this.delta=delta;} destroy(){this.root.destroy(true);} } };
   const Controller = new Function(...Object.keys(deps), classCode('src/ui/conversation.ts','ConversationWindow')+';return ConversationWindow;')(...Object.values(deps));

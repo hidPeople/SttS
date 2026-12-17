@@ -227,3 +227,11 @@ CONVERSATION_EVENTS.defeatStatuses は StatusApplication 配列の汎用フォ�
 ### 描画設定の境界
 
 カード文字はCardTextResolutionPointの任意の数値fhdResolutionを汎用フォームで扱います。入力ポリシーと説明はfield-policy.js・help.jsにあります。起動解像度はゲーム側のユーザー設定です。エディタのプレビュー座標やアイコン参照先はHD基準に保ちます。
+
+## 背景・スチルの構図
+
+会話ページのbackgroundTransitionは汎用フォームで編集する。shakeStartMsとshakeDurationMsは任意の非負ミリ秒。cutで即時交換して振動だけを設定できる。背景プレビューは静止構図だけを扱い、振動や点滅を再生しない。
+
+[background-frames.mjs](../tools/data-editor/background-frames.mjs) は背景とスチルの直下ファイルを列挙する。戦闘設定と会話ページ・表紙のリテラルを下書き優先で読み、使用先を画像単位にまとめる。保存時は使用先、画像、モード、位置の整数範囲とJSON全体のリビジョンを照合し、選択した1件だけを更新して一時ファイルから置換する。
+
+[backgroundFrames.json](../src/data/backgroundFrames.json) の images は画像相対パスをキーとし、overrides は `stage:番号`、`battle:イベント戦闘ID`、`conversation:会話ID` ごとに同じ形式を持つ。個別設定を優先し、画像共通値もなければ stretch。crop の position は余剰の上または左へ配分する割合（整数0～100、編集開始時50）。個別の stretch は共通の crop を明示的に上書きする。共有する[矩形計算](../src/models/backgroundFrame.mjs)を編集サーバーからも配信する。本体はツールに依存しない。

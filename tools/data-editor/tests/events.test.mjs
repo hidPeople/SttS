@@ -139,3 +139,14 @@ test('conversation sounds reference SE_FILES and require a positive cap only whe
     assert.ok(validate({[conversationFile]:updated}).some(i => i.message.includes('seDurationMs')));
   }
 });
+
+test('background shake timing is optional, independent and nonnegative', () => {
+  const source = read(conversationFile);
+  for (const key of ['shakeStartMs', 'shakeDurationMs']) assert.deepEqual(numericPolicy(key), {step:1,min:0});
+  const flash = /backgroundTransition: \{ type: 'flash',[^}]*\}/;
+  const draft = source.replace(flash, "backgroundTransition: { type: 'cut', shakeDurationMs: 500 }")
+    .replace(flash, "backgroundTransition: { type: 'flash', duration: 800 }")
+    .replace(flash, "backgroundTransition: { type: 'flash', shakeStartMs: -1, shakeDurationMs: -1 }");
+  assert.deepEqual(validate({ [conversationFile]: draft }).map(i=>i.message.split('は')[0]).sort(),
+    ['backgroundTransition.shakeDurationMs', 'backgroundTransition.shakeStartMs']);
+});

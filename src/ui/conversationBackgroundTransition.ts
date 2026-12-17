@@ -1,7 +1,27 @@
 import Phaser from 'phaser';
 import { SCREEN_WIDTH as W, SCREEN_HEIGHT as H } from './layout';
 import { CONVERSATION_TRANSITIONS as STYLE, type ConversationBackgroundTransition } from '../data/conversationTransitions';
-import { backgroundRevealRadius, backgroundTransitionFrame, backgroundTransitionSettings } from '../models/conversationTransition';
+import { backgroundRevealRadius, backgroundTransitionFrame, backgroundTransitionSettings, backgroundShakeY } from '../models/conversationTransition';
+
+// Each image may share its texture frame with other pages, including the
+// other side of this transition. Only move a private crop, never the UI.
+function movableCrop(image: Phaser.GameObjects.Image) {
+  const original = image.frame;
+  const travel = original.source.height - original.cutHeight;
+  if (travel <= 0) return;
+  const moving = original.clone();
+  image.setFrame(moving, false, false);
+  return {
+    move(offset: number) {
+      const y = original.cutY - offset * original.cutHeight / H;
+      moving.setSize(original.cutWidth, original.cutHeight, original.cutX, Math.max(0, Math.min(travel, y)));
+    },
+    restore() {
+      image.setFrame(original, false, false);
+      moving.destroy();
+    },
+  };
+}
 
 let maskSequence = 0;
 /** Only background layers are touched; text/portraits/dimming retain their own ordering. */
@@ -20,9 +40,16 @@ export function transitionConversationBackground(
   let finished = false;
   const isRadial = options.type === 'radial';
   const isPage = options.type === 'pageTurn';
+  const instant = options.duration === 0;
+  const outgoing = options.shakeDurationMs && options.shakeStartMs < options.duration ? movableCrop(previous) : undefined;
+  const incoming = options.shakeDurationMs ? movableCrop(next) : undefined;
+  // A full-height source has no room to shake. Do not hold the page for
+  // invisible motion; the outgoing image is gone when the transition ends.
+  const totalDuration = incoming ? options.totalDuration : options.duration;
   // next was inserted below previous. Radial reveal needs it directly above previous.
   if (isRadial) root.moveTo(next, root.getIndex(previous));
-  if (isRadial && scene.sys.game.renderer.type === Phaser.WEBGL) {
+  if (instant) previous.setVisible(false);
+  else if (isRadial && scene.sys.game.renderer.type === Phaser.WEBGL) {
     const size = Math.max(32, Math.floor(STYLE.maskResolution));
     maskKey = 'conversation-reveal-' + maskSequence++;
     const texture = scene.textures.createCanvas(maskKey, size, size)!;
@@ -44,7 +71,14 @@ export function transitionConversationBackground(
   if (isPage) previous.setOrigin(0, 0.5).setX(0);
   const radius = backgroundRevealRadius(W, H, options.originX, options.originY, options.feather);
   const draw = () => {
-    const p = state.progress;
+    const elapsed = totalDuration * state.progress;
+    if (incoming || outgoing) {
+      const offset = backgroundShakeY((elapsed - options.shakeStartMs) / options.shakeDurationMs);
+      outgoing?.move(offset);
+      incoming?.move(offset);
+    }
+    if (instant) return;
+    const p = Math.min(1, elapsed / options.duration);
     if (options.type === 'crossfade') {
       // The new background is already opaque underneath the outgoing image.
       previous.setAlpha(1 - p);
@@ -70,11 +104,13 @@ export function transitionConversationBackground(
     if (finished) return;
     finished = true;
     tween?.remove();
+    outgoing?.restore();
+    incoming?.restore();
     next.clearMask(); mask?.destroy(); maskImage?.destroy();
     if (maskKey) scene.textures.remove(maskKey);
     overlay?.destroy(); previous.destroy(); next.setAlpha(1).setVisible(true);
   };
   draw();
-  tween = scene.tweens.add({ targets: state, progress: 1, duration: Math.max(1, options.duration), ease: 'Linear', onUpdate: draw, onComplete: () => { cleanup(); complete(); } });
+  tween = scene.tweens.add({ targets: state, progress: 1, duration: Math.max(1, totalDuration), ease: 'Linear', onUpdate: draw, onComplete: () => { cleanup(); complete(); } });
   return { cancel: cleanup };
 }

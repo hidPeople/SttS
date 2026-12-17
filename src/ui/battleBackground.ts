@@ -1,3 +1,4 @@
+import { fitBackground } from './backgroundFrame';
 import type Phaser from 'phaser';
 import { BATTLE_BACKGROUNDS } from '../data/battlePresentation';
 import { battleBackgroundFile } from '../models/battlePresentation';
@@ -11,7 +12,12 @@ export function preloadBattleBackgrounds(scene: Phaser.Scene, stage: number, eve
   if (source && !scene.textures.exists(battleBackgroundKey(file))) scene.load.image(battleBackgroundKey(file), source);
 }
 export function addBattleBackground(scene: Phaser.Scene, stage: number, eventId: string | undefined, width: number, height: number): void {
-  const selected = battleBackgroundKey(battleBackgroundFile(stage, eventId));
-  const key = scene.textures.exists(selected) ? selected : battleBackgroundKey(BATTLE_BACKGROUNDS.fallback);
-  if (scene.textures.exists(key)) scene.add.image(width / 2, height / 2, key).setDisplaySize(width, height).setDepth(-20);
+  const selected = battleBackgroundFile(stage, eventId);
+  const file = scene.textures.exists(battleBackgroundKey(selected)) ? selected : BATTLE_BACKGROUNDS.fallback;
+  const key = battleBackgroundKey(file);
+  const scope = eventId && BATTLE_BACKGROUNDS.events[eventId] ? 'battle:' + eventId
+    : BATTLE_BACKGROUNDS.stages[stage] ? 'stage:' + stage : '';
+  if (scene.textures.exists(key)) {
+    fitBackground(scene.add.image(width / 2, height / 2, key), 'background/' + file, scope, width, height).setDepth(-20);
+  }
 }

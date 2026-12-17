@@ -1,3 +1,4 @@
+import { backgroundSetting, fitBackground } from '../ui/backgroundFrame';
 import { logical } from '../models/renderResolution';
 import { deferButtonAction, navigate, openPanel, startScreen } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
@@ -41,6 +42,15 @@ export function openSaveLoad(scene: Phaser.Scene, data: Omit<SaveLoadSceneData, 
   }, 'SaveLoadScene');
 }
 
+// Prefer the current gallery cover for defeat saves, including existing slots.
+function defeatCover(id?: string) {
+  const file = id && eventThumbnail(id);
+  const source = file && galleryThumbnailAsset(file)?.source;
+  if (file && source) return { file, source, scope: 'conversation:' + id };
+}
+function slotCover(slot?: RunSaveSlot) {
+  if (slot?.scene === 'defeat') return defeatCover((slot.sceneState as { conversationId?: string })?.conversationId);
+}
 function launchSaveLoad(scene: Phaser.Scene, data: Omit<SaveLoadSceneData, 'sourceScene'>): void {
   const launch = (previewPending?: Promise<string | undefined>) => {
     if (!scene.sys.isActive()) return;
@@ -49,8 +59,8 @@ function launchSaveLoad(scene: Phaser.Scene, data: Omit<SaveLoadSceneData, 'sour
   };
   if (data.mode !== 'save') { launch(); return; }
   if (data.defeatId) {
-    const source = galleryThumbnailAsset(eventThumbnail(data.defeatId))?.source;
-    if (source) { launch(eventSavePreview(source).catch(() => undefined)); return; }
+    const cover = defeatCover(data.defeatId);
+    if (cover) { launch(eventSavePreview(cover.source, backgroundSetting(cover.file, cover.scope)).catch(() => undefined)); return; }
   }
   const previewPending = captureSavePreview(scene).catch(() => undefined);
   // Snapshot pixels come from this frame, before the overlay exists. Opening the
@@ -251,8 +261,10 @@ export class SaveLoadScene extends Phaser.Scene {
   private addSlotPreview(root: Phaser.GameObjects.Container, slot: RunSaveSlot): void {
     const x = 0, y = -39, width = 210, height = 118;
     const snapshotKey = this.previewTextureKey(slot.slot);
-    if (slot.preview.image && this.textures.exists(snapshotKey)) {
-      root.add(this.add.image(x, y, snapshotKey).setDisplaySize(width, height));
+    if (this.textures.exists(snapshotKey)) {
+      const image = this.add.image(x, y, snapshotKey);
+      const cover = slotCover(slot);
+      root.add(cover ? fitBackground(image, cover.file, cover.scope, width, height) : image.setDisplaySize(width, height));
       root.add(this.add.rectangle(x, y, width, height, 0, 0).setStrokeStyle(2, 0x8da0b7, 0.9));
       this.addSlotMetadata(root, slot);
       return;
@@ -287,7 +299,8 @@ export class SaveLoadScene extends Phaser.Scene {
   }
 
   private previewTextureKey(slot: number): string {
-    const image = RUN_SAVES.get(slot, this.defeatList)?.preview.image;
+    const save = RUN_SAVES.get(slot, this.defeatList);
+    const image = slotCover(save)?.source ?? save?.preview.image;
     const current = this.previewKeys.get(slot);
     if (current && current.image === image) return current.key;
     if (current && this.textures.exists(current.key)) this.textures.remove(current.key);
@@ -305,9 +318,10 @@ export class SaveLoadScene extends Phaser.Scene {
     for (let slot = start; slot < start + RUN_SAVE_PAGE_SIZE; slot += 1) {
       const save = RUN_SAVES.get(slot, this.defeatList);
       const key = this.previewTextureKey(slot);
-      if (!save?.preview.image || this.textures.exists(key) || this.failedPreviewKeys.has(key)) continue;
+      const image = slotCover(save)?.source ?? save?.preview.image;
+      if (!image || this.textures.exists(key) || this.failedPreviewKeys.has(key)) continue;
       this.ownedPreviewKeys.add(key);
-      this.load.image(key, save.preview.image);
+      this.load.image(key, image);
       queued = true;
     }
     if (!queued) return;
@@ -371,7 +385,7 @@ export class SaveLoadScene extends Phaser.Scene {
       this.dialog?.destroy(true);
       const root = this.add.container(0, 0).setDepth(5000);
       this.dialog = root;
-      const { cards, relics } = populateInheritance(this, root, slot.run, this.previewTextureKey(slot.slot));
+      const { cards, relics } = populateInheritance(this, root, slot.run, this.previewTextureKey(slot.slot), slotCover(slot));
       root.add([
         this.createButton(150, 668, 218, 44, this.ui('Back', '戻る'), () => this.close(), true, false, 'back'),
         this.createButton(1100, 668, 280, 44, this.ui('Start New Game', '引き継いで開始'), () => {

@@ -1,3 +1,4 @@
+import { frameCatalog, saveFrame } from './background-frames.mjs';
 import { bgmFiles, validateBgm, validateIntentLoops } from './bgm-validation.mjs';
 import { loadVoiceReview, saveVoiceReview, voiceBytes } from './voice-review.mjs';
 import { cardTextPreview } from './card-text-preview.mjs';
@@ -210,6 +211,8 @@ const server = http.createServer(async (req, res) => {
             if (['/api/catalog', '/api/card-text-preview', '/api/card-artwork-preview'].includes(url.pathname)) ensureProgram();
             if (req.method === 'GET' && url.pathname === '/api/catalog')
                 return json(res, await catalog());
+            if (req.method === 'GET' && url.pathname === '/api/background-frames')
+                return json(res, await frameCatalog(root, drafts));
             if (req.method === 'GET' && url.pathname === '/api/voice-review')
                 return json(res, await loadVoiceReview(root, url.searchParams.get('name')));
             if (req.method === 'GET' && url.pathname === '/api/voice-audio') {
@@ -239,7 +242,7 @@ const server = http.createServer(async (req, res) => {
                     ensureProgram();
                     portraitConfigCache = { key, config: portraitPreviewConfig(currentProgram, root) };
                 }
-                return json(res, portraitConfigCache.config);
+                return json(res, {...portraitConfigCache.config, framing: JSON.parse(await fs.readFile(path.join(root, 'src/data/backgroundFrames.json'), 'utf8'))});
             }
             if (req.method === 'GET' && url.pathname === '/api/portrait-placement')
                 return json(res, implementationPortraitPlacement(await fs.readFile(path.join(root, 'src/data/characterPortraits.ts'), 'utf8'), url.searchParams.get('id')));
@@ -255,6 +258,7 @@ const server = http.createServer(async (req, res) => {
                 return json(res, { error: '処理中です。完了後に再操作してください。' }, 409);
             modifying = true;
             try {
+                if (url.pathname === '/api/background-frames') return json(res, await saveFrame(root, drafts, await body(req)));
                 if (url.pathname === '/api/voice-review') return json(res, await saveVoiceReview(root, await body(req)));
                 if (url.pathname === '/api/portrait-import') {
                     const { importBranch } = await import('./portrait-branches.mjs');
@@ -426,18 +430,23 @@ const server = http.createServer(async (req, res) => {
         }
         if (url.pathname === '/asset') {
             const asset = url.searchParams.get('name');
-            if (!asset || !/^(?:(?:character|background|card)\/)?[^/\\:]+\.(png|webp|jpg|jpeg)$/i.test(asset))
+            if (!asset || !/^(?:(?:character|background|event|card)\/)?[^/\\:]+\.(png|webp|jpg|jpeg)$/i.test(asset))
                 throw Error('画像ファイル名が不正です。');
-            const assetRoot = await fs.realpath(path.join(root, asset.startsWith('character/') ? 'assets/image/character' : asset.startsWith('background/') ? 'assets/image/background' : asset.startsWith('card/') ? 'assets/image/card' : 'assets/sprite'));
-            const file = await fs.realpath(path.join(assetRoot, path.basename(asset)));
+            const folder = path.dirname(asset);
+            const thumbnail = url.searchParams.has('thumbnail') && ['event','background'].includes(folder);
+            const dir = folder === '.' ? 'assets/sprite' : thumbnail ? 'assets/image/gallery-thumbnails' : 'assets/image';
+            const assetRoot = await fs.realpath(path.join(root, dir, folder));
+            const file = await fs.realpath(path.join(assetRoot, thumbnail ? path.parse(asset).name + '.webp' : path.basename(asset)));
             if (!file.startsWith(`${assetRoot}${path.sep}`))
                 throw Error('画像の参照先が不正です。');
-            res.writeHead(200, { 'Content-Type': asset.endsWith('.png') ? 'image/png' : asset.endsWith('.webp') ? 'image/webp' : 'image/jpeg', 'Cache-Control': 'no-cache' });
+            res.writeHead(200, { 'Content-Type': file.endsWith('.png') ? 'image/png' : file.endsWith('.webp') ? 'image/webp' : 'image/jpeg', 'Cache-Control': 'no-cache' });
             res.end(await fs.readFile(file));
             return;
         }
         const allowed = { '/source-format.js': ['source-format.js', 'text/javascript'], '/diagnostic-navigation.js': ['diagnostic-navigation.js', 'text/javascript'], '/portrait-preview.js': ['portrait-preview.js', 'text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/reference-fields.js': ['reference-fields.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/help.js': ['help.js', 'text/javascript'], '/field-policy.js': ['field-policy.js', 'text/javascript'], '/sprite-checker.js': ['sprite-checker.js', 'text/javascript'], '/sprite-edit.js': ['sprite-edit.js', 'text/javascript'], '/sprite-values.js': ['sprite-values.js', 'text/javascript'] };
         allowed['/bgm-preview.js'] = ['bgm-preview.js', 'text/javascript'];
+        allowed['/background-frames.js'] = ['background-frames.js', 'text/javascript'];
+        allowed['/src/models/backgroundFrame.mjs'] = ['../../../src/models/backgroundFrame.mjs', 'text/javascript'];
         allowed['/voice-review.js'] = ['voice-review.js', 'text/javascript'];
         allowed['/voice-segments.js'] = ['voice-segments.js', 'text/javascript'];
         allowed['/card-artwork-editor.js'] = ['card-artwork-editor.js', 'text/javascript'];

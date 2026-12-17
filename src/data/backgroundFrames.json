@@ -1,0 +1,77 @@
+{
+  "images": {
+    "event/prologue_badend2_1.png": {
+      "mode": "crop",
+      "position": 73
+    },
+    "event/prologue_badend2_2.png": {
+      "mode": "crop",
+      "position": 54
+    },
+    "event/defeatGrunt1.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/defeatGrunt2.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/defeatGrunt3.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/defeatGrunt4.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/defeatGrunt5.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/defeatGrunt6.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/prologue_badend1_1.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/prologue_badend1_2.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/prologue_inmon1.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/prologue_inmon1a.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/prologue_inmon2.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/prologue_inmon3.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/prologue_inmon4.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/prologue_inmon5.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/prologue_pre1.png": {
+      "mode": "crop",
+      "position": 50
+    },
+    "event/prologue_pre2.png": {
+      "mode": "crop",
+      "position": 50
+    }
+  },
+  "overrides": {}
+}

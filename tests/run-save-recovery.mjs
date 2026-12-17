@@ -19,6 +19,7 @@ try {
     const { memoryLayout } = await server.ssrLoadModule('/src/ui/memoryPreview.ts');
     for (const [width,height] of [[1584,944],[528,314],[640,360],[960,1280]]) {
       const layout = memoryLayout(width,height,1830,1200);
+      assert.ok(Math.abs(layout.imageWidth / layout.imageHeight - width / height) < 1e-6);
       assert.ok(layout.width <= 360.001 && layout.height <= 270.001);
       assert.ok(Math.abs(layout.imageWidth / layout.width - 1584 / 1830) < 1e-6);
       assert.ok(Math.abs(layout.imageHeight / layout.height - 944 / 1200) < 1e-6);

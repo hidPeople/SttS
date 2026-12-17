@@ -384,8 +384,10 @@ export interface ConversationEventMetadata {
 
 ```ts
 export interface ConversationBackgroundTransition {
-    type: 'crossfade' | 'radial' | 'flash' | 'pageTurn' | 'fade' | 'blink';
+    type: 'cut' | 'crossfade' | 'radial' | 'flash' | 'pageTurn' | 'fade' | 'blink';
     duration?: number;
+    shakeStartMs?: number;
+    shakeDurationMs?: number;
     showText?: boolean;
     originX?: number;
     originY?: number;
@@ -500,6 +502,10 @@ const CONVERSATION_TRANSITIONS = {
     maskResolution: 512,
     pageFoldWidth: 38,
     pageFoldAlpha: 0.28,
+    shakeFrames: [
+        { at: 0, y: 0 }, { at: 0.32, y: 12 }, { at: 0.51, y: -9 },
+        { at: 0.7, y: 6 }, { at: 0.88, y: -3 }, { at: 1, y: 0 },
+    ],
     flashSwitchAt: 0.7,
     flashFrames: [
         { at: 0, alpha: 0 }, { at: 0.04, alpha: 1 }, { at: 0.12, alpha: 0 },
@@ -2005,7 +2011,7 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 
 ## 参照元と更新
 
-ソース指紋: `89577d5faf779a84054ebe7037c12ea5bef45f83f0c00c9fb96577cdffa26710`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `0f247256a5c682ba48898bbddb139d7d65b6d01065f332c86b4fd7058c72fd8f`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -2015,15 +2021,15 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | docs/manual/audio.md | 6be1a2072e26e92b8e2949d9d1171109e8d1b90f2f1c1e77e842187ec59ebc20 |
 | docs/manual/cards.md | 98284b2e475593d09c0bf7561288f6cfe2fd8501a6f9cba2dd5eab74970f1d74 |
 | docs/manual/combatants.md | 5b895bf8c6687f6f990c30526208260b27df2a324ad001bf0b17703e96bdc6ab |
-| docs/manual/editor.md | 8c85cd5bb3e01dc6d0202214389f58dc5bc72c504da923dccb2b44f5e922733e |
+| docs/manual/editor.md | 7c1bd63307d6e90007af9cabee8222615d1dd0f7fdc7a17ce7d136ee58ecfaa7 |
 | docs/manual/effects.md | 67fc4705912cf2cf4cfecef00e2aa751afe45bfa62f6918bd987d6df3409c20f |
-| docs/manual/events.md | d9169423a50f9897b719b425a9205c0550cb370a1eed75b7945c659b3cad2a4c |
-| docs/manual/presentation.md | 4bdea88984d4e03050c3ef3eff9f817878e479badc06804d37f3207c60cba163 |
+| docs/manual/events.md | 4d7ab535df4b7bf0ea139c589256141127b2500d17af2daa0d96389481fb7a2f |
+| docs/manual/presentation.md | f55d08cc0ceb57f1be776ff8aa2fc19d673083ce591942d2e2aa02b84842ef94 |
 | src/data/bgm.ts | 28fd5367393b9759400a36da7b576ab5de746ae2c6298cb7d753aeb7486da460 |
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
 | src/data/cards.ts | 44c18b08aafec2264752c7d34df87b43aa7521239305cbf026206ec76c6f2be6 |
-| src/data/conversationTransitions.ts | 667208a22271c04c8f7c6fab3bbd04f5ff117daba974a8e7bdadc50443ea9aae |
-| src/data/conversations.ts | e853afba9c4bd9f74d02c33aebdd6720a0a36b310826342b324563c552fcc2e7 |
+| src/data/conversationTransitions.ts | e3228b61c76553aa952d1264b32ecbb0208d3b16726050035db688869dc27b33 |
+| src/data/conversations.ts | 8cc14333b867986b550e65aef5b13307e876dc64a1eeafb324dbf3fde43c3a93 |
 | src/data/effectBuilders.ts | a1477c8803209dfbe9977255d011ae6ab7be4cbe10c65c22330ab5c3e49da2ef |
 | src/data/enemies.ts | 5e1a692589398a8b240e1fab3695fdfb05217c0e164cac74c5653bc90dfc5e27 |
 | src/data/eventBattles.ts | 42b1e741e7974ca1f7b7c99a008c3eed5eed609a5f98817736c40232735af07b |
@@ -2047,4 +2053,4 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | src/scenes/BattleScene.ts | 0eff9745a6a8939f796a631a1756f03d9f7ca8579458ea694d98ae3ef6277946 |
 | src/scenes/DefeatEventScene.ts | bbd1968bff682e83ba2a4b27ee4a953b22a5d2305de795cea8e6775a64138229 |
 | src/ui/battleLogStyle.ts | ff5526c7c6a9d7b3a712f394076fd35949b1ffd68782d8df12f269177756d88c |
-| src/ui/conversation.ts | 0f2981c7a31927a62de405751979278b4d919a57b6927aced636e95d6e481a0a |
+| src/ui/conversation.ts | 84fbca53fdf4d0f47ba663567ae8ca0a5797e511f31f3f8ece908eff4cdfcf91 |

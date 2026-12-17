@@ -1,3 +1,4 @@
+import { fitBackground } from './backgroundFrame';
 import { logical } from '../models/renderResolution';
 import Phaser from 'phaser';
 import { CARD_DEFINITIONS } from '../data/cards';
@@ -108,7 +109,7 @@ function inventoryGrid(scene: Phaser.Scene, root: Container, bounds: Phaser.Geom
   };
 }
 
-export function populateInheritance(scene: Phaser.Scene, root: Container, run: RunStateSnapshot, backdrop: string) {
+export function populateInheritance(scene: Phaser.Scene, root: Container, run: RunStateSnapshot, backdrop: string, cover?: { file: string; scope: string }) {
   const ja = SETTINGS_STATE.language === 'ja';
   const choices = inheritanceChoices(run);
   const cards = new Set<number>(), relics = new Set<number>();
@@ -124,7 +125,8 @@ export function populateInheritance(scene: Phaser.Scene, root: Container, run: R
   root.add(bg);
   const showBackdrop = () => {
     if (!root.active || !scene.textures.exists(backdrop)) return;
-    root.addAt(scene.add.image(640, 360, backdrop).setDisplaySize(1280, 720).setAlpha(0.40), 1);
+    const image = scene.add.image(640, 360, backdrop).setAlpha(0.40);
+    root.addAt(cover ? fitBackground(image, cover.file, cover.scope, 1280, 720) : image.setDisplaySize(1280, 720), 1);
   };
   if (scene.textures.exists(backdrop)) showBackdrop();
   else if (scene.load.isLoading()) {

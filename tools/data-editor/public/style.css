@@ -210,3 +210,28 @@ main.checker-mode{grid-template-columns:215px minmax(0,1fr)}.checker-mode .code-
 }
 @media(max-width:900px){.voice-columns{grid-template-columns:1fr}}
 @media(max-width:780px){#voice-review:not([hidden]){grid-template-columns:minmax(120px,25%) minmax(0,1fr)}.voice-wave canvas{height:90px}}
+
+/* 16:9 background composition */
+#background-frames:not([hidden]){display:grid;grid-template-columns:clamp(264px,24vw,360px) minmax(0,1fr);gap:20px;padding:16px 22px}
+#background-frames [hidden]{display:none}
+.frame-list{display:flex;flex-direction:column;position:sticky;top:12px;align-self:start;height:calc(100vh - 176px);min-height:380px}
+.frame-list input{width:100%;margin-bottom:8px}
+.frame-items{overflow-y:auto;scrollbar-gutter:stable;overscroll-behavior:contain}
+.frame-items h3{font-size:13px;color:var(--accent);background:#15212d;position:sticky;top:0;padding:8px;margin:8px 0 4px;overflow-wrap:anywhere}
+.frame-items button{display:grid;grid-template-columns:56px 1fr auto;align-items:center;gap:8px;text-align:left;width:100%;padding:6px;font-size:12px;background:transparent;border-color:transparent}
+.frame-items button:hover{border-color:#466278}
+.frame-items button.chosen,.frame-modes [aria-pressed=true]{border-color:var(--accent);background:#173739;color:var(--accent)}
+.frame-items img{width:56px;height:34px;object-fit:contain}
+.frame-items span,.frame-name h2{overflow-wrap:anywhere}
+.frame-items small,.frame-name small,.frame-modes span{color:var(--muted)}
+.frame-work{min-width:0}
+.frame-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
+.frame-name{flex:1;min-width:170px}
+.frame-name h2{font-size:18px;margin:3px 0}
+.frame-modes label{margin-left:auto;cursor:pointer}
+.frame-stage{display:grid;place-items:center;background:#090f17;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:12px}
+.frame-stage canvas{display:block;width:min(100%,max(480px,calc((100vh - 410px) * 16 / 9)));height:auto}
+.frame-range input{flex:1;accent-color:var(--accent);padding:0}
+.frame-range span{font-variant-numeric:tabular-nums;min-width:64px;text-align:center}
+.frame-work [data-id=message]{margin:8px 0;color:var(--accent)}
+.frame-work button:disabled{cursor:default}

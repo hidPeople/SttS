@@ -161,7 +161,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
     { speaker: 'narration', text: l(
       'Ignoring the succubus\'s will, her body suddenly reaches climax, convulsing and twitching violently.', 
       'サキュバスの意志を無視して、唐突に身体が絶頂を迎え、びくびくと痙攣する。'), portrait: '', background: 'event/prologue_inmon1a.png',
-      backgroundTransition: { type: 'flash', duration: 1000, showText: false } },
+      backgroundTransition: { type: 'flash', duration: 1000, shakeStartMs: 440, shakeDurationMs: 625, showText: false } },
     { speaker: 'narration', text: l(
       'At the same time, her lower abdomen begins to glow faintly.', 
       '同時に下腹部が淡く輝き始めた。'), portrait: '', background: 'event/prologue_inmon1a.png' },
@@ -172,7 +172,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
     { speaker: 'quote', text: l(
       '"...♡ ...Haah♡ ............Haah♡"', 
       '「……っ♡ ……はぁっ♡ …………はぁっ♡」'), portrait: '', background: 'event/prologue_inmon3.png',
-      backgroundTransition: { type: 'flash', duration: 1800, showText: false } },
+      backgroundTransition: { type: 'flash', duration: 1800, shakeStartMs: 792, shakeDurationMs: 1125, showText: false } },
     { speaker: 'user', text: l(
       '<<--It seems your body could not withstand the inscription of the crest-->>', 
       '≪――淫紋の刻印に身体が耐えられなかったようだ――≫'), portrait: '', background: 'event/prologue_inmon3.png', backgroundDim: 0.6 },
@@ -252,7 +252,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
     { speaker: 'quote', text: l(
       '"...Nn... ah♡♡..."',
       '「……んっ……ぁ♡♡……」'), portrait: '', background: 'event/prologue_badend2_2.png',
-      backgroundTransition: { type: 'flash', duration: 800, showText: true } },
+      backgroundTransition: { type: 'flash', duration: 800, shakeStartMs: 352, shakeDurationMs: 500, showText: true } },
     { speaker: 'narration', text: l(
       'Slumped against the wall, she loses herself in masturbating, stirring the semen left in her vagina.\nA slack smile remains on her lips.',
       '壁にもたれたまま、膣内に残った精液をかき混ぜるように、オナニーに夢中になっている。\n口元には、力の抜けた笑みが残っていた。'), portrait: '', background: 'event/prologue_badend2_2.png' },
@@ -285,7 +285,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
     { speaker: 'quote', text: l(
       '"No... it\'s too strong... I\'m scared...♡"',
       '「やっ……強すぎるっ……こわい……♡」'), portrait: '', background: 'event/defeatGrunt1.png',
-      backgroundTransition: { type: 'flash', duration: 800, showText: true } },
+      backgroundTransition: { type: 'flash', duration: 800, shakeStartMs: 352, shakeDurationMs: 500, showText: true } },
     { speaker: 'quote', text: l(
       '"(...What is this... is it the crest...?)"',
       '「（……なに、これ……淫紋の、せい……？）」'), portrait: '', background: 'event/defeatGrunt1.png' },
@@ -296,7 +296,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
     { speaker: 'quote', text: l(
       '"I\'m... I\'m cumming♡♡"',
       '「イっ……イくぅっ♡♡」'), portrait: '', background: 'event/defeatGrunt2.png',
-      backgroundTransition: { type: 'flash', duration: 800, showText: true } },
+      backgroundTransition: { type: 'flash', duration: 800, shakeStartMs: 352, shakeDurationMs: 500, showText: true } },
     { speaker: 'narration', text: l(
       'Against her own heart, the succubus presses her hips forward herself.',
       '心とは裏腹に、サキュバスは自分から腰を押し付けてしまう。'), portrait: '', background: 'event/defeatGrunt2.png' },
@@ -306,7 +306,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
     { speaker: 'quote', text: l(
       '"I\'m cumming, cumming again...♡♡"',
       '「イくっ、またイく……っ♡♡」'), portrait: '', background: 'event/defeatGrunt2.png',
-      backgroundTransition: { type: 'flash', duration: 800, showText: true } },
+      backgroundTransition: { type: 'flash', duration: 800, shakeStartMs: 352, shakeDurationMs: 500, showText: true } },
 
     { speaker: 'narration', text: l(
       'The man lifts her blindfold and looks into a face stained with pleasure.',
@@ -333,14 +333,14 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
     { speaker: 'quote', text: l(
       '"Ah... aah♡ ...I\'m... cumming...♡♡"',
       '「あ……ぁっ♡ ……イ、て……るぅ♡♡」'), portrait: '', background: 'event/defeatGrunt4.png',
-      backgroundTransition: { type: 'flash', duration: 800, showText: true } },
+      backgroundTransition: { type: 'flash', duration: 800, shakeStartMs: 352, shakeDurationMs: 500, showText: true } },
     { speaker: 'narration', text: l(
       'Heat from the crest races out from her lower abdomen through her whole body. She realizes there is no turning back.',
       '下腹部から淫紋の熱が全身を駆け巡り、もう引き返せないことが分かってしまう。'), portrait: '', background: 'event/defeatGrunt4.png' },
     { speaker: 'quote', text: l(
       '"~~~~~♡♡♡"',
       '「～～～～っ♡♡♡」'), portrait: '', background: 'event/defeatGrunt4.png',
-      backgroundTransition: { type: 'flash', duration: 800, showText: true } },
+      backgroundTransition: { type: 'flash', duration: 800, shakeStartMs: 352, shakeDurationMs: 500, showText: true } },
 
     { speaker: 'narration', text: l(
       'Forced past her limit, she puts her strength into her arms against the pain.',
@@ -357,7 +357,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
     { speaker: 'quote', text: l(
       '"It... I can\'t... I\'m cumming♡♡"',
       '「いっ……苦しい……イくぅっ♡♡」'), portrait: '', background: 'event/defeatGrunt5.png',
-      backgroundTransition: { type: 'flash', duration: 800, showText: true } },
+      backgroundTransition: { type: 'flash', duration: 800, shakeStartMs: 352, shakeDurationMs: 500, showText: true } },
     { speaker: 'narration', text: l(
       'Even so, it does not end. The climaxes repeat, again and again.',
       'それでも責めは終わらない。絶頂は何度も、何度も繰り返された。'), portrait: '', background: 'event/defeatGrunt5.png' },

@@ -102,7 +102,7 @@ const { instance: saves, options: saveNav } = harness('SaveLoadScene', ['close',
   navigate: (_scene, change) => change(),
   deferButtonAction: action => () => { calls.push('button'); action(); },
   reportStorageError: () => calls.push('error'),
-  RUN_SAVES: { get: () => currentSave },
+  slotCover: slot => slot?.cover, RUN_SAVES: { get: () => currentSave },
 });
 Object.assign(saves, { textures, previewRevision: 0, previewKeys: new Map(), ownedPreviewKeys: new Set(), busy: false,
   ui: (_en, ja) => ja, scene: { stop: () => calls.push('stop'), isPaused: () => true, resume: () => calls.push('resume') } });

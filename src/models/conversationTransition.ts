@@ -1,9 +1,12 @@
 import { CONVERSATION_TRANSITIONS as STYLE, type ConversationBackgroundTransition } from '../data/conversationTransitions';
 
 export function backgroundTransitionSettings(config: ConversationBackgroundTransition) {
+  const duration = config.type === 'cut' ? 0 : Math.max(0, config.duration ?? STYLE.durations[config.type]);
+  const shakeStartMs = Math.max(0, config.shakeStartMs ?? 0);
+  const shakeDurationMs = Math.max(0, config.shakeDurationMs ?? 0);
   return {
-    type: config.type,
-    duration: Math.max(0, config.duration ?? STYLE.durations[config.type]),
+    type: config.type, duration, shakeStartMs, shakeDurationMs,
+    totalDuration: Math.max(duration, shakeDurationMs ? shakeStartMs + shakeDurationMs : 0),
     showText: config.showText ?? STYLE.showText,
     originX: Math.max(0, Math.min(1, config.originX ?? STYLE.originX)),
     originY: Math.max(0, Math.min(1, config.originY ?? STYLE.originY)),
@@ -27,4 +30,16 @@ export function backgroundTransitionFrame(type: ConversationBackgroundTransition
 /** Fully cover every corner, including the transparent feather at the circle's edge. */
 export function backgroundRevealRadius(width: number, height: number, x: number, y: number, feather: number): number {
   return Math.hypot(Math.max(x, 1 - x) * width, Math.max(y, 1 - y) * height) / (1 - feather);
+}
+
+export function backgroundShakeY(phase: number) {
+  if (phase <= 0 || phase >= 1) return 0;
+  const frames = STYLE.shakeFrames;
+  for (let i = 1; i < frames.length; i++) {
+    const a = frames[i - 1], b = frames[i];
+    if (phase > b.at || b.at <= a.at) continue;
+    const t = Math.max(0, (phase - a.at) / (b.at - a.at));
+    return a.y + (b.y - a.y) * t * t * (3 - 2 * t);
+  }
+  return 0;
 }

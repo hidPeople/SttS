@@ -16,7 +16,7 @@ test('radial center, feather and duration stay bounded; the solid disk reaches e
   assert.equal(s.duration, 1800); assert.equal(s.showText, true);
   const r = radius(1280, 720, s.originX, s.originY, s.feather);
   for (const x of [0, 1280]) for (const y of [0,720]) assert.ok(r * (1-s.feather) >= Math.hypot(x-1280*s.originX,y-720*s.originY)-1e-8);
-  assert.deepEqual(settings({ type:'flash', duration:-1, originX:-1, originY:2, feather:1, showText:false }), { type:'flash',duration:0,originX:0,originY:1,feather:0.9,showText:false });
+  assert.deepEqual(settings({ type:'flash', duration:-1, originX:-1, originY:2, feather:1, showText:false }), { type:'flash',duration:0,totalDuration:0,shakeStartMs:0,shakeDurationMs:0,originX:0,originY:1,feather:0.9,showText:false });
 });
 test('two short flashes precede a pause and a long flash; image swaps only under full cover', () => {
   for (const p of [0,0.12,0.26,0.44,1]) assert.equal(frame('flash',p).alpha,0);
@@ -26,18 +26,21 @@ test('two short flashes precede a pause and a long flash; image swaps only under
 });
 class Node {
   active=true; visible=true; alpha=1;
+  frame={source:{height:720},cutHeight:720};
+  setFrame(frame){this.frame=frame;return this;}
   setAlpha(v){this.alpha=v;return this;} setVisible(v){this.visible=v;return this;}
   setDisplaySize(w,h){this.width=w;this.height=h;return this;} setOrigin(){return this;} setX(){return this;}
   clear(){return this;} fillStyle(){return this;} fillRect(){return this;}
   setMask(mask){this.mask=mask;return this;} clearMask(){this.mask=undefined;return this;}
   destroy(){this.active=false;}
 }
-function harness(type, webgl=true) {
+function harness(type, webgl=true, shared) {
   const nodes=[],textures=new Set(),tweens=[];let completions=0;
   const scene={sys:{game:{renderer:{type:webgl?2:1}}},textures:{createCanvas(key){textures.add(key);return {context:{createRadialGradient(){return {addColorStop(){}};},beginPath(){},arc(){},fill(){}},refresh(){}};},remove(key){textures.delete(key);}},make:{image(){const n=new Node();nodes.push(n);return n;}},add:{graphics(){const n=new Node();nodes.push(n);return n;}},tweens:{add(config){const tween={...config,remove(){this.removed=true;}};tweens.push(tween);return tween;}}};
   const previous=new Node(),next=new Node(),root={list:[next,previous],getIndex(n){return this.list.indexOf(n);},moveTo(n,index){this.list.splice(this.getIndex(n),1);this.list.splice(index,0,n);},addAt(n,index){this.list.splice(index,0,n);}};
+  if (shared) previous.frame=next.frame=shared;
   const module=load('src/ui/conversationBackgroundTransition.ts',{'phaser':{default:{WEBGL:2,Display:{Masks:{BitmapMask:class {destroy(){this.destroyed=true;}}}}}},'./layout':{SCREEN_WIDTH:1280,SCREEN_HEIGHT:720},'../data/conversationTransitions':data,'../models/conversationTransition':logic});
-  const handle=module.transitionConversationBackground(scene,root,previous,next,{type},()=>completions++);
+  const handle=module.transitionConversationBackground(scene,root,previous,next,typeof type==="string" ? {type} : type,()=>completions++);
   return {handle,previous,next,root,nodes,textures,tweens,get completions(){return completions;}};
 }
 test('all transitions keep the previous image until completion and dispose their temporary resources', () => {
@@ -64,4 +67,77 @@ test('cancellation releases the radial mask and never completes a disposed conve
   const h=harness('radial');assert.equal(h.textures.size,1);
   h.handle.cancel();h.handle.cancel();assert.equal(h.textures.size,0);assert.equal(h.completions,0);assert.ok(h.tweens[0].removed);
   const canvas=harness('radial',false);assert.equal(canvas.textures.size,0);canvas.tweens[0].targets.progress=0.5;canvas.tweens[0].onUpdate();assert.equal(canvas.next.alpha,0.5);canvas.handle.cancel();
+});
+
+test('shake begins on the rising edge, continues through the exchange and restores both shared frames', () => {
+  for (const cancel of [true,false]) {
+    const original={source:{height:944},cutHeight:891,cutWidth:1584,cutX:0,cutY:26.5,
+      clone(){return {...this,setSize(w,h,x,y){this.cutY=y;},destroy(){this.destroyed=true;}};}};
+    const h=harness({type:'flash',duration:800,shakeStartMs:352,shakeDurationMs:500},true,original), moving=h.next.frame, tween=h.tweens[0];
+    assert.notEqual(moving,original);
+    assert.notEqual(moving,h.previous.frame);
+    assert.equal(tween.duration,852);
+    function offset(ms) {
+      const progress=ms/tween.duration;
+      tween.targets.progress=progress; tween.onUpdate();
+      assert.equal(original.cutY,26.5);
+      assert.equal(h.previous.frame.cutY,moving.cutY);
+      return Math.round((original.cutY-moving.cutY)*720/891);
+    }
+    for (const ms of [0,32,144,352]) assert.equal(offset(ms),0);
+    assert.ok(offset(410)>0);
+    assert.equal(h.previous.visible,true);
+    offset(561);
+    assert.equal(h.previous.visible,false);
+    assert.deepEqual([.32,.51,.7,.88].map(t=>offset(352+500*t)),[12,-9,6,-3]);
+    if (cancel) h.handle.cancel();
+    else {assert.equal(offset(852),0);tween.onComplete();}
+    assert.equal(h.next.frame,original);
+    assert.equal(moving.destroyed,true);
+  }
+});
+test('extreme crop settings stay inside the artwork on every frame', () => {
+  for (const position of [0,50,54,73,100]) {
+    const original={source:{height:960},cutHeight:900,cutWidth:1600,cutX:0,cutY:60*position/100,
+      clone(){return {...this,setSize(w,h,x,y){this.cutY=y;},destroy(){}};}};
+    const h=harness({type:'cut',shakeDurationMs:500},false,original), tween=h.tweens[0];
+    assert.equal(h.previous.visible,false);
+    assert.equal(tween.duration,500);
+    assert.equal(h.nodes.length,0);
+    assert.notEqual(h.next.frame,original);
+    for(let n=0;n<=100;n++) {
+      tween.targets.progress=n/100; tween.onUpdate();
+      assert.ok(h.next.frame.cutY>=0 && h.next.frame.cutY<=60);
+    }
+    assert.equal(h.next.frame.cutY,original.cutY);
+    h.handle.cancel();
+    assert.equal(harness('flash',true,original).next.frame,original);
+  }
+});
+
+test('shake and transition clocks can run independently', () => {
+  const image={source:{height:800},cutHeight:720,cutWidth:1280,cutX:0,cutY:40,
+    clone(){return {...this,setSize(w,h,x,y){this.cutY=y;},destroy(){}};}};
+  const h=harness({type:'crossfade',duration:200,shakeStartMs:300,shakeDurationMs:500},true,image);
+  const t=h.tweens[0];
+  assert.equal(t.duration,800);
+  t.targets.progress=.3; t.onUpdate();
+  assert.equal(h.previous.alpha,0);
+  assert.equal(h.next.frame.cutY,40);
+  t.targets.progress=460/800; t.onUpdate();
+  assert.equal(h.next.frame.cutY,28);
+  assert.equal(h.previous.frame,image);
+  h.handle.cancel();
+  assert.equal(settings({type:'flash',duration:800,shakeStartMs:900}).totalDuration,800);
+  assert.equal(settings({type:'cut',shakeDurationMs:500}).totalDuration,500);
+});
+
+test('a full-height image retains the flash without a hidden shake delay', () => {
+  const h=harness({type:'flash',duration:800,shakeStartMs:352,shakeDurationMs:500});
+  const t=h.tweens[0];
+  assert.equal(t.duration,800);
+  t.targets.progress=.71; t.onUpdate();
+  assert.equal(h.previous.visible,false);
+  t.onComplete();
+  assert.equal(h.completions,1);
 });

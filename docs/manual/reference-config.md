@@ -701,6 +701,9 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>maskResolution</code> | 必須 | <code>number</code> | 円形ぼかしの一時テクスチャ解像度。画像本体の解像度は変えない。 |
 | <code>pageFoldWidth</code> | 必須 | <code>number</code> | めくる端の影の幅px。 |
 | <code>pageFoldAlpha</code> | 必須 | <code>number</code> |  |
+| <code>shakeFrames</code> | 必須 | <code>{ at: number; y: number; }[]</code> |  |
+| <code>shakeFrames[].at</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>shakeFrames[].y</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>flashSwitchAt</code> | 必須 | <code>number</code> | 長い白フラッシュの頂点で画像を交換。 |
 | <code>flashFrames</code> | 必須 | <code>{ at: number; alpha: number; }[]</code> |  |
 | <code>flashFrames[].at</code> | 親を設定時必須 | <code>number</code> |  |

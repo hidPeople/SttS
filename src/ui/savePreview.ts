@@ -1,16 +1,16 @@
 import type Phaser from 'phaser';
-import { SCREEN_HEIGHT, SCREEN_WIDTH } from './layout';
+import { drawBackground, type Framing } from '../models/backgroundFrame.mjs';
 
 export const SAVE_PREVIEW_WIDTH = 256;
 export const SAVE_PREVIEW_HEIGHT = 144;
 const SAVE_PREVIEW_QUALITY = 0.48;
 
 /** Reuse the event cover without capturing the choice dialog or the text window. */
-export async function eventSavePreview(source: string): Promise<string | undefined> {
+export async function eventSavePreview(source: string, setting: Framing): Promise<string | undefined> {
   const image = new Image();
   image.src = source;
   await image.decode();
-  return encodePreview(image);
+  return encodePreview(image, setting);
 }
 
 /** Capture the next rendered frame, then immediately downscale it for save-list use. */
@@ -25,7 +25,7 @@ export function captureSavePreview(scene: Phaser.Scene): Promise<string | undefi
       window.clearTimeout(timeout);
       resolve(value);
     };
-    scene.game.renderer.snapshotArea(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, snapshot => {
+    scene.game.renderer.snapshotArea(0, 0, scene.game.canvas.width, scene.game.canvas.height, snapshot => {
       if (!(snapshot instanceof HTMLImageElement)) { finish(); return; }
       try {
         finish(encodePreview(snapshot));
@@ -37,7 +37,7 @@ export function captureSavePreview(scene: Phaser.Scene): Promise<string | undefi
   });
 }
 
-function encodePreview(snapshot: HTMLImageElement): string | undefined {
+function encodePreview(snapshot: HTMLImageElement, setting?: Framing): string | undefined {
   const canvas = document.createElement('canvas');
   canvas.width = SAVE_PREVIEW_WIDTH;
   canvas.height = SAVE_PREVIEW_HEIGHT;
@@ -45,7 +45,7 @@ function encodePreview(snapshot: HTMLImageElement): string | undefined {
   if (!context) return undefined;
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'medium';
-  context.drawImage(snapshot, 0, 0, SAVE_PREVIEW_WIDTH, SAVE_PREVIEW_HEIGHT);
+  drawBackground(context, snapshot, setting, 0, 0, SAVE_PREVIEW_WIDTH, SAVE_PREVIEW_HEIGHT);
   const webp = canvas.toDataURL('image/webp', SAVE_PREVIEW_QUALITY);
   return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', SAVE_PREVIEW_QUALITY);
 }
