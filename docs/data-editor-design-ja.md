@@ -230,7 +230,11 @@ CONVERSATION_EVENTS.defeatStatuses は StatusApplication 配列の汎用フォ�
 
 ## 背景・スチルの構図
 
-会話ページのbackgroundTransitionは汎用フォームで編集する。shakeStartMsとshakeDurationMsは任意の非負ミリ秒。cutで即時交換して振動だけを設定できる。背景プレビューは静止構図だけを扱い、振動や点滅を再生しない。
+会話ページのbackgroundTransitionは会話エディターと汎用フォームで編集する。shakeStartMsとshakeDurationMsは任意の非負ミリ秒。cutで即時交換して振動だけを設定できる。「背景・スチル」は静止構図を扱う。「会話イベント」では選択ページとその直前の画像を使い、保存済み構図を適用して再生する。
+
+[会話エディター](../tools/data-editor/public/conversation-editor.js)は既存の構文木を参照し、本文・数値は既存の単一値保存キュー、項目追加・ページ移動は[差分生成](../tools/data-editor/public/conversation-fields.js)と再解析経由で下書きへ保存する。詳細フォームも維持する。[プレビュー](../tools/data-editor/public/conversation-preview.js)は本体と共通の計算に構文木から抽出した共通設定を渡す。下書きのコードを実行しない。前後の画像に同じ変位を与え、上下の余白で制限する。シークとループはローカルの再生時計を操作し、タブやページの移動時に停止する。背景・立ち絵は最大4件まで直近の画像読込を再利用する。
+
+[定義一覧](../tools/data-editor/public/data-overview.js)は各宣言の確認目的に合わせて列を選ぶ。グループ単位で比較や絞り込みを行い、行を選ぶと従来の項目別編集へ進む。共通演出は数値に対応するグラフ、会話テーマは配色見本も表示する。
 
 [background-frames.mjs](../tools/data-editor/background-frames.mjs) は背景とスチルの直下ファイルを列挙する。戦闘設定と会話ページ・表紙のリテラルを下書き優先で読み、使用先を画像単位にまとめる。保存時は使用先、画像、モード、位置の整数範囲とJSON全体のリビジョンを照合し、選択した1件だけを更新して一時ファイルから置換する。
 

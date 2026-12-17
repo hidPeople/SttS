@@ -1,0 +1,230 @@
+import { child, editPages, lineText, patchFields, readPage, speakers, timingFor, transitionFor, transitions } from './conversation-fields.js';
+import { portraitChoices } from './source-format.js';
+import { createPreview } from './conversation-preview.js';
+import { literal } from './sprite-values.js';
+import { CONVERSATION_TRANSITIONS as defaults } from '/data/conversationTransitions';
+
+const states=new Map();
+const el=(tag,text,cls)=>{
+    const node=document.createElement(tag);
+    if (text!=null)node.textContent=text;
+    if (cls)node.className=cls;
+    return node;
+};
+function action(text,run,cls) {
+    const b=el('button',text,cls); b.onclick=run;return b;
+}
+function check(text,value,change) {
+    const input=el('input');input.type='checkbox';input.checked=value;
+    const label=el('label');label.append(input,document.createTextNode(' '+text));
+    input.onchange=()=>change(input.checked);return label;
+}
+function select(title,options,current,change) {
+    const field=el('select');field.setAttribute('aria-label',title);
+    if(!options.some(([v])=>v===current)) options.push([current,current]);
+    for(const [key,name] of options) field.append(new Option(name,key));
+    field.value=current;field.onchange=()=>change(field.value);return field;
+}
+function labeled(text,input) {
+    const label=el('label',text,'cv-field');label.append(input);return label;
+}
+const fileChoices=(values,none)=>values.map(id=>[id,id||none]);
+
+export function conversationEditor(host, {list,eventId,model,catalog,api,readModel,save,structural,failed}) {
+    const state=states.get(eventId) ?? {index:0,lang:'ja',loop:false,speed:'1',text:true,scroll:0};
+    states.set(eventId,state);
+    const items=list.items;
+    const root=el('div',null,'cv-editor');
+    host.append(root);
+    const context={config:items.length?api('portrait-preview'):undefined,portraits:()=>readModel('characterPortraits')};
+    const style={...defaults};
+    let preview, disposed=false;
+    const dimMs=literal(model.declarations.find(d=>d.name==='CONVERSATION_WINDOW')?.node)?.backgroundDimDuration ?? 500;
+    const pages=items.map(readPage);
+    const line=el('div',null,'cv-line cv-head'), strip=el('div',null,'cv-strip');
+    const work=el('div',null,'cv-work'), edit=el('div',null,'cv-edit'), view=el('div',null,'cv-view');
+    root.append(line,strip,work);work.append(edit,view);
+    let scrollable;
+    function jump(index) {
+        if(scrollable)state.scroll=scrollable.scrollTop;
+        preview?.dispose();edit.replaceChildren();line.replaceChildren();strip.replaceChildren();
+        state.index=Math.max(0,Math.min(items.length-1,index));
+        const i=state.index, node=items[i], page=pages[i];
+        const disabled=(caption,fn,off)=>{const b=action(caption,fn);b.disabled=off;return b;};
+        function pagesChange(mode) {
+            if(mode==='delete'&&!confirm('このページを下書きから削除しますか？'))return;
+            structural(list,()=>{
+                const result=editPages(list,i,mode,model.source);
+                state.index=result.next;
+                return result.source;
+            });
+        }
+        line.append(disabled('‹ 前',()=>jump(i-1),!i),el('strong',items.length?(i+1)+' / '+items.length+' ページ':'ページなし'),
+            disabled('次 ›',()=>jump(i+1),i>=items.length-1),action('＋ ページ',()=>pagesChange('new'),'primary'));
+        if(!node) {view.replaceChildren();return;}
+        line.append(action('複製',()=>pagesChange('copy')),disabled('← 前へ移動',()=>pagesChange('up'),!i),
+            disabled('後ろへ移動 →',()=>pagesChange('down'),i===items.length-1),
+            disabled('削除',()=>pagesChange('delete'),items.length===1));
+        const nextEffect=pages.findIndex((p,n)=>n>i && p.backgroundTransition);
+        const firstEffect=pages.findIndex(p=>p.backgroundTransition);
+        if(firstEffect>=0)line.append(action('次の演出へ ↷',()=>jump(nextEffect<0?firstEffect:nextEffect)));
+        const tiles=pages.map((p,n)=>{
+            const b=action('',()=>jump(n),i===n?'current':'');
+            const t=p.backgroundTransition;
+            const tags=[t&&transitions[t.type],t?.shakeDurationMs>0&&'振動',p.se?.length&&'SE',p.showWhen&&'条件'].filter(Boolean);
+            b.append(el('small',String(n+1).padStart(2,'0')+'  '+(speakers[p.speaker]??'')+(tags.length?'  · '+tags.join(' / '):'')),
+                el('span',p.text[state.lang]||'（未入力）'));
+            b.title=p.text[state.lang];return b;
+        });
+        strip.append(...tiles);
+        requestAnimationFrame(()=>{if(root.isConnected)strip.scrollLeft=tiles[i].offsetLeft-(strip.clientWidth-tiles[i].offsetWidth)/2;});
+        function change(target,values) {
+            structural(target,()=>patchFields(target,values));
+        }
+        const set=(key,value)=>change(node,{[key]:value});
+        function valueOf(n) {return failed(n)?.value??n.value;}
+        function stored(n,v,wrap,key) {if(v!==n.value || failed(n))save(n,v,wrap,key);}
+        function number(group,key,label,initial,max,step=1) {
+            const field=el('input');field.type='number';field.min=key==='seDurationMs'?1:0;field.step=step;
+            field.setAttribute('aria-label',label);
+            if(max!=null)field.max=max;
+            const groupNode=group?child(node,group):node;
+            const n=child(groupNode,key);
+            const wrap=labeled(label,field);
+            field.value=n?valueOf(n):initial;
+            let range,seconds;
+            if(group==='backgroundTransition' && ['duration','shakeStartMs','shakeDurationMs'].includes(key)){
+                range=el('input');range.type='range';range.min=0;range.max=Math.max(2400,+field.value);range.step=1;range.value=field.value;
+                range.setAttribute('aria-label',label+' スライダー');
+                seconds=el('small',(+field.value/1000).toFixed(3)+' 秒');
+                range.oninput=()=>{field.value=range.value;field.oninput();};
+                range.onchange=()=>field.onchange();
+                wrap.append(range,seconds);
+            }
+            const update=()=>{
+                if(!field.value || !field.validity.valid)return;
+                if(range){
+                    range.max=Math.max(2400,+range.max,field.valueAsNumber);
+                    range.value=field.value;seconds.textContent=(field.valueAsNumber/1000).toFixed(3)+' 秒';
+                }
+                (group?page[group]:page)[key]=field.valueAsNumber;
+                preview?.update();
+            };
+            field.oninput=update;
+            field.onchange=()=>{
+                if(!field.value||!field.validity.valid){field.value=n?valueOf(n):initial;update();return;}
+                if(n?.kind==='number'){
+                    stored(n,field.valueAsNumber,wrap,key);
+                    if(key==='shakeDurationMs' && !field.valueAsNumber)controls();
+                }
+                else change(groupNode,{[key]:field.valueAsNumber});
+            };
+            return wrap;
+        }
+        const section=name=>{const area=el('div',null,'cv-section');area.append(el('h3',name));edit.append(area);return area;};
+        const body=section('本文');
+        const lang=select('言語',[['ja','日本語'],['en','English']],state.lang,v=>{state.lang=v;jump(i);});
+        const who=select('種別',Object.entries(speakers).map(([key,v])=>[key,v+' · '+key]),page.speaker,v=>set('speaker',v));
+        const top=el('div',null,'cv-line');top.append(who,lang);
+        body.append(top);
+        const pair=lineText(child(node,'text'));
+        function textInput(key) {
+            const field=el('textarea'); const n=pair[key];
+            field.rows=3;field.setAttribute('aria-label',key==='ja'?'日本語の本文':'英語の本文');
+            field.value=page.text[key]=valueOf(n);
+            field.oninput=()=>{
+                page.text[key]=field.value;
+                if(key===state.lang)tiles[i].lastChild.textContent=field.value||'（未入力）';
+                preview?.redraw();
+            };
+            field.onchange=()=>stored(n,field.value,body,key);
+            return field;
+        }
+        const other=el('details');other.append(el('summary',state.lang==='ja'?'英語の本文':'日本語の本文'),textInput(state.lang==='ja'?'en':'ja'));
+        body.append(textInput(state.lang),other);
+        const motion=section('背景の切り替え');
+        function controls() {
+            const t=page.backgroundTransition;
+            const autoType=transitionFor(pages[i-1],{background:page.background}).type;
+            const auto=transitions[autoType];
+            motion.replaceChildren(el('h3','背景の切り替え'));
+            const type=select('切り替え方法',[['','自動（'+auto+'）'],...Object.entries(transitions)],t?.type??'',v=>{
+                if(!v)return set('backgroundTransition',undefined);
+                set('backgroundTransition',{type:v,duration:style.durations[v],...(v==='radial'?{}:{originX:undefined,originY:undefined,feather:undefined})});
+            });
+            const row=el('div',null,'cv-line');row.append(type);
+            if(t && t.type!=='cut') row.append(number('backgroundTransition','duration','切り替え (ms)',style.durations[t.type]));
+            motion.append(row);
+            const enabled=!!t?.shakeDurationMs;
+            const checks=el('div',null,'cv-line');
+            const shake=value=>{
+                const kind=t?.type??autoType;
+                set('backgroundTransition',{type:kind,...(value?timingFor(kind,style,t):{shakeStartMs:undefined,shakeDurationMs:undefined})});
+            };
+            checks.append(check('上下に振動',enabled,shake));
+            if(t) checks.append(check('演出中も本文を表示',t.showText??style.showText,v=>change(child(node,'backgroundTransition'),{showText:v})));
+            motion.append(checks);
+            if(enabled) {
+                const timing=el('div',null,'cv-line');
+                timing.append(number('backgroundTransition','shakeStartMs','振動開始 (ms)',0),number('backgroundTransition','shakeDurationMs','振動時間 (ms)',500));
+                if(t.type==='flash')timing.append(action('最後の光に合わせる',()=>change(child(node,'backgroundTransition'),timingFor('flash',style,t))));
+                motion.append(timing);
+            }
+            if(t?.type==='radial'){
+                const pos=el('div',null,'cv-line');
+                pos.append(number('backgroundTransition','originX','中心 X',style.originX,1,.01),number('backgroundTransition','originY','中心 Y',style.originY,1,.01),
+                    number('backgroundTransition','feather','ぼかし',style.feather,.9,.01));
+                motion.append(pos);
+            }
+            motion.append(el('small','1000 ms ＝ 1 秒。振動開始は切り替え開始からの時間です。'));
+        }
+        controls();
+        const visuals=section('画面');
+        const files=(catalog.imageFiles??[]).filter(f=>/^(event|background)\/[^/]+\.(png|webp|jpe?g)$/i.test(f));
+        visuals.append(labeled('背景・スチル',select('背景・スチル',fileChoices(['',...files],'背景なし'),page.background??'',v=>set('background',v))),
+            labeled('立ち絵',select('立ち絵',fileChoices(portraitChoices(catalog.refs.characterSprites??[],page.portrait),'指定なし'),(page.portrait??'').replace(/\.png$/i,''),v=>set('portrait',v))));
+        const visualOptions=el('div',null,'cv-line');
+        visualOptions.append(number(null,'backgroundDim','暗さ（0 〜 1）',0,1,.01),check('煙を表示',!!page.smog,v=>set('smog',v||undefined)));
+        visuals.append(visualOptions);
+        const sound=section('音楽・効果音');
+        sound.append(labeled('BGM',select('BGM',[['','前の曲を継続'],['-','停止'],...catalog.refs.bgm.map(x=>[x.key,x.key])],page.bgm===null?'-':page.bgm??'',v=>set('bgm',v==='-'?null:v||undefined))));
+        const se=page.se??[], sounds=catalog.refs.soundEffects.map(x=>[x.key,x.key]);
+        const soundRow=(id,k)=>{
+            const add=k===se.length;
+            sound.append(select(add?'効果音を追加':'効果音 '+(k+1),[['',add?'＋ 同時再生する効果音':'削除'],...sounds],id,v=>{
+                const ids=se.slice();ids.splice(k,1,...(v?[v]:[]));
+                change(node,ids.length?{se:ids}:{se:undefined,seDurationMs:undefined});
+            }));
+        };
+        se.forEach(soundRow);soundRow('',se.length);
+        if(se.length) {
+            sound.append(check('再生時間を制限',!!page.seDurationMs,v=>set('seDurationMs',v?1000:undefined)));
+            if(page.seDurationMs)sound.append(number(null,'seDurationMs','再生上限 (ms)',1000));
+        }
+        const when=section('表示する戦闘ターン');
+        const bounds=el('div',null,'cv-line');
+        for (const [key,label] of [['minBattleTurn','開始'],['maxBattleTurn','終了']]) {
+            const checked=page.showWhen?.[key]!=null;
+            bounds.append(check(label+'を指定',checked,v=>{
+                const values={...page.showWhen,[key]:v?1:undefined};
+                set('showWhen',Object.values(values).some(x=>x!==undefined)?values:undefined);
+            }));
+            if(checked)bounds.append(number('showWhen',key,label+'ターン',1));
+        }
+        when.append(bounds,el('small','プレビューはイベント一覧と同じく全ページを表示します。'));
+        function drawPreview() {
+            preview?.dispose();
+            preview=createPreview(view,state,style,eventId,context,pages[i-1],page,dimMs);
+        }
+        drawPreview();
+        scrollable=edit;
+        edit.scrollTop=state.scroll;
+    }
+    jump(state.index);
+    readModel('conversationTransitions').then(m=>{
+        const draft=literal(m.declarations.find(d=>d.name==='CONVERSATION_TRANSITIONS')?.node);
+        if(disposed || !draft || JSON.stringify(draft)===JSON.stringify(defaults))return;
+        Object.assign(style,draft);preview?.update();
+    }).catch(()=>{if(!disposed)line.append(el('small','共通設定を読めないため本体の値を使用中'));});
+    return ()=>{disposed=true;state.scroll=scrollable?.scrollTop??0;preview?.dispose();};
+}

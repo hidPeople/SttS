@@ -1,3 +1,6 @@
+import { conversationEditor } from './conversation-editor.js';
+import { child, lineText } from './conversation-fields.js';
+import { displayName, groupTitle, overview, resultPreview } from './data-overview.js';
 import { createBackgroundFrames } from './background-frames.js';
 import { frameSetting } from '../../../src/models/backgroundFrame.mjs';
 import { createBgmPreview } from './bgm-preview.js';
@@ -23,7 +26,12 @@ let catalog, model, file, declaration, entry = null, focused = null, fullFile = 
 let spriteFrame = 0, spriteAnimation = 0;
 let spriteChecker;
 let branchTab;
-let voiceTab, frameTab;
+let voiceTab, frameTab, releaseConversation;
+const rawForms = new Set();
+function closeConversation(){
+    releaseConversation?.();releaseConversation=undefined;
+    document.querySelector('main').classList.remove('cv-mode','cv-code');
+}
 let bgmPreview;
 let portraitDetailRequested = false, releasePortraitDetail;
 const editorSidebar = document.querySelector('main > aside');
@@ -223,6 +231,7 @@ async function saveLiteral(n, value, wrap, key, context, target) {
     updateCodeState();
     renderTabs();
     if (isSpriteTab()) renderSprite(chosen());
+    resultPreview($('sprite'),declaration,model,entry);
     notice('下書きを保存しました。全体検証は「入力内容整合チェック」または「ビルドして適用」で行います。');
 }
 function renderDiagnosticLinks(host, diagnostics) {
@@ -271,6 +280,8 @@ async function goToDefinition(destination) {
     }
     declaration = found.name;
     entry = unwrap(found.node).entries?.find(e => e.node.start <= destination.start && e.node.end >= destination.end)?.key ?? null;
+    if (declaration === 'CONVERSATIONS' && entry && destination.start !== chosen()?.start)
+        rawForms.add('CONVERSATIONS:page');
     fullFile = false; focused = null; $('search').value = ''; render();
     const field = [...$('form').querySelectorAll('.field')].find(e => Number(e.dataset.start) === destination.start) ?? $('form');
     field.scrollIntoView({ block: 'center' }); field.classList.add('definition-highlight');
@@ -801,6 +812,7 @@ async function openBackgroundFrames() {
     closeVoiceReview();
     $('portrait-branches').hidden = true;
     branchTab?.updateVisibility();
+    closeConversation();
     document.body.classList.add('branch-tab');
     $('background-frames').hidden = false;
     cancelAnimationFrame(spriteAnimation);
@@ -816,6 +828,7 @@ async function openVoiceReview() {
     $('background-frames').hidden = true;
     $('portrait-branches').hidden = true;
     branchTab?.updateVisibility();
+    closeConversation();
     document.body.classList.add('branch-tab');
     $('voice-review').hidden = false;
     cancelAnimationFrame(spriteAnimation);
@@ -837,6 +850,7 @@ async function openPortraitBranches() {
     $('background-frames').hidden = true;
     const panel = $('portrait-branches');
     panel.hidden = false;
+    closeConversation();
     document.body.classList.add('branch-tab');
     cancelAnimationFrame(spriteAnimation);
     spriteChecker?.setActive(false);
@@ -892,12 +906,14 @@ function renderList() {
     for (const d of model.declarations) {
         const n = unwrap(d.node);
         const entries = n.entries?.filter(e => e.key).map(e => ({ key: e.key, node: e.node })) ?? n.items?.map((node, i) => ({ key: String(i), node })) ?? [];
-        if (!search || d.name.toLowerCase().includes(search) || entries.some(e => e.key.toLowerCase().includes(search))) {
-            list.append(navigationButton(`${d.template ? '⚙ ' : ''}${d.name}`, async () => { confirmCodeNavigation(); declaration = d.name; entry = null; fullFile = false; focused = null; render(); }, `group ${declaration === d.name && entry === null ? 'active' : ''}`));
+        if (!search || d.name.toLowerCase().includes(search) || entries.some(e => e.key.toLowerCase().includes(search) || e.node.source.toLowerCase().includes(search) || displayName(d.name,e.key,e.node,model).toLowerCase().includes(search))) {
+            list.append(navigationButton(`${d.template ? '⚙ ' : ''}${groupTitle(d.name) ?? d.name}`, async () => { confirmCodeNavigation(); declaration = d.name; entry = null; fullFile = false; focused = null; render(); }, `group ${declaration === d.name && entry === null ? 'active' : ''}`));
             for (const e of entries) {
-                if (search && !`${e.key} ${e.node.source}`.toLowerCase().includes(search))
+                const label=displayName(d.name,e.key,e.node,model);
+                if (search && !`${label} ${e.key} ${e.node.source}`.toLowerCase().includes(search))
                     continue;
-                const b = navigationButton(e.key, async () => { confirmCodeNavigation(); declaration = d.name; entry = e.key; fullFile = false; focused = null; render(); }, `entry ${declaration === d.name && entry === e.key ? 'active' : ''}`);
+                const b = navigationButton(label, async () => { confirmCodeNavigation(); declaration = d.name; entry = e.key; fullFile = false; focused = null; render(); }, `entry ${declaration === d.name && entry === e.key ? 'active' : ''}`);
+                if(label!==e.key)b.append(element('small',e.key,'entry-id'));
                 list.append(b);
             }
         }
@@ -913,6 +929,7 @@ function renderList() {
                     const defaults = literal(model.declarations.find(d => d.name === 'DEFAULT_CHARACTER_PLACEMENT')?.node);
                     source = sourceValue({ displayHeight: defaults?.displayHeight ?? 700, offsetX: defaults?.offsetX ?? 0, offsetY: defaults?.offsetY ?? 0 });
                 }
+                if (d.name === 'CONVERSATIONS') source = "[{ speaker: 'quote', text: l('', '') }]";
                 if (d.name === 'CARD_ARTWORK') source = '{ normal: {} }';
                 source = source.replace(/(["']?id["']?\s*:\s*)(?:'[^']*'|"[^"]*")/, (_, prefix) => prefix + q(key)); entry = key; await replace(n, objectText(n, [...rawEntries(n), definitionEntry(d.name, key, source)])); }, 'add'));
             if (entry !== null) {
@@ -944,10 +961,54 @@ function renderDrift() { const box = $('drift'); box.replaceChildren(); const re
     box.append(d);
 } }
 function render() {return preservePortraitMenuScroll(renderContent);}
-function renderContent() { const checker = isSpriteChecker(); document.querySelector('main').classList.toggle('checker-mode', checker); $('filemode').hidden = checker; duplicateStarts = duplicateIdentifierStarts(model); renderTabs(); renderList(); renderDrift(); $('filename').textContent = file; $('heading').textContent = checker ? '素材用スプライトチェッカー' : entry ?? declaration; $('form').replaceChildren(); if (checker) { renderSprite(null); updateWriteLock();return; } const n = chosen(); if (n)
-    $('form').append(field(n, entry ?? declaration, {}, undefined, 0));
-else
-    $('form').append(element('p', 'このファイルには通常のデータ宣言がありません。ファイル全体のTypeScript入力で編集できます。')); renderCardTextPreviewButton(n); setCode(focused ?? n); renderIssues([...(model.diagnostics ?? []), ...(model.issues ?? [])]); renderSprite(n); updateWriteLock(); }
+function renderContent() {
+    closeConversation();
+    const checker = isSpriteChecker(), main=document.querySelector('main'), form=$('form');
+    main.classList.toggle('checker-mode', checker);
+    $('filemode').hidden = checker;
+    duplicateStarts = duplicateIdentifierStarts(model);
+    renderTabs();renderList();renderDrift();
+    $('filename').textContent=file;
+    $('heading').textContent=checker?'素材用スプライトチェッカー':entry??groupTitle(declaration)??declaration;
+    form.replaceChildren();
+    document.querySelectorAll('.workspace-title .mode-control').forEach(e=>e.remove());
+    if(checker){renderSprite(null);updateWriteLock();return;}
+    const n=chosen(), target=model;
+    const script=declaration==='CONVERSATIONS' && entry && n?.items && n.items.every(page=>{
+        const pair=lineText(child(page,'text'));
+        return page.kind==='object' && pair.ja?.kind==='string' && pair.en?.kind==='string';
+    });
+    const index=entry===null && groupTitle(declaration) && n?.entries;
+    const mode=declaration+(script?':page':':index');
+    const custom=(script||index) && !rawForms.has(mode);
+    const toolbar=document.querySelector('.workspace-title');
+    if(script||index)toolbar.append(navigationButton(custom?'詳細フォーム':script?'会話エディター':'一覧表示',()=>{
+        if(custom)rawForms.add(mode);else rawForms.delete(mode);
+        render();
+    },'mode-control'));
+    if(custom && script) {
+        document.querySelector('.workspace').scrollTop=0;
+        main.classList.add('cv-mode');
+        $('heading').textContent=displayName(declaration,entry,n,model);
+        $('filemode').hidden=true;
+        toolbar.append(navigationButton('TypeScript',()=>main.classList.toggle('cv-code'),'mode-control'));
+        releaseConversation=conversationEditor(form,{
+            list:n,eventId:entry,model,catalog,api,
+            readModel:stem=>session.read('src/data/'+stem+'.ts',name=>api('file?file='+encodeURIComponent(name))),
+            failed:node=>failedLiterals.get(node),
+            save:(node,value,wrap,key)=>queueLiteral(()=>saveLiteral(node,value,wrap,key,{declaration:'CONVERSATIONS'},target),wrap,node,target,value),
+            structural:(node,source)=>guard(()=>replace(node,source(),target))
+        });
+    } else if(custom && index) {
+        overview(form,declaration,n,model,key=>navigate(()=>{entry=key;fullFile=false;focused=null;render();document.querySelector('.workspace').scrollTop=0;}));
+    } else if(n)form.append(field(n,entry??declaration,{},undefined,0));
+    else form.append(element('p','このファイルには通常のデータ宣言がありません。ファイル全体のTypeScript入力で編集できます。'));
+    renderCardTextPreviewButton(n);setCode(focused??n);renderIssues([...(model.diagnostics??[]),...(model.issues??[])]);
+    renderSprite(n);
+    resultPreview($('sprite'),declaration,model,entry);
+    if(main.classList.contains('cv-mode') && (codeDirty || model.issues?.length || model.diagnostics?.length))main.classList.add('cv-code');
+    updateWriteLock();
+}
 async function load(next, { preserveSelection = false } = {}) {
     const revision = session.revision;
     notice(next + ' を読み込んでいます…');
@@ -1361,7 +1422,7 @@ const hoverHelp = $('hover-help');
 let helpOwner;
 function showHelp(target) {
     const owner = target.closest('[data-help],button');
-    if (!owner || owner.closest('#declarations, #portrait-branches, #voice-review, #background-frames')) return hideHelp();
+    if (!owner || owner.closest('#declarations, #portrait-branches, #voice-review, #background-frames, .cv-editor, .data-overview')) return hideHelp();
     const host = owner.closest('dialog') ?? document.body;
     if (hoverHelp.parentElement !== host) host.append(hoverHelp);
     const text = owner.dataset.help ?? buttonDescriptions[owner.textContent.trim()] ?? `${owner.textContent.trim()}：${owner.closest('#tabs') ? 'このデータ種別を表示します。' : owner.closest('#declarations') ? 'このデータを編集画面に表示します。' : '選択中の項目に対してこの操作を行います。変更は下書きに保存されます。'}`;

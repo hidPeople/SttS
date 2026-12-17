@@ -1,28 +1,28 @@
 import { CONVERSATION_TRANSITIONS as STYLE, type ConversationBackgroundTransition } from '../data/conversationTransitions';
 
-export function backgroundTransitionSettings(config: ConversationBackgroundTransition) {
-  const duration = config.type === 'cut' ? 0 : Math.max(0, config.duration ?? STYLE.durations[config.type]);
+export function backgroundTransitionSettings(config: ConversationBackgroundTransition, style = STYLE) {
+  const duration = config.type === 'cut' ? 0 : Math.max(0, config.duration ?? style.durations[config.type]);
   const shakeStartMs = Math.max(0, config.shakeStartMs ?? 0);
   const shakeDurationMs = Math.max(0, config.shakeDurationMs ?? 0);
   return {
     type: config.type, duration, shakeStartMs, shakeDurationMs,
     totalDuration: Math.max(duration, shakeDurationMs ? shakeStartMs + shakeDurationMs : 0),
-    showText: config.showText ?? STYLE.showText,
-    originX: Math.max(0, Math.min(1, config.originX ?? STYLE.originX)),
-    originY: Math.max(0, Math.min(1, config.originY ?? STYLE.originY)),
-    feather: Math.max(0, Math.min(0.9, config.feather ?? STYLE.feather)),
+    showText: config.showText ?? style.showText,
+    originX: Math.max(0, Math.min(1, config.originX ?? style.originX)),
+    originY: Math.max(0, Math.min(1, config.originY ?? style.originY)),
+    feather: Math.max(0, Math.min(0.9, config.feather ?? style.feather)),
   };
 }
 
-export function backgroundTransitionFrame(type: ConversationBackgroundTransition['type'], progress: number) {
+export function backgroundTransitionFrame(type: ConversationBackgroundTransition['type'], progress: number, style = STYLE) {
   const p = Math.max(0, Math.min(1, progress));
   if (type === 'flash') {
-    const frames = STYLE.flashFrames;
+    const frames = style.flashFrames;
     const next = frames.findIndex(frame => frame.at >= p);
-    if (next <= 0) return { alpha: frames[next === 0 ? 0 : frames.length - 1].alpha, swapped: p >= STYLE.flashSwitchAt };
+    if (next <= 0) return { alpha: frames[next === 0 ? 0 : frames.length - 1].alpha, swapped: p >= style.flashSwitchAt };
     const a = frames[next - 1], b = frames[next];
     const t = (p - a.at) / Math.max(0.0001, b.at - a.at);
-    return { alpha: a.alpha + (b.alpha - a.alpha) * t, swapped: p >= STYLE.flashSwitchAt };
+    return { alpha: a.alpha + (b.alpha - a.alpha) * t, swapped: p >= style.flashSwitchAt };
   }
   return { alpha: Math.sin(Math.PI / 2 * Math.min(1, Math.min(p, 1 - p) / 0.45)), swapped: p >= 0.5 };
 }
@@ -32,9 +32,9 @@ export function backgroundRevealRadius(width: number, height: number, x: number,
   return Math.hypot(Math.max(x, 1 - x) * width, Math.max(y, 1 - y) * height) / (1 - feather);
 }
 
-export function backgroundShakeY(phase: number) {
+export function backgroundShakeY(phase: number, style = STYLE) {
   if (phase <= 0 || phase >= 1) return 0;
-  const frames = STYLE.shakeFrames;
+  const frames = style.shakeFrames;
   for (let i = 1; i < frames.length; i++) {
     const a = frames[i - 1], b = frames[i];
     if (phase > b.at || b.at <= a.at) continue;

@@ -380,6 +380,8 @@ const server = http.createServer(async (req, res) => {
         if (req.method !== 'GET')
             return json(res, { error: '未対応の操作です。' }, 405);
         const sharedModules = {
+            '/shared/conversationTransition.js': 'src/models/conversationTransition.ts',
+            '/data/conversationTransitions': 'src/data/conversationTransitions.ts',
             '/shared/cardArtworkCanvas.js': 'src/ui/cardArtworkCanvas.ts',
             '/shared/cardArtworkGeometry.js': 'src/models/cardArtworkGeometry.ts',
             '/shared/cardArtworkVariants.js': 'src/models/cardArtworkVariants.ts',
@@ -444,6 +446,9 @@ const server = http.createServer(async (req, res) => {
             return;
         }
         const allowed = { '/source-format.js': ['source-format.js', 'text/javascript'], '/diagnostic-navigation.js': ['diagnostic-navigation.js', 'text/javascript'], '/portrait-preview.js': ['portrait-preview.js', 'text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/reference-fields.js': ['reference-fields.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/help.js': ['help.js', 'text/javascript'], '/field-policy.js': ['field-policy.js', 'text/javascript'], '/sprite-checker.js': ['sprite-checker.js', 'text/javascript'], '/sprite-edit.js': ['sprite-edit.js', 'text/javascript'], '/sprite-values.js': ['sprite-values.js', 'text/javascript'] };
+        for (const name of ['conversation-editor.js','conversation-preview.js','conversation-fields.js','data-overview.js'])
+            allowed['/' + name] = [name, 'text/javascript'];
+        allowed['/conversation-editor.css'] = ['conversation-editor.css', 'text/css'];
         allowed['/bgm-preview.js'] = ['bgm-preview.js', 'text/javascript'];
         allowed['/background-frames.js'] = ['background-frames.js', 'text/javascript'];
         allowed['/src/models/backgroundFrame.mjs'] = ['../../../src/models/backgroundFrame.mjs', 'text/javascript'];

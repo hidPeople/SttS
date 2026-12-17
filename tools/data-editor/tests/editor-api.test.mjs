@@ -66,6 +66,10 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
         }
     }
     await checkModule(url + '/app.js');
+    await checkModule(url + '/shared/conversationTransition.js');
+    await checkModule(url + '/data/conversationTransitions');
+    assert.ok(visited.has(url + '/conversation-preview.js'));
+    assert.equal((await fetch(url + '/conversation-editor.css')).status,200);
     await checkModule(url + '/shared/peakTiming.js');
     await checkModule(url + '/shared/epPresentation.js');
     assert.ok(visited.has(url + '/portrait-anchors.js'));
