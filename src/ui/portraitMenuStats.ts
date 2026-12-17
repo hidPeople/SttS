@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { BODY_PART_MENU_NAMES } from '../data/bodyParts';
 import type { Player } from '../models/Combatants';
 import { localize } from '../models/localization';
+import { snapPixel } from '../models/renderResolution';
 import { characterPortraitAssets } from '../models/portraitAssets';
 import type { EpDamagePart } from '../models/types';
 import { portraitEpOrigin } from './epHeartEffect';
@@ -70,7 +71,7 @@ export function createPortraitMenuStats(
     const label = scene.add.container(0, 0);
     const paper = scene.add.image(-LABEL_GLOW_PADDING, top - LABEL_HEADER_RISE - LABEL_GLOW_PADDING, background).setOrigin(0);
     const text = (tx: number, ty: number, str: string, size: number, color: string) =>
-      scene.add.text(tx, ty, str, { fontFamily: GAME_FONT, fontSize: size, color }).setOrigin(0, 0.5);
+      scene.add.text(tx, ty, str, { fontFamily: GAME_FONT, fontSize: snapPixel(size), color }).setOrigin(0, 0.5);
     const name = localize(BODY_PART_MENU_NAMES[part], japanese ? 'ja' : 'en');
     const badge = text(width / 2, top, '', 14, '#371629').setOrigin(0.5);
     const pleasure = text(width - 6, narrow ? -7 : -10, '', 14, '#ffffff').setOrigin(1, 0.5);
@@ -134,7 +135,7 @@ export function createPortraitMenuStats(
       const slot = slots[i];
       const p = unit((elapsed - i * STAGGER_MS) / REVEAL_MS);
       const fade = unit((p - 0.56) / 0.44);
-      row.label.setAlpha(fade).setPosition(Math.round(slot.x) + (slot.left ? 1 : -1) * (1 - fade) * 8, Math.round(slot.y));
+      row.label.setAlpha(fade).setPosition(snapPixel(slot.x + (slot.left ? 1 : -1) * (1 - fade) * 8), snapPixel(slot.y));
       if (!p) return;
       const [start, bend, end] = leaderPoints(row.origin, slot, width);
       const diagonal = unit((p - 0.12) / 0.56);

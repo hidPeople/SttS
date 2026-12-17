@@ -164,6 +164,9 @@ test('whole units share one hover explanation, while only modified numbers becom
       assert.equal(text([row.filter(s => s.bold)]), '5');
     }
     assert.equal(new Set(values.map(row => row[0].color)).size, 3);
+    const base = lines(card, lang).map(row => row.filter(s => s.color));
+    assert.deepEqual(base.map(row => text([row])), values.map(row => text([row]).replace('5', '3')));
+    base.forEach((row, i) => assert.ok(row.every(s => !s.term && s.color === values[i][0].color)));
   }
   const preview = e => ({ amounts: [e.percentOf ? 5 : e.amount], baseAmounts: [e.amount] });
   assert.equal(text(lines(cards.rubOneOut, 'ja')), '自身の欲情Lvを1段階上げる。自身に最大EP20%分の快感値を与える。');
@@ -284,9 +287,9 @@ test('block conversion uses a formula in galleries and a concrete shared cost/da
  }
 });
 
-test('deck previews display known EP self-damage parts without assuming active battle modifiers', () => {
+test('only hand previews link EP self-damage parts, even when the amount is unchanged', () => {
   const card = make({ effects: [effect('epDamage', 'player', 3, { epDamageParts: ['B', 'C'] })] });
-  const number = lines(card, 'ja').flat().find(s => s.text === '3');
+  const number = lines(card, 'ja', { preview: () => ({ amounts: [3], baseAmounts: [3] }) }).flat().find(s => s.text === '3');
   assert.equal(cardTermDescription(number.term, false, 'ja'), '刺激部位：胸、クリトリス\n感度倍率：無し');
   assert.equal(cardTermDescription(number.term, false, 'en'), 'Stimulated areas: breasts, clit\nSensitivity multiplier: None');
 });

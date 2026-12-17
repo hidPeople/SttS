@@ -66,7 +66,7 @@ export function normalizeUserSettings(value: unknown): UserSettings {
       orgasmSe: audio.orgasmSe !== false,
       pauseOnBlur: typeof audio.pauseOnBlur === 'boolean' ? audio.pauseOnBlur : AUDIO_SETTINGS.pauseOnBlur,
     },
-    renderResolution: source.renderResolution === 'fhd' ? 'fhd' : 'hd',
+    renderResolution: source.renderResolution === 'hd' ? 'hd' : 'fhd',
     language: source.language === 'en' ? 'en' : 'ja',
     cardHoverLevel: source.cardHoverLevel === 1 || source.cardHoverLevel === 2 ? source.cardHoverLevel : 0,
     ...(source.newGameUnlocked === true ? { newGameUnlocked: true as const } : {}),

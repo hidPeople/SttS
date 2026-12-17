@@ -2005,7 +2005,7 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 
 ## 参照元と更新
 
-ソース指紋: `84a9b3fa51e46f3604721e94933792a6562ed5aa93a573581bf00cc631001478`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `46e741ca379c5668e5b0804145db467f3121c9d2f75c308f3be68af38e919abf`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -2013,12 +2013,12 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | --- | --- |
 | docs/manual/assets.md | dba6428164cbcaeb32af110e1ee9424072ad65d07d87ac2e16175699993b4c75 |
 | docs/manual/audio.md | 6be1a2072e26e92b8e2949d9d1171109e8d1b90f2f1c1e77e842187ec59ebc20 |
-| docs/manual/cards.md | 2a97765e09b5b30658dec61abb6ef6c462c02014bd5dd49e6e95e053e71aadc8 |
+| docs/manual/cards.md | 98284b2e475593d09c0bf7561288f6cfe2fd8501a6f9cba2dd5eab74970f1d74 |
 | docs/manual/combatants.md | 5b895bf8c6687f6f990c30526208260b27df2a324ad001bf0b17703e96bdc6ab |
 | docs/manual/editor.md | 8c85cd5bb3e01dc6d0202214389f58dc5bc72c504da923dccb2b44f5e922733e |
 | docs/manual/effects.md | 67fc4705912cf2cf4cfecef00e2aa751afe45bfa62f6918bd987d6df3409c20f |
 | docs/manual/events.md | d9169423a50f9897b719b425a9205c0550cb370a1eed75b7945c659b3cad2a4c |
-| docs/manual/presentation.md | b28e7e917e047a2fe41513f6b82e74f7f6ab80b455b778074a9cf830f177be68 |
+| docs/manual/presentation.md | 4bdea88984d4e03050c3ef3eff9f817878e479badc06804d37f3207c60cba163 |
 | src/data/bgm.ts | 28fd5367393b9759400a36da7b576ab5de746ae2c6298cb7d753aeb7486da460 |
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
 | src/data/cards.ts | 44c18b08aafec2264752c7d34df87b43aa7521239305cbf026206ec76c6f2be6 |
@@ -2044,7 +2044,7 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | src/models/statusRestrictions.ts | 7529b5573aacfe804265f92daa0fe76525e5def4f95fc93b36ac0532e01fd306 |
 | src/models/statusRuntime.ts | 29e0106e28e04e451f28644788fa0c9f6658551475fdf750f78e28eb5c8df83a |
 | src/models/types.ts | 88b96b49e28b29a968bd7103f0efb003de8d45c674f3d522aed553e18e06ddb1 |
-| src/scenes/BattleScene.ts | 074769ea337105cdf7a62c952d2cc1e82662de68a6f9a137915efc7b5f213fdc |
+| src/scenes/BattleScene.ts | 8332f667fa559f9e5acfad01de8be4ec04baad3ec125b18232f6444855c02a7e |
 | src/scenes/DefeatEventScene.ts | bbd1968bff682e83ba2a4b27ee4a953b22a5d2305de795cea8e6775a64138229 |
 | src/ui/battleLogStyle.ts | ff5526c7c6a9d7b3a712f394076fd35949b1ffd68782d8df12f269177756d88c |
 | src/ui/conversation.ts | 0f2981c7a31927a62de405751979278b4d919a57b6927aced636e95d6e481a0a |

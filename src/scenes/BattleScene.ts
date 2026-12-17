@@ -4310,18 +4310,18 @@ export class BattleScene extends Phaser.Scene {
     }, this.hasBattleAutoSave());
     this.restartMenuButton = restart;
     const help = this.createModalButton(640, 398, 360, 42, this.uiText('Help', 'ヘルプ'), () => this.showHelpPage());
-    const titleButton = this.createModalButton(640, 448, 360, 42, this.uiText('Return to Title', 'タイトルに戻る'), () => {
+    const audio = this.createModalButton(640, 448, 360, 42, this.uiText('Audio & Display', '音量・画面設定'), () => openAudioSettings(this.modalOverlay));
+    const titleButton = this.createModalButton(640, 498, 360, 42, this.uiText('Return to Title', 'タイトルに戻る'), () => {
       this.showConfirmDialog(
         l('Return to title?', 'タイトルに戻ります。よろしいですか？'),
         () => this.returnToTitle(),
       );
     });
-    const audio = this.createModalButton(640, 498, 360, 42, this.uiText('Audio & Display', '音量・画面設定'), () => openAudioSettings(this.modalOverlay));
     const close = this.createModalButton(640, 560, 180, 38, this.uiText('Close', '閉じる'), () => this.hideModal(), true, 'back');
 
     const stats = createPortraitMenuStats(this, this.playerBody, this.playerArea, () => this.currentPortraitId,
       this.player, part => this.currentPlayerSensitivityLevel(part), PORTRAIT_SCREEN_REGION, SETTINGS_STATE.language === 'ja');
-    this.modalOverlay.add([shade, stats, panel, title, language, save, saveQuit, load, restart, help, titleButton, audio, close]);
+    this.modalOverlay.add([shade, stats, panel, title, language, save, saveQuit, load, restart, help, audio, titleButton, close]);
     // DEBUG_MODE_START
     appendDebugSettingsButtons(this, this.modalOverlay);
     // DEBUG_MODE_END

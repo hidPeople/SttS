@@ -377,6 +377,13 @@ export function cardDescriptionLines(card: CardDefinition, language: Language = 
   const footer = footerTerms.flatMap((id, index) => [...segments(index ? local(CARD_TEXT_PHRASES.keywordSeparator) : ''), ...term(id)])
     .map(segment => ({ ...segment, noWrap: true }));
   const visibleBody = body.filter(line => line.length > 0);
+  // Only the hand has a battle preview. Strip value links after formatting so
+  // the full colored phrases (including nested choices and ranges) stay intact.
+  if (!context.preview) {
+    for (const line of visibleBody) for (const part of line) {
+      if (part.term && /^(?:damage|baseEp|value):/.test(part.term)) delete part.term;
+    }
+  }
   return footer.length ? [...visibleBody, footer] : visibleBody;
 }
 function conditionText(condition: ConditionDefinition, language: Language, targets = CARD_TEXT_TARGETS): CardTextSegment[] {
