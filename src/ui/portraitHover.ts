@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import type Phaser from 'phaser';
 import { PLAYER_PORTRAIT_HOVER } from '../data/ui';
 
@@ -126,8 +127,8 @@ export function bindPortraitHover(sprite: Phaser.GameObjects.Sprite, changed: (h
     let next = false;
     if (pointer && scene.input.manager.isOver && sprite.active && sprite.visible) {
       // An opaque pixel in the retained silhouette already establishes a hit at this pointer position.
-      if (beforeHoverHit?.(pointer.x, pointer.y) || portraitContainsOpaquePixel(sprite, pointer.x, pointer.y)) {
-        next = portraitIsExposedInScene(sprite, pointer.x, pointer.y);
+      if (beforeHoverHit?.(logical(pointer.x), logical(pointer.y)) || portraitContainsOpaquePixel(sprite, logical(pointer.x), logical(pointer.y))) {
+        next = portraitIsExposedInScene(sprite, logical(pointer.x), logical(pointer.y));
       }
     }
     if (next === hovered) {

@@ -1,3 +1,4 @@
+import { renderScale } from './renderResolution';
 import { CARD_TEXT_RENDERING, type CardTextResolutionPoint } from '../data/ui';
 
 /** Nearest configured size avoids rerasterizing text at every fraction of a scale tween. */
@@ -13,5 +14,7 @@ export function cardTextResolution(scale: number, points: readonly CardTextResol
       distance = delta;
     }
   }
-  return nearest?.resolution ?? 1;
+  const full = nearest?.fhdResolution;
+  if (renderScale > 1 && full !== undefined && Number.isFinite(full) && full >= 1) return full;
+  return Math.round((nearest?.resolution ?? 1) * renderScale * 10000) / 10000;
 }

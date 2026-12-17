@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import { deferButtonAction, navigate, openPanel, startScreen } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
 import { reportStorageError } from '../models/storageErrors';
@@ -221,8 +222,8 @@ export class SaveLoadScene extends Phaser.Scene {
     const selectable = this.canChoose(slot.slot, slot);
     const sync = () => {
       const pointer = this.input.activePointer;
-      const dx = pointer.x - root.x, dy = pointer.y - root.y;
-      const overSlot = !this.dialog && Math.abs(dx) <= bg.width / 2 && Math.abs(dy) <= bg.height / 2;
+      const dx = logical(pointer.x) - root.x, dy = logical(pointer.y) - root.y;
+      const overSlot = !this.dialog && Math.abs(dx) <= bg.displayWidth / 2 && Math.abs(dy) <= bg.displayHeight / 2;
       const overLock = overSlot && Math.abs(dx - button.x) <= button.width / 2 && Math.abs(dy - button.y) <= button.height / 2;
       draw(overLock);
       icon.setVisible(locked || overSlot);

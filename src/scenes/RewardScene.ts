@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import type { DefeatMarkTip } from '../models/defeat';
 import { closeMenuPage, openMenuPage } from '../ui/menuPage';
 import { openMenuConfirmation } from '../ui/menuConfirmation';
@@ -595,7 +596,7 @@ export class RewardScene extends Phaser.Scene {
         () => this.returnToTitle(),
       );
     });
-    const audio = this.createButton(640, 498, 360, 42, this.uiText('Audio', '音量設定'), () => openAudioSettings(this.modalOverlay));
+    const audio = this.createButton(640, 498, 360, 42, this.uiText('Audio & Display', '音量・画面設定'), () => openAudioSettings(this.modalOverlay));
     const close = this.createButton(640, 560, 180, 38, this.uiText('Close', '閉じる'), () => this.hideModal(), true, 'back');
     this.modalOverlay.add([shade, panel, title, language, save, saveQuit, load, retry, help, titleButton, audio, close]);
     this.modalOverlay.setVisible(true);
@@ -736,7 +737,7 @@ export class RewardScene extends Phaser.Scene {
   }
 
   private visitRelayedTooltip(pointer: Phaser.Input.Pointer): void {
-    if (this.relayedTooltip) this.tooltip.visit(pointer.x, pointer.y);
+    if (this.relayedTooltip) this.tooltip.visit(logical(pointer.x), logical(pointer.y));
   }
 
   private hideRelayedTooltip(): void {

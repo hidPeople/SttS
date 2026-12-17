@@ -47,7 +47,7 @@ export function createMenuSettings(scene: Phaser.Scene, refreshScene: () => void
       refreshScene();
       showMenu();
     });
-    button(388, ui('Audio', '音量設定'), () => openAudioSettings(root));
+    button(388, ui('Audio & Display', '音量・画面設定'), () => openAudioSettings(root));
     if (quit) button(451, ui('Quit Game', 'ゲームを終了'), () => openSubmenu(() => {
       const shade = scene.add.rectangle(640, 360, 1280, 720, 0x050607, 0.7).setInteractive();
       onPrimaryClick(shade, () => { playSe('back'); showMenu(); });

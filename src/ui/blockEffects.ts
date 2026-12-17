@@ -47,10 +47,12 @@ class BlockMetalPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeline 
     const camera = body.scene.cameras.main;
     // PostFX render targets are full viewport sized. Clip the travel to the visible portrait.
     const width = this.renderer.width, height = this.renderer.height;
-    const left = Phaser.Math.Clamp((bounds.left - camera.scrollX) * camera.zoom + camera.x, 0, width);
-    const top = Phaser.Math.Clamp((bounds.top - camera.scrollY) * camera.zoom + camera.y, 0, height);
-    const right = Phaser.Math.Clamp((bounds.right - camera.scrollX) * camera.zoom + camera.x, left + 1, width);
-    const bottom = Phaser.Math.Clamp((bounds.bottom - camera.scrollY) * camera.zoom + camera.y, top + 1, height);
+    // worldView includes the offset from zooming around the centre of the viewport.
+    const { worldView, zoom } = camera;
+    const left = Phaser.Math.Clamp((bounds.left - worldView.x) * zoom + camera.x, 0, width);
+    const top = Phaser.Math.Clamp((bounds.top - worldView.y) * zoom + camera.y, 0, height);
+    const right = Phaser.Math.Clamp((bounds.right - worldView.x) * zoom + camera.x, left + 1, width);
+    const bottom = Phaser.Math.Clamp((bounds.bottom - worldView.y) * zoom + camera.y, top + 1, height);
     this.set4f('bodyRect', left / width, top / height, Math.max(1, right - left) / width, Math.max(1, bottom - top) / height);
     this.set1f('progress', this.progress);
     this.set1f('passes', this.passes);

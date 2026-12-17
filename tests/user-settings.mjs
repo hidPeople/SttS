@@ -30,7 +30,7 @@ test('all user choices persist together and restore independently of a new run',
  a.update({battleLogHeight:212});
  await a.flush();assert.equal(storage.writes.length,1);
  const b=new UserSettingsStore();await b.initialize(storage);
- assert.deepEqual(b.value,{language:'en',cardHoverLevel:2,battleLogHeight:212,conversation:{design:'paper',opacity:0},gallery,audio});
+ assert.deepEqual(b.value,{language:'en',renderResolution:'hd',cardHoverLevel:2,battleLogHeight:212,conversation:{design:'paper',opacity:0},gallery,audio});
  assert.equal(JSON.parse(storage.raw).version,5);
  b.update({conversation:{opacity:1}});await b.flush();assert.equal(b.value.conversation.design,'paper');
  b.update({battleLogHeight:undefined});await b.flush();assert.equal('battleLogHeight' in JSON.parse(storage.raw).settings,false);
@@ -44,8 +44,8 @@ test('the orgasm sound switch is independent of volume and survives a restart',a
 });
 
 test('new installs and invalid fields use safe defaults without erasing valid siblings',()=>{
- assert.deepEqual(normalizeUserSettings(null),{language:'ja',cardHoverLevel:0,conversation:{},gallery,audio});
- assert.deepEqual(normalizeUserSettings({language:'xx',cardHoverLevel:99,conversation:{design:'night',opacity:NaN}}),{language:'ja',cardHoverLevel:0,conversation:{design:'night'},gallery,audio});
+ assert.deepEqual(normalizeUserSettings(null),{language:'ja',renderResolution:'hd',cardHoverLevel:0,conversation:{},gallery,audio});
+ assert.deepEqual(normalizeUserSettings({language:'xx',cardHoverLevel:99,conversation:{design:'night',opacity:NaN}}),{language:'ja',renderResolution:'hd',cardHoverLevel:0,conversation:{design:'night'},gallery,audio});
  assert.equal(normalizeUserSettings({conversation:{opacity:8}}).conversation.opacity,1);
  assert.equal(normalizeUserSettings({conversation:{opacity:-1}}).conversation.opacity,0);
 });
@@ -97,4 +97,17 @@ test('rapid hover resizes replace the previous tween with the latest target; shr
  USER_SETTINGS.update({cardHoverLevel:2});h.moveHoveredCard(view,10,280,true);
  assert.deepEqual(calls.map(x=>x[0]),['cancel','add','cancel','add']);assert.equal(calls.at(-1)[1].scale,CARD_HOVER.scales[2]);assert.equal(calls.at(-1)[1].ease,'Back.easeOut');
  view.container.scaleX=1.7;USER_SETTINGS.update({cardHoverLevel:0});h.moveHoveredCard(view,10,280,true);assert.equal(calls.at(-1)[1].ease,'Cubic.easeOut');
+});
+
+test('old and invalid resolution choices use HD, and switching modes persists immediately',async()=>{
+ const storage=memory(JSON.stringify({version:5,settings:{language:'en'}}));
+ const a=new UserSettingsStore();await a.initialize(storage);
+ assert.equal(a.value.renderResolution,'hd');
+ assert.equal(normalizeUserSettings({renderResolution:'4k'}).renderResolution,'hd');
+ for (const renderResolution of ['fhd','hd']) {
+  a.update({renderResolution});await a.flush();
+  const b=new UserSettingsStore();await b.initialize(storage);
+  assert.equal(b.value.renderResolution,renderResolution);
+  assert.equal(b.value.language,'en');
+ }
 });

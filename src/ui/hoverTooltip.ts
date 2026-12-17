@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import Phaser from 'phaser';
 import type { TipPanel } from './tipPanel';
 
@@ -93,13 +94,13 @@ export class HoverTooltip {
   coversPointer(): boolean {
     const panel = this.panel?.();
     const pointer = this.scene.input.activePointer;
-    return Boolean(panel?.visible && pointer && panel.containsTree(pointer.x, pointer.y));
+    return Boolean(panel?.visible && pointer && panel.containsTree(logical(pointer.x), logical(pointer.y)));
   }
 
   private pointerMove(pointer: Phaser.Input.Pointer): void {
     if (!this.displayed) return;
     const panel = this.panel?.();
-    if (panel?.visit(pointer.x, pointer.y)) {
+    if (panel?.visit(logical(pointer.x), logical(pointer.y))) {
       this.stopClose();
       if (this.pointerCandidate) this.stopOpening();
     } else if (this.candidate) this.scheduleCandidate();
@@ -112,7 +113,7 @@ export class HoverTooltip {
       this.closeTimer = undefined;
       const panel = this.panel?.();
       const pointer = this.scene.input.activePointer;
-      if (panel?.visible && pointer && panel.onPathToChild(pointer.x, pointer.y)) return;
+      if (panel?.visible && pointer && panel.onPathToChild(logical(pointer.x), logical(pointer.y))) return;
       if (!this.candidate && !this.coversPointer()) this.dismissDisplayed();
     });
   }

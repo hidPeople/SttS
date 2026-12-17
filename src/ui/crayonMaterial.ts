@@ -1,3 +1,4 @@
+import { renderScale } from '../models/renderResolution';
 import type Phaser from 'phaser';
 import dimensions from '../../assets/ui/crayon-strokes.json';
 import coverageUrl from '../../assets/ui/crayon-coverage.webp';
@@ -35,7 +36,7 @@ export type CrayonSurface = 'label' | 'button' | 'panel';
 type PaperOrigin = { x: number; y: number };
 
 /** Place overlapping brush passes at their natural scale even on very wide or tall panels. */
-export function crayonArtwork(w: number, h: number, surface?: CrayonSurface, paperOrigin?: PaperOrigin) {
+export function crayonArtwork(w: number, h: number, surface?: CrayonSurface, paperOrigin?: PaperOrigin, density = 1) {
   const staggeredEdges = surface === 'button' || surface === 'label';
   let seed = crypto.getRandomValues(new Uint32Array(1))[0];
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -66,7 +67,14 @@ export function crayonArtwork(w: number, h: number, surface?: CrayonSurface, pap
   }
   // Keep the paper stationary across redraws, even when the brush layout changes.
   paperOrigin ??= surface === 'panel' ? { x: .5, y: .5 } : { x: random(), y: random() };
-  return { strokes, surface, w, h, paperOrigin };
+  // Lay out strokes in authored units. Only scale the finished geometry so
+  // resolution never changes stroke count, edge variation or sweep timing.
+  if (density !== 1) {
+    for (const stroke of strokes) {
+      stroke.x *= density; stroke.y *= density; stroke.w *= density; stroke.h *= density;
+    }
+  }
+  return { strokes, surface, w: w * density, h: h * density, paperOrigin, density };
 }
 
 function drawStrokes(ctx: CanvasRenderingContext2D, sheet: CanvasImageSource, strokes: Stroke[], progress: number, sweepWidth?: number) {
@@ -118,7 +126,7 @@ type PaintedButton = { image: CanvasImageSource; art: ReturnType<typeof crayonAr
 export function prepareButtonPaint(scene: Phaser.Scene, base: HTMLCanvasElement, oldArt: PaintedButton['art'] | undefined, color: number) {
   const { width, height } = base;
   const ink = paintCanvas(width, height);
-  const art = crayonArtwork(width, height, 'button');
+  const art = crayonArtwork(width / renderScale, height / renderScale, 'button', undefined, renderScale);
   // A finished edge already contains the brush alpha. Masking it again would
   // square that alpha during the sweep, leaving a pale fringe until release.
   const pigment = paintCanvas(width, height);
@@ -192,8 +200,10 @@ export function drawCrayon(scene: Phaser.Scene, ctx: CanvasRenderingContext2D,
 }
 
 function colorWax(scene: Phaser.Scene, brush: CanvasRenderingContext2D,
-  { surface, w, h, paperOrigin }: ReturnType<typeof crayonArtwork>, color: number) {
+  { surface, w, h, paperOrigin, density }: ReturnType<typeof crayonArtwork>, color: number) {
   brush.save();
+  brush.scale(density, density);
+  w /= density; h /= density;
   brush.fillStyle = '#' + color.toString(16).padStart(6, '0');
   if (surface === 'panel') {
     // Keep menu interiors opaque, preserving the outer half-stroke on each edge.

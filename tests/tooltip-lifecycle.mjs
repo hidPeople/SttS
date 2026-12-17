@@ -10,7 +10,7 @@ import LineToRectangle from 'phaser/src/geom/intersects/LineToRectangle.js';
 const Phaser = { Scenes: { Events: { PAUSE: 'pause', SLEEP: 'sleep', SHUTDOWN: 'shutdown' } }, GameObjects: { Events: { DESTROY: 'destroy' } } };
 Phaser.Geom = { Line, Rectangle, Intersects: { LineToRectangle } };
 const hoverCode = ts.transpileModule(fs.readFileSync('src/ui/hoverTooltip.ts', 'utf8').replace(/^import [^\r\n]*;\r?$/gm, '').replaceAll('export ', ''), { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-const HoverTooltip = new Function('Phaser', `${hoverCode};return HoverTooltip;`)(Phaser);
+const HoverTooltip = new Function('Phaser', 'logical', `${hoverCode};return HoverTooltip;`)(Phaser, value=>value);
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync('src/scenes/BattleScene.ts', 'utf8'), ts.ScriptTarget.Latest, true);
 const sceneClass = source.statements.find(node => ts.isClassDeclaration(node) && node.name.text === 'BattleScene');
 const methods = ['setHandInputLocked', 'markCardExiting', 'renderStatusIcons', 'orderedStatusEntries', 'statusIconFamily',
@@ -396,7 +396,7 @@ test('foreground terms win over underlying icons during transit and while readin
   const tipClass = tipSource.statements.find(node => ts.isClassDeclaration(node) && node.name.text === 'TipPanel');
   const pathMethod = tipClass.members.find(node => node.name?.getText(tipSource) === 'onPathToChild').getText(tipSource);
   const code = ts.transpileModule('class Tip { ' + pathMethod + ' }', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-  const Tip = new Function('Phaser', code + ';return Tip;')(Phaser);
+  const Tip = new Function('Phaser', 'SCREEN_WIDTH', 'SCREEN_HEIGHT', code + ';return Tip;')(Phaser, 1280, 720);
   const panel = Object.assign(new Tip(), { x:70, y:60, visible: true, hasLinks: true,
     scene:{scale:{width:1280,height:720}}, childLink:new Rectangle(68,50,44,20),
     child:Object.assign(new Tip(), { x:180, y:50, width:160, height:90 }),
@@ -429,7 +429,7 @@ test('a linked heading reserves icon space and rejects stale loads after switchi
   const js = ts.transpileModule('class Panel {' + methods + '}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
   const loads = [], images = [], labels = [];
   const deps = {
-    resolution:2, inset:4, GAME_FONT:'sans-serif',
+    SCREEN_WIDTH:1280, SCREEN_HEIGHT:720, resolution:2, inset:4, GAME_FONT:'sans-serif',
     TOOLTIP_LAYOUT:{fontSize:16,edgePaddingRatio:0,paddingX:8,paddingY:8,maxWidth:360},
     tipHeadingIcon:()=>({image:(_,ready)=>loads.push(ready)}),
     tipSpans:text=>[{text}], drawTipPaper(){}, crayonArtwork(){},

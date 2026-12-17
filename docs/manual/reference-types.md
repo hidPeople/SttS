@@ -1369,7 +1369,8 @@
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
 | <code>cardScale</code> | 必須 | <code>number</code> | カードの表示倍率。通常手札の160×232を1とする。 |
-| <code>resolution</code> | 必須 | <code>number</code> | 文字の内部描画倍率。1以上、小数可。 |
+| <code>resolution</code> | 必須 | <code>number</code> | HDでの文字の内部描画倍率。1以上、小数可。 |
+| <code>fhdResolution</code> | 任意 | <code>number</code> | フルHD時の倍率。省略するとHDの1.5倍。 |
 
 ## CardTextRenderingConfig
 

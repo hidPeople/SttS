@@ -1,3 +1,4 @@
+import { renderScale } from '../models/renderResolution';
 import { playSe } from '../platform/soundEffects';
 import type Phaser from 'phaser';
 import { EP_HEART_EFFECT, PORTRAIT_SIGIL_EFFECT } from '../data/epPresentation';
@@ -8,11 +9,20 @@ import type { EpDamagePart, PortraitEpPointKey, PortraitPoint } from '../models/
 import { PORTRAIT_TOUCH } from '../data/portraitTouch';
 import { ignorePortraitHoverOcclusion } from './portraitHover';
 
+const heartFiles = import.meta.glob<string>('../../assets/image/ui/heart*.png',
+  { eager: true, query: '?url', import: 'default' });
+const fullHearts = import.meta.glob<string>('../../assets/image/ui/fhd/heart*.png',
+  { eager: true, query: '?url', import: 'default' });
+// The authored URL may be absolute while Vite's glob yields a relative path.
+const assetName = (url: string) => url.slice(url.lastIndexOf('/') + 1);
+const fullHeartByName = new Map(Object.entries(heartFiles).map(([file, url]) =>
+  [assetName(url), fullHearts[file.replace('/ui/', '/ui/fhd/')]]));
 const heartTexture = (index: number) => `ep-heart-image-${index}`;
 const SIGIL_TEXTURE = 'portrait-sigil';
 export function preloadEpEffects(scene: Phaser.Scene): void {
   EP_HEART_EFFECT.imageSources.forEach((source, index) => {
-    if (!scene.textures.exists(heartTexture(index))) scene.load.image(heartTexture(index), source);
+    const full = renderScale > 1 && fullHeartByName.get(assetName(source));
+    if (!scene.textures.exists(heartTexture(index))) scene.load.image(heartTexture(index), full || source);
   });
   if (!scene.textures.exists(SIGIL_TEXTURE)) scene.load.image(SIGIL_TEXTURE, PORTRAIT_SIGIL_EFFECT.source);
 }

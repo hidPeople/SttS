@@ -143,6 +143,7 @@ export function numericPolicy(key, context = {}) {
     if (key === 'backgroundOpacity') return { step: 0.01, min: 0, max: 1 };
     if (['baseMs', 'perCharacterMs', 'latinWeight', 'japaneseWeight'].includes(key)) return { step: 1, min: 0 };
     if (key === 'smoothingPixels') return { step: 0.05, min: 0 };
+    if (key === 'fhdResolution') return { step: 0.05, min: 1 };
     if (key === 'resolution') return { step: 0.1, min: 1 };
     if (key === 'cardScale') return { step: 0.01, min: 0, exclusiveMin: true };
     if (['playerDuration', 'enemyDuration'].includes(key)) return { step: 10, min: 0 };

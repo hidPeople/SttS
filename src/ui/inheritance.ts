@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import Phaser from 'phaser';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { RELIC_DEFINITIONS } from '../data/relics';
@@ -44,9 +45,9 @@ function scrollArea(scene: Phaser.Scene, root: Container, bounds: Phaser.Geom.Re
     const dragTo = (y: number) => scroll((y - bounds.top) * max / (bounds.height - thumbHeight));
     scene.input.setDraggable(thumb);
     thumb.on('drag', (_: unknown, _x: number, y: number) => dragTo(y));
-    track.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!p.button) dragTo(p.y - thumbHeight / 2); });
+    track.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!p.button) dragTo(logical(p.y) - thumbHeight / 2); });
     const wheel = (p: Phaser.Input.Pointer, _: unknown, _dx: number, dy: number) => {
-      if (!blocked() && bounds.contains(p.x, p.y)) scroll(offset + dy * 0.65);
+      if (!blocked() && bounds.contains(logical(p.x), logical(p.y))) scroll(offset + dy * 0.65);
     };
     scene.input.on('wheel', wheel);
     root.once('destroy', () => {
@@ -97,7 +98,7 @@ function inventoryGrid(scene: Phaser.Scene, root: Container, bounds: Phaser.Geom
     rows[row].add(cell);
     const hit = scene.add.rectangle(0, 0, width, itemHeight, 0, 0);
     hit.setInteractive(new Phaser.Geom.Rectangle(0, 0, width, itemHeight), (area: Phaser.Geom.Rectangle, x: number, y: number) =>
-      area.contains(x, y) && bounds.contains(scene.input.activePointer.x, scene.input.activePointer.y));
+      area.contains(x, y) && bounds.contains(logical(scene.input.activePointer.x), logical(scene.input.activePointer.y)));
     hit.input!.cursor = 'pointer';
     cell.add(hit);
     nav.register(hit, { group: 'inventory', clip: bounds, reveal: () => {
@@ -272,7 +273,7 @@ export function populateInheritance(scene: Phaser.Scene, root: Container, run: R
   };
   const visitDescription = (p: Phaser.Input.Pointer) => {
     if (!relicDetails || blocked()) return;
-    if (!relicDetails.visit(p.x, p.y) && !relicDetails.onPathToChild(p.x, p.y)) relicDetails.clearChild();
+    if (!relicDetails.visit(logical(p.x), logical(p.y)) && !relicDetails.onPathToChild(logical(p.x), logical(p.y))) relicDetails.clearChild();
   };
   scene.input.on('pointermove', visitDescription);
   scene.input.on('gameout', clearTips);

@@ -1,3 +1,4 @@
+import { SCREEN_WIDTH, SCREEN_HEIGHT } from './layout';
 import type { DefeatMarkTip } from '../models/defeat';
 import { tipHeadingIcon } from './dataIcon';
 import { loadMemoryPreview } from './memoryPreview';
@@ -165,7 +166,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
       paragraphs.push({ spans: [{ text: title, term, defeatMarkHeading: true }], gapBefore: 1 });
       appendBody(rest.join('\n'), true, section => [{ text: section }]);
     }
-    const maxWidth = this.viewport?.width ?? Math.min(TOOLTIP_LAYOUT.maxWidth, this.scene.scale.width - inset * 2);
+    const maxWidth = this.viewport?.width ?? Math.min(TOOLTIP_LAYOUT.maxWidth, SCREEN_WIDTH - inset * 2);
     let font = TOOLTIP_LAYOUT.fontSize;
     const measure = (s: TipSpan) => {
       ctx.font = (s.heading ? 'bold ' : '') + (font + (s.heading ? 2 : 0)) + 'px ' + GAME_FONT;
@@ -190,7 +191,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
       return { lines, height };
     };
     let fitted = layout();
-    while (!this.viewport && font > 1 && fitted.height + 2 * padding().y > this.scene.scale.height - inset * 2) {
+    while (!this.viewport && font > 1 && fitted.height + 2 * padding().y > SCREEN_HEIGHT - inset * 2) {
       font--; fitted = layout();
     }
     const { lines, height } = fitted;
@@ -305,7 +306,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
   }
 
   place(x: number, y: number, above = false): void {
-    const pos = tooltipPosition(x, y, this.width, this.height, this.scene.scale.width, this.scene.scale.height, above);
+    const pos = tooltipPosition(x, y, this.width, this.height, SCREEN_WIDTH, SCREEN_HEIGHT, above);
     this.setPosition(pos.x, pos.y);
   }
 
@@ -320,7 +321,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
     // Prefer a free side. Deeper links can otherwise double back across the original tip.
     let leastOverlap = Infinity;
     for (const candidate of candidates) {
-      const pos = tooltipPosition(candidate.x, candidate.y, child.width, child.height, this.scene.scale.width, this.scene.scale.height);
+      const pos = tooltipPosition(candidate.x, candidate.y, child.width, child.height, SCREEN_WIDTH, SCREEN_HEIGHT);
       let overlap = 0;
       for (let panel: Phaser.GameObjects.Container = this; panel instanceof TipPanel; panel = panel.parentContainer) {
         const { tx, ty } = panel.getWorldTransformMatrix();
@@ -382,7 +383,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
     const dx = px - this.childLink.centerX, dy = py - this.childLink.centerY;
     const length = Math.hypot(dx, dy);
     if (!length) return true;
-    const reach = Math.hypot(this.scene.scale.width, this.scene.scale.height) / length;
+    const reach = Math.hypot(SCREEN_WIDTH, SCREEN_HEIGHT) / length;
     return Phaser.Geom.Intersects.LineToRectangle(
       new Phaser.Geom.Line(px, py, px + dx * reach, py + dy * reach),
       new Phaser.Geom.Rectangle(this.child.x, this.child.y, this.child.width, this.child.height),

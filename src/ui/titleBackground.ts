@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import type Phaser from 'phaser';
 import { PORTRAIT_SIGIL_EFFECT } from '../data/epPresentation';
 import { PLAYER_PORTRAIT_RENDERING } from '../data/ui';
@@ -53,9 +54,9 @@ function followTitleBackground(scene: Phaser.Scene, root: Phaser.GameObjects.Con
       tx = ty = 0;
     } else if (input.isOver) {
       const mouse = input.mousePointer;
-      if (mouse?.event && mouse.x >= 0 && mouse.x <= W && mouse.y >= 0 && mouse.y <= H) {
-        tx = limitX * offset(mouse.x, W);
-        ty = limitY * offset(mouse.y, H);
+      if (mouse?.event && logical(mouse.x) >= 0 && logical(mouse.x) <= W && logical(mouse.y) >= 0 && logical(mouse.y) <= H) {
+        tx = limitX * offset(logical(mouse.x), W);
+        ty = limitY * offset(logical(mouse.y), H);
       }
     }
     const dx = tx - root.x, dy = ty - root.y;

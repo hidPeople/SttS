@@ -1,3 +1,4 @@
+import { logical, renderScale } from '../models/renderResolution';
 import { playSe } from '../platform/soundEffects';
 import type Phaser from 'phaser';
 import { AUDIO_SETTINGS } from '../data/bgm';
@@ -17,8 +18,8 @@ function populateAudioSettings(root: Phaser.GameObjects.Container, back: () => v
   const scene = root.scene;
   const ui = (en: string, ja: string) => SETTINGS_STATE.language === 'ja' ? ja : en;
   const label = (x: number, y: number, value: string, size = 22) => scene.add.text(x, y, value, { fontFamily: GAME_FONT, fontSize: `${size}px`, color: '#f8fafc' }).setOrigin(0.5);
-  const panel = new CachedCrayonPatch(scene, 640, 360, 700, 520, 0x242a33, 1, { menuPaper: true }).setInteractive();
-  root.add([panel, label(640, 144, ui('Audio', '音量設定'), 30)]);
+  const panel = new CachedCrayonPatch(scene, 640, 360, 700, 620, 0x242a33, 1, { menuPaper: true }).setInteractive();
+  root.add([panel, label(640, 98, ui('Audio & Display', '音量・画面設定'), 30)]);
   const nav = KeyboardNavigation.for(scene);
   const button = (x: number, y: number, width: number, value: string, action: () => void) => {
     const bg = new CachedCrayonPatch(scene, x, y, width, 42, CRAYON_COLORS.button, 1, { surface: 'button' }).setInteractive({ useHandCursor: true });
@@ -29,7 +30,7 @@ function populateAudioSettings(root: Phaser.GameObjects.Container, back: () => v
   const sliders = new Map<Phaser.GameObjects.GameObject, (step: number) => void>();
   const channelNames = { master: ui('Master', 'マスター'), bgm: 'BGM', voice: ui('Voice', 'ボイス'), se: ui('SFX', '効果音') };
   for (const [index, channel] of AUDIO_CHANNELS.entries()) {
-    const y = 213 + index * 65;
+    const y = 176 + index * 65;
     root.add(label(435, y - 27, channelNames[channel]));
     const ink = scene.add.graphics(), value = label(920, y, '');
     const speaker = scene.add.rectangle(450, y, 62, 40, 0, 0).setInteractive({ useHandCursor: true });
@@ -42,7 +43,7 @@ function populateAudioSettings(root: Phaser.GameObjects.Container, back: () => v
     const hit = scene.add.rectangle(695, y, 380, 48, 0, 0).setInteractive({ useHandCursor: true });
     scene.input.setDraggable(hit);
     const change = (level: number) => USER_SETTINGS.setVolume(channel, level);
-    const locate = (pointer: Phaser.Input.Pointer) => change((pointer.x - 525) / 340 * AUDIO_SETTINGS.maxVolume);
+    const locate = (pointer: Phaser.Input.Pointer) => change((logical(pointer.x) - 525) / 340 * AUDIO_SETTINGS.maxVolume);
     hit.on('pointerdown', (pointer: Phaser.Input.Pointer) => { if (pointer.button === 0) locate(pointer); });
     hit.on('drag', (pointer: Phaser.Input.Pointer) => { if (pointer.leftButtonDown()) locate(pointer); });
     hit.on('wheel', (_pointer: Phaser.Input.Pointer, _dx: number, dy: number) => { if (dy) change(USER_SETTINGS.value.audio[channel] - Math.sign(dy)); });
@@ -91,9 +92,24 @@ function populateAudioSettings(root: Phaser.GameObjects.Container, back: () => v
       if (checked) box.lineStyle(3, 0xffffff).beginPath().moveTo(left + 5, y).lineTo(left + 10, y + 5).lineTo(left + 19, y - 6).strokePath();
     });
   };
-  checkbox('orgasmSe', 457, ui('Enable sound effects during orgasm', '絶頂時の効果音を有効にする'));
-  checkbox('pauseOnBlur', 505, ui('Pause audio when the window is inactive', 'ウインドウ非アクティブ時に再生を止める'));
-  button(640, 562, 200, ui('Back', '戻る'), back);
+  checkbox('orgasmSe', 427, ui('Enable sound effects during orgasm', '絶頂時の効果音を有効にする'));
+  checkbox('pauseOnBlur', 472, ui('Pause audio when the window is inactive', 'ウインドウ非アクティブ時に再生を止める'));
+  const resolution = new CachedCrayonPatch(scene, 640, 525, 444, 42, CRAYON_COLORS.button, 1, { surface: 'button' }).setInteractive({ useHandCursor: true });
+  const caption = label(640, 525, '', 20);
+  const note = label(640, 567, '', 16).setColor('#cbd5e1');
+  resolution.on('pointerover', () => resolution.setHoverColor(CRAYON_COLORS.hover));
+  resolution.on('pointerout', () => resolution.setHoverColor());
+  onButtonClick(resolution, () => USER_SETTINGS.update({ renderResolution: USER_SETTINGS.value.renderResolution === 'hd' ? 'fhd' : 'hd' }));
+  root.add([resolution, caption, note]);
+  nav.register(resolution, { group: 'audio' });
+  refreshers.push(() => {
+    const full = USER_SETTINGS.value.renderResolution === 'fhd';
+    caption.setText(ui('Resolution  ', '描画解像度　') + (full ? 'Full HD  1920 × 1080' : 'HD  1280 × 720'));
+    note.setText(full === (renderScale === 1.5)
+      ? ui('Changes apply on restart. HD uses less GPU power.', '変更は再起動後に反映されます。負荷を抑える場合はHDをお選びください。')
+      : ui('Restart the game to apply this change.', 'ゲームを再起動すると選択した解像度に切り替わります。'));
+  });
+  button(640, 619, 200, ui('Back', '戻る'), back);
   const refresh = () => refreshers.forEach(fn => fn());
   const unsubscribe = USER_SETTINGS.subscribe(refresh); root.once('destroy', unsubscribe); refresh();
 }

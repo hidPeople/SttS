@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import { heldEpTotal, resizeHeldEp, holdExcess, releasedEp, HOLD_PULSE_MS, type EpHold, type EpPortion } from '../models/epHold';
 import { closeMenuPage, openMenuPage } from '../ui/menuPage';
 import { openMenuConfirmation } from '../ui/menuConfirmation';
@@ -1880,15 +1881,15 @@ export class BattleScene extends Phaser.Scene {
     let lastTap: { time: number; x: number; y: number } | undefined;
     this.logResizeHandle.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (pointer.button !== 0) return;
-      grabOffset = pointer.y - this.logPanel.y;
+      grabOffset = logical(pointer.y) - this.logPanel.y;
       moved = false;
     });
     this.logResizeHandle.on('drag', (pointer: Phaser.Input.Pointer) => {
       if (!pointer.leftButtonDown() || !this.logHistoryMode) return;
-      if (!moved && Math.abs(pointer.y - pointer.downY) < 3) return;
+      if (!moved && Math.abs(logical(pointer.y) - logical(pointer.downY)) < 3) return;
       moved = true;
       lastTap = undefined;
-      resize(bottom - pointer.y + grabOffset);
+      resize(bottom - logical(pointer.y) + grabOffset);
     });
     this.logResizeHandle.on('dragend', () => {
       if (moved) {
@@ -1898,12 +1899,12 @@ export class BattleScene extends Phaser.Scene {
     onPrimaryClick(this.logResizeHandle, pointer => {
       if (moved) return;
       if (lastTap && pointer.upTime - lastTap.time <= 400
-        && Math.hypot(pointer.x - lastTap.x, pointer.y - lastTap.y) <= 6) {
+        && Math.hypot(logical(pointer.x) - lastTap.x, logical(pointer.y) - lastTap.y) <= 6) {
         resize(height);
         USER_SETTINGS.update({ battleLogHeight: undefined });
         lastTap = undefined;
       } else {
-        lastTap = { time: pointer.upTime, x: pointer.x, y: pointer.y };
+        lastTap = { time: pointer.upTime, x: logical(pointer.x), y: logical(pointer.y) };
       }
     });
 
@@ -1926,8 +1927,8 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
 
-      const localX = pointer.x - this.logPanel.x;
-      const localY = pointer.y - this.logPanel.y;
+      const localX = logical(pointer.x) - this.logPanel.x;
+      const localY = logical(pointer.y) - this.logPanel.y;
       const insideLog = localX >= 0 && localX <= width && localY >= 0 && localY <= this.logHitArea.height;
       const onRoll = localY >= roll.y && localY < roll.y + roll.displayHeight && localX >= roll.x && localX <= roll.x + roll.displayWidth;
       if (!insideLog && !onRoll) {
@@ -1993,7 +1994,7 @@ export class BattleScene extends Phaser.Scene {
       bindTips: (view, hit, pointerInView) => {
         bindCardTermHover(this, view.getData('cardDescription'), this.tooltipHover, {
           enabled: () => this.pileOverlay.visible && !this.modalOverlay.visible && pointerInView()
-            && Boolean(hit.input?.enabled) && hit.getBounds().contains(this.input.activePointer.x, this.input.activePointer.y),
+            && Boolean(hit.input?.enabled) && hit.getBounds().contains(logical(this.input.activePointer.x), logical(this.input.activePointer.y)),
           describe: (term) => this.cardTermDescription(term),
           visible: () => this.statusTooltip.visible && this.statusTooltipOwner === view,
           show: (text, bounds, term) => {
@@ -4315,7 +4316,7 @@ export class BattleScene extends Phaser.Scene {
         () => this.returnToTitle(),
       );
     });
-    const audio = this.createModalButton(640, 498, 360, 42, this.uiText('Audio', '音量設定'), () => openAudioSettings(this.modalOverlay));
+    const audio = this.createModalButton(640, 498, 360, 42, this.uiText('Audio & Display', '音量・画面設定'), () => openAudioSettings(this.modalOverlay));
     const close = this.createModalButton(640, 560, 180, 38, this.uiText('Close', '閉じる'), () => this.hideModal(), true, 'back');
 
     const stats = createPortraitMenuStats(this, this.playerBody, this.playerArea, () => this.currentPortraitId,
@@ -8571,19 +8572,19 @@ export class BattleScene extends Phaser.Scene {
 
   private pulseEnergyPanel(): Promise<void> {
     this.tweens.killTweensOf(this.energyPanel);
-    this.energyPanel.setScale(1);
+    this.energyPanel.setScale(logical(1));
     this.energyPanel.setStrokeStyle(4, 0x63e68a, 1);
 
     return new Promise((resolve) => {
       this.tweens.add({
         targets: this.energyPanel,
-        scale: 1.07,
+        scale: logical(1.07),
         duration: 170,
         ease: 'Sine.easeInOut',
         yoyo: true,
         repeat: 2,
         onComplete: () => {
-          this.energyPanel.setScale(1);
+          this.energyPanel.setScale(logical(1));
           this.energyPanel.setStrokeStyle(2, 0xd8a84c, 0.85);
           resolve();
         },

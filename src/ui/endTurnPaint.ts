@@ -1,3 +1,4 @@
+import { renderScale } from '../models/renderResolution';
 import Phaser from 'phaser';
 import { CRAYON_ANIMATION } from '../data/ui';
 import layout from '../../assets/ui/end-turn-brush.json';
@@ -6,7 +7,7 @@ import { crayonArtwork, drawCrayon } from './crayonMaterial';
 const lastFrame = layout.frames - 1;
 let surfaceId = 0;
 const newShape = (previous?: ReturnType<typeof crayonArtwork>) =>
-  crayonArtwork(layout.width, layout.height, 'button', previous?.paperOrigin);
+  crayonArtwork(layout.width, layout.height, 'button', previous?.paperOrigin, renderScale);
 
 /** Keep the two stroke layouts so an interrupted repaint can reverse without generating another shape. */
 export class EndTurnPaint extends Phaser.GameObjects.Image {
@@ -23,8 +24,9 @@ export class EndTurnPaint extends Phaser.GameObjects.Image {
 
   constructor(scene: Phaser.Scene) {
     const key = 'end-turn-paint-' + surfaceId++;
-    const texture = scene.textures.createCanvas(key, layout.width, layout.height)!;
+    const texture = scene.textures.createCanvas(key, Math.ceil(layout.width * renderScale), Math.ceil(layout.height * renderScale))!;
     super(scene, 0, 0, key);
+    this.setDisplaySize(layout.width, layout.height);
     this.surface = texture;
     scene.add.existing(this);
     this.paint();
@@ -79,7 +81,7 @@ export class EndTurnPaint extends Phaser.GameObjects.Image {
       const color = enabled ? (this.hovered ? 'hover' : 'enabled') : 'disabled';
       drawCrayon(this.scene, ctx, shape, layout.colors[color], index / lastFrame);
     };
-    ctx.clearRect(0, 0, layout.width, layout.height);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     if (frame < lastFrame) {
       stamp(this.fromShape, this.fromEnabled, lastFrame);
       ctx.globalCompositeOperation = 'destination-out';

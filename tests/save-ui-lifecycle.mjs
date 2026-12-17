@@ -20,7 +20,7 @@ function harness(name, names, dependencies = {}) {
 // Rebuilding a slot on unlock must not depend on a fresh pointerover.
 {
   const { instance } = harness('SaveLoadScene', ['addSlotLock','canChoose'], {
-    CRAYON_COLORS: { hover: 123 }, onButtonClick() {},
+    logical:value=>value, CRAYON_COLORS: { hover: 123 }, onButtonClick() {},
   });
   const pointer = { x: 46, y: 113 };
   let move;
@@ -29,7 +29,7 @@ function harness(name, names, dependencies = {}) {
     if (key === 'setVisible') visible = value;
     return icon;
   } });
-  const bg = {width:230, height:242, on(){}, setHoverColor(v){color=v;}};
+  const bg = {displayWidth:230, displayHeight:242, on(){}, setHoverColor(v){color=v;}};
   Object.assign(instance, { mode:'save', input:{activePointer:pointer,once:(_,fn)=>{move=fn;}},
     add:{ zone:(x,y,width,height)=>({x,y,width,height,setInteractive(){return this;},on(){}}),graphics:()=>icon } });
   instance.addSlotLock({x:140,y:218,once(){},add(){}}, bg, {slot:1,locked:false});

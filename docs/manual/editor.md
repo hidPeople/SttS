@@ -236,3 +236,7 @@ BGM_TRACKSの曲を選ぶと試聴パネルが出ます。試聴には曲のbase
 ## 通常敗北イベントの完了時に付与する状態
 
 CONVERSATION_EVENTS の defeatStatuses に行を追加し、effect でプレイヤー用の継続状態（remain が1）を選び、stacks に正の整数を入力します。通常敗北の完了時だけ付与されます。部位感度には対象部位のLv1とstacks=1を指定します。敗北刻印は各部位1回までで、通常の感度に1を加えます。通常Lv.1～5の条件と倍率は PART_SENSITIVITY_LEVELS、実効Lv.6の倍率は MARKED_SENSITIVITY_MULTIPLIER で編集します。付与時の地の文は任意の defeatFlavor に日英で入力します。defeatStatuses が空のときに地の文だけを指定すると警告します。会話プレビューでは付与・敗北後の選択・セーブを実行しません。
+
+### 解像度とプレビュー
+
+CARD_TEXT_RENDERINGのscaleResolutions各行ではHD用のresolutionとフルHD用のfhdResolutionを編集できます。後者は任意で、1以上、入力刻み0.05です。省略時はHDの1.5倍になります。ツールの座標は1280×720基準を維持し、アイコンプレビューはHD用です。各解像度での最終描画は[ゲーム本体の設定](presentation.md)で確認します。

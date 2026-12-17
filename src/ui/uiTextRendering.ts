@@ -1,3 +1,5 @@
+import { renderScale, snapPixel } from '../models/renderResolution';
+import { SCREEN_CENTER_X, SCREEN_CENTER_Y } from './layout';
 import Phaser from 'phaser';
 import { BATTLE_EFFECT_FONT, GAME_FONT, uiTextResolution } from './fonts';
 
@@ -12,8 +14,8 @@ class UiText extends Phaser.GameObjects.Text {
     if (!this.explicitResolution) {
       // Some HUD anchors intentionally sit on half pixels. Snap the glyph texture's
       // top-left, keeping the public position and its input/layout anchor intact.
-      if (this.scaleX === 1) this._displayOriginX = this.x - Math.round(this.x - this.displayOriginX);
-      if (this.scaleY === 1) this._displayOriginY = this.y - Math.round(this.y - this.displayOriginY);
+      if (this.scaleX === 1) this._displayOriginX = this.x - snapPixel(this.x - this.displayOriginX);
+      if (this.scaleY === 1) this._displayOriginY = this.y - snapPixel(this.y - this.displayOriginY);
     }
     return this;
   }
@@ -55,6 +57,11 @@ class UiText extends Phaser.GameObjects.Text {
 export class UiTextRendering extends Phaser.Plugins.ScenePlugin {
   override boot(): void {
     const scene = this.scene!;
+    // Scene restarts replace the main camera. Reapply the same logical viewport
+    // after CameraManager.start and before any scene creates its UI.
+    if (renderScale !== 1) scene.events.on(Phaser.Scenes.Events.START, () => {
+      scene.cameras.main.setZoom(renderScale).centerOn(SCREEN_CENTER_X, SCREEN_CENTER_Y);
+    });
     const factory = scene.add;
     const originalText = factory.text.bind(factory);
     factory.text = (x, y, text, style) => {

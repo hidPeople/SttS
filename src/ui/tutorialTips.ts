@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import { onPrimaryClick } from './pointerActions';
 import { TUTORIAL_TIP_PRESENTATION } from '../data/ui';
 import { NOVEL_CONTROLS } from '../data/conversations';
@@ -237,7 +238,7 @@ export class TutorialTips {
     this.panel = panel;
     if (this.host.tipContext) {
       const visit = (pointer: Phaser.Input.Pointer) => {
-        if (!panel.visit(pointer.x, pointer.y) && !panel.onPathToChild(pointer.x, pointer.y)) panel.clearChild();
+        if (!panel.visit(logical(pointer.x), logical(pointer.y)) && !panel.onPathToChild(logical(pointer.x), logical(pointer.y))) panel.clearChild();
       };
       this.scene.input.on('pointermove', visit);
       panel.once('destroy', () => this.scene.input.off('pointermove', visit));

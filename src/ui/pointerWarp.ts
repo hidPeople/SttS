@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import Phaser from 'phaser';
 import { makeWarpField, PointerWarp, type WarpField } from '../models/pointerWarp';
 
@@ -125,10 +126,10 @@ export function attachPointerLayer(scene: Phaser.Scene, variants: Variant[], cro
     const active = mouse?.event && scene.input.isOver && enabled();
     const prevX = warp.x, prevY = warp.y;
     if (active) {
-      warp.update((mouse.x - parent.x - x) / scaleX, (mouse.y - parent.y - y) / scaleY,
-        lastX === undefined ? 0 : (mouse.x - lastX) / scaleX,
-        lastX === undefined ? 0 : (mouse.y - lastY) / scaleY, delta);
-      lastX = mouse.x; lastY = mouse.y;
+      warp.update((logical(mouse.x) - parent.x - x) / scaleX, (logical(mouse.y) - parent.y - y) / scaleY,
+        lastX === undefined ? 0 : (logical(mouse.x) - lastX) / scaleX,
+        lastX === undefined ? 0 : (logical(mouse.y) - lastY) / scaleY, delta);
+      lastX = logical(mouse.x); lastY = logical(mouse.y);
     } else {
       lastX = undefined;
       warp.update(-1, -1, 0, 0, delta);
@@ -149,6 +150,6 @@ export function attachPointerLayer(scene: Phaser.Scene, variants: Variant[], cro
   scene.events.on('postupdate', update);
   parent.once('destroy', () => scene.events.off('postupdate', update));
   return pointer => parent.active && enabled() && warp.click(
-    (pointer.x - parent.x - x) / scaleX,
-    (pointer.y - parent.y - y) / scaleY);
+    (logical(pointer.x) - parent.x - x) / scaleX,
+    (logical(pointer.y) - parent.y - y) / scaleY);
 }

@@ -115,7 +115,7 @@ test('background variants share the field and motion but follow their own visibi
     shared.push(reuse);
     return field;
   };
-  new Function('exports', 'prepare', 'PointerWarp', 'pipelineKey', code)(api, prepare, PointerWarp, 'warp');
+  new Function('exports', 'prepare', 'PointerWarp', 'pipelineKey', 'logical', code)(api, prepare, PointerWarp, 'warp', value=>value);
   const events = new EventEmitter();
   const list = [];
   const parent = Object.assign(new EventEmitter(), {

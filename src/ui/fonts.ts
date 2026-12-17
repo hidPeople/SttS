@@ -1,3 +1,4 @@
+import { renderScale } from '../models/renderResolution';
 /** Bundled font is loaded before Phaser measures or rasterizes any UI text. */
 export const GAME_FONT = '"KeiJi", Arial, "Yu Gothic", sans-serif';
 
@@ -6,7 +7,8 @@ export const BATTLE_EFFECT_FONT = `"Nikumaru", "Bahnschrift", "Noto Sans JP", ${
 
 /** Calibrated at the game's 1280×720 design size for the bundled KeiJi font. */
 export function uiTextResolution(displayPx: number, bold: boolean): number {
-  return displayPx <= (bold ? 12 : 16) ? 1 : 2;
+  // At FHD the small type is rasterized 1:1 and larger glyphs at 2x device pixels.
+  return (displayPx <= (bold ? 12 : 16) ? 1 : 2) * renderScale;
 }
 
 export async function loadGameFont(): Promise<void> {

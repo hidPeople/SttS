@@ -7,7 +7,8 @@ const MAX_RUNS = 64;
 /** Draw text independently of the resolution of its paper or animated gauge. */
 export function paintCanvasText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   size: number, bold: boolean, surfaceResolution: number, stroke = false): void {
-  const resolution = uiTextResolution(size, bold);
+  // A high-density paper already rasterizes glyphs directly at its own resolution.
+  const resolution = Math.min(surfaceResolution, Math.ceil(uiTextResolution(size, bold)));
   x = Math.round(x);
   y = Math.round(y);
   if (resolution === surfaceResolution) {

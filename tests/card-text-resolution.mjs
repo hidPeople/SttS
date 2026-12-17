@@ -88,6 +88,7 @@ test('scene shutdown also releases card observers and decimal settings are accep
  assert.equal(scene.events.listenerCount('postupdate'),0);assert.equal(root.listenerCount('destroy'),0);
  for(const value of [1,1.4,1.5,3])assert.deepEqual(numericWarnings(value,numericPolicy('resolution')),[]);
  assert.ok(numericWarnings(0.9,numericPolicy('resolution')).length);
+ assert.deepEqual(numericPolicy('fhdResolution'),{step:0.05,min:1});
  assert.ok(numericWarnings(0,numericPolicy('cardScale')).length);
  assert.deepEqual(numericWarnings(0.74,numericPolicy('cardScale')),[]);
 });

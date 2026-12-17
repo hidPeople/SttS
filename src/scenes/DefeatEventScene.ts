@@ -243,7 +243,7 @@ export class DefeatEventScene extends Phaser.Scene {
     const titleButton = this.createButton(640, 448, 360, 42, () => this.uiText('Return to Title', 'タイトルに戻る'), () => {
       this.showConfirmDialog(l('Return to title?', 'タイトルに戻ります。よろしいですか？'), () => this.returnToTitle());
     });
-    const audio = this.createButton(640, 498, 360, 42, () => this.uiText('Audio', '音量設定'), () => openAudioSettings(this.modalOverlay));
+    const audio = this.createButton(640, 498, 360, 42, () => this.uiText('Audio & Display', '音量・画面設定'), () => openAudioSettings(this.modalOverlay));
     const close = this.createButton(640, 560, 180, 38, () => this.uiText('Close', '閉じる'), () => this.hideModal(), true, 'back');
     this.modalOverlay.add([shade, panel, title, language, save, saveQuit, load, returnButton, help, titleButton, audio, close]);
     this.modalOverlay.setVisible(true);

@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import type Phaser from 'phaser';
 import { characterPortraitAssets } from '../models/portraitAssets';
 import { portraitLocalPoint } from '../models/epHeartMotion';
@@ -59,12 +60,12 @@ export function bindPortraitTouch(
     hitArea: {},
     hitAreaCallback: () => {
       const pointer = scene.input.manager.mousePointer;
-      return Boolean(pointer && enabled() && portraitTouchTargetAt(body, portraitId(), pointer.x, pointer.y, radii()));
+      return Boolean(pointer && enabled() && portraitTouchTargetAt(body, portraitId(), logical(pointer.x), logical(pointer.y), radii()));
     },
   });
   const onPointerUp = (pointer: Phaser.Input.Pointer) => {
     if (pointer.button !== 0 || !enabled()) return;
-    const hit = portraitTouchTargetAt(body, portraitId(), pointer.x, pointer.y, radii());
+    const hit = portraitTouchTargetAt(body, portraitId(), logical(pointer.x), logical(pointer.y), radii());
     if (hit) touched(hit);
   };
   body.on('pointerup', onPointerUp);

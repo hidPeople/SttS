@@ -1,7 +1,12 @@
+import { renderScale } from '../models/renderResolution';
 import type Phaser from 'phaser';
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from './layout';
 
 const sources = import.meta.glob<string>('../../assets/image/ui/Click*.png', {
+  eager: true, query: '?url', import: 'default',
+});
+
+const fullClicks = import.meta.glob<string>('../../assets/image/ui/fhd/Click*.png', {
   eager: true, query: '?url', import: 'default',
 });
 
@@ -10,9 +15,11 @@ export function installClickEffects(game: Phaser.Game): void {
   const doc = game.canvas.ownerDocument;
   const images = Object.entries(sources)
     .filter(([path]) => /\/Click\d+\.png$/.test(path))
-    .map(([, url]) => {
+    .map(([path, url]) => {
       const image = doc.createElement('img');
-      image.src = url;
+      const full = renderScale > 1 && fullClicks[path.replace('/ui/', '/ui/fhd/')];
+      image.src = full || url;
+      if (full) image.style.width = '42px';
       image.style.cssText = 'position:absolute;opacity:0;pointer-events:none';
       return image;
     });

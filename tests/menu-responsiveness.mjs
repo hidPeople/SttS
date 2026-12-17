@@ -9,6 +9,7 @@ function compile(code, deps) {
   return new Function(...Object.keys(deps), js)(...Object.values(deps));
 }
 function harness(file, name, members, deps = {}) {
+  deps = { logical: value => value, ...deps };
   deps = { playSe() {}, ...deps };
   const ast = source(file), cls = ast.statements.find(n => ts.isClassDeclaration(n) && n.name.text === name);
   return compile(`class Harness { ${cls.members.filter(n => members.includes(n.name?.getText(ast))).map(n => n.getText(ast)).join('\n')} }; return new Harness();`, deps);
@@ -178,7 +179,7 @@ const paint = harness('src/ui/endTurnPaint.ts', 'EndTurnPaint', ['paint'], {
   layout: brush, lastFrame: brush.frames - 1,
   drawCrayon: (_scene, _ctx, _shape, color, fraction) => strokes.push([color, fraction]),
 });
-Object.assign(paint, { surface: { context: { clearRect() {} }, refresh() {} }, enabled: true, hovered: true,
+Object.assign(paint, { surface: { context: { canvas: brush, clearRect() {} }, refresh() {} }, enabled: true, hovered: true,
   fromEnabled: false, toEnabled: true, cursor: { fraction: 0 } });
 paint.paint();
 assert.deepEqual(strokes[0], [brush.colors.disabled, 1]);
@@ -428,7 +429,8 @@ class Image {
 }
 const Patch = compile(patchClass.getText(crayonAst).replace('export ', '') + ';return CachedCrayonPatch;', {
   Phaser: { GameObjects: { Image } },
-  crayonArtwork: (width, height) => { generations++; return { width, height }; },
+  renderScale: 1,
+  crayonArtwork: (width, height) => { generations++; return { w: width, h: height }; },
   drawCrayon(_scene, _context, layout, pigment) { paints.push({ layout, pigment }); },
 });
 const textures = new Map();
@@ -453,7 +455,7 @@ hovering.setHoverColor(0x526b86).setHoverColor();
 assert.equal(textureCreations, afterHover);
 assert.equal(generations, 1);
 assert.equal(paints.length, textureCreations);
-assert.deepEqual(paints[0], { layout: { width: 230, height: 242 }, pigment: 0x26303e });
+assert.deepEqual(paints[0], { layout: { w: 230, h: 242 }, pigment: 0x26303e });
 assert.ok(paints.every(paint => paint.layout === paints[0].layout), 'hover and accent must retain the same brush shapes');
 const buttonMaterialKeys = () => Array.from({ length: 6 }, () =>
   new Patch(patchScene, 0, 0, 160, 44, 0x26303e, 1, { surface: 'button' }).key);

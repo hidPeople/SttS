@@ -1,3 +1,5 @@
+import { initializeRenderResolution, renderScale } from './models/renderResolution';
+import { USER_SETTINGS } from './models/userSettings';
 import { installSoundEffects } from './platform/soundEffects';
 import { gameAudioContext, installBgm } from './platform/bgm';
 import { desktopStorage, installDesktopCloseHandler } from './platform/desktopStorage';
@@ -31,8 +33,6 @@ const config: Phaser.Types.Core.GameConfig & { fx: { glow: { quality: number; di
   } },
   parent: 'app',
   plugins: { scene: [{ key: 'UiTextRendering', plugin: UiTextRendering }] },
-  width: SCREEN_WIDTH,
-  height: SCREEN_HEIGHT,
   backgroundColor: '#171a1f',
   // Enemy selection uses a shared sprite-local PreFX shader instead of per-enemy PostFX.
   fx: { glow: { quality: 0.1, distance: Math.max(1, Math.round(SELECTION_GLOW.enemy.spread)) } },
@@ -45,4 +45,7 @@ const config: Phaser.Types.Core.GameConfig & { fx: { glow: { quality: number; di
 
 void Promise.all([installDesktopCloseHandler(), initializeUserSettings(desktopStorage('settings')), initializeRunSaves(desktopStorage('runSaves')), loadGameFont().catch(error => {
   console.error('ゲーム用フォントの読み込みに失敗しました。代替フォントを使用します。', error);
-})]).then(() => new Phaser.Game(config));
+})]).then(() => {
+  initializeRenderResolution(USER_SETTINGS.value.renderResolution);
+  new Phaser.Game({ ...config, width: SCREEN_WIDTH * renderScale, height: SCREEN_HEIGHT * renderScale });
+});

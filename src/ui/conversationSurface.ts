@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import { playSe } from '../platform/soundEffects';
 import type Phaser from 'phaser';
 import { CONVERSATION_APPEARANCE, CONVERSATION_THEMES, type ConversationDesign } from '../data/conversationAppearance';
@@ -196,13 +197,13 @@ export class ConversationSurface {
     this.sliderValue.setText(Math.round(transparency * 100) + '%');
   }
   private slide(pointer: Phaser.Input.Pointer): void {
-    const point = this.root.getLocalPoint(pointer.x, pointer.y);
+    const point = this.root.getLocalPoint(logical(pointer.x), logical(pointer.y));
     USER_SETTINGS.update({ conversation: { opacity: 1 - Math.max(0, Math.min(1, (point.x - OPACITY_SLIDER.left) / OPACITY_SLIDER.width)) } });
     this.syncOpacity();
   }
   scrollOpacity(pointer: Phaser.Input.Pointer, delta: number): boolean {
     if (!this.host.enabled() || !this.root.visible || !this.toolbar.visible || !delta) return false;
-    const point = this.toolbar.getLocalPoint(pointer.x, pointer.y);
+    const point = this.toolbar.getLocalPoint(logical(pointer.x), logical(pointer.y));
     const { left, width, hitPadding, hitHeight, wheelStep } = OPACITY_SLIDER;
     if (point.x < left - hitPadding || point.x > left + width + hitPadding || Math.abs(point.y) > hitHeight / 2) return false;
     // Wheel down moves the transparency knob right; wheel up moves it left.
@@ -243,7 +244,7 @@ export class ConversationSurface {
   }
   update(): void {
     const pointer = this.scene.input.activePointer;
-    const point = this.root.getLocalPoint(pointer.x, pointer.y);
+    const point = this.root.getLocalPoint(logical(pointer.x), logical(pointer.y));
     const nearToolbar = point.x >= -555 && point.x <= 555 && point.y >= 40 && point.y <= 118;
     const nearClose = point.x >= 475 && point.x <= 560 && point.y >= -115 && point.y <= -35;
     const reveal = this.prefs.opacity > 1 - CONTROLS_HIDE_TRANSPARENCY || this.dragging;

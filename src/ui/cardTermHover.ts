@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import Phaser from 'phaser';
 import type { CardTerm } from '../models/cardDescription';
 import type { HoverTooltip } from './hoverTooltip';
@@ -20,7 +21,7 @@ export function bindCardTermHover(scene: Phaser.Scene, description: Phaser.GameO
     const pointer = scene.input.activePointer;
     for (const line of description.list as Phaser.GameObjects.Container[]) {
       const text = line.list.find((object) => object instanceof Phaser.GameObjects.Text
-        && object.getData('cardTerm') && object.getBounds().contains(pointer.x, pointer.y));
+        && object.getData('cardTerm') && object.getBounds().contains(logical(pointer.x), logical(pointer.y)));
       if (text) return text as Phaser.GameObjects.Text;
     }
     return undefined;

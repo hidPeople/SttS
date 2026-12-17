@@ -16,7 +16,7 @@ const player = () => new Player(PLAYER_DEFINITION);
 const enemy = () => new Enemy(ENEMY_DEFINITIONS.grunt);
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync('src/scenes/BattleScene.ts', 'utf8'), 99, true);
 const cls = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
-const methods = ['cardPlayBlockReason', 'rejectCardPlay', 'highlightCardRejection', 'cardTargetOccupancyMessage', 'cardEffectsInExecutionOrder', 'effectsByPriority', 'isEnemyTargetEffect', 'executeEffects', 'executeEffect', 'executeCardTactic', 'effectTargets', 'removeStatusByEffect', 'clearBindingDependents'];
+const methods = ['waitForBattleUi', 'cardPlayBlockReason', 'rejectCardPlay', 'highlightCardRejection', 'cardTargetOccupancyMessage', 'cardEffectsInExecutionOrder', 'effectsByPriority', 'isEnemyTargetEffect', 'executeEffects', 'executeEffect', 'executeCardTactic', 'effectTargets', 'removeStatusByEffect', 'clearBindingDependents'];
 const js = ts.transpileModule(`class Harness { ${methods.map(name => cls.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n')} }`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const deps = { ...m, playSe() {}, flashRejectedSource: (scene, target) => {scene.rejected = target;}, localize: m.localize, l: m.text, makeEffect: m.effect, HAND_Y: 660, cardBurst() {},
   animateCardTransformation: async (scene, card) => {

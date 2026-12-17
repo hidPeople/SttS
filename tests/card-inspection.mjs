@@ -124,7 +124,7 @@ test('inspected card terms keep Tips enabled and render above the inspection ove
  assert.equal(options.enabled(),true);assert.equal(options.describe('Block'),'Tips:Block');
  options.show('description',{centerX:400,top:300},'block');
  assert.equal(h.statusTooltipOwner,preview);assert.equal(h.statusTooltip.depth,9600);assert.equal(options.visible(),true);
- assert.deepEqual(emitted,['battle-tooltip-show',{text:'description',x:270,y:296,term:'block'}]);
+ assert.deepEqual(emitted,['battle-tooltip-show',{text:'description',x:270,y:296,term:'block',fromIcon:false}]);
  h.cardInspection.active=false;assert.equal(options.enabled(),false);
  h.showStatusTooltipText('normal',10,20);assert.equal(h.statusTooltip.depth,6500);
 });

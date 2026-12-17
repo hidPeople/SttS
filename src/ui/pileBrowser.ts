@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import { playSe } from '../platform/soundEffects';
 import { onButtonClick, onPrimaryClick } from './pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from './layout';
@@ -73,13 +74,13 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
       const hit = scene.add.rectangle(0, 0, CARD_WIDTH, CARD_HEIGHT, 0xffffff, 0);
       // A geometry mask clips rendering only; clip hit testing as well.
       hit.setInteractive(new Phaser.Geom.Rectangle(0, 0, CARD_WIDTH, CARD_HEIGHT), (area: Phaser.Geom.Rectangle, x: number, y: number) => (
-        area.contains(x, y) && viewport.contains(scene.input.activePointer.x, scene.input.activePointer.y)
+        area.contains(x, y) && viewport.contains(logical(scene.input.activePointer.x), logical(scene.input.activePointer.y))
       ));
       if (hit.input) hit.input.cursor = 'pointer';
       view.add(hit);
       grid.add(view);
       views.push({ view, hit, y });
-      options.bindTips(view, hit, () => view.visible && viewport.contains(scene.input.activePointer.x, scene.input.activePointer.y));
+      options.bindTips(view, hit, () => view.visible && viewport.contains(logical(scene.input.activePointer.x), logical(scene.input.activePointer.y)));
       hit.on('pointerover', () => { hit.setStrokeStyle(2, 0xffe2ac); showDetail(card); });
       hit.on('pointerout', () => hit.setStrokeStyle(0));
       onPrimaryClick(hit, () => showDetail(card));
@@ -128,13 +129,13 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
   };
   const wheel = (_p: unknown, _over: unknown, _dx: number, dy: number) => scrollTo(scrollY + dy * 0.65);
   let dragOffset: number | undefined;
-  thumb.on('pointerdown', (pointer: Phaser.Input.Pointer) => { if (pointer.button !== 0) return; dragOffset = pointer.y - thumb.y; });
-  track.on('pointerdown', (pointer: Phaser.Input.Pointer) => { if (pointer.button === 0) scrollTo((pointer.y - viewport.y - thumbHeight / 2) / (viewport.height - thumbHeight) * maxScroll); });
+  thumb.on('pointerdown', (pointer: Phaser.Input.Pointer) => { if (pointer.button !== 0) return; dragOffset = logical(pointer.y) - thumb.y; });
+  track.on('pointerdown', (pointer: Phaser.Input.Pointer) => { if (pointer.button === 0) scrollTo((logical(pointer.y) - viewport.y - thumbHeight / 2) / (viewport.height - thumbHeight) * maxScroll); });
   const move = (pointer: Phaser.Input.Pointer) => {
     if (dragOffset === undefined) return;
     // A foreground tip can consume the release after a drag leaves the scrollbar.
     if (!pointer.leftButtonDown()) { dragOffset = undefined; return; }
-    scrollTo((pointer.y - dragOffset - viewport.y) / (viewport.height - thumbHeight) * maxScroll);
+    scrollTo((logical(pointer.y) - dragOffset - viewport.y) / (viewport.height - thumbHeight) * maxScroll);
   };
   const release = () => { dragOffset = undefined; };
   scene.input.keyboard?.on('keydown', key);

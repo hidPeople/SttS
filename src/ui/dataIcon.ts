@@ -1,3 +1,4 @@
+import { renderScale } from '../models/renderResolution';
 import type Phaser from 'phaser';
 import { ICON_APPEARANCE } from '../data/ui';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
@@ -11,6 +12,15 @@ const sources = {
   Status: import.meta.glob('../../assets/image/icon/Status/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
   Relic: import.meta.glob('../../assets/image/icon/Relic/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
 };
+const fullIcons = import.meta.glob<string>('../../assets/image/icon/fhd/{Status,Relic}/*.png',
+  { eager: true, query: '?url', import: 'default' });
+
+function iconUrl(kind: IconKind, file: string): string {
+  const relative = kind + '/' + file;
+  const hd = sources[kind]['../../assets/image/icon/' + relative];
+  return renderScale === 1 ? hd : fullIcons['../../assets/image/icon/fhd/' + relative] ?? hd;
+}
+
 function imageFiles(kind: IconKind): ReadonlySet<string> {
   return new Set(Object.keys(sources[kind]).map(path => path.slice(path.lastIndexOf('/') + 1)));
 }
@@ -38,7 +48,7 @@ function addRelicGlow(scene: Phaser.Scene, group: Phaser.GameObjects.Container, 
   if (!state) return;
   const key = iconHaloTexture(scene.textures, image);
   if (!key) return;
-  const halo = scene.add.image(0, 0, key);
+  const halo = scene.add.image(0, 0, key).setScale(1 / renderScale);
   group.addAt(halo, group.getIndex(image));
   state.halo = halo;
   setRelicIconGlowPulse(group, state.progress);
@@ -83,7 +93,7 @@ export function tipHeadingIcon(id: string) {
       const key = iconTextureKey(kind, file);
       const apply = () => ready(textures.get(key).getSourceImage() as HTMLImageElement);
       if (textures.exists(key)) apply();
-      else void loadIconTexture(textures, kind, file, sources[kind][`../../assets/image/icon/${kind}/${file}`])
+      else void loadIconTexture(textures, kind, file, iconUrl(kind, file))
         .then(ok => ok && textures.exists(key) ? apply() : ready());
     },
   };
@@ -109,7 +119,7 @@ export function addIconImage(
   };
   const failed = () => { if (group.active && fallback.active) onResolved(false); };
   if (scene.textures.exists(key)) apply();
-  else void loadIconTexture(scene.textures, kind, file, sources[kind][`../../assets/image/icon/${kind}/${file}`])
+  else void loadIconTexture(scene.textures, kind, file, iconUrl(kind, file))
     .then(loaded => { if (loaded) apply(); else failed(); }, failed);
 }
 

@@ -1,3 +1,4 @@
+import { renderScale } from '../models/renderResolution';
 import type Phaser from 'phaser';
 import { type crayonArtwork, paintCanvas, prepareButtonPaint, repaintButton } from './crayonMaterial';
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from './layout';
@@ -270,17 +271,17 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
   const shade = document.createElement('div');
   shade.style.cssText = 'position:absolute;inset:0;background:#09060e;opacity:0';
   layer.append(shade);
-  const canvas = (left: number, top: number, width: number, height: number, resolution = 1) => {
+  const canvas = (left: number, top: number, width: number, height: number, resolution: number = renderScale) => {
     const surface = paintCanvas(width * resolution, height * resolution);
     surface.style.cssText = `position:absolute;left:${left * 100 / SCREEN_WIDTH}%;top:${top * 100 / SCREEN_HEIGHT}%;width:${width * 100 / SCREEN_WIDTH}%;height:${height * 100 / SCREEN_HEIGHT}%`;
     layer.append(surface);
     return surface;
   };
   const surface = canvas(x, y, w, h);
-  const base = paintCanvas(w, h);
+  const base = paintCanvas(surface.width, surface.height);
   const originalAlpha = button.alpha;
   if (button.type === 'Image') {
-    base.getContext('2d')!.drawImage(button.frame.source.image as CanvasImageSource, 0, 0, w, h);
+    base.getContext('2d')!.drawImage(button.frame.source.image as CanvasImageSource, 0, 0, base.width, base.height);
     button.setAlpha(0);
     if ('setHoverColor' in button && typeof button.setHoverColor === 'function') button.setHoverColor();
   }

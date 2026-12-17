@@ -367,6 +367,7 @@ for (const {bootStart,priorAlpha} of [
   const layers=[], warps=[], kicks=[];
   let finishReveal, topLayer;
   const inputs={
+    logical: value => value,
     attachPointerLayer:(target,variants,crop,enabled)=>{
       assert.equal(target,scene);
       const side=warps.length?'l':'r';

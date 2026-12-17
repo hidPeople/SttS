@@ -45,3 +45,9 @@ python tools/icon-design/revise.py --selections 'C:/path/to/icon-selections.json
 `python tools/icon-design/burusera_variants.py`はブルセラの形状比較用に3案（Classic・Lace・Low rise）を`assets/image/icon/candidates/burusera-revision`へ出力します。42pxの透過PNGと実寸／拡大比較画像・HTMLを生成し、採用済み`assets/image/icon/Relic/burusera.png`は変更しません。
 
 ブルセラは修正版C（Low rise）を採用しています。再生成後に採用画像を復元する場合は`adopted-icons.json`のsource→target対応を使ってください。
+
+## フルHD用素材
+
+リポジトリ直下で `node tools/icon-design/export-fhd.mjs` を実行します。Python実行ファイルのパスは環境変数 `PYTHON` で指定できます。上記のフォント、Pillowと本体開発用のsharpを使用します。
+
+HD用を読み取り、`assets/image/icon/fhd/{Status,Relic}/` と `assets/image/ui/fhd/` に同名のPNGを書き出します。既存のフルHD用の同名ファイルは上書きします。HDの画素ハッシュが制作スクリプトによる再生成と一致するものは、縮小前の原画から出力します。快感反射はC案のSVGを使います。制作元のない画像は透過PNGを拡大し、対象をコンソールのrasterに列挙します。拡大のみでは元画像にない細部は増えません。素材は従来通りGit管理外です。

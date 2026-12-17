@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import type Phaser from 'phaser';
 import { CONVERSATION_THEMES, type ConversationDesign } from '../data/conversationAppearance';
 import type { ConversationPage } from '../data/conversations';
@@ -66,7 +67,7 @@ export class ConversationLog {
     this.thumb = scene.add.rectangle(1132, top, 12, this.thumbHeight, theme.progressColor).setOrigin(0.5, 0);
     const move = (pointer: Phaser.Input.Pointer) => {
       if (!pointer.leftButtonDown()) return;
-      this.scrollTo((pointer.y - top - this.thumbHeight / 2) / Math.max(1, height - this.thumbHeight) * this.maxOffset);
+      this.scrollTo((logical(pointer.y) - top - this.thumbHeight / 2) / Math.max(1, height - this.thumbHeight) * this.maxOffset);
     };
     track.on('pointerdown', move); track.on('pointermove', move);
     this.root.add([shield, panel, paint, decorations, heading, close, this.content, track, this.thumb]);

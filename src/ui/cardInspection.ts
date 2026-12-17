@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import { playSe } from '../platform/soundEffects';
 import type Phaser from 'phaser';
 import { CARD_INSPECTION } from '../data/ui';
@@ -78,7 +79,7 @@ export class CardInspection {
     }
     if (elapsed < CARD_INSPECTION.progressStartMs) return;
     const ratio = Math.min(1, elapsed / Math.max(1, CARD_INSPECTION.openMs));
-    this.progress.clear().setVisible(true).setPosition(press.pointer.x, press.pointer.y);
+    this.progress.clear().setVisible(true).setPosition(logical(press.pointer.x), logical(press.pointer.y));
     const shadow = CARD_INSPECTION.progressShadow;
     const startAngle = -Math.PI / 2;
     const endAngle = startAngle + ratio * Math.PI * 2;

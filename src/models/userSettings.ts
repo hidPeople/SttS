@@ -1,3 +1,4 @@
+import type { RenderResolution } from './renderResolution';
 import { AUDIO_SETTINGS } from '../data/bgm';
 import { reportStorageError } from './storageErrors';
 import { isPrologueEnding } from './prologueEndings';
@@ -17,6 +18,7 @@ export function audioGain(audio: AudioPreferences, channel: Exclude<AudioChannel
 export interface UserSettings {
   audio: AudioPreferences;
   language: Language;
+  renderResolution: RenderResolution;
   cardHoverLevel: 0 | 1 | 2;
   battleLogHeight?: number;
   newGameUnlocked?: true; // Manual unlock, independent of prologue ending history.
@@ -64,6 +66,7 @@ export function normalizeUserSettings(value: unknown): UserSettings {
       orgasmSe: audio.orgasmSe !== false,
       pauseOnBlur: typeof audio.pauseOnBlur === 'boolean' ? audio.pauseOnBlur : AUDIO_SETTINGS.pauseOnBlur,
     },
+    renderResolution: source.renderResolution === 'fhd' ? 'fhd' : 'hd',
     language: source.language === 'en' ? 'en' : 'ja',
     cardHoverLevel: source.cardHoverLevel === 1 || source.cardHoverLevel === 2 ? source.cardHoverLevel : 0,
     ...(source.newGameUnlocked === true ? { newGameUnlocked: true as const } : {}),
@@ -126,7 +129,7 @@ export class UserSettingsStore {
     if (!this.storage || this.futureVersion) return;
     // Unlocks occur once per new entry, not every frame. Persist immediately so
     // closing a private browsing session cannot discard a debounce-only change.
-    if (patch.gallery || patch.newGameUnlocked) { void this.flush(); return; }
+    if (patch.gallery || patch.newGameUnlocked || patch.renderResolution) { void this.flush(); return; }
     clearTimeout(this.timer);
     this.timer = setTimeout(() => { void this.flush(); }, SAVE_DEBOUNCE_MS);
   }

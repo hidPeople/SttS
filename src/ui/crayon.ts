@@ -1,3 +1,4 @@
+import { renderScale } from '../models/renderResolution';
 import Phaser from 'phaser';
 import { crayonArtwork, drawCrayon, paintCanvas, prepareButtonPaint, type CrayonSurface } from './crayonMaterial';
 import { CRAYON_ANIMATION } from '../data/ui';
@@ -38,7 +39,7 @@ export class CrayonPatch extends Phaser.GameObjects.Image {
   constructor(scene: Phaser.Scene, x: number, y: number, width: number, height: number, color: number, alpha = 1,
     private readonly paintOptions: CrayonPatchOptions = {}) {
     const key = `crayon-patch-${nextPatchId++}`;
-    const texture = scene.textures.createCanvas(key, Math.max(8, Math.ceil(width)), Math.max(8, Math.ceil(height)))!;
+    const texture = scene.textures.createCanvas(key, Math.ceil(Math.max(8, Math.ceil(width)) * renderScale), Math.ceil(Math.max(8, Math.ceil(height)) * renderScale))!;
     super(scene, x, y, key);
     this.canvasTexture = texture;
     this.paintColor = color;
@@ -158,7 +159,8 @@ export class CrayonPatch extends Phaser.GameObjects.Image {
     const oldArt = this.artwork;
     const oldColor = this.targetColor;
     const oldWidth = this.canvasTexture.canvas.width, oldHeight = this.canvasTexture.canvas.height;
-    const w = Math.max(8, Math.ceil(width)), h = Math.max(8, Math.ceil(height));
+    const logicalWidth = Math.max(8, Math.ceil(width)), logicalHeight = Math.max(8, Math.ceil(height));
+    const w = Math.ceil(logicalWidth * renderScale), h = Math.ceil(logicalHeight * renderScale);
     const seconds = CRAYON_ANIMATION.redrawDuration;
     const duration = (Number.isFinite(seconds) ? Math.max(0, seconds) : .25) * 1000;
     const wipe = animate && this.presentedLastFrame && this.isPaintVisible() && duration > 0
@@ -178,7 +180,7 @@ export class CrayonPatch extends Phaser.GameObjects.Image {
     }
     this.setDisplaySize(width, height);
     const ctx = this.canvasTexture.context;
-    const artwork = this.artwork = crayonArtwork(w, h, this.paintOptions.surface, oldArt?.paperOrigin);
+    const artwork = this.artwork = crayonArtwork(logicalWidth, logicalHeight, this.paintOptions.surface, oldArt?.paperOrigin, renderScale);
     const color = this.targetColor = this.resolvedColor();
     const pigment = (base: number) => this.hoverColor === undefined ? base : this.resolvedColor(this.hoverColor);
     const finish = () => {
@@ -232,7 +234,7 @@ export class CachedCrayonPatch extends Phaser.GameObjects.Image {
       materials = new Map();
       CachedCrayonPatch.materials.set(scene.textures, materials);
     }
-    const artwork = materials.get(materialKey) ?? crayonArtwork(width, height, options.menuPaper ? 'panel' : options.surface);
+    const artwork = materials.get(materialKey) ?? crayonArtwork(width, height, options.menuPaper ? 'panel' : options.surface, undefined, renderScale);
     materials.set(materialKey, artwork);
     this.artwork = artwork;
     this.setData('materialKey', materialKey);
@@ -261,7 +263,7 @@ export class CachedCrayonPatch extends Phaser.GameObjects.Image {
     const materialKey = this.getData('materialKey') as string;
     const key = `${materialKey}:${pigment}`;
     if (!this.scene.textures.exists(key)) {
-      const texture = this.scene.textures.createCanvas(key, Math.ceil(this.width), Math.ceil(this.height))!;
+      const texture = this.scene.textures.createCanvas(key, Math.ceil(this.artwork.w), Math.ceil(this.artwork.h))!;
       drawCrayon(this.scene, texture.context, this.artwork, pigment);
       texture.refresh();
     }

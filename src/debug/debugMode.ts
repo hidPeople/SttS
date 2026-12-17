@@ -1,3 +1,4 @@
+import { logical } from '../models/renderResolution';
 import { playSe } from '../platform/soundEffects';
 import { GAME_FONT } from '../ui/fonts';
 import { onPrimaryClick } from '../ui/pointerActions';
@@ -709,7 +710,7 @@ function createDebugScrollArea(
     if (!overlay.visible) {
       return;
     }
-    if (pointer.x < x || pointer.x > x + width || pointer.y < y || pointer.y > y + height) {
+    if (logical(pointer.x) < x || logical(pointer.x) > x + width || logical(pointer.y) < y || logical(pointer.y) > y + height) {
       return;
     }
     scroll += deltaY > 0 ? 42 : -42;

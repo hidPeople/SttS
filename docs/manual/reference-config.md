@@ -1548,7 +1548,8 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | --- | --- | --- | --- |
 | <code>scaleResolutions</code> | 必須 | <code>CardTextResolutionPoint[]</code> | 最も近いcardScaleの解像度を使用。配列順は不問。 |
 | <code>scaleResolutions[].cardScale</code> | 親を設定時必須 | <code>number</code> | カードの表示倍率。通常手札の160×232を1とする。 |
-| <code>scaleResolutions[].resolution</code> | 親を設定時必須 | <code>number</code> | 文字の内部描画倍率。1以上、小数可。 |
+| <code>scaleResolutions[].resolution</code> | 親を設定時必須 | <code>number</code> | HDでの文字の内部描画倍率。1以上、小数可。 |
+| <code>scaleResolutions[].fhdResolution</code> | 任意 | <code>number &#124; undefined</code> | フルHD時の倍率。省略するとHDの1.5倍。 |
 
 ### SELECTION_GLOW
 

@@ -65,7 +65,8 @@ export const PORTRAIT_IDLE_MOTION = {
 
 export interface CardTextResolutionPoint {
   cardScale: number; // カードの表示倍率。通常手札の160×232を1とする。
-  resolution: number; // 文字の内部描画倍率。1以上、小数可。
+  resolution: number; // HDでの文字の内部描画倍率。1以上、小数可。
+  fhdResolution?: number; // フルHD時の倍率。省略するとHDの1.5倍。
 }
 
 export interface CardTextRenderingConfig {
@@ -74,10 +75,10 @@ export interface CardTextRenderingConfig {
 
 export const CARD_TEXT_RENDERING: CardTextRenderingConfig = {
   scaleResolutions: [
-    { cardScale: 0.74, resolution: 1 }, // 山札・捨て札の一覧。
-    { cardScale: 1, resolution: 1.4 }, // 通常手札。
-    { cardScale: 1.12, resolution: 1.5 }, // ホバー中の手札。
-    { cardScale: 1.48, resolution: 3 }, // 一覧右側の拡大表示。
+    { cardScale: 0.74, resolution: 1, fhdResolution: 1.5 }, // 山札・捨て札の一覧。
+    { cardScale: 1, resolution: 1.4, fhdResolution: 2.1 }, // 通常手札。
+    { cardScale: 1.12, resolution: 1.5, fhdResolution: 2.25 }, // ホバー中の手札。
+    { cardScale: 1.48, resolution: 3, fhdResolution: 4.5 }, // 一覧右側の拡大表示。
   ],
 };
 

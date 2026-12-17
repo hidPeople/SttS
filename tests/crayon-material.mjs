@@ -7,7 +7,7 @@ const source = readFileSync('src/ui/crayonMaterial.ts', 'utf8');
 const {outputText} = ts.transpileModule(source, {
   compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS}
 });
-const asset = path => ({default: path.endsWith('.json')
+const asset = path => path.endsWith('/renderResolution') ? {renderScale:1} : ({default: path.endsWith('.json')
   ? JSON.parse(readFileSync('assets/ui/crayon-strokes.json', 'utf8')) : path});
 const paper = {width:648, height:648};
 const coverage = {};
