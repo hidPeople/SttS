@@ -1,0 +1,36 @@
+import { groupTitle } from './data-overview.js';
+
+const first=['CARD_ARTWORK','CARD_DEFINITIONS','RELIC_DEFINITIONS','STATUS_DESCRIPTIONS','ENEMY_DEFINITIONS',
+    'CONVERSATIONS','CONVERSATION_EVENTS','EVENT_BATTLES','CHARACTER_PORTRAITS','PORTRAIT_FACTORS','ENEMY_SPRITES',
+    'EFFECT_SPRITES','UI_SPRITES','SE_FILES','SE_MIX','BGM_TRACKS','VOICE_TRACKS','BASE_VOICE_PROFILES'];
+const titles={
+    PORTRAIT_TOUCH:'立ち絵タッチの範囲と反応',CARD_ARTWORK:'カード画像',CARD_FRAME:'カードの枠',CARD_RARITY_FINISH:'レアリティの縁取り',CARD_ARTWORK_VARIANTS:'部位ごとの画像切り替え',
+    SE_FILES:'効果音の登録と試聴',SE_MIX:'音量と連続再生',CARD_IMPACTS:'カードの命中音',ENEMY_IMPACTS:'敵の命中音',
+    ENEMY_SELECTION_SOUNDS:'敵を選んだときの音',STATUS_REMOVAL_SOUNDS:'状態解除音',OVERLAY_SOUNDS:'付着時の音',
+    STATUS_TRIGGER_SOUNDS:'状態発動音',statusSoundOverrides:'状態付与音の個別指定',intentSounds:'敵の行動音',failedIntentSounds:'敵の行動失敗音',
+    PORTRAIT_FACTORS:'立ち絵の優先順',CHARACTER_PORTRAITS:'立ち絵の配置',DEFAULT_CHARACTER_PLACEMENT:'標準の配置',
+    ENEMY_SPRITES:'敵の動き',EFFECT_SPRITES:'演出素材',UI_SPRITES:'画面部品の動き',BODY_PART_ALIASES:'部位の別名',BODY_PART_TOKENS:'部位の置換文字',
+    CONVERSATION_WINDOW:'テキストウインドウ',CONVERSATION_TRANSITIONS:'背景切り替えの標準値',SMOG_DEFAULTS:'煙の標準値',SMOG_LAYERS:'煙の重なりと回転',
+    EVENT_BATTLES:'イベント戦闘',BATTLE_BACKGROUNDS:'戦闘背景',BATTLE_ENTRANCE:'戦闘開始の演出',RIBBON_HUD:'ゲージとブロック',
+    BGM_TRACKS:'楽曲',VOICE_TRACKS:'ボイスの割り当て',BASE_VOICE_PROFILES:'ベース音声の指標',TITLE_VOICES:'タイトルのボイス',
+};
+export const outlineTitle=name=>groupTitle(name)??(Object.hasOwn(titles,name)?titles[name]:name);
+export function orderedDeclarations(items) {
+    const rank=d=>first.includes(d.name)?first.indexOf(d.name):first.length+(d.exported?0:1);
+    return [...items].sort((a,b)=>rank(a)-rank(b));
+}
+export function entryTitle(group,key,fallback,refs) {
+    const table=({CARD_ARTWORK:'cards',CARD_DEFINITIONS:'cards',RELIC_DEFINITIONS:'relics',ENEMY_DEFINITIONS:'enemies',
+        STATUS_DESCRIPTIONS:'statuses',ENEMY_SELECTION_SOUNDS:'enemies',STATUS_REMOVAL_SOUNDS:'statuses',statusSoundOverrides:'statuses'})[group];
+    const item=refs?.[table]?.find(r=>r.key===key);
+    return item?[...new Set([item.label,item.english].filter(Boolean))].join(' · ')||fallback:fallback;
+}
+const pref=(file,name)=>'stts.outline.'+file+'.'+name;
+const opened=new Set();
+export function readExpanded(file,name) {
+    try{return localStorage.getItem(pref(file,name))==='1';}catch{return opened.has(pref(file,name));}
+}
+export function rememberExpanded(file,name,value) {
+    if(value)opened.add(pref(file,name));else opened.delete(pref(file,name));
+    try{localStorage.setItem(pref(file,name),value?'1':'0');}catch{/* Browser storage is optional. */}
+}

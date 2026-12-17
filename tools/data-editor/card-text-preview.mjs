@@ -20,8 +20,14 @@ function value(node) {
   if(node.kind === 'wrap') return value(node.inner);
   if(['string', 'number', 'boolean'].includes(node.kind)) return node.value;
   if(node.kind === 'array') return node.items.map(value);
-  if(node.kind === 'object') return Object.fromEntries(node.entries.filter(e => e.key && !['flavors', 'triggers', 'visuals'].includes(e.key)).map(e => [e.key, value(e.node)]));
+  if(node.kind === 'object') return Object.fromEntries(node.entries.filter(e => e.key && !['flavors','visuals','iconImage'].includes(e.key)).map(e => [e.key, value(e.node)]));
+  if(node.source?.startsWith('EFFECT_TIMINGS.')) {
+    const key=node.source.split('.')[1];
+    return key[0].toLowerCase()+key.slice(1);
+  }
   if(node.kind === 'call') {
+    if(['epDamageTakenMultiplier','hpDamageTakenMultiplier','epMaxMultiplier'].includes(node.callee))
+      return {kind:node.callee,amount:value(node.args[0]),target:'player'};
     if(node.callee === 'l' || node.callee === 'text') return { en: value(node.args[0]), ja: value(node.args[1]) };
     if(node.callee === 'defineCard') {
       const card = value(node.args[0]); return { ...card, conditions: card.conditions ?? (card.playCondition === 'noCardsPlayedThisTurn' ? [{ kind: 'cardsPlayedThisTurn', operator: 'eq', value: 0 }] : []), textOrder: card.textOrder ?? Object.keys(card).map(k => k === 'playCondition' ? 'conditions' : k).filter(k => ['description', 'conditions', 'effects', 'categories', 'vanish', 'temporary'].includes(k)) };
@@ -30,31 +36,97 @@ function value(node) {
     if(node.callee === 'condition') return { kind: value(node.args[0]), operator: value(node.args[1]), ...value(node.args[2]) };
     if(['defineStatus', 'defineRelic'].includes(node.callee)) return value(node.args[0]);
   }
+  if(!node.source || !/^[0-9.\s+*/()\-]+$/.test(node.source))return undefined;
   const source = ts.createSourceFile('number.ts', '(' + node.source + ')', ts.ScriptTarget.Latest, true);
   const numeric = number(source.statements[0]?.expression);
   if(Number.isFinite(numeric)) return numeric;
   return undefined;
 }
-export function cardTextPreview(program, root, entry) {
-  const read = file => Object.fromEntries(analyze(program, root, file).declarations.filter(d => !d.typeDefinition).map(d => [d.name, value(d.node)]));
-  const cards = read('src/data/cards.ts').CARD_DEFINITIONS;
-  const card = cards?.[entry] ? { ...cards[entry], id: entry } : undefined;
-  if(!card) throw Error('カードを選択してください。');
-  if(card.effects.some(e => !e || typeof e.amount !== 'number')) throw Error('プレビューで解釈できない効果の式があります。リテラル値・四則演算・effect()が対応対象です。');
-  const deps = {    
-    ...read('src/data/cardText.ts'), TIP_STATUS_GROUPS: read('src/data/ruleTipText.ts').TIP_STATUS_GROUPS, CARD_DEFINITIONS: cards, STATUS_DESCRIPTIONS: read('src/data/statuses.ts').STATUS_DESCRIPTIONS, RELIC_DEFINITIONS: read('src/data/relics.ts').RELIC_DEFINITIONS,
-    SETTINGS_STATE: { language: 'ja' }, localizeGameText: (v, lang = 'ja', replacements = {}) => {
-      const text = typeof v === 'string' ? v : v?.[lang] ?? '';
-      return text.replace(/\{([^{}]+)\}/g, (match, key) => replacements[key] ?? match);
-    }  
-};
-  // Only trusted model implementation is compiled. Data above comes from the typed syntax tree.
-  const code = ['effectValue', 'cardDescription'].map(name => {
-    const file = path.join(root, 'src/models/' + name + '.ts');
-    const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-    return source.statements.filter(n => !ts.isImportDeclaration(n)).map(n => n.getText(source).replace(/^export\s+/, '')).join('\n');
-  }).join('\n');
-  const js = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-  const renderer = new Function(...Object.keys(deps), js + ';return {cardDescriptionLines,cardTextIssues};')(...Object.values(deps));
-  return { ja: renderer.cardDescriptionLines(card, 'ja'), en: renderer.cardDescriptionLines(card, 'en'), issues: renderer.cardTextIssues(card) };
+
+// Only these trusted implementations on disk are compiled. Neither the editor
+// input nor the draft program's TypeScript is ever passed to the compiler here.
+const compiled=new Map(), catalogs=new WeakMap();
+const permitted=new Set(['types','localization','descriptionValues','descriptionReferences','passiveEffects',
+  'triggerTips','statusConsumption','statusCountUnit','effectValue','damageTrace','epHold','relicRules',
+  'gameText','tipTerms','cardDescription']);
+function implementation(root,name) {
+  const file=path.join(root,'src',name==='cardCategories'?'data':'models',name+'.ts');
+  const stamp=fs.statSync(file).mtimeMs;
+  if(compiled.get(file)?.stamp===stamp)return compiled.get(file).fn;
+  let source=fs.readFileSync(file,'utf8');
+  if(name==='cardCategories') {
+    const tree=ts.createSourceFile(file,source,ts.ScriptTarget.Latest);
+    const fn=tree.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name.text==='restrictionText');
+    source="import {localize,text as l} from './localization'; const CARD_CATEGORY_NAMES=require('../data/cardCategories').CARD_CATEGORY_NAMES;\n"+fn.getText(tree);
+  }
+  const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  const fn=new Function('exports','require',js);
+  compiled.set(file,{stamp,fn});
+  return fn;
+}
+function catalog(program,root) {
+  if(catalogs.has(program))return catalogs.get(program);
+  const result={};
+  for(const file of ['cards','relics','statuses','ruleTipText','intentPools','playerStates','bodyParts','cardText','cardCategories','player']){
+    const defs=analyze(program,root,'src/data/'+file+'.ts').declarations;
+    result[file]=Object.fromEntries(defs.filter(d=>d.exported&& !d.typeDefinition && !d.template).map(d=>[d.name,value(d.node)]));
+  }
+  catalogs.set(program,result);
+  return result;
+}
+function renderer(program,root,group,entry,node) {
+  const data=catalog(program,root);
+  const definitions=(name,key)=>({...data[name][key],...(group===key&&node?{[entry]:value(node)}:{})});
+  const cards=definitions('cards','CARD_DEFINITIONS'),statuses=definitions('statuses','STATUS_DESCRIPTIONS'),relics=definitions('relics','RELIC_DEFINITIONS');
+  const names=Object.fromEntries(data.bodyParts.BODY_PART_DEFAULT_NAMES.map(p=>[p.part,p.name]));
+  const modules=new Map([['userSettings',{USER_SETTINGS:{value:{language:'ja'}}}]]);
+  const sources={...data,cards:{CARD_DEFINITIONS:cards},relics:{RELIC_DEFINITIONS:relics},
+    statuses:{STATUS_DESCRIPTIONS:statuses,TIP_CATALOG:{statuses,cards}},
+    cardCategories:{...data.cardCategories},bodyParts:{BODY_PART_TOKENS:Object.keys(names),bodyPartDefaultName:id=>names[id]}};
+  function load(id){
+    const name=path.basename(id);
+    if(id.startsWith('../data/')&&Object.hasOwn(sources,name))return sources[name];
+    if(modules.has(name))return modules.get(name);
+    if(!permitted.has(name))throw Error('未対応のプレビュー依存先 '+name);
+    const mod={};modules.set(name,mod);
+    implementation(root,name)(mod,load);
+    return mod;
+  }
+  implementation(root,'cardCategories')(sources.cardCategories,load);
+  return {cards,statuses,relics,load,tipCatalog:sources.statuses.TIP_CATALOG};
+}
+
+export function definitionPreview(program,root,{group,entry,node,count=0}) {
+  if(!['CARD_DEFINITIONS','RELIC_DEFINITIONS','STATUS_DESCRIPTIONS'].includes(group))throw Error('対象の定義を選択してください。');
+  const {cards,statuses,relics,load,tipCatalog}=renderer(program,root,group,entry,node);
+  const cardView=load('cardDescription');
+  if(group==='CARD_DEFINITIONS'){
+    if(!Object.hasOwn(cards,entry))throw Error('カードを選択してください。');
+    const card={...cards[entry],id:entry};
+    if(!card.effects || card.effects.some(e=>!e || typeof e.amount!=='number'))throw Error('プレビューで解釈できない効果の式があります。リテラル値・四則演算・effect()が対応対象です。');
+    return {ja:cardView.cardDescriptionLines(card,'ja'),en:cardView.cardDescriptionLines(card,'en'),issues:cardView.cardTextIssues(card)};
+  }
+  const status=group==='STATUS_DESCRIPTIONS',registry=status?statuses:relics;
+  if(!Object.hasOwn(registry,entry))throw Error('対象データを選択してください。');
+  const def=registry[entry]={...registry[entry],id:entry};
+  const {ruleDescription,descriptionValues}=load('descriptionValues');
+  const {localizeGameText}=load('gameText');
+  const authored=def.description,byOwner=def.descriptionsByOwner??{};
+  if(def.tipFlavor)def.tipFlavor=descriptionValues(def.tipFlavor,def);
+  if(def.tipValue)def.tipValue=descriptionValues(def.tipValue,def);
+  def.tipFlavorByBattle=def.tipFlavorByBattle?.map(e=>({...e,text:descriptionValues(e.text,def)}));
+  const variants=[];
+  for(const owner of status?def.allowedOwners:[undefined]){
+    def.description=ruleDescription(byOwner[owner]??authored,def,owner,tipCatalog,status?entry:undefined);
+    def.descriptionsByOwner={};
+    for(const battle of [undefined,...(def.tipFlavorByBattle??[]).map(e=>e.battleId)]){
+      const render=lang=>status?cardView.statusTipDescription(entry,lang,text=>localizeGameText(text,lang),owner,undefined,[],battle):
+        load('tipTerms').relicTipDescription(def,Number(count),lang);
+      variants.push({owner,battle,ja:render('ja'),en:render('en')});
+    }
+  }
+  return {variants};
+}
+export function cardTextPreview(program,root,entry){
+  return definitionPreview(program,root,{group:'CARD_DEFINITIONS',entry});
 }

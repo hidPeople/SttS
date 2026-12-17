@@ -4,6 +4,17 @@ labels.epPresentation = 'EPハート・立ち絵淫紋演出';
 labels.voices = '戦闘ボイスの割り当て';
 labels.baseVoice = 'ベースボイスの指標式';
 export const help = {
+    SE_FILES:'効果音IDを会話や行動で指定します。音源が複数ある場合は毎回いずれか1つを再生します。',
+    SE_MIX:'効果音ごとの音量と短時間に重なるときの鳴り方です。音量倍率1で原音と同じになります。',
+    smog:'チェックしたページで煙が現れ、連続してチェックした間は維持されます。外したページで消えます。',
+    smogSettings:'表示開始ページで煙の中心・倍率・出現時間を、消去ページで消えるまでの時間を調整します。',
+    anchorX:'左右の基準位置。640が中央で、増やすと右に動きます。',anchorY:'上下の基準位置。360が中央で、増やすと下に動きます。',
+    mirrorX:'有効にするとタイトルの配置と左右反対になります。',
+    exitIntervalMs:'奥から次の煙を消し始めるまでの間隔（ミリ秒）。',
+    exitFadeMs:'各層が透明になるまでの時間（ミリ秒）。',
+    shrinkMs:'出現後、最小サイズまで縮む時間（ミリ秒）。',expandMs:'最小サイズから元のサイズへ広がる時間（ミリ秒）。',
+    CARD_ARTWORK:'カードごとに表示するイラストと切り出す範囲を指定します。',
+    PORTRAIT_FACTORS:'上の段ほど、同じ段では左の項目ほど優先して立ち絵を選びます。',
     ENEMY_AFTERSHOCKS_OVERLOAD: '敵が絶頂余韻で休む前に再度絶頂したとき、休みを取り消して付与する状態。行動詳細のTipsにも反映します。',
     VOICE_TRACKS: 'ベース以外の再生タイミングと条件を音源ごとに割り当てます。再生区間は「ボイス試聴」で編集します。',
     BASE_VOICE_PROFILES: 'ベース選定用の音源別設定。intensityは聴感による指数、bpmは代表テンポ（nullで対象外）、lufsは全体の声量です。',
@@ -479,7 +490,7 @@ const ribbonHelp = {
     firstEjection: '敵の1回目の放出での収縮の振幅（0～1）。2回目のピークは1です。',
     betweenEjections: '敵の1回目と2回目の放出の間に残す収縮の振幅（0～1）。',
 };
-export function explain(key, schema, property, declaration) {
+export function explain(key, schema, property, declaration, caption=key) {
     if (declaration === 'ENEMY_AFTERSHOCKS_OVERLOAD' && key === 'effect') return 'この敵に付与する状態。敵に付与可能なものを選んでください。';
     if (declaration === 'ENEMY_AFTERSHOCKS_OVERLOAD' && key === 'stacks') return '付与数は1以上の整数。誘惑などのターン制の状態はターン数です。';
     const specific = declaration === 'TITLE_VOICES' ? ({
@@ -491,5 +502,8 @@ export function explain(key, schema, property, declaration) {
         bands:'指標の下限が高い順に並べます。該当なしなら無音です。絶頂終了区間の後に無音へ戻る場合は指標に関係なく末尾の行を使います。',
         files:'再生順に指定します。同じ音源を続けると、その数だけ連続した区間を流します。',
     })[key] : undefined;
-    return [specific ?? help[key] ?? `${key} を設定します。選択肢・構造は本体の型定義から自動取得しています。`, property?.doc, `型: ${schema?.name ?? 'TypeScript式'}`, property?.origin ? `定義: ${property.origin}` : ''].filter(Boolean).join('\n');
+    const hint = schema?.values?.length ? '候補から選択　'+schema.values.slice(0,6).join(' / ')+(schema.values.length>6?' …':'') :
+        ({array:'複数の項目を追加・削除できます。',object:'開くと個別の項目を調整できます。',boolean:'チェックを入れると有効になります。',number:'数値で入力します。',string:'文字列で入力します。'})[schema?.kind];
+    const detail=specific??(Object.hasOwn(help,key)?help[key]:undefined);
+    return [caption!==key?caption+'（'+key+'）':key, detail, property?.doc, !detail&&!property?.doc&&hint, !hint&&!detail&&!property?.doc&&schema?.name, property?.origin && '定義　'+property.origin].filter(Boolean).join('\n');
 }

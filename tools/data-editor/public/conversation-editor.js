@@ -2,7 +2,7 @@ import { child, editPages, lineText, patchFields, readPage, speakers, timingFor,
 import { portraitChoices } from './source-format.js';
 import { createPreview } from './conversation-preview.js';
 import { literal } from './sprite-values.js';
-import { CONVERSATION_TRANSITIONS as defaults } from '/data/conversationTransitions';
+import { SMOG_DEFAULTS, CONVERSATION_TRANSITIONS as defaults } from '/data/conversationTransitions';
 
 const states=new Map();
 const el=(tag,text,cls)=>{
@@ -37,7 +37,21 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
     const root=el('div',null,'cv-editor');
     host.append(root);
     const context={config:items.length?api('portrait-preview'):undefined,portraits:()=>readModel('characterPortraits')};
+    let sounds,battle;
+    context.sounds=()=>sounds??=readModel('soundEffects');
+    context.battle=()=>battle??=Promise.all([readModel('eventBattles'),readModel('battlePresentation')]).then(([events,stages])=>{
+        const value=(model,name)=>literal(model.declarations.find(d=>d.name===name)?.node);
+        const found=Object.entries(value(events,'EVENT_BATTLES')??{}).find(([,v])=>
+            v?.battleStartConversationId===eventId || v?.beforeDrawEvents?.some(e=>e?.conversationId===eventId));
+        const backgrounds=value(stages,'BATTLE_BACKGROUNDS');
+        if(found&&backgrounds)return {file:'background/'+(backgrounds.events[found[0]]??backgrounds.fallback),key:found[0]};
+    });
     const style={...defaults};
+    context.smoke=readModel('conversationTransitions').then(m=>{
+        const value=name=>literal(m.declarations.find(d=>d.name===name)?.node);
+        Object.assign(style,value('CONVERSATION_TRANSITIONS'));
+        return {defaults:{...SMOG_DEFAULTS,...value('SMOG_DEFAULTS')},layers:value('SMOG_LAYERS')};
+    }).catch(()=>({defaults:SMOG_DEFAULTS}));
     let preview, disposed=false;
     const dimMs=literal(model.declarations.find(d=>d.name==='CONVERSATION_WINDOW')?.node)?.backgroundDimDuration ?? 500;
     const pages=items.map(readPage);
@@ -65,13 +79,15 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
         line.append(action('複製',()=>pagesChange('copy')),disabled('← 前へ移動',()=>pagesChange('up'),!i),
             disabled('後ろへ移動 →',()=>pagesChange('down'),i===items.length-1),
             disabled('削除',()=>pagesChange('delete'),items.length===1));
-        const nextEffect=pages.findIndex((p,n)=>n>i && p.backgroundTransition);
-        const firstEffect=pages.findIndex(p=>p.backgroundTransition);
+        const smokeChange=(p,n)=>!!p.smog!==!!pages[n-1]?.smog;
+        const effect=(p,n)=>p.backgroundTransition||p.se?.length||smokeChange(p,n)||(p.backgroundDim??0)!==(pages[n-1]?.backgroundDim??0);
+        const nextEffect=pages.findIndex((p,n)=>n>i && effect(p,n));
+        const firstEffect=pages.findIndex(effect);
         if(firstEffect>=0)line.append(action('次の演出へ ↷',()=>jump(nextEffect<0?firstEffect:nextEffect)));
         const tiles=pages.map((p,n)=>{
             const b=action('',()=>jump(n),i===n?'current':'');
             const t=p.backgroundTransition;
-            const tags=[t&&transitions[t.type],t?.shakeDurationMs>0&&'振動',p.se?.length&&'SE',p.showWhen&&'条件'].filter(Boolean);
+            const tags=[t&&transitions[t.type],t?.shakeDurationMs>0&&'振動',smokeChange(p,n)&&(p.smog?'煙＋':'煙－'),p.se?.length&&'SE',p.showWhen&&'条件'].filter(Boolean);
             b.append(el('small',String(n+1).padStart(2,'0')+'  '+(speakers[p.speaker]??'')+(tags.length?'  · '+tags.join(' / '):'')),
                 el('span',p.text[state.lang]||'（未入力）'));
             b.title=p.text[state.lang];return b;
@@ -85,7 +101,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
         function valueOf(n) {return failed(n)?.value??n.value;}
         function stored(n,v,wrap,key) {if(v!==n.value || failed(n))save(n,v,wrap,key);}
         function number(group,key,label,initial,max,step=1) {
-            const field=el('input');field.type='number';field.min=key==='seDurationMs'?1:0;field.step=step;
+            const field=el('input');field.type='number';field.min=key==='seDurationMs'?1:key==='scale' ? .01 : key.startsWith('anchor')?-9999:0;field.step=step;
             field.setAttribute('aria-label',label);
             if(max!=null)field.max=max;
             const groupNode=group?child(node,group):node;
@@ -107,7 +123,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
                     range.max=Math.max(2400,+range.max,field.valueAsNumber);
                     range.value=field.value;seconds.textContent=(field.valueAsNumber/1000).toFixed(3)+' 秒';
                 }
-                (group?page[group]:page)[key]=field.valueAsNumber;
+                (group?(page[group]??={}):page)[key]=field.valueAsNumber;
                 preview?.update();
             };
             field.oninput=update;
@@ -117,6 +133,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
                     stored(n,field.valueAsNumber,wrap,key);
                     if(key==='shakeDurationMs' && !field.valueAsNumber)controls();
                 }
+                else if(!groupNode)set(group,{[key]:field.valueAsNumber});
                 else change(groupNode,{[key]:field.valueAsNumber});
             };
             return wrap;
@@ -186,6 +203,17 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
         const visualOptions=el('div',null,'cv-line');
         visualOptions.append(number(null,'backgroundDim','暗さ（0 〜 1）',0,1,.01),check('煙を表示',!!page.smog,v=>set('smog',v||undefined)));
         visuals.append(visualOptions);
+        if(smokeChange(page,i)) {
+            const smoke=section(page.smog?'煙の出現':'煙の消去');
+            const row=el('div',null,'cv-line');
+            const fields=page.smog?
+                {anchorX:'中心 X',anchorY:'中心 Y',scale:'大きさ',delayMs:'開始待ち',intervalMs:'各層の間隔',fadeMs:'フェード',shrinkMs:'収縮',expandMs:'拡大'}:
+                {exitDelayMs:'開始待ち',exitIntervalMs:'各層の間隔',exitFadeMs:'フェード'};
+            for(const [key,label] of Object.entries(fields))row.append(number('smogSettings',key,label,smokeDefaults[key],undefined,key==='scale' ? .01 : 1));
+            if(page.smog)row.append(check('タイトルと左右反対の配置',page.smogSettings?.mirrorX??smokeDefaults.mirrorX,v=>set('smogSettings',{mirrorX:v})));
+            smoke.append(el('small',page.smog?'1280 × 720 の基準位置。手前から奥へ表示します。時間はミリ秒。':'奥から手前へ消します。時間はミリ秒。'),row);
+            if(page.smogSettings)smoke.append(action('標準に戻す',()=>set('smogSettings',undefined)));
+        } else if(page.smog)visuals.append(el('small','前ページから煙を維持中。配置は出現ページで変更できます。'));
         const sound=section('音楽・効果音');
         sound.append(labeled('BGM',select('BGM',[['','前の曲を継続'],['-','停止'],...catalog.refs.bgm.map(x=>[x.key,x.key])],page.bgm===null?'-':page.bgm??'',v=>set('bgm',v==='-'?null:v||undefined))));
         const se=page.se??[], sounds=catalog.refs.soundEffects.map(x=>[x.key,x.key]);
@@ -214,17 +242,20 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
         when.append(bounds,el('small','プレビューはイベント一覧と同じく全ページを表示します。'));
         function drawPreview() {
             preview?.dispose();
+            let first=i-1;
+            while(first>0 && pages[first-1].smog) first--;
+            context.previousSmoke=pages[first]?.smogSettings;
             preview=createPreview(view,state,style,eventId,context,pages[i-1],page,dimMs);
         }
         drawPreview();
         scrollable=edit;
         edit.scrollTop=state.scroll;
     }
-    jump(state.index);
-    readModel('conversationTransitions').then(m=>{
-        const draft=literal(m.declarations.find(d=>d.name==='CONVERSATION_TRANSITIONS')?.node);
-        if(disposed || !draft || JSON.stringify(draft)===JSON.stringify(defaults))return;
-        Object.assign(style,draft);preview?.update();
-    }).catch(()=>{if(!disposed)line.append(el('small','共通設定を読めないため本体の値を使用中'));});
+    let smokeDefaults=SMOG_DEFAULTS;
+    context.smoke.then(config=>{
+        if(disposed)return;
+        smokeDefaults=config.defaults;
+        jump(state.index);
+    });
     return ()=>{disposed=true;state.scroll=scrollable?.scrollTop??0;preview?.dispose();};
 }

@@ -1,4 +1,5 @@
-import { backgroundTransitionSettings, backgroundShakeY, backgroundTransitionFrame, backgroundRevealRadius } from '/shared/conversationTransition.js';
+import { playClips, soundClips } from './sound-library.js';
+import { smogLayout, backgroundTransitionSettings, backgroundShakeY, backgroundTransitionFrame, backgroundRevealRadius } from '/shared/conversationTransition.js';
 import { frameSetting, sourceRect } from '../../../src/models/backgroundFrame.mjs';
 import { portraitGameRect } from './portrait-preview.js';
 import { portraitValues } from './sprite-values.js';
@@ -13,14 +14,14 @@ function image(file) {
         img.src = '/asset?name='+encodeURIComponent(file);
         const pending = img.decode().then(()=>img).catch(()=>{cache.delete(file);return null;});
         cache.set(file,pending);
-        if (cache.size > 4) cache.delete(cache.keys().next().value);
+        if (cache.size > 8) cache.delete(cache.keys().next().value);
     }
     return cache.get(file);
 }
 
 export function createPreview(host, state, style, eventId, context, before, page, dimMs) {
     host.innerHTML = `<div class="cv-line"><strong>演出プレビュー</strong><span data-mode></span>
-      <label><input type="checkbox" data-text> 本文</label></div>
+      <label><input type="checkbox" data-se> 効果音</label><label><input type="checkbox" data-text> 本文</label></div>
       <canvas width="1280" height="720" aria-label="会話の背景切り替え"></canvas>
       <div class="cv-line cv-play"><button data-play class="primary">▶ 最初から</button><button data-pause>一時停止</button>
       <label><input type="checkbox" data-loop> 繰り返す</label>
@@ -32,6 +33,18 @@ export function createPreview(host, state, style, eventId, context, before, page
     loop.checked=state.loop; speed.value=state.speed; show.checked=state.text;
     const note=get('.cv-note');
     let dead=false, ticket=0, running=false, position=0, total=0, options, prev, next, portrait, rect;
+    let layout=smogLayout;
+    let lastLimit=page.seDurationMs;
+    let fog=[], smokeImages=[], clips=[], silence, battle;
+    const audio=get('[data-se]');
+    audio.checked=state.se??true;
+    const entering=page.smog&&!before?.smog, leaving=!page.smog&&before?.smog;
+    const clipTime=c=>Math.min(c.ms??0,page.seDurationMs??Infinity);
+    function sound() {
+        silence?.();
+        if(clips.length && audio.checked)silence=playClips(clips,position,Number(speed.value),page.seDurationMs);
+    }
+    audio.onchange=()=>{state.se=audio.checked;if(running)sound();};
     const dimFrom=before?.backgroundDim ?? 0;
     const hasDim=()=>!!before && dimFrom !== (page.backgroundDim??0);
     function layer(ctx, info, y, width=W) {
@@ -60,6 +73,22 @@ export function createPreview(host, state, style, eventId, context, before, page
             if(lines.length<4)lines.push(line);
         }
         lines.forEach((line,row)=>ctx.fillText(line,101,559+row*37));
+    }
+    function drawSmoke(layer,i) {
+        const img=smokeImages[i];
+        if(!img)return;
+        const {x,y,seconds,delay,fadeMs,shrinkMs,expandMs,startScale,minScale,exitDelay,exitFadeMs}=layer;
+        const progress=(t,d)=>t<0?0:d?Math.min(1,t/d):1;
+        const ease=t=>(1-Math.cos(Math.PI*t))/2;
+        const time=position-delay;
+        const alpha=entering?Math.sin(progress(time,fadeMs)*Math.PI/2):leaving?1-progress(position-exitDelay,exitFadeMs):1;
+        if(!alpha)return;
+        const factor=entering?startScale+(minScale-startScale)*ease(progress(time,shrinkMs))
+            +(1-minScale)*ease(progress(time-shrinkMs,expandMs)):1;
+        const scale=layer.scale*factor;
+        ctx.save();ctx.translate(x,y);ctx.rotate(position/(seconds*1000)*Math.PI*2);ctx.globalAlpha=alpha;
+        ctx.drawImage(img,-img.naturalWidth*scale/2,-img.naturalHeight*scale/2,img.naturalWidth*scale,img.naturalHeight*scale);
+        ctx.restore();
     }
     function paint(ms) {
         if (!options || dead) return;
@@ -100,6 +129,7 @@ export function createPreview(host, state, style, eventId, context, before, page
         const t=hasDim() && dimMs ? Math.min(1,position/dimMs):1;
         shade(dimFrom*(1-t)+(page.backgroundDim??0)*t);
         if (portrait && rect) ctx.drawImage(portrait,rect.x,rect.y,rect.width,rect.height);
+        fog.forEach(drawSmoke);
         if (show.checked && (options.showText || position>=options.totalDuration)) {
             ctx.fillStyle='rgba(27,36,51,.92)';ctx.fillRect(60,514,1160,178);
             ctx.fillStyle=({quote:'#ffe2ec',user:'#dcecff'})[page.speaker]??'#f2eee7';
@@ -108,18 +138,18 @@ export function createPreview(host, state, style, eventId, context, before, page
     }
     let radial;
     function stop() {
-        cancelAnimationFrame(ticket);running=false;pause.textContent='続きから';
+        silence?.();silence=undefined;cancelAnimationFrame(ticket);running=false;pause.textContent='続きから';
     }
     function start(from=0) {
         stop(); if(!total || dead) return;
-        paint(from); running=true;pause.textContent='一時停止';
+        paint(from); sound();running=true;pause.textContent='一時停止';
         let last=performance.now(), hold=0;
         function tick(now) {
             if(dead || !running) return;
             const dt=Math.max(0,now-last);last=now;
             if (position<total) paint(position+dt*Number(speed.value));
             else if(!loop.checked) return stop();
-            else if((hold+=dt)>=400) {hold=0;paint(0);}
+            else if((hold+=dt)>=400) {hold=0;paint(0);sound();}
             ticket=requestAnimationFrame(tick);
         }
         ticket=requestAnimationFrame(tick);
@@ -131,7 +161,10 @@ export function createPreview(host, state, style, eventId, context, before, page
         const room=info=>info && info.r.height<info.img.naturalHeight-.001;
         const transitionEnd=room(next)?options.totalDuration:options.duration;
         options.totalDuration=transitionEnd;
-        total=Math.max(transitionEnd,hasDim()?dimMs:0);
+        if(smokeImages.length)fog=layout(entering?page.smogSettings:{...context.previousSmoke,
+            ...(leaving?Object.fromEntries(Object.entries(page.smogSettings??{}).filter(([k])=>k.startsWith('exit'))):{})});
+        const smokeTimes=fog.map(l=>entering?[l.delay,Math.max(l.fadeMs,l.shrinkMs+l.expandMs)]:leaving?[l.exitDelay,l.exitFadeMs]:[0,0]);
+        total=Math.max(transitionEnd,hasDim()?dimMs:0,...smokeTimes.map(([a,b])=>a+b),...clips.map(clipTime));
         get('[data-mode]').textContent=transitions[options.type];
         scrub.max=total;
         play.disabled=pause.disabled=scrub.disabled=!total;
@@ -146,13 +179,19 @@ export function createPreview(host, state, style, eventId, context, before, page
         track(transitions[options.type],0,options.duration);
         if(room(next)) track('上下振動',options.shakeStartMs,options.shakeDurationMs);
         if(hasDim())track('暗さ',0,dimMs);
-        const messages=[];
+        smokeTimes.forEach(([a,b],i)=>track('煙 '+(fog.length-i)+(entering?' 出現':' 消去'),a,b));
+        clips.forEach(c=>track('♪ '+c.id,0,clipTime(c)));
+        const messages=clips.map(c=>c.error).filter(Boolean);
+        if(smokeImages.some(x=>!x))messages.push('煙の画像が読み込めません。');
+        if(battle)messages.push('戦闘背景 '+battle.file);
         if(before?.background && page.background)messages.push(before.background.split('/').at(-1)+' → '+page.background.split('/').at(-1));
-        if(!before?.background || !page.background) messages.push('前後の背景が揃うページで切り替えを再生できます。');
+        if(!battle && (!before?.background || !page.background)) messages.push('前後の背景が揃うページで切り替えを再生できます。');
         if(options.shakeDurationMs && !room(next))messages.push('切り替え先に上下の余白がありません。背景・スチルの切り取り設定を確認してください。');
         if(before?.background&&!prev || page.background&&!next || page.portrait&&!portrait) messages.push('読み込めない画像があります。');
-        note.textContent=messages.join(' ')+'　本文・立ち絵は目安です。煙と音声は再生しません。';
+        note.textContent=messages.join(' ')+'　本文・立ち絵は目安です。BGM・ボイスは対象外です。';
         if(!total)stop();
+        else if(wasRunning&&clips.length&&lastLimit!==page.seDurationMs)sound();
+        lastLimit=page.seDurationMs;
         if(total && (replay || !oldTotal && loop.checked) && !wasRunning) start();
         else paint(end?total:position);
     }
@@ -162,21 +201,31 @@ export function createPreview(host, state, style, eventId, context, before, page
     pause.onclick=()=>running?stop():start(position>=total?0:position);
     scrub.oninput=()=>{stop();paint(+scrub.value);};
     loop.onchange=()=>{state.loop=loop.checked;if(loop.checked&&!running)start();};
-    speed.onchange=()=>state.speed=speed.value;
+    speed.onchange=()=>{state.speed=speed.value;if(running)sound();};
     show.onchange=()=>{state.text=show.checked;paint(position);};
     async function load() {
         const id=page.portrait?.replace(/\.png$/i,'');
-        const [config,oldImg,newImg,actor,model]=await Promise.all([context.config,image(before?.background),image(page.background),
-            image(id && 'character/'+id+'.png'),id && context.portraits()]);
-        if(dead)return;
-        function info(img,file) {
-            if(img)return {img,r:sourceRect(img.naturalWidth,img.naturalHeight,frameSetting(config.framing,file,'conversation:'+eventId))};
+        if(context.smoke){
+            const {defaults,layers}=await context.smoke;
+            layout=o=>smogLayout(o,W,defaults,layers);
         }
-        prev=info(oldImg,before?.background);next=info(newImg,page.background);
+        if(!page.background || !before?.background)battle=await context.battle?.();
+        if(dead)return;
+        const old=before?.background || battle?.file, current=page.background || battle?.file;
+        const [config,oldImg,newImg,actor,model,images,tracks]=await Promise.all([context.config,image(old),image(current),
+            image(id && 'character/'+id+'.png'),id && context.portraits(),
+            page.smog||before?.smog?Promise.all(layout().map(l=>image(l.file))):[],
+            page.se?.length?soundClips(page.se,await context.sounds()):[]]);
+        if(dead)return;
+        smokeImages=images;clips=tracks;audio.disabled=!clips.length;
+        function info(img,file) {
+            if(img)return {img,r:sourceRect(img.naturalWidth,img.naturalHeight,frameSetting(config.framing,file,battle?.file===file?'battle:'+battle.key:'conversation:'+eventId))};
+        }
+        prev=info(oldImg,old);next=info(newImg,current);
         portrait=actor;
         if(actor) rect=portraitGameRect(actor,portraitValues(id,model),{...config,player:{...config.player,x:145}});
         ready=true;update(state.loop);
     }
     load().catch(error=>{if(!dead)note.textContent=error.message;});
-    return {update,redraw:()=>paint(position),dispose(){dead=true;stop();}};
+    return {update,seek(ms){stop();paint(ms);},replay:()=>start(),redraw:()=>paint(position),dispose(){dead=true;stop();}};
 }

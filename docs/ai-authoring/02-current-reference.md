@@ -359,6 +359,7 @@ export interface ConversationPage {
     speaker: 'quote' | 'narration' | 'user';
     portrait?: string;
     smog?: boolean;
+    smogSettings?: ConversationSmogSettings;
     backgroundDim?: number;
     background?: string;
     backgroundTransition?: ConversationBackgroundTransition;
@@ -2011,7 +2012,7 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 
 ## 参照元と更新
 
-ソース指紋: `f17ab4faf42089a2c806514231e45f6903f3e4806aec9ed3756294eeaa90fd5e`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `8b428db8ee2f49608622e6ca564c7b6125b947b7dc4204ceb8eff9181ce7b443`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -2021,15 +2022,15 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | docs/manual/audio.md | 6be1a2072e26e92b8e2949d9d1171109e8d1b90f2f1c1e77e842187ec59ebc20 |
 | docs/manual/cards.md | 98284b2e475593d09c0bf7561288f6cfe2fd8501a6f9cba2dd5eab74970f1d74 |
 | docs/manual/combatants.md | 5b895bf8c6687f6f990c30526208260b27df2a324ad001bf0b17703e96bdc6ab |
-| docs/manual/editor.md | 9f230b774f234c7c1df0df3a83d4b8e254663a5043ab62ee767a75714a4ce57f |
+| docs/manual/editor.md | 66baf9795493905a66f8a33feae49811a6892b94d2ec44d2477528b84c677cea |
 | docs/manual/effects.md | 67fc4705912cf2cf4cfecef00e2aa751afe45bfa62f6918bd987d6df3409c20f |
-| docs/manual/events.md | 4d7ab535df4b7bf0ea139c589256141127b2500d17af2daa0d96389481fb7a2f |
+| docs/manual/events.md | a1adcb624a9cec89d78d0d864ecc2fe7fcb40f01857c2dee175cbe14268c915c |
 | docs/manual/presentation.md | f55d08cc0ceb57f1be776ff8aa2fc19d673083ce591942d2e2aa02b84842ef94 |
 | src/data/bgm.ts | 28fd5367393b9759400a36da7b576ab5de746ae2c6298cb7d753aeb7486da460 |
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
 | src/data/cards.ts | 44c18b08aafec2264752c7d34df87b43aa7521239305cbf026206ec76c6f2be6 |
-| src/data/conversationTransitions.ts | e3228b61c76553aa952d1264b32ecbb0208d3b16726050035db688869dc27b33 |
-| src/data/conversations.ts | 8cc14333b867986b550e65aef5b13307e876dc64a1eeafb324dbf3fde43c3a93 |
+| src/data/conversationTransitions.ts | b573d60e545f5e1079b0289d7436bc0f8c299a301360d010adf758a769285ccf |
+| src/data/conversations.ts | ce9b0a03aed1b14c109bbd53626cbdec7313e7d6f4d40c232aee4818f6bdeae6 |
 | src/data/effectBuilders.ts | a1477c8803209dfbe9977255d011ae6ab7be4cbe10c65c22330ab5c3e49da2ef |
 | src/data/enemies.ts | 5e1a692589398a8b240e1fab3695fdfb05217c0e164cac74c5653bc90dfc5e27 |
 | src/data/eventBattles.ts | 42b1e741e7974ca1f7b7c99a008c3eed5eed609a5f98817736c40232735af07b |
@@ -2037,7 +2038,7 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | src/data/playerStates.ts | f031985aa216f674fa823b9ed67edf6b6caacac5694912d27460b87a67ccfd31 |
 | src/data/portraitTouch.ts | 7cfb354296094b1c758dc7bae226d9b3c1028538a31a606c6d2f041a4043984b |
 | src/data/relics.ts | b6cb32ca2a111409d6a3315a29896e6d955a0c0951c5dd25e9ea4e9b2e98c8f9 |
-| src/data/soundEffects.ts | d4ada45e3f60b6cf97b7910b000b6eaf57504d41d879800daed42911a792e2e6 |
+| src/data/soundEffects.ts | 7d51aace9d662cd2bd79f2b1d14d45ef08e2acd234d1c28f95b9d233838f8f05 |
 | src/data/statuses.ts | d3f7199fc4dbb0f8e6e5ac64530f3e2931e10fa9ae2e42a606ed25f069cb8dcd |
 | src/models/bgm.ts | e1f0837cba52009d09dfb0b6c742f6146e268cdfe25d7cb5b3f30ebafa158171 |
 | src/models/comboRules.ts | c7804360e27ea2af1d1731a83ec288654ce52930ed29a91fe836e4100423bdf5 |
@@ -2053,4 +2054,4 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | src/scenes/BattleScene.ts | 0eff9745a6a8939f796a631a1756f03d9f7ca8579458ea694d98ae3ef6277946 |
 | src/scenes/DefeatEventScene.ts | bbd1968bff682e83ba2a4b27ee4a953b22a5d2305de795cea8e6775a64138229 |
 | src/ui/battleLogStyle.ts | ff5526c7c6a9d7b3a712f394076fd35949b1ffd68782d8df12f269177756d88c |
-| src/ui/conversation.ts | 84fbca53fdf4d0f47ba663567ae8ca0a5797e511f31f3f8ece908eff4cdfcf91 |
+| src/ui/conversation.ts | 31e545f22c6d7bf6c0ece8446e587486c6c9c863d36caf73f6ad0bbdd3812f00 |

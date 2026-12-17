@@ -1,4 +1,4 @@
-import { CONVERSATION_TRANSITIONS as STYLE, type ConversationBackgroundTransition } from '../data/conversationTransitions';
+import { SMOG_DEFAULTS, SMOG_LAYERS, type ConversationSmogSettings, CONVERSATION_TRANSITIONS as STYLE, type ConversationBackgroundTransition } from '../data/conversationTransitions';
 
 export function backgroundTransitionSettings(config: ConversationBackgroundTransition, style = STYLE) {
   const duration = config.type === 'cut' ? 0 : Math.max(0, config.duration ?? style.durations[config.type]);
@@ -42,4 +42,17 @@ export function backgroundShakeY(phase: number, style = STYLE) {
     return a.y + (b.y - a.y) * t * t * (3 - 2 * t);
   }
   return 0;
+}
+
+export function smogLayout(settings: ConversationSmogSettings = {}, width = 1280, defaults = SMOG_DEFAULTS, layers = SMOG_LAYERS) {
+  const o = { ...defaults, ...settings };
+  const scale = width / 1920 * o.scale;
+  return layers.map((layer, index) => {
+    const frontIndex = layers.length - 1 - index;
+    const dx = o.mirrorX ? -layer.x * scale - frontIndex * 10 * o.scale : layer.x * scale;
+    return { ...layer, scale, x: o.anchorX + dx, y: o.anchorY + layer.y * scale,
+      delay: o.delayMs + frontIndex * o.intervalMs,
+      fadeMs: o.fadeMs, shrinkMs: o.shrinkMs, expandMs: o.expandMs,
+      exitDelay: o.exitDelayMs + index * o.exitIntervalMs, exitFadeMs: o.exitFadeMs };
+  });
 }

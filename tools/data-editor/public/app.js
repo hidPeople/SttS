@@ -1,3 +1,8 @@
+import {ruleEditor} from './rule-editor.js';
+import {visualEditor} from './visual-settings.js';
+import { soundEditor } from './sound-library.js';
+import { priorityEditor } from './priority-editor.js';
+import { orderedDeclarations, outlineTitle, entryTitle, readExpanded, rememberExpanded } from './editor-outline.js';
 import { conversationEditor } from './conversation-editor.js';
 import { child, lineText } from './conversation-fields.js';
 import { displayName, groupTitle, overview, resultPreview } from './data-overview.js';
@@ -26,9 +31,10 @@ let catalog, model, file, declaration, entry = null, focused = null, fullFile = 
 let spriteFrame = 0, spriteAnimation = 0;
 let spriteChecker;
 let branchTab;
-let voiceTab, frameTab, releaseConversation;
+let voiceTab, frameTab, releaseConversation, activeStudio;
 const rawForms = new Set();
 function closeConversation(){
+    activeStudio?.dispose();activeStudio=undefined;
     releaseConversation?.();releaseConversation=undefined;
     document.querySelector('main').classList.remove('cv-mode','cv-code');
 }
@@ -231,7 +237,8 @@ async function saveLiteral(n, value, wrap, key, context, target) {
     updateCodeState();
     renderTabs();
     if (isSpriteTab()) renderSprite(chosen());
-    resultPreview($('sprite'),declaration,model,entry);
+    activeStudio?.update(n);
+    if(!activeStudio)resultPreview($('sprite'),declaration,model,entry);
     notice('下書きを保存しました。全体検証は「入力内容整合チェック」または「ビルドして適用」で行います。');
 }
 function renderDiagnosticLinks(host, diagnostics) {
@@ -432,10 +439,10 @@ function field(n, key, context = {}, property, depth = 0) {
     const fieldLabels = { kind: '種類', target: '対象', amount: '数値', operator: '判定', relicId: 'レリック', status: '状態異常', value: '比較値', en: '英語 (en)', ja: '日本語 (ja)', text: 'テキスト文', flavors: 'フレーバー', conditions: '条件', displayNameRules: '条件付きカード名', enemyTrait: '敵の性質', enemyTraits: '敵の性質（複数）', parts: '対象部位', bodyPartStatusKinds: '状態種別', playerState: 'プレイヤー状態' };
     const portraitLabel = declaration === 'PORTRAIT_FACTORS'
         ? ({ priority: '優先順', type: '分類', ...groupNames })[key] : undefined;
-    title.append(element('span', portraitLabel ?? fieldLabels[key] ?? key));
+    title.append(element('span', portraitLabel ?? fieldLabels[key] ?? entryTitle(declaration,key,outlineTitle(key),catalog.refs)));
     const tip = element('span', '?', 'tip');
     tip.tabIndex = 0;
-    tip.dataset.help = explain(key, schema(n), property, declaration);
+    tip.dataset.help = explain(key, schema(n), property, declaration, title.firstChild.textContent);
     title.append(tip);
     if (property && !property.optional)
         title.append(element('span', '必須', 'required'));
@@ -894,6 +901,14 @@ function openBranchPlacement(id) {
         notice(edit.id + ' の配置を編集中です。');
     });
 }
+document.addEventListener('wheel',event=>{
+    if(event.ctrlKey||event.shiftKey||Math.abs(event.deltaX)>=Math.abs(event.deltaY))return;
+    const tabs=event.target.closest('#tabs,.cv-strip,.branch-images,[data-wheel-strip]');
+    if(!tabs)return;
+    if(tabs.scrollWidth<=tabs.clientWidth)return;
+    event.preventDefault();
+    tabs.scrollLeft+=event.deltaY*(event.deltaMode===1?24:event.deltaMode===2?tabs.clientWidth:1);
+},{passive:false});
 function renderList() {
     const list = $('declarations');
     list.replaceChildren();
@@ -903,21 +918,46 @@ function renderList() {
         checker.dataset.help = '任意の画像を再生して確認する専用画面を開きます。本体や下書きには保存しません。';
         list.append(checker);
     }
-    for (const d of model.declarations) {
+    for (const d of orderedDeclarations(model.declarations)) {
         const n = unwrap(d.node);
         const entries = n.entries?.filter(e => e.key).map(e => ({ key: e.key, node: e.node })) ?? n.items?.map((node, i) => ({ key: String(i), node })) ?? [];
-        if (!search || d.name.toLowerCase().includes(search) || entries.some(e => e.key.toLowerCase().includes(search) || e.node.source.toLowerCase().includes(search) || displayName(d.name,e.key,e.node,model).toLowerCase().includes(search))) {
-            list.append(navigationButton(`${d.template ? '⚙ ' : ''}${groupTitle(d.name) ?? d.name}`, async () => { confirmCodeNavigation(); declaration = d.name; entry = null; fullFile = false; focused = null; render(); }, `group ${declaration === d.name && entry === null ? 'active' : ''}`));
-            for (const e of entries) {
-                const label=displayName(d.name,e.key,e.node,model);
-                if (search && !`${label} ${e.key} ${e.node.source}`.toLowerCase().includes(search))
-                    continue;
+        const title=outlineTitle(d.name);
+        const labelFor=e=>entryTitle(d.name,e.key,displayName(d.name,e.key,e.node,model),catalog.refs);
+        const match=!search || (d.name+' '+title).toLowerCase().includes(search);
+        const visible=match?entries:entries.filter(e=>(labelFor(e)+' '+e.key+' '+e.node.source).toLowerCase().includes(search));
+        const expanded=!!search || readExpanded(file,d.name);
+        if (match || visible.length) {
+            const head=element('div',undefined,'outline-row');
+            const toggle=()=>{
+                if(search)return;
+                const top=editorSidebar.scrollTop;
+                rememberExpanded(file,d.name,!expanded);
+                renderList();updateWriteLock();
+                editorSidebar.scrollTop=top;
+            };
+            if(entries.length){
+                const arrow=element('button',expanded?'▾':'▸','outline-toggle');
+                arrow.onclick=toggle;
+                arrow.dataset.help=search?'検索中は一致した項目を表示します。':expanded?'この一覧を折りたたみます。':'この一覧を開きます。';
+                arrow.setAttribute('aria-expanded',String(expanded));
+                arrow.setAttribute('aria-label',title+(expanded?'を折りたたむ':'を開く'));
+                arrow.disabled=!!search;head.append(arrow);
+            }
+            const group=navigationButton((d.template?'⚙ ':'')+title+(entries.length?'  ('+visible.length+')':''),async()=>{
+                confirmCodeNavigation();
+                if(!search&&entries.length&&!expanded)rememberExpanded(file,d.name,true);
+                declaration=d.name;entry=null;fullFile=false;focused=null;render();
+            },'group '+(declaration===d.name&&entry===null?'active':''));
+            if(title!==d.name)group.append(element('small',d.name,'entry-id'));
+            head.append(group);list.append(head);
+            if(expanded)for (const e of visible) {
+                const label=labelFor(e);
                 const b = navigationButton(label, async () => { confirmCodeNavigation(); declaration = d.name; entry = e.key; fullFile = false; focused = null; render(); }, `entry ${declaration === d.name && entry === e.key ? 'active' : ''}`);
                 if(label!==e.key)b.append(element('small',e.key,'entry-id'));
                 list.append(b);
             }
         }
-        if (d.name === declaration && !d.template && (schema(n).index || ['STATUS_DESCRIPTIONS', 'CARD_CATEGORY_COLORS'].includes(d.name))) {
+        if (d.name === declaration && (expanded || !entries.length) && (match || visible.length) && !d.template && (schema(n).index || ['STATUS_DESCRIPTIONS', 'CARD_CATEGORY_COLORS'].includes(d.name))) {
             list.append(button('＋ 新規データ', async () => { if (codeDirty)
                 throw Error('TypeScript入力を先にフォームへ反映してください。'); const key = await askKey(n, 'newEntry'); if (key === null)
                 return; const s = schema(n), type = s.index ?? s.properties?.[0]?.schema; let source = defaultSource(type);
@@ -969,8 +1009,8 @@ function renderContent() {
     duplicateStarts = duplicateIdentifierStarts(model);
     renderTabs();renderList();renderDrift();
     $('filename').textContent=file;
-    $('heading').textContent=checker?'素材用スプライトチェッカー':entry??groupTitle(declaration)??declaration;
-    form.replaceChildren();
+    $('heading').textContent=checker?'素材用スプライトチェッカー':entry!==null?entryTitle(declaration,entry,entry,catalog.refs):outlineTitle(declaration);
+    form.replaceChildren();form.classList.remove('se-panel');
     document.querySelectorAll('.workspace-title .mode-control').forEach(e=>e.remove());
     if(checker){renderSprite(null);updateWriteLock();return;}
     const n=chosen(), target=model;
@@ -980,13 +1020,27 @@ function renderContent() {
     });
     const index=entry===null && groupTitle(declaration) && n?.entries;
     const mode=declaration+(script?':page':':index');
-    const custom=(script||index) && !rawForms.has(mode);
+    const sounds=declaration==='SE_FILES',priority=declaration==='PORTRAIT_FACTORS'&&entry===null&&!!child(n,'priority')?.items;
+    const rule=entry!==null&&['CARD_DEFINITIONS','STATUS_DESCRIPTIONS','RELIC_DEFINITIONS'].includes(declaration)&&object(n)?.entries;
+    const visual=['PORTRAIT_TOUCH','CONVERSATION_TRANSITIONS'].includes(declaration);
+    const custom=(script||index||sounds||priority||rule||visual) && !rawForms.has(mode);
     const toolbar=document.querySelector('.workspace-title');
-    if(script||index)toolbar.append(navigationButton(custom?'詳細フォーム':script?'会話エディター':'一覧表示',()=>{
+    if(script||index||sounds||priority||rule||visual)toolbar.append(navigationButton(custom?'詳細フォーム':script?'会話エディター':rule?'効果エディター':visual?'動作プレビュー':'一覧表示',()=>{
         if(custom)rawForms.add(mode);else rawForms.delete(mode);
         render();
     },'mode-control'));
-    if(custom && script) {
+    if(custom && (rule||visual)){
+        main.classList.add('cv-mode');
+        document.querySelector('.workspace').scrollTop=0;
+        toolbar.append(navigationButton('TypeScript',()=>main.classList.toggle('cv-code'),'mode-control'));
+        const options={model,node:n,group:declaration,entry,catalog,api,
+            readModel:stem=>session.read('src/data/'+stem+'.ts',name=>api('file?file='+encodeURIComponent(name))),
+            write:(node,source)=>guard(()=>replace(node,source(),target)),
+            save:(node,value,wrap,key)=>queueLiteral(()=>saveLiteral(node,value,wrap,key,{declaration},target),wrap,node,target,value),
+            detail:(part,key)=>field(part,key,{},undefined,0),
+            artwork:()=>navigate(()=>goToDefinition({file:'src/data/cardAppearance.ts',declaration:'CARD_ARTWORK',entry,name:entry}))};
+        activeStudio=rule?ruleEditor(form,options):visualEditor(form,options);
+    } else if(custom && script) {
         document.querySelector('.workspace').scrollTop=0;
         main.classList.add('cv-mode');
         $('heading').textContent=displayName(declaration,entry,n,model);
@@ -999,13 +1053,22 @@ function renderContent() {
             save:(node,value,wrap,key)=>queueLiteral(()=>saveLiteral(node,value,wrap,key,{declaration:'CONVERSATIONS'},target),wrap,node,target,value),
             structural:(node,source)=>guard(()=>replace(node,source(),target))
         });
+    } else if(custom && sounds) {
+        releaseConversation=soundEditor(form,model,catalog,entry,(source,id)=>guard(async()=>{
+            if(codeDirty)throw Error('TypeScript入力を先に反映してください。');
+            const updated=source();
+            await saveSource(updated,undefined,target);
+            if(file===target.file&&declaration==='SE_FILES'){entry=id;render();}
+        }),()=>$('refresh').click());
+    } else if(custom && priority) {
+        priorityEditor(form,model,n,catalog.refs,groupNames,(node,source)=>guard(()=>replace(node,source(),target)));
     } else if(custom && index) {
         overview(form,declaration,n,model,key=>navigate(()=>{entry=key;fullFile=false;focused=null;render();document.querySelector('.workspace').scrollTop=0;}));
     } else if(n)form.append(field(n,entry??declaration,{},undefined,0));
     else form.append(element('p','このファイルには通常のデータ宣言がありません。ファイル全体のTypeScript入力で編集できます。'));
-    renderCardTextPreviewButton(n);setCode(focused??n);renderIssues([...(model.diagnostics??[]),...(model.issues??[])]);
+    if(!custom)renderCardTextPreviewButton(n);setCode(focused??n);renderIssues([...(model.diagnostics??[]),...(model.issues??[])]);
     renderSprite(n);
-    resultPreview($('sprite'),declaration,model,entry);
+    if(!activeStudio)resultPreview($('sprite'),declaration,model,entry);
     if(main.classList.contains('cv-mode') && (codeDirty || model.issues?.length || model.diagnostics?.length))main.classList.add('cv-code');
     updateWriteLock();
 }
@@ -1029,7 +1092,7 @@ async function load(next, { preserveSelection = false } = {}) {
         const exists = n.entries?.some(e => e.key === entry) || n.items?.some((_, i) => String(i) === entry);
         if (entry !== null && !exists) entry = null;
     } else if (!keepChecker) {
-        declaration = (file.endsWith('/types.ts') ? model.declarations.find(d => d.typeDefinition)?.name : null) ?? model.declarations.find(d => d.exported)?.name ?? model.declarations[0]?.name;
+        declaration = (file.endsWith('/types.ts') ? model.declarations.find(d => d.typeDefinition)?.name : null) ?? (typeof orderedDeclarations==="function"?orderedDeclarations(model.declarations):model.declarations).find(d => d.exported)?.name ?? model.declarations[0]?.name;
         entry = null;
     }
     focused = null;fullFile = false;codeNeedsRefresh = false;render();notice(file + ' を読み込みました。');return true;
@@ -1425,6 +1488,7 @@ function showHelp(target) {
     if (!owner || owner.closest('#declarations, #portrait-branches, #voice-review, #background-frames, .cv-editor, .data-overview')) return hideHelp();
     const host = owner.closest('dialog') ?? document.body;
     if (hoverHelp.parentElement !== host) host.append(hoverHelp);
+    if(!owner.dataset.help && owner.closest('.se-panel,.priority-panel,.cv-editor') && !buttonDescriptions[owner.textContent.trim()])return hideHelp();
     const text = owner.dataset.help ?? buttonDescriptions[owner.textContent.trim()] ?? `${owner.textContent.trim()}：${owner.closest('#tabs') ? 'このデータ種別を表示します。' : owner.closest('#declarations') ? 'このデータを編集画面に表示します。' : '選択中の項目に対してこの操作を行います。変更は下書きに保存されます。'}`;
     helpOwner = owner; hoverHelp.textContent = text; hoverHelp.hidden = false;
     const bounds = owner.getBoundingClientRect();

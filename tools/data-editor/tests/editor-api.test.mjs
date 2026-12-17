@@ -66,6 +66,9 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
         }
     }
     await checkModule(url + '/app.js');
+    await checkModule(url + '/shared/portraitTouch.js');
+    await checkModule(url + '/rule-editor.js');
+    await checkModule(url + '/visual-settings.js');
     await checkModule(url + '/shared/conversationTransition.js');
     await checkModule(url + '/data/conversationTransitions');
     assert.ok(visited.has(url + '/conversation-preview.js'));
@@ -100,7 +103,21 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     const base = await fs.readFile(path.join(root, file), 'utf8');
     const id = 'Succubus_normal_idle_1';
     const png = await (await import('sharp')).default({ create: { width: 6, height: 9, channels: 4, background: 'white' } }).png().toBuffer();
-    assert.deepEqual((await api('catalog')).assets, []);
+    const initialCatalog=await api('catalog');
+    const tip=await api('definition-preview',{group:'STATUS_DESCRIPTIONS',entry:'Starvation',initial:true});
+    assert.match(tip.variants[0].ja,/飢餓/);
+    assert.deepEqual(initialCatalog.assets, []);
+    assert.equal(initialCatalog.refs.cards.find(c=>c.key==='strike').english,'Strike');
+    await fs.mkdir(path.join(root,'assets/se'));
+    await fs.mkdir(path.join(root,'assets/image/overlay'));
+    await fs.writeFile(path.join(root,'assets/se/test.mp3'),voiceBytes);
+    await fs.writeFile(path.join(root,'assets/image/overlay/title_smog1.png'),png);
+    assert.deepEqual((await api('catalog')).seFiles,['test.mp3']);
+    const seResponse=await fetch(url+'/se-asset?name=test.mp3');
+    assert.equal(seResponse.headers.get('content-type'),'audio/mpeg');
+    assert.deepEqual(Buffer.from(await seResponse.arrayBuffer()),voiceBytes);
+    assert.equal((await fetch(url+'/se-asset?name=../test.mp3')).ok,false);
+    assert.equal((await fetch(url+'/asset?name=overlay/title_smog1.png')).status,200);
     await fs.mkdir(path.join(root, 'assets/sprite'));
     await fs.writeFile(path.join(root, 'assets/sprite/test.png'), png);
     await fs.writeFile(path.join(root, 'assets/image/character', id + '.png'), png);
@@ -185,6 +202,12 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     const invalid = await fetch(`${url}/api/analyze`, { method: 'POST', headers: { 'X-Editor-Token': token }, body: JSON.stringify({ file, source: 'const broken = {', previousHash: model.sourceHash }) });
     assert.equal(invalid.status, 400);
     assert.equal((await api('file?file=' + file)).source, model.source);
+    const {editSound}=await import('../public/sound-library.js');
+    const soundFile='src/data/soundEffects.ts';
+    const sounds=await api('file?file='+soundFile);
+    const edited=await api('analyze',{file:soundFile,source:editSound(sounds,'sampleAdded',['test'],.45),previousHash:sounds.sourceHash});
+    assert.ok(edited.refs.soundEffects.some(s=>s.key==='sampleAdded'));
+    assert.deepEqual(edited.diagnostics??[],[]);
     const result = await api('apply', { build: false });
     assert.equal(result.ok, true); // Fixture has no build script: this proves no build was attempted.
     assert.equal(await fs.readFile(path.join(root, file), 'utf8'), model.source);

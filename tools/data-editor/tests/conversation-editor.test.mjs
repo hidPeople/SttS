@@ -80,3 +80,40 @@ test('overview rows describe the configured results and expose their Japanese na
         if(file==='cards')assert.deepEqual(summary(name,rows.find(e=>e.key==='strike').node),[1,'スターター',['攻撃']]);
     }
 });
+
+import {soundTable,editSound} from '../public/sound-library.js';
+import {orderedDeclarations,entryTitle} from '../public/editor-outline.js';
+import {movePriority,prioritySource} from '../public/priority-editor.js';
+import {referenceSignature} from '../literal-edit.mjs';
+
+test('new sound and mix can be saved together without losing other aliases or trigger rules',()=>{
+    const file='src/data/soundEffects.ts', se=analyze(program,root,file);
+    const sounds=soundTable(se);
+    assert.equal(sounds.sigil.files.length,3);
+    assert.deepEqual(sounds.tvNoise.files,['se_tv_za-za-']);
+    const source=editSound(se,'extraSample',['first','second'],.34);
+    assert.notEqual(referenceSignature(source),referenceSignature(se.source));
+    assert.ok(source.includes("extraSample: ['first', 'second']"));
+    assert.match(source,/extraSample: { gain: 0.34 }/);
+    assert.equal(ts.createSourceFile(file,source,ts.ScriptTarget.Latest).parseDiagnostics.length,0);
+    assert.match(editSound(se,'hover',['hover-B-soft'],.7),/hover: { group: 'hover', gapMs: 100, repeatGain: 0.75, gain: 0.7 }/);
+    assert.throws(()=>editSound(se,'../bad',[],1));
+});
+test('card artwork is the first editable section with names in both languages',()=>{
+    const art=analyze(program,root,'src/data/cardAppearance.ts');
+    assert.equal(orderedDeclarations(art.declarations)[0].name,'CARD_ARTWORK');
+    assert.equal(entryTitle('CARD_ARTWORK','strike','strike',{cards:[{key:'strike',label:'ストライク',english:'Strike'}]}),'ストライク · Strike');
+});
+test('group and factor drops are independent, respect types and retain both status rows',()=>{
+    const m=analyze(program,root,'src/data/portraitFactors.ts');
+    const list=child(m.declarations[0].node,'priority');
+    const groups=list.items.map(node=>({...literal(node),node}));
+    assert.equal(movePriority(groups,{row:1,item:0},{row:2,item:1}),groups);
+    const updated=movePriority(groups,{row:1,item:0},{row:3,item:0});
+    const moved=movePriority(updated,{row:2},{row:0});
+    assert.equal(moved[0].type,'connections');
+    assert.equal(moved[3].factors[0],groups[1].factors[0]);
+    assert.equal(moved[2].factors.length,groups[1].factors.length-1);
+    const result=syntax(prioritySource(list,m.source,moved));
+    assert.equal(result.elements.length,groups.length);
+});

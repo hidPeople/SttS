@@ -2,9 +2,7 @@ import type { AttackAttribute, BattleEventContext, StatusDefinition, StatusEffec
 import { statusUsesTurns } from '../models/statusCountUnit';
 
 // D案「厚みのある鼓動」。数字は二拍目までの間隔（ミリ秒）。
-const heartbeatFiles = (type: 'sigil' | 'blackLove') =>
-  [160, 180, 200].map(gap => `${type}-smooth-${gap}`);
-const sigilFiles = heartbeatFiles('sigil');
+const sigilFiles = ['sigil-smooth-160', 'sigil-smooth-180', 'sigil-smooth-200'];
 
 // assets/se のファイル名（拡張子なし）。重ねる技も同じ素材を共有する。
 export const SE_FILES = {
@@ -26,7 +24,7 @@ export const SE_FILES = {
   blockGuard: 'parry-B', blockBreak: 'fracture-B',
   strike: 'strike-B', crescent: 'use-C', slice: 'use-D',
   overflowA: 'epDrops-A', overflow: 'epDrops-C', overflowD: 'epDrops-D',
-  sigil: sigilFiles, orgasmSigil: sigilFiles, blackLove: heartbeatFiles('blackLove'),
+  sigil: sigilFiles, orgasmSigil: sigilFiles, blackLove: ['blackLove-smooth-160', 'blackLove-smooth-180', 'blackLove-smooth-200'],
   love: 'love-A', loveMany: 'love-B',
   fizz: 'aphrodisiacMucus-A', thick: 'aphrodisiacMucus-C', magic: 'aphrodisiacMucus-D',
   splash: 'pounceWet-A', waterBag: 'pounceWet-B', heavySplash: 'pounceWet-C',
@@ -197,7 +195,7 @@ type Mix = { orgasmOnly?: boolean; group?: string; gapMs?: number; gain?: number
 const hover: Mix = { group: 'hover', gapMs: 100, repeatGain: 0.75 };
 export const SE_MIX: Partial<Record<SoundEffect, Mix>> = {
   newGameStroke: { gain: 0.83, repeatGain: 0.59, gapMs: 0 },
-  hover, handHover: hover, galleryStep: { gapMs: 0, repeatGain: 0.8 },
+  hover: hover, handHover: hover, galleryStep: { gapMs: 0, repeatGain: 0.8 },
   confirm: { gain: 0.30 }, back: { gain: 0.48 }, menu: { gain: 0.32 }, log: { gain: 0.40 },
   hideText: { gain: 0.42 }, showText: { gain: 0.48 }, save: { gain: 0.46 },
   controlOn: { repeatGain: 0.8 }, controlOff: { gain: 0.50 },

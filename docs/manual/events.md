@@ -69,11 +69,18 @@ Extraのイベント一覧へ出す独立イベントは、同じファイルの
 | background | 任意 | assets/image/からの相対パス（例event/example.png）。空欄はページ背景を表示しない |
 | backgroundDim | 任意 | 0通常～1黒。省略0 |
 | smog | 任意 | trueで背景の暗転より手前、会話ウインドウより奥に煙を表示。連続指定で回転を維持し、falseまたは省略で消える。 |
+| smogSettings | 任意 | 煙の配置と出現・消去の時間。下記参照。 |
 | backgroundTransition | 任意 | 次の節。切り替え先ページに置く |
 
 立ち絵を明示したページでは戦闘の立ち絵を一時非表示にし、指定画像を同じ配置規則で表示します。空欄なら戦闘側の立ち絵に影響しません。専用ノベルシーンには元の戦闘立ち絵がありません。背景は戦闘UIより前、立ち絵・会話・設定より後ろです。
 
 本文の色はspeaker別のテーマ色、名前欄は同じ役割に従います。ページの演出時間はCONVERSATION_WINDOW、専用ノベルの開始・終了暗転はNOVEL_PRESENTATION。いずれもmsです。backgroundDimの変更はbackgroundDimDurationで補間します。
+
+### 煙の位置とタイミング
+
+最初の表示ページの smogSettings に anchorX / anchorY（1280×720基準、標準は640、360）、scale（標準1）、mirrorX（標準trueでタイトルと反対側）を指定できます。時間はすべて0以上の整数ミリ秒です。delayMs は表示前の待ち、intervalMs は層間の時間、fadeMs は各層のフェード時間、shrinkMs と expandMs は収縮と拡大の時間です。次のページも smog がオンなら再開始せず、位置も維持します。
+
+初めてオフになるページで exitDelayMs、exitIntervalMs、exitFadeMs を指定すると、消去開始、層間の時間、消えるまでの時間を変更できます。省略した項目は SMOG_DEFAULTS の値を使います。配置・出現の例は `smog: true, smogSettings: { anchorX: 600, intervalMs: 280 }`、消去の例は `smog: false, smogSettings: { exitFadeMs: 180 }` です。
 
 ### 煙が表す「第四の壁」
 
@@ -81,7 +88,7 @@ Extraのイベント一覧へ出す独立イベントは、同じファイルの
 
 プロローグでは、3ターン目の「力が欲しいか？」から「！？」で明るさが戻るまでの一度だけです。最初に声が届く瞬間を際立たせるため、勝利後の会話では繰り返しません。
 
-起動直後のタイトルと `smog` を指定した会話では、各画像の中心を固定し、煙が現れるときに一度縮んでから通常サイズまで広がります。`src/ui/smog.ts` の `layers` で、各層の開始倍率 `startScale` と最小倍率 `minScale` を指定します。どちらも必須で、通常サイズを 1 とした倍率です。手前から `title-smog1`、`title-smog2`、`title-smog3` の順です。会話の途中で煙を消すときは、進行中の拡縮も止まります。他画面からタイトルに戻ったときは通常サイズですぐに表示します。
+起動直後のタイトルと `smog` を指定した会話では、各画像の中心を固定し、煙が現れるときに一度縮んでから通常サイズまで広がります。`src/data/conversationTransitions.ts` の `SMOG_LAYERS` で、各層の開始倍率 `startScale` と最小倍率 `minScale` を指定します。どちらも必須で、通常サイズを 1 とした倍率です。手前から `title-smog1`、`title-smog2`、`title-smog3` の順です。会話の途中で煙を消すときは、進行中の拡縮も止まります。他画面からタイトルに戻ったときは通常サイズですぐに表示します。
 
 ### ページ表示条件
 

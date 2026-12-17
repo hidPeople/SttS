@@ -60,3 +60,15 @@ export function timingFor(type, style, previous) {
     const start = type === 'flash' ? frames.filter((f,i)=>f.alpha === 0 && frames[i+1]?.alpha > 0).at(-1)?.at ?? 0 : 0;
     return {shakeStartMs:Math.round(duration*start), shakeDurationMs:Math.max(500,Math.round(duration*.625))};
 }
+
+// Keep both endpoints anchored in time, with a distinct sample between adjacent nodes.
+export function moveFrame(frames,index,axis,at,value) {
+    const round=(v,places)=>Number(v.toFixed(places));
+    const point=frames[index];
+    if(index>0&&index<frames.length-1){
+        const min=frames[index-1].at+.001,max=frames[index+1].at-.001;
+        if(min<=max)point.at=round(Math.max(min,Math.min(max,round(at,3))),6);
+    }
+    point[axis]=axis==='alpha'?round(Math.max(0,Math.min(1,value)),2):Math.round(value);
+    return point;
+}

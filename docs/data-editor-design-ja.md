@@ -28,6 +28,8 @@ start.cmdとnpm startはlaunch.mjsを起動する。親プロセスはコンソ�
 | public/help.js / field-policy.js | 項目説明、入力刻み・範囲・ID重複スコープ |
 | public/reference-fields.js / diagnostic-navigation.js | 参照先リンク、診断位置から編集箇所への移動 |
 | public/source-format.js / sprite-edit.js | 既存の記法を保ったソース反映 |
+| public/rule-editor.js | 使用・付与・発動条件と効果の編集、日英プレビューの切り替え |
+| public/visual-settings.js | 立ち絵タッチの判定・動作確認と背景切り替えのグラフ操作 |
 | card-text-preview.mjs / portrait-preview-config.mjs | 共通モデルを用いた安全なプレビュー情報 |
 | *-validation.mjs | イベント・素材等の意味検証 |
 | schema-baseline.json | 対応済み構造との比較契約 |
@@ -178,9 +180,9 @@ BattleFlavorLine.conditionsは型から生成する任意のConditionDefinition�
 
 画像からの編集は、最新の配置下書きで参照を解決して配置プレビューを開く。個別配置がない実画像には編集用の行を作る。配置行の登録では他の下書きと元の書式を保持し、画面は返されたソースハッシュで配置モデルのキャッシュを照合する。
 
-会話ページの smog は汎用フォームの任意の真偽値で、素材参照や依存項目はない。煙の表示と切り替えはゲーム側で行う。
+会話ページの smog は表示フラグ、smogSettings は出現と消去の個別指定。プレビューは前ページとの境界で表示・維持・消去を判定し、本体と同じ smogLayout に共通設定の下書きを渡す。
 
-会話ページの se は SE_FILES を参照する配列。汎用フォームが候補・定義移動を提供し、保存時に参照先と seDurationMs（音指定時のみ、正の整数ms）を検証する。ページの効果音再生はゲーム側だけで行う。
+会話ページの se は SE_FILES を参照する配列。汎用フォームが候補・定義移動を提供し、保存時に参照先と seDurationMs（音指定時のみ、正の整数ms）を検証する。プレビューは各IDから音源を選び、SE_MIX の倍率で同時再生する。シーク、速度変更、ループ、破棄時に音も同期する。
 
 ## BGM
 
@@ -190,7 +192,7 @@ SE_MIX の newGameStroke（ニューゲーム解放の筆音）も共通の gain
 
 SE_MIX の intentLoop は汎用数値フォームを使う。保存前に4項目の整数・範囲とループ長に対する重ね時間を検査する。MP3の長さはデコード時に照合し、試聴は別の技別比較ページで行う。
 
-効果音の初期値 defaultSe は他の音量と共通の数値フォーム・検証を使う。soundEffects.ts のカード予約・解除を含む音源、敵選択音、技単位の攻撃音（attackSounds）、EP放出音、状態の付与・解除・発動音、汚れの付着音の対応表（SE_FILES、ENEMY_SELECTION_SOUNDS、statusSoundOverrides、STATUS_REMOVAL_SOUNDS、STATUS_TRIGGER_SOUNDS、OVERLAY_SOUNDS）、SoundCue の候補抽選と重ね音、REPEAT_INTENT_UNTIL_APPLIED の対象状態、防御音の遅延（BLOCK_SOUND_GAP_MS、ミリ秒）はコード側で管理し、BGM選択候補・ボイス区間・プレビューの対象には含めない。
+効果音の初期値 defaultSe は他の音量と共通の数値フォーム・検証を使う。soundEffects.ts のカード予約・解除を含む音源、敵選択音、技単位の攻撃音（attackSounds）、EP放出音、状態の付与・解除・発動音、汚れの付着音の対応表（SE_FILES、ENEMY_SELECTION_SOUNDS、statusSoundOverrides、STATUS_REMOVAL_SOUNDS、STATUS_TRIGGER_SOUNDS、OVERLAY_SOUNDS）、SoundCue の候補抽選と重ね音、REPEAT_INTENT_UNTIL_APPLIED の対象状態、防御音の遅延（BLOCK_SOUND_GAP_MS、ミリ秒）はBGMやボイスとは独立して管理する。効果音タブでは assets/se の MP3 を試聴し、SE_FILES の登録と SE_MIX の倍率変更をまとめて下書きにできる。
 
 bgm.tsは汎用フォームで編集する。reference-fieldsのbgm参照はサーバーの音源一覧と共有し、会話ページと場面割当で曲選択・定義移動を提供する。bgm-validationは音源名、場面ID、ループ範囲の大小、音量・時間・回数を検証する。bgm-previewは選択した音源だけをWeb Audioでデコードし、下書きのループ区間と曲別または共通の基準音量を使う。ゲームのBGMインスタンスや設定保存へは接続しない。パネル破棄時に通信・ノード・Contextを解放する。音源長の範囲検証は試聴時に行い、全体解析時に音源を一括読み込みしない。
 
@@ -232,10 +234,18 @@ CONVERSATION_EVENTS.defeatStatuses は StatusApplication 配列の汎用フォ�
 
 会話ページのbackgroundTransitionは会話エディターと汎用フォームで編集する。shakeStartMsとshakeDurationMsは任意の非負ミリ秒。cutで即時交換して振動だけを設定できる。「背景・スチル」は静止構図を扱う。「会話イベント」では選択ページとその直前の画像を使い、保存済み構図を適用して再生する。
 
-[会話エディター](../tools/data-editor/public/conversation-editor.js)は既存の構文木を参照し、本文・数値は既存の単一値保存キュー、項目追加・ページ移動は[差分生成](../tools/data-editor/public/conversation-fields.js)と再解析経由で下書きへ保存する。詳細フォームも維持する。[プレビュー](../tools/data-editor/public/conversation-preview.js)は本体と共通の計算に構文木から抽出した共通設定を渡す。下書きのコードを実行しない。前後の画像に同じ変位を与え、上下の余白で制限する。シークとループはローカルの再生時計を操作し、タブやページの移動時に停止する。背景・立ち絵は最大4件まで直近の画像読込を再利用する。
+[会話エディター](../tools/data-editor/public/conversation-editor.js)は既存の構文木を参照し、本文・数値は既存の単一値保存キュー、項目追加・ページ移動は[差分生成](../tools/data-editor/public/conversation-fields.js)と再解析経由で下書きへ保存する。詳細フォームも維持する。[プレビュー](../tools/data-editor/public/conversation-preview.js)は本体と共通の計算に構文木から抽出した共通設定を渡す。下書きのコードを実行しない。前後の画像に同じ変位を与え、上下の余白で制限する。シークとループはローカルの再生時計を操作し、タブやページの移動時に停止する。背景・立ち絵・煙は最大8件まで直近の画像読込を再利用する。
 
 [定義一覧](../tools/data-editor/public/data-overview.js)は各宣言の確認目的に合わせて列を選ぶ。グループ単位で比較や絞り込みを行い、行を選ぶと従来の項目別編集へ進む。共通演出は数値に対応するグラフ、会話テーマは配色見本も表示する。
 
 [background-frames.mjs](../tools/data-editor/background-frames.mjs) は背景とスチルの直下ファイルを列挙する。戦闘設定と会話ページ・表紙のリテラルを下書き優先で読み、使用先を画像単位にまとめる。保存時は使用先、画像、モード、位置の整数範囲とJSON全体のリビジョンを照合し、選択した1件だけを更新して一時ファイルから置換する。
 
 [backgroundFrames.json](../src/data/backgroundFrames.json) の images は画像相対パスをキーとし、overrides は `stage:番号`、`battle:イベント戦闘ID`、`conversation:会話ID` ごとに同じ形式を持つ。個別設定を優先し、画像共通値もなければ stretch。crop の position は余剰の上または左へ配分する割合（整数0～100、編集開始時50）。個別の stretch は共通の crop を明示的に上書きする。共有する[矩形計算](../src/models/backgroundFrame.mjs)を編集サーバーからも配信する。本体はツールに依存しない。
+
+左一覧の順序と日英名称は editor-outline.js で組み立てる。ファイルと宣言ごとの展開状態だけをブラウザに保存し、検索時の一時展開では上書きしない。立ち絵の priority は段単位の移動と同じ分類内の要因移動を分けて保存する。効果音は登録名を参照候補の更新判定に含め、登録単位の編集でも他の再生間隔やグループ設定を維持する。試聴音源のキャッシュは最大12件で、再生対象だけを読み込む。
+
+## 効果と演出の編集プレビュー
+
+効果エディターは型から効果・条件・対象の選択肢を読み、既存のリテラル保存キューと構造変更処理に接続する。編集中の定義は台詞などを除いた構文木を POST /api/definition-preview に送る。入力中は140msまとめて最新の返答だけを採用し、他定義の読み取りは TypeScript Program 単位で再利用する。下書きはリテラル・数式・対応ビルダーをデータとして解釈し、コードとして実行しない。説明は本体のカード説明・Tips生成器を呼ぶ。新しいビルダーや効果を導入する場合は初期値、表示名、式の解釈と tests/rule-preview.test.mjs の本体照合を確認する。
+
+背景切り替えは会話の createPreview と共通のフレーム計算を使う。ドラッグ中はプレビュー内の設定のみを動かし、確定時に変更した時刻と強さを既存の下書きへ保存する。立ち絵タッチは本体の resolvePortraitTouch と立ち絵配置を使用し、画像切り替え時にだけ透明度の判定用データを取得する。試写の終了時には再生と描画予約を破棄する。

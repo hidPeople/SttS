@@ -958,6 +958,25 @@
 | <code>originY</code> | 任意 | <code>number</code> | radialの中心Y。0=上端、1=下端。 |
 | <code>feather</code> | 任意 | <code>number</code> | radialの円半径に対するぼかし幅（0〜0.9）。 |
 
+## ConversationSmogSettings
+
+定義: [src/data/conversationTransitions.ts](../../src/data/conversationTransitions.ts) ／ [使い方](events.md)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>anchorX</code> | 任意 | <code>number</code> | 3層共通の基準点（1280×720の画面座標） |
+| <code>anchorY</code> | 任意 | <code>number</code> |  |
+| <code>scale</code> | 任意 | <code>number</code> | 標準サイズに対する倍率 |
+| <code>mirrorX</code> | 任意 | <code>boolean</code> | タイトルと左右反対の配置 |
+| <code>delayMs</code> | 任意 | <code>number</code> | 表示開始までの待ち時間 |
+| <code>intervalMs</code> | 任意 | <code>number</code> | 手前から順に表示する間隔 |
+| <code>fadeMs</code> | 任意 | <code>number</code> | 各層が現れる時間 |
+| <code>shrinkMs</code> | 任意 | <code>number</code> | 収縮時間 |
+| <code>expandMs</code> | 任意 | <code>number</code> | 拡大時間 |
+| <code>exitDelayMs</code> | 任意 | <code>number</code> | 消去開始までの待ち時間 |
+| <code>exitIntervalMs</code> | 任意 | <code>number</code> | 奥から順に消す間隔 |
+| <code>exitFadeMs</code> | 任意 | <code>number</code> | 各層が消える時間 |
+
 ## ConversationPageCondition
 
 定義: [src/data/conversations.ts](../../src/data/conversations.ts) ／ [使い方](events.md)
@@ -971,7 +990,7 @@
 
 定義: [src/data/conversations.ts](../../src/data/conversations.ts) ／ [使い方](events.md)
 
-関連する型: [SoundEffect](reference-types.md#soundeffect) / [ConversationPageCondition](reference-types.md#conversationpagecondition) / [LocalizedText](reference-types.md#localizedtext) / [ConversationBackgroundTransition](reference-types.md#conversationbackgroundtransition)
+関連する型: [SoundEffect](reference-types.md#soundeffect) / [ConversationPageCondition](reference-types.md#conversationpagecondition) / [LocalizedText](reference-types.md#localizedtext) / [ConversationSmogSettings](reference-types.md#conversationsmogsettings) / [ConversationBackgroundTransition](reference-types.md#conversationbackgroundtransition)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
@@ -983,6 +1002,7 @@
 | <code>speaker</code> | 必須 | <code>'quote' &#124; 'narration' &#124; 'user'</code> |  |
 | <code>portrait</code> | 任意 | <code>string</code> | characterPortraits.ts / 拡張子なし画像ID（自動検出も可）。assets/image/character内のファイル名（自動検出）、または登録ID。空欄は既存の立ち絵を制御しない。 |
 | <code>smog</code> | 任意 | <code>boolean</code> | 煙を表示。連続指定で維持し、省略またはfalseで消す。 |
+| <code>smogSettings</code> | 任意 | <code>ConversationSmogSettings</code> | 表示開始ページで配置・出現、消えるページで消去方法を指定。 |
 | <code>backgroundDim</code> | 任意 | <code>number</code> | 背景の暗さ。0=通常、1=黒。省略時0。 |
 | <code>background</code> | 任意 | <code>string</code> | assets/image/からの相対パス。assets/image内の相対ファイル名。空欄は表示なし。 |
 | <code>backgroundTransition</code> | 任意 | <code>ConversationBackgroundTransition</code> | 省略時は背景画像が変わるとクロスフェード。指定時は同じ画像でも実行。初回・空欄は対象外。 |

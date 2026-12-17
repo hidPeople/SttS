@@ -75,7 +75,7 @@ export class ConversationWindow {
   private backgroundShade: Phaser.GameObjects.Rectangle;
   private dimTween?: Phaser.Tweens.Tween;
   private dimTarget?: number;
-  private hideSmog?: () => void;
+  private hideSmog?: ReturnType<typeof createSmog>;
   private controls: ConversationControls;
   private log?: ConversationLog;
   private hidden = false;
@@ -225,9 +225,9 @@ export class ConversationWindow {
       else this.dimTween = this.scene.tweens.add({ targets: this.backgroundShade, alpha: dim, duration: CONVERSATION_WINDOW.backgroundDimDuration, ease: 'Linear' });
       this.dimTarget = dim;
     }
-    if (page.smog) this.hideSmog ??= createSmog(this.scene, this.root);
+    if (page.smog) this.hideSmog ??= createSmog(this.scene, this.root, true, page.smogSettings);
     else if (this.hideSmog) {
-      this.hideSmog();
+      this.hideSmog(page.smogSettings);
       this.hideSmog = undefined;
     }
     if (this.log) this.openLog();

@@ -30,3 +30,32 @@ export const CONVERSATION_TRANSITIONS = {
     { at: 0.66, alpha: 1 }, { at: 0.76, alpha: 1 }, { at: 1, alpha: 0 },
   ],
 };
+
+// Back to front. Offsets use the original title artwork's pixel coordinates.
+// Entrance scale factors are relative to each layer's full size.
+export const SMOG_LAYERS = [
+  { key: 'title-smog3', file: 'overlay/title_smog3.png', x: 52, y: -152, seconds: 150, startScale: 0.95, minScale: 0.90 },
+  { key: 'title-smog2', file: 'overlay/title_smog2.png', x: 39, y: -117, seconds: 90, startScale: 0.98, minScale: 0.95 },
+  { key: 'title-smog1', file: 'overlay/title_smog1.png', x: 8, y: -92, seconds: 60, startScale: 0.99, minScale: 0.98 },
+];
+
+export interface ConversationSmogSettings {
+  anchorX?: number; // 3層共通の基準点（1280×720の画面座標）
+  anchorY?: number;
+  scale?: number; // 標準サイズに対する倍率
+  mirrorX?: boolean; // タイトルと左右反対の配置
+  delayMs?: number; // 表示開始までの待ち時間
+  intervalMs?: number; // 手前から順に表示する間隔
+  fadeMs?: number; // 各層が現れる時間
+  shrinkMs?: number; // 収縮時間
+  expandMs?: number; // 拡大時間
+  exitDelayMs?: number; // 消去開始までの待ち時間
+  exitIntervalMs?: number; // 奥から順に消す間隔
+  exitFadeMs?: number; // 各層が消える時間
+}
+
+export const SMOG_DEFAULTS: Required<ConversationSmogSettings> = {
+  anchorX: 640, anchorY: 360, scale: 1, mirrorX: true,
+  delayMs: 0, intervalMs: 200, fadeMs: 300, shrinkMs: 300, expandMs: 480,
+  exitDelayMs: 0, exitIntervalMs: 100, exitFadeMs: 100,
+};

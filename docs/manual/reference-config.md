@@ -709,6 +709,27 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>flashFrames[].at</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>flashFrames[].alpha</code> | 親を設定時必須 | <code>number</code> |  |
 
+### SMOG_LAYERS
+
+型: <code>{ key: string; file: string; x: number; y: number; seconds: number; startScale: number; minScale: number; }[]</code>
+
+### SMOG_DEFAULTS
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>anchorX</code> | 必須 | <code>number</code> | 3層共通の基準点（1280×720の画面座標） |
+| <code>anchorY</code> | 必須 | <code>number</code> |  |
+| <code>scale</code> | 必須 | <code>number</code> | 標準サイズに対する倍率 |
+| <code>mirrorX</code> | 必須 | <code>boolean</code> | タイトルと左右反対の配置 |
+| <code>delayMs</code> | 必須 | <code>number</code> | 表示開始までの待ち時間 |
+| <code>intervalMs</code> | 必須 | <code>number</code> | 手前から順に表示する間隔 |
+| <code>fadeMs</code> | 必須 | <code>number</code> | 各層が現れる時間 |
+| <code>shrinkMs</code> | 必須 | <code>number</code> | 収縮時間 |
+| <code>expandMs</code> | 必須 | <code>number</code> | 拡大時間 |
+| <code>exitDelayMs</code> | 必須 | <code>number</code> | 消去開始までの待ち時間 |
+| <code>exitIntervalMs</code> | 必須 | <code>number</code> | 奥から順に消す間隔 |
+| <code>exitFadeMs</code> | 必須 | <code>number</code> | 各層が消える時間 |
+
 ## conversations.ts
 
 [src/data/conversations.ts](../../src/data/conversations.ts) ／ [意味・単位・手順](events.md)
@@ -1298,7 +1319,6 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>hpHeal</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>slice</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>sigil</code> | 任意 | <code>Mix &#124; undefined</code> |  |
-| <code>blackLove</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>timeAbility</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>rewindClock</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>titleNeon</code> | 任意 | <code>Mix &#124; undefined</code> |  |
@@ -1348,6 +1368,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>overflow</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>overflowD</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>orgasmSigil</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>blackLove</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>love</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>loveMany</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>fizz</code> | 任意 | <code>Mix &#124; undefined</code> |  |

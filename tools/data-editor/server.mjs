@@ -1,7 +1,7 @@
 import { frameCatalog, saveFrame } from './background-frames.mjs';
 import { bgmFiles, validateBgm, validateIntentLoops } from './bgm-validation.mjs';
 import { loadVoiceReview, saveVoiceReview, voiceBytes } from './voice-review.mjs';
-import { cardTextPreview } from './card-text-preview.mjs';
+import { cardTextPreview, definitionPreview } from './card-text-preview.mjs';
 import { cardArtworkPreviewConfig } from './card-artwork-preview.mjs';
 import { validateCardArtworkReferences } from './card-artwork-reference.mjs';
 import ts from 'typescript';
@@ -106,10 +106,17 @@ async function spriteImageFiles(directory) {
         throw error;
     }
 }
+async function seFiles() {
+    const files = await fs.readdir(path.join(root,'assets/se'),{withFileTypes:true}).catch(error=>{
+        if(error.code === 'ENOENT') return [];
+        throw error;
+    });
+    return files.filter(f=>f.isFile() && f.name.endsWith('.mp3')).map(f=>f.name).sort();
+}
 async function catalog() {
     const diskProgram = programFor(root);
     const [sprites, portraits] = await Promise.all([spriteImageFiles('assets/sprite'), spriteImageFiles('assets/image/character')]);
-    return { bgmFiles: bgmFiles(root), imageFiles: await imageNames(), files: await Promise.all(dataFiles(root).map(async (file) => ({ file, dirty: !!drafts[file], conflict: drafts[file] ? hash(await fs.readFile(await safeFile(root, file), 'utf8')) !== hash(drafts[file].base) : false }))), changes: contractChanges(baseContract, contracts(diskProgram, root)), recovery,
+    return { seFiles: await seFiles(), bgmFiles: bgmFiles(root), imageFiles: await imageNames(), files: await Promise.all(dataFiles(root).map(async (file) => ({ file, dirty: !!drafts[file], conflict: drafts[file] ? hash(await fs.readFile(await safeFile(root, file), 'utf8')) !== hash(drafts[file].base) : false }))), changes: contractChanges(baseContract, contracts(diskProgram, root)), recovery,
         assets: [...sprites, ...portraits.map(file => 'character/' + file)], refs: referenceOptions(currentProgram) };
 }
 async function imageNames(relative = '') {
@@ -124,7 +131,7 @@ function referenceOptions(program) {
         result[group] = decl?.entries?.filter(e => e.key).map(e => {
             const obj = e.node.kind === 'call' ? e.node.args[0] : e.node;
             const localizedName = name === 'INTENT_POOL_NAMES' ? e.node : obj?.entries?.find(p => p.key === 'name')?.node;
-            return { key: e.key, id: obj?.entries?.find(p => p.key === 'id')?.node.value ?? (name === 'CARD_DEFINITIONS' || name === 'RELIC_DEFINITIONS' ? e.key : undefined), label: localizedName?.args?.[1]?.value ?? localizedName?.entries?.find(p => p.key === 'ja')?.node.value ?? localizedName?.value ?? e.key,
+            return { key: e.key, ...(name==='STATUS_DESCRIPTIONS'?{exclusiveGroup:obj?.entries?.find(p=>p.key==='exclusiveGroup')?.node.value}:{}), id: obj?.entries?.find(p => p.key === 'id')?.node.value ?? (name === 'CARD_DEFINITIONS' || name === 'RELIC_DEFINITIONS' ? e.key : undefined), english: localizedName?.args?.[0]?.value ?? localizedName?.entries?.find(p=>p.key==='en')?.node.value, label: localizedName?.args?.[1]?.value ?? localizedName?.entries?.find(p => p.key === 'ja')?.node.value ?? localizedName?.value ?? e.key,
                 assetFile: name === 'CHARACTER_PORTRAITS' ? e.key + '.png' : obj?.entries?.find(p => p.key === 'source')?.node.source.match(/image\/character\/([^'"`]+)/)?.[1],
                 definition: { file: `src/data/${file}.ts`, declaration: name, entry: e.key, name: e.key } };
         }) ?? [];
@@ -254,6 +261,11 @@ const server = http.createServer(async (req, res) => {
             }
             if (req.method !== 'POST')
                 return json(res, { error: '未対応の操作です。' }, 404);
+            if (url.pathname === '/api/definition-preview') {
+                const input=await body(req);
+                if(input.initial)ensureProgram();
+                return json(res, definitionPreview(currentProgram,root,input));
+            }
             if (modifying || transactions.busy)
                 return json(res, { error: '処理中です。完了後に再操作してください。' }, 409);
             modifying = true;
@@ -381,6 +393,7 @@ const server = http.createServer(async (req, res) => {
             return json(res, { error: '未対応の操作です。' }, 405);
         const sharedModules = {
             '/shared/conversationTransition.js': 'src/models/conversationTransition.ts',
+            '/shared/portraitTouch.js': 'src/models/portraitTouch.ts',
             '/data/conversationTransitions': 'src/data/conversationTransitions.ts',
             '/shared/cardArtworkCanvas.js': 'src/ui/cardArtworkCanvas.ts',
             '/shared/cardArtworkGeometry.js': 'src/models/cardArtworkGeometry.ts',
@@ -395,12 +408,13 @@ const server = http.createServer(async (req, res) => {
             res.end(code);
             return;
         }
-        if (url.pathname === '/bgm-asset') {
+        if (url.pathname === '/bgm-asset' || url.pathname === '/se-asset') {
+            const se = url.pathname === '/se-asset';
             const name = url.searchParams.get('name');
-            if (!name || !bgmFiles(root).includes(name)) throw Error('BGMファイル名が不正です。');
-            const base = await fs.realpath(path.join(root, 'assets/bgm'));
+            if (!name || !(se ? await seFiles() : bgmFiles(root)).includes(name)) throw Error('音声ファイル名が不正です。');
+            const base = await fs.realpath(path.join(root, se ? 'assets/se' : 'assets/bgm'));
             const target = await fs.realpath(path.join(base, name));
-            if (!target.startsWith(base + path.sep)) throw Error('BGMの参照先が不正です。');
+            if (!target.startsWith(base + path.sep)) throw Error('音声の参照先が不正です。');
             const mime = {'.mp3':'audio/mpeg','.ogg':'audio/ogg','.wav':'audio/wav'}[path.extname(name).toLowerCase()];
             res.writeHead(200, {'Content-Type': mime, 'Cache-Control':'no-cache'});
             res.end(await fs.readFile(target)); return;
@@ -432,7 +446,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (url.pathname === '/asset') {
             const asset = url.searchParams.get('name');
-            if (!asset || !/^(?:(?:character|background|event|card)\/)?[^/\\:]+\.(png|webp|jpg|jpeg)$/i.test(asset))
+            if (!asset || asset!=='ui/Sigil.png' && !/^overlay\/title_smog[0-9]+\.png$/.test(asset) && !/^(?:(?:character|background|event|card)\/)?[^/\\:]+\.(png|webp|jpg|jpeg)$/i.test(asset))
                 throw Error('画像ファイル名が不正です。');
             const folder = path.dirname(asset);
             const thumbnail = url.searchParams.has('thumbnail') && ['event','background'].includes(folder);
@@ -446,8 +460,15 @@ const server = http.createServer(async (req, res) => {
             return;
         }
         const allowed = { '/source-format.js': ['source-format.js', 'text/javascript'], '/diagnostic-navigation.js': ['diagnostic-navigation.js', 'text/javascript'], '/portrait-preview.js': ['portrait-preview.js', 'text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/reference-fields.js': ['reference-fields.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/help.js': ['help.js', 'text/javascript'], '/field-policy.js': ['field-policy.js', 'text/javascript'], '/sprite-checker.js': ['sprite-checker.js', 'text/javascript'], '/sprite-edit.js': ['sprite-edit.js', 'text/javascript'], '/sprite-values.js': ['sprite-values.js', 'text/javascript'] };
-        for (const name of ['conversation-editor.js','conversation-preview.js','conversation-fields.js','data-overview.js'])
-            allowed['/' + name] = [name, 'text/javascript'];
+        allowed['/rule-editor.js'] = ['rule-editor.js', 'text/javascript'];
+        allowed['/visual-settings.js'] = ['visual-settings.js', 'text/javascript'];
+        allowed['/editor-outline.js'] = ['editor-outline.js', 'text/javascript'];
+        allowed['/sound-library.js'] = ['sound-library.js', 'text/javascript'];
+        allowed['/priority-editor.js'] = ['priority-editor.js', 'text/javascript'];
+        allowed['/conversation-editor.js'] = ['conversation-editor.js', 'text/javascript'];
+        allowed['/conversation-preview.js'] = ['conversation-preview.js', 'text/javascript'];
+        allowed['/conversation-fields.js'] = ['conversation-fields.js', 'text/javascript'];
+        allowed['/data-overview.js'] = ['data-overview.js', 'text/javascript'];
         allowed['/conversation-editor.css'] = ['conversation-editor.css', 'text/css'];
         allowed['/bgm-preview.js'] = ['bgm-preview.js', 'text/javascript'];
         allowed['/background-frames.js'] = ['background-frames.js', 'text/javascript'];

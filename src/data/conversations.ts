@@ -1,5 +1,5 @@
 import { text as l, type LocalizedText } from '../models/localization';
-import type { ConversationBackgroundTransition } from './conversationTransitions';
+import type { ConversationBackgroundTransition, ConversationSmogSettings } from './conversationTransitions';
 import type { ConditionDefinition, StatusApplication } from '../models/types';
 import type { SoundEffect } from './soundEffects';
 
@@ -17,6 +17,7 @@ export interface ConversationPage {
   speaker: 'quote' | 'narration' | 'user';
   portrait?: string; // assets/image/character内のファイル名（自動検出）、または登録ID。空欄は既存の立ち絵を制御しない。
   smog?: boolean; // 煙を表示。連続指定で維持し、省略またはfalseで消す。
+  smogSettings?: ConversationSmogSettings; // 表示開始ページで配置・出現、消えるページで消去方法を指定。
   backgroundDim?: number; // 背景の暗さ。0=通常、1=黒。省略時0。
   background?: string; // assets/image内の相対ファイル名。空欄は表示なし。
   backgroundTransition?: ConversationBackgroundTransition; // 省略時は背景画像が変わるとクロスフェード。指定時は同じ画像でも実行。初回・空欄は対象外。

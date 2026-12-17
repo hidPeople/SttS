@@ -13,7 +13,7 @@
 - ページの順序とspeaker。
 - 各ページの日英text。
 - 暗くする演出を指定された場合のbackgroundDim。
-- タイトルと同じ煙を指定された場合は、表示する全ページに `smog: true` を書きます。省略またはfalseで消えます。
+- タイトルと同じ煙を指定された場合は、表示する全ページに `smog: true` を書きます。省略またはfalseで消えます。位置や時間の指定がある場合は、煙が出始めるページの `smogSettings` に基準座標や出現時間を、最初に消すページの `smogSettings` に消去時間を記載します。例は `smog: true, smogSettings: { anchorX: 600, intervalMs: 280 }` と `smog: false, smogSettings: { exitFadeMs: 180 }` です。時間はミリ秒です。
 
 煙はゲーム内のサキュバスと画面外の操作者を隔てる「第四の壁」を表します。新しいイベントで両者が直接言葉を交わすなど、互いの存在が明確になる場面では、演出の候補として提案できます。操作者の台詞ごとに自動で付ける必要はありません。プロローグでの使用は3ターン目の「力が欲しいか？」から「！？」の直前までの一度に限り、勝利後には追加しません。
 
@@ -45,7 +45,7 @@ exampleWarning: [
 
 最低出力単位は `会話ID: [全ページ],` です。本文は非露骨な範囲で書きます。ページ単体や台詞だけで終えず、結末まで含む1つ以上の完成ブロックを出します。上の例は具体的なサンプルで、同じIDや本文を毎回使う指示ではありません。
 
-各ページの項目順は `speaker` → `text` → 固定2欄 → 必要時だけ `backgroundDim`・`smog`・`showWhen`・`bgm`・`se`・`seDurationMs` です。既存importに `text as l` があれば、そのまま使えます。通常、importやCONVERSATIONS全体の宣言を出し直す必要はありません。
+各ページの項目順は `speaker` → `text` → 固定2欄 → 必要時だけ `backgroundDim`・`smog`・`smogSettings`・`showWhen`・`bgm`・`se`・`seDurationMs` です。既存importに `text as l` があれば、そのまま使えます。通常、importやCONVERSATIONS全体の宣言を出し直す必要はありません。
 
 ## speakerの選び方
 

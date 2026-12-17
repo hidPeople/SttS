@@ -17,27 +17,29 @@ function load(path, deps={},globals={}) {
 const data=load('src/data/conversationTransitions.ts');
 const logic=load('src/models/conversationTransition.ts',{'../data/conversationTransitions':data});
 const style=data.CONVERSATION_TRANSITIONS;
-async function harness(type,mode='crop') {
-    const draws=[], controls=new Map();
-    const ctx={fillRect(){},save(){},restore(){},drawImage(img,x,y){draws.push({src:decodeURIComponent(img.src),x,y});}};
+async function harness(type,mode='crop',extras={}) {
+    const sounds=[], fog=[],draws=[], controls=new Map();
+    const ctx={translate(x,y){fog.push({x,y});},rotate(){},fillRect(){},save(){},restore(){},drawImage(img,x,y){draws.push({src:decodeURIComponent(img.src),x,y});}};
     const field=()=>({style:{},append(){},replaceChildren(){},getContext:()=>ctx});
     const get=key=>{if(!controls.has(key))controls.set(key,field());return controls.get(key);};
     let tick;
     const {createPreview}=load('tools/data-editor/public/conversation-preview.js',{
         '/shared/conversationTransition.js':logic,'../../../src/models/backgroundFrame.mjs':frames,
         './conversation-fields.js':fields,
+        './sound-library.js':{soundClips:async ids=>ids.map(id=>({id,ms:2200})),playClips:(clips,...args)=>{sounds.push([clips.length,...args]);return ()=>sounds.push('stop');}},
     },{
         document:{createElement:field},Image:class {naturalWidth=1584;naturalHeight=944;async decode(){}},
         requestAnimationFrame:fn=>{tick=fn;return 1;},cancelAnimationFrame:()=>tick=undefined,performance:{now:()=>0}
     });
     const before={background:'old.png'};
     const page={background:'new.png',backgroundTransition:{type,duration:800,shakeStartMs:352,shakeDurationMs:500}};
+    Object.assign(before,extras.before);Object.assign(page,extras.page);
     const settings={images:{'old.png':{mode,position:50},'new.png':{mode,position:50}},overrides:{}};
     const preview=createPreview({querySelector:get},{speed:'1',loop:false,text:false},style,'demo',
-        {config:Promise.resolve({framing:settings})},before,page,500);
+        {config:Promise.resolve({framing:settings}),battle:async()=>({file:'background/Prison_cell.png',key:'prologue'}),sounds:async()=>({})},before,page,500);
     await new Promise(resolve=>setImmediate(resolve));
     const time=get('[data-time]');
-    return {get,preview,time,page,draws,tick:ms=>tick(ms),active:()=>!!tick,
+    return {get,preview,time,page,draws,fog,sounds,tick:ms=>tick(ms),active:()=>!!tick,
         seek(ms){time.value=ms;time.oninput();return draws.at(-1);}};
 }
 test('preview seeks the exact framing before, during and after the last flash, including edited timing',async()=>{
@@ -71,5 +73,32 @@ test('shake-only playback, slow motion and pause are independent of the saved ti
     assert.match(h.draws.at(-1).src,/new.png/);
     h.get('[data-pause]').onclick();
     assert.equal(h.active(),false);
+    h.preview.dispose();
+});
+
+test('battle dim, staggered smoke and simultaneous sounds share a clock and honor the sound cap',async()=>{
+    const h=await harness('cut','stretch',{before:{background:''},page:{background:'',backgroundDim:.6,smog:true,
+        smogSettings:{anchorX:500,anchorY:400,delayMs:50,intervalMs:250},se:['tvNoise','walk'],seDurationMs:1400}});
+    assert.equal(h.time.max,1400);
+    h.fog.length=0;
+    assert.match(h.seek(50).src,/Prison_cell/);
+    h.seek(255);
+    assert.deepEqual(h.fog,[{x:500-8*2/3,y:400-92*2/3}]);
+    h.fog.length=0;h.seek(554);assert.equal(h.fog.length,3);
+    h.get('[data-play]').onclick();
+    assert.deepEqual(h.sounds.at(-1),[2,0,1,1400]);
+    h.tick(200);
+    h.get('[data-pause]').onclick();
+    assert.equal(h.sounds.at(-1),'stop');
+    h.seek(400);h.get('[data-pause]').onclick();
+    assert.deepEqual(h.sounds.at(-1),[2,400,1,1400]);
+    h.preview.dispose();assert.equal(h.sounds.at(-1),'stop');
+});
+test('a page without smoke can explicitly time the reverse exit',async()=>{
+    const h=await harness('cut','stretch',{before:{background:'',smog:true},page:{background:'',
+        smogSettings:{exitDelayMs:20,exitIntervalMs:170,exitFadeMs:90}}});
+    assert.equal(h.time.max,450);
+    h.fog.length=0;h.seek(110);assert.equal(h.fog.length,2);
+    h.fog.length=0;h.seek(450);assert.equal(h.fog.length,0);
     h.preview.dispose();
 });
