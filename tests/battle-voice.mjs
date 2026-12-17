@@ -10,6 +10,8 @@ const { VOICE_TRACKS } = await server.ssrLoadModule('/src/data/voices.ts');
 const { selectVoicePool, selectBaseVoices, voiceAllowed } = await server.ssrLoadModule('/src/models/voiceSelection.ts');
 const { BASE_VOICE_PROFILES } = await server.ssrLoadModule('/src/data/baseVoice.ts');
 const { nextVoiceStop, VoicePieceCache, voiceMedia } = await server.ssrLoadModule('/src/platform/voiceStream.ts');
+const {default:compiledCues} = await server.ssrLoadModule('virtual:voice-index');
+const {LEVEL_HOP, LIFT_UP, LIFT_DOWN, QUIET} = await server.ssrLoadModule('/src/models/voiceMotion.ts');
 const {pieceMs, leadMs} = await server.ssrLoadModule('virtual:voice-media');
 const { TitleVoice } = await server.ssrLoadModule('/src/platform/titleVoice.ts');
 const { BattleVoice } = await server.ssrLoadModule('/src/platform/battleVoice.ts');
@@ -45,6 +47,26 @@ test('voice review samples one full EP hit on the audio timeline with the battle
     for (let ms=0;ms<preview.end;ms+=16) {
       const {fill,alpha} = preview.sample(ms);
       assert.ok(fill>=0 && fill<=1 && alpha>=.35 && alpha<=1);
+    }
+  }
+});
+test('portrait motion is compiled per reviewed cut, with local lifts only during long waits', () => {
+  const delay = EP_HEART_EFFECT.travelDuration;
+  const half = timing.PEAK_RISE_DURATION / 2;
+  for (const [file, track] of Object.entries(compiledCues)) {
+    for (const {start, end, climax, motion} of track.peaks) {
+      if (!climax || !voiceMedia[file] || start >= end) continue;
+      assert.ok(motion, file + ' ' + start);
+      assert.equal(atob(motion.wave).length, Math.floor((end - start) / LEVEL_HOP) + 1);
+      assert.ok(motion.threshold >= 10 && motion.threshold <= 100);
+      const tail = peakRiseTail(half, climax.start - start - half, delay);
+      const limit = Math.min(delay + half + tail.duration, climax.start - start);
+      assert.ok(motion.lifts.length <= 3);
+      for (const {at, height} of motion.lifts) {
+        assert.ok(tail.extra >= LIFT_UP + LIFT_DOWN + QUIET);
+        assert.ok(at > delay + half && at + LIFT_DOWN + QUIET <= limit);
+        assert.ok(height > 0 && height <= 4.6);
+      }
     }
   }
 });
@@ -387,7 +409,10 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   assert.ok(main.range.climax.start-main.offset>=800);
   assert.equal(voice.peakTiming(hit).start,main.range.climax.start-main.offset);
   assert.equal(voice.peakTiming(Symbol()),undefined);
+  assert.ok(voice.peakMotion()?.motion.wave.length > 0);
+  assert.equal(voice.peakMotion().elapsed, 0);
   voice.setAudible(false);
+  assert.equal(voice.peakMotion(), undefined);
   assert.equal(voice.peakTiming(hit),undefined);
   voice.setAudible(true);
   const section = playingSection(main);
@@ -402,6 +427,7 @@ test('audio clock schedules adjacent phases, enforces hit/action ownership and r
   const mainAt=clock.currentTime;
   await advance((main.range.end-main.offset)/1000+.01);
   const tail=playingSection(voice.playback);
+  assert.equal(voice.peakMotion(), undefined);
   assert.equal(tail.event,'end');
   assert.equal(tail.climax,undefined);
   assert.ok(Math.abs(tail.position-tail.start-10)<.001);

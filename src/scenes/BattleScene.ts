@@ -1195,7 +1195,8 @@ export class BattleScene extends Phaser.Scene {
     // Separate entrance transforms from per-image sizing and the outer damage/status motion.
     const idleLayer = this.add.container(0, 0, [this.playerBody]);
     const actionLayer = this.add.container(0, 0, [idleLayer]);
-    this.portraitMotion = new PortraitActionMotion(actionLayer, () => this.playerBars?.ribbon.presentedPeak);
+    this.portraitMotion = new PortraitActionMotion(actionLayer, () => this.playerBars?.ribbon.presentedPeak,
+      Math.random, () => this.voice?.peakMotion(), () => this.playerBars?.ribbon.presentedPeakWait ?? 0);
     this.playerEntranceArea = this.add.container(0, 0, [actionLayer]);
     this.playerArea.add(this.playerEntranceArea);
     this.syncIdleMotion = bindPortraitIdleMotion(idleLayer,

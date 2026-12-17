@@ -1,13 +1,11 @@
 import type Phaser from 'phaser';
 import type { RibbonHud } from './ribbonHud';
 
+import {
+  CEILING, SINK, smooth, liftOffset, LIFT_UP, LIFT_DOWN, QUIET, VoiceVibration, type MotionPlayback,
+} from '../models/voiceMotion';
+
 const SWAY_MS = 720;
-const SINK = 10;
-const CEILING = -8;
-const smooth = (p: number) => {
-  const t = Math.min(1, Math.max(0, p));
-  return t * t * (3 - 2 * t);
-};
 
 /** Local offsets only. The portrait, its crossfade and overlays share this parent. */
 export class PortraitActionMotion {
@@ -22,9 +20,13 @@ export class PortraitActionMotion {
   private beats = 0;
   private rest = 0;
   private rising = false;
+  private vibration?: VoiceVibration;
+  private stream?: object;
 
   constructor(private layer: Phaser.GameObjects.Container,
-    private peak: () => RibbonHud['presentedPeak'], private random = Math.random) {
+    private peak: () => RibbonHud['presentedPeak'], private random = Math.random,
+    private voice: () => MotionPlayback | undefined = () => undefined,
+    private wait: () => number = () => 0) {
     const events = layer.scene.events;
     events.on('postupdate', this.update, this);
     layer.once('destroy', () => events.off('postupdate', this.update, this));
@@ -48,6 +50,10 @@ export class PortraitActionMotion {
 
   private vertical(peak: RibbonHud['presentedPeak'], delta: number): number {
     this.elapsed += delta;
+    if (peak !== 'flash') {
+      this.stream = undefined;
+      this.vibration = undefined;
+    }
     if (typeof peak === 'number') {
       if (this.phase !== 'rise') {
         this.phase = 'rise';
@@ -56,10 +62,23 @@ export class PortraitActionMotion {
       }
       // The resistance pass may reverse the fill. Keep sinking, then hold still.
       const shake = 3.5 * Math.sin(this.elapsed * 2 * Math.PI / 86) * (1 - smooth(peak / .78));
-      return this.from + (SINK - this.from) * smooth(peak / .84) + shake;
+      const playback = this.wait() >= LIFT_UP + LIFT_DOWN + QUIET ? this.voice() : undefined;
+      return this.from + (SINK - this.from) * smooth(peak / .84) + shake - (playback ? liftOffset(playback) : 0);
     }
     if (peak === 'flash') {
-      if (this.phase !== 'flash') {
+      const playback = this.voice();
+      if (playback) {
+        if (!this.vibration || playback.stream !== this.stream) {
+          this.stream = playback.stream;
+          this.vibration = new VoiceVibration(playback.motion, playback.elapsed, this.layer.y);
+        }
+        this.phase = 'flash';
+        return this.vibration.sample(playback.elapsed);
+      }
+      // On mute or clip end, resume free motion from the current position.
+      if (this.phase !== 'flash' || this.vibration) {
+        this.stream = undefined;
+        this.vibration = undefined;
         this.phase = 'flash';
         this.elapsed = this.segmentStart = 0;
         this.to = this.layer.y;

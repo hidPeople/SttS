@@ -12,13 +12,13 @@ const cache = path.resolve('node_modules/.cache/stts-voice');
 const mapFile = path.resolve('src/data/voiceSilence.json');
 const sourceDir = path.resolve('assets/voice');
 
-function ffmpeg(args, input, maxBuffer) {
+export function ffmpeg(args, input, maxBuffer) {
   const run = spawnSync('ffmpeg', ['-v', 'error', '-nostdin', ...args], {input, maxBuffer, windowsHide:true});
   if (run.error) throw run.error;
   if (run.status !== 0) throw Error('Voice media preparation failed: ' + run.stderr.toString());
   return run.stdout;
 }
-function writeOnce(file, data) {
+export function writeOnce(file, data) {
   fs.mkdirSync(path.dirname(file), {recursive:true});
   const tmp = file + '.' + randomUUID() + '.tmp';
   fs.writeFileSync(tmp, data);

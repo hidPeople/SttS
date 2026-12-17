@@ -138,6 +138,14 @@ export class BattleVoice {
     if (this.files[file] && cues[file]?.starts.length) this.resumeBase();
     return file;
   }
+  /** Only the audible main cut drives the portrait. Ending audio has a separate clock. */
+  peakMotion() {
+    const p = this.current;
+    if (p?.event !== 'peak' || !p.range?.motion || !p.stream?.started || !this.gain?.gain.value) return;
+    const elapsed = p.stream.elapsed;
+    if (elapsed >= p.range.end - p.offset) return;
+    return { stream: p.stream, motion: p.range.motion, elapsed };
+  }
   /** Signed times from the current audio position, not from the request to load a clip. */
   peakTiming(hit: symbol) {
     const p = this.current;

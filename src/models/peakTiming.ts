@@ -15,7 +15,7 @@ export const PEAK_TIMING = {
 
 export type PeakPhase = 'first' | 'repeat' | 'last' | 'hold';
 type Interval = { start: number; end: number };
-export type PeakCut = Interval & { climax?: Interval };
+export type PeakCut = Interval & { climax?: Interval; motion?: import('./voiceMotion').VoiceMotion };
 
 // Different introductions to the exact same recording share a single lottery entry.
 export function peakGroups(cuts: readonly PeakCut[], phase: PeakPhase, previous?: Interval) {

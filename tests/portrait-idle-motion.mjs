@@ -16,11 +16,11 @@ function layer() {
     setPosition(x, y) { this.x = x; this.y = y; },
   });
 }
-function action(random = () => .25) {
+function action(random = () => .25, voice, wait) {
   const events = new EventEmitter(), portrait = layer();
   portrait.scene = { events };
   let phase;
-  const motion = new PortraitActionMotion(portrait, () => phase, random);
+  const motion = new PortraitActionMotion(portrait, () => phase, random, voice, wait);
   const step = (p, ms = 10) => {
     phase = p;
     events.emit('postupdate', 0, ms);
@@ -206,4 +206,33 @@ test('stack changes rescale only the remaining wait and zero stacks cancel it', 
   state.stacks = 0; sync();
   advance(2010);
   assert.ok(portrait.y === 0);
+});
+
+test('only a resisted rise reacts to a local peak, with no residual offset before launch', () => {
+  let wait = 0;
+  const playback = {stream:{}, elapsed:1200, motion:{ lifts:[{at:1200,height:3}] }};
+  const {step} = action(undefined, () => playback, () => wait);
+  assert.equal(step(.9), 10);
+  wait = 400;
+  assert.equal(step(.9), 7);
+  playback.elapsed += 60;
+  assert.equal(step(.95), 10);
+});
+
+test('voice-driven flashes pin, fall in a quiet passage, and hand off to free motion on mute', () => {
+  const motion = {seed: 11, threshold: 50, wave: btoa('\xff'.repeat(32) + '\0'.repeat(32)), lifts: []};
+  let playback = {stream:{}, elapsed:0, motion};
+  const {step} = action(undefined, () => playback);
+  step(.95);
+  const samples = [];
+  for (; playback.elapsed < 600; playback.elapsed += 5) samples.push(step('flash', 5));
+  assert.equal(samples[0], 10);
+  assert.ok(samples.every(y => y >= -8 && y <= 10));
+  assert.ok(samples.some((y,i) => y === -8 && samples[i+3] === -8));
+  assert.ok(samples.at(-1) > 0);
+  playback = undefined;
+  assert.equal(step('flash'), samples.at(-1));
+  assert.equal(step('flash', 60), -8);
+  step(undefined);
+  assert.equal(step(undefined, 130), 0);
 });

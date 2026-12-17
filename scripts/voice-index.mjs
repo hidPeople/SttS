@@ -22,15 +22,31 @@ export function buildVoiceIndex(map, reviews) {
   return index;
 }
 
-export function voiceIndexPlugin() {
+export function voiceIndexPlugin(attachMotion) {
   const files = ['src/data/voiceSilence.json', 'src/data/voiceReview.json'].map(f => path.resolve(f));
   const id = '\0virtual:voice-index';
+  let building = false;
   return { name: 'reviewed-voice-index',
+    configResolved(config) { building = config.command === 'build'; },
     resolveId(source) { if (source === 'virtual:voice-index') return id; },
     load(source) {
       if (source !== id) return;
       for (const file of files) this.addWatchFile(file);
-      return 'export default ' + JSON.stringify(buildVoiceIndex(...files.map(f => JSON.parse(fs.readFileSync(f, 'utf8')))));
+      const [map, reviews] = files.map(f => JSON.parse(fs.readFileSync(f, 'utf8')));
+      const index = buildVoiceIndex(map, reviews);
+      for (const [name, track] of Object.entries(index)) {
+        if (!track.peaks.length) continue;
+        const file = path.resolve('assets/voice', name);
+        if (!fs.existsSync(file)) continue;
+        this.addWatchFile(file);
+        try {
+          attachMotion(file, map.tracks[name].sha256, track.peaks);
+        } catch (error) {
+          if (building) throw error;
+          this.warn(name + ' の立ち絵用波形を作成できないためランダムな動きを使います。' + error.message);
+        }
+      }
+      return 'export default ' + JSON.stringify(index);
     },
     handleHotUpdate(ctx) {
       if (!files.includes(path.resolve(ctx.file))) return;
