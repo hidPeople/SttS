@@ -168,6 +168,7 @@ type BlockImpact = ReturnType<typeof blockImpact>;
 
 type CardView = {
   previewTargets: ReadonlySet<Enemy>;
+  automaticTargeting: boolean;
   queueBadge?: Phaser.GameObjects.Text;
   selectionGlow: CardSelectionGlow;
   card: CardInstance;
@@ -417,6 +418,7 @@ export class BattleScene extends Phaser.Scene {
   private enemy!: Enemy;
   private enemies: Enemy[] = [];
   private enemyViews: EnemyView[] = [];
+  private dimmedPreview?: ReadonlySet<Enemy>;
   private enemyHitColorTimers = new WeakMap<EnemyView['body'], Phaser.Time.TimerEvent>();
   private enemyDefeatCauses = new Map<Enemy, EnemyDefeatCauseContext>();
   private narratedEnemyDefeats = new WeakSet<Enemy>();
@@ -732,6 +734,7 @@ export class BattleScene extends Phaser.Scene {
     }, () => this.statusTooltip);
     this.enemies = [];
     this.enemyViews = [];
+    this.dimmedPreview = undefined;
     this.selectedEnemyIndex = 0;
 
     this.playerEpReserveValue = Phaser.Math.Clamp(RUN_STATE.playerEpReserveValue, 0, this.playerEffectiveMaxEp());
@@ -1739,15 +1742,26 @@ export class BattleScene extends Phaser.Scene {
     // The pulse keeps updating after defeat, so clear before checking the target.
     this.reticle.clear();
     const view = this.currentEnemyView();
-    if (!this.enemyArea || !view || view.enemy.isDefeated) return;
     const hovered = this.hoveredCardUid && this.cardViews.get(this.hoveredCardUid);
-    if (hovered && !this.handSelection && !this.isGameOver && this.isHandCardReady(hovered)) {
+    const preview = this.enemyArea && view && !view.enemy.isDefeated && hovered
+      && !this.handSelection && !this.isGameOver && this.isHandCardReady(hovered) ? hovered : undefined;
+    const targets = preview?.automaticTargeting && preview.previewTargets.size ? preview.previewTargets : undefined;
+    // Only touch the sprite layer when the cached preview changes. Entrance and defeat fade the parent.
+    if (targets !== this.dimmedPreview) {
       for (const other of this.enemyViews) {
-        if (other !== view && !other.enemy.isDefeated && hovered.previewTargets.has(other.enemy)) {
+        const dim = targets && !other.enemy.isDefeated && !targets.has(other.enemy);
+        other.idleMotionLayer.setAlpha(dim ? CARD_HOVER.nonTargetAlpha : 1);
+      }
+      this.dimmedPreview = targets;
+    }
+    if (!this.enemyArea || !view || view.enemy.isDefeated) return;
+    if (preview) {
+      for (const other of this.enemyViews) {
+        if (other !== view && !other.enemy.isDefeated && preview.previewTargets.has(other.enemy)) {
           this.drawEnemyReticle(other, 0xffffff);
         }
       }
-      if (!hovered.previewTargets.has(view.enemy)) return;
+      if (!preview.previewTargets.has(view.enemy)) return;
     }
     this.drawEnemyReticle(view, 0xf3c75f);
   }
@@ -5363,10 +5377,10 @@ export class BattleScene extends Phaser.Scene {
   private createCardView(card: CardInstance, x: number, y: number): CardView {
     const { container, bg, costText, nameText, selectionGlow, description: effectText } = createCardShell(this, card.definition, this.localizeDisplayText(this.cardDisplayName(card.definition)));
     container.setPosition(x,y).setDepth(30);
-    const { lines, previewTargets } = this.cardEffectDisplay(cardInstanceDefinition(card));
+    const { lines, previewTargets, automaticTargeting } = this.cardEffectDisplay(cardInstanceDefinition(card));
     this.renderCardEffectText(effectText, lines);
     bg.setInteractive({useHandCursor:true});
-    const view: CardView = {card,previewTargets,container,hitArea:bg,costText,nameText,effectText,selectionGlow,baseX:x,baseY:y,ready:true};
+    const view: CardView = {card,previewTargets,automaticTargeting,container,hitArea:bg,costText,nameText,effectText,selectionGlow,baseX:x,baseY:y,ready:true};
     this.bindCardTermTooltip(view);
     onPrimaryClick(bg, () => { this.handSelection?.(card.uid); });
     bg.on('wheel', (_pointer: Phaser.Input.Pointer, _dx: number, dy: number, _dz: number, event: Phaser.Types.Input.EventData) => {
@@ -5430,15 +5444,21 @@ export class BattleScene extends Phaser.Scene {
     return definition.name;
   }
 
-  private cardEffectDisplay(definition: CardDefinition): { lines: CardEffectLine[]; previewTargets: ReadonlySet<Enemy> } {
+  private cardEffectDisplay(definition: CardDefinition): { lines: CardEffectLine[]; previewTargets: ReadonlySet<Enemy>; automaticTargeting: boolean } {
     // Share the resolved hand preview with the reticle pulse; never re-evaluate effects per frame.
     const previewTargets = new Set<Enemy>();
+    const connectedCount = definition.connection ? connectedTargets(definition, this.enemies).length : 0;
     const selectedEnemy = this.cardPrimaryTargetEnemy(definition, this.enemy);
     const context = this.battleEventContext({ source: 'card', actor: this.player, card: definition, selectedEnemy, triggerEnemy: selectedEnemy, status: definition.purgeStatus });
+    // A linked remedy may act through a status trigger rather than an enemy-targeted effect.
+    const linked = this.enemyLinkedCards?.get(definition) ?? (definition.purgeTargetName ? selectedEnemy : undefined);
+    if (linked && !linked.isDefeated) previewTargets.add(linked);
+    let automaticTargeting = !!linked || connectedCount > 0;
     const lines = cardDescriptionLines(definition, SETTINGS_STATE.language, {
-      connectedCount: definition.connection?.fallbackPart ? connectedTargets(definition, this.enemies).length : undefined,
+      connectedCount: definition.connection?.fallbackPart ? connectedCount : undefined,
       preview: effect => {
         const targets = this.effectTargets(effect, context);
+        if (effect.target === 'allEnemies' && targets.length) automaticTargeting = true;
         const baseAmounts: number[] = [], amounts: number[] = [];
         const traces: DamageTrace[] | undefined = effect.kind === 'epDamage' ? [] : undefined;
         for (const target of targets) {
@@ -5468,7 +5488,7 @@ export class BattleScene extends Phaser.Scene {
         return { amounts, baseAmounts, traces, targetCount: targets.length, times: this.cardPreviewEffectTimes(definition, effect), chance: this.effectChance(effect, context) };
       },
     });
-    return { lines, previewTargets };
+    return { lines, previewTargets, automaticTargeting };
   }
 
   private cardPreviewEffectAmount(definition: CardDefinition, effect: EffectDefinition): number {
@@ -5505,6 +5525,7 @@ export class BattleScene extends Phaser.Scene {
       view.container.getData('refreshCardLabels')?.();
       const renderedEffect = this.cardEffectDisplay(cardInstanceDefinition(view.card));
       view.previewTargets = renderedEffect.previewTargets;
+      view.automaticTargeting = renderedEffect.automaticTargeting;
       this.renderCardEffectText(view.effectText, renderedEffect.lines);
     });
   }

@@ -112,6 +112,7 @@ export const help = {
     resizeDuration: 'ホイールでホバーサイズを切り替える時間ms。0で即時。Ctrl早送り対象。',
     bottomYStep: 'サイズが1段階上がるごとの下端Y加算px。小はbottomY、中はbottomY+この値、大はbottomY+この値×2。正で下へ、負で上へ移動します。',
     scales: '小・中・大の3倍率を昇順で指定します。ホイール上回転で拡大、下回転で縮小。',
+    nonTargetAlpha: '自動対象の手札にカーソルを合わせたときの対象外の敵本体の不透明度。0で透明、1で変化なし。予告やゲージはそのままです。',
     crowdingStartCount: 'この枚数を超えた手札では、ホバーカードだけ左寄せします。',
     leftShiftPerCard: '超過1枚当たりの左寄せpx。小サイズでは0、中～大で拡大率に比例します。',
     overshoot: '拡大完了時に少し行き過ぎて戻るBack easingの強さ。0で行き過ぎなし。',

@@ -1513,6 +1513,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>nonTargetAlpha</code> | 必須 | <code>number</code> | 自動で対象が決まる手札のホバー中、対象外の敵本体に掛ける不透明度（0～1）。 |
 | <code>scales</code> | 必須 | <code>number[]</code> | 小・中・大の3個。正の倍率、昇順。 |
 | <code>bottomY</code> | 必須 | <code>number</code> | 小サイズ時のホバーカード下端座標px。 |
 | <code>bottomYStep</code> | 必須 | <code>number</code> | サイズが1段階上がるごとの下端Y加算px。小:+0、中:+1倍、大:+2倍。 |

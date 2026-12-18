@@ -6,7 +6,7 @@ const source=ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/Ba
 const scene=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
 const method=['updateReticlePosition','drawEnemyReticle'].map(name=>scene.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
 const code=ts.transpileModule(`class Harness {${method}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-const Harness=new Function(`${code};return Harness;`)();
+const Harness=new Function('CARD_HOVER',`${code};return Harness;`)({nonTargetAlpha:0.6});
 test('only other live targets have white markers while hovering a playable hand slot',()=>{
  const h=new Harness(), colors=[];
  const [a,b,c]=h.enemyViews=[0,1,2].map(()=>({enemy:{isDefeated:false}}));
@@ -41,4 +41,32 @@ test('reticle clears defeated or missing targets on every pulse and redraws for 
  for(let i=0;i<3;i++){h.updateReticlePosition();assert.equal(triangles,0);}
  view={enemy:{isDefeated:false}};h.updateReticlePosition();assert.equal(triangles,4);
  view=undefined;h.updateReticlePosition();assert.equal(triangles,0);assert.equal(clears,6);
+});
+
+test('automatic hover dims only excluded bodies and clears on a change of hand context',()=>{
+ const h=new Harness();
+ const writes=[];
+ const [a,b,c]=h.enemyViews=[0,1,2].map(i=>({enemy:{isDefeated:false},idleMotionLayer:{alpha:1,setAlpha(v){writes.push(i);this.alpha=v;}}}));
+ h.reticle={clear(){}}; h.enemyArea={}; h.currentEnemyView=()=>a;
+ h.drawEnemyReticle=()=>{}; h.isHandCardReady=()=>true;
+ const automatic={previewTargets:new Set([b.enemy]),automaticTargeting:true};
+ h.cardViews=new Map([['auto',automatic],['manual',{previewTargets:new Set([a.enemy]),automaticTargeting:false}]]);
+ const check=(uid,expected)=>{
+   h.hoveredCardUid=uid;h.updateReticlePosition();
+   assert.deepEqual(h.enemyViews.map(v=>v.idleMotionLayer.alpha),expected);
+ };
+ check('auto',[.6,1,.6]);
+ writes.length=0;
+ check('auto',[.6,1,.6]);assert.equal(writes.length,0);
+ automatic.previewTargets=new Set([a.enemy,c.enemy]);
+ check('auto',[1,.6,1]);
+ check('manual',[1,1,1]);
+ check('auto',[1,.6,1]);
+ h.handSelection=()=>{};check('auto',[1,1,1]);
+ h.handSelection=undefined;check('auto',[1,.6,1]);
+ check(undefined,[1,1,1]);
+ check('auto',[1,.6,1]);
+ h.isHandCardReady=()=>false;check('auto',[1,1,1]);
+ h.isHandCardReady=()=>true;check('auto',[1,.6,1]);
+ h.currentEnemyView=()=>undefined;check('auto',[1,1,1]);
 });

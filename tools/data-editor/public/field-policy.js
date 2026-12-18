@@ -89,6 +89,7 @@ export function numericPolicy(key, context = {}) {
         return { step: 0.1, min: 0 };
     }
     if (context.declaration === 'CARD_HOVER') {
+        if (key === 'nonTargetAlpha') return { step: 0.01, min: 0, max: 1 };
         if (key === 'scales') return { step: 0.01, min: 0, exclusiveMin: true };
         if (['bottomY', 'bottomYStep'].includes(key)) return { step: 1 };
         if (key === 'crowdingStartCount') return { step: 1, min: 0, integer: true };

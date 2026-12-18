@@ -41,9 +41,18 @@ test('hand preview tracks affected enemies, including nested effects and filtere
   const a = h.enemy, b = new Enemy(ENEMY_DEFINITIONS.grunt), c = new Enemy(ENEMY_DEFINITIONS.grunt);
   h.enemies.push(b, c);
   const targets = id => [...h.cardEffectDisplay(cards[id]).previewTargets].map(enemy => h.enemies.indexOf(enemy)).sort();
+  const automatic = id => h.cardEffectDisplay(cards[id]).automaticTargeting;
+  assert.equal(automatic('cowgirlRiding'),false);
+  assert.equal(automatic('feverPiston'),false);
+  assert.equal(automatic('strike'),false);
   assert.deepEqual(targets('thrash'), []);
   assert.deepEqual(targets('cowgirlRiding'), [0]);
   b.addStatus('InsertV'); c.addStatus('IntrudedA');
+  for (const id of ['thrash','cowgirlRiding','feverPiston','hazyPiston']) assert.equal(automatic(id),true,id);
+  assert.equal(automatic('strike'),false);
+  h.enemyLinkedCards = new WeakMap([[cards.purge,c]]);
+  assert.deepEqual(targets('purge'), [2]);
+  assert.equal(automatic('purge'),true);
   assert.deepEqual(targets('thrash'), [1, 2]);
   assert.deepEqual(targets('cowgirlRiding'), [1]);
   assert.deepEqual(targets('hazyPiston'), [1]);

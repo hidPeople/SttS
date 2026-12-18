@@ -180,7 +180,7 @@ PLAYER_PORTRAIT_FLASHはdamageColor、damageCycleDuration、damageFlashCount、o
 
 手札ホバー中のホイール上回転で小→中→大、下回転で逆に切り替えます。段階はカード間・戦闘間・再起動後も共通のユーザー設定として維持します。カード外やモーダル表示中、操作できない演出中は切り替えません。連続操作は途中位置から最終サイズへ移り、中間サイズでの演出を待ちません。
 
-`src/data/ui.ts` の `CARD_HOVER` は開発側の共通設定です。全項目必須です。`scales` は小・中・大の3倍率（正の値、昇順）。`bottomY` は小サイズ時の下端座標px、`bottomYStep` は1段階ごとの下端Y加算px（中は1倍、大は2倍を加算。正で下、負で上）、`resizeDuration` はホイール切替ms（非負、Ctrl早送り対象）、`overshoot` は拡大時に行き過ぎて戻る強さ（非負、0で超過なし）。周囲の手札の移動量はサイズによらず共通です。`crowdingStartCount`（非負整数）を超える手札では、超過1枚につき `leftShiftPerCard` px（非負）だけ大サイズを左へ寄せ、中サイズは拡大率に比例、小サイズは寄せません。
+`src/data/ui.ts` の `CARD_HOVER` は開発側の共通設定です。全項目必須です。`nonTargetAlpha` はホバーしたカードの対象が自動で決まる場合の対象外の敵本体の不透明度です。0で透明、1で変化なし。行動予告・ゲージ・クリック判定は維持します。`scales` は小・中・大の3倍率（正の値、昇順）。`bottomY` は小サイズ時の下端座標px、`bottomYStep` は1段階ごとの下端Y加算px（中は1倍、大は2倍を加算。正で下、負で上）、`resizeDuration` はホイール切替ms（非負、Ctrl早送り対象）、`overshoot` は拡大時に行き過ぎて戻る強さ（非負、0で超過なし）。周囲の手札の移動量はサイズによらず共通です。`crowdingStartCount`（非負整数）を超える手札では、超過1枚につき `leftShiftPerCard` px（非負）だけ大サイズを左へ寄せ、中サイズは拡大率に比例、小サイズは寄せません。
 
 `src/data/ui.ts` の `CARD_INSPECTION` で設定します。全項目必須です。
 

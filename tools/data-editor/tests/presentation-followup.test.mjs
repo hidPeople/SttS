@@ -52,6 +52,7 @@ test('hover and inspection forms expose number fields, nested shadow colors and 
  assert.equal(isColorField('progressColor','CARD_INSPECTION'),true);
  assert.equal(isColorField('color','CARD_INSPECTION'),true);
  const context={declaration:'CARD_HOVER'};
+ assert.deepEqual(numericPolicy('nonTargetAlpha',context),{step:0.01,min:0,max:1});
  assert.equal(numericPolicy('scales',context).step,0.01);
  assert.ok(numericWarnings(0,numericPolicy('scales',context)).length);
  assert.ok(numericWarnings(1.5,numericPolicy('crowdingStartCount',context)).length);
