@@ -1,4 +1,6 @@
 import type Phaser from 'phaser';
+import minuteUrl from '../../assets/image/ui/Clock_minute.png';
+import hourUrl from '../../assets/image/ui/Clock_hour.png';
 import { TURN_REWIND_SE } from '../data/soundEffects';
 import { beginRewindBgm } from '../platform/bgm';
 import { beginExclusiveSe } from '../platform/soundEffects';
@@ -7,12 +9,31 @@ import { createTransitionLayer, holdNavigation } from './navigation';
 // se_time_ability01 lasts 1.88 s. Keep the same timing with SE muted or Ctrl held.
 const SWEEP_MS = 1850;
 const DIM_MS = 120;
+const HAND_FADE_MS = 100;
+
+function clockHand(url: string): HTMLImageElement {
+  const hand = document.createElement('img');
+  hand.alt = '';
+  hand.draggable = false;
+  hand.src = url;
+  // Both sprites share a canvas. The pivot is 3/15 of its height above the bottom.
+  hand.style.cssText = 'position:absolute;left:50%;top:50%;height:60%;width:auto;max-width:none;pointer-events:none;transform-origin:50% 80%';
+  return hand;
+}
 
 export function playTurnRewind(scene: Phaser.Scene, restore: () => void, onRevealed: () => void): void {
   const { game, events } = scene;
   const release = holdNavigation(game);
   const overlay = createTransitionLayer(game);
   const { layer } = overlay;
+  const oldFrame = document.createElement('div');
+  oldFrame.style.cssText = 'position:absolute;inset:0;background:#09060e';
+  const hands = document.createElement('div');
+  hands.style.cssText = 'position:absolute;inset:0;opacity:0;pointer-events:none';
+  const minute = clockHand(minuteUrl);
+  const hour = clockHand(hourUrl);
+  hands.append(minute, hour);
+  let stoppedAt: number | undefined;
   const before = document.createElement('canvas');
   const start = performance.now();
   // Keep rendering the final frame but freeze timers, input and tweens immediately.
@@ -34,17 +55,30 @@ export function playTurnRewind(scene: Phaser.Scene, restore: () => void, onRevea
     release();
   };
   const sweep = () => {
-    const elapsed = performance.now() - start;
-    if (elapsed >= SWEEP_MS || !before.parentNode) {
+    const now = performance.now();
+    const elapsed = now - start;
+    if (!before.parentNode || (stoppedAt !== undefined && now - stoppedAt >= HAND_FADE_MS)) {
       finish();
       onRevealed();
       return;
     }
+    if (stoppedAt !== undefined) {
+      hands.style.opacity = String(1 - (now - stoppedAt) / HAND_FADE_MS);
+      return;
+    }
     if (elapsed <= DIM_MS) return;
-    // CSS angles start at noon and increase clockwise. Shrink the opaque old frame
-    // from 360° to 0° to reveal the restored battle in the opposite direction.
-    const edge = 360 * (SWEEP_MS - elapsed) / (SWEEP_MS - DIM_MS);
-    layer.style.maskImage = `conic-gradient(black ${edge}deg, transparent ${edge + 2}deg)`;
+    // One angle drives both the centre of the wipe's soft edge and the minute hand.
+    const angle = -360 * Math.min(1, (elapsed - DIM_MS) / (SWEEP_MS - DIM_MS));
+    minute.style.transform = `translate(-50%, -80%) rotate(${angle}deg)`;
+    hour.style.transform = `translate(-50%, -80%) rotate(${angle / 12}deg)`;
+    hands.style.opacity = String(Math.min(1, (elapsed - DIM_MS) / HAND_FADE_MS));
+    if (elapsed >= SWEEP_MS) {
+      oldFrame.style.display = 'none';
+      stoppedAt = now;
+      return;
+    }
+    const edge = 360 + angle;
+    oldFrame.style.maskImage = `conic-gradient(black ${edge - 1}deg, transparent ${edge + 1}deg)`;
   };
   const ready = () => {
     events.once('shutdown', finish);
@@ -58,8 +92,8 @@ export function playTurnRewind(scene: Phaser.Scene, restore: () => void, onRevea
     if (ctx) {
       ctx.drawImage(game.canvas, 0, 0);
       before.style.cssText = 'width:100%;height:100%;filter:brightness(0.74) blur(4.5px)';
-      layer.style.background = '#09060e';
-      layer.append(before);
+      oldFrame.append(before);
+      layer.append(oldFrame, hands);
       before.animate([{ filter: 'brightness(1) blur(0px)' }, { filter: before.style.filter }], DIM_MS);
     }
     // The intentional restart shuts down the old scene. Keep the frame until

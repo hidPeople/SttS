@@ -54,9 +54,13 @@ test('rewind captures once before restart and uncovers the new scene countercloc
   const logic=source.statements.filter(n=>!ts.isImportDeclaration(n)).map(n=>n.getText(source)).join('\n');
   const script=ts.transpileModule(logic,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
   let now=0;
-  const layer={style:{},append(child){child.parentNode=this;},remove(){calls.push('remove')}};
+  const element=()=>({style:{},children:[],append(...children){
+    for(const child of children){child.parentNode=this;this.children.push(child);}
+  }});
+  const layer={...element(),remove(){calls.push('remove')}};
   const surface={style:{},getContext:()=>({drawImage:src=>calls.push(src)}),animate(){}};
-  const deps={exports:{},performance:{now:()=>now},document:{createElement:()=>surface},
+  const deps={exports:{},performance:{now:()=>now},document:{createElement:tag=>tag==='canvas'?surface:element()},
+    minuteUrl:'minute.png',hourUrl:'hour.png',
     holdNavigation:api.holdNavigation,createTransitionLayer:()=>({layer,unbind(){calls.push('unbind')}}),
     TURN_REWIND_SE:'cue',beginExclusiveSe:cue=>{calls.push(cue);return ()=>calls.push('resume SE')},
     beginRewindBgm:()=>{calls.push('muffle');return ()=>calls.push('normal')}};
@@ -70,16 +74,36 @@ test('rewind captures once before restart and uncovers the new scene countercloc
   game.events.emit('postrender');
   assert.deepEqual(calls,['pause','muffle','cue',game.canvas,'restore']);
   assert.ok(api.isNavigationInProgress(game));
-  now=320; events.emit('render');
+  now=140; events.emit('render');
   assert.equal(layer.style.maskImage,undefined);
+  const [frame,hands]=layer.children;
+  assert.equal(surface.parentNode,frame);
+  assert.equal(frame.style.maskImage,undefined);
+  assert.deepEqual(hands.children.map(hand=>hand.src),['minute.png','hour.png']);
+  const [minute,hour]=hands.children;
+  for(const hand of hands.children)assert.match(hand.style.cssText,/transform-origin:50% 80%/);
   events.emit('create');
+  now=170; events.emit('render');
+  assert.equal(hands.style.opacity,'0.5');
+  assert.match(minute.style.transform,/rotate\(-10\./);
   for(const [fraction,angle] of [[.25,270],[.5,180],[.75,90]]){
     now=120+(1850-120)*fraction;
     events.emit('render');
-    assert.ok(layer.style.maskImage.startsWith('conic-gradient(black '+angle+'deg,'));
+    assert.equal(frame.style.maskImage,`conic-gradient(black ${angle-1}deg, transparent ${angle+1}deg)`);
+    assert.equal(minute.style.transform,`translate(-50%, -80%) rotate(${angle-360}deg)`);
+    assert.equal(hour.style.transform,`translate(-50%, -80%) rotate(${(angle-360)/12}deg)`);
+    assert.equal(hands.style.opacity,'1');
   }
   assert.equal(calls.includes('resume base'),false);
   now=1850; events.emit('render');
+  assert.equal(frame.style.display,'none');
+  assert.equal(hands.style.opacity,'1');
+  now=1900; events.emit('render');
+  assert.equal(hands.style.opacity,'0.5');
+  assert.match(minute.style.transform,/rotate\(-360deg\)/);
+  assert.match(hour.style.transform,/rotate\(-30deg\)/);
+  assert.ok(api.isNavigationInProgress(game));
+  now=1950; events.emit('render');
   assert.equal(api.isNavigationInProgress(game),false);
   assert.deepEqual(calls.slice(5),['resume SE','normal','unbind','remove','resume base']);
   assert.equal(events.listenerCount('render'),0);
