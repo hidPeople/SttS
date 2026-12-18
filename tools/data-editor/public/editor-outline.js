@@ -33,6 +33,7 @@ export function orderedDeclarations(items) {
 export function entryTitle(group,key,fallback,refs) {
     if(Object.hasOwn(pageNames[group]??{},key))return pageNames[group][key];
     if(Object.hasOwn(inspectionTitles,group)&&Object.hasOwn(fieldNames,key))return fieldNames[key];
+    if(group==='CONVERSATION_TRANSITIONS')return ({shakeFrames:'滑らかな上下振動',trembleFrames:'沈み込みと上端の震え',bounceFrames:'2回バウンド',jaggedHeight:'ギザギザの高低差',jaggedTeeth:'ギザギザの山の数',wakeDarkAt:'目覚めの暗転位置',wakeFeather:'目覚めの境界幅'})[key]??fallback;
     if(group==='ENEMY_INTENT_TEXT')return ({fontSize:'行動名',numberFontSize:'ダメージ',epFontSize:'快感値',selfLabelFontSize:'self の文字',selfHpFontSize:'敵自身のダメージ',selfEpFontSize:'敵自身の快感値',separatorFontSize:'区切り /',bracketFontSize:'括弧 ( )'})[key]??fallback;
     if(group==='RIBBON_HUD')return ({epResidue:'快感値の液跡と雫',epRim:'黒枠の汚れと雫',playerDrain:'快感値が溢れる演出',epFlex:'ゲージの収縮・膨張',enemyPulses:'敵の放出タイミング',enemyEjection:'敵の放出量'})[key]??fallback;
     const table=({INTENT_POOL_NAMES:'intentPools',CARD_ARTWORK:'cards',CARD_DEFINITIONS:'cards',RELIC_DEFINITIONS:'relics',ENEMY_DEFINITIONS:'enemies',

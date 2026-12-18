@@ -1,3 +1,4 @@
+import { holdProgress } from '../models/presentationMath.mjs';
 import { logical } from '../models/renderResolution';
 import { playSe } from '../platform/soundEffects';
 import type Phaser from 'phaser';
@@ -78,7 +79,7 @@ export class CardInspection {
       return;
     }
     if (elapsed < CARD_INSPECTION.progressStartMs) return;
-    const ratio = Math.min(1, elapsed / Math.max(1, CARD_INSPECTION.openMs));
+    const ratio = holdProgress(elapsed, CARD_INSPECTION);
     this.progress.clear().setVisible(true).setPosition(logical(press.pointer.x), logical(press.pointer.y));
     const shadow = CARD_INSPECTION.progressShadow;
     const startAngle = -Math.PI / 2;

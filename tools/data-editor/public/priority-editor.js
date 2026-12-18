@@ -20,9 +20,9 @@ export function movePriority(groups,from,to) {
 
 export function prioritySource(list,source,groups) {
     const items=groups.map(({node,type,factors})=>{
-        if(!node)return {source:'    '+sourceValue({type,factors})};
+        if(!node)return {source:sourceValue({type,factors})};
         if(JSON.stringify(literal(child(node,'factors')))===JSON.stringify(factors))return node;
-        return {source:'    '+patchFields(node,{factors})};
+        return {...node,source:patchFields(node,{factors})};
     });
     return arraySource(items,list,source);
 }

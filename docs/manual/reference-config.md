@@ -687,13 +687,15 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
-| <code>durations</code> | 必須 | <code>{ crossfade: number; radial: number; flash: number; pageTurn: number; fade: number; blink: number; }</code> |  |
+| <code>durations</code> | 必須 | <code>{ crossfade: number; radial: number; flash: number; pageTurn: number; fade: number; blink: number; jaggedPan: number; wake: number; }</code> |  |
 | <code>durations.crossfade</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>durations.radial</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>durations.flash</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>durations.pageTurn</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>durations.fade</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>durations.blink</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>durations.jaggedPan</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>durations.wake</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>showText</code> | 必須 | <code>boolean</code> |  |
 | <code>originX</code> | 必須 | <code>number</code> |  |
 | <code>originY</code> | 必須 | <code>number</code> |  |
@@ -701,6 +703,16 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>maskResolution</code> | 必須 | <code>number</code> | 円形ぼかしの一時テクスチャ解像度。画像本体の解像度は変えない。 |
 | <code>pageFoldWidth</code> | 必須 | <code>number</code> | めくる端の影の幅px。 |
 | <code>pageFoldAlpha</code> | 必須 | <code>number</code> |  |
+| <code>jaggedHeight</code> | 必須 | <code>number</code> | ギザギザの高低差（論理px） |
+| <code>jaggedTeeth</code> | 必須 | <code>number</code> | 横方向の山の数 |
+| <code>wakeDarkAt</code> | 必須 | <code>number</code> | 完全に暗くなって画像を交換する時点（0〜1） |
+| <code>wakeFeather</code> | 必須 | <code>number</code> | 目覚めの明暗の境界幅（論理px） |
+| <code>trembleFrames</code> | 必須 | <code>{ at: number; y: number; }[]</code> |  |
+| <code>trembleFrames[].at</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>trembleFrames[].y</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>bounceFrames</code> | 必須 | <code>{ at: number; y: number; }[]</code> |  |
+| <code>bounceFrames[].at</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>bounceFrames[].y</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>shakeFrames</code> | 必須 | <code>{ at: number; y: number; }[]</code> |  |
 | <code>shakeFrames[].at</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>shakeFrames[].y</code> | 親を設定時必須 | <code>number</code> |  |

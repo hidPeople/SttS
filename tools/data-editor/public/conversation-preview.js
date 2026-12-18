@@ -1,5 +1,5 @@
 import { playClips, soundClips } from './sound-library.js';
-import { smogLayout, backgroundTransitionSettings, backgroundShakeY, backgroundTransitionFrame, backgroundRevealRadius } from '/shared/conversationTransition.js';
+import { smogFade, smogScale, smogLayout, backgroundTransitionSettings, conversationMotion, jaggedWipe, wakeWipe, backgroundTransitionFrame, backgroundRevealRadius } from '/shared/conversationTransition.js';
 import { frameSetting, sourceRect } from '../../../src/models/backgroundFrame.mjs';
 import { portraitGameRect } from './portrait-preview.js';
 import { portraitValues } from './sprite-values.js';
@@ -19,7 +19,7 @@ function image(file) {
     return cache.get(file);
 }
 
-export function createPreview(host, state, style, eventId, context, before, page, dimMs) {
+export function createPreview(host, state, style, eventId, context, before, page, dimMs, autoplay=false) {
     host.innerHTML = `<div class="cv-line"><strong>演出プレビュー</strong><span data-mode></span>
       <label><input type="checkbox" data-se> 効果音</label><label><input type="checkbox" data-text> 本文</label></div>
       <canvas width="1280" height="720" aria-label="会話の背景切り替え"></canvas>
@@ -80,8 +80,7 @@ export function createPreview(host, state, style, eventId, context, before, page
         scrub.value=position;
         get('output').textContent=Math.round(position)+' / '+Math.round(total)+' ms';
         const {type,duration,shakeDurationMs,shakeStartMs,originX,originY,feather}=options;
-        const p=duration?Math.min(1,position/duration):1;
-        const y=shakeDurationMs?backgroundShakeY((position-shakeStartMs)/shakeDurationMs,style):0;
+        const {p,y,edge,foldAlpha}=conversationMotion(options,position,page.backgroundTransition?.shakePattern,W,style);
         ctx.fillStyle='#0b111b';ctx.fillRect(0,0,W,H);
         if (p===1) layer(ctx,next,y);
         else if (type==='crossfade') {
@@ -98,10 +97,27 @@ export function createPreview(host, state, style, eventId, context, before, page
                 mask.globalCompositeOperation='destination-in';mask.fillStyle=g;mask.fillRect(0,0,W,H);
                 mask.globalCompositeOperation='source-over';ctx.drawImage(radial,0,0);
             }
+        } else if(type==='jaggedPan'){
+            layer(ctx,next,y);
+            ctx.save();ctx.beginPath();
+            for(const point of jaggedWipe(p,W,H,style))ctx.lineTo(point.x,point.y);
+            ctx.closePath();ctx.clip();layer(ctx,prev,y);ctx.restore();
+        } else if(type==='wake'){
+            const frame=wakeWipe(p,H,style);
+            layer(ctx,frame.swapped?next:prev,y);
+            if(!frame.swapped)shade(frame.alpha);
+            else {
+                ctx.fillStyle='#000';
+                if(frame.edge>0)ctx.fillRect(0,0,W,frame.edge);
+                if(frame.width>0){
+                    const g=ctx.createLinearGradient(0,frame.edge,0,frame.edge+frame.width);
+                    g.addColorStop(0,'black');g.addColorStop(1,'transparent');
+                    ctx.fillStyle=g;ctx.fillRect(0,frame.edge,W,frame.width);
+                }
+            }
         } else if (type==='pageTurn') {
-            const edge=W*Math.cos(p*Math.PI/2);
             layer(ctx,next,y);layer(ctx,prev,y,edge);
-            ctx.globalAlpha=Math.sin(p*Math.PI)*style.pageFoldAlpha;
+            ctx.globalAlpha=foldAlpha;
             ctx.fillStyle='#000';ctx.fillRect(Math.max(0,edge-style.pageFoldWidth),0,Math.min(edge,style.pageFoldWidth),H);ctx.globalAlpha=1;
         } else {
             const f=backgroundTransitionFrame(type,p,style);
@@ -208,7 +224,7 @@ export function createPreview(host, state, style, eventId, context, before, page
         prev=info(oldImg,old);next=info(newImg,current);
         portrait=actor;
         if(actor) rect=portraitGameRect(actor,portraitValues(id,model),{...config,player:{...config.player,x:145}});
-        ready=true;update(state.loop);
+        ready=true;update(autoplay||state.loop);
     }
     load().catch(error=>{if(!dead)note.textContent=error.message;});
     return {update,seek(ms){stop();paint(ms);},replay:()=>start(),redraw:()=>paint(position),dispose(){dead=true;stop();}};
@@ -218,12 +234,11 @@ export function drawSmokeLayer(ctx,img,layer,position,entering,leaving) {
     if(!img)return;
     const {x,y,seconds,delay,fadeMs,shrinkMs,expandMs,startScale,minScale,exitDelay,exitFadeMs}=layer;
     const progress=(t,d)=>t<0?0:d?Math.min(1,t/d):1;
-    const ease=t=>(1-Math.cos(Math.PI*t))/2;
     const time=position-delay;
-    const alpha=entering?Math.sin(progress(time,fadeMs)*Math.PI/2):leaving?1-progress(position-exitDelay,exitFadeMs):1;
+    const alpha=entering?smogFade(progress(time,fadeMs)):leaving?1-progress(position-exitDelay,exitFadeMs):1;
     if(!alpha)return;
-    const factor=entering?startScale+(minScale-startScale)*ease(progress(time,shrinkMs))
-        +(1-minScale)*ease(progress(time-shrinkMs,expandMs)):1;
+    const factor=entering?startScale+(minScale-startScale)*smogScale(progress(time,shrinkMs))
+        +(1-minScale)*smogScale(progress(time-shrinkMs,expandMs)):1;
     const scale=layer.scale*factor;
     ctx.save();ctx.translate(x,y);ctx.rotate(position/(seconds*1000)*Math.PI*2);ctx.globalAlpha=alpha;
     ctx.drawImage(img,-img.naturalWidth*scale/2,-img.naturalHeight*scale/2,img.naturalWidth*scale,img.naturalHeight*scale);

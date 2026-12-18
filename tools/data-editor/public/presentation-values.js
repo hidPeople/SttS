@@ -1,3 +1,5 @@
+import {flightPose} from '../../../src/models/presentationMath.mjs';
+export {autoWait,promptBrightness,holdProgress,tintMs} from '../../../src/models/presentationMath.mjs';
 export const studioTitles={
     CRAYON_ANIMATION:'クレヨンの描き替え時間',
     ENCOUNTER_RULES:'通常戦闘の敵編成・再抽選',ICON_APPEARANCE:'アイコンとレリック発動時の光',
@@ -30,17 +32,6 @@ export function rewardShares(rates){
     shares.common+=1-used;
     return {shares,total:cursor};
 }
-export function promptBrightness(t,c){
-    const wave=(1-Math.cos(t/Math.max(1,c.cycleDuration)*Math.PI*2))/2;
-    return Math.round(255*(1-(1-clamp(c.minBrightness))*wave))/255;
-}
-export function holdProgress(t,c){
-    if(t>=c.openMs)return 1;
-    return t<c.progressStartMs?0:ratio(t,Math.max(1,c.openMs));
-}
-export function tintMs(c,cycle){
-    return Math.min(Math.max(1,cycle)*Math.min(.9,Math.max(.05,c.tintRatio)),Math.max(0,c.maxTintDuration));
-}
 export function actionStarts(minimum,lengths){
     let next=0;
     return lengths.map(duration=>{
@@ -61,15 +52,8 @@ export function pulseBounds(pulses,i,key){
     return [Math.max(0,Math.ceil(min*100-1e-8)/100),Math.min(1,Math.floor(max*100+1e-8)/100)];
 }
 
-// Same weighting as novelAutoDuration in src/models/novelPlayback.ts.
-export function autoWait(text,c){
-    const weight=Array.from(text.replace(/[\r\n]/g,'')).reduce((n,ch)=>n+
-        (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff00-\uffef]/u.test(ch)?c.japaneseWeight:c.latinWeight),0);
-    return Math.max(0,c.baseMs)+weight*Math.max(0,c.perCharacterMs);
-}
 export function recallPose(start,end,ms){
     const p=ms<0?0:ratio(ms,start.duration);
     const t=p<.5?4*p**3:1-4*(1-p)**3;
-    return {x:start.x+(end.x-start.x)*t,y:start.y+(end.y-start.y)*t-4*start.arc*t*(1-t),
-        angle:start.angle+(end.angle-start.angle)*t,scale:.8+.2*t};
+    return flightPose({...start,scale:.8},{...end,scale:1},start.arc,t);
 }

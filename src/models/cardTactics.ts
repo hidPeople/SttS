@@ -39,3 +39,19 @@ export class DeckInspectionSelection {
     (this.hand.size < this.required ? this.hand : this.discard).add(uid);
   }
 }
+
+export const tacticSounds = { reveal: 'draw', recall: 'draw', take: 'draw', discard: 'discard' } as const;
+
+export function inspectionLayout(count: number, required: number, width: number,
+  ui: Pick<typeof import('../data/cardTacticsUi').CARD_TACTICS_UI, 'inspectGroupGap'|'slotScale'|'inspectScale'|'revealStagger'>) {
+  const gap = count > required ? ui.inspectGroupGap : 0;
+  const step = Math.min(142, (1100 - gap) / Math.max(1, count));
+  const candidateStep = Math.min(210, 1120 / Math.max(1, count));
+  return {
+    slotScale: Math.min(ui.slotScale, (step - 8) / width),
+    slotX: (take: boolean, i: number) => 640 + ((take ? i : required + i) - (count - 1) / 2) * step + (take ? -gap : gap) / 2,
+    candidateScale: Math.min(ui.inspectScale, (candidateStep - 8) / width),
+    candidateX: (i: number) => 640 + (i - (count - 1) / 2) * candidateStep,
+    delay: (i: number) => i * ui.revealStagger,
+  };
+}

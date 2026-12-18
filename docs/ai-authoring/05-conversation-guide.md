@@ -81,6 +81,10 @@ exampleWarning: [
 
 例: Badend1の先頭と7ページ目に `showWhen: { minBattleTurn: 3 }` を付けると、2ターン目以前の敗北は6ページ、3ターン目以降とイベント一覧は8ページになります。条件を記すだけで会話の呼出し自体を作る機能ではありません。
 
+## 背景を切り替えながら揺らす
+
+演出指定がある場合は切り替え先ページの `backgroundTransition` に書きます。下からギザギザの境界を走らせる場合は `type: 'jaggedPan'`、暗転後に下から明るくする場合は `type: 'wake'` を使います。上下に切り取り余白のある画像なら、振動だけを `{ type: 'cut', shakeDurationMs: 700, shakePattern: 'bounce' }` のように指定できます。振動開始は `shakeStartMs`、長さは `shakeDurationMs` で、切り替え時間 `duration` とは独立です。振動の形は通常の上下動（smooth、省略可）、沈んで上端で震える動き（tremble）、2回跳ねる動き（bounce）から選びます。
+
 ## 最終ページを暗くする
 
 暗めにする指定なら該当ページへ `backgroundDim: 0.6`、完全に黒くする指定なら1を入れます。数値が明示されていれば従います。暗転のためだけの空ページは増やしません。

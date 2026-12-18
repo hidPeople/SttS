@@ -32,16 +32,48 @@ export function backgroundRevealRadius(width: number, height: number, x: number,
   return Math.hypot(Math.max(x, 1 - x) * width, Math.max(y, 1 - y) * height) / (1 - feather);
 }
 
-export function backgroundShakeY(phase: number, style = STYLE) {
+type ShakePattern = ConversationBackgroundTransition['shakePattern'];
+export function backgroundShakeY(phase: number, style = STYLE, pattern: ShakePattern = 'smooth') {
   if (phase <= 0 || phase >= 1) return 0;
-  const frames = style.shakeFrames;
+  const frames = pattern === 'bounce' ? style.bounceFrames : pattern === 'tremble' ? style.trembleFrames : style.shakeFrames;
   for (let i = 1; i < frames.length; i++) {
     const a = frames[i - 1], b = frames[i];
     if (phase > b.at || b.at <= a.at) continue;
     const t = Math.max(0, (phase - a.at) / (b.at - a.at));
-    return a.y + (b.y - a.y) * t * t * (3 - 2 * t);
+    const mix = pattern === 'bounce' ? (i % 2 ? t * t : 1 - (1 - t) ** 2) : t * t * (3 - 2 * t);
+    return a.y + (b.y - a.y) * mix;
   }
   return 0;
+}
+
+export function conversationMotion(options: ReturnType<typeof backgroundTransitionSettings>, elapsed: number,
+  pattern: ShakePattern, width: number, style = STYLE) {
+  const { duration, shakeStartMs, shakeDurationMs } = options;
+  const p = duration ? Math.min(1, Math.max(0, elapsed / duration)) : 1;
+  const y = shakeDurationMs ? backgroundShakeY((elapsed - shakeStartMs) / shakeDurationMs, style, pattern) : 0;
+  const edge = width * Math.cos(p * Math.PI / 2);
+  return { p, y, edge, foldAlpha: Math.sin(p * Math.PI) * style.pageFoldAlpha };
+}
+
+// The old image occupies the polygon above this boundary. Only the Y offset advances.
+export function jaggedWipe(p: number, width: number, height: number, style = STYLE) {
+  const teeth = Math.max(1, Math.min(100, Math.round(style.jaggedTeeth)));
+  const depth = Math.max(0, style.jaggedHeight);
+  const line = height - (height + depth) * p;
+  const points = [{ x: 0, y: -depth - 1 }];
+  for (let i = 0; i <= teeth * 2; i++) {
+    points.push({ x: width * i / (teeth * 2), y: line + (i % 2 ? depth : 0) });
+  }
+  points.push({x: width, y: -depth - 1});
+  return points;
+}
+
+export function wakeWipe(p: number, height: number, style = STYLE) {
+  const at = Math.max(.01, Math.min(.99, style.wakeDarkAt));
+  const width = Math.max(0, style.wakeFeather);
+  const swapped = p >= at;
+  const edge = swapped ? height - (height + width) * (p - at) / (1 - at) : height;
+  return { swapped, edge, width, alpha: swapped ? 1 : (1 - Math.cos(Math.PI * p / at)) / 2 };
 }
 
 export function smogLayout(settings: ConversationSmogSettings = {}, width = 1280, defaults = SMOG_DEFAULTS, layers = SMOG_LAYERS) {
@@ -56,3 +88,6 @@ export function smogLayout(settings: ConversationSmogSettings = {}, width = 1280
       exitDelay: o.exitDelayMs + index * o.exitIntervalMs, exitFadeMs: o.exitFadeMs };
   });
 }
+
+export const smogFade = (t: number) => Math.sin(Math.PI * t / 2);
+export const smogScale = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;

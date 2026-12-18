@@ -951,8 +951,9 @@
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
-| <code>type</code> | 必須 | <code>'cut' &#124; 'crossfade' &#124; 'radial' &#124; 'flash' &#124; 'pageTurn' &#124; 'fade' &#124; 'blink'</code> | 即時交換／画像を重ねてフェード／円形ぼかし／連続白フラッシュ／横ページめくり／黒暗転／まばたき。 |
+| <code>type</code> | 必須 | <code>'cut' &#124; 'crossfade' &#124; 'radial' &#124; 'flash' &#124; 'pageTurn' &#124; 'fade' &#124; 'blink' &#124; 'jaggedPan' &#124; 'wake'</code> | 即時交換／画像を重ねてフェード／円形ぼかし／連続白フラッシュ／横ページめくり／黒暗転／まばたき／下から走るギザギザ／目覚め。 |
 | <code>duration</code> | 任意 | <code>number</code> | 背景の切り替え時間。0なら即時切り替え。振動とは独立。 |
+| <code>shakePattern</code> | 任意 | <code>'smooth' &#124; 'tremble' &#124; 'bounce'</code> | 上下振動の軌道。省略時は従来の滑らかな振動。 |
 | <code>shakeStartMs</code> | 任意 | <code>number</code> | 切り替え開始から振動開始まで。省略時0。 |
 | <code>shakeDurationMs</code> | 任意 | <code>number</code> | 振動の長さ。省略または0なら振動なし。 |
 | <code>showText</code> | 任意 | <code>boolean</code> | 切り替え中も次ページのテキストを表示する。省略時true。 |

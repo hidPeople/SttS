@@ -13,7 +13,7 @@ import { displayName, groupTitle, overview, resultPreview } from './data-overvie
 import { createBackgroundFrames } from './background-frames.js';
 import { frameSetting } from '../../../src/models/backgroundFrame.mjs';
 import { createBgmPreview } from './bgm-preview.js';
-import { sourceLiteral, propertyKey, sourceValue, objectSource, arraySource, definitionEntry, portraitId, portraitChoices } from './source-format.js';
+import { sourceLiteral, propertyKey, sourceValue, objectSource, arraySource, callSource, definitionEntry, portraitId, portraitChoices } from './source-format.js';
 import { diagnosticLinks, diagnosticRange, diagnosticNode } from './diagnostic-navigation.js';
 import { drawPortraitGame, portraitGameRect, previewGamePoint, draggedPlacement, handSmokePreview } from './portrait-preview.js';
 import { createCardArtworkEditor } from './card-artwork-editor.js';
@@ -522,9 +522,9 @@ function field(n, key, context = {}, property, depth = 0) {
             n.args.forEach((a, i) => body.append(field(a, n.parameters[i]?.name ?? `引数${i + 1}`, context, n.parameters[i], depth + 1)));
             const next = n.parameters[n.args.length];
             if (next)
-                body.append(button(`＋ ${next.name} を設定`, () => replace(n, `${n.construct ? 'new ' : ''}${n.callee}(${[...n.args.map(a => a.source), next.default ?? defaultSource(next.schema)].join(', ')})`), 'add'));
+                body.append(button(`＋ ${next.name} を設定`, () => replace(n, callSource(n,[...n.args,next.default ?? defaultSource(next.schema)])), 'add'));
             if (n.args.length && n.parameters[n.args.length - 1]?.optional && !n.args[n.args.length - 1].requiredByLogic)
-                body.append(button('末尾の任意引数を削除', () => replace(n, `${n.construct ? 'new ' : ''}${n.callee}(${n.args.slice(0, -1).map(a => a.source).join(', ')})`), 'small'));
+                body.append(button('末尾の任意引数を削除', () => replace(n, callSource(n,n.args.slice(0,-1))), 'small'));
         }
         if (n.kind === 'object') {
             const logKind = n.entries.find(e => e.key === 'kind')?.node.value;

@@ -1,3 +1,4 @@
+import { objectSource } from './source-format.js';
 const unwrap = n => n?.kind === 'wrap' ? unwrap(n.inner) : n;
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const encode = value => typeof value === 'object' && value !== null
@@ -9,15 +10,8 @@ function edits(n, changes) {
     return source;
 }
 function objectChanges(n, replacements, additions) {
-    if (additions.length) {
-        const last = n.entries.at(-1);
-        // Put separators before trailing comments; keep the existing comments.
-        const tail = n.source.slice(last ? last.end - n.start : 1, -1);
-        const needsComma = last && !/^\s*,/.test(tail);
-        if (needsComma && last.end !== n.end - 1) replacements.push({ start: last.end, end: last.end, text: ',' });
-        replacements.push({ start: n.end - 1, end: n.end - 1, text: `${needsComma && last.end === n.end - 1 ? ',' : ''}\n${additions.join(',\n')}\n` });
-    }
-    return edits(n, replacements);
+    const source = additions.length ? objectSource(n, [...n.entries, ...additions.map(raw => ({ raw }))]) : n.source;
+    return edits({ ...n, source }, replacements);
 }
 function boundsSource(node, values) {
     node = unwrap(node);
@@ -75,10 +69,10 @@ export function updateSpriteSource(target, before, after) {
                 delete remaining[key];
             }
             const call = edits(n, replacements);
-            return Object.keys(remaining).length ? `{\n...${call},\n${Object.entries(remaining).map(([key, value]) => `${key}: ${sourceValue(key, value)}`).join(',\n')}\n}` : call;
+            return Object.keys(remaining).length ? `{ ...${call}, ${Object.entries(remaining).map(([key, value]) => `${key}: ${sourceValue(key, value)}`).join(', ')} }` : call;
         }
         if (!Object.keys(pending).length) return n.source;
-        return `{\n...${n.source},\n${Object.entries(pending).map(([key, value]) => `${key}: ${sourceValue(key, value)}`).join(',\n')}\n}`;
+        return `{ ...${n.source}, ${Object.entries(pending).map(([key, value]) => `${key}: ${sourceValue(key, value)}`).join(', ')} }`;
     }
     return Object.keys(changes).length ? update(target, changes) : target.source;
 }

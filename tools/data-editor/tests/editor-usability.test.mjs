@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
-import { sourceLiteral,propertyKey,sourceValue,objectSource,arraySource,definitionEntry,portraitChoices } from '../public/source-format.js';
+import { sourceLiteral,propertyKey,sourceValue,callSource,objectSource,arraySource,definitionEntry,portraitChoices } from '../public/source-format.js';
 import { diagnosticLinks,diagnosticRange,diagnosticNode } from '../public/diagnostic-navigation.js';
 import { formatSource,mergeProperties } from '../schema.mjs';
 function parse(source) {
@@ -73,4 +73,25 @@ test('line and column errors locate the smallest setting, including errors on pr
     const range=diagnosticRange(source,{line:2,column:16});assert.equal(range.start,pos);
     assert.equal(diagnosticNode(model,range).source,"'bad'");
     const key=source.indexOf('height');assert.equal(diagnosticNode(model,{start:key,end:key+6}).source,"'bad'");
+});
+
+test('unformatted structural edits preserve closing lines, bilingual calls, commas and sibling indentation',()=>{
+    const original="{ text: l(\n    'A',\n    'あ'), speaker: 'quote' }";
+    assert.equal(mergeProperties(original,"speaker: 'user', se: ['step']"),original.replace("'quote'","'user', se: ['step']"));
+    const prop="{\n    a: 1, // keep here\n  }";
+    assert.equal(mergeProperties(prop,"b: 2"),"{\n    a: 1, // keep here\n    b: 2,\n  }");
+    const n=parse(code("[\n    // intro\n    'a',\n    'b',\n  ]"));
+    const reordered=arraySource([n.items[1],n.items[0]],n);
+    assert.equal(reordered.match(/intro/g).length,1);
+    assert.equal(arraySource([...n.items,{source:sourceValue({x:1},true)}],n),"[\n    // intro\n    'a',\n    'b',\n    {\n      x: 1,\n    },\n  ]");
+});
+
+test('key changes keep surrounding comments and arguments retain existing line breaks',()=>{
+    const n=parse(code("{\n  // header\n  old: 1,\n}"));
+    assert.equal(objectSource(n,[{...n.entries[0],key:'next',keySource:'next'}]),n.source.replace('old','next'));
+    const source="l(\n  'a',\n  'b',\n)";
+    const args=parse(code('['+source.slice(2,-1)+']')).items;
+    const call={source,start:args[0].start-5,args};
+    assert.equal(callSource(call,[...args,"'c'"]),"l(\n  'a',\n  'b',\n  'c',\n)");
+    assert.equal(callSource(call,[args[0]]),"l(\n  'a',\n)");
 });

@@ -1,3 +1,4 @@
+import { tintMs } from '../models/presentationMath.mjs';
 import type Phaser from 'phaser';
 import { PLAYER_PORTRAIT_FLASH } from '../data/ui';
 
@@ -37,7 +38,7 @@ export class PortraitFlash {
     const restore = () => { body.setTint(...original); body.tintFill = fill; };
     const duration = Math.max(1, cycleDuration);
     // Always leave an uncolored interval, including during accelerated consecutive Orgasms.
-    const coloredDuration = Math.min(duration * Math.min(0.9, Math.max(0.05, PLAYER_PORTRAIT_FLASH.tintRatio)), Math.max(0, PLAYER_PORTRAIT_FLASH.maxTintDuration));
+    const coloredDuration = tintMs(PLAYER_PORTRAIT_FLASH, duration);
     const phase = { elapsed: 0 };
     const paint = () => phase.elapsed < coloredDuration ? body.setTint(color) : restore();
     return new Promise(resolve => {

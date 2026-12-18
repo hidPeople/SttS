@@ -1,3 +1,4 @@
+import { flightPose } from '../models/presentationMath.mjs';
 import Phaser from 'phaser';
 
 export const HAND_REST_Y = 660;
@@ -21,9 +22,8 @@ export function flyCard(scene: Phaser.Scene, card: Phaser.GameObjects.Container,
     onStart: options.onStart,
     onUpdate: () => {
       const t = moving.flightProgress;
-      card.setPosition(Phaser.Math.Linear(start.x, destination.x, t), Phaser.Math.Linear(start.y, destination.y, t) - 4 * (options.arc ?? 60) * t * (1 - t));
-      card.setScale(Phaser.Math.Linear(start.scale, destination.scale, t));
-      card.setAngle(Phaser.Math.Linear(start.angle, destination.angle, t));
+      const pose = flightPose(start, destination, options.arc ?? 60, t);
+      card.setPosition(pose.x, pose.y).setScale(pose.scale).setAngle(pose.angle);
       card.setAlpha(Phaser.Math.Linear(start.alpha, destination.alpha ?? 1, t));
     }, onComplete: options.onComplete,
   });

@@ -1,3 +1,6 @@
+import {inspectionLayout,tacticSounds} from '/shared/cardTactics.js';
+import {repeatVolume} from '../../../src/models/presentationMath.mjs';
+import {soundTable,soundClips,playClips} from './sound-library.js';
 import {el,button,picture,mix,box,text} from './presentation-canvas.js';
 import {createPortraitMotion} from '/shared/portraitIdle.js';
 import {child,lineText} from './conversation-fields.js';
@@ -129,28 +132,68 @@ export function conversationStage({o,ctx,controls,related,choices,background,res
     }};
 }
 
-export function tacticsStage({o,ctx,layout,background,choices,slider,card}){
+export function tacticsStage({o,ctx,layout,background,choices,slider,card,controls,restart}){
     const c=o.config,r=c.returnFromDiscard;
     const initial=o.entry==='returnFromDiscard'?1:o.entry?.startsWith('transform')?2:/^(selected|queued)/.test(o.entry)?3:0;
     const mode=choices(['山札から選択','捨て札から回収','カード変換','選択と予約'],initial);
     o.followSection=i=>mode.select([0,3,1,2][i]);
     const count=slider('選択・回収する候補の枚数',3,10,5);
-    return {duration:()=>[c.revealDuration+c.revealStagger*(count()-1),r.duration+r.stagger*(count()-1),
+    const toggle=el('input'),label=el('label','効果音を再生','cv-line'),info=el('small');
+    toggle.type='checkbox';label.prepend(toggle);
+    let clips,table,stop,sample;
+    const preview=id=>{sample?.();sample=playClips([clips[id]],0,1,Infinity,.5);};
+    const take=button('▶ 手札へ',()=>preview(tacticSounds.take)),discard=button('▶ 捨て札へ',()=>preview(tacticSounds.discard));
+    controls.append(label,take,discard,info);
+    take.hidden=discard.hidden=true;
+    o.cleanup.push(()=>{stop?.();sample?.();});
+    toggle.onchange=async()=>{
+        stop?.();sample?.();
+        take.hidden=discard.hidden=true;
+        info.textContent='';
+        if(!toggle.checked)return;
+        toggle.disabled=true;
+        try{
+            const model=await o.readModel('soundEffects');
+            table=soundTable(model);
+            const sounds=await soundClips([...new Set([...Object.values(tacticSounds),'use'])],model);
+            if(!o.alive())return;
+            clips=Object.fromEntries(sounds.map(c=>[c.id,c]));
+            info.textContent=sounds.filter(c=>c.error).map(c=>c.error).join(' ');
+            take.hidden=discard.hidden=false;
+            restart();
+        }catch(error){toggle.checked=false;info.textContent=error.message;}
+        finally{toggle.disabled=false;}
+    };
+    function audio(offset,rate){
+        if(!toggle.checked||!clips||mode()===3)return;
+        const id=[tacticSounds.reveal,tacticSounds.recall,'use'][mode()];
+        let last=-Infinity;
+        const events=[];
+        for(let i=0;i<(mode()===2?1:count());i++){
+            const delayMs=[c.revealStagger*i,r.stagger*i,c.transformOutDuration][mode()];
+            const gain=repeatVolume(table[id]?.mix,(delayMs-last)/rate);
+            if(gain===undefined)continue;
+            events.push({...clips[id],delayMs,gain:clips[id].gain*gain});
+            last=delayMs;
+        }
+        stop=playClips(events,offset,rate,Infinity,.5);
+        return stop;
+    }
+    return {audio,duration:()=>[c.revealDuration+c.revealStagger*(count()-1),r.duration+r.stagger*(count()-1),
         c.transformInDuration+c.transformOutDuration,0][mode()],draw(t){
         background();
         const n=count();
         if(mode()===0){
             ctx.fillStyle='rgba(0,0,0,'+clamp(c.shadeAlpha)+')';ctx.fillRect(0,0,1280,720);
-            const gap=c.inspectGroupGap,step=Math.min(142,(1100-gap)/n),slot=Math.min(c.slotScale,(step-8)/160);
-            const spacing=Math.min(210,1120/n),scale=Math.min(c.inspectScale,(spacing-8)/160);
-            const x=i=>640+(i-(n-1)/2)*step+(i<2?-gap:gap)/2;
+            const {slotScale:slot,slotX,candidateScale:scale,candidateX,delay}=inspectionLayout(n,2,160,c);
+            const x=i=>slotX(i<2,i<2?i:i-2);
             text(ctx,'手札に加えるカード',x(.5),94,24,hex(c.takeColor));
             text(ctx,'捨て札に送るカード',x((n+1)/2),94,24,hex(c.discardColor));
             for(let i=0;i<n;i++){
                 ctx.save();ctx.setLineDash([7,7]);ctx.lineWidth=2;ctx.strokeStyle=hex(i<2?c.takeColor:c.discardColor);
                 ctx.strokeRect(x(i)-80*slot,218-116*slot,160*slot,232*slot);ctx.restore();
-                const p=t<i*c.revealStagger?0:ratio(t-i*c.revealStagger,c.revealDuration);
-                ctx.globalAlpha=p;card(mix(-150,640+(i-(n-1)/2)*spacing,p),485,scale);ctx.globalAlpha=1;
+                const p=t<delay(i)?0:ratio(t-delay(i),c.revealDuration);
+                ctx.globalAlpha=p;card(mix(-150,candidateX(i),p),485,scale);ctx.globalAlpha=1;
             }
             return '手札に2枚、残りは捨て札の候補。枚数が増えると表示倍率も自動で下がります。';
         }
@@ -166,7 +209,7 @@ export function tacticsStage({o,ctx,layout,background,choices,slider,card}){
             const a=out?p:1+2.70158*p**3+1.70158*p**2;
             ctx.translate(640,360);ctx.scale(mix(.04,1,a),1);ctx.globalAlpha=clamp(mix(.35,1,a));
             card(0,0,1.6);
-            return out?'変換前のカードが閉じます。':'変換後のカードが開きます。同じ絵柄で動きを比較します。';
+            return (out?'変換前のカードが閉じます。':'変換後のカードが開きます。')+' 変換自体は本体では無音です。ここでは切り替わりに「カード使用」を試聴できます。';
         }
         for(const [x,color,label] of [[450,c.selectedColor,'除外を選択'],[830,c.queuedColor,'使用予約 1']]){
             ctx.save();ctx.shadowColor=hex(color);ctx.shadowBlur=32;

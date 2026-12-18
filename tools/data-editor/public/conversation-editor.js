@@ -1,5 +1,6 @@
 import { child, editPages, lineText, patchFields, readPage, speakers, timingFor, transitionFor, transitions } from './conversation-fields.js';
 import { portraitChoices } from './source-format.js';
+import { shakePatterns } from './conversation-fields.js';
 import { createPreview } from './conversation-preview.js';
 import { literal } from './sprite-values.js';
 import { SMOG_DEFAULTS, CONVERSATION_TRANSITIONS as defaults } from '/data/conversationTransitions';
@@ -59,7 +60,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
     const work=el('div',null,'cv-work'), edit=el('div',null,'cv-edit'), view=el('div',null,'cv-view');
     root.append(line,strip,work);work.append(edit,view);
     let scrollable;
-    function jump(index) {
+    function jump(index, autoplay=false) {
         if(scrollable)state.scroll=scrollable.scrollTop;
         preview?.dispose();edit.replaceChildren();line.replaceChildren();strip.replaceChildren();
         state.index=Math.max(0,Math.min(items.length-1,index));
@@ -74,7 +75,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
             });
         }
         line.append(disabled('‹ 前',()=>jump(i-1),!i),el('strong',items.length?(i+1)+' / '+items.length+' ページ':'ページなし'),
-            disabled('次 ›',()=>jump(i+1),i>=items.length-1),action('＋ ページ',()=>pagesChange('new'),'primary'));
+            disabled('次 ›',()=>jump(i+1,true),i>=items.length-1),action('＋ ページ',()=>pagesChange('new'),'primary'));
         if(!node) {view.replaceChildren();return;}
         line.append(action('複製',()=>pagesChange('copy')),disabled('← 前へ移動',()=>pagesChange('up'),!i),
             disabled('後ろへ移動 →',()=>pagesChange('down'),i===items.length-1),
@@ -85,7 +86,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
         const firstEffect=pages.findIndex(effect);
         if(firstEffect>=0)line.append(action('次の演出へ ↷',()=>jump(nextEffect<0?firstEffect:nextEffect)));
         const tiles=pages.map((p,n)=>{
-            const b=action('',()=>jump(n),i===n?'current':'');
+            const b=action('',()=>jump(n,n===i+1),i===n?'current':'');
             const t=p.backgroundTransition;
             const tags=[t&&transitions[t.type],t?.shakeDurationMs>0&&'振動',smokeChange(p,n)&&(p.smog?'煙＋':'煙－'),p.se?.length&&'SE',p.showWhen&&'条件'].filter(Boolean);
             b.append(el('small',String(n+1).padStart(2,'0')+'  '+(speakers[p.speaker]??'')+(tags.length?'  · '+tags.join(' / '):'')),
@@ -176,13 +177,15 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
             const checks=el('div',null,'cv-line');
             const shake=value=>{
                 const kind=t?.type??autoType;
-                set('backgroundTransition',{type:kind,...(value?timingFor(kind,style,t):{shakeStartMs:undefined,shakeDurationMs:undefined})});
+                set('backgroundTransition',{type:kind,...(value?timingFor(kind,style,t):{shakeStartMs:undefined,shakeDurationMs:undefined,shakePattern:undefined})});
             };
             checks.append(check('上下に振動',enabled,shake));
             if(t) checks.append(check('演出中も本文を表示',t.showText??style.showText,v=>change(child(node,'backgroundTransition'),{showText:v})));
             motion.append(checks);
             if(enabled) {
                 const timing=el('div',null,'cv-line');
+                timing.append(select('振動の形',Object.entries(shakePatterns),t.shakePattern??'smooth',
+                    v=>change(child(node,'backgroundTransition'),{shakePattern:v==='smooth'?undefined:v})));
                 timing.append(number('backgroundTransition','shakeStartMs','振動開始 (ms)',0),number('backgroundTransition','shakeDurationMs','振動時間 (ms)',500));
                 if(t.type==='flash')timing.append(action('最後の光に合わせる',()=>change(child(node,'backgroundTransition'),timingFor('flash',style,t))));
                 motion.append(timing);
@@ -245,7 +248,8 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
             let first=i-1;
             while(first>0 && pages[first-1].smog) first--;
             context.previousSmoke=pages[first]?.smogSettings;
-            preview=createPreview(view,state,style,eventId,context,pages[i-1],page,dimMs);
+            preview=createPreview(view,state,style,eventId,context,pages[i-1],page,dimMs,autoplay);
+            autoplay=false;
         }
         drawPreview();
         scrollable=edit;

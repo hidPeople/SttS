@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { SCREEN_WIDTH as W, SCREEN_HEIGHT as H } from './layout';
 import { CONVERSATION_TRANSITIONS as STYLE, type ConversationBackgroundTransition } from '../data/conversationTransitions';
-import { backgroundRevealRadius, backgroundTransitionFrame, backgroundTransitionSettings, backgroundShakeY } from '../models/conversationTransition';
+import { backgroundRevealRadius, backgroundTransitionFrame, backgroundTransitionSettings, conversationMotion, jaggedWipe, wakeWipe } from '../models/conversationTransition';
 
 // Each image may share its texture frame with other pages, including the
 // other side of this transition. Only move a private crop, never the UI.
@@ -36,6 +36,8 @@ export function transitionConversationBackground(
   let overlay: Phaser.GameObjects.Graphics | undefined;
   let maskImage: Phaser.GameObjects.Image | undefined;
   let mask: Phaser.Display.Masks.BitmapMask | undefined;
+  let wipe: Phaser.GameObjects.Graphics | undefined;
+  let geometry: Phaser.Display.Masks.GeometryMask | undefined;
   let maskKey: string | undefined;
   let finished = false;
   const isRadial = options.type === 'radial';
@@ -49,7 +51,11 @@ export function transitionConversationBackground(
   // next was inserted below previous. Radial reveal needs it directly above previous.
   if (isRadial) root.moveTo(next, root.getIndex(previous));
   if (instant) previous.setVisible(false);
-  else if (isRadial && scene.sys.game.renderer.type === Phaser.WEBGL) {
+  else if (options.type === 'jaggedPan') {
+    wipe = scene.make.graphics({ x: 0, y: 0 }, false);
+    geometry = wipe.createGeometryMask();
+    previous.setMask(geometry);
+  } else if (isRadial && scene.sys.game.renderer.type === Phaser.WEBGL) {
     const size = Math.max(32, Math.floor(STYLE.maskResolution));
     maskKey = 'conversation-reveal-' + maskSequence++;
     const texture = scene.textures.createCanvas(maskKey, size, size)!;
@@ -72,23 +78,29 @@ export function transitionConversationBackground(
   const radius = backgroundRevealRadius(W, H, options.originX, options.originY, options.feather);
   const draw = () => {
     const elapsed = totalDuration * state.progress;
-    if (incoming || outgoing) {
-      const offset = backgroundShakeY((elapsed - options.shakeStartMs) / options.shakeDurationMs);
-      outgoing?.move(offset);
-      incoming?.move(offset);
-    }
+    const { p, y, edge, foldAlpha } = conversationMotion(options, elapsed, config.shakePattern, W);
+    outgoing?.move(y);
+    incoming?.move(y);
     if (instant) return;
-    const p = Math.min(1, elapsed / options.duration);
     if (options.type === 'crossfade') {
       // The new background is already opaque underneath the outgoing image.
       previous.setAlpha(1 - p);
     } else if (isRadial) {
       if (maskImage) maskImage.setDisplaySize(Math.max(0.001, radius * 2 * p), Math.max(0.001, radius * 2 * p));
       else next.setAlpha(p); // Canvas renderer fallback: smooth crossfade.
+    } else if (wipe) {
+      wipe.clear().fillStyle(0xffffff).fillPoints(jaggedWipe(p, W, H), true);
+    } else if (options.type === 'wake') {
+      const frame = wakeWipe(p, H);
+      previous.setVisible(!frame.swapped);
+      const shadow = overlay!.clear().fillStyle(0, frame.alpha);
+      if (frame.edge > 0) shadow.fillRect(0, 0, W, frame.edge);
+      if (frame.swapped && frame.width > 0) {
+        shadow.fillGradientStyle(0, 0, 0, 0, 1, 1, 0, 0).fillRect(0, frame.edge, W, frame.width);
+      }
     } else if (isPage) {
-      const edge = W * Math.cos(p * Math.PI / 2);
       previous.setDisplaySize(Math.max(0.001, edge), H);
-      overlay!.clear().fillStyle(0x000000, Math.sin(p * Math.PI) * STYLE.pageFoldAlpha)
+      overlay!.clear().fillStyle(0x000000, foldAlpha)
         .fillRect(Math.max(0, edge - STYLE.pageFoldWidth), 0, Math.min(edge, STYLE.pageFoldWidth), H);
     } else {
       const frame = backgroundTransitionFrame(options.type, p);
@@ -106,6 +118,7 @@ export function transitionConversationBackground(
     tween?.remove();
     outgoing?.restore();
     incoming?.restore();
+    if (geometry) { previous.clearMask(); geometry.destroy(); wipe?.destroy(); }
     next.clearMask(); mask?.destroy(); maskImage?.destroy();
     if (maskKey) scene.textures.remove(maskKey);
     overlay?.destroy(); previous.destroy(); next.setAlpha(1).setVisible(true);

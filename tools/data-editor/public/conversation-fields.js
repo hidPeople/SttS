@@ -35,8 +35,9 @@ export function editPages(list, index, action, source) {
     let next = index;
     if (action === 'new' || action === 'copy') {
         next = items.length ? index+1 : 0;
-        const text = action === 'copy' ? items[index].source : "{ speaker: 'quote', text: l('', '') }";
-        items.splice(next,0,{source:'    '+text});
+        const indent=list.source.match(/\n([ \t]*)\{/)?.[1]??'    ';
+        const text = action === 'copy' ? items[index].source : "{ speaker: 'quote', text: l(\n"+indent+"  '',\n"+indent+"  '') }";
+        items.splice(next,0,{source:text});
     } else if (action === 'delete') {
         items.splice(index,1);
         next = Math.max(0,Math.min(index,items.length-1));
@@ -52,7 +53,8 @@ export function transitionFor(before, page) {
     if (!before?.background || !page.background) return {type:'cut'};
     return page.backgroundTransition ?? {type:before.background === page.background ? 'cut' : 'crossfade'};
 }
-export const transitions = { cut:'即時切り替え', crossfade:'クロスフェード', flash:'白フラッシュ', radial:'中心から広がる', pageTurn:'ページめくり', fade:'暗転', blink:'まばたき' };
+export const transitions = { cut:'即時切り替え', crossfade:'クロスフェード', flash:'白フラッシュ', radial:'中心から広がる', pageTurn:'ページめくり', fade:'暗転', blink:'まばたき', jaggedPan:'ギザギザの上昇パン', wake:'目覚め' };
+export const shakePatterns={smooth:'滑らかな上下振動',tremble:'沈み込みと上端の震え',bounce:'2回バウンド'};
 export const speakers = { quote:'サキュバス', narration:'地の文', user:'操作者' };
 export function timingFor(type, style, previous) {
     const duration = type==='cut'?0:previous?.duration ?? style.durations[type] ?? 0;

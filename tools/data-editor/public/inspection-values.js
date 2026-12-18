@@ -1,3 +1,4 @@
+import {repeatVolume} from '../../../src/models/presentationMath.mjs';
 // Business-facing destinations. Structural edits continue to use the schema editor.
 export const inspectionTitles={
     CARD_ARTWORK_VARIANTS:'部位ごとのカード画像候補',CHARACTER_PORTRAIT_CARD_ALIASES:'カードと立ち絵の対応',
@@ -121,6 +122,7 @@ export function soundRows(cue,label='',rows=[]){
 // Match the two consecutive plays in the game for the selected channel.
 export function soundPair(sound,mix,delayMs){
     const take=[{sound}];
-    if(delayMs>=(mix?.gapMs??12))take.push({sound,delayMs,gain:delayMs<245?mix?.repeatGain??1:1});
+    const gain=repeatVolume(mix,delayMs);
+    if(gain!==undefined)take.push({sound,delayMs,gain});
     return take;
 }

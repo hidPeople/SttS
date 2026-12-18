@@ -1,4 +1,4 @@
-import { objectSource } from './public/source-format.js';
+import { objectSource, propertyKey } from './public/source-format.js';
 import ts from 'typescript';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,17 +45,17 @@ export function mergeProperties(original, fragment) {
     const a = expression(old), b = expression(next);
     if (!ts.isObjectLiteralExpression(a))
         throw Error('プロパティ記法はオブジェクトのTS欄で使用してください。');
-    const replacements = new Map(b.properties.filter(ts.isPropertyAssignment).map(p => [p.name.text ?? p.name.getText(next), p.getText(next)]));
-    const originalEntries = a.properties.map(p => ({ key: p.name?.text ?? p.name?.getText(old), start: p.getFullStart(), end: p.end, raw: p.getFullText(old) }));
+    const replacements = new Map(b.properties.filter(ts.isPropertyAssignment).map(p => [p.name.text ?? p.name.getText(next), p.initializer.getText(next)]));
+    const originalEntries = a.properties.map(p => ({ key: p.name?.text ?? p.name?.getText(old), start: p.getFullStart(), end: p.end, raw: p.getFullText(old), valueStart:p.initializer?.getStart(old) }));
     const properties = originalEntries.map(entry => {
         const updated = replacements.get(entry.key);
         if (updated) {
             replacements.delete(entry.key);
-            return { raw: (a.getText(old).includes('\n') ? '\n' : ' ') + updated };
+            return {...entry, raw: entry.valueStart == null ? ' '+propertyKey(entry.key)+': '+updated : entry.raw.slice(0,entry.valueStart-entry.start)+updated };
         }
         return entry;
     });
-    properties.push(...[...replacements.values()].map(raw => ({ raw: (a.getText(old).includes('\n') ? '\n' : ' ') + raw })));
+    properties.push(...[...replacements].map(([key,value])=>({key,keySource:propertyKey(key),node:{source:value}})));
     return objectSource({ source: a.getText(old), start: a.getStart(old), entries: originalEntries }, properties);
 }
 /** Forms follow the compiler's resolved types (including aliases, mapped types and builder parameters). */
@@ -172,7 +172,7 @@ export function analyze(program, root, relative, outlineOnly = false) {
                 if (ts.isPropertyAssignment(p)) {
                     const keyType = ts.isComputedPropertyName(p.name) ? checker.getTypeAtLocation(p.name.expression) : null;
                     const key = keyType?.isLiteral() ? String(keyType.value) : p.name.text ?? p.name.getText(file);
-                    return { key, keySource: p.name.getText(file), node: node(p.initializer), start: p.getFullStart(), end: p.end };
+                    return { key, keyStart: p.name.getStart(file), keySource: p.name.getText(file), node: node(p.initializer), start: p.getFullStart(), end: p.end };
                 }
                 if (ts.isSpreadAssignment(p))
                     return { key: null, keySource: '...', node: node(p.expression), start: p.getFullStart(), end: p.end };

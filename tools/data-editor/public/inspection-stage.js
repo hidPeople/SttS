@@ -1,3 +1,4 @@
+import {spriteCount,spriteTravel,portraitStamp} from '../../../src/models/presentationMath.mjs';
 import {el,text,box,button,picture} from './presentation-canvas.js';
 import {clock} from './presentation-stage.js';
 import {spriteValues,portraitValues} from './sprite-values.js';
@@ -147,29 +148,29 @@ async function cards(o){
 async function damage(o){
     const {ctx,background,selected,model,data}=o;
     const effect=()=>data()[selected];
-    const sheets=await Promise.all(effect().spriteIds.map(async id=>{
+    const sheets=await Promise.all((effect().uniqueSprites?[...new Set(effect().spriteIds)]:effect().spriteIds).map(async id=>{
         const sprite=spriteValues(child(definition(model,'EFFECT_SPRITES'),id),model);
-        return {sprite,image:await picture(sprite.source),ms:sprite.frameCount*1000/sprite.frameRate};
+        return {sprite,image:await picture(sprite.source),ms:sprite.frameCount*1000/sprite.frameRate*(1+Math.max(0,sprite.repeat??0))};
     }));
     const target=await picture('grunt_idle.png');
     const amount=el('input');amount.type='range';amount.min=1;amount.max=20;amount.value=5;amount.oninput=o.update;
     const label=el('label','与える値 ','cv-line');label.append(amount);o.controls.append(label);
-    const length=(fx,s)=>Math.max(s.ms,fx.motion?.duration??0);
-    return {duration:()=>Math.max(0,...sheets.map(s=>length(effect(),s)))+(effect().finish?.duration??0),
+    const ease=(name,t)=>name==='Sine.easeOut'?Math.sin(t*Math.PI/2):name==='Sine.easeIn'?1-Math.cos(t*Math.PI/2):name==='Sine.easeInOut'?(1-Math.cos(t*Math.PI))/2:t;
+    return {duration:()=>Math.max(0,...sheets.map(s=>s.ms))+(effect().finish?.duration??0),
         draw(t){
             background();if(target)ctx.drawImage(target,0,0,200,200,450,160,380,380);
-            const fx=effect(),count=fx.count?Math.min(50,fx.count.max,Math.ceil(amount.valueAsNumber/Math.max(1,fx.count.amountPerSprite))):1;
+            const fx=effect(),count=Math.min(50,spriteCount(fx,amount.valueAsNumber));
             if(!sheets.length)return '演出素材がありません。';
             for(let i=0;i<count;i++){
                 const sheet=sheets[i%sheets.length],s=sheet.sprite;
-                const p=fx.motion?Math.sin(ratio(t,fx.motion.duration)*Math.PI/2):0;
-                const f=fx.finish&&t>=length(fx,sheet)?ratio(t-length(fx,sheet),fx.finish.duration):0;
-                const angle=i*2.4,travel=p*(fx.motion?.distanceRatio??0)*s.displayHeight;
-                const x=640+Math.cos(angle)*((fx.scatter?.x??0)+travel);
-                const y=350+Math.sin(angle)*(fx.scatter?.y??0)-travel*(fx.motion?.verticalRatio??1);
+                const p=fx.motion?ease(fx.motion.ease,ratio(t,fx.motion.duration)):0;
+                const f=fx.finish&&t>=sheet.ms?ease(fx.finish.ease,ratio(t-sheet.ms,fx.finish.duration)):0;
+                const angle=i*2.4,travel=fx.motion?spriteTravel(fx.motion,s.displayWidth,angle):{x:0,y:0};
+                const x=640+Math.cos(angle)*(fx.scatter?.x??0)+p*travel.x;
+                const y=350+Math.sin(angle)*(fx.scatter?.y??0)+p*travel.y;
                 drawFrame(ctx,s,sheet.image,x,y,Math.min(sheet.ms-.01,t),1+f*((fx.finish?.scaleMultiplier??1)-1),fx.alpha+f*((fx.finish?.alpha??0)-fx.alpha));
             }
-            return '値 '+amount.value+' ／ '+count+'個。比較用に素材順と方向を固定。動きと終端の補間は簡略化しています。';
+            return '値 '+amount.value+' ／ '+count+'個。比較用に素材順と方向を固定。個数は最大50。Sine系以外の補間は直線で表示します。';
         }};
 }
 async function loadEnemies(o,ids){
@@ -263,9 +264,8 @@ async function portrait(o){
             if(!art)return r.material+' ／ '+summary+' ／ 未選択または未読込';
             const a=points[key]??points.B1,b=key==='B'?points.B2:a;
             const side=key==='M'&&scatter()===2;
-            const h=rect.height*r.heightRatio*(side?1:s.partScale[key]),w=h*art.naturalWidth/art.naturalHeight;
-            const shift=rect.height*(side?r.unconnectedMOffsetRatio??0:scatter()===1&&key!=='M'?s.spreadRatio:0);
-            const x=(a.x+b.x)/2+shift-w/2,y=(a.y+b.y)/2-h*(r.anchorY??(key==='B'?s.bAnchorY:s.anchorY));
+            const mark={part:key,besideM:side,blend:.5,size:.5,dx:scatter()?1:.5,dy:side?0:.5};
+            const {stampH:h,stampW:w,x,y}=portraitStamp(mark,r,s,rect.height,art,a,b);
             const p=ratio(t,s.fadeMs);
             ctx.save();ctx.globalAlpha=s.opacity;
             if(r.fade==='topDown'){ctx.beginPath();ctx.rect(x,y,w,h*p);ctx.clip();}else ctx.globalAlpha*=p;

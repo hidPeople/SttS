@@ -75,7 +75,7 @@ function runtime() {
         const source = fs.readFileSync(filename, 'utf8').replace(/import\.meta\.glob\([^;]+?\)(?= as Record)/g, JSON.stringify(assets)).replaceAll('import.meta.url', JSON.stringify(pathToFileURL(filename).href));
         const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
         const module = { exports: {} }; cache.set(filename, module.exports);
-        new Function('require', 'module', 'exports', js)(name => load(path.resolve(path.dirname(filename), name + '.ts')), module, module.exports);
+        new Function('require', 'module', 'exports', js)(name => load(path.resolve(path.dirname(filename), name.endsWith('.mjs') ? name : name + '.ts')), module, module.exports);
         return module.exports;
     }
     return { api: load('src/ui/sprites.ts'), data: load('src/data/sprites.ts'), enemyData: load('src/data/enemySprites.ts'), portraits: load('src/ui/playerPortrait.ts'), characterData: load('src/models/portraitAssets.ts'), playerData: load('src/data/player.ts') };

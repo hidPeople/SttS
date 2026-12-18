@@ -1,11 +1,9 @@
+import { autoWait } from './presentationMath.mjs';
 import { NOVEL_AUTO } from '../data/conversationAppearance';
 import { NOVEL_CONTROLS } from '../data/conversations';
 export type NovelPlaybackMode = 'off' | 'auto' | 'skip';
 export function novelAutoDuration(text: string): number {
-  const weight = Array.from(text.replace(/[\r\n]/g, '')).reduce((sum, char) => sum +
-    (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff00-\uffef]/u.test(char)
-      ? NOVEL_AUTO.japaneseWeight : NOVEL_AUTO.latinWeight), 0);
-  return Math.max(0, NOVEL_AUTO.baseMs) + weight * Math.max(0, NOVEL_AUTO.perCharacterMs);
+  return autoWait(text, NOVEL_AUTO);
 }
 /** Real-time page clock. Blocked/hidden/log time never advances a page. */
 export class NovelPlayback {

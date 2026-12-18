@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { SCREEN_WIDTH as W, SCREEN_HEIGHT as H } from './layout';
 import { SMOG_LAYERS, type ConversationSmogSettings } from '../data/conversationTransitions';
-import { smogLayout } from '../models/conversationTransition';
+import { smogFade, smogLayout, smogScale } from '../models/conversationTransition';
 
 const textures = import.meta.glob<string>('../../assets/image/overlay/title_smog*.png', { eager: true, query: '?url', import: 'default' });
 
@@ -22,11 +22,11 @@ export function createSmog(scene: Phaser.Scene, conversation?: Phaser.GameObject
 
     image.setAlpha(0);
     conversation?.addAt(image, conversation.length - 1);
-    let fade = scene.tweens.add({ targets: image, alpha: 1, delay, duration: fadeMs, ease: 'Sine.easeOut' });
+    let fade = scene.tweens.add({ targets: image, alpha: 1, delay, duration: fadeMs, ease: smogFade });
     image.setOrigin(0.5, 0.5).setScale(scale * startScale);
     const motion = scene.tweens.chain({ targets: image, tweens: [
-      { scale: scale * minScale, delay, duration: shrinkMs, ease: 'Sine.easeInOut' },
-      { scale, duration: expandMs, ease: 'Sine.easeInOut' },
+      { scale: scale * minScale, delay, duration: shrinkMs, ease: smogScale },
+      { scale, duration: expandMs, ease: smogScale },
     ] });
     if (!conversation) return;
     image.once('destroy', () => { spin.stop(); fade.stop(); motion.stop(); });

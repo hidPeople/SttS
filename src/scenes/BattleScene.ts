@@ -19,7 +19,7 @@ import { CardTacticsOverlay, type InspectionPose } from '../ui/cardTactics';
 import { animateCardTransformation } from '../ui/cardTransformation';
 import { setTargetAlpha } from '../ui/targetFade';
 import { CARD_TACTICS_UI } from '../data/cardTacticsUi';
-import { choiceEffects, growUnchosenEffects, cardInstanceDefinition, transformCandidates } from '../models/cardTactics';
+import { choiceEffects, growUnchosenEffects, cardInstanceDefinition, transformCandidates, tacticSounds } from '../models/cardTactics';
 import { reportStorageError } from '../models/storageErrors';
 import { statusApplicationVisual } from '../models/statusApplicationVisual';
 import { RibbonHud } from '../ui/ribbonHud';
@@ -4964,7 +4964,7 @@ export class BattleScene extends Phaser.Scene {
         const delay = start ? drawAnimations.length * 35 : index * (recall?.stagger ?? 65);
         drawAnimations.push(new Promise((resolve) => {
           flyCard(this, view.container, {x:targetX,y:view.baseY,scale:1,angle:handPose(targetX,HAND_CENTER_X).angle}, {
-            onStart: start ? undefined : () => playSe('draw'),
+            onStart: start ? undefined : () => playSe(recall ? tacticSounds.recall : 'draw'),
             duration: recall?.duration ?? 440, delay,
             arc: start ? 30 : recall?.arc ?? 85,
             onComplete:() => {

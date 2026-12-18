@@ -2,7 +2,7 @@ import { inspectionTitles } from './inspection-values.js';
 import {textGroups,textStudio} from './text-studio.js';
 import {resolvePortraitTouch} from '/shared/portraitTouch.js';
 import {backgroundShakeY} from '/shared/conversationTransition.js';
-import {child,readPage,timingFor,transitions,moveFrame} from './conversation-fields.js';
+import {child,readPage,timingFor,transitions,moveFrame,shakePatterns} from './conversation-fields.js';
 import {createPreview} from './conversation-preview.js';
 import {portraitAnchorPositions} from './portrait-anchors.js';
 import {portraitGameRect,handSmokePreview} from './portrait-preview.js';
@@ -207,19 +207,28 @@ async function transitionView({root,config,edit,view,readModel,api,handlers,numb
     shake.type='checkbox';shake.checked=example.shake;
     const check=el('label','振動を試す ');check.append(shake);
     for(const [key,title] of Object.entries(transitions))mode.append(new Option(title,key));
-    if(entry==='shakeFrames')example.shake=shake.checked=true;
+    const patterns={shakeFrames:'smooth',trembleFrames:'tremble',bounceFrames:'bounce'};
+    const shape=el('select');
+    for(const [id,label] of Object.entries(shakePatterns))shape.append(new Option(label,id));
+    if(Object.hasOwn(patterns,entry)){
+        example.shake=shake.checked=true;
+        example.shape=patterns[entry];
+    }
+    shape.value=example.shape??'smooth';
+    if(entry?.startsWith('jagged'))example.type='jaggedPan';
+    if(entry?.startsWith('wake'))example.type='wake';
     if(entry==='flashFrames'||entry==='flashSwitchAt')example.type='flash';
     if(['originX','originY','feather'].includes(entry))example.type='radial';
     if(['pageFoldWidth','pageFoldAlpha'].includes(entry))example.type='pageTurn';
     mode.value=example.type;
-    choices.append(mode,check);view.append(choices,stage,caption,field('前の画像',old),field('次の画像',next));
+    choices.append(mode,check,shape);view.append(choices,stage,caption,field('前の画像',old),field('次の画像',next));
     const pane=el('section'),times=row();
     pane.append(el('strong','切り替え時間（ms）'),times);
     const d=child(root,'durations');
     for(const key of Object.keys(config.durations))times.append(number(d,config.durations,key,transitions[key],1,0,undefined,()=>{mode.value=example.type=key;}));
     const graphPanels={};
     let preview,page;
-    for(const [key,axis,title] of [['flashFrames','alpha','白フラッシュ · 明るさ'],['shakeFrames','y','上下振動 · 下が正（px）']]){
+    for(const [key,axis,title] of [['flashFrames','alpha','白フラッシュ · 明るさ'],...Object.entries(patterns).map(([key,pattern])=>[key,'y',shakePatterns[pattern]+' · 下が正（px）'])]){
         const frames=config[key],source=child(root,key),section=el('section'),header=row();
         const graph=el('canvas',null,'time-graph'),output=el('output');
         graph.width=900;graph.height=210;
@@ -235,7 +244,7 @@ async function transitionView({root,config,edit,view,readModel,api,handlers,numb
                 ctx.fillRect(x(i/4),20,1,163);ctx.fillText(i*25+'%',x(i/4)-15,204);
             }
             ctx.fillRect(20,y(0),860,1);ctx.strokeStyle=axis==='alpha'?'#ffe495':'#79dfcc';ctx.lineWidth=3;ctx.beginPath();
-            if(axis==='y')for(let i=0;i<=430;i++)ctx.lineTo(x(i/430),y(backgroundShakeY(i/430,config)));
+            if(axis==='y')for(let i=0;i<=430;i++)ctx.lineTo(x(i/430),y(backgroundShakeY(i/430,config,patterns[key])));
             else for(const f of frames)ctx.lineTo(x(f.at),y(f[axis]));
             ctx.stroke();
             for(const f of frames){
@@ -255,7 +264,8 @@ async function transitionView({root,config,edit,view,readModel,api,handlers,numb
             const distance=f=>Math.hypot(x(f.at)-px,y(f[axis])-py);
             const point=[...frames].sort((a,b)=>distance(a)-distance(b))[0];
             if(drag||!point||distance(point)>24)return;
-            if(axis==='alpha')mode.value=example.type='flash';else shake.checked=example.shake=true;
+            if(axis==='alpha')mode.value=example.type='flash';
+            else {shake.checked=example.shake=true;shape.value=example.shape=patterns[key];}
             graph.setPointerCapture(e.pointerId);
             drag={point,index:frames.indexOf(point),start:{...point}};
             redraw();draw();
@@ -285,6 +295,14 @@ async function transitionView({root,config,edit,view,readModel,api,handlers,numb
     const fold=row();
     for(const [k,title,step,max] of [['pageFoldWidth','影の幅（px）',1],['pageFoldAlpha','影の濃さ',.01,1]])fold.append(number(root,config,k,title,step,0,max,()=>{mode.value=example.type='pageTurn';}));
     pane.append(el('strong','ページめくり'),fold);
+    for(const [type,fields] of [
+        ['jaggedPan',[['jaggedHeight','高低差（px）',1,0],['jaggedTeeth','山の数',1,1,100]]],
+        ['wake',[['wakeDarkAt','暗転位置（0〜1）',.01,.01,.99],['wakeFeather','境界の幅（px）',1,0]]]
+    ]){
+        const section=row();
+        for(const [key,label,step,min,max] of fields)section.append(number(root,config,key,label,step,min,max,()=>mode.value=example.type=type));
+        pane.append(el('strong',transitions[type]),section);
+    }
     if(graphPanels[entry])edit.prepend(graphPanels[entry]);
     if(entry==='durations')edit.prepend(pane);
     const context={config:await api('portrait-preview')};
@@ -301,7 +319,7 @@ async function transitionView({root,config,edit,view,readModel,api,handlers,numb
         if(!page)return;
         const type=mode.value,duration=config.durations[type]??0;
         const timing=timingFor(type,config,{duration});
-        page.backgroundTransition={type,duration,...(shake.checked?timing:{})};
+        page.backgroundTransition={type,duration,...(shake.checked?{...timing,shakePattern:shape.value}:{})};
         caption.textContent='標準値の試写。振動開始・長さは試写用に自動計算します。会話ページの個別指定は変更しません。';
         preview?.update();
     }
@@ -314,6 +332,7 @@ async function transitionView({root,config,edit,view,readModel,api,handlers,numb
         stage.querySelector('[data-se]').closest('label').hidden=true;
     }
     old.onchange=next.onchange=()=>{example.from=old.value;example.to=next.value;load();};
+    shape.onchange=()=>{example.shape=shape.value;shake.checked=example.shake=true;redraw();preview?.replay();};
     mode.onchange=shake.onchange=()=>{example.type=mode.value;example.shake=shake.checked;redraw();preview.replay();};
     handlers.push(redraw);cleanup.push(()=>preview?.dispose());load();
 }

@@ -1,3 +1,4 @@
+import { promptBrightness } from '../models/presentationMath.mjs';
 import type Phaser from 'phaser';
 import { END_TURN_PROMPT } from '../data/ui';
 
@@ -13,9 +14,7 @@ export function installEndTurnPrompt(
     const active = shouldPrompt();
     const cycle = Math.max(1, END_TURN_PROMPT.cycleDuration);
     elapsed = active ? (elapsed + delta) % cycle : 0;
-    const wave = (1 - Math.cos(elapsed / cycle * Math.PI * 2)) / 2;
-    const minimum = Math.max(0, Math.min(1, END_TURN_PROMPT.minBrightness));
-    const channel = Math.round(255 * (1 - (1 - minimum) * wave));
+    const channel = Math.round(255 * promptBrightness(elapsed, END_TURN_PROMPT));
     const tint = channel * 0x010101;
     if (tint !== lastTint) {
       background.setTint(tint);

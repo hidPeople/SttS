@@ -1,7 +1,8 @@
 /** 切り替え先の会話ページに指定。時間はms、位置は画面左上からの0〜1比率。 */
 export interface ConversationBackgroundTransition {
-  type: 'cut' | 'crossfade' | 'radial' | 'flash' | 'pageTurn' | 'fade' | 'blink'; // 即時交換／画像を重ねてフェード／円形ぼかし／連続白フラッシュ／横ページめくり／黒暗転／まばたき。
+  type: 'cut' | 'crossfade' | 'radial' | 'flash' | 'pageTurn' | 'fade' | 'blink' | 'jaggedPan' | 'wake'; // 即時交換／画像を重ねてフェード／円形ぼかし／連続白フラッシュ／横ページめくり／黒暗転／まばたき／下から走るギザギザ／目覚め。
   duration?: number; // 背景の切り替え時間。0なら即時切り替え。振動とは独立。
+  shakePattern?: 'smooth' | 'tremble' | 'bounce'; // 上下振動の軌道。省略時は従来の滑らかな振動。
   shakeStartMs?: number; // 切り替え開始から振動開始まで。省略時0。
   shakeDurationMs?: number; // 振動の長さ。省略または0なら振動なし。
   showText?: boolean; // 切り替え中も次ページのテキストを表示する。省略時true。
@@ -11,7 +12,7 @@ export interface ConversationBackgroundTransition {
 }
 
 export const CONVERSATION_TRANSITIONS = {
-  durations: { crossfade: 200, radial: 1800, flash: 1800, pageTurn: 700, fade: 650, blink: 800 },
+  durations: { crossfade: 200, radial: 1800, flash: 1800, pageTurn: 700, fade: 650, blink: 800, jaggedPan: 320, wake: 1250 },
   showText: true,
   originX: 0.5,
   originY: 0.5,
@@ -19,6 +20,20 @@ export const CONVERSATION_TRANSITIONS = {
   maskResolution: 512, // 円形ぼかしの一時テクスチャ解像度。画像本体の解像度は変えない。
   pageFoldWidth: 38, // めくる端の影の幅px。
   pageFoldAlpha: 0.28,
+  jaggedHeight: 54, // ギザギザの高低差（論理px）
+  jaggedTeeth: 19, // 横方向の山の数
+  wakeDarkAt: 0.4, // 完全に暗くなって画像を交換する時点（0〜1）
+  wakeFeather: 180, // 目覚めの明暗の境界幅（論理px）
+  trembleFrames: [
+    { at: 0, y: 0 }, { at: 0.18, y: 12 }, { at: 0.32, y: -13 },
+    { at: 0.39, y: -9 }, { at: 0.45, y: -13 }, { at: 0.51, y: -10 },
+    { at: 0.56, y: -13 }, { at: 0.62, y: -11 }, { at: 0.68, y: -13 },
+    { at: 0.87, y: 5 }, { at: 1, y: 0 },
+  ],
+  bounceFrames: [ // 接地と頂点の交互。接地で急に折り返す。
+    { at: 0, y: 0 }, { at: 0.16, y: 13 }, { at: 0.36, y: -11 },
+    { at: 0.56, y: 13 }, { at: 0.71, y: -5 }, { at: 0.86, y: 13 }, { at: 1, y: 0 },
+  ],
   shakeFrames: [ // 振動時間に対する位置と論理px。下が正。
     { at: 0, y: 0 }, { at: 0.32, y: 12 }, { at: 0.51, y: -9 },
     { at: 0.7, y: 6 }, { at: 0.88, y: -3 }, { at: 1, y: 0 },

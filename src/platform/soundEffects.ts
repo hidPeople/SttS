@@ -1,3 +1,4 @@
+import { repeatVolume } from '../models/presentationMath.mjs';
 import { SE_FILES, SE_MIX, type IntentLoop, type SoundCue, type SoundEffect, type SoundTake } from '../data/soundEffects';
 import { prepareIntentLoop, startIntentLoop } from './intentSoundLoop';
 import { audioGain, USER_SETTINGS } from '../models/userSettings';
@@ -143,9 +144,9 @@ export class SoundEffects {
     const at = ctx.currentTime;
     const elapsed = (at - (this.last.get(group) ?? -Infinity)) * 1000;
     // Coalesce same-frame events, but keep intentional layers on one shared clock.
-    if (elapsed < (mix?.gapMs ?? 12)) return;
+    const repeat = repeatVolume(mix, elapsed);
+    if (repeat === undefined) return;
     this.last.set(group, at);
-    const repeat = elapsed < 245 ? mix?.repeatGain ?? 1 : 1;
     this.pendingPlays++;
     let buffers: (AudioBuffer | undefined)[];
     try {

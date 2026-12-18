@@ -1,7 +1,7 @@
 import { playSe } from '../platform/soundEffects';
 import Phaser from 'phaser';
 import { CARD_TACTICS_UI as UI } from '../data/cardTacticsUi';
-import { DeckInspectionSelection } from '../models/cardTactics';
+import { DeckInspectionSelection, inspectionLayout, tacticSounds } from '../models/cardTactics';
 import type { CardInstance } from '../models/types';
 import { localize } from '../models/localization';
 import { GAME_FONT } from './fonts';
@@ -43,14 +43,9 @@ export class CardTacticsOverlay {
       const takeLabel = this.label(235, 94, '').setColor(Phaser.Display.Color.IntegerToColor(UI.takeColor).rgba);
       const discardLabel = this.label(760, 94, '').setColor(Phaser.Display.Color.IntegerToColor(UI.discardColor).rgba);
       const slots = this.scene.add.graphics(); this.root.add(slots);
-      const groupGap = cards.length > model.required ? UI.inspectGroupGap : 0;
-      const slotStep = Math.min(142, (1100 - groupGap) / Math.max(1, cards.length));
-      const slotScale = Math.min(UI.slotScale, (slotStep - 8) / CARD_WIDTH);
-      const slotX = (take: boolean, index: number) => 640 + ((take ? index : model.required + index) - (cards.length - 1) / 2) * slotStep + (take ? -groupGap / 2 : groupGap / 2);
+      const {slotScale, slotX, candidateScale, candidateX, delay} = inspectionLayout(cards.length, model.required, CARD_WIDTH, UI);
       takeLabel.setX(slotX(true, (model.required - 1) / 2));
       discardLabel.setX(slotX(false, (cards.length - model.required - 1) / 2)).setVisible(cards.length > model.required);
-      const candidateStep = Math.min(210, 1120 / Math.max(1, cards.length));
-      const candidateScale = Math.min(UI.inspectScale, (candidateStep - 8) / CARD_WIDTH);
       const w = CARD_WIDTH * slotScale, h = CARD_HEIGHT * slotScale;
       const dotted = (x: number, y: number) => {
         for (let dx = -w / 2; dx < w / 2; dx += 14) { slots.lineBetween(x + dx, y - h / 2, x + Math.min(w / 2, dx + 7), y - h / 2); slots.lineBetween(x + dx, y + h / 2, x + Math.min(w / 2, dx + 7), y + h / 2); }
@@ -62,20 +57,20 @@ export class CardTacticsOverlay {
       for (let i = 0; i < cards.length - model.required; i++) dotted(slotX(false, i), 218);
       let ready = false;
       const views = cards.map((card, index) => {
-        const x = 640 + (index - (cards.length - 1) / 2) * candidateStep;
+        const x = candidateX(index);
         const view = preview(card, x, 485, candidateScale); this.root.add(view);
         const hit = this.scene.add.rectangle(0, 0, CARD_WIDTH, CARD_HEIGHT, 0xffffff, 0).setInteractive({ useHandCursor: true }); view.add(hit);
         onPrimaryClick(hit, () => {
           if (!ready || this.finished) return;
           model.toggle(card.uid);
-          if (model.hand.has(card.uid)) playSe('draw');
-          else if (model.discard.has(card.uid)) playSe('discard');
+          if (model.hand.has(card.uid)) playSe(tacticSounds.take);
+          else if (model.discard.has(card.uid)) playSe(tacticSounds.discard);
           refresh();
         });
         KeyboardNavigation.for(this.scene).register(hit, { group: 'card-tactic', enabled: () => ready });
         view.setX(-150).setAlpha(0);
-        this.scene.tweens.add({ targets: view, x, alpha: 1, duration: UI.revealDuration, delay: index * UI.revealStagger,
-          onStart: () => playSe('draw'),
+        this.scene.tweens.add({ targets: view, x, alpha: 1, duration: UI.revealDuration, delay: delay(index),
+          onStart: () => playSe(tacticSounds.reveal),
           onComplete: () => { if (index === cards.length - 1) ready = true; } });
         return { view, card, x };
       });

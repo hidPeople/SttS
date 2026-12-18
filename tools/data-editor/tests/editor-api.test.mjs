@@ -55,7 +55,9 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     duplicate.stderr.on('data', data => warning += data);
     assert.equal((await once(duplicate, 'close'))[0], 2);
     assert.match(warning, /元のコンソールで rs/);
-    const html = await (await fetch(url)).text();
+    const home = await fetch(url);
+    assert.match(home.headers.get('content-security-policy'), /media-src 'self' blob:/);
+    const html = await home.text();
     // A missing imported module prevents app.js from reaching its loading/error UI.
     const visited = new Set();
     async function checkModule(moduleUrl) {
@@ -77,7 +79,7 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     await checkModule(url + '/shared/portraitTouch.js');
     await checkModule(url + '/rule-editor.js');
     await checkModule(url + '/visual-settings.js');
-    for(const resource of ['inspection-values.js','inspection-stage.js','inspection.js','shared/baseVoiceFormula.js','shared/cardTextResolution.js','shared/renderResolution','shared/cardArtworkVariants.js','presentation-studio.js','presentation-stage.js','effect-preview.js','encounter-preview.js','shared/epHeartMotion.js','shared/encounter.js','presentation-extras.js','presentation-canvas.js','shared/portraitIdle.js','src/models/relicLayout.mjs','shared/cardHover.js','shared/battlePresentation.js','shared/ribbonDrawing.js','shared/ribbonMotion','data/ui','data/battlePresentation'])
+    for(const resource of ['inspection-values.js','inspection-stage.js','inspection.js','shared/baseVoiceFormula.js','shared/cardTextResolution.js','shared/renderResolution','shared/cardArtworkVariants.js','presentation-studio.js','presentation-stage.js','effect-preview.js','encounter-preview.js','shared/epHeartMotion.js','shared/encounter.js','presentation-extras.js','presentation-canvas.js','shared/portraitIdle.js','src/models/relicLayout.mjs','src/models/presentationMath.mjs','shared/cardTactics.js','shared/cardHover.js','shared/battlePresentation.js','shared/ribbonDrawing.js','shared/ribbonMotion','data/ui','data/battlePresentation'])
         await checkModule(url+'/'+resource);
     await checkModule(url + '/shared/conversationTransition.js');
     await checkModule(url + '/data/conversationTransitions');

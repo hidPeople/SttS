@@ -117,3 +117,18 @@ test('group and factor drops are independent, respect types and retain both stat
     const result=syntax(prioritySource(list,m.source,moved));
     assert.equal(result.elements.length,groups.length);
 });
+
+test('editing a transition or duplicating a page never reformats sibling pages or the bilingual call',()=>{
+    for(const {node} of list.entries) {
+        if(!node.items.length)continue;
+        for(const item of node.items)assert.equal(patchFields(item,{}),item.source);
+        const first=node.items[0],copy=editPages(node,0,'copy',model.source);
+        const after=syntax(copy.source);
+        assert.equal(after.elements[1].getText(),first.source);
+        node.items.forEach((item,i)=>assert.equal(after.elements[i+1].getText(),item.source));
+    }
+    const t=child(page,'backgroundTransition');
+    const type=child(t,'type');
+    const edited=patchFields(page,{backgroundTransition:{type:'wake'}});
+    assert.equal(edited,page.source.slice(0,type.start-page.start)+"'wake'"+page.source.slice(type.end-page.start));
+});

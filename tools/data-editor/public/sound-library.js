@@ -41,19 +41,20 @@ export function playClips(clips, offset=0, rate=1, limit=Infinity, volume=1) {
     const playing=[];
     if(clips.length)audio?.resume();
     const at=audio?.currentTime;
-    for (const {buffer,gain} of clips) {
+    for (const {buffer,gain,delayMs=0} of clips) {
         if(!buffer)continue;
-        const length=Math.min(buffer.duration,limit/1000)-offset/1000;
+        const skip=Math.max(0,offset-delayMs)/1000,when=at+Math.max(0,delayMs-offset)/1000/rate;
+        const length=Math.min(buffer.duration,(limit-delayMs)/1000)-skip;
         if(length<=0)continue;
         const source=audio.createBufferSource(),level=audio.createGain();
         source.buffer=buffer;source.playbackRate.value=rate;
         level.gain.value=gain*volume;
         if(limit/1000<buffer.duration) {
-            level.gain.setValueAtTime(gain*volume,at+Math.max(0,length-.08)/rate);
-            level.gain.linearRampToValueAtTime(0,at+length/rate);
+            level.gain.setValueAtTime(gain*volume,when+Math.max(0,length-.08)/rate);
+            level.gain.linearRampToValueAtTime(0,when+length/rate);
         }
         source.connect(level).connect(audio.destination);
-        source.start(at,offset/1000,length);
+        source.start(when,skip,length);
         playing.push(source);
     }
     return ()=>playing.forEach(n=>n.stop());
@@ -64,7 +65,8 @@ export function editSound(model,id,files,gain) {
     if (!/^[a-zA-Z_$][\w$]*$/.test(id) || id==='__proto__')throw Error('IDは半角英数字と _ で、数字以外から始めてください。');
     if (!files.length || files.some(f=>!f))throw Error('音源を選んでください。');
     if (!Number.isFinite(gain)||gain<0) throw Error('音量は0以上にしてください。');
-    const changes={SE_FILES:files.length===1?files[0]:files};
+    const changes={};
+    if(JSON.stringify(table[id]?.files)!==JSON.stringify(files))changes.SE_FILES=files.length===1?files[0]:files;
     if((table[id]?.mix.gain??1)!==gain)changes.SE_MIX={...table[id]?.mix,gain};
     let source=model.source;
     for(const {name,node} of [...model.declarations].sort((a,b)=>b.node.start-a.node.start)) {

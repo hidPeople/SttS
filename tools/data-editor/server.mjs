@@ -19,7 +19,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { additionTree, analyze, contracts, contractChanges, dataFiles, diagnostics, hash, programFor, mergeProperties, formatSource } from './schema.mjs';
+import { additionTree, analyze, contracts, contractChanges, dataFiles, diagnostics, hash, programFor, mergeProperties } from './schema.mjs';
 import { ensureRequirements, inspectModel } from './semantics.mjs';
 import { editLiteral, numericEdits, referenceSignature } from './literal-edit.mjs';
 import { updateLiteralModel } from './public/field-policy.js';
@@ -194,6 +194,8 @@ function preflight() {
     return issues;
 }
 async function body(req) {
+    // A network chunk may end in the middle of a UTF-8 character.
+    req.setEncoding('utf8');
     let text = '';
     for await (const chunk of req) {
         text += chunk;
@@ -358,7 +360,8 @@ const server = http.createServer(async (req, res) => {
                         candidate = analyze(proposed, root, file);
                         input.source = ensureRequirements(candidate, input.ensureAt);
                     }
-                    input.source = formatSource(input.source);
+                    // Preserve all surrounding source, including the project's compact multiline literals.
+                    input.source = input.source.replace(/\r?\n/g, analyzedSource.includes('\r\n') ? '\r\n' : '\n');
                     drafts[file] = { base, source: input.source };
                     if (base === input.source)
                         delete drafts[file];
@@ -431,6 +434,7 @@ const server = http.createServer(async (req, res) => {
             '/shared/epHeartMotion.js': 'src/models/epHeartMotion.ts',
             '/shared/portraitIdle.js': 'src/models/portraitIdle.ts',
             '/shared/baseVoiceFormula.js': 'src/models/baseVoiceFormula.ts',
+            '/shared/cardTactics.js': 'src/models/cardTactics.ts',
             '/shared/cardTextResolution.js': 'src/models/cardTextResolution.ts',
             '/shared/cardHover.js': 'src/models/cardHover.ts',
             '/shared/ribbonDrawing.js': 'src/ui/ribbonDrawing.ts',
@@ -524,6 +528,7 @@ const server = http.createServer(async (req, res) => {
         allowed['/conversation-editor.css'] = ['conversation-editor.css', 'text/css'];
         allowed['/bgm-preview.js'] = ['bgm-preview.js', 'text/javascript'];
         allowed['/background-frames.js'] = ['background-frames.js', 'text/javascript'];
+        allowed['/src/models/presentationMath.mjs'] = ['../../../src/models/presentationMath.mjs','text/javascript'];
         allowed['/src/models/relicLayout.mjs'] = ['../../../src/models/relicLayout.mjs','text/javascript'];
         allowed['/src/models/handBackground.mjs'] = ['../../../src/models/handBackground.mjs', 'text/javascript'];
         allowed['/src/models/backgroundFrame.mjs'] = ['../../../src/models/backgroundFrame.mjs', 'text/javascript'];
@@ -547,7 +552,7 @@ const server = http.createServer(async (req, res) => {
         let content = await fs.readFile(path.join(toolRoot, 'public', file), 'utf8');
         if (file === 'index.html')
             content = content.replace('__TOKEN__', token);
-        res.writeHead(200, { 'Content-Type': `${mime}; charset=utf-8`, 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'" });
+        res.writeHead(200, { 'Content-Type': `${mime}; charset=utf-8`, 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'" });
         res.end(content);
     }
     catch (error) {

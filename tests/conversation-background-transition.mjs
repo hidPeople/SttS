@@ -30,13 +30,15 @@ class Node {
   setFrame(frame){this.frame=frame;return this;}
   setAlpha(v){this.alpha=v;return this;} setVisible(v){this.visible=v;return this;}
   setDisplaySize(w,h){this.width=w;this.height=h;return this;} setOrigin(){return this;} setX(){return this;}
+  fillGradientStyle(){return this;} fillPoints(pts){this.points=pts;return this;}
+  createGeometryMask(){return new Node();}
   clear(){return this;} fillStyle(){return this;} fillRect(){return this;}
   setMask(mask){this.mask=mask;return this;} clearMask(){this.mask=undefined;return this;}
   destroy(){this.active=false;}
 }
 function harness(type, webgl=true, shared) {
   const nodes=[],textures=new Set(),tweens=[];let completions=0;
-  const scene={sys:{game:{renderer:{type:webgl?2:1}}},textures:{createCanvas(key){textures.add(key);return {context:{createRadialGradient(){return {addColorStop(){}};},beginPath(){},arc(){},fill(){}},refresh(){}};},remove(key){textures.delete(key);}},make:{image(){const n=new Node();nodes.push(n);return n;}},add:{graphics(){const n=new Node();nodes.push(n);return n;}},tweens:{add(config){const tween={...config,remove(){this.removed=true;}};tweens.push(tween);return tween;}}};
+  const scene={sys:{game:{renderer:{type:webgl?2:1}}},textures:{createCanvas(key){textures.add(key);return {context:{createRadialGradient(){return {addColorStop(){}};},beginPath(){},arc(){},fill(){}},refresh(){}};},remove(key){textures.delete(key);}},make:{graphics(){const n=new Node();nodes.push(n);return n;},image(){const n=new Node();nodes.push(n);return n;}},add:{graphics(){const n=new Node();nodes.push(n);return n;}},tweens:{add(config){const tween={...config,remove(){this.removed=true;}};tweens.push(tween);return tween;}}};
   const previous=new Node(),next=new Node(),root={list:[next,previous],getIndex(n){return this.list.indexOf(n);},moveTo(n,index){this.list.splice(this.getIndex(n),1);this.list.splice(index,0,n);},addAt(n,index){this.list.splice(index,0,n);}};
   if (shared) previous.frame=next.frame=shared;
   const module=load('src/ui/conversationBackgroundTransition.ts',{'phaser':{default:{WEBGL:2,Display:{Masks:{BitmapMask:class {destroy(){this.destroyed=true;}}}}}},'./layout':{SCREEN_WIDTH:1280,SCREEN_HEIGHT:720},'../data/conversationTransitions':data,'../models/conversationTransition':logic});
@@ -44,7 +46,7 @@ function harness(type, webgl=true, shared) {
   return {handle,previous,next,root,nodes,textures,tweens,get completions(){return completions;}};
 }
 test('all transitions keep the previous image until completion and dispose their temporary resources', () => {
-  for (const type of ['crossfade','radial','flash','pageTurn','fade','blink']) {
+  for (const type of ['crossfade','radial','flash','pageTurn','fade','blink','jaggedPan','wake']) {
     const h=harness(type); assert.equal(h.previous.active,true); assert.equal(h.completions,0);
     const t=h.tweens[0];t.targets.progress=0.8;t.onUpdate();t.onComplete();
     assert.equal(h.previous.active,false); assert.equal(h.next.active,true); assert.equal(h.next.alpha,1);assert.equal(h.next.visible,true);
@@ -140,4 +142,26 @@ test('a full-height image retains the flash without a hidden shake delay', () =>
   assert.equal(h.previous.visible,false);
   t.onComplete();
   assert.equal(h.completions,1);
+});
+
+test('upward pan and waking cover the whole viewport and finish clear',()=>{
+  const edge=p=>logic.jaggedWipe(p,1280,720).slice(1,-1);
+  assert.ok(edge(0).every(p=>p.y>=720));
+  assert.ok(edge(1).every(p=>p.y<=0));
+  assert.ok(edge(.5).every((p,i)=>p.y<edge(.4)[i].y));
+  const at=data.CONVERSATION_TRANSITIONS.wakeDarkAt;
+  assert.equal(logic.wakeWipe(0,720).alpha,0);
+  assert.equal(logic.wakeWipe(at-.001,720).swapped,false);
+  assert.equal(logic.wakeWipe(at,720).edge,720);
+  const end=logic.wakeWipe(1,720);
+  assert.ok(end.edge+end.width<=1e-8);
+});
+test('shake tracks start on cue, pass through configured points and settle',()=>{
+  for(const pattern of ['bounce','tremble']){
+    const s=settings({type:'cut',shakeStartMs:200,shakeDurationMs:800,shakePattern:pattern});
+    const y=t=>logic.conversationMotion(s,t,pattern,1280).y;
+    assert.equal(y(199),0);
+    for(const f of data.CONVERSATION_TRANSITIONS[pattern+'Frames'])assert.ok(Math.abs(y(200+800*f.at)-f.y)<1e-6);
+    assert.equal(y(1001),0);
+  }
 });

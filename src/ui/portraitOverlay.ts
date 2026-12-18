@@ -1,3 +1,4 @@
+import { portraitStamp } from '../models/presentationMath.mjs';
 import { playSe } from '../platform/soundEffects';
 import { OVERLAY_SOUNDS } from '../data/soundEffects';
 import type Phaser from 'phaser';
@@ -137,17 +138,7 @@ export class PortraitOverlay {
       : this.fallback(DEFAULT_PORTRAIT_EP_POINTS[mark.part]);
     const a = anchor(mark.part === 'B' ? points?.B1 ?? points?.B : points?.[mark.part]);
     const b = mark.part === 'B' ? anchor(points?.B2 ?? points?.B) : a;
-    const scale = mark.besideM ? 1 : style.partScale[mark.part];
-    const stampH = Math.max(1, height * rule.heightRatio * scale * (0.8 + 0.4 * mark.size));
-    const stampW = stampH * art.naturalWidth / art.naturalHeight;
-    const spread = mark.part === 'M' ? 0 : height * style.spreadRatio;
-    const radius = mark.besideM ? height * (rule.unconnectedMOffsetRatio ?? 0) : 0;
-    const angle = mark.dy * Math.PI / 4;
-    const sideX = radius * Math.cos(angle) * (mark.dx < 0.5 ? -1 : 1);
-    const sideY = -radius * Math.sin(angle);
-    const anchorY = rule.anchorY ?? (mark.part === 'B' ? style.bAnchorY : style.anchorY);
-    const x = a.x + (b.x - a.x) * mark.blend + (2 * mark.dx - 1) * spread + sideX - stampW / 2;
-    const y = a.y + (b.y - a.y) * mark.blend + (2 * mark.dy - 1) * spread + sideY - stampH * anchorY;
+    const { x, y, stampW, stampH } = portraitStamp(mark, rule, style, height, art, a, b);
 
     // Limit uploads to the visible detail level, even for unusually large portrait definitions.
     const rasterScale = Math.min(1, 192 / Math.max(stampW, stampH));

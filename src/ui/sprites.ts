@@ -1,3 +1,4 @@
+import { spriteCount, spriteTravel } from '../models/presentationMath.mjs';
 import type Phaser from 'phaser';
 import { ignorePortraitHoverOcclusion } from './portraitHover';
 import { EFFECT_SPRITES } from '../data/sprites';
@@ -79,12 +80,9 @@ export function addAnimatedSprite(scene: Phaser.Scene, visual: SpriteDefinition,
 }
 
 export function playSpriteEffect(scene: Phaser.Scene, effect: SpriteEffectDefinition, x: number, y: number, amount = 1, explicitCount?: number, scale = 1): void {
-  const count = explicitCount !== undefined ? Math.max(0, Math.ceil(explicitCount)) : effect.count
-    ? Math.min(effect.count.max, Math.max(1, Math.ceil(Math.max(1, amount) / effect.count.amountPerSprite)))
-    : 1;
   const between = (radius: number) => Math.floor(Math.random() * (radius * 2 + 1)) - radius;
   const candidates = effect.uniqueSprites ? [...new Set(effect.spriteIds)] : effect.spriteIds;
-  const total = effect.uniqueSprites ? Math.min(count, candidates.length) : count;
+  const total = spriteCount(effect, amount, explicitCount);
   for (let i = 0; i < total; i += 1) {
     const choice = Math.floor(Math.random() * candidates.length);
     const id = effect.uniqueSprites ? candidates.splice(choice, 1)[0] : candidates[choice];
@@ -98,11 +96,11 @@ export function playSpriteEffect(scene: Phaser.Scene, effect: SpriteEffectDefini
     sprite.setDepth(effect.depth + i).setAlpha(effect.alpha);
     if (effect.motion) {
       const motion = effect.motion, angle = Math.random() * Math.PI * 2;
-      const travel = visual.displayWidth * motion.distanceRatio * scale;
+      const travel = spriteTravel(motion, visual.displayWidth, angle, scale);
       scene.tweens.add({
         targets: sprite,
-        x: sprite.x + Math.cos(angle) * travel,
-        y: sprite.y + Math.sin(angle) * travel * motion.verticalRatio,
+        x: sprite.x + travel.x,
+        y: sprite.y + travel.y,
         duration: motion.duration,
         ease: motion.ease,
       });

@@ -14,7 +14,10 @@ export function clock(o,canvas,scene){
     const ctx=canvas.getContext('2d');
     let elapsed=0,last=0,frame,playing=false;
     const total=()=>Math.max(0,Math.ceil(scene.duration?.()||0));
-    const pause=()=>{playing=false;cancelAnimationFrame(frame);play.textContent='▶ 再生';};
+    let stopAudio;
+    const silence=()=>{stopAudio?.();stopAudio=undefined;};
+    const schedule=()=>{silence();stopAudio=scene.audio?.(elapsed,Number(speed.value));};
+    const pause=(ended=false)=>{if(!ended)silence();playing=false;cancelAnimationFrame(frame);play.textContent='▶ 再生';};
     const paint=()=>{
         const length=total();
         elapsed=Math.min(elapsed,length);
@@ -33,27 +36,29 @@ export function clock(o,canvas,scene){
         elapsed+=Math.max(0,now-last)*Number(speed.value);last=now;
         paint();
         if(elapsed>=total()){
-            if(playing&&loop.checked&&total()>0){elapsed=0;frame=requestAnimationFrame(tick);}
-            else pause();
+            if(playing&&loop.checked&&total()>0){elapsed=0;schedule();frame=requestAnimationFrame(tick);}
+            else pause(true);
         }
         else if(playing)frame=requestAnimationFrame(tick);
     };
     const start=()=>{
         if(!o.alive())return;
         cancelAnimationFrame(frame);last=performance.now();
-        playing=true;play.textContent='Ⅱ 停止';paint();
+        playing=true;schedule();play.textContent='Ⅱ 停止';paint();
         if(playing)frame=requestAnimationFrame(tick);
     };
     const play=button('▶ 再生',()=>{if(playing)return pause();if(elapsed>=total())elapsed=0;start();});
     seek.type='range';seek.min=0;seek.step=1;seek.setAttribute('aria-label','確認位置（ms）');
     seek.oninput=()=>{pause();elapsed=seek.valueAsNumber;paint();};
     for(const value of [1,.5,.25])speed.add(new Option(value+'倍速',value));
+    speed.onchange=()=>{if(playing)schedule();};
     speed.setAttribute('aria-label','再生速度');
     const loop=el('input'),label=el('label','繰り返す','cv-line');
     loop.type='checkbox';label.append(loop);
     controls.append(play,button('最初から',()=>{elapsed=0;start();}),speed,label,seek,out);
     o.view.append(controls,note);
-    o.handlers.push(paint);o.cleanup.push(pause);
+    o.handlers.push(()=>{paint();if(playing && scene.audio)schedule();});
+    o.cleanup.push(()=>pause());
     if(total())start();else paint();
     return ()=>{elapsed=0;start();};
 }

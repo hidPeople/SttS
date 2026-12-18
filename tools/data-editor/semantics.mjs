@@ -1,3 +1,4 @@
+import { objectSource } from './public/source-format.js';
 // Editor-only rules audited against BattleScene.executeEffect and models/conditions.ts.
 export const unwrap = n => n?.kind === 'wrap' ? unwrap(n.inner) : n;
 export function fieldsOf(node) {
@@ -413,18 +414,22 @@ export function ensureRequirements(model, start) {
   }
   const append = object => {
     const retained = object.entries.filter(e => !obsolete.includes(e.key));
-    const parts = retained.map(e => model.source.slice(e.start, e.end));
-    const last = object.entries.at(-1);
-    // Keep trailing comments, placing the separator before a line comment.
-    const tail = model.source.slice(last?.end ?? object.start + 1, object.end - 1).replace(/^\s*,/, '');
-    return `{${parts.join(',')}${parts.length && entries.length ? ',' : ''}${tail}\n${entries.join(',\n')}\n}`;
+    return objectSource(object,[...retained,...entries.map(raw=>({raw}))]);
   };
   let replacement;
   if (target.kind === 'call') {
     const index = target.parameters.findIndex(p => p.name === 'options'), args = target.args.map(a => a.source);
     if (index < 0) return model.source;
     args[index] = target.args[index]?.kind === 'object' ? append(target.args[index]) : `{ ${args[index] ? `...${args[index]},` : ''} ${entries.join(', ')} }`;
-    replacement = `${target.callee}(${args.join(', ')})`;
+    const existing = target.args[index];
+    if (existing) {
+      replacement = target.source.slice(0, existing.start-target.start) + args[index] + target.source.slice(existing.end-target.start);
+    } else {
+      const last=target.args.at(-1);
+      const end=last ? last.end-target.start : target.source.lastIndexOf('(')+1;
+      const prefix=last ? target.source.slice(0,last.start-target.start).match(/\n[ \t]*$/)?.[0]??' ' : '';
+      replacement=target.source.slice(0,end)+(last?',':'')+prefix+args[index]+target.source.slice(end);
+    }
   } else if (target.kind === 'object') replacement = append(target);
   if (!replacement) return model.source;
   return model.source.slice(0, target.start) + replacement + model.source.slice(target.end);
