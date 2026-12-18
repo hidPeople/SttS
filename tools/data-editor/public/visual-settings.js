@@ -37,7 +37,11 @@ export function visualEditor(host,o) {
     }
     const context={...o,root,config,edit,view,handlers,cleanup,update,number,alive:()=>!dead};
     const render={PORTRAIT_TOUCH:touchView,CONVERSATION_TRANSITIONS:transitionView,HAND_BACKGROUND:handBackgroundView};
-    render[group](context).catch(e=>{if(!dead)view.append(el('p',e.message));});
+    const start=render[group]??(async ctx=>{
+        const {presentationStudio}=await import('./presentation-studio.js');
+        if(!dead)await presentationStudio(ctx);
+    });
+    start(context).catch(e=>{if(!dead)view.append(el('p',e.message+'　詳細フォームでも編集できます。'));});
     return {update,dispose(){dead=true;cleanup.forEach(fn=>fn());}};
 }
 

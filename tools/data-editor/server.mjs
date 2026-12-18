@@ -403,6 +403,10 @@ const server = http.createServer(async (req, res) => {
         if (req.method !== 'GET')
             return json(res, { error: '未対応の操作です。' }, 405);
         const sharedModules = {
+            '/shared/battlePresentation.js': 'src/models/battlePresentation.ts',
+            '/shared/cardHover.js': 'src/models/cardHover.ts',
+            '/shared/ribbonDrawing.js': 'src/ui/ribbonDrawing.ts',
+            '/shared/ribbonMotion': 'src/ui/ribbonMotion.ts',
             '/shared/conversationTransition.js': 'src/models/conversationTransition.ts',
             '/shared/portraitTouch.js': 'src/models/portraitTouch.ts',
             '/data/conversationTransitions': 'src/data/conversationTransitions.ts',
@@ -484,6 +488,11 @@ const server = http.createServer(async (req, res) => {
         allowed['/conversation-preview.js'] = ['conversation-preview.js', 'text/javascript'];
         allowed['/conversation-fields.js'] = ['conversation-fields.js', 'text/javascript'];
         allowed['/data-overview.js'] = ['data-overview.js', 'text/javascript'];
+        for (const name of ['presentation-studio','presentation-stage','presentation-values','presentation-bindings'])
+            allowed['/'+name+'.js'] = [name+'.js','text/javascript'];
+        // Imports of the shared drawing modules use local preview data, never executable draft source.
+        for (const name of ['/data/battlePresentation','/data/ui'])
+            allowed[name] = ['presentation-bindings.js','text/javascript'];
         allowed['/conversation-editor.css'] = ['conversation-editor.css', 'text/css'];
         allowed['/bgm-preview.js'] = ['bgm-preview.js', 'text/javascript'];
         allowed['/background-frames.js'] = ['background-frames.js', 'text/javascript'];

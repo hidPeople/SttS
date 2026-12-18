@@ -2013,7 +2013,7 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 
 ## 参照元と更新
 
-ソース指紋: `781e32f37c0a72f0608bef55e0ee1ce88298ff09fc79f0a4d54e6c226651dd42`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `400b98f43d3e07a04b8d8cc93195db0f854183eaa1174e442dc867842b6ca766`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -2023,7 +2023,7 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | docs/manual/audio.md | 6be1a2072e26e92b8e2949d9d1171109e8d1b90f2f1c1e77e842187ec59ebc20 |
 | docs/manual/cards.md | 77405f179d242703f23d326bbf402ed4b21a23b1e42defafc8a6329847424327 |
 | docs/manual/combatants.md | 5b895bf8c6687f6f990c30526208260b27df2a324ad001bf0b17703e96bdc6ab |
-| docs/manual/editor.md | da67407cae1805fec2f9df206f134f6b1afe0ea8a1ae9798ff9117dd09041fb8 |
+| docs/manual/editor.md | c630e435ffae3aa84efdda7470aab8c5df4d662be72ad8ab3b38bd8e970e77b0 |
 | docs/manual/effects.md | 810ad3f899d415d919382a85fa9ed3340cbb80d6e425a99e73d6c4e493e7d049 |
 | docs/manual/events.md | a1adcb624a9cec89d78d0d864ecc2fe7fcb40f01857c2dee175cbe14268c915c |
 | docs/manual/presentation.md | 458c73010f684538b032b6479724dcdc22859fdb098afe761e288cf6ae83b78e |

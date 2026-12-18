@@ -70,6 +70,8 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     await checkModule(url + '/shared/portraitTouch.js');
     await checkModule(url + '/rule-editor.js');
     await checkModule(url + '/visual-settings.js');
+    for(const resource of ['presentation-studio.js','presentation-stage.js','shared/cardHover.js','shared/battlePresentation.js','shared/ribbonDrawing.js','shared/ribbonMotion','data/ui','data/battlePresentation'])
+        await checkModule(url+'/'+resource);
     await checkModule(url + '/shared/conversationTransition.js');
     await checkModule(url + '/data/conversationTransitions');
     assert.ok(visited.has(url + '/conversation-preview.js'));

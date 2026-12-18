@@ -158,3 +158,29 @@ dialog.add-picker{width:min(900px,94vw);max-width:94vw;color:#e7f1fa;border:1px 
 .add-picker .addition-field button{display:inline-block;width:auto;padding:5px 9px;margin:4px}
 .addition-field>code{white-space:pre-wrap}
 .add-picker :invalid{border-color:#e17a86}
+.visual-settings .rule-inputs>strong,.visual-settings .rule-inputs>small{display:block}
+.visual-settings .rule-inputs>strong:not(:first-child){margin-top:18px;padding-top:14px;border-top:1px solid #395166}
+.visual-settings .cv-field input[type=color]{padding:3px}
+.visual-settings .studio-fields{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:flex-end}
+.studio-fields .cv-field{flex:1 1 105px}
+.studio-fields .cv-field input:not([type=checkbox]),.studio-fields .cv-field select{width:100%;min-width:0}
+.studio-fields output,.studio-clock output{font-variant-numeric:tabular-nums}
+.visual-settings .studio-canvas{width:100%;height:auto;display:block;border-radius:8px;background:#101926}
+.studio-clock{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.studio-clock input[type=range],.studio-slider input{min-width:84px;flex:1;padding:0;accent-color:var(--accent);cursor:pointer}
+.studio-slider{display:flex;align-items:center;gap:10px;font-size:13px}
+.studio-slider output{min-width:48px;text-align:right}
+.studio-track{display:flex;height:22px;overflow:hidden;border-radius:6px;background:#29394c}
+.studio-key{display:flex;align-items:center;gap:10px}
+.studio-key span{width:14px;height:14px;border-radius:3px}
+.studio-key output{margin-left:auto;font-variant-numeric:tabular-nums}
+.studio-card{display:flex;align-items:center;gap:12px;padding:14px;border-radius:9px;color:#202631}
+.studio-card small{color:inherit;margin-left:auto}
+.studio-order button{cursor:grab}
+.visual-settings .studio-attention{outline:1px solid var(--accent);outline-offset:4px;border-radius:4px}
+
+.studio-clock[hidden]{display:none}
+.pulse-track{position:relative;height:14px;background:#101a26;border-radius:8px;margin:16px 14px}
+.pulse-track span{position:absolute;height:100%;background:#c8639a;border-radius:7px}
+.rule-panel .pulse-track button{position:absolute;transform:translate(-50%,-5px);padding:0;width:22px;height:24px;cursor:ew-resize;touch-action:none;color:white;border:1px solid #fed3ec;background:#85375f}
+.pulse-track button:focus{z-index:1}

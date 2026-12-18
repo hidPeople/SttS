@@ -2,6 +2,7 @@ import {chooseAddition as openAddition,arrayChoices,propertyChoices} from './add
 import {enemyEditor} from './enemy-editor.js';
 import {ruleEditor} from './rule-editor.js';
 import {visualEditor} from './visual-settings.js';
+import {studioTitles} from './presentation-values.js';
 import { soundEditor } from './sound-library.js';
 import { priorityEditor } from './priority-editor.js';
 import { orderedDeclarations, outlineTitle, entryTitle, readExpanded, rememberExpanded } from './editor-outline.js';
@@ -213,7 +214,8 @@ async function replace(n, source, target = model) {
     await saveSource(target.source.slice(0, n.start) + source + target.source.slice(n.end), parsingCode ? undefined : n.ensureOwner ?? n.start, target);
 }
 async function saveLiteral(n, value, wrap, key, context, target) {
-    const replacement = sourceLiteral(value, n.source);
+    const replacement = /^0x[\da-f]{6}$/i.test(n.source) && Number.isInteger(value) && value>=0 && value<=0xffffff
+        ? '0x'+value.toString(16).padStart(6,'0') : sourceLiteral(value, n.source);
     if (replacement === n.source) return;
     const oldEnd = n.end, delta = replacement.length - n.source.length;
     const result = await api('literal', { file: target.file, previousHash: target.sourceHash, start: n.start, end: n.end, original: n.source, replacement });
@@ -646,7 +648,13 @@ function field(n, key, context = {}, property, depth = 0) {
             if (isColorField(key, declaration)) {
                 const color = element('input');
                 color.type = 'color';
-                color.value = `#${Math.max(0, Number(n.value) ?? 0).toString(16).padStart(6, '0').slice(-6)}`;
+                const syncColor = () => {
+                    const value = input.valueAsNumber;
+                    if (Number.isInteger(value) && value >= 0 && value <= 0xffffff)
+                        color.value = '#' + value.toString(16).padStart(6, '0');
+                };
+                syncColor();
+                input.addEventListener('input', syncColor);
                 color.setAttribute('aria-label', `${key} の色`);
                 color.onchange = () => guard(() => replace(n, `0x${color.value.slice(1)}`));
                 controls.append(color);
@@ -1003,7 +1011,8 @@ function renderContent() {
     const sounds=declaration==='SE_FILES',priority=declaration==='PORTRAIT_FACTORS'&&entry===null&&!!child(n,'priority')?.items;
     const enemy=declaration==='ENEMY_DEFINITIONS'&&entry!==null;
     const rule=entry!==null&&['CARD_DEFINITIONS','STATUS_DESCRIPTIONS','RELIC_DEFINITIONS'].includes(declaration)&&object(n)?.entries;
-    const visual=['PORTRAIT_TOUCH','CONVERSATION_TRANSITIONS','HAND_BACKGROUND'].includes(declaration);
+    const visual=['PORTRAIT_TOUCH','CONVERSATION_TRANSITIONS','HAND_BACKGROUND'].includes(declaration)||(Object.hasOwn(studioTitles,declaration)
+        && !(declaration==='RIBBON_HUD'&&['resolution','fps','nameGap','epResidue','epRim','retainedBlockRelicIds','blockDuration','blockBreakDuration','playerDrain'].includes(entry)));
     const custom=(script||index||sounds||priority||rule||enemy||visual) && !rawForms.has(mode);
     const toolbar=document.querySelector('.workspace-title');
     if(script||index||sounds||priority||rule||enemy||visual)toolbar.append(navigationButton(custom?'詳細フォーム':script?'会話エディター':enemy?'行動エディター':rule?'効果エディター':visual?'動作プレビュー':'一覧表示',()=>{

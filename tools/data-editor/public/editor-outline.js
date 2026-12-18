@@ -1,9 +1,11 @@
 import { groupTitle } from './data-overview.js';
+import { studioTitles } from './presentation-values.js';
 
 const first=['CARD_ARTWORK','CARD_DEFINITIONS','RELIC_DEFINITIONS','STATUS_DESCRIPTIONS','ENEMY_DEFINITIONS',
     'CONVERSATIONS','CONVERSATION_EVENTS','EVENT_BATTLES','CHARACTER_PORTRAITS','PORTRAIT_FACTORS','ENEMY_SPRITES',
     'EFFECT_SPRITES','UI_SPRITES','SE_FILES','SE_MIX','BGM_TRACKS','VOICE_TRACKS','BASE_VOICE_PROFILES'];
 const titles={
+    ...studioTitles,
     HAND_BACKGROUND:'手札背景の煙とターン色',
     PORTRAIT_TOUCH:'立ち絵タッチの範囲と反応',CARD_ARTWORK:'カード画像',CARD_FRAME:'カードの枠',CARD_RARITY_FINISH:'レアリティの縁取り',CARD_ARTWORK_VARIANTS:'部位ごとの画像切り替え',
     SE_FILES:'効果音の登録と試聴',SE_MIX:'音量と連続再生',CARD_IMPACTS:'カードの命中音',ENEMY_IMPACTS:'敵の命中音',
