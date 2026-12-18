@@ -9,7 +9,7 @@ import {literal,portraitValues} from './sprite-values.js';
 import {drawBackground,frameSetting} from '../../../src/models/backgroundFrame.mjs';
 import {hex,clamp,ratio,actionStarts,promptBrightness,holdProgress,tintMs,pct} from './presentation-values.js';
 
-function clock(o,canvas,scene){
+export function clock(o,canvas,scene){
     const controls=el('div','','studio-clock'),seek=el('input'),speed=el('select'),out=el('output'),note=el('small');
     const ctx=canvas.getContext('2d');
     let elapsed=0,last=0,frame,playing=false;
@@ -283,9 +283,9 @@ export async function stage(o,entranceState){
     replay=clock(o,canvas,scene);
 }
 
-function gauges({ctx,c,draw,motion,layout,choices,slider,background,o}){
-    const index=k=>({enemyPulses:2,enemyEjection:2,enemyReleaseDuration:2,epResidue:3,playerDrain:4,epRim:5})[k]??0;
-    const mode=choices(['待機','快感値の上昇','敵の放出','液跡の変化','溢れる雫','黒枠の雫'],index(o.entry));
+function gauges({ctx:screen,c,draw,motion,layout,choices,slider,background,o}){
+    const index=k=>({blockDuration:6,blockBreakDuration:6,firstEjection:2,betweenEjections:2,tremor:7,tremorPeriod:7,resetDuration:7,flashDip:7,rise:7,enemyPulses:2,enemyEjection:2,enemyReleaseDuration:2,epResidue:3,playerDrain:4,epRim:5})[k]??0;
+    const mode=choices(['待機','快感値の上昇','敵の放出','液跡の変化','溢れる雫','黒枠の雫','ブロック破壊','上限到達・点滅'],index(o.entry));
     o.showGauge=key=>{if(mode()!==index(key))mode.select(index(key));};
     let stamp,pattern,outlets,rim;
     const freshEffects=()=>{
@@ -298,39 +298,61 @@ function gauges({ctx,c,draw,motion,layout,choices,slider,background,o}){
     const hp=slider('HP（%）',0,100,68),ep=slider('快感値（%）',0,100,63),floor=slider('下限（%）',0,100,16);
     const bpm=slider('待機時のBPM',30,210,72),intensity=slider('指標',0,100,68),block=slider('ブロック（最大HP 100）',0,200,120);
     const {width:w,height:h}=layout.hp;
-    return {duration:()=>[120000/bpm(),1000,c.enemyReleaseDuration*(1-(c.enemyPulses[0]?.start||0)),2*c.epResidue.fadeMs+600,c.playerDrain.minDuration,c.epRim.appearMs+850+c.epRim.fallMs][mode()],draw(t){
+    const surface=document.createElement('canvas'),ctx=surface.getContext('2d');
+    const factor=Math.min(3,900/w);
+    return {duration:()=>[120000/bpm(),1000,c.enemyReleaseDuration*(1-(c.enemyPulses[0]?.start||0)),2*c.epResidue.fadeMs+600,c.playerDrain.minDuration,c.epRim.appearMs+850+c.epRim.fallMs,c.blockDuration+c.blockBreakDuration,2000+c.epFlex.resetDuration][mode()],draw(ms){
         background();
+        const res=Math.max(1,c.resolution);
+        if(res>6||c.fps<1)return '試写範囲は内部解像度6倍以下、更新頻度1以上です。';
+        const t=ms>=this.duration()?ms:Math.floor(ms*c.fps/1000)*1000/c.fps;
+        const width=Math.ceil((w+100)*res),height=Math.ceil(260*res);
+        if(surface.width!==width||surface.height!==height){surface.width=width;surface.height=height;}
+        ctx.setTransform(res,0,0,res,45*res,0);
+        ctx.clearRect(-45,0,w+100,260);
+        ctx.scale(1/factor,1/factor);
+        const description=paint(t);
+        screen.drawImage(surface,145-45*factor,0,width*factor/res,height*factor/res);
+        return description+'　'+res+'倍 / '+c.fps+' fps';
+    }};
+    function paint(t){
         if(c.enemyEjection.streamCount>1000||c.enemyEjection.dropletCount>1000)return 'プレビューでは本数と雫の数をそれぞれ1000以下にしてください。';
         bindPresentation('RIBBON_HUD',c);
-        if(mode()>=3){
+        if(mode()>=3&&mode()<=5){
             const r=c.epResidue,drain=c.playerDrain,edge=c.epRim;
             if(!(r.dropSpacing>=1&&r.fadeMs>0&&edge.appearMs>0&&edge.fallMs>0&&edge.travel[1]>0&&drain.minDuration>0&&drain.outletCount>=1&&drain.outletCount<=100&&drain.radius[0]>0&&drain.radius[1]>0))return '時間・雫の大きさと間隔は正の値、本数は1～100にしてください。';
             const key=JSON.stringify([r.dropSpacing,r.flareChance,edge,drain,floor()]);
             if(stamp!==key){freshEffects();stamp=key;}
         }
         const release=mode()===2?motion.enemyRelease(t):null;
-        const idle=mode()===0?motion.idleCompression({bpm:bpm(),intensity:intensity(),elapsed:t}):0;
+        const idle=mode()===0?motion.idleCompression({bpm:bpm(),intensity:intensity(),elapsed:t})*(t<60000/bpm()?1:1-c.epFlex.idleVariation):0;
         const pulling=t-c.epRim.appearMs-350;
-        const bend=mode()===5?(pulling<0?-clamp(1+pulling/350):1-clamp(pulling/500)):mode()===4?0.7:release?motion.ejectionBend(t):mode()===1?motion.damageBend(t/1000,9):-idle;
+        const peak=mode()===7;
+        const bend=peak?(t<480?motion.riseBend(t/480):t<1200?motion.riseBend((t-480)/720,{duration:720,extra:600,pass:200}):
+            t<2000?motion.flashBend(1-.65*Math.sin(Math.PI*((t-1200)%160)/160),2):(1-ratio(t-2000,c.epFlex.resetDuration))**2):mode()===5?(pulling<0?-clamp(1+pulling/350):1-clamp(pulling/500)):mode()===4?0.7:release?motion.ejectionBend(t):mode()===1?motion.damageBend(t/1000,9):-idle;
         const lower=release?0:floor()/100;
         const base=release?release.value:mix(Math.max(ep()/100,lower),1,mode()===1?t/1000:0);
         const value=base+(idle&&base>lower?Math.min((1-base)*.5,c.epFlex.idleSpread*clamp(idle/c.epFlex.idleMax)/w):0);
-        const factor=Math.min(3,900/w);
-        ctx.translate(145,0);
+        const breaking=mode()===6;
+        const amount=block()*(breaking?1-Math.sin(ratio(t,c.blockDuration)*Math.PI/2):1);
+        const fracture=breaking?clamp((t-c.blockDuration)/Math.max(1,c.blockBreakDuration)):0;
         for(const [n,v] of [[0,hp()/100],[1,.22]]){
             ctx.save();ctx.translate(0,119+n*167);ctx.scale(factor,factor);
             draw.ribbon(ctx,w,h,v,v<1/3?c.lowHpColors:c.hpColors,t/1000);
             const colors=n?c.retainedBlockColors:c.blockColors;
             if(block()){
-                for(let i=0;i<Math.ceil(block()/100);i++){
-                    const width=w*clamp(block()/100-i);
+                for(let i=0;i<Math.ceil(amount/100);i++){
+                    const width=w*clamp(amount/100-i);
                     ctx.fillStyle=draw.gradient(ctx,0,0,width,c.blockRowHeight,colors);
                     ctx.fillRect(0,c.blockTopOffset+i*(c.blockRowHeight+c.blockRowGap),width,c.blockRowHeight);
                 }
-                draw.shield(ctx,c.shieldOffsetX,h/2,colors);
-                text(ctx,block(),c.shieldOffsetX,h/2,12,n?c.retainedBlockTextColor:c.blockTextColor,true);
+                ctx.globalAlpha=1-fracture;
+                if(fracture>0)for(const side of [-1,1]){
+                    ctx.save();ctx.translate(c.shieldOffsetX+side*fracture*10,h/2+fracture*5);ctx.rotate(side*fracture*.3);
+                    ctx.beginPath();ctx.rect(side<0?-20:0,-20,20,40);ctx.clip();draw.shield(ctx,0,0,colors);ctx.restore();
+                } else draw.shield(ctx,c.shieldOffsetX,h/2,colors);
+                text(ctx,Math.round(amount),c.shieldOffsetX,h/2,12,n?c.retainedBlockTextColor:c.blockTextColor,true);
             }
-            ctx.restore();text(ctx,n?'低HP・維持ブロック':'HP・通常ブロック',150,72+n*167,26);
+            ctx.restore();text(ctx,n?'低HP・維持ブロック':'HP・通常ブロック',150,119+n*167-13-c.nameGap*factor,26);
         }
         text(ctx,release?'敵の快感値':'快感値・下限',130,433,26);
         ctx.translate(0,491);ctx.scale(factor,factor);
@@ -340,7 +362,7 @@ function gauges({ctx,c,draw,motion,layout,choices,slider,background,o}){
             const alpha=age<1?mix(r.fresh,r.faded,age):mix(r.faded,r.faint,age-1);
             trace={wet:0,bands:[{end:1,age:2,from:alpha,to:alpha}],fade:1,rim:mode()===5?rim:undefined};
         }
-        draw.ribbon(ctx,w,h,mode()===4?1:value,c.epColors,t/1000,true,!!release,1,bend,trace,pattern);
+        draw.ribbon(ctx,w,h,peak?(t<1200?mix(base,1,Math.min(t/550,.93)+.07*clamp((t-1130)/70)):t<2000?1:lower):mode()===4?1:value,c.epColors,t/1000,true,!!release,1,bend,trace,pattern);
         if(release)draw.enemyEjection(ctx,0,0,w,h,release.pulses,true);
         else{draw.reserve(ctx,w,h,lower,bend);draw.reserveMarker(ctx,w,h,lower,bend);}
         if(mode()===3)return '直後 → 2段階目 → 最も薄い状態。ターンの待ち時間を省略して再生します。';
@@ -353,8 +375,10 @@ function gauges({ctx,c,draw,motion,layout,choices,slider,background,o}){
             draw.paintRimDrops(ctx,w,h,bend,state,pulling<0?t:pulling,Math.max(0,-bend));
             return '黒枠への出現 → 収縮 → 中央へ移動・落下。移動時間は見本用の500msです。';
         }
-        return '快感値 '+pct(base)+' ／ ゲージを拡大表示。待機振幅はランダムな減衰を省いた最大値。';
-    }};
+        if(peak)return '上昇 → 抵抗 → 5回点滅 → 下限へ。上昇・点滅の時間は見本です。';
+        if(breaking)return '残量 '+Math.round(amount)+' ／ 盾の破壊 '+pct(fracture);
+        return '快感値 '+pct(base)+' ／ 待機は最大振幅と最大減衰を交互に比較。';
+    }
 }
 function portraitScene({ctx,c,group,choices,slider,body,placement,background}){
     const block=group==='BLOCK_PRESENTATION';

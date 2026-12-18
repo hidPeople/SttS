@@ -430,6 +430,8 @@ const server = http.createServer(async (req, res) => {
             '/shared/encounter.js': 'src/models/encounter.ts',
             '/shared/epHeartMotion.js': 'src/models/epHeartMotion.ts',
             '/shared/portraitIdle.js': 'src/models/portraitIdle.ts',
+            '/shared/baseVoiceFormula.js': 'src/models/baseVoiceFormula.ts',
+            '/shared/cardTextResolution.js': 'src/models/cardTextResolution.ts',
             '/shared/cardHover.js': 'src/models/cardHover.ts',
             '/shared/ribbonDrawing.js': 'src/ui/ribbonDrawing.ts',
             '/shared/ribbonMotion': 'src/ui/ribbonMotion.ts',
@@ -487,7 +489,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (url.pathname === '/asset') {
             const asset = url.searchParams.get('name');
-            if (!asset || !/^ui\/(?:Sigil|heart\d+)\.png$/.test(asset) && !/^icon\/(?:Relic|Status)\/[\w-]+\.png$/.test(asset) && asset!=='overlay/HandBackground.png' && !/^overlay\/title_smog[0-9]+\.png$/.test(asset) && !/^(?:(?:character|background|event|card)\/)?[^/\\:]+\.(png|webp|jpg|jpeg)$/i.test(asset))
+            if (!asset || !/^ui\/(?:Sigil|heart\d+)\.png$/.test(asset) && !/^icon\/(?:Relic|Status)\/[\w-]+\.png$/.test(asset) && asset!=='overlay/HandBackground.png' && !/^overlay\/(?:slime_(?:blue|pink)(?:_tare)?|milk)_\d+\.png$/.test(asset) && !/^overlay\/title_smog[0-9]+\.png$/.test(asset) && !/^(?:(?:character|background|event|card)\/)?[^/\\:]+\.(png|webp|jpg|jpeg)$/i.test(asset))
                 throw Error('画像ファイル名が不正です。');
             const folder = path.dirname(asset);
             const thumbnail = url.searchParams.has('thumbnail') && ['event','background'].includes(folder);
@@ -517,7 +519,7 @@ const server = http.createServer(async (req, res) => {
         for (const name of ['presentation-studio','presentation-stage','encounter-preview','effect-preview','presentation-canvas','presentation-extras','presentation-values','presentation-bindings'])
             allowed['/'+name+'.js'] = [name+'.js','text/javascript'];
         // Imports of the shared drawing modules use local preview data, never executable draft source.
-        for (const name of ['/data/battlePresentation','/data/ui'])
+        for (const name of ['/data/battlePresentation','/data/ui','/shared/renderResolution'])
             allowed[name] = ['presentation-bindings.js','text/javascript'];
         allowed['/conversation-editor.css'] = ['conversation-editor.css', 'text/css'];
         allowed['/bgm-preview.js'] = ['bgm-preview.js', 'text/javascript'];
@@ -528,6 +530,9 @@ const server = http.createServer(async (req, res) => {
         allowed['/voice-review.js'] = ['voice-review.js', 'text/javascript'];
         allowed['/voice-segments.js'] = ['voice-segments.js', 'text/javascript'];
         allowed['/text-studio.js'] = ['text-studio.js', 'text/javascript'];
+        allowed['/inspection.js'] = ['inspection.js','text/javascript'];
+        allowed['/inspection-stage.js'] = ['inspection-stage.js','text/javascript'];
+        allowed['/inspection-values.js'] = ['inspection-values.js','text/javascript'];
         allowed['/page-search.js'] = ['page-search.js', 'text/javascript'];
         allowed['/step-button.js'] = ['step-button.js', 'text/javascript'];
         allowed['/card-artwork-editor.js'] = ['card-artwork-editor.js', 'text/javascript'];

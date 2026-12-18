@@ -12,3 +12,6 @@ export function bindPresentation(group,config){
         Object.assign(RIBBON_HUD,rest);
     }
 }
+
+// Tool previews pass the selected HD/FHD scale and the edited points explicitly.
+export const renderScale=1, CARD_TEXT_RENDERING={scaleResolutions:[]};

@@ -3,6 +3,7 @@ import { literal } from './sprite-values.js';
 import { el, button, box, text } from './presentation-canvas.js';
 
 export const textGroups = {
+    RULE_TIP_TEXT:'専用ルールの説明文',CARD_TEXT_PHRASES:'カードの定型文',BODY_PART_MENU_NAMES:'設定メニューの部位名',
     CARD_SYSTEM_TERMS:'用語の名前とTips', INTENT_POOL_NAMES:'行動テーブルの表示名',
     CARD_TEXT_TARGETS:'カードの効果対象', CARD_VALUE_BASES:'割合の基準',
     ENEMY_STATUS_TIMINGS:'敵の付与タイミング', ENEMY_STATUS_TARGETS:'敵の効果対象',
@@ -46,7 +47,7 @@ function drawTip(canvas,position,body) {
 export async function textStudio(o) {
     const {group,root,entry,edit,view,save}=o;
     const tutorial=group==='TUTORIAL_TIPS',terms=group==='CARD_SYSTEM_TERMS';
-    const rows=tutorial?root.items.map((node,i)=>({node,key:String(i)})):root.entries.filter(e=>e.key);
+    const rows=group==='CARD_TACTICS_UI'?root.entries.filter(e=>e.node?.callee==='l'):tutorial?root.items.map((node,i)=>({node,key:String(i)})):root.entries.filter(e=>e.key);
     const strip=el('div','','cv-strip'),list=el('div'),language=el('div','','cv-line'),paper=el('article','','rule-paper text-sample');
     const canvas=el('canvas','','studio-canvas');canvas.width=1280;canvas.height=720;
     let lang='ja', paint=()=>{};
@@ -54,7 +55,7 @@ export async function textStudio(o) {
         const b=button(label,()=>{lang=id;for(const other of language.children)other.classList.toggle('primary',other===b);paint();});
         language.append(b);b.classList.toggle('primary',lang===id);
     }
-    edit.append(el('strong',textGroups[group]),strip,list);
+    edit.append(el('strong',textGroups[group]??'カード選択時の説明'),strip,list);
     view.append(language,paper);
     if(tutorial)view.append(canvas,el('small','配置見本。基準になる敵や手札の位置、文字組みは簡略表示です。'));
     view.append(el('small','入力内容はすぐに見本へ反映し、入力欄を離れると下書きに保存します。構造の変更は詳細フォームから行えます。'));

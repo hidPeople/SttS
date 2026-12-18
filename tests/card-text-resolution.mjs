@@ -110,3 +110,11 @@ test('stable card faces skip matrix and text tree work until a rebuild or scale 
  assert.equal(replacement.style.resolution,3);
  scene.events.emit('shutdown');
 });
+
+test('preview can compare HD and FHD for the same draft without changing renderScale',()=>{
+ const points=[{cardScale:1,resolution:1.25,fhdResolution:2.25},{cardScale:2,resolution:2}];
+ assert.equal(cardTextResolution(1.1,points,1),1.25);
+ assert.equal(cardTextResolution(1.1,points,1.5),2.25);
+ assert.equal(cardTextResolution(1.9,points,1.5),3);
+ assert.equal(cardTextResolution(1.1,points,1),1.25);
+});

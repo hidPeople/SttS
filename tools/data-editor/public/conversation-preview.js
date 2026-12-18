@@ -74,22 +74,6 @@ export function createPreview(host, state, style, eventId, context, before, page
         }
         lines.forEach((line,row)=>ctx.fillText(line,101,559+row*37));
     }
-    function drawSmoke(layer,i) {
-        const img=smokeImages[i];
-        if(!img)return;
-        const {x,y,seconds,delay,fadeMs,shrinkMs,expandMs,startScale,minScale,exitDelay,exitFadeMs}=layer;
-        const progress=(t,d)=>t<0?0:d?Math.min(1,t/d):1;
-        const ease=t=>(1-Math.cos(Math.PI*t))/2;
-        const time=position-delay;
-        const alpha=entering?Math.sin(progress(time,fadeMs)*Math.PI/2):leaving?1-progress(position-exitDelay,exitFadeMs):1;
-        if(!alpha)return;
-        const factor=entering?startScale+(minScale-startScale)*ease(progress(time,shrinkMs))
-            +(1-minScale)*ease(progress(time-shrinkMs,expandMs)):1;
-        const scale=layer.scale*factor;
-        ctx.save();ctx.translate(x,y);ctx.rotate(position/(seconds*1000)*Math.PI*2);ctx.globalAlpha=alpha;
-        ctx.drawImage(img,-img.naturalWidth*scale/2,-img.naturalHeight*scale/2,img.naturalWidth*scale,img.naturalHeight*scale);
-        ctx.restore();
-    }
     function paint(ms) {
         if (!options || dead) return;
         position=Math.max(0,Math.min(ms,total));
@@ -129,7 +113,7 @@ export function createPreview(host, state, style, eventId, context, before, page
         const t=hasDim() && dimMs ? Math.min(1,position/dimMs):1;
         shade(dimFrom*(1-t)+(page.backgroundDim??0)*t);
         if (portrait && rect) ctx.drawImage(portrait,rect.x,rect.y,rect.width,rect.height);
-        fog.forEach(drawSmoke);
+        fog.forEach((layer,i)=>drawSmokeLayer(ctx,smokeImages[i],layer,position,entering,leaving));
         if (show.checked && (options.showText || position>=options.totalDuration)) {
             ctx.fillStyle='rgba(27,36,51,.92)';ctx.fillRect(60,514,1160,178);
             ctx.fillStyle=({quote:'#ffe2ec',user:'#dcecff'})[page.speaker]??'#f2eee7';
@@ -228,4 +212,20 @@ export function createPreview(host, state, style, eventId, context, before, page
     }
     load().catch(error=>{if(!dead)note.textContent=error.message;});
     return {update,seek(ms){stop();paint(ms);},replay:()=>start(),redraw:()=>paint(position),dispose(){dead=true;stop();}};
+}
+
+export function drawSmokeLayer(ctx,img,layer,position,entering,leaving) {
+    if(!img)return;
+    const {x,y,seconds,delay,fadeMs,shrinkMs,expandMs,startScale,minScale,exitDelay,exitFadeMs}=layer;
+    const progress=(t,d)=>t<0?0:d?Math.min(1,t/d):1;
+    const ease=t=>(1-Math.cos(Math.PI*t))/2;
+    const time=position-delay;
+    const alpha=entering?Math.sin(progress(time,fadeMs)*Math.PI/2):leaving?1-progress(position-exitDelay,exitFadeMs):1;
+    if(!alpha)return;
+    const factor=entering?startScale+(minScale-startScale)*ease(progress(time,shrinkMs))
+        +(1-minScale)*ease(progress(time-shrinkMs,expandMs)):1;
+    const scale=layer.scale*factor;
+    ctx.save();ctx.translate(x,y);ctx.rotate(position/(seconds*1000)*Math.PI*2);ctx.globalAlpha=alpha;
+    ctx.drawImage(img,-img.naturalWidth*scale/2,-img.naturalHeight*scale/2,img.naturalWidth*scale,img.naturalHeight*scale);
+    ctx.restore();
 }

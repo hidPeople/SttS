@@ -1,3 +1,4 @@
+import { inspectionTitles } from './inspection-values.js';
 import {textGroups,textStudio} from './text-studio.js';
 import {resolvePortraitTouch} from '/shared/portraitTouch.js';
 import {backgroundShakeY} from '/shared/conversationTransition.js';
@@ -38,12 +39,12 @@ export function visualEditor(host,o) {
     }
     const context={...o,root,config,edit,view,handlers,cleanup,update,number,alive:()=>!dead};
     const render={PORTRAIT_TOUCH:touchView,CONVERSATION_TRANSITIONS:transitionView,HAND_BACKGROUND:handBackgroundView};
-    const start=(Object.hasOwn(textGroups,group)?textStudio:render[group])??(async ctx=>{
+    const start=Object.hasOwn(inspectionTitles,group)?async ctx=>{const {inspect}=await import('./inspection.js');if(!dead)await inspect(ctx);}: (Object.hasOwn(textGroups,group)||group==='CARD_TACTICS_UI'&&o.node?.callee==='l'?textStudio:render[group])??(async ctx=>{
         const {presentationStudio}=await import('./presentation-studio.js');
         if(!dead)await presentationStudio(ctx);
     });
     start(context).catch(e=>{if(!dead)view.append(el('p',e.message+'　詳細フォームでも編集できます。'));});
-    return {update,dispose(){dead=true;cleanup.forEach(fn=>fn());}};
+    return {update,preview:(n,value)=>context.preview?.(n,value),dispose(){dead=true;cleanup.forEach(fn=>fn());}};
 }
 
 async function handBackgroundView({root,config,edit,view,api,number,save,cleanup,alive}){

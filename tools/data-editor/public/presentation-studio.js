@@ -104,7 +104,7 @@ function controls(o,title,items){
         if(!target||target.value==null)throw Error(name+' の値を読み取れません。');
         const field=inputField(o,fields,target,node.items?keys.at(-2):key,name,v=>obj[key]=v);
         if(o.entry===keys[0])field.classList.add('studio-attention');
-        if(o.group==='RIBBON_HUD')field.addEventListener('focusin',()=>o.showGauge?.(keys[0]));
+        if(o.group==='RIBBON_HUD')field.addEventListener('focusin',()=>o.showGauge?.(key in o.config.epFlex?key:keys[0]));
     }
 }
 function appearance(o){
@@ -249,7 +249,15 @@ export async function presentationStudio(o){
         }
         if(group.startsWith("CONVERSATION_"))appearance(o);
         else labels[group].split(';').forEach((items,i)=>controls(o,captions[group]?.[i]||'',items));
-        if(group==='RIBBON_HUD')pulseEditor(o);
+        if(group==='RIBBON_HUD'){
+            controls(o,'描画と名前の位置','resolution 内部解像度（倍）|fps 更新頻度（fps）|nameGap 名前の下（px）');
+            controls(o,'ブロックが壊れるとき','blockDuration 残量の変化（ms）|blockBreakDuration 盾の破片（ms）');
+            controls(o,'待機と上限到達','epFlex.idleVariation 拍ごとの減衰率|epFlex.rise 上昇時の収縮|epFlex.tremor 震えの強さ|epFlex.tremorPeriod 震えの周期（ms）|epFlex.flashDip 点滅時の収縮|epFlex.resetDuration 戻る時間（ms）');
+            controls(o,'敵の放出時の収縮','epFlex.firstEjection 1回目|epFlex.betweenEjections 合間');
+            pulseEditor(o);
+            const relics=section(o,'ブロック維持色に切り替えるレリック','retainedBlockRelicIds');
+            relics.append(o.detail(child(o.root,'retainedBlockRelicIds'),'retainedBlockRelicIds'));
+        }
         if(group==='BATTLE_ENTRANCE'){
             edit.append(el('small','番号をドラッグ、または移動元・移動先の順にクリック。未指定の人数は左から登場します。'));
             orders(o);

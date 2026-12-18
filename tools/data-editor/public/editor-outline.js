@@ -1,3 +1,4 @@
+import { fieldNames, inspectionTitles, pageNames } from './inspection-values.js';
 import { groupTitle } from './data-overview.js';
 import { textGroups } from './text-studio.js';
 import { studioTitles } from './presentation-values.js';
@@ -6,7 +7,11 @@ const first=['TUTORIAL_TIPS','CARD_SYSTEM_TERMS','CARD_ARTWORK','CARD_DEFINITION
     'CONVERSATIONS','CONVERSATION_EVENTS','EVENT_BATTLES','CHARACTER_PORTRAITS','PORTRAIT_FACTORS','ENEMY_SPRITES',
     'EFFECT_SPRITES','UI_SPRITES','SE_FILES','SE_MIX','BGM_TRACKS','VOICE_TRACKS','BASE_VOICE_PROFILES'];
 const titles={
-    ...studioTitles,
+    ...studioTitles,...inspectionTitles,
+    CHARACTER_IMAGE_DIRECTORY:'立ち絵フォルダ',CHARACTER_IMAGE_EXTENSION:'立ち絵の拡張子',GRUNT_DEFINITION:'下級兵の共通定義',
+    BODY_PART_NAME_BY_PART:'感度別名称の参照表',BODY_PART_DEFAULT_NAME_BY_PART:'標準名称の参照表',TIP_CATALOG:'Tipsの参照表',
+    EP_DAMAGE_PARTS:'快感値の部位',FLAVOR_EVENTS:'台詞の発生タイミング',EFFECT_TIMINGS:'効果の発動タイミング',
+    sigilFiles:'淫紋の候補音',HEAD_TOUCH_VOICE_RULE:'頭タッチの発声条件',
     ...textGroups,
     CARD_SYSTEM_TERM_COLOR:'用語の文字色',TIP_PLAIN_PHRASES:'用語にしないフレーズ',CARD_TEXT_RENDERING:'カード文字の解像度',SELECTION_GLOW:'カード選択時の発光',
     HAND_BACKGROUND:'手札背景の煙とターン色',
@@ -26,6 +31,8 @@ export function orderedDeclarations(items) {
     return [...items].sort((a,b)=>rank(a)-rank(b));
 }
 export function entryTitle(group,key,fallback,refs) {
+    if(Object.hasOwn(pageNames[group]??{},key))return pageNames[group][key];
+    if(Object.hasOwn(inspectionTitles,group)&&Object.hasOwn(fieldNames,key))return fieldNames[key];
     if(group==='ENEMY_INTENT_TEXT')return ({fontSize:'行動名',numberFontSize:'ダメージ',epFontSize:'快感値',selfLabelFontSize:'self の文字',selfHpFontSize:'敵自身のダメージ',selfEpFontSize:'敵自身の快感値',separatorFontSize:'区切り /',bracketFontSize:'括弧 ( )'})[key]??fallback;
     if(group==='RIBBON_HUD')return ({epResidue:'快感値の液跡と雫',epRim:'黒枠の汚れと雫',playerDrain:'快感値が溢れる演出',epFlex:'ゲージの収縮・膨張',enemyPulses:'敵の放出タイミング',enemyEjection:'敵の放出量'})[key]??fallback;
     const table=({INTENT_POOL_NAMES:'intentPools',CARD_ARTWORK:'cards',CARD_DEFINITIONS:'cards',RELIC_DEFINITIONS:'relics',ENEMY_DEFINITIONS:'enemies',

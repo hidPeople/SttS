@@ -34,5 +34,5 @@ export function createBgmPreview(id, files, readTrack, readDefaultVolume) {
   for (const [caption, action] of [['頭から試聴', () => play(false)], ['ループ境目を確認', () => play(true)], ['停止', () => { stop(); status.textContent = '停止中'; }]]) {
     const button = document.createElement('button'); button.textContent = caption; button.onclick = action; panel.append(button);
   }
-  return {panel, dispose() { disposed = true; stop(); buffer = undefined; if (context) void context.close(); }};
+  return {panel, play, dispose() { disposed = true; stop(); buffer = undefined; if (context) void context.close(); }};
 }

@@ -280,3 +280,13 @@ CONVERSATION_EVENTS.defeatStatuses は StatusApplication 配列の汎用フォ�
 選択した敵の行動と共有参照を構文木から取り出し、試算用の状態とともに POST /api/enemy-preview へ渡す。共通条件の配列・展開、部位指定の生成テンプレート、行動IDによる参照元の抽出を扱う。未知の参照式は実行せず詳細フォームでの確認を案内する。個別の条件へ展開するまで参照元は変更しない。
 
 本体の defineEnemyIntent、Enemy.currentIntent、evaluateConditions と intentTipDescription を使用する。予告の組み立てとダメージ計算は BattleScene の対象メソッドだけをディスクから抽出して共有し、Phaser のシーンを起動しない。下書きの式は実行しない。特殊行動の試算では候補を順に確認できるよう先頭の有効行動を表示し、候補全体の選択率も示す。シーンのメソッド、参照するモジュール、敵の定義形式を変えたら tests/enemy-editor.test.mjs と tests/editor-api.test.mjs で確認する。
+
+## 設定の見本と結果表
+
+[ページ別の判定](data-editor-coverage-ja.md) と [操作方法](manual/editor.md) を参照。検索入力はヘッダーに置き、従来の検索対象と優先順を維持する。
+
+- `inspection-values.js` は見出しと小項目の表示名、結果の集計、効果音の参照と重ね合わせを担当する。新しい対象は `inspectionTitles` に登録し、画面が必要なものは `sceneGroups` にも登録する。文面だけなら `text-studio.js` を使う。
+- `visual-settings.js` から必要時だけ `inspection.js` を読み込む。既存フォームの入力中の数値を構文ノードに対応づけて先に見本へ渡す。値の保存は既存のリテラル保存と再解析の経路を使い、試写条件は保存対象にしない。描画中は設定を読み直さず、更新時に読み取り結果を破棄する。
+- `inspection-stage.js` は実素材の読み込みと演出を担当する。再生・終了処理は `presentation-stage.js` の時計を利用する。ページ離脱時は再生を止め、遅れて完了した読み込みを表示しない。画像は許可済みの素材のみを使う。
+- ベース音声は本体の `baseVoiceFormula.ts` に下書きの定数を渡す。カード文字は `cardTextResolution.ts` に比較用の表示倍率を渡す。下書きのTSは実行しない。参照と演算は対応済みの構造のみに限定する。
+- `tests/inspection.test.mjs` で見出しの有無、条件の判定と選曲、音の組み合わせを、`tests/editor-api.test.mjs` でモジュール配信を確認する。

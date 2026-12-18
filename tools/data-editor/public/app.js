@@ -1,3 +1,4 @@
+import { inspectionTitles } from './inspection-values.js';
 import {chooseAddition as openAddition,arrayChoices,propertyChoices} from './add-picker.js';
 import {enemyEditor} from './enemy-editor.js';
 import {ruleEditor} from './rule-editor.js';
@@ -640,6 +641,7 @@ function field(n, key, context = {}, property, depth = 0) {
             input.step = numericPolicy(key, context).step;
             input.value = n.value ?? n.source;
             input.setAttribute('aria-label', key);
+            input.addEventListener('input',()=>activeStudio?.preview?.(n,input.valueAsNumber));
             input.onchange = () => {
                 const target = model;
                 const raw = input.value, value = Number(raw), structural = n.ensureOwner !== undefined || file.endsWith('/types.ts');
@@ -658,6 +660,7 @@ function field(n, key, context = {}, property, depth = 0) {
                 syncColor();
                 input.addEventListener('input', syncColor);
                 color.setAttribute('aria-label', `${key} の色`);
+                color.oninput=()=>activeStudio?.preview?.(n,parseInt(color.value.slice(1),16));
                 color.onchange = () => guard(() => replace(n, `0x${color.value.slice(1)}`));
                 controls.append(color);
             }
@@ -683,6 +686,17 @@ function field(n, key, context = {}, property, depth = 0) {
                 else queueLiteral(() => saveLiteral(n, value, wrap, key, context, target), wrap, n, target, value);
             };
             controls.append(input);
+            if(/^#[\da-f]{6}$/i.test(n.value)){
+                const picker=element('input');picker.type='color';picker.value=n.value;
+                picker.setAttribute('aria-label',key+' の色');
+                input.oninput=()=>{
+                    if(/^#[\da-f]{6}$/i.test(input.value))picker.value=input.value;
+                    activeStudio?.preview?.(n,input.value);
+                };
+                picker.oninput=()=>{input.value=picker.value;input.oninput();};
+                picker.onchange=()=>{input.value=picker.value;input.onchange();};
+                controls.append(picker);
+            }
         }
         else {
             input = element('input');
@@ -1005,11 +1019,11 @@ function renderContent() {
     const sounds=declaration==='SE_FILES',priority=declaration==='PORTRAIT_FACTORS'&&entry===null&&!!child(n,'priority')?.items;
     const enemy=declaration==='ENEMY_DEFINITIONS'&&entry!==null;
     const rule=entry!==null&&['CARD_DEFINITIONS','STATUS_DESCRIPTIONS','RELIC_DEFINITIONS'].includes(declaration)&&object(n)?.entries;
-    const visual=Object.hasOwn(textGroups,declaration)||['PORTRAIT_TOUCH','CONVERSATION_TRANSITIONS','HAND_BACKGROUND'].includes(declaration)||(Object.hasOwn(studioTitles,declaration)
+    const visual=(declaration==='CARD_TACTICS_UI'&&n?.callee==='l')||Object.hasOwn(inspectionTitles,declaration)||Object.hasOwn(textGroups,declaration)||['PORTRAIT_TOUCH','CONVERSATION_TRANSITIONS','HAND_BACKGROUND'].includes(declaration)||(Object.hasOwn(studioTitles,declaration)
         && !(declaration==='EP_HEART_EFFECT'&&['imageSources','depth'].includes(entry))
         && !(declaration==='PORTRAIT_SIGIL_EFFECT'&&['requiredRelic','source'].includes(entry))
         && !(declaration==='CARD_TACTICS_UI'&&entry&&!['returnFromDiscard','shadeAlpha','revealDuration','revealStagger','transformOutDuration','transformInDuration','inspectScale','slotScale','inspectGroupGap','takeColor','discardColor','selectedColor','selectedAlpha','queuedColor'].includes(entry))
-        && !(declaration==='RIBBON_HUD'&&['resolution','fps','nameGap','retainedBlockRelicIds','blockDuration','blockBreakDuration'].includes(entry)));
+        );
     const custom=(script||index||sounds||priority||rule||enemy||visual) && !rawForms.has(mode);
     const toolbar=document.querySelector('.workspace-title');
     if(script||index||sounds||priority||rule||enemy||visual)toolbar.append(navigationButton(custom?'詳細フォーム':script?'会話エディター':enemy?'行動エディター':rule?'効果エディター':visual?'動作プレビュー':'一覧表示',()=>{
@@ -1021,6 +1035,7 @@ function renderContent() {
         document.querySelector('.workspace').scrollTop=0;
         toolbar.append(navigationButton('TypeScript',()=>main.classList.toggle('cv-code'),'mode-control'));
         const options={model,node:n,group:declaration,entry,catalog,api,chooseAddition,
+            selectEntry:key=>navigate(()=>{entry=key;rememberExpanded(file,declaration,true);focused=null;fullFile=false;render();$('declarations').querySelector('.active')?.scrollIntoView({block:'nearest'});}),
             readModel:stem=>session.read('src/data/'+stem+'.ts',name=>api('file?file='+encodeURIComponent(name))),
             write:(node,source)=>guard(()=>replace(node,source(),target)),
             save:(node,value,wrap,key)=>queueLiteral(()=>saveLiteral(node,value,wrap,key,{declaration},target),wrap,node,target,value),
