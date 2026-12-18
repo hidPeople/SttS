@@ -933,9 +933,13 @@ function renderList() {
             }
             const group=navigationButton((d.template?'⚙ ':'')+title+(entries.length?'  ('+visible.length+')':''),async()=>{
                 confirmCodeNavigation();
-                if(!search&&entries.length&&!expanded)rememberExpanded(file,d.name,true);
+                if(!search&&entries.length){
+                    if(declaration===d.name&&entry===null&&!fullFile&&!focused){toggle();return;}
+                    rememberExpanded(file,d.name,!expanded);
+                }
                 declaration=d.name;entry=null;fullFile=false;focused=null;render();
             },'group '+(declaration===d.name&&entry===null?'active':''));
+            if(entries.length&&!search)group.setAttribute('aria-expanded',String(expanded));
             if(title!==d.name)group.append(element('small',d.name,'entry-id'));
             head.append(group);list.append(head);
             if(expanded)for (const e of visible) {
@@ -1012,6 +1016,7 @@ function renderContent() {
     const enemy=declaration==='ENEMY_DEFINITIONS'&&entry!==null;
     const rule=entry!==null&&['CARD_DEFINITIONS','STATUS_DESCRIPTIONS','RELIC_DEFINITIONS'].includes(declaration)&&object(n)?.entries;
     const visual=['PORTRAIT_TOUCH','CONVERSATION_TRANSITIONS','HAND_BACKGROUND'].includes(declaration)||(Object.hasOwn(studioTitles,declaration)
+        && !(declaration==='CARD_TACTICS_UI'&&entry&&!['returnFromDiscard','shadeAlpha','revealDuration','revealStagger','transformOutDuration','transformInDuration','inspectScale','slotScale','inspectGroupGap','takeColor','discardColor','selectedColor','selectedAlpha','queuedColor'].includes(entry))
         && !(declaration==='RIBBON_HUD'&&['resolution','fps','nameGap','epResidue','epRim','retainedBlockRelicIds','blockDuration','blockBreakDuration','playerDrain'].includes(entry)));
     const custom=(script||index||sounds||priority||rule||enemy||visual) && !rawForms.has(mode);
     const toolbar=document.querySelector('.workspace-title');

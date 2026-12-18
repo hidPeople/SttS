@@ -9,6 +9,11 @@ const row=()=>el('div','','studio-fields');
 const groupNode=(model,key)=>model.declarations.find(d=>d.name===key)?.node;
 const entranceState={count:3};
 const labels={
+    PORTRAIT_IDLE_MOTION:'breathPeriodMs 呼吸周期(ms)|breathHeight 上下幅(px);accentMinIntervalMs 最短間隔(ms)|accentMaxIntervalMs 最長間隔(ms);enemyConnectionDistance 敵の移動(px)|connectionLeadMs 敵が先に動く時間(ms)|connectionDistance 味方の移動(px);aftershockDistance 上下幅(px)|aftershockMaxRateStacks 最速になるスタック数|aftershockMaxRate 最大頻度(倍)',
+    PLAYER_PORTRAIT_RENDERING:'transitionDuration 切り替え全体(ms)|smoothingPixels 平滑化幅(px)',
+    PLAYER_PORTRAIT_HOVER:'delayMs マウスを重ねる・外す待ち時間(ms)',
+    NOVEL_AUTO:'baseMs 固定の待ち時間(ms)|perCharacterMs 1単位あたり(ms);japaneseWeight 日本語の重み|latinWeight その他の重み',
+    CARD_TACTICS_UI:'shadeAlpha 暗転の濃さ|revealDuration 移動時間(ms)|revealStagger 1枚ずつの遅れ(ms)|inspectScale 候補の倍率|slotScale 枠の倍率|inspectGroupGap グループの間隔(px)|takeColor 手札へ|discardColor 捨て札へ;selectedColor 選択色|selectedAlpha 選択の濃さ|queuedColor 予約色;returnFromDiscard.x 開始X|returnFromDiscard.y 開始Y|returnFromDiscard.duration 移動時間(ms)|returnFromDiscard.stagger 1枚ずつの遅れ(ms)|returnFromDiscard.arc 弧の高さ(px)|returnFromDiscard.angle 傾き(度);transformOutDuration 裏返す(ms)|transformInDuration 戻す(ms)',
     ENEMY_INTENT_COLORS:'hpDamage ダメージ|epDamage 快感値',
     ENEMY_INTENT_TEXT:'fontSize 行動名・記号（px）|numberFontSize 数値（px）',
     END_TURN_PROMPT:'cycleDuration 1周期（ms）|minBrightness 最暗時の明るさ',
@@ -25,6 +30,9 @@ const labels={
     RIBBON_HUD:'blockTextColor 数値|retainedBlockTextColor 維持時の数値|blockRowHeight 段の高さ|blockRowGap 段間|blockTopOffset 上端補正|shieldOffsetX 盾の横補正;epFlex.frame 外枠の膨張|epFlex.frameContraction 外枠の収縮|epFlex.liquid 内側の変位|epFlex.idleMin 最小振幅|epFlex.idleMax 最大振幅|epFlex.idleSpread 横への伸び|epFlex.idleTempo.slow 低速係数|epFlex.idleTempo.fast 高速係数|epFlex.idleTempo.fastBpm 高速の基準BPM;enemyReleaseDuration 放出の基準（ms）|enemyEjection.streamCount 本数|enemyEjection.streamWidth 太さ|enemyEjection.dropletCount 雫の数|enemyEjection.dropletRadius 雫の半径|enemyEjection.reach 飛距離|enemyEjection.spread 広がり'
 };
 const captions={
+    PORTRAIT_IDLE_MOTION:['呼吸','接続・余韻の発生間隔','接続中の動き','絶頂余韻'],
+    NOVEL_AUTO:['ページを送るまで','文字ごとの換算'],
+    CARD_TACTICS_UI:['カードの選択画面','選択・予約の発光','捨て札から手札へ','カード変換'],
     CARD_HOVER:['拡大率 · 小さい順','位置と切り替え','手札が多いとき・自動対象'],
     CARD_INSPECTION:['長押し','進捗リング','影（位置と幅はpx）','山札・捨て札の詳細'],
     PLAYER_PORTRAIT_FLASH:['ダメージ','絶頂の色と共通の点滅設定'],
@@ -35,7 +43,7 @@ const colourKeys=new Set(['shieldFill','shieldEdge','highlight','color']);
 function inputField(o,container,node,key,title,changed,assetNames){
     const wrap=el('label',title,'cv-field'),input=el(assetNames?'select':'input');
     const value=node.value, numeric=typeof value==='number';
-    const color=numeric?(colourKeys.has(key)||key.endsWith('Color')):/^#[0-9a-f]{6}$/i.test(value);
+    const color=numeric?(o.group==='CARD_CATEGORY_COLORS'||o.group==='CONVERSATION_THEMES'||colourKeys.has(key)||key.endsWith('Color')):/^#[0-9a-f]{6}$/i.test(value);
     const output=el('output');
     wrap.append(input);container.append(wrap);
     if(color){
@@ -74,7 +82,8 @@ function section(o,title,key){
     return fields;
 }
 function controls(o,title,items){
-    const fields=section(o,title);
+    const index=o.edit.children.length,fields=section(o,title);
+    fields.onfocusin=()=>o.followSection?.(index);
     for(const spec of items.split('|')){
         const [path,name]=spec.split(' ');
         const keys=path.split('.');let node=o.root,obj=o.config;
@@ -83,6 +92,25 @@ function controls(o,title,items){
         if(!target||target.value==null)throw Error(name+' の値を読み取れません。');
         const field=inputField(o,fields,target,node.items?keys[0]:key,name,v=>obj[key]=v);
         if(o.entry===keys[0])field.classList.add('studio-attention');
+    }
+}
+function appearance(o){
+    const c=o.config;
+    if(o.group==='CONVERSATION_THEMES'){
+        for(const key of Object.keys(c)){
+            const node=child(o.root,key);
+            const name=child(node,'name')?.args?.[1]?.value??key;
+            controls(o,name,['surface 背景','accent アクセント','progressColor 自動送り','ink.quote 台詞','ink.narration 地の文','ink.user あなたの発言','outline 文字の縁'].map(s=>key+'.'+s).join('|'));
+        }
+    }else{
+        const fields=section(o,'初期設定');
+        const themes=groupNode(o.model,'CONVERSATION_THEMES');
+        inputField(o,fields,child(o.root,'design'),'design','標準の配色',v=>c.design=v,Object.keys(literal(themes)));
+        inputField(o,fields,child(o.root,'backgroundOpacity'),'backgroundOpacity','背景の不透明度（0～1）',v=>c.backgroundOpacity=v);
+        const check=el('input'),wrap=el('label','デザイン選択ボタンを表示','cv-line');
+        check.type='checkbox';check.checked=c.showDesignSelector;
+        check.onchange=()=>{c.showDesignSelector=check.checked;o.update();o.write(child(o.root,'showDesignSelector'),()=>String(check.checked));};
+        wrap.append(check);fields.append(wrap);
     }
 }
 function categories(o){
@@ -206,7 +234,8 @@ export async function presentationStudio(o){
                 controls(o,label,o.config[key].map((_,i)=>key+'.'+i+' '+(['暗部','基色','光沢'][i]??(i+1))).join('|'));
             }
         }
-        labels[group].split(';').forEach((items,i)=>controls(o,captions[group]?.[i]||'',items));
+        if(group.startsWith("CONVERSATION_"))appearance(o);
+        else labels[group].split(';').forEach((items,i)=>controls(o,captions[group]?.[i]||'',items));
         if(group==='RIBBON_HUD')pulseEditor(o);
         if(group==='BATTLE_ENTRANCE'){
             edit.append(el('small','番号をドラッグ、または移動元・移動先の順にクリック。未指定の人数は左から登場します。'));

@@ -184,3 +184,6 @@ dialog.add-picker{width:min(900px,94vw);max-width:94vw;color:#e7f1fa;border:1px 
 .pulse-track span{position:absolute;height:100%;background:#c8639a;border-radius:7px}
 .rule-panel .pulse-track button{position:absolute;transform:translate(-50%,-5px);padding:0;width:22px;height:24px;cursor:ew-resize;touch-action:none;color:white;border:1px solid #fed3ec;background:#85375f}
 .pulse-track button:focus{z-index:1}
+
+.visual-settings .rule-output .cv-field:has(select,textarea){flex:1 1 220px}
+.visual-settings .rule-output .cv-field :is(select,textarea){width:100%;min-width:0}

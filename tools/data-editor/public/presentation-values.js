@@ -1,4 +1,7 @@
 export const studioTitles={
+    PORTRAIT_IDLE_MOTION:'立ち絵の呼吸と待機モーション',PLAYER_PORTRAIT_RENDERING:'立ち絵の切り替えと平滑化',PLAYER_PORTRAIT_HOVER:'立ち絵のホバー待ち',
+    CONVERSATION_THEMES:'会話ウインドウの配色',CONVERSATION_APPEARANCE:'会話ウインドウの初期表示',NOVEL_AUTO:'自動送りの待ち時間',
+    CARD_TACTICS_UI:'カード選択・回収・変換',
     BATTLE_BACKGROUNDS:'戦闘背景の割り当て',BATTLE_ENTRANCE:'戦闘開始の演出',BATTLE_ACTION_TIMING:'敵の行動間隔',
     BLOCK_PRESENTATION:'ブロックの獲得・防御・破壊',REWARD_RARITY_DROP_RATES:'報酬の抽選割合',
     CARD_CATEGORY_NAMES:'カード属性の名前',CARD_CATEGORY_COLORS:'カード属性の色',
@@ -53,4 +56,17 @@ export function pulseBounds(pulses,i,key){
     const p=pulses[i];
     const [min,max]=key==='start'?[pulses[i-1]?.end??0,p.end-.01]:[p.start+.01,pulses[i+1]?.start??1];
     return [Math.max(0,Math.ceil(min*100-1e-8)/100),Math.min(1,Math.floor(max*100+1e-8)/100)];
+}
+
+// Same weighting as novelAutoDuration in src/models/novelPlayback.ts.
+export function autoWait(text,c){
+    const weight=Array.from(text.replace(/[\r\n]/g,'')).reduce((n,ch)=>n+
+        (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff00-\uffef]/u.test(ch)?c.japaneseWeight:c.latinWeight),0);
+    return Math.max(0,c.baseMs)+weight*Math.max(0,c.perCharacterMs);
+}
+export function recallPose(start,end,ms){
+    const p=ms<0?0:ratio(ms,start.duration);
+    const t=p<.5?4*p**3:1-4*(1-p)**3;
+    return {x:start.x+(end.x-start.x)*t,y:start.y+(end.y-start.y)*t-4*start.arc*t*(1-t),
+        angle:start.angle+(end.angle-start.angle)*t,scale:.8+.2*t};
 }

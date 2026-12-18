@@ -1,3 +1,6 @@
+import {el,button,picture,mix,box,text} from './presentation-canvas.js';
+import {portraitStage,conversationStage,tacticsStage} from './presentation-extras.js';
+import { relicGrid, settingsBounds } from '../../../src/models/relicLayout.mjs';
 import {entranceSchedule,entranceProgress} from '/shared/battlePresentation.js';
 import {cardHoverPose} from '/shared/cardHover.js';
 import {bindPresentation} from '/data/ui';
@@ -6,21 +9,6 @@ import {literal,portraitValues} from './sprite-values.js';
 import {drawBackground,frameSetting} from '../../../src/models/backgroundFrame.mjs';
 import {hex,clamp,ratio,actionStarts,promptBrightness,holdProgress,tintMs,pct} from './presentation-values.js';
 
-const el=(tag,text='',cls='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;return e;};
-const button=(label,fn)=>{const b=el('button',label);b.onclick=fn;return b;};
-const picture=path=>new Promise(resolve=>{
-    const image=new Image();
-    image.onload=()=>resolve(image);image.onerror=()=>resolve(null);
-    image.src='/asset?name='+encodeURIComponent(path);
-});
-const mix=(a,b,t)=>a+(b-a)*t;
-function box(ctx,x,y,w,h,fill,r=8){
-    ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
-}
-function text(ctx,label,x,y,size=24,color='white',bold=false){
-    ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font=(bold?'bold ':'')+size+'px sans-serif';ctx.fillText(label,x,y);
-}
 function clock(o,canvas,scene){
     const controls=el('div','','studio-clock'),seek=el('input'),speed=el('select'),out=el('output'),note=el('small');
     const ctx=canvas.getContext('2d');
@@ -44,7 +32,10 @@ function clock(o,canvas,scene){
     const tick=now=>{
         elapsed+=Math.max(0,now-last)*Number(speed.value);last=now;
         paint();
-        if(elapsed>=total())pause();
+        if(elapsed>=total()){
+            if(playing&&loop.checked&&total()>0){elapsed=0;frame=requestAnimationFrame(tick);}
+            else pause();
+        }
         else if(playing)frame=requestAnimationFrame(tick);
     };
     const start=()=>{
@@ -58,7 +49,9 @@ function clock(o,canvas,scene){
     seek.oninput=()=>{pause();elapsed=seek.valueAsNumber;paint();};
     for(const value of [1,.5,.25])speed.add(new Option(value+'倍速',value));
     speed.setAttribute('aria-label','再生速度');
-    controls.append(play,button('最初から',()=>{elapsed=0;start();}),speed,seek,out);
+    const loop=el('input'),label=el('label','繰り返す','cv-line');
+    loop.type='checkbox';label.append(loop);
+    controls.append(play,button('最初から',()=>{elapsed=0;start();}),speed,label,seek,out);
     o.view.append(controls,note);
     o.handlers.push(paint);o.cleanup.push(pause);
     if(total())start();else paint();
@@ -77,7 +70,10 @@ export async function stage(o,entranceState){
         let choice=initial;
         const buttons=names.map((name,i)=>button(name,()=>{choice=i;mark();replay();}));
         const mark=()=>buttons.forEach((b,i)=>b.classList.toggle('primary',i===choice));
-        mark();controls.append(...buttons);return ()=>choice;
+        mark();controls.append(...buttons);
+        const read=()=>choice;
+        read.select=i=>{if(buttons[i]&&i!==choice)buttons[i].onclick();};
+        return read;
     }
     function slider(title,min,max,initial){
         const label=el('label',title,'studio-slider'),input=el('input'),value=el('output',initial);
@@ -88,8 +84,8 @@ export async function stage(o,entranceState){
     const related=key=>key===group?c:literal(o.model.declarations.find(d=>d.name===key)?.node);
     const bgName='background/'+layout.backgrounds.fallback;
     const needBody=['BLOCK_PRESENTATION','PLAYER_PORTRAIT_FLASH','BATTLE_ENTRANCE'].includes(group);
-    const needEnemy=['BATTLE_ENTRANCE','BATTLE_ACTION_TIMING','ENEMY_INTENT_TEXT','ENEMY_INTENT_COLORS','CARD_HOVER'].includes(group);
-    const needCard=['CARD_HOVER','CARD_INSPECTION'].includes(group);
+    const needEnemy=['PORTRAIT_IDLE_MOTION','BATTLE_ENTRANCE','BATTLE_ACTION_TIMING','ENEMY_INTENT_TEXT','ENEMY_INTENT_COLORS','CARD_HOVER'].includes(group);
+    const needCard=['CARD_TACTICS_UI','CARD_HOVER','CARD_INSPECTION'].includes(group);
     const [bg,body,portraits,enemy,art]=await Promise.all([
         picture(bgName),needBody&&picture('character/Succubus_normal_idle_1.png'),needBody&&o.readModel('characterPortraits'),
         needEnemy&&picture('grunt_idle.png'),needCard&&picture('card/strike_normal.png')
@@ -122,7 +118,13 @@ export async function stage(o,entranceState){
         ctx.restore();
     }
     let scene;
-    if(group==='BATTLE_ENTRANCE'){
+    const preview={o,ctx,layout,controls,background,foe,card,choices,slider,related,restart:()=>replay()};
+    if(['PLAYER_PORTRAIT_HOVER','PLAYER_PORTRAIT_RENDERING','PORTRAIT_IDLE_MOTION'].includes(group)){
+        scene=await portraitStage(preview);
+        if(!o.alive())return;
+    }else if(group==='CARD_TACTICS_UI')scene=tacticsStage(preview);
+    else if(group.startsWith('CONVERSATION_')||group==='NOVEL_AUTO')scene=conversationStage(preview);
+    else if(group==='BATTLE_ENTRANCE'){
         const counts=[...new Set([1,2,3,...Object.keys(c.enemyOrder).map(Number)])].filter(n=>n>0&&n<=12);
         const count=choices(counts.map(n=>n+'体'),Math.max(0,counts.indexOf(entranceState.count)));
         const schedule=()=>entranceSchedule(counts[count()],c);
@@ -192,18 +194,27 @@ export async function stage(o,entranceState){
         }};
     }else if(group.endsWith('HUD_LAYOUT')){
         const status=related('PLAYER_STATUS_HUD_LAYOUT'),relic=related('RELIC_HUD_LAYOUT'),g=related('ICON_HUD_LAYOUT');
-        const ns=slider('状態異常の数',1,48,13),nr=slider('レリックの数',1,30,12);
+        const ns=slider('状態異常の数',1,48,13),nr=slider('レリックの数',1,80,25);
         scene={draw(){
             background();
             const columns=Math.max(1,Math.floor(g.statusColumns));
-            for(const [item,n,cols,color] of [[status,ns(),columns,'#ad6386'],[relic,nr(),100,'#9b7747'],[{x:810,y:310,iconSize:g.enemyStatusSize},Math.min(ns(),12),columns,'#536d9e']]){
+            const grid=relicGrid(relic,g.gap),s=settingsBounds,left=s.x-s.width/2;
+            box(ctx,left,s.y-s.height/2,s.width,s.height,'#41536b');
+            text(ctx,'設定',s.x,s.y,16);
+            ctx.fillStyle='#9fe0ce33';ctx.fillRect(left-relic.iconSize,0,relic.iconSize,s.y+s.height/2);
+            for(let i=0;i<nr();i++){
+                const offset=grid.offset(i),x=relic.x+offset.x,y=relic.y+offset.y,size=Math.max(1,relic.iconSize);
+                box(ctx,x-size/2,y-size/2,size,size,'#9b7747',4);text(ctx,i+1,x,y,size*.55);
+            }
+            for(const [item,n,cols,color] of [[status,ns(),columns,'#ad6386'],[{x:810,y:310,iconSize:g.enemyStatusSize},Math.min(ns(),12),columns,'#536d9e']]){
                 const size=Math.max(1,item.iconSize);
                 for(let i=0;i<n;i++){
                     const x=item.x+(i%cols)*(size+g.gap),y=item.y+Math.floor(i/cols)*(size+g.statusRowGap);
                     box(ctx,x-size/2,y-size/2,size,size,color,4);text(ctx,i+1,x,y,size*.55);
                 }
             }
-            return '金はレリック、ピンクはプレイヤーの状態、青は敵の状態の配置例。プレイヤーの状態は '+Math.ceil(ns()/columns)+' 行です。';
+            const spare=left-relic.x-grid.offset(Math.min(nr(),grid.columns)-1).x-relic.iconSize/2;
+            return 'レリックは1行 '+grid.columns+' 個まで ／ 設定ボタンとの間隔 '+spare+'px。緑は空ける幅、ピンクと青は味方と敵の状態です。'+(spare<relic.iconSize?' 開始位置を左へ移してください。':'');
         }};
     }else if(group==='CARD_HOVER'){
         const level=choices(['小','中','大'],1),count=slider('手札枚数',1,15,8);

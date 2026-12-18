@@ -404,6 +404,7 @@ const server = http.createServer(async (req, res) => {
             return json(res, { error: '未対応の操作です。' }, 405);
         const sharedModules = {
             '/shared/battlePresentation.js': 'src/models/battlePresentation.ts',
+            '/shared/portraitIdle.js': 'src/models/portraitIdle.ts',
             '/shared/cardHover.js': 'src/models/cardHover.ts',
             '/shared/ribbonDrawing.js': 'src/ui/ribbonDrawing.ts',
             '/shared/ribbonMotion': 'src/ui/ribbonMotion.ts',
@@ -488,7 +489,7 @@ const server = http.createServer(async (req, res) => {
         allowed['/conversation-preview.js'] = ['conversation-preview.js', 'text/javascript'];
         allowed['/conversation-fields.js'] = ['conversation-fields.js', 'text/javascript'];
         allowed['/data-overview.js'] = ['data-overview.js', 'text/javascript'];
-        for (const name of ['presentation-studio','presentation-stage','presentation-values','presentation-bindings'])
+        for (const name of ['presentation-studio','presentation-stage','presentation-canvas','presentation-extras','presentation-values','presentation-bindings'])
             allowed['/'+name+'.js'] = [name+'.js','text/javascript'];
         // Imports of the shared drawing modules use local preview data, never executable draft source.
         for (const name of ['/data/battlePresentation','/data/ui'])
@@ -496,6 +497,7 @@ const server = http.createServer(async (req, res) => {
         allowed['/conversation-editor.css'] = ['conversation-editor.css', 'text/css'];
         allowed['/bgm-preview.js'] = ['bgm-preview.js', 'text/javascript'];
         allowed['/background-frames.js'] = ['background-frames.js', 'text/javascript'];
+        allowed['/src/models/relicLayout.mjs'] = ['../../../src/models/relicLayout.mjs','text/javascript'];
         allowed['/src/models/handBackground.mjs'] = ['../../../src/models/handBackground.mjs', 'text/javascript'];
         allowed['/src/models/backgroundFrame.mjs'] = ['../../../src/models/backgroundFrame.mjs', 'text/javascript'];
         allowed['/voice-review.js'] = ['voice-review.js', 'text/javascript'];

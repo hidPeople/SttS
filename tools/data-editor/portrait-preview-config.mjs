@@ -141,7 +141,7 @@ export function portraitPreviewConfig(program, root) {
         energy:{x:energyX-energyWidth/2,y:energyY-energyHeight/2,width:energyWidth,height:energyHeight},
         hp:{x:hpX,y:hpY,width:bindings.BAR_WIDTH,height:bindings.BAR_HEIGHT},
         epOffset: value(find(method('createHudBars'),n=>ts.isVariableDeclaration(n)&&n.name.getText(scene)==='epY').initializer,{...bindings,y:0}),
-        statuses:bindings.PLAYER_STATUS_HUD_LAYOUT,relics:bindings.RELIC_HUD_LAYOUT,
+        statuses:bindings.PLAYER_STATUS_HUD_LAYOUT,relics:bindings.RELIC_HUD_LAYOUT,icons:bindings.ICON_HUD_LAYOUT,
         hand:{y:bindings.HAND_REST_Y,minX:bindings.HAND_MIN_X,maxX:bindings.HAND_MAX_X,centerX:bindings.HAND_CENTER_X,gap:bindings.HAND_CARD_GAP,width:bindings.CARD_WIDTH,height:bindings.CARD_HEIGHT,bendRange,bendY:curve.y-bindings.HAND_REST_Y,bendAngle:curve.angle},
     };
     function check(o,at='配置') { for(const [k,v] of Object.entries(o)) {

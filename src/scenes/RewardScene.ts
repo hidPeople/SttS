@@ -1,3 +1,4 @@
+import { relicGrid } from '../models/relicLayout.mjs';
 import { logical } from '../models/renderResolution';
 import type { DefeatMarkTip } from '../models/defeat';
 import { closeMenuPage, openMenuPage } from '../ui/menuPage';
@@ -530,17 +531,18 @@ export class RewardScene extends Phaser.Scene {
     this.relicIcons = this.add.container(RELIC_HUD_LAYOUT.x, RELIC_HUD_LAYOUT.y);
     this.relicIcons.setDepth(4500);
 
+    const grid = relicGrid(RELIC_HUD_LAYOUT, ICON_HUD_LAYOUT.gap);
     RUN_STATE.relicIds.forEach((relicId, index) => {
       const relic = RELIC_DEFINITIONS[relicId];
       if (!relic) {
         return;
       }
 
-      const x = index * (RELIC_HUD_LAYOUT.iconSize + ICON_HUD_LAYOUT.gap);
+      const { x, y } = grid.offset(index);
       const { group, icon, label, getLabelText } = createDataIcon(this, 'Relic', relic.id, relic, RELIC_HUD_LAYOUT.iconSize, { counter: relic.counter });
-      group.setPosition(x, 0);
+      group.setPosition(x, y);
       this.bindLocalizedText(label, getLabelText);
-      this.tooltipHover.bind(icon, () => this.showTooltip(relicTipDescription(relic, RUN_STATE.playerOrgasmCount), this.relicIcons.x + x - 8, this.relicIcons.y + 28, false, relic.id, undefined, true));
+      this.tooltipHover.bind(icon, () => this.showTooltip(relicTipDescription(relic, RUN_STATE.playerOrgasmCount), this.relicIcons.x + x - 8, this.relicIcons.y + y + RELIC_HUD_LAYOUT.iconSize / 2 + 11, false, relic.id, undefined, true));
       this.relicIcons.add(group);
     });
   }

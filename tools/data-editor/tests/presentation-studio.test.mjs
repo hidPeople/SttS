@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pulseBounds,actionStarts,holdProgress,promptBrightness,reorder,rewardShares,tintMs} from '../public/presentation-values.js';
+import {relicGrid,settingsBounds} from '../../../src/models/relicLayout.mjs';
+import {autoWait,recallPose,pulseBounds,actionStarts,holdProgress,promptBrightness,reorder,rewardShares,tintMs} from '../public/presentation-values.js';
 import {bindPresentation,RIBBON_HUD,CARD_HOVER} from '../public/presentation-bindings.js';
 import {editLiteral} from '../literal-edit.mjs';
 
@@ -48,4 +49,24 @@ test('pulse handles cannot cross each other or overlap adjacent pulses',()=>{
     assert.deepEqual(pulseBounds(list,0,'end'),[.14,.59]);
     assert.deepEqual(pulseBounds(list,1,'start'),[.35,.87]);
     assert.deepEqual(pulseBounds(list,1,'end'),[.6,1]);
+});
+
+test('relic rows reserve an icon of space before settings even as the icon layout changes',()=>{
+    const layout={x:386,iconSize:34};
+    const grid=relicGrid(layout,2);
+    assert.equal(grid.columns,21);
+    assert.deepEqual(grid.offset(21),{x:0,y:36});
+    assert.deepEqual(grid.offset(43),{x:36,y:72});
+    for(const iconSize of [18,34,40,56])for(const gap of [0,2,10]){
+        const {columns,offset}=relicGrid({...layout,iconSize},gap);
+        const spare=settingsBounds.x-settingsBounds.width/2-layout.x-offset(columns-1).x-iconSize/2;
+        assert.ok(spare>=iconSize&&spare<2*iconSize+gap);
+    }
+});
+test('automatic reading time skips line breaks and card recall reaches the configured arc',()=>{
+    assert.equal(autoWait('あA\r\n漢',{baseMs:3000,perCharacterMs:30,latinWeight:1,japaneseWeight:2}),3150);
+    const start={x:1200,y:625,duration:400,angle:12,arc:85},end={x:640,y:605,angle:0};
+    assert.deepEqual(recallPose(start,end,-100),{x:1200,y:625,scale:.8,angle:12});
+    assert.deepEqual(recallPose(start,end,200),{x:920,y:530,scale:.9,angle:6});
+    assert.deepEqual(recallPose(start,end,400),{...end,scale:1});
 });

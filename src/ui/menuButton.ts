@@ -1,3 +1,4 @@
+import { settingsBounds } from '../models/relicLayout.mjs';
 import { KeyboardNavigation } from './keyboardNavigation';
 import { onButtonClick } from './pointerActions';
 import Phaser from 'phaser';
@@ -10,8 +11,9 @@ export function bindMenuHover(bg: CachedCrayonPatch | CrayonPatch, enabled?: () 
 }
 
 export function settingsButton(scene: Phaser.Scene, label: string, action: () => void, group = 'buttons', enabled?: () => boolean) {
-  const root = scene.add.container(1220, 28);
-  const bg = new CrayonPatch(scene, 0, 0, 100, 36, CRAYON_COLORS.button, 1, { surface: 'button' });
+  const { x, y, width, height } = settingsBounds;
+  const root = scene.add.container(x, y);
+  const bg = new CrayonPatch(scene, 0, 0, width, height, CRAYON_COLORS.button, 1, { surface: 'button' });
   bg.setStrokeStyle(2, 0x7d8ba0, 0.85);
   const text = scene.add.text(0, 0, label, {
     fontFamily: GAME_FONT, fontSize: '16px', fontStyle: 'bold', color: '#f8fafc',

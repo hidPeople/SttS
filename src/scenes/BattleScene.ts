@@ -1,3 +1,4 @@
+import { relicGrid } from '../models/relicLayout.mjs';
 import { logical } from '../models/renderResolution';
 import { heldEpTotal, resizeHeldEp, holdExcess, releasedEp, HOLD_PULSE_MS, type EpHold, type EpPortion } from '../models/epHold';
 import { closeMenuPage, openMenuPage } from '../ui/menuPage';
@@ -1766,10 +1767,10 @@ export class BattleScene extends Phaser.Scene {
     paintBehindLabel(this.playerHud, CRAYON_COLORS.player, 18, 3, { surface: 'label' });
     this.createEnergyHud();
     this.createStatusIconAreas();
-    this.createRelicHud();
+    const lastRelicRowY = this.createRelicHud();
 
     this.createPileHud();
-    this.createBattleLogPanel();
+    this.createBattleLogPanel(lastRelicRowY);
 
     this.resultOverlay = this.add.container(0, 0);
     this.resultOverlay.setDepth(3000);
@@ -1787,7 +1788,7 @@ export class BattleScene extends Phaser.Scene {
     this.createStatusTooltip();
   }
 
-  private createBattleLogPanel(): void {
+  private createBattleLogPanel(lastRelicRowY = 0): void {
     const x = 300;
     const y = 150;
     const width = 280;
@@ -1795,7 +1796,7 @@ export class BattleScene extends Phaser.Scene {
     const bottom = y + height;
     const { topPadding, bottomMargin, lineHeight, entryGap } = this.logLayout;
     const minHeight = topPadding + bottomMargin + 3 * lineHeight + 2 * entryGap;
-    const maxHeight = Math.max(minHeight, Math.floor(bottom - RELIC_HUD_LAYOUT.y - RELIC_HUD_LAYOUT.iconSize / 2 - 6));
+    const maxHeight = Math.max(minHeight, Math.floor(bottom - RELIC_HUD_LAYOUT.y - lastRelicRowY - RELIC_HUD_LAYOUT.iconSize / 2 - 6));
     const clampHeight = (value: number) => Phaser.Math.Clamp(Math.round(value), minHeight, maxHeight);
     const panelHeight = clampHeight(USER_SETTINGS.value.battleLogHeight ?? height);
     const maxLogLines = Math.ceil(maxHeight / lineHeight);
@@ -2011,19 +2012,20 @@ export class BattleScene extends Phaser.Scene {
 
   }
 
-  private createRelicHud(): void {
+  private createRelicHud(): number {
     this.relicIcons = this.add.container(RELIC_HUD_LAYOUT.x, RELIC_HUD_LAYOUT.y);
     this.relicIcons.setDepth(35);
 
+    const grid = relicGrid(RELIC_HUD_LAYOUT, ICON_HUD_LAYOUT.gap);
     this.player.relicIds.forEach((relicId, index) => {
       const relic = RELIC_DEFINITIONS[relicId];
       if (!relic) {
         return;
       }
 
-      const x = index * (RELIC_HUD_LAYOUT.iconSize + ICON_HUD_LAYOUT.gap);
+      const { x, y } = grid.offset(index);
       const { group: iconGroup, icon, label, getLabelText } = createDataIcon(this, 'Relic', relic.id, relic, RELIC_HUD_LAYOUT.iconSize, { counter: relic.counter });
-      iconGroup.setPosition(x, 0);
+      iconGroup.setPosition(x, y);
       iconGroup.setData('refreshIconText', () => label.setText(getLabelText()));
 
       this.tooltipHover.bind(icon, () => {
@@ -2032,7 +2034,7 @@ export class BattleScene extends Phaser.Scene {
           relicTipDescription(relic, this.player.orgasmCount, SETTINGS_STATE.language,
             text => this.localizeDisplayText(text, { relic, flavorValues: relicTextReplacements(relic, this.player.orgasmCount) })),
           this.relicIcons.x + x - 8,
-          this.relicIcons.y + 28, false, relic.id, undefined, true,
+          this.relicIcons.y + y + RELIC_HUD_LAYOUT.iconSize / 2 + 11, false, relic.id, undefined, true,
         );
       });
 
@@ -2040,6 +2042,7 @@ export class BattleScene extends Phaser.Scene {
       this.relicIconViews.set(relic.id, iconGroup);
       this.relicIcons.add(iconGroup);
     });
+    return grid.offset(Math.max(0, this.player.relicIds.length - 1)).y;
   }
 
   private relicTriggersForTiming(timing: EffectTiming): IndexedRelicTrigger[] {

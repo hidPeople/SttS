@@ -1,3 +1,4 @@
+import { relicGrid, settingsBounds } from '../../../src/models/relicLayout.mjs';
 import { drawBackground } from '../../../src/models/backgroundFrame.mjs';
 import { paintSmoke, smokeHeight, smokeOffset, smokeSweep, tintSmoke } from '../../../src/models/handBackground.mjs';
 
@@ -89,9 +90,14 @@ export function drawPortraitGame(ctx,image,placement,config,options={}) {
             const hp=config.hp;panel({x:hp.x,y:hp.y+offset-hp.height/2,width:hp.width,height:hp.height},color);
             label(text,hp.x+hp.width/2-12,hp.y+offset+7,'#111');
         }
-        for(const [row,count,name] of [[config.statuses,3,'状態'],[config.relics,3,'R']]) for(let i=0;i<count;i++) {
-            panel({x:row.x+i*(row.iconSize+6)-row.iconSize/2,y:row.y-row.iconSize/2,width:row.iconSize,height:row.iconSize},'#725566');
-            label(name,row.x+i*(row.iconSize+6)-14,row.y+7);
+        const {x,y,width,height}=settingsBounds;
+        panel({x:x-width/2,y:y-height/2,width,height},'#41536b','設定');
+        const gap=config.icons.gap,grid=relicGrid(config.relics,gap);
+        for(const [row,name] of [[config.statuses,'状態'],[config.relics,'R']]) for(let i=0;i<3;i++) {
+            const cols=Math.max(1,Math.floor(config.icons.statusColumns));
+            const pos=row===config.relics?grid.offset(i):{x:i%cols*(row.iconSize+gap),y:Math.floor(i/cols)*(row.iconSize+config.icons.statusRowGap)};
+            panel({x:row.x+pos.x-row.iconSize/2,y:row.y+pos.y-row.iconSize/2,width:row.iconSize,height:row.iconSize},'#725566');
+            label(name,row.x+pos.x-14,row.y+pos.y+7);
         }
         panel(config.energy,'rgba(24,34,48,.95)','ENERGY');
         panel(config.log,'rgba(13,18,24,.78)','ログ');

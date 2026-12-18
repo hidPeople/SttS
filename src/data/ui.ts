@@ -150,7 +150,7 @@ export const TUTORIAL_TIP_PRESENTATION = {
   inputLockDuration: 500, // 表示後のページ送り・終了を禁止する実時間ms。Ctrlでは短縮しない。
 };
 
-/** 状態異常とレリック共通の横の隙間。状態異常だけ列数で折り返す。単位px。 */
+/** 状態異常とレリック共通の横の隙間。状態異常は列数、レリックは設定ボタンまでの空き幅で折り返す。単位px。 */
 export const ICON_HUD_LAYOUT = {
   gap: 2,
   statusColumns: 8,
