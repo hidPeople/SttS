@@ -4,7 +4,7 @@
   },
   "src/data/ui.ts": {
     "const ENEMY_INTENT_COLORS": "{ hpDamage: string; epDamage: string; }",
-    "const ENEMY_INTENT_TEXT": "{ fontSize: number; numberFontSize: number; }",
+    "const ENEMY_INTENT_TEXT": "{ fontSize: number; numberFontSize: number; epFontSize: number; selfLabelFontSize: number; selfHpFontSize: number; selfEpFontSize: number; separatorFontSize: number; bracketFontSize: number; }",
     "CrayonAnimationConfig": "export interface CrayonAnimationConfig { redrawDuration: number; // 描き替え全体の秒数。0で即時切替、0以上。Ctrl早送りの対象。 }",
     "const CRAYON_ANIMATION": "CrayonAnimationConfig",
     "const PLAYER_PORTRAIT_RENDERING": "{ transitionDuration: number; smoothingPixels: number; }",

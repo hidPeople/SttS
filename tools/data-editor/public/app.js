@@ -21,6 +21,8 @@ import { restoreCardArtworkSource, updateCardArtworkSource } from './card-artwor
 import { referenceFieldRule, referenceKey } from './reference-fields.js';
 import { spriteValues as readSpriteValues, literal } from './sprite-values.js';
 import { labels, explain } from './help.js';
+import { textGroups } from './text-studio.js';
+import { installPageSearch } from './page-search.js';
 import { createSpriteChecker } from './sprite-checker.js';
 import { updateSpriteSource } from './sprite-edit.js';
 import { createPortraitAnchorEditor, beginPortraitAnchorDrag, previousPortraitAnchors, portraitDetailRect, zoomPortraitDetail, pointInImage, snapshotPlacement, updatePortraitSource } from './portrait-anchors.js';
@@ -900,7 +902,7 @@ document.addEventListener('wheel',event=>{
 function renderList() {
     const list = $('declarations');
     list.replaceChildren();
-    const search = $('search').value.toLowerCase();
+
     if (isSpriteTab()) {
         const checker = navigationButton('素材用スプライトチェッカー', async () => { confirmCodeNavigation(); declaration = SPRITE_CHECKER; entry = null; focused = null; fullFile = false; render(); document.querySelector('.workspace').scrollTop = 0; }, `group ${isSpriteChecker() ? 'active' : ''}`);
         checker.dataset.help = '任意の画像を再生して確認する専用画面を開きます。本体や下書きには保存しません。';
@@ -911,15 +913,13 @@ function renderList() {
         const entries = n.entries?.filter(e => e.key).map(e => ({ key: e.key, node: e.node })) ?? n.items?.map((node, i) => ({ key: String(i), node })) ?? [];
         const title=outlineTitle(d.name);
         const labelFor=e=>entryTitle(d.name,e.key,displayName(d.name,e.key,e.node,model),catalog.refs);
-        const match=!search || (d.name+' '+title).toLowerCase().includes(search);
-        const visible=match?entries:entries.filter(e=>(labelFor(e)+' '+e.key+' '+e.node.source).toLowerCase().includes(search));
-        const expanded=!!search || readExpanded(file,d.name);
-        if (match || visible.length) {
+        const expanded=readExpanded(file,d.name);
+        {
             const head=element('div',undefined,'outline-row');
 
-            const group=navigationButton((d.template?'⚙ ':'')+title+(entries.length?'  ('+visible.length+')':''),async()=>{
+            const group=navigationButton((d.template?'⚙ ':'')+title+(entries.length?'  ('+entries.length+')':''),async()=>{
                 confirmCodeNavigation();
-                if(!search&&entries.length){
+                if(entries.length){
                     rememberExpanded(file,d.name,!expanded);
                     if(declaration===d.name&&entry===null&&!fullFile&&!focused){
                         const top=editorSidebar.scrollTop;
@@ -932,14 +932,14 @@ function renderList() {
             if(entries.length)group.setAttribute('aria-expanded',String(expanded));
             if(title!==d.name)group.append(element('small',d.name,'entry-id'));
             head.append(group);list.append(head);
-            if(expanded)for (const e of visible) {
+            if(expanded)for (const e of entries) {
                 const label=labelFor(e);
                 const b = navigationButton(label, async () => { confirmCodeNavigation(); declaration = d.name; entry = e.key; fullFile = false; focused = null; render(); }, `entry ${declaration === d.name && entry === e.key ? 'active' : ''}`);
                 if(label!==e.key)b.append(element('small',e.key,'entry-id'));
                 list.append(b);
             }
         }
-        if (d.name === declaration && (expanded || !entries.length) && (match || visible.length) && !d.template && (schema(n).index || ['STATUS_DESCRIPTIONS', 'CARD_CATEGORY_COLORS'].includes(d.name))) {
+        if (d.name === declaration && (expanded || !entries.length) && !d.template && (schema(n).index || ['STATUS_DESCRIPTIONS', 'CARD_CATEGORY_COLORS'].includes(d.name))) {
             list.append(button('＋ 新規データ', async () => { if (codeDirty)
                 throw Error('TypeScript入力を先にフォームへ反映してください。'); const key = await askKey(n, 'newEntry'); if (key === null)
                 return; const s = schema(n), type = s.index ?? s.properties?.[0]?.schema; let source = defaultSource(type);
@@ -1005,11 +1005,11 @@ function renderContent() {
     const sounds=declaration==='SE_FILES',priority=declaration==='PORTRAIT_FACTORS'&&entry===null&&!!child(n,'priority')?.items;
     const enemy=declaration==='ENEMY_DEFINITIONS'&&entry!==null;
     const rule=entry!==null&&['CARD_DEFINITIONS','STATUS_DESCRIPTIONS','RELIC_DEFINITIONS'].includes(declaration)&&object(n)?.entries;
-    const visual=['PORTRAIT_TOUCH','CONVERSATION_TRANSITIONS','HAND_BACKGROUND'].includes(declaration)||(Object.hasOwn(studioTitles,declaration)
+    const visual=Object.hasOwn(textGroups,declaration)||['PORTRAIT_TOUCH','CONVERSATION_TRANSITIONS','HAND_BACKGROUND'].includes(declaration)||(Object.hasOwn(studioTitles,declaration)
         && !(declaration==='EP_HEART_EFFECT'&&['imageSources','depth'].includes(entry))
         && !(declaration==='PORTRAIT_SIGIL_EFFECT'&&['requiredRelic','source'].includes(entry))
         && !(declaration==='CARD_TACTICS_UI'&&entry&&!['returnFromDiscard','shadeAlpha','revealDuration','revealStagger','transformOutDuration','transformInDuration','inspectScale','slotScale','inspectGroupGap','takeColor','discardColor','selectedColor','selectedAlpha','queuedColor'].includes(entry))
-        && !(declaration==='RIBBON_HUD'&&['resolution','fps','nameGap','epResidue','epRim','retainedBlockRelicIds','blockDuration','blockBreakDuration','playerDrain'].includes(entry)));
+        && !(declaration==='RIBBON_HUD'&&['resolution','fps','nameGap','retainedBlockRelicIds','blockDuration','blockBreakDuration'].includes(entry)));
     const custom=(script||index||sounds||priority||rule||enemy||visual) && !rawForms.has(mode);
     const toolbar=document.querySelector('.workspace-title');
     if(script||index||sounds||priority||rule||enemy||visual)toolbar.append(navigationButton(custom?'詳細フォーム':script?'会話エディター':enemy?'行動エディター':rule?'効果エディター':visual?'動作プレビュー':'一覧表示',()=>{
@@ -1059,7 +1059,7 @@ function renderContent() {
     if(main.classList.contains('cv-mode') && (codeDirty || model.issues?.length || model.diagnostics?.length))main.classList.add('cv-code');
     updateWriteLock();
 }
-async function load(next, { preserveSelection = false } = {}) {
+async function load(next, { preserveSelection = false, destination } = {}) {
     const revision = session.revision;
     notice(next + ' を読み込んでいます…');
     const result = await session.read(next, name => api('file?file=' + encodeURIComponent(name)));
@@ -1074,7 +1074,11 @@ async function load(next, { preserveSelection = false } = {}) {
     const keepChecker = keepSelection && isSpriteChecker();
     const selected = keepSelection ? result.declarations.find(d => d.name === declaration) : undefined;
     file = next;model = result;
-    if (selected) {
+    if (destination?.declaration) {
+        declaration = destination.declaration;
+        entry = destination.entry;
+        if (entry !== null) rememberExpanded(file,declaration,true);
+    } else if (selected) {
         const n = unwrap(selected.node);
         const exists = n.entries?.some(e => e.key === entry) || n.items?.some((_, i) => String(i) === entry);
         if (entry !== null && !exists) entry = null;
@@ -1516,7 +1520,20 @@ $('discard-code').dataset.navigation = 'true';
 $('discard-code').onclick = () => navigate(discardCodeInput);
 $('source-refresh').dataset.navigation = 'true';
 $('source-refresh').onclick = () => navigate(() => { confirmCodeNavigation(); setCode(chosen(), true); });
-$('search').oninput = () => {renderList();updateWriteLock();};
+async function openSearchPage(destination) {
+    confirmCodeNavigation();
+    if(!await load(destination.file,{destination}))return;
+    $('tabs').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'});
+    $('declarations').querySelector('button.active')?.scrollIntoView({block:'nearest'});
+    document.querySelector('.workspace').scrollTop=0;
+}
+installPageSearch({
+    api, getCatalog:()=>catalog,button:navigationButton,open:openSearchPage,
+    special:{
+        '背景・スチル':openBackgroundFrames,'ボイス試聴':openVoiceReview,'立ち絵の派生':openPortraitBranches,
+        '素材用スプライトチェッカー':()=>openSearchPage({file:'src/data/sprites.ts',declaration:SPRITE_CHECKER,entry:null}),
+    },
+});
 $('declarations').addEventListener('keydown', event => {
     if (!['ArrowUp', 'ArrowDown'].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();

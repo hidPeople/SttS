@@ -5,6 +5,7 @@ export function isColorField(key, declaration) {
         || declaration === 'CARD_FRAME' && key === 'background';
 }
 export function numericPolicy(key, context = {}) {
+    if (context.declaration === 'ENEMY_INTENT_TEXT') return { step: 1, min: 1 };
     if (context.declaration==='ENCOUNTER_RULES') {
         if (key==='threatPower') return {step:0.1,min:0,max:8};
         if (key==='maxEnemies') return {step:1,min:1,max:3,integer:true};

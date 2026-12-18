@@ -4,10 +4,16 @@ export const ENEMY_INTENT_COLORS = {
   epDamage: '#ec7af0', // 快感値（ピンク）。#RRGGBB形式。
 };
 
-/** 敵の行動予告。行動名・区切りとダメージ数値のサイズを別々に指定。 */
+/** 敵の行動予告。対象・表示要素別の文字サイズ（カード等倍と同じ論理px）。 */
 export const ENEMY_INTENT_TEXT = {
-  fontSize: 20,
-  numberFontSize: 28, // 数値だけ1.4倍。px単位。
+  fontSize: 18, // 行動名
+  numberFontSize: 24, // プレイヤーへのダメージ
+  epFontSize: 20, // プレイヤーへの快感値（+を含む）
+  selfLabelFontSize: 14, // self
+  selfHpFontSize: 24, // 敵自身のダメージ
+  selfEpFontSize: 20, // 敵自身の快感値（+を含む）
+  separatorFontSize: 18, // ダメージと快感値の区切り
+  bracketFontSize: 20, // selfの括弧
 };
 
 export interface CrayonAnimationConfig {

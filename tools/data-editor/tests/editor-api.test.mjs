@@ -239,6 +239,9 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
         ['example', { rotation: 12 }],
     ])));
     const changed = await preview();
+    const pages = await api('search-index');
+    const artIndex = pages.find(p=>p.file===artworkFile).declarations.find(d=>d.name==='CARD_ARTWORK');
+    assert.match(artIndex.node.entries.find(e=>e.key==='feverPiston').node.source,/edgeMode: 'diffuse'/);
     assert.deepEqual(changed.originalSlots, original.originalSlots);
     assert.equal(changed.artworkSettings.normal.edgeMode, 'diffuse');
     await changePlacement(card => restoreCardArtworkSource(card, 'normal', changed.originalSlots));

@@ -173,21 +173,35 @@ export async function stage(o,entranceState){
         }};
     }else if(group.startsWith('ENEMY_INTENT_')){
         const colors=related('ENEMY_INTENT_COLORS'),sizes=related('ENEMY_INTENT_TEXT');
-        const hp=slider('ダメージ',0,100,5),ep=slider('快感値',0,100,6),self=slider('敵自身の快感値',0,100,10);
+        const hp=slider('ダメージ',0,100,5),ep=slider('快感値',0,100,6);
+        const ownHp=slider('敵自身のダメージ',0,100,3),ownEp=slider('敵自身の快感値',0,100,10);
+        const bold=choices(['通常値','補正あり']);
         canvas.height=455;
         scene={draw(){
-            background();ctx.save();ctx.translate(mid,100);ctx.scale(2,2);
-            const parts=[['攻撃 ',sizes.fontSize,'white']];
-            if(hp())parts.push([hp(),sizes.numberFontSize,colors.hpDamage]);
-            if(ep())parts.push([' +',sizes.fontSize,colors.epDamage],[ep(),sizes.numberFontSize,colors.epDamage]);
-            if(self())parts.push([' (',sizes.fontSize,colors.epDamage],['self ',Math.round(sizes.fontSize*.7),colors.epDamage],['+',sizes.fontSize,colors.epDamage],[self(),sizes.numberFontSize,colors.epDamage],[')',sizes.fontSize,colors.epDamage]);
-            const widths=parts.map(([v,s])=>{ctx.font='bold '+s+'px sans-serif';return ctx.measureText(v).width;});
+            background();ctx.save();ctx.translate(mid,100);
+            const parts=[];
+            const add=(value,key,color='#f8fafc',modified=false)=>parts.push([String(value),sizes[key],color,modified]);
+            add('攻撃 ','fontSize');
+            function totals(h,e,self){
+                if(h)add(h,self?'selfHpFontSize':'numberFontSize',colors.hpDamage,!self&&bold());
+                if(h&&e)add(' / ','separatorFontSize');
+                if(e)add('+'+e,self?'selfEpFontSize':'epFontSize',colors.epDamage,!self&&bold());
+            }
+            totals(hp(),ep(),false);
+            if(ownHp()||ownEp()){
+                add(parts.length>1?' (':'(','bracketFontSize');add('self ','selfLabelFontSize');
+                totals(ownHp(),ownEp(),true);add(')','bracketFontSize');
+            }
+            const widths=parts.map(([v,s,,b])=>{ctx.font=(b?'bold ':'')+s+'px sans-serif';return ctx.measureText(v).width;});
             const width=widths.reduce((a,b)=>a+b,0);
-            box(ctx,-width/2-13,-31,width+26,62,'#182130');
+            const height=Math.max(38,...parts.map(p=>p[1]+12));
+            const zoom=Math.min(2,(canvas.width-10)/(width+48),180/height);
+            ctx.scale(zoom,zoom);
+            box(ctx,-width/2-24,-height/2,width+48,height,'#182130');
             let x=-width/2;
-            parts.forEach(([v,s,color],i)=>{text(ctx,v,x+widths[i]/2,0,s,color,true);x+=widths[i];});
+            parts.forEach(([v,s,color,b],i)=>{text(ctx,v,x+widths[i]/2,0,s,color,b);x+=widths[i];});
             ctx.restore();foe(mid,307,253);
-            return '文字と配色の見本（2倍）。数値を0にするとその項目を省きます。実際の行動内容は敵タブで確認できます。';
+            return '表示倍率 '+zoom.toFixed(2)+'倍。値を0にするとその項目を省略します。敵タブで各行動を確認できます。';
         }};
     }else if(group==='TUTORIAL_TIP_PRESENTATION'){
         const fast=choices(['通常','早送り例 ×3']);
@@ -260,7 +274,7 @@ export async function stage(o,entranceState){
     }else if(group==='RIBBON_HUD'){
         const [draw,motion]=await Promise.all([import('/shared/ribbonDrawing.js'),import('/shared/ribbonMotion')]);
         if(!o.alive())return;
-        scene=gauges({ctx,c,draw,motion,layout,choices,slider,background});
+        scene=gauges({ctx,c,draw,motion,layout,choices,slider,background,o});
     }else{
         scene=portraitScene({ctx,c,group,choices,slider,body,placement,background});
     }
@@ -269,18 +283,35 @@ export async function stage(o,entranceState){
     replay=clock(o,canvas,scene);
 }
 
-function gauges({ctx,c,draw,motion,layout,choices,slider,background}){
-    const mode=choices(['待機','快感値の上昇','敵の放出']);
+function gauges({ctx,c,draw,motion,layout,choices,slider,background,o}){
+    const index=k=>({enemyPulses:2,enemyEjection:2,enemyReleaseDuration:2,epResidue:3,playerDrain:4,epRim:5})[k]??0;
+    const mode=choices(['待機','快感値の上昇','敵の放出','液跡の変化','溢れる雫','黒枠の雫'],index(o.entry));
+    o.showGauge=key=>{if(mode()!==index(key))mode.select(index(key));};
+    let stamp,pattern,outlets,rim;
+    const freshEffects=()=>{
+        let seed=312;
+        const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+        pattern=document.createElement('canvas').getContext('2d');
+        outlets=motion.createPlayerOverflow(random);
+        rim=motion.stainRim(undefined,outlets,w,floor()/100,0,true,random);
+    };
     const hp=slider('HP（%）',0,100,68),ep=slider('快感値（%）',0,100,63),floor=slider('下限（%）',0,100,16);
     const bpm=slider('待機時のBPM',30,210,72),intensity=slider('指標',0,100,68),block=slider('ブロック（最大HP 100）',0,200,120);
     const {width:w,height:h}=layout.hp;
-    return {duration:()=>[120000/bpm(),1000,c.enemyReleaseDuration*(1-(c.enemyPulses[0]?.start||0))][mode()],draw(t){
+    return {duration:()=>[120000/bpm(),1000,c.enemyReleaseDuration*(1-(c.enemyPulses[0]?.start||0)),2*c.epResidue.fadeMs+600,c.playerDrain.minDuration,c.epRim.appearMs+850+c.epRim.fallMs][mode()],draw(t){
         background();
         if(c.enemyEjection.streamCount>1000||c.enemyEjection.dropletCount>1000)return 'プレビューでは本数と雫の数をそれぞれ1000以下にしてください。';
         bindPresentation('RIBBON_HUD',c);
+        if(mode()>=3){
+            const r=c.epResidue,drain=c.playerDrain,edge=c.epRim;
+            if(!(r.dropSpacing>=1&&r.fadeMs>0&&edge.appearMs>0&&edge.fallMs>0&&edge.travel[1]>0&&drain.minDuration>0&&drain.outletCount>=1&&drain.outletCount<=100&&drain.radius[0]>0&&drain.radius[1]>0))return '時間・雫の大きさと間隔は正の値、本数は1～100にしてください。';
+            const key=JSON.stringify([r.dropSpacing,r.flareChance,edge,drain,floor()]);
+            if(stamp!==key){freshEffects();stamp=key;}
+        }
         const release=mode()===2?motion.enemyRelease(t):null;
         const idle=mode()===0?motion.idleCompression({bpm:bpm(),intensity:intensity(),elapsed:t}):0;
-        const bend=release?motion.ejectionBend(t):mode()===1?motion.damageBend(t/1000,9):-idle;
+        const pulling=t-c.epRim.appearMs-350;
+        const bend=mode()===5?(pulling<0?-clamp(1+pulling/350):1-clamp(pulling/500)):mode()===4?0.7:release?motion.ejectionBend(t):mode()===1?motion.damageBend(t/1000,9):-idle;
         const lower=release?0:floor()/100;
         const base=release?release.value:mix(Math.max(ep()/100,lower),1,mode()===1?t/1000:0);
         const value=base+(idle&&base>lower?Math.min((1-base)*.5,c.epFlex.idleSpread*clamp(idle/c.epFlex.idleMax)/w):0);
@@ -303,10 +334,26 @@ function gauges({ctx,c,draw,motion,layout,choices,slider,background}){
         }
         text(ctx,release?'敵の快感値':'快感値・下限',130,433,26);
         ctx.translate(0,491);ctx.scale(factor,factor);
-        draw.ribbon(ctx,w,h,value,c.epColors,t/1000,true,!!release,1,bend);
+        let trace;
+        if(mode()===3||mode()===5){
+            const r=c.epResidue,age=clamp((t-300)/(2*r.fadeMs))*2;
+            const alpha=age<1?mix(r.fresh,r.faded,age):mix(r.faded,r.faint,age-1);
+            trace={wet:0,bands:[{end:1,age:2,from:alpha,to:alpha}],fade:1,rim:mode()===5?rim:undefined};
+        }
+        draw.ribbon(ctx,w,h,mode()===4?1:value,c.epColors,t/1000,true,!!release,1,bend,trace,pattern);
         if(release)draw.enemyEjection(ctx,0,0,w,h,release.pulses,true);
         else{draw.reserve(ctx,w,h,lower,bend);draw.reserveMarker(ctx,w,h,lower,bend);}
-        return '快感値 '+pct(base)+' ／ ゲージを拡大表示。待機振幅はランダムな減衰を省いた最大値。汚れとブロック破壊は対象外。';
+        if(mode()===3)return '直後 → 2段階目 → 最も薄い状態。ターンの待ち時間を省略して再生します。';
+        if(mode()===4){
+            draw.playerDrain(ctx,0,0,w,h,t/c.playerDrain.minDuration,lower,true,outlets,bend);
+            return '最低時間で再生します。快感値下限よりも右側に雫が出ます。';
+        }
+        if(mode()===5){
+            const state=pulling<0?rim:{...rim,release:{duration:500,outward:1,pan:1}};
+            draw.paintRimDrops(ctx,w,h,bend,state,pulling<0?t:pulling,Math.max(0,-bend));
+            return '黒枠への出現 → 収縮 → 中央へ移動・落下。移動時間は見本用の500msです。';
+        }
+        return '快感値 '+pct(base)+' ／ ゲージを拡大表示。待機振幅はランダムな減衰を省いた最大値。';
     }};
 }
 function portraitScene({ctx,c,group,choices,slider,body,placement,background}){

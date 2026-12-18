@@ -195,7 +195,7 @@ type CardEffectSegment = {
   term?: CardTerm;
 };
 
-type IntentSegment = CardEffectSegment & { small?: boolean; startsSelf?: boolean };
+type IntentSegment = CardEffectSegment & { sizeKey?: keyof typeof ENEMY_INTENT_TEXT; startsSelf?: boolean };
 
 type CardEffectLine = CardEffectSegment[];
 
@@ -9322,25 +9322,25 @@ export class BattleScene extends Phaser.Scene {
     const epDamagePreview = this.intentPlayerEpDamagePreview(intent, enemy);
 
     if (hpDamage > 0) {
-      segments.push({ text: String(hpDamage), bold: hpDamage !== rawHpDamage, color: ENEMY_INTENT_COLORS.hpDamage });
+      segments.push({ text: String(hpDamage), sizeKey: 'numberFontSize', bold: hpDamage !== rawHpDamage, color: ENEMY_INTENT_COLORS.hpDamage });
     }
 
     if (hpDamage > 0 && epDamagePreview.raw > 0) {
-      segments.push({ text: ' / ' });
+      segments.push({ text: ' / ', sizeKey: 'separatorFontSize' });
     }
 
     if (epDamagePreview.raw > 0) {
-      segments.push({ text: `+${epDamagePreview.modified}`, bold: epDamagePreview.modified !== epDamagePreview.raw, color: ENEMY_INTENT_COLORS.epDamage });
+      segments.push({ text: `+${epDamagePreview.modified}`, sizeKey: 'epFontSize', bold: epDamagePreview.modified !== epDamagePreview.raw, color: ENEMY_INTENT_COLORS.epDamage });
     }
 
     const selfHpDamage = this.intentEffectTotal(intent, enemy, 'hpDamage', 'self');
     const selfEpDamage = this.intentEffectTotal(intent, enemy, 'epDamage', 'self');
     if (selfHpDamage > 0 || selfEpDamage > 0) {
-      segments.push({ text: segments.length > 1 ? ' (' : '(', startsSelf: true }, { text: 'self ', small: true });
-      if (selfHpDamage > 0) segments.push({ text: String(selfHpDamage), color: ENEMY_INTENT_COLORS.hpDamage });
-      if (selfHpDamage > 0 && selfEpDamage > 0) segments.push({ text: ' / ' });
-      if (selfEpDamage > 0) segments.push({ text: `+${selfEpDamage}`, color: ENEMY_INTENT_COLORS.epDamage });
-      segments.push({ text: ')' });
+      segments.push({ text: segments.length > 1 ? ' (' : '(', startsSelf: true, sizeKey: 'bracketFontSize' }, { text: 'self ', sizeKey: 'selfLabelFontSize' });
+      if (selfHpDamage > 0) segments.push({ text: String(selfHpDamage), sizeKey: 'selfHpFontSize', color: ENEMY_INTENT_COLORS.hpDamage });
+      if (selfHpDamage > 0 && selfEpDamage > 0) segments.push({ text: ' / ', sizeKey: 'separatorFontSize' });
+      if (selfEpDamage > 0) segments.push({ text: `+${selfEpDamage}`, sizeKey: 'selfEpFontSize', color: ENEMY_INTENT_COLORS.epDamage });
+      segments.push({ text: ')', sizeKey: 'bracketFontSize' });
     }
 
     return {
@@ -9431,8 +9431,7 @@ export class BattleScene extends Phaser.Scene {
     const textObjects = segments.map((segment) => {
       const text = this.add.text(0, 0, segment.text, {
         fontFamily: GAME_FONT,
-        fontSize: segment.small ? Math.round(ENEMY_INTENT_TEXT.fontSize * 0.7)
-          : /^\d+(?:\.\d+)?$/.test(segment.text) ? ENEMY_INTENT_TEXT.numberFontSize : ENEMY_INTENT_TEXT.fontSize,
+        fontSize: ENEMY_INTENT_TEXT[segment.sizeKey ?? 'fontSize'],
         fontStyle: segment.bold ? 'bold' : 'normal',
         color: segment.color ?? color,
         stroke: Phaser.Display.Color.IntegerToColor(backgroundColor).rgba,

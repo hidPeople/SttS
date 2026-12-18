@@ -10,7 +10,7 @@ export function dataFiles(root) {
     const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.ts') ? [slash(path.relative(root, path.join(dir, e.name)))] : []);
     return [...walk(path.join(root, 'src/data')).sort(), 'src/models/types.ts'];
 }
-export function programFor(root, drafts = {}) {
+export function programFor(root, drafts = {}, previous) {
     const config = ts.readConfigFile(path.join(root, 'tsconfig.json'), ts.sys.readFile);
     if (config.error)
         throw Error(ts.flattenDiagnosticMessageText(config.error.messageText, '\n'));
@@ -18,7 +18,17 @@ export function programFor(root, drafts = {}) {
     const host = ts.createCompilerHost(parsed.options);
     const read = host.readFile;
     host.readFile = file => drafts[slash(path.relative(root, file))] ?? read(file);
-    return ts.createProgram(parsed.fileNames, parsed.options, host);
+    // During a draft edit only changed source files need a new syntax tree.
+    // Explicit refreshes and full validation/build still start from disk.
+    if (previous) {
+        const create = host.getSourceFile;
+        host.getSourceFile = (name, version, error, fresh) => {
+            const existing = previous.getSourceFile(name);
+            if (!fresh && existing && existing.text === host.readFile(name)) return existing;
+            return create(name, version, error, fresh);
+        };
+    }
+    return ts.createProgram(parsed.fileNames, parsed.options, host, previous);
 }
 export function diagnostics(program, root) {
     return [...program.getSyntacticDiagnostics(), ...program.getSemanticDiagnostics()].map(d => {
@@ -49,7 +59,30 @@ export function mergeProperties(original, fragment) {
     return objectSource({ source: a.getText(old), start: a.getStart(old), entries: originalEntries }, properties);
 }
 /** Forms follow the compiler's resolved types (including aliases, mapped types and builder parameters). */
-export function analyze(program, root, relative) {
+// Use the exact same declaration/entry boundaries as the form without creating
+// types, references and nested form nodes for every file on each search.
+function searchNode(n, file, checker) {
+    while (ts.isAsExpression(n) || ts.isParenthesizedExpression(n) || ts.isSatisfiesExpression(n)) n = n.expression;
+    const text = node => {
+        const result = { source: node.getText(file) };
+        if (ts.isObjectLiteralExpression(node)) {
+            const field = key => node.properties.find(p=>p.name?.text===key)?.initializer;
+            const id=field('id'),name=field('name');
+            if(name && ts.isCallExpression(name)) result.label=name.arguments[1]?.text;
+            else if(id && ts.isStringLiteral(id)) result.label=id.text;
+        }
+        return result;
+    };
+    if (ts.isArrayLiteralExpression(n)) return { items: n.elements.map(text) };
+    if (!ts.isObjectLiteralExpression(n)) return text(n);
+    return { entries: n.properties.map(p => {
+        if (ts.isSpreadAssignment(p)) return {key:null,node:text(p)};
+        const type = ts.isComputedPropertyName(p.name) ? checker.getTypeAtLocation(p.name.expression) : null;
+        const key = type?.isLiteral() ? String(type.value) : p.name.text ?? p.name.getText(file);
+        return {key,node:text(ts.isPropertyAssignment(p) ? p.initializer : p)};
+    }) };
+}
+export function analyze(program, root, relative, outlineOnly = false) {
     const file = program.getSourceFile(path.join(root, relative));
     if (!file)
         throw Error(`解析対象がありません: ${relative}`);
@@ -115,6 +148,7 @@ export function analyze(program, root, relative) {
     }
     const typeFor = n => checker.getContextualType(n) ?? checker.getTypeAtLocation(n);
     function node(n, expected) {
+        if (outlineOnly) return searchNode(n, file, checker);
         const result = { start: n.getStart(file), end: n.end, source: n.getText(file), schema: schema(expected ?? typeFor(n), n) };
         if (ts.isIdentifier(n) || ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n) || ts.isCallExpression(n)) {
             const reference = ts.isCallExpression(n) ? n.expression : n;
@@ -207,7 +241,7 @@ export function analyze(program, root, relative) {
         if (ts.isVariableStatement(st))
             for (const d of st.declarationList.declarations)
                 if (d.initializer) {
-                    declarations.push({ name: d.name.getText(file), node: node(editableInitializer(d.initializer), checker.getTypeAtLocation(d.name)), exported: !!st.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) });
+                    declarations.push({ name: d.name.getText(file), node: node(editableInitializer(d.initializer), outlineOnly ? undefined : checker.getTypeAtLocation(d.name)), exported: !!st.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) });
                     if (ts.isArrowFunction(d.initializer) && !ts.isBlock(d.initializer.body)) declarations.push({ name: `${d.name.getText(file)} / 生成テンプレート 1`, node: node(d.initializer.body), template: true });
                 }
         // Generated data stays generated: expose its literal templates in the original lexical scope.
@@ -224,6 +258,7 @@ export function analyze(program, root, relative) {
                 visit(st.body);
         }
     }
+    if (outlineOnly) return {file:relative, declarations};
     const constructors = [];
     for (const symbol of checker.getSymbolsInScope(file, ts.SymbolFlags.Function | ts.SymbolFlags.Alias)) {
         const signatures = checker.getTypeOfSymbolAtLocation(symbol, file).getCallSignatures();

@@ -85,11 +85,16 @@ export function enemyPreview(program,root,{data,scenario={},focus,lang='ja'}){
   const {evaluateConditions}=load('conditions');
   const {intentTipDescription}=load('intentTips');
   const {receivedEpDamage}=load('statusRestrictions');
-  if(!colors.has(program))colors.set(program,value(analyze(program,root,'src/data/ui.ts').declarations.find(d=>d.name==='ENEMY_INTENT_COLORS').node));
+  if(!colors.has(program)){
+    const declarations=analyze(program,root,'src/data/ui.ts').declarations;
+    const read=name=>value(declarations.find(d=>d.name===name).node);
+    colors.set(program,{colors:read('ENEMY_INTENT_COLORS'),sizes:read('ENEMY_INTENT_TEXT')});
+  }
+  const style=colors.get(program);
   const h=scene(root,{Enemy,Player,evaluateConditions,receivedEpDamage,
     STATUS_DESCRIPTIONS:statuses,statusTriggersForTiming:sources.statuses.statusTriggersForTiming,
     relicEpDamageTakenMultiplier:load('relicRules').relicEpDamageTakenMultiplier,
-    EFFECT_TIMINGS:load('types').EFFECT_TIMINGS,ENEMY_INTENT_COLORS:colors.get(program),
+    EFFECT_TIMINGS:load('types').EFFECT_TIMINGS,ENEMY_INTENT_COLORS:style.colors,
     STATUS_TIP_COLOR:'#ffaace',localize:t=>t[lang],Phaser:{Math:{Clamp:(v,a,b)=>Math.max(a,Math.min(b,v))}}});
   Object.assign(h,{player,enemy,enemies,statusRuntime:new (load('statusRuntime').StatusRuntime)(),
     currentPlayerSensitivityLevel:()=>0,battleEventContext:input=>({...ctx,...input})});
@@ -97,7 +102,7 @@ export function enemyPreview(program,root,{data,scenario={},focus,lang='ja'}){
     e=>e.kind==='status'&&e.target==='self'&&h.isIntrudedStatus(e.status)?0:1);
   const success=intent.chance===undefined?undefined:h.effectChance(intent,ctx);
   const tips=intentTipDescription({...intent,effects},lang,success,e=>h.intentEffectPreview(e,ctx,enemy));
-  const forecast=h.enemyIntentDisplay(intent,enemy).segments;
+  const forecast=h.enemyIntentDisplay(intent,enemy).segments.map(seg=>({...seg,fontSize:style.sizes[seg.sizeKey??'fontSize']}));
   const sprite=load('enemySprites').resolveEnemySpriteKey(definition,ctx);
   const sound=load('soundEffects');
   const attacks=effects.filter(e=>['hpDamage','epDamage'].includes(e.kind)).map(e=>{

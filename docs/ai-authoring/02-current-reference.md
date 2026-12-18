@@ -2007,13 +2007,13 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | addBindingIntentWarnings | GLOBAL_FLAVORS | FLAVOR_EVENTS.Enemy.IntentWarning | BattleScene.ts:8304 |
 | defeatEnemy | GLOBAL_FLAVORS | FLAVOR_EVENTS.Battle.Won | BattleScene.ts:8936 |
 | addEnemyDeathNarration | GLOBAL_FLAVORS | causeContext.cause === 'hpDrain'         ? FLAVOR_EVENTS.Enemy.DeathHpDrain         : FLAVOR_EVENTS.Enemy.DeathHpDamage | BattleScene.ts:9001 |
-| addRandomAmountFlavors | effect.flavors | FLAVOR_EVENTS.Effect.RandomAmountMin | BattleScene.ts:9695 |
-| addRandomAmountFlavors | effect.flavors | FLAVOR_EVENTS.Effect.RandomAmountMax | BattleScene.ts:9700 |
-| addRandomAmountFlavors | effect.flavors | FLAVOR_EVENTS.Effect.RandomAmountOther | BattleScene.ts:9704 |
+| addRandomAmountFlavors | effect.flavors | FLAVOR_EVENTS.Effect.RandomAmountMin | BattleScene.ts:9694 |
+| addRandomAmountFlavors | effect.flavors | FLAVOR_EVENTS.Effect.RandomAmountMax | BattleScene.ts:9699 |
+| addRandomAmountFlavors | effect.flavors | FLAVOR_EVENTS.Effect.RandomAmountOther | BattleScene.ts:9703 |
 
 ## 参照元と更新
 
-ソース指紋: `4cf0f88f47f43ed82bc97deead86886981a05dd866354be1a3887768310f93bd`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `284842c6775f1b66f265e195e2847a046dde0a3c7d9315f9c9a46c5269edde04`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -2023,10 +2023,10 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | docs/manual/audio.md | 6be1a2072e26e92b8e2949d9d1171109e8d1b90f2f1c1e77e842187ec59ebc20 |
 | docs/manual/cards.md | 77405f179d242703f23d326bbf402ed4b21a23b1e42defafc8a6329847424327 |
 | docs/manual/combatants.md | 2cb7798c44d78e158041a266f235112adcbfbaba31aaecca573841776485a1b2 |
-| docs/manual/editor.md | cbaad933b339e4ebc72cc9af2c57f3b37b98bb9b4583a202fbb1c37ab859b149 |
+| docs/manual/editor.md | 0b3b3daf24b40690507c53778a7cf7b180a73be23f8b03194350873b322ea85d |
 | docs/manual/effects.md | 810ad3f899d415d919382a85fa9ed3340cbb80d6e425a99e73d6c4e493e7d049 |
 | docs/manual/events.md | a1adcb624a9cec89d78d0d864ecc2fe7fcb40f01857c2dee175cbe14268c915c |
-| docs/manual/presentation.md | f7a0839b2968c9242dd45ca132378daf8940b91b90c1fbf86ba730e30c22d533 |
+| docs/manual/presentation.md | 3bbe87439ceb432abfb7366d4c632f702815e1b67de673fc2391378440f18895 |
 | src/data/bgm.ts | 28fd5367393b9759400a36da7b576ab5de746ae2c6298cb7d753aeb7486da460 |
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
 | src/data/cards.ts | 1cacb61809d18f342ddec7829246d415799032202fbcfc010828983814ed4281 |
@@ -2052,7 +2052,7 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | src/models/statusRestrictions.ts | 7529b5573aacfe804265f92daa0fe76525e5def4f95fc93b36ac0532e01fd306 |
 | src/models/statusRuntime.ts | 29e0106e28e04e451f28644788fa0c9f6658551475fdf750f78e28eb5c8df83a |
 | src/models/types.ts | 655a4d2614802042c3de503e37d5d128e0ef7a29df00da810862ab08d73ca5c9 |
-| src/scenes/BattleScene.ts | 854487da9fd949214aed757835232bf65f4db649d6dbbdc6efc2a3b5d230f76d |
+| src/scenes/BattleScene.ts | 7a5d1031c5de8ec3e8e7a2287f18873dea9163e17659f363066af44d70406aa9 |
 | src/scenes/DefeatEventScene.ts | bbd1968bff682e83ba2a4b27ee4a953b22a5d2305de795cea8e6775a64138229 |
 | src/ui/battleLogStyle.ts | ff5526c7c6a9d7b3a712f394076fd35949b1ffd68782d8df12f269177756d88c |
 | src/ui/conversation.ts | 31e545f22c6d7bf6c0ece8446e587486c6c9c863d36caf73f6ad0bbdd3812f00 |

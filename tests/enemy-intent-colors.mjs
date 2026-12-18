@@ -19,13 +19,13 @@ const effect=(kind,target,amount,times=1)=>({kind,target,amount,times});
 test('HP/EP self damage uses the same configured colors as attacks, without merging amounts',()=>{
  const intent={label:'test',effects:[effect('hpDamage','player',2),effect('hpDamage','self',3,2),effect('epDamage','self',5)]};
  const numbers=h.enemyIntentDisplay(intent).segments.filter(s=>s.color);
- assert.deepEqual(numbers,[{text:'4',bold:true,color:colors.hpDamage},{text:'+9',bold:true,color:colors.epDamage},{text:'6',color:colors.hpDamage},{text:'+5',color:colors.epDamage}]);
+ assert.deepEqual(numbers.map(({sizeKey,...rest})=>rest),[{text:'4',bold:true,color:colors.hpDamage},{text:'+9',bold:true,color:colors.epDamage},{text:'6',color:colors.hpDamage},{text:'+5',color:colors.epDamage}]);
 });
 test('single self-damage types and zero values keep the correct color and omit empty sections',()=>{
  h.intentPlayerEpDamagePreview=()=>({raw:0,modified:0});
  for(const kind of ['hpDamage','epDamage']) {
   const segments=h.enemyIntentDisplay({label:'self',effects:[effect(kind,'self',3)]}).segments;
-  assert.deepEqual(segments.filter(s=>s.color),[{text:kind==='epDamage'?'+3':'3',color:colors[kind]}]);
+  assert.deepEqual(segments.filter(s=>s.color).map(({sizeKey,...rest})=>rest),[{text:kind==='epDamage'?'+3':'3',color:colors[kind]}]);
  }
  const segments=h.enemyIntentDisplay({label:'empty',effects:[effect('hpDamage','self',0),effect('epDamage','self',0)]}).segments;
  assert.equal(segments.some(s=>s.text.includes('self')),false);
@@ -50,7 +50,9 @@ test('self values use one compact group with a smaller label',()=>{
  const parts=display([ep]);
  assert.equal(text(parts),'Move +6 (self +10)');
  assert.equal(parts.findIndex(s=>s.startsSelf),2);
- assert.deepEqual(parts.filter(s=>s.small),[{text:'self ',small:true}]);
+ assert.deepEqual(parts.map(s=>s.sizeKey),[undefined,'epFontSize','bracketFontSize','selfLabelFontSize','selfEpFontSize','bracketFontSize']);
+ assert.deepEqual(display([effect('hpDamage','player',3),effect('hpDamage','self',2),ep]).map(s=>s.sizeKey),
+   [undefined,'numberFontSize','separatorFontSize','epFontSize','bracketFontSize','selfLabelFontSize','selfHpFontSize','separatorFontSize','selfEpFontSize','bracketFontSize']);
  assert.equal(text(display([effect('hpDamage','self',2),ep])),'Move +6 (self 2 / +10)');
  h.intentPlayerEpDamagePreview=()=>({raw:0,modified:0});
  assert.equal(text(display([ep])),'Move (self +10)');

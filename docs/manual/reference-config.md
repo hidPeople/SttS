@@ -1500,8 +1500,14 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
-| <code>fontSize</code> | 必須 | <code>number</code> |  |
+| <code>fontSize</code> | 必須 | <code>number</code> | 行動名 |
 | <code>numberFontSize</code> | 必須 | <code>number</code> | 行動予告のダメージ数値だけの文字サイズpx。 |
+| <code>epFontSize</code> | 必須 | <code>number</code> | プレイヤーへの快感値（+を含む） |
+| <code>selfLabelFontSize</code> | 必須 | <code>number</code> | self |
+| <code>selfHpFontSize</code> | 必須 | <code>number</code> | 敵自身のダメージ |
+| <code>selfEpFontSize</code> | 必須 | <code>number</code> | 敵自身の快感値（+を含む） |
+| <code>separatorFontSize</code> | 必須 | <code>number</code> | ダメージと快感値の区切り |
+| <code>bracketFontSize</code> | 必須 | <code>number</code> | selfの括弧 |
 
 ### CRAYON_ANIMATION
 

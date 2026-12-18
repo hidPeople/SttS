@@ -1,3 +1,4 @@
+import {textGroups,textStudio} from './text-studio.js';
 import {resolvePortraitTouch} from '/shared/portraitTouch.js';
 import {backgroundShakeY} from '/shared/conversationTransition.js';
 import {child,readPage,timingFor,transitions,moveFrame} from './conversation-fields.js';
@@ -37,7 +38,7 @@ export function visualEditor(host,o) {
     }
     const context={...o,root,config,edit,view,handlers,cleanup,update,number,alive:()=>!dead};
     const render={PORTRAIT_TOUCH:touchView,CONVERSATION_TRANSITIONS:transitionView,HAND_BACKGROUND:handBackgroundView};
-    const start=render[group]??(async ctx=>{
+    const start=(Object.hasOwn(textGroups,group)?textStudio:render[group])??(async ctx=>{
         const {presentationStudio}=await import('./presentation-studio.js');
         if(!dead)await presentationStudio(ctx);
     });

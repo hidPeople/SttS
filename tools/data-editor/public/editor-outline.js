@@ -1,11 +1,14 @@
 import { groupTitle } from './data-overview.js';
+import { textGroups } from './text-studio.js';
 import { studioTitles } from './presentation-values.js';
 
-const first=['CARD_ARTWORK','CARD_DEFINITIONS','RELIC_DEFINITIONS','STATUS_DESCRIPTIONS','ENEMY_DEFINITIONS','ENCOUNTER_RULES','EP_HEART_EFFECT','PORTRAIT_SIGIL_EFFECT',
+const first=['TUTORIAL_TIPS','CARD_SYSTEM_TERMS','CARD_ARTWORK','CARD_DEFINITIONS','RELIC_DEFINITIONS','STATUS_DESCRIPTIONS','ENEMY_DEFINITIONS','ENCOUNTER_RULES','EP_HEART_EFFECT','PORTRAIT_SIGIL_EFFECT',
     'CONVERSATIONS','CONVERSATION_EVENTS','EVENT_BATTLES','CHARACTER_PORTRAITS','PORTRAIT_FACTORS','ENEMY_SPRITES',
     'EFFECT_SPRITES','UI_SPRITES','SE_FILES','SE_MIX','BGM_TRACKS','VOICE_TRACKS','BASE_VOICE_PROFILES'];
 const titles={
     ...studioTitles,
+    ...textGroups,
+    CARD_SYSTEM_TERM_COLOR:'用語の文字色',TIP_PLAIN_PHRASES:'用語にしないフレーズ',CARD_TEXT_RENDERING:'カード文字の解像度',SELECTION_GLOW:'カード選択時の発光',
     HAND_BACKGROUND:'手札背景の煙とターン色',
     PORTRAIT_TOUCH:'立ち絵タッチの範囲と反応',CARD_ARTWORK:'カード画像',CARD_FRAME:'カードの枠',CARD_RARITY_FINISH:'レアリティの縁取り',CARD_ARTWORK_VARIANTS:'部位ごとの画像切り替え',
     SE_FILES:'効果音の登録と試聴',SE_MIX:'音量と連続再生',CARD_IMPACTS:'カードの命中音',ENEMY_IMPACTS:'敵の命中音',
@@ -23,7 +26,9 @@ export function orderedDeclarations(items) {
     return [...items].sort((a,b)=>rank(a)-rank(b));
 }
 export function entryTitle(group,key,fallback,refs) {
-    const table=({CARD_ARTWORK:'cards',CARD_DEFINITIONS:'cards',RELIC_DEFINITIONS:'relics',ENEMY_DEFINITIONS:'enemies',
+    if(group==='ENEMY_INTENT_TEXT')return ({fontSize:'行動名',numberFontSize:'ダメージ',epFontSize:'快感値',selfLabelFontSize:'self の文字',selfHpFontSize:'敵自身のダメージ',selfEpFontSize:'敵自身の快感値',separatorFontSize:'区切り /',bracketFontSize:'括弧 ( )'})[key]??fallback;
+    if(group==='RIBBON_HUD')return ({epResidue:'快感値の液跡と雫',epRim:'黒枠の汚れと雫',playerDrain:'快感値が溢れる演出',epFlex:'ゲージの収縮・膨張',enemyPulses:'敵の放出タイミング',enemyEjection:'敵の放出量'})[key]??fallback;
+    const table=({INTENT_POOL_NAMES:'intentPools',CARD_ARTWORK:'cards',CARD_DEFINITIONS:'cards',RELIC_DEFINITIONS:'relics',ENEMY_DEFINITIONS:'enemies',
         STATUS_DESCRIPTIONS:'statuses',ENEMY_SELECTION_SOUNDS:'enemies',STATUS_REMOVAL_SOUNDS:'statuses',statusSoundOverrides:'statuses'})[group];
     const item=refs?.[table]?.find(r=>r.key===key);
     return item?[...new Set([item.label,item.english].filter(Boolean))].join(' · ')||fallback:fallback;

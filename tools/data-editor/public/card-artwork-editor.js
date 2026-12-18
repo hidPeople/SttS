@@ -13,10 +13,21 @@ export function createCardArtworkEditor({ cardId, node, catalog, api, save, disc
   const panel = el('div'); panel.className = 'preview card-artwork-editor';
   panel.append(el('h3', 'カード画像の配置'));
   const hint = el('p', readOnly ? '参照元の画像・配置を表示します。配置を変える場合は下の参照元リンクから編集してください。' : '左のつまみでサイズ、下のつまみで回転、画像のドラッグで位置を調整できます。数値欄の空欄は自動値。プレビュー値を下書きへ反映してから「本体へ適用・ビルド」で保存します。'); hint.className = 'hint'; panel.append(hint);
-  const select = el('select'); select.setAttribute('aria-label', 'カード画像の戦闘区分・部位');
+  let selected = 'normal';
   const choices = new Set(['normal', ...(node.entries ?? []).map(e => e.key).filter(Boolean), ...(catalog.refs.battles ?? []).map(b => b.key)]);
-  for (const id of choices) { const option = el('option', id === 'normal' ? 'normal（通常）' : id); option.value = id; select.append(option); }
-  panel.append(select);
+  const strip = el('div'); strip.className = 'artwork-slots'; strip.dataset.wheelStrip = '';
+  strip.setAttribute('role','group'); strip.setAttribute('aria-label','カード画像の戦闘区分・部位');
+  panel.append(strip);
+  function showSlots() {
+    const b = [...strip.children].find(item => item.value === selected);
+    for (const item of strip.children) {
+      item.classList.toggle('primary', item === b);
+      item.setAttribute('aria-pressed', String(item === b));
+      item.classList.toggle('pending',edits.has(item.value));
+    }
+    if (b && (b.offsetLeft < strip.scrollLeft || b.offsetLeft + b.offsetWidth > strip.scrollLeft + strip.clientWidth))
+      strip.scrollLeft = b.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2;
+  }
   const info = el('p'); info.className = 'hint'; panel.append(info);
   const stage = el('div'); stage.className = 'card-artwork-stage';
   const size = el('input'); size.type = 'range'; size.min = '0.001'; size.max = '2'; size.step = '0.001';
@@ -43,7 +54,7 @@ export function createCardArtworkEditor({ cardId, node, catalog, api, save, disc
   const modeHint = el('p'); modeHint.className = 'hint'; panel.append(modeHint);
   let defaults = {};
   let config, values = {}, image, imageVersion = 0, overlays = true, drag;
-  function changed() { edits.set(select.value, { ...values }); draw(); }
+  function changed() { edits.set(selected, { ...values }); showSlots(); draw(); }
   function sync() { mode.value = values.edgeMode ?? 'shrink'; for (const [key, input] of inputs) input.value = values[key] ?? ''; flip.checked = !!values.flipX; }
   for (const key of artworkNumberKeys) {
     const label = el('label', captions[key]), input = el('input'); input.type = 'number'; input.step = String(artworkStep(key)); input.placeholder = '自動'; input.setAttribute('aria-label', `card artwork ${key}`);
@@ -91,7 +102,7 @@ export function createCardArtworkEditor({ cardId, node, catalog, api, save, disc
   reset.disabled = true;
   reset.title = '選択中の戦闘区分・部位だけ、本体へ適用済みの配置に戻します。ほかの画像の調整は保持します。';
   reset.onclick = () => {
-    const slot = select.value;
+    const slot = selected;
     if (!window.confirm(cardId + ' / ' + slot + ' の下書きとプレビュー調整を破棄しますか？ ほかの画像は変更しません。')) return;
     const remaining = new Map(edits);
     remaining.delete(slot);
@@ -102,13 +113,13 @@ export function createCardArtworkEditor({ cardId, node, catalog, api, save, disc
   actions.append(reload); if (!readOnly) actions.append(reset); panel.append(actions);
   function choose() {
     const sourceId = config?.artworkCardId ?? cardId;
-    let slot = cardArtworkSlot(sourceId, select.value, config?.artworkParts ?? []);
+    let slot = cardArtworkSlot(sourceId, selected, config?.artworkParts ?? []);
     const candidates = cardArtworkCandidates(sourceId, slot.battleId, config?.artworkParts ?? [], slot.part);
     const fallback = candidates.find(candidate => (catalog.imageFiles ?? []).includes('card/' + candidate.file));
     // An alias preview shows the same normal fallback as the game, without editing the alias.
     if (readOnly && fallback) slot = fallback;
-    const initial = readOnly ? config?.artworkSettings[slot.slot] ?? {} : literal(node.entries.find(e => e.key === select.value)?.node) ?? {};
-    values = { ...(edits.get(select.value) ?? initial) }; sync(); image = undefined;
+    const initial = readOnly ? config?.artworkSettings[slot.slot] ?? {} : literal(node.entries.find(e => e.key === selected)?.node) ?? {};
+    values = { ...(edits.get(selected) ?? initial) }; sync(); image = undefined;
     const file = slot.file, version = ++imageVersion;
     if (!(catalog.imageFiles ?? []).includes('card/' + file)) {
       info.textContent = `画像未配置: assets/image/card/${file}。この配置は準備できます。${fallback ? `実ゲームの代替は${fallback.file}（配置: ${fallback.slot}）です。` : '実ゲームも背景のみです。'}`; draw(); return;
@@ -175,15 +186,24 @@ export function createCardArtworkEditor({ cardId, node, catalog, api, save, disc
   canvas.onpointerdown = e => { if (readOnly || e.button !== 0 || !image || !config) return; canvas.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, values: { ...values } }; e.preventDefault(); };
   canvas.onpointermove = e => { if (!drag) return; const rect = canvas.getBoundingClientRect(); values = dragArtworkValues(drag.values, (e.clientX - drag.x) * config.width / rect.width, (e.clientY - drag.y) * config.height / rect.height); sync(); changed(); };
   canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = () => { drag = undefined; };
-  select.onchange = () => { selectedSlots.set(cardId, select.value); choose(); };
+
   api('card-artwork-preview?entry=' + encodeURIComponent(cardId)).then(result => {
     config = result;
     const slots = new Set([...Object.keys(config.originalSlots ?? {}), ...Object.keys(config.artworkSettings), ...['normal', ...(catalog.refs.battles ?? []).map(b => b.key)].flatMap(battle => config.artworkParts.map(part => battle + part))]);
-    for (const slot of slots) if (!choices.has(slot)) {
-      const option = el('option', slot); option.value = slot; select.append(option); choices.add(slot);
+    for (const slot of slots) choices.add(slot);
+    for (const slot of choices) {
+      const b = el('button',slot === 'normal' ? 'normal（通常）' : slot === 'prologue' ? 'prologue（プロローグ）' : slot);
+      b.value = slot;
+      b.onclick = () => {
+        if(selected === b.value)return;
+        selected = b.value;
+        selectedSlots.set(cardId,b.value); showSlots(); choose();
+      };
+      strip.append(b);
     }
     reset.disabled = !config.originalSlots;
-    if (choices.has(selectedSlots.get(cardId))) select.value = selectedSlots.get(cardId);
+    if (choices.has(selectedSlots.get(cardId))) selected = selectedSlots.get(cardId);
+    showSlots();
     if (readOnly) {
       reference.append('参照元: ');
       config.artworkReferences.forEach((id, index) => {

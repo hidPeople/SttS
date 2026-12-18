@@ -35,20 +35,36 @@ test('editor reference map serves the same dropdown and validation fields',()=>{
  assert.ok(Object.values(REFERENCE_FIELDS).every(([group,field])=>group&&['key','id'].includes(field)));
 });
 test('every browser module dependency, including shared reference fields, has a static server route',()=>{
- const source=parse('tools/data-editor/server.mjs');let allowed;
- const visit=node=>{
+ const source=parse('tools/data-editor/server.mjs');let allowed,shared;
+ const visit=(node,name)=>{
+  if(ts.isForOfStatement(node)&&ts.isArrayLiteralExpression(node.expression)&&node.initializer.declarations?.[0]?.name.getText(source)==='name'){
+   for(const item of node.expression.elements)visit(node.statement,item.text);
+   return;
+  }
   if(ts.isVariableDeclaration(node)&&node.name.getText(source)==='allowed')allowed=new Function('return '+node.initializer.getText(source))();
-  if(allowed&&ts.isBinaryExpression(node)&&node.operatorToken.kind===ts.SyntaxKind.EqualsToken&&ts.isElementAccessExpression(node.left)&&node.left.expression.getText(source)==='allowed')allowed[node.left.argumentExpression.text]=new Function('return '+node.right.getText(source))();
-  ts.forEachChild(node,visit);
+  if(ts.isVariableDeclaration(node)&&node.name.getText(source)==='sharedModules')shared=new Function('return '+node.initializer.getText(source))();
+  if(allowed&&ts.isBinaryExpression(node)&&node.operatorToken.kind===ts.SyntaxKind.EqualsToken&&ts.isElementAccessExpression(node.left)&&node.left.expression.getText(source)==='allowed'){
+   const read=expr=>new Function('name','return '+expr.getText(source))(name);
+   allowed[read(node.left.argumentExpression)]=read(node.right);
+  }
+  ts.forEachChild(node,child=>visit(child,name));
  };
  visit(source);assert.ok(allowed);
  const visited=new Set();
  const walk=route=>{
   if(visited.has(route))return;visited.add(route);
+  if(shared[route])return assert.ok(fs.existsSync(shared[route]),shared[route]);
   assert.ok(allowed[route],route+' is served');
   const [file,mime]=allowed[route];assert.equal(mime,'text/javascript');
   const module=parse(path.join('tools/data-editor/public',file));
-  for(const node of module.statements)if(ts.isImportDeclaration(node)&&node.moduleSpecifier.text.startsWith('.'))walk(path.posix.resolve(path.posix.dirname(route),node.moduleSpecifier.text));
+  const follow=node=>{
+   const specifier=ts.isImportDeclaration(node)?node.moduleSpecifier:
+    ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword?node.arguments[0]:null;
+   if(specifier&&ts.isStringLiteral(specifier)&&(specifier.text.startsWith('.')||specifier.text.startsWith('/shared/')))walk(path.posix.resolve(path.posix.dirname(route),specifier.text));
+   ts.forEachChild(node,follow);
+  };
+  follow(module);
  };
- walk('/app.js');assert.ok(visited.has('/reference-fields.js'));
+ walk('/app.js');
+ for(const file of ['reference-fields','page-search','text-studio','presentation-stage'])assert.ok(visited.has('/'+file+'.js'),file);
 });

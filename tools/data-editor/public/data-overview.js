@@ -15,6 +15,8 @@ const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text
 const obj=n=>n?.args?.length===1?n.args[0]:n;
 const jp=(n,key)=>lineText(child(obj(n),key)).ja?.value;
 export function displayName(decl,key,n,model) {
+    if(decl==='TUTORIAL_TIPS')return child(n,'id')?.value??key;
+    if(decl==='CARD_SYSTEM_TERMS')return jp(n,'name')??key;
     if(!groups[decl])return key;
     if(decl==='ENEMY_DEFINITIONS'&&n.kind==='expression')n=model.declarations.find(d=>d.name===n.source)?.node??n;
     const meta=decl==='CONVERSATIONS'?child(model.declarations.find(d=>d.name==='CONVERSATION_EVENTS')?.node,key):n;

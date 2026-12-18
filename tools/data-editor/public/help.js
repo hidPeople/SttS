@@ -326,7 +326,7 @@ export const help = {
     hpDrainProgress: '状態中に成功したHPドレインの回数で変化・解除。nextStatusなしなら解除。変化した先の回数は0から始まります。',
     count: '必要な回数。hpDrainProgressでは1以上の整数を指定します。',
     nextStatus: '指定回数に達した時に変化する状態。省略すると元の状態を解除します。',
-    ENEMY_INTENT_TEXT: '敵行動予告の文字サイズ（px）。fontSizeは行動名・区切り、selfはその70%、numberFontSizeは攻撃・自傷のダメージ数値です。',
+    ENEMY_INTENT_TEXT: '頭上の行動予告の文字サイズ（px）。行動名、両者のダメージと快感値、self、括弧、区切りを個別に設定します。',
     numberFontSize: '敵行動予告の数値部分の文字サイズ（px）。初期値28。',
     ENEMY_INTENT_COLORS: '敵の行動予告と行動詳細Tipsの数値色。hpDamageはHP用、epDamageはEP用。プレイヤーへの攻撃と敵自身の自傷で共通。#RRGGBBで指定します。',
     PLAYER_PORTRAIT_FLASH: 'プレイヤー立ち絵の点滅。通常Tintで色を重ね、透明度を変えずに元画像へ戻します。連続絶頂では点灯時間が周期に比例して短くなります。',

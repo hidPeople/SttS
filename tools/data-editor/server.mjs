@@ -69,13 +69,13 @@ async function registerPlacement(id, parents = []) {
     }
     return { id: placement.id, added, sourceHash: hash(placement.source) };
 }
-const refresh = () => { programDirty = false; activeModel = undefined; return currentProgram = programFor(root, sources()); };
+const refresh = previous => { programDirty = false; activeModel = undefined; return currentProgram = programFor(root, sources(), previous); };
 const ensureProgram = () => {
     if (!programDirty) return;
     // Deferred scalar changes already updated this model. A dependent preview
     // may need fresh compiler values without discarding the editable model.
     const retained = activeModel;
-    refresh();
+    refresh(currentProgram);
     activeModel = retained;
 };
 function patchActiveModel(file, edits, sourceHash, targetModel = activeModel) {
@@ -218,6 +218,10 @@ const server = http.createServer(async (req, res) => {
             // Numeric/text saves don't invalidate unrelated preview configuration.
             // Compiler work is deferred until a schema-dependent request needs it.
             if (['/api/catalog', '/api/card-text-preview', '/api/card-artwork-preview'].includes(url.pathname)) ensureProgram();
+            if (req.method === 'GET' && url.pathname === '/api/search-index') {
+                ensureProgram();
+                return json(res, dataFiles(root).map(file => analyze(currentProgram, root, file, true)));
+            }
             if (req.method === 'GET' && url.pathname === '/api/catalog')
                 return json(res, await catalog());
             if (req.method === 'GET' && url.pathname === '/api/background-frames')
@@ -243,7 +247,7 @@ const server = http.createServer(async (req, res) => {
             if (req.method === 'GET' && url.pathname === '/api/card-text-preview')
                 return json(res, cardTextPreview(currentProgram, root, url.searchParams.get('entry')));
             if (req.method === 'GET' && url.pathname === '/api/card-artwork-preview')
-                return json(res, cardArtworkPreviewConfig(currentProgram, root, url.searchParams.get('entry'), drafts['src/data/cardAppearance.ts']?.base));
+                return json(res, cardArtworkPreviewConfig(currentProgram, root, url.searchParams.get('entry'), drafts['src/data/cardAppearance.ts']?.base, activeModel));
             if (req.method === 'GET' && url.pathname === '/api/portrait-preview') {
                 const dependencies = ['src/data/ui.ts', 'src/data/player.ts', 'src/data/battlePresentation.ts'];
                 const key = dependencies.map(file => drafts[file]?.source ?? '').join('\0');
@@ -348,17 +352,25 @@ const server = http.createServer(async (req, res) => {
                         programDirty = true;
                         return json(res, { ...targetModel, base });
                     }
+                    let proposed, candidate;
                     if (Number.isInteger(input.ensureAt)) {
-                        const proposed = programFor(root, { ...sources(), [file]: input.source });
-                        input.source = ensureRequirements(analyze(proposed, root, file), input.ensureAt);
+                        proposed = programFor(root, { ...sources(), [file]: input.source }, currentProgram);
+                        candidate = analyze(proposed, root, file);
+                        input.source = ensureRequirements(candidate, input.ensureAt);
                     }
                     input.source = formatSource(input.source);
                     drafts[file] = { base, source: input.source };
                     if (base === input.source)
                         delete drafts[file];
                     await atomicWrite(stateFile, JSON.stringify(drafts));
-                    refresh();
-                    activeModel = analyze(currentProgram, root, file);
+                    if (candidate && candidate.source === input.source) {
+                        currentProgram = proposed;
+                        programDirty = false;
+                        activeModel = candidate;
+                    } else {
+                        refresh(currentProgram);
+                        activeModel = analyze(currentProgram, root, file);
+                    }
                     const refsChanged = file === 'src/models/types.ts' || referenceSignature(analyzedSource) !== referenceSignature(input.source);
                     return json(res, { ...activeModel, base, ...(refsChanged ? { refs: referenceOptions(currentProgram) } : {}) });
                 }
@@ -515,6 +527,8 @@ const server = http.createServer(async (req, res) => {
         allowed['/src/models/backgroundFrame.mjs'] = ['../../../src/models/backgroundFrame.mjs', 'text/javascript'];
         allowed['/voice-review.js'] = ['voice-review.js', 'text/javascript'];
         allowed['/voice-segments.js'] = ['voice-segments.js', 'text/javascript'];
+        allowed['/text-studio.js'] = ['text-studio.js', 'text/javascript'];
+        allowed['/page-search.js'] = ['page-search.js', 'text/javascript'];
         allowed['/step-button.js'] = ['step-button.js', 'text/javascript'];
         allowed['/card-artwork-editor.js'] = ['card-artwork-editor.js', 'text/javascript'];
         allowed['/card-artwork-edit.js'] = ['card-artwork-edit.js', 'text/javascript'];

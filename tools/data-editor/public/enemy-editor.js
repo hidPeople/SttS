@@ -193,7 +193,8 @@ export function enemyEditor(host,o){
         notice.textContent=(row.rate?'選択 '+pct(row.rate):'現在の候補外 · 単独試写')+'　行動成功 '+pct(answer.success??1);
         forecast.replaceChildren();
         for(const seg of answer.forecast){
-            const t=el(seg.small?'small':seg.bold?'b':'span',seg.text);
+            const t=el(seg.bold?'b':'span',seg.text);
+            t.style.fontSize=seg.fontSize+'px';t.style.fontWeight=seg.bold?'bold':'normal';
             if(seg.color)t.style.color=seg.color;forecast.append(t);
         }
         tips.replaceChildren();hint.textContent='';

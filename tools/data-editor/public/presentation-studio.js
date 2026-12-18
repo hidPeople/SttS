@@ -20,7 +20,7 @@ const labels={
     NOVEL_AUTO:'baseMs 固定の待ち時間(ms)|perCharacterMs 1単位あたり(ms);japaneseWeight 日本語の重み|latinWeight その他の重み',
     CARD_TACTICS_UI:'shadeAlpha 暗転の濃さ|revealDuration 移動時間(ms)|revealStagger 1枚ずつの遅れ(ms)|inspectScale 候補の倍率|slotScale 枠の倍率|inspectGroupGap グループの間隔(px)|takeColor 手札へ|discardColor 捨て札へ;selectedColor 選択色|selectedAlpha 選択の濃さ|queuedColor 予約色;returnFromDiscard.x 開始X|returnFromDiscard.y 開始Y|returnFromDiscard.duration 移動時間(ms)|returnFromDiscard.stagger 1枚ずつの遅れ(ms)|returnFromDiscard.arc 弧の高さ(px)|returnFromDiscard.angle 傾き(度);transformOutDuration 裏返す(ms)|transformInDuration 戻す(ms)',
     ENEMY_INTENT_COLORS:'hpDamage ダメージ|epDamage 快感値',
-    ENEMY_INTENT_TEXT:'fontSize 行動名・記号（px）|numberFontSize 数値（px）',
+    ENEMY_INTENT_TEXT:'fontSize 行動名|separatorFontSize 区切り /|bracketFontSize 括弧 ( );numberFontSize ダメージ|epFontSize 快感値 (+);selfLabelFontSize self|selfHpFontSize ダメージ|selfEpFontSize 快感値 (+)',
     END_TURN_PROMPT:'cycleDuration 1周期（ms）|minBrightness 最暗時の明るさ',
     CARD_HOVER:'scales.0 小（倍）|scales.1 中（倍）|scales.2 大（倍）;bottomY 小の下端Y|bottomYStep 1段階の加算（px）|resizeDuration 切替（ms）|overshoot 行き過ぎの強さ;crowdingStartCount 左寄せ開始の基準枚数|leftShiftPerCard 超過1枚の移動（px）|nonTargetAlpha 対象外の敵の不透明度',
     CARD_INSPECTION:'progressStartMs 進捗開始（ms）|openMs 拡大まで（ms）|holdScale 長押し倍率|shadeAlpha 背面の暗さ;progressRadius 半径（px）|progressWidth 線幅（px）|progressColor 進捗色|progressAlpha 不透明度;progressShadow.color 影色|progressShadow.alpha 影の濃さ|progressShadow.spread 広がり|progressShadow.blur ぼかし|progressShadow.offsetX 影の横位置|progressShadow.offsetY 影の縦位置;detailScale 一覧詳細の倍率|detailX 中心X|detailY 中心Y',
@@ -32,9 +32,11 @@ const labels={
     BATTLE_ENTRANCE:'playerDuration プレイヤー登場（ms）|enemyDuration 敵1体の登場（ms）|nextEnemyProgress 次の敵を出す進捗（0～1）',
     BATTLE_ACTION_TIMING:'minStartIntervalMs 行動開始から次の開始までの最短時間（ms）',
     BLOCK_PRESENTATION:'gainDuration 獲得（ms）|gainSilver 獲得時の銀色|riseCount 上昇光の本数|riseDistance 上昇距離（px）;guardDuration 反射（ms）|guardSilver 防御時の銀色|guardShieldDuration 盾の消失（ms）;breakLeadDuration 破壊まで（ms）|fragmentDuration 破片の飛散（ms）;reflectionStrength 反射の強さ|reflectionWidth 反射帯の幅|reflectionSlant 傾き;shieldFill 盾の色|shieldEdge 縁の色|highlight ハイライト|shieldFillAlpha 盾の不透明度|edgeWidth 線幅（px）|shieldSize 半幅（px）|depth 描画順',
-    RIBBON_HUD:'blockTextColor 数値|retainedBlockTextColor 維持時の数値|blockRowHeight 段の高さ|blockRowGap 段間|blockTopOffset 上端補正|shieldOffsetX 盾の横補正;epFlex.frame 外枠の膨張|epFlex.frameContraction 外枠の収縮|epFlex.liquid 内側の変位|epFlex.idleMin 最小振幅|epFlex.idleMax 最大振幅|epFlex.idleSpread 横への伸び|epFlex.idleTempo.slow 低速係数|epFlex.idleTempo.fast 高速係数|epFlex.idleTempo.fastBpm 高速の基準BPM;enemyReleaseDuration 放出の基準（ms）|enemyEjection.streamCount 本数|enemyEjection.streamWidth 太さ|enemyEjection.dropletCount 雫の数|enemyEjection.dropletRadius 雫の半径|enemyEjection.reach 飛距離|enemyEjection.spread 広がり'
+    RIBBON_HUD:'blockTextColor 数値|retainedBlockTextColor 維持時の数値|blockRowHeight 段の高さ|blockRowGap 段間|blockTopOffset 上端補正|shieldOffsetX 盾の横補正;epFlex.frame 外枠の膨張|epFlex.frameContraction 外枠の収縮|epFlex.liquid 内側の変位|epFlex.idleMin 最小振幅|epFlex.idleMax 最大振幅|epFlex.idleSpread 横への伸び|epFlex.idleTempo.slow 低速係数|epFlex.idleTempo.fast 高速係数|epFlex.idleTempo.fastBpm 高速の基準BPM;enemyReleaseDuration 放出の基準（ms）|enemyEjection.streamCount 本数|enemyEjection.streamWidth 太さ|enemyEjection.dropletCount 雫の数|enemyEjection.dropletRadius 雫の半径|enemyEjection.reach 飛距離|enemyEjection.spread 広がり;epResidue.fresh 直後の濃さ|epResidue.faded 2段階目|epResidue.faint 最も薄い濃さ|epResidue.fadeMs 変化時間（ms）|epResidue.dropSpacing 雫の間隔（px）|epResidue.dropFollow 追従率|epResidue.flareChance 裾の広がる割合;epRim.appearMs 出現（ms）|epRim.fallMs 落下（ms）|epRim.outward 外向きの変位（px）|epRim.travel.0 最小移動率|epRim.travel.1 最大移動率|epRim.height.0 最小の高さ|epRim.height.1 最大の高さ;playerDrain.minDuration 最短時間（ms）|playerDrain.fallDistance 落下距離（px）|playerDrain.outletCount 本数|playerDrain.rightBias 右寄りの強さ|playerDrain.delay.0 開始比率・最小|playerDrain.delay.1 開始比率・最大|playerDrain.cycle.0 周期比率・最小|playerDrain.cycle.1 周期比率・最大|playerDrain.radius.0 半径・最小|playerDrain.radius.1 半径・最大|playerDrain.drift.0 横ずれ・最小|playerDrain.drift.1 横ずれ・最大'
 };
 const captions={
+    RIBBON_HUD:['ブロック','快感値バーの動き','敵の放出','液跡と内側の雫','黒枠に残る雫','快感値が溢れるとき'],
+    ENEMY_INTENT_TEXT:['見出しと記号（px）','プレイヤーが受ける値（px）','敵自身が受ける値（px）'],
     ENCOUNTER_RULES:['危険度が高い敵ほど選ばれやすくする'],
     ICON_APPEARANCE:['レリックが発動するとき','光の広がり','状態異常の右上表示','レリックのカウンターと報酬','画像がない状態異常','画像がないレリック','代替表示の共通設定'],
     EP_HEART_EFFECT:['1回で飛ぶハート','飛び出す方向と軌道','演出の長さとタイミング'],
@@ -45,7 +47,6 @@ const captions={
     CARD_INSPECTION:['長押し','進捗リング','影（位置と幅はpx）','山札・捨て札の詳細'],
     PLAYER_PORTRAIT_FLASH:['ダメージ','絶頂の色と共通の点滅設定'],
     BLOCK_PRESENTATION:['獲得','完全防御','破壊','立ち絵の反射','盾と縁取り'],
-    RIBBON_HUD:['ブロック（寸法はpx）','快感値の伸縮','敵の放出']
 };
 const colourKeys=new Set(['shieldFill','shieldEdge','highlight','color']);
 function inputField(o,container,node,key,title,changed,assetNames){
@@ -63,6 +64,7 @@ function inputField(o,container,node,key,title,changed,assetNames){
         if(numeric){
             input.type='number';
             const policy=numericPolicy(key,{declaration:o.group});
+            if(o.group==='ENEMY_INTENT_TEXT')input.min=policy.min;
             if(o.group==='ENCOUNTER_RULES'){input.min=policy.min;input.max=policy.max;}
             input.step=policy.integer?1:Math.min(policy.step||1,10**-(String(value).split('.')[1]?.length??0));
         }
@@ -72,7 +74,7 @@ function inputField(o,container,node,key,title,changed,assetNames){
     const read=()=>color&&numeric?parseInt(input.value.slice(1),16):numeric?input.valueAsNumber:input.value;
     const update=()=>{
         const current=read();
-        if(numeric&&!Number.isFinite(current))return false;
+        if(numeric&&(!Number.isFinite(current)||(o.group==='ENEMY_INTENT_TEXT'&&current<1)))return false;
         if(o.group==='ENCOUNTER_RULES'&&(current<Number(input.min)||current>Number(input.max)||(key==='maxEnemies'&&!Number.isInteger(current))))return false;
         if(color)output.textContent=input.value;
         if(current!==last){changed(current);o.update();last=current;}return true;
@@ -95,13 +97,14 @@ function controls(o,title,items){
     const index=o.edit.children.length,fields=section(o,title);
     fields.onfocusin=()=>o.followSection?.(index);
     for(const spec of items.split('|')){
-        const [path,name]=spec.split(' ');
+        const [path,...words]=spec.split(' '),name=words.join(' ');
         const keys=path.split('.');let node=o.root,obj=o.config;
-        for(const k of keys.slice(0,-1)){node=child(node,k);obj=obj[k];}
+        for(const k of keys.slice(0,-1)){node=node.items?.[Number(k)]??child(node,k);obj=obj[k];}
         const key=keys.at(-1),target=node.items?.[Number(key)]??child(node,key);
         if(!target||target.value==null)throw Error(name+' の値を読み取れません。');
-        const field=inputField(o,fields,target,node.items?keys[0]:key,name,v=>obj[key]=v);
+        const field=inputField(o,fields,target,node.items?keys.at(-2):key,name,v=>obj[key]=v);
         if(o.entry===keys[0])field.classList.add('studio-attention');
+        if(o.group==='RIBBON_HUD')field.addEventListener('focusin',()=>o.showGauge?.(keys[0]));
     }
 }
 function appearance(o){
