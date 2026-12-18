@@ -85,6 +85,12 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
         return result;
     };
     const file = 'src/data/characterPortraits.ts';
+    const beforeAddition=await api('file?file='+encodeURIComponent(file));
+    const candidate=await api('add-preview',{source:"effect('hpDamage', 'player', 2, {damageEffectPart:'M'})"});
+    assert.equal(candidate.args[3].entries[0].node.value,'M');
+    const afterAddition=await api('file?file='+encodeURIComponent(file));
+    assert.equal(afterAddition.sourceHash,beforeAddition.sourceHash);
+    assert.equal(afterAddition.base,beforeAddition.base);
     const voiceName = '試聴.wav';
     const voiceBytes = Buffer.from('isolated voice fixture');
     const sha256 = createHash('sha256').update(voiceBytes).digest('hex');

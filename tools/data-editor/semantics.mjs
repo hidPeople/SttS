@@ -81,6 +81,11 @@ export function inspectModel(model) {
     }
     for (const key of ['kind', 'operator', 'chanceBonusStatus', 'chanceBonusPerStack', 'chancePerStack']) if (rule.fields[key] && (rule.effect || rule.condition || rule.required.length)) rule.fields[key].ensureOwner = n.start;
     const val = key => unwrap(rule.fields[key])?.value;
+    // Builder templates forward expressions. Validate only concrete effect/target values.
+    if (rule.effect && rule.fields.damageEffectPart &&
+        ((val('kind') != null && val('kind') !== 'hpDamage') || (val('target') != null && val('target') !== 'player'))) {
+      issue(rule.fields.damageEffectPart, path + '.damageEffectPart', '部位を指定できるのはプレイヤーへのダメージ演出です。');
+    }
     if (rule.effect && val('kind') === 'status' && rule.fields.statusGroup) {
       if (rule.fields.status || rule.fields.stacks) issue(n, path + '.statusGroup', '段階上昇には status と stacks を指定せず、amount に上昇量を指定してください。');
       if (!Number.isInteger(val('amount')) || val('amount') < 1) issue(n, path + '.amount', '上昇量は正の整数です。');

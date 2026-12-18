@@ -22,7 +22,7 @@ import { statusApplicationVisual } from '../models/statusApplicationVisual';
 import { RibbonHud } from '../ui/ribbonHud';
 import { EpHeartBudget } from '../models/epHeartMotion';
 import { epHeartCountsByOrigin, flyEpHearts, portraitEpOrigin, portraitEpOriginKeys, PortraitSigil, preloadEpEffects, type EpHeartFlight } from '../ui/epHeartEffect';
-import { EP_HEART_EFFECT, PORTRAIT_SIGIL_EFFECT } from '../data/epPresentation';
+import { EP_HEART_EFFECT, PORTRAIT_SIGIL_EFFECT, PORTRAIT_OVERLAY_STYLE } from '../data/epPresentation';
 import { RIBBON_HUD } from '../data/ui';
 import { BATTLE_ACTION_TIMING } from '../data/battlePresentation';
 import { BlockEffects } from '../ui/blockEffects';
@@ -3209,14 +3209,16 @@ export class BattleScene extends Phaser.Scene {
       this.refreshPlayerPortrait();
       const show = (total: number, blocked?: BlockImpact) => {
         this.showHpDamageBarChip(this.playerBars, beforeHp, this.player.hp, this.player.maxHp);
-        this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), total, context, blocked);
+        const part = effect.damageEffectPart;
+        const point = part ? this.damageEffectOrigin(part) : { x: PLAYER_EFFECT_X, y: this.playerEffectY() };
+        this.playDamageEffect(attribute, point.x, point.y, total, context, blocked, part ? PORTRAIT_OVERLAY_STYLE.partScale[part] : 1);
         this.startOrgasmRelicDamage?.();
         const dealt = burst ? total : damage;
         this.showDamageNumber(total, PLAYER_EFFECT_X, this.playerEffectY(), dealt > 0 ? 'hp' : 'block');
         if (dealt > 0) this.flashPlayer();
         this.addHpDamageBattleLog(target, burst ? total : damage, burst ? total : hpDamage);
       };
-      if (burst && !useBlock) burst.sum(target, 'hp:' + attribute, damage, show);
+      if (burst && !useBlock) burst.sum(target, 'hp:' + attribute + (effect.damageEffectPart ?? ''), damage, show);
       else {
         const blocked = await this.showBlockResultEffect(this.player, hpDamage, beforeBlock, damage, useBlock);
         if (!this.sys.isActive()) return;
@@ -8714,8 +8716,18 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private playDamageEffect(attribute: AttackAttribute, x: number, y: number, amount = 1, context?: BattleEventContext, blocked?: BlockImpact): void {
-    playSpriteEffect(this, DAMAGE_SPRITE_EFFECTS[attribute], x, y, amount);
+  private damageEffectOrigin(part: EpDamagePart) {
+    const origin = (key: EpDamagePart | 'B1' | 'B2') => portraitEpOrigin(this.playerBody, this.currentPortraitId, key, PORTRAIT_SCREEN_REGION);
+    if (part !== 'B') return origin(part);
+    const points = this.currentPortraitId && characterPortraitAssets[this.currentPortraitId]?.epPoints;
+    if (!points || (!points.B1 && !points.B2)) return origin('B');
+    if (!points.B1 || !points.B2) return origin(points.B1 ? 'B1' : 'B2');
+    const a = origin('B1'), b = origin('B2');
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  }
+
+  private playDamageEffect(attribute: AttackAttribute, x: number, y: number, amount = 1, context?: BattleEventContext, blocked?: BlockImpact, scale = 1): void {
+    playSpriteEffect(this, DAMAGE_SPRITE_EFFECTS[attribute], x, y, amount, undefined, scale);
     const impact = impactSound(attribute, context);
     if (!impact && !blocked) return;
     // Schedule both sounds together so first-use decoding cannot reverse their order.

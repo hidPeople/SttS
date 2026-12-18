@@ -285,3 +285,43 @@ export function contractChanges(before, after) {
         }
     return changes;
 }
+
+// Parse a single candidate, without building a program, evaluating it or touching any draft.
+export function additionTree(source) {
+    if (typeof source !== 'string' || !source.trim()) throw Error('追加する値がありません。');
+    const prefix = 'const value = (';
+    const file = ts.createSourceFile('addition.ts', prefix + source + '\n);', ts.ScriptTarget.Latest, true);
+    const root = file.statements[0]?.declarationList?.declarations[0]?.initializer;
+    if (file.parseDiagnostics.length || file.statements.length !== 1 || !root || !ts.isParenthesizedExpression(root))
+        throw Error('追加する値の構文を確認してください。');
+    const position = n => ({ start: n.getStart(file) - prefix.length, end: n.end - prefix.length });
+    function read(n) {
+        const node = { ...position(n), source: n.getText(file), kind: 'expression' };
+        if (ts.isObjectLiteralExpression(n)) {
+            node.kind = 'object';
+            node.entries = n.properties.map(p => ({
+                start: p.getFullStart() - prefix.length, end: p.end - prefix.length,
+                key: p.name?.text ?? null, keySource: p.name?.getText(file),
+                node: read(ts.isPropertyAssignment(p) ? p.initializer : p)
+            }));
+        } else if (ts.isArrayLiteralExpression(n)) {
+            node.kind = 'array';
+            node.items = n.elements.map(read);
+        } else if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
+            node.kind = 'call';
+            node.callee = n.expression.getText(file);
+            node.args = (n.arguments ?? []).map(read);
+        } else if (ts.isStringLiteralLike(n)) {
+            node.kind = 'string';
+            node.value = n.text;
+        } else if (ts.isNumericLiteral(n) || (ts.isPrefixUnaryExpression(n) && ts.isNumericLiteral(n.operand) && Number.isFinite(Number(node.source)))) {
+            node.kind = 'number';
+            node.value = Number(node.source);
+        } else if ([ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword].includes(n.kind)) {
+            node.kind = 'boolean';
+            node.value = node.source === 'true';
+        }
+        return node;
+    }
+    return read(root.expression);
+}

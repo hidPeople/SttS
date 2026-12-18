@@ -287,6 +287,7 @@
 | <code>statusGroup</code> | 任意 | <code>string</code> | exclusiveGroup名。status は amount 段階上げ、removeStatus はグループを解除。status と排他。 |
 | <code>stacks</code> | 任意 | <code>number</code> | status用: 正の整数。省略時は計算済みamountを付与数とする。 |
 | <code>attackAttribute</code> | 任意 | <code>AttackAttribute</code> | types.ts / AttackAttribute → DAMAGE_SPRITE_EFFECTS。攻撃演出の属性。strike/slash/slice/love/blackLove/mucus/aphrodisiacMucus。 |
+| <code>damageEffectPart</code> | 任意 | <code>EpDamagePart</code> | プレイヤーへのhpDamageの攻撃演出位置。省略時は従来の中央。快感値や感度計算には影響しない。 |
 | <code>epDamageParts</code> | 任意 | <code>EpDamagePart[]</code> | types.ts / EP_DAMAGE_PARTS。快感値付与の部位: A/B/C/V/M。複数指定可。 |
 | <code>epDamagePartRules</code> | 任意 | <code>オブジェクト配列（下位項目参照）</code> | 最初に条件が一致した部位を使用。未一致なら通常の部位設定を使用。 |
 | <code>epDamagePartRules[].conditions</code> | 親を設定時必須 | <code>ConditionDefinition[]</code> | ConditionDefinition[]（AND） |

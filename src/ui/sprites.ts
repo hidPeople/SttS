@@ -78,7 +78,7 @@ export function addAnimatedSprite(scene: Phaser.Scene, visual: SpriteDefinition,
   return sprite.play({ key: visual.animationKey, repeat });
 }
 
-export function playSpriteEffect(scene: Phaser.Scene, effect: SpriteEffectDefinition, x: number, y: number, amount = 1, explicitCount?: number): void {
+export function playSpriteEffect(scene: Phaser.Scene, effect: SpriteEffectDefinition, x: number, y: number, amount = 1, explicitCount?: number, scale = 1): void {
   const count = explicitCount !== undefined ? Math.max(0, Math.ceil(explicitCount)) : effect.count
     ? Math.min(effect.count.max, Math.max(1, Math.ceil(Math.max(1, amount) / effect.count.amountPerSprite)))
     : 1;
@@ -92,12 +92,13 @@ export function playSpriteEffect(scene: Phaser.Scene, effect: SpriteEffectDefini
     if (!visual) continue;
     // Finite effects must finish even if a hand-edited sheet requests looping.
     const sprite = ignorePortraitHoverOcclusion(addAnimatedSprite(
-      scene, visual, x + between(effect.scatter?.x ?? 0), y + between(effect.scatter?.y ?? 0), Math.max(0, visual.repeat ?? 0),
+      scene, visual, x + between(effect.scatter?.x ?? 0) * scale, y + between(effect.scatter?.y ?? 0) * scale, Math.max(0, visual.repeat ?? 0),
     ));
+    if (scale !== 1) sprite.setScale(sprite.scaleX * scale, sprite.scaleY * scale);
     sprite.setDepth(effect.depth + i).setAlpha(effect.alpha);
     if (effect.motion) {
       const motion = effect.motion, angle = Math.random() * Math.PI * 2;
-      const travel = visual.displayWidth * motion.distanceRatio;
+      const travel = visual.displayWidth * motion.distanceRatio * scale;
       scene.tweens.add({
         targets: sprite,
         x: sprite.x + Math.cos(angle) * travel,

@@ -102,7 +102,8 @@ export function enemyPreview(program,root,{data,scenario={},focus,lang='ja'}){
   const sound=load('soundEffects');
   const attacks=effects.filter(e=>['hpDamage','epDamage'].includes(e.kind)).map(e=>{
     const type=e.attackAttribute??intent.attackAttribute??'strike';
-    return {type,amount:h.effectAmount(e,e.target==='player'?player:enemy),target:e.target,sound:sound.impactSound(type,ctx)};
+    const part=e.kind==='hpDamage'&&e.target==='player'?e.damageEffectPart:undefined;
+    return {type,part,amount:h.effectAmount(e,e.target==='player'?player:enemy),target:e.target,sound:sound.impactSound(type,ctx)};
   });
   return {...result,success,forecast,tips,sprite,fallback:definition.sprite??definition.id,attacks,
     sound:sound.intentSound(definition.id,intent.id,true),failure:sound.intentSound(definition.id,intent.id,false)};

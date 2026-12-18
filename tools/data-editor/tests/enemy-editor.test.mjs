@@ -32,10 +32,15 @@ test('all enemy tables, helpers and inherited actions match built definitions, w
                     if(expected){
                         assert.deepEqual(actual.conditions,JSON.parse(JSON.stringify(expected[i].conditions)),id+' '+key);
                         assert.deepEqual(actual.label,expected[i].label);
+                        const parts=expected[i].effects.filter(e=>e.kind==='hpDamage'&&e.target==='player').map(e=>e.damageEffectPart);
+                        const mouth=['irrumatio','lustfulIrrumatio'].includes(actual.id);
+                        if(mouth)assert.deepEqual(parts,['M']);
+                        else assert.ok(parts.every(p=>p===undefined));
                     }
                     for(const lang of ['ja','en']){
                         const result=enemyPreview(program,root,{data,focus:key,lang});
                         assert.equal(result.selected,key);
+                        if(expected)assert.deepEqual(result.attacks.map(a=>a.part).filter(Boolean),expected[i].effects.map(e=>e.damageEffectPart).filter(Boolean));
                         assert.ok(result.tips.text.startsWith(actual.label[lang]));
                         assert.equal(result.forecast[0].text.trim(),actual.label[lang]);
                     }

@@ -149,3 +149,12 @@ dialog.add-picker{width:min(900px,94vw);max-width:94vw;color:#e7f1fa;border:1px 
 .enemy-detail{white-space:pre-line;line-height:1.6;font-size:13px;color:#c5d5e3}
 .enemy-panel [hidden]{display:none!important}
 @media(max-width:980px){.enemy-panel .rule-output{flex-shrink:0;max-height:45vh}}
+
+.add-picker .add-grid{height:min(68vh,690px)}
+.addition-field{min-width:0;border-left:2px solid #38546a;margin:6px 0;padding:3px 0 3px 10px}
+.addition-field>span{display:inline-block;min-width:105px;margin-right:10px;font-size:13px;color:#b8d6ef;cursor:help}
+.addition-field :is(select,input,textarea){max-width:100%;width:min(100%,250px)}
+.addition-field textarea{display:block;width:100%}
+.add-picker .addition-field button{display:inline-block;width:auto;padding:5px 9px;margin:4px}
+.addition-field>code{white-space:pre-wrap}
+.add-picker :invalid{border-color:#e17a86}

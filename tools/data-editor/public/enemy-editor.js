@@ -30,7 +30,7 @@ export function enemyEditor(host,o){
     const tabs=el('div',null,'enemy-tabs'),list=el('div',null,'enemy-list'),edit=el('div'),meta=row(),blurb=el('small');
     const sim=el('section'),factors=row(),extra=el('details'),status=el('output'),summary=row(),preview=el('div',null,'intent-preview'),notice=el('small'),stage=el('div',null,'enemy-stage');
     const forecast=el('button',null,'enemy-forecast'),tips=el('div',null,'rule-paper enemy-tips'),hint=el('div',null,'enemy-detail');
-    const stageController=enemyStage(stage,readModel);
+    const stageController=enemyStage(stage,readModel,api);
     tabs.dataset.wheelStrip='';
     left.append(meta,tabs,blurb,list,edit);right.append(sim,summary,notice,preview,stage,el('small','演出は登録素材の試写です。戦闘の進行、状態の付与演出、台詞やボイスは含みません。'));
     sim.append(el('strong','試す状態'),factors,extra,status);

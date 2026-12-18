@@ -28,8 +28,8 @@ start.cmdとnpm startはlaunch.mjsを起動する。親プロセスはコンソ�
 | public/help.js / field-policy.js | 項目説明、入力刻み・範囲・ID重複スコープ |
 | public/reference-fields.js / diagnostic-navigation.js | 参照先リンク、診断位置から編集箇所への移動 |
 | public/source-format.js / sprite-edit.js | 既存の記法を保ったソース反映 |
-| public/add-picker.js | 配列の形式、候補、必須・任意項目と初期ソースの確認。確定後だけ追加する |
-| public/enemy-tables.js / enemy-editor.js / enemy-stage.js | 共有テーブルと条件の解決、行動単位の編集、画像と効果音の試写 |
+| public/add-picker.js | 配列・プロパティ・行動などを候補ごとに一時編集。add-preview は schema.mjs で単一式を構文解析し、下書きやコンパイラには触れない。入れ子の確定は親だけに反映し、最外の確定時だけ通常の保存経路に渡す |
+| public/enemy-tables.js / enemy-editor.js / enemy-stage.js | 共有テーブルと条件の解決、行動単位の編集、画像と効果音の試写。damageEffectPart は通常立ち絵のアンカーと汚れの部位倍率で位置とサイズを再現 |
 | enemy-preview.mjs | 試算用の戦闘参加者を組み立て、本体の行動選択・予告・Tips生成を呼び出す |
 | public/rule-editor.js | 使用・付与・発動条件と効果の編集、日英プレビューの切り替え |
 | public/visual-settings.js | 立ち絵タッチの判定・動作確認と背景切り替えのグラフ操作 |

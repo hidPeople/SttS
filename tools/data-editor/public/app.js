@@ -1,4 +1,4 @@
-import {chooseAddition,arrayChoices} from './add-picker.js';
+import {chooseAddition as openAddition,arrayChoices,propertyChoices} from './add-picker.js';
 import {enemyEditor} from './enemy-editor.js';
 import {ruleEditor} from './rule-editor.js';
 import {visualEditor} from './visual-settings.js';
@@ -162,6 +162,12 @@ function resolveSchema(id, n) {
         s = byShape ?? variants.find(s => s.kind === n?.kind) ?? variants[0] ?? s;
     }
     return s;
+}
+function additionEnvironment() {
+    return {model,api,refs,resolveSchema,defaultSource,optionLabel,catalog,declaration};
+}
+function chooseAddition(title,choices,commit) {
+    openAddition(title,choices,commit,additionEnvironment());
 }
 function defaultSource(id, depth = 0, builders = true) {
     if (depth > 12)
@@ -551,25 +557,14 @@ function field(n, key, context = {}, property, depth = 0) {
                 item.append(field(e.node, referenceKey(e.key, n, declaration) ?? '参照先', ctx, p, depth + 1));
                 body.append(item);
             });
-            const available = (s.properties ?? []).filter(p => !n.entries.some(e => e.key === p.name));
-            if (available.length || s.index) {
-                const add = element('div', undefined, 'controls');
-                const select = element('select');
-                select.setAttribute('aria-label', `${key} の追加項目`);
-                for (const p of available) {
-                    const opt = element('option', `${p.name}${p.optional ? '' : ' (必須)'}`);
-                    opt.value = p.name;
-                    opt.title = explain(p.name, model.schemas[p.schema], p, declaration);
-                    select.append(opt);
-                }
-                if (s.index) {
-                    const opt = element('option', '自由な登録キー');
-                    opt.value = '__custom__';
-                    select.append(opt);
-                }
-                add.append(select);
-                add.append(button('＋ 項目を追加', async () => { const p = available.find(p => p.name === select.value); const name = p?.name ?? await askKey(n, 'newEntry'); if (name === null)
-                    return; const entries = rawEntries(n); entries.push({ key: name, keySource: propertyKey(name), node: { source: defaultSource(p?.schema ?? s.index) } }); await replace(n, objectText(n, entries)); }, 'add'));
+            const available = propertyChoices(s,n,additionEnvironment());
+            if (available.length) {
+                const add = element('button','＋ 項目を追加…','add');
+                add.onclick=()=>chooseAddition(key+' に項目を追加',available,choice=>guard(()=>{
+                    const entries=rawEntries(n);
+                    entries.push({key:choice.key,keySource:propertyKey(choice.key),node:{source:choice.source}});
+                    return replace(n,objectText(n,entries));
+                }));
                 body.append(add);
             }
         }
@@ -1449,8 +1444,8 @@ const buttonDescriptions = {
     '入力内容整合チェック': '型と動作に必要な入力の不足を、本体を書き換えずに確認します。',
     '条件を付ける': 'この文章を条件付きにします。文章はそのまま残り、条件を追加できます。',
     '形式を変更': '比較値の入力型を切り替えます。現在の値は初期値に置き換わります。'
-    ,'＋ 項目を追加': '隣の選択欄で選んだ任意項目を、この設定に追加します。'
-    ,'＋ 要素を追加…': '追加できる候補と内容を確認します。確定するまで下書きには保存しません。'
+    ,'＋ 項目を追加…': '候補を検索し、項目の値を設定します。最初の追加画面で確定するまで下書きには保存しません。'
+    ,'＋ 要素を追加…': '追加候補を選んで値を設定します。最初の追加画面で確定するまで下書きには保存しません。'
     ,'＋ 条件を追加': '実行・表示する状況を絞り込む条件を追加します。複数条件はすべて成立した場合に実行されます。'
     ,'＋ 要因を追加': '選択したイベントに対する文章の設定を追加します。'
     ,'＋ 文章を追加': 'このイベント・条件で表示する文章の候補を追加します。'

@@ -1,4 +1,6 @@
-import {spriteValues,literal} from './sprite-values.js';
+import {portraitGameRect} from './portrait-preview.js';
+import {portraitAnchorPositions} from './portrait-anchors.js';
+import {spriteValues,literal,portraitValues} from './sprite-values.js';
 import {child} from './conversation-fields.js';
 import {soundClips,playClips} from './sound-library.js';
 
@@ -24,11 +26,31 @@ export function drawFrame(ctx,s,img,x,y,time,scale,alpha=1){
     ctx.globalAlpha=1;
 }
 
-export function enemyStage(host,readModel){
+export function stagePlacement(points,part,scales,player) {
+    if(!player)return {x:460,y:100,scale:1};
+    const point=part&&points[part];
+    return point?{...point,scale:scales[part]??1}:{x:118,y:100,scale:1};
+}
+async function stagePortrait(readModel,api){
+    const [poses,layout,ep]=await Promise.all([readModel('characterPortraits'),api('portrait-preview'),readModel('epPresentation')]);
+    const pose=portraitValues('Succubus_normal_idle_1',poses);
+    const img=await image(pose.source);
+    const scale=202/layout.height;
+    const rect=img?portraitGameRect(img,pose,layout):null;
+    const {x,y}=layout.player;
+    const fit=r=>({x:118+(r.x-x)*scale,y:r.y*scale,width:r.width*scale,height:r.height*scale});
+    const defaults=literal(poses.declarations.find(d=>d.name==='DEFAULT_PORTRAIT_EP_POINTS')?.node);
+    const points=portraitAnchorPositions(img?pose:{},defaults,rect&&fit(rect),fit({x:0,y,width:x*2,height:layout.height-y}));
+    const a=points.B1,b=points.B2;
+    if(a&&b)points.B=pose.epPoints?.B1&&!pose.epPoints.B2?a:pose.epPoints?.B2&&!pose.epPoints.B1?b:{x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    const scales=literal(ep.declarations.find(d=>d.name==='PORTRAIT_OVERLAY_STYLE')?.node)?.partScale??{};
+    return {img,rect:rect&&fit(rect),points,scales};
+}
+export function enemyStage(host,readModel,api){
     host.innerHTML='<canvas width="610" height="238"></canvas><div class="cv-line"><button class="primary">▶ 演出を再生</button><button>失敗時</button><button>停止</button><label><input type="checkbox" checked> 効果音</label></div><small></small>';
     const canvas=host.querySelector('canvas'),ctx=canvas.getContext('2d'),note=host.querySelector('small'),sound=host.querySelector('input');
     const [play,fail,stop]=host.querySelectorAll('button');
-    let revision=0,request,ticket,info,rest,models;
+    let revision=0,request,ticket,info,rest,models,portrait;
     const playing=[],delays=[];
     function cancel(){
         revision++;cancelAnimationFrame(ticket);
@@ -38,14 +60,25 @@ export function enemyStage(host,readModel){
     function display(actor,img,ms=0,dx=0){
         ctx.clearRect(0,0,610,238);ctx.textAlign='center';ctx.font='17px sans-serif';ctx.fillStyle='#a9c7e4';
         ctx.fillText('プレイヤー',118,222);ctx.fillText('行動する敵',460,222);
-        ctx.fillStyle='#243d54';ctx.beginPath();ctx.arc(118,68,26,0,Math.PI*2);ctx.roundRect(67,101,102,84,30);ctx.fill();
+        if(portrait?.img){
+            const r=portrait.rect;
+            ctx.save();ctx.beginPath();ctx.rect(0,0,300,204);ctx.clip();
+            ctx.drawImage(portrait.img,r.x,r.y,r.width,r.height);ctx.restore();
+        }else{
+            ctx.fillStyle='#243d54';ctx.beginPath();ctx.arc(118,68,26,0,Math.PI*2);ctx.roundRect(67,101,102,84,30);ctx.fill();
+        }
+        if(ms===0)for(const part of new Set(info.attacks.map(a=>a.part).filter(Boolean))){
+            const p=portrait.points[part];if(!p)continue;
+            ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.stroke();
+            ctx.fillStyle='#ffbdd5';ctx.fillText(part,p.x+22,p.y+6);
+        }
         if(img)drawFrame(ctx,actor,img,460+dx,102,ms,Math.min(1.6,198/actor.displayHeight));
         else ctx.fillText(info.fallback,460,105);
     }
     async function run(start,failed=false){
         cancel();const token=revision;
-        models??=Promise.all(['enemySprites','sprites','soundEffects'].map(readModel));
-        const [actors,sprites,se]=await models;
+        models??=Promise.all([...['enemySprites','sprites','soundEffects'].map(readModel),stagePortrait(readModel,api).catch(()=>({points:{},scales:{}}))]);
+        const [actors,sprites,se,pose]=await models;portrait=pose;
         if(token!==revision)return;
         let actor=sheet(actors,'ENEMY_SPRITES',info.sprite);
         if(!actor.source)actor=sheet(actors,'ENEMY_SPRITES',info.fallback);
@@ -66,6 +99,7 @@ export function enemyStage(host,readModel){
         let at=0;
         for(const a of failed?[]:info.attacks){
             const fx=defs[a.type];if(!fx?.spriteIds?.length)continue;
+            const {x,y,scale}=stagePlacement(portrait.points,a.part,portrait.scales,a.target==='player');
             cue(a.sound,at);
             const count=fx.count?Math.min(fx.count.max,Math.max(1,Math.ceil(a.amount/fx.count.amountPerSprite))):1;
             let length=0;
@@ -75,12 +109,15 @@ export function enemyStage(host,readModel){
                 const ms=1000*s.frameCount/s.frameRate;
                 const end=Math.max(ms,fx.motion?.duration??0)+(fx.finish?.duration??0);
                 length=Math.max(length,end);
-                tracks.push({s,at,ms,end,fx,x:(a.target==='player'?118:460)+(Math.random()-.5)*2*(fx.scatter?.x??0),
-                    y:100+(Math.random()-.5)*2*(fx.scatter?.y??0)});
+                tracks.push({s,at,ms,end,fx,scale,x:x+(Math.random()-.5)*2*(fx.scatter?.x??0)*scale,
+                    y:y+(Math.random()-.5)*2*(fx.scatter?.y??0)*scale});
             }
             at+=length;
         }
         note.textContent=(img?'':'敵画像なし · ')+(tracks.length?'攻撃素材 '+[...new Set(info.attacks.map(a=>a.type))].join(' / '):'攻撃素材なし')+(layers.length?'　♪ '+layers.map(l=>l.sound).join(' + '):'');
+        for(const part of new Set(info.attacks.map(a=>a.part).filter(Boolean))){
+            note.textContent+='　ダメージ演出 '+part+(portrait.points[part]?' · '+Math.round((portrait.scales[part]??1)*100)+'%':'（位置を取得できません）');
+        }
         if(!start)return;
         const [imgs,clips]=await Promise.all([Promise.all(tracks.map(t=>image(t.s.source))),
             sound.checked?soundClips(layers.map(l=>l.sound),se):[]]);
@@ -95,13 +132,13 @@ export function enemyStage(host,readModel){
             if(token!==revision)return;
             const time=Math.max(0,t-t0);
             display(actor,img,time,0);
-            tracks.forEach(({at,s,end,ms,x,y,fx},i)=>{
+            tracks.forEach(({at,s,end,ms,x,y,fx,scale},i)=>{
                 const age=time-at;
                 if(age<0||age>=end)return;
                 const fade=fx.finish?Math.min(1,(end-age)/fx.finish.duration):1;
                 const p=fx.motion?Math.sin(Math.min(1,age/fx.motion.duration)*Math.PI/2):0;
-                drawFrame(ctx,s,imgs[i],x,y-p*s.displayHeight*(fx.motion?.distanceRatio??0),Math.min(ms-.01,age),
-                    1+(1-fade)*((fx.finish?.scaleMultiplier??1)-1),fade*fx.alpha);
+                drawFrame(ctx,s,imgs[i],x,y-p*scale*s.displayHeight*(fx.motion?.distanceRatio??0),Math.min(ms-.01,age),
+                    scale*(1+(1-fade)*((fx.finish?.scaleMultiplier??1)-1)),fade*fx.alpha);
             });
             if(time<Math.max(1350,at))ticket=requestAnimationFrame(tick);else rest();
         }

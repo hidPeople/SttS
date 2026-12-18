@@ -246,7 +246,7 @@ const GRUNT_DEFINITION: EnemyDefinition = {
       id: 'irrumatio', label: l('Irrumatio', 'イラマチオ'),
       effects: [
         effect('epDamage', 'player', 1, { attackAttribute: 'love', epDamageParts: ['M'] }),
-        effect('hpDamage', 'player', 2, { attackAttribute: 'blackLove' }),
+        effect('hpDamage', 'player', 2, { attackAttribute: 'blackLove', damageEffectPart: 'M' }),
         effect('epDamage', 'self', 7, { attackAttribute: 'love' }),
       ],
       conditions: hasInsertedM,
@@ -335,7 +335,7 @@ const GRUNT_DEFINITION: EnemyDefinition = {
       id: 'lustfulIrrumatio', label: l('Lustful irrumatio', '欲情高速イラマ'),
       effects: [
         effect('epDamage', 'player', 1, { attackAttribute: 'love', epDamageParts: ['M'] }),
-        effect('hpDamage', 'player', 2, { attackAttribute: 'blackLove' }),
+        effect('hpDamage', 'player', 2, { attackAttribute: 'blackLove', damageEffectPart: 'M' }),
         effect('epDamage', 'self', 10, { attackAttribute: 'love' }),
       ],
       conditions: hasInsertedM,

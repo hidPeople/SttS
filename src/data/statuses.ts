@@ -750,7 +750,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
         order: 40,
         effects: [
           effect('addCardToHand', 'player', 1, { cardId: 'purge', cardAddVariant: 'purgeForStatusOwner' }),
-          effect('hpDamage', 'player', 2, { attackAttribute: 'mucus' }),
+          effect('hpDamage', 'player', 2, { attackAttribute: 'mucus', damageEffectPart: 'M' }),
         ],
         visuals: ['addCardFromPlayerFadeIn'],
         flavors: {

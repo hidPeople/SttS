@@ -20,7 +20,7 @@ export type EffectKind =
   | 'transformGeneratedCards' // 手札の生成由来カードをcardIdへ変換。player専用、amount=0。
   | 'chooseEffect' // choicesから1つ実行。growthUses回まで、未選択効果の倍率を1段増やす。player専用、amount=0。
   | 'clearConnections' // 対象敵のconnectionPartsにある挿入・侵入を解除。amount=0。
-  | 'hpDamage' // ダメージ: target=対象, amount>=0; options: attackAttribute, percentOf, randomAmount, perStack。
+  | 'hpDamage' // ダメージ: target=対象, amount>=0; options: attackAttribute, damageEffectPart, percentOf, randomAmount, perStack。
   | 'epDamage' // 快感値付与: target=対象, amount>=0（小数可、全倍率適用後に切捨て）; options: epDamageParts/epDamagePartMode, attackAttribute, percentOf, randomAmount, perStack。
   | 'hpHeal' // HP回復: target=対象, amount>=0; options: percentOf, randomAmount, perStack。最大HPまで回復。
   | 'epHeal' // 快感値減少: target=対象, amount>=0; options: percentOf, randomAmount, perStack。下限0。プレイヤーEPがEPReserveを下回るとReserveも同値へ減少。
@@ -282,6 +282,7 @@ export interface EffectDefinition {
   statusGroup?: string; // exclusiveGroup名。status は amount 段階上げ、removeStatus はグループを解除。status と排他。
   stacks?: number; // status用: 正の整数。省略時は計算済みamountを付与数とする。
   attackAttribute?: AttackAttribute; // 攻撃演出の属性。strike/slash/slice/love/blackLove/mucus/aphrodisiacMucus。
+  damageEffectPart?: EpDamagePart; // プレイヤーへのhpDamageの攻撃演出位置。省略時は従来の中央。快感値や感度計算には影響しない。
   epDamageParts?: EpDamagePart[]; // 快感値付与の部位: A/B/C/V/M。複数指定可。
   epDamagePartRules?: { conditions: ConditionDefinition[]; parts: EpDamagePart[] }[]; // 最初に条件が一致した部位を使用。未一致なら通常の部位設定を使用。
   epDamagePartMode?: EpDamagePartMode; // static=指定部位 / actorIntruded=実行主体の侵入部位 / lastPlayerEpDamageParts=プレイヤーが直前に快感を受けた部位。

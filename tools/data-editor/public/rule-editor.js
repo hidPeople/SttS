@@ -18,6 +18,7 @@ const labels={
     epDamageTakenMultiplier:'受ける快感値',hpDamageTakenMultiplier:'受けるダメージ',epMaxMultiplier:'最大EP',
     starter:'初期',common:'コモン',uncommon:'アンコモン',rare:'レア',event:'イベント',none:'消費なし',one:'1つ消費',allWhileEnergy:'エナジーの限り消費'
 };
+export const damagePositions=[['','指定なし（中央）'],['M','M · 口'],['B','B · 胸'],['C','C'],['V','V'],['A','A']];
 export const label=k=>labels[k]??k;
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const row=()=>el('div',null,'cv-line');
@@ -185,6 +186,11 @@ export function ruleControls({model,def,catalog,write,save,detail,pending,schedu
     function options(area,n,kind,type) {
         const isEffect=type==='effect',opt=n.args?.[isEffect?3:2]??(!n.args?n:null);
         const set=(k,v)=>opt?patch(opt,k,v):write(n,()=>n.source.slice(0,-1).trimEnd().replace(/,$/,'')+', '+sourceValue({[k]:v})+')');
+        if(isEffect&&kind==='hpDamage'&&(n.args?.[1]??child(n,'target'))?.value==='player'){
+            const position=named('ダメージ演出の位置',select('ダメージ演出の位置',damagePositions,child(opt,'damageEffectPart')?.value??'',v=>set('damageEffectPart',v||undefined)));
+            position.append(el('small','Mは汚れと同じ縮小率。数値や感度は変わりません。'));
+            area.append(position);
+        }
         if(enemy&&isEffect&&['hpDamage','epDamage'].includes(kind)){
             const attrs=[['','行動の標準'],['strike','打撃'],['slice','斬撃'],['slash','スラッシュ'],['love','ハート'],['blackLove','黒ハート'],['mucus','粘液'],['aphrodisiacMucus','媚毒粘液']];
             area.append(named('攻撃演出',select('攻撃演出',attrs,child(opt,'attackAttribute')?.value??'',v=>set('attackAttribute',v||undefined))));
@@ -217,7 +223,7 @@ export function ruleControls({model,def,catalog,write,save,detail,pending,schedu
         for(const [k,title] of [['statuses','statuses'],['relicIds','relics'],['epDamageParts',null],['parts',null],['connectionParts',null]]){
             const a=child(opt,k);if(!a?.items)continue;
             const line=row(),items=a.items.map(e=>e.value);
-            line.append(el('small',title?(k==='statuses'?'いずれかの状態':'レリック'):'部位'));
+            line.append(el('small',title?(k==='statuses'?'いずれかの状態':'レリック'):k==='epDamageParts'?'刺激部位（快感値）':'部位'));
             for(const id of items)line.append(btn((choices(title).find(c=>c[0]===id)?.[1]??id)+' ×',()=>set(k,items.filter(x=>x!==id))));
             const addable=title?choices(title):(k==='connectionParts'?['V','A','M']:['V','A','B','C','M']).map(v=>[v,v]);
             line.append(select('追加',[['','＋ 追加'],...addable.filter(([id])=>!items.includes(id))],'',v=>v&&set(k,[...items,v])));
@@ -245,7 +251,10 @@ export function ruleControls({model,def,catalog,write,save,detail,pending,schedu
             const entries=kinds.map(option=>{
                 const [kind,caption]=Array.isArray(option)?option:[option,label(option)];
                 const source=ruleSeed(type,kind,choices('statuses')[0]?.[0],choices(kind==='relic'?'relics':'cards')[0]?.[0],'choice'+i,enemy);
-                return {id:kind,title:caption,source,description:title+' に追加します。数値・対象などは追加後に調整できます。'};
+                const schemaId=arr?.schema??model.schemas[parent.schema]?.properties?.find(p=>p.name===key)?.schema;
+                const schema=model.schemas[schemaId];
+                const list=schema?.element?schema:schema?.variants?.map(id=>model.schemas[id]).find(s=>s.element);
+                return {id:kind,title:caption,key,schema:list?.element,source,description:title+' の内容を設定してください。'};
             });
             chooseAddition(title,entries,({source})=>{
                 if(arr)write(arr,()=>arraySource([...items,{source}],arr,model.source));

@@ -19,7 +19,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { analyze, contracts, contractChanges, dataFiles, diagnostics, hash, programFor, mergeProperties, formatSource } from './schema.mjs';
+import { additionTree, analyze, contracts, contractChanges, dataFiles, diagnostics, hash, programFor, mergeProperties, formatSource } from './schema.mjs';
 import { ensureRequirements, inspectModel } from './semantics.mjs';
 import { editLiteral, numericEdits, referenceSignature } from './literal-edit.mjs';
 import { updateLiteralModel } from './public/field-policy.js';
@@ -263,6 +263,10 @@ const server = http.createServer(async (req, res) => {
             }
             if (req.method !== 'POST')
                 return json(res, { error: '未対応の操作です。' }, 404);
+            if (url.pathname === '/api/add-preview') {
+                const { source } = await body(req);
+                return json(res, additionTree(source));
+            }
             if (url.pathname === '/api/enemy-preview') {
                 const input=await body(req);
                 if(input.initial)ensureProgram();

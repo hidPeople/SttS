@@ -256,6 +256,7 @@ export function effect(
     statusGroup: options.statusGroup,
     stacks: options.stacks,
     attackAttribute: options.attackAttribute,
+    damageEffectPart: options.damageEffectPart,
     epDamageParts: options.epDamageParts,
     epDamagePartRules: options.epDamagePartRules,
     epDamagePartMode: options.epDamagePartMode,
