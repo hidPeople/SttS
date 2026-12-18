@@ -20,8 +20,8 @@ export const CRAYON_ANIMATION: CrayonAnimationConfig = {
 
 /** 手札の背面で流れるターン表示。速度は論理px/秒。正で右、負で左、0で停止。 */
 export const HAND_BACKGROUND = {
-  backPlayerColor: '#173d78',
-  backEnemyColor: '#7b1f2a',
+  backPlayerColor: '#4e7cc1',
+  backEnemyColor: '#ca6873',
   backAlpha: 0.85, // 奥の煙の不透明度（0～1）
   frontPlayerColor: '#173d78',
   frontEnemyColor: '#7b1f2a',
