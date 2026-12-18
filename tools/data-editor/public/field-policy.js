@@ -5,6 +5,10 @@ export function isColorField(key, declaration) {
         || declaration === 'CARD_FRAME' && key === 'background';
 }
 export function numericPolicy(key, context = {}) {
+    if (context.declaration==='ENCOUNTER_RULES') {
+        if (key==='threatPower') return {step:0.1,min:0,max:8};
+        if (key==='maxEnemies') return {step:1,min:1,max:3,integer:true};
+    }
     if (context.declaration === 'MARKED_SENSITIVITY_MULTIPLIER' || key === 'MARKED_SENSITIVITY_MULTIPLIER') return { step: 0.1, min: 1 };
     if (['ENEMY_AFTERSHOCKS_OVERLOAD', 'CONVERSATION_EVENTS'].includes(context.declaration) && key === 'stacks') return { step: 1, min: 1, integer: true };
     if (context.declaration === 'SE_MIX' && ['gain','repeatGain'].includes(key)) return { step: 0.01, min: 0 };

@@ -419,6 +419,12 @@ const GRUNT_DEFINITION: EnemyDefinition = {
   ],
 };
 
+/** 通常戦闘のみ。残り危険度に収まる敵を1体ずつ抽選し、巨大な敵は単独で出現する。 */
+export const ENCOUNTER_RULES = {
+  threatPower: 2, // 抽選の重み = 各敵の危険度の累乗。0で均等、1で比例、2で2乗。0～8。
+  maxEnemies: 3, // 通常戦闘の最大出現数。1～3。イベント・再挑戦は固定編成。
+};
+
 export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
   ForcedOrgasmMachine: {
     id: 'ForcedOrgasmMachine',

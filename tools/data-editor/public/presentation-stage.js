@@ -83,8 +83,8 @@ export async function stage(o,entranceState){
     }
     const related=key=>key===group?c:literal(o.model.declarations.find(d=>d.name===key)?.node);
     const bgName='background/'+layout.backgrounds.fallback;
-    const needBody=['BLOCK_PRESENTATION','PLAYER_PORTRAIT_FLASH','BATTLE_ENTRANCE'].includes(group);
-    const needEnemy=['PORTRAIT_IDLE_MOTION','BATTLE_ENTRANCE','BATTLE_ACTION_TIMING','ENEMY_INTENT_TEXT','ENEMY_INTENT_COLORS','CARD_HOVER'].includes(group);
+    const needBody=['EP_HEART_EFFECT','PORTRAIT_SIGIL_EFFECT','BLOCK_PRESENTATION','PLAYER_PORTRAIT_FLASH','BATTLE_ENTRANCE'].includes(group);
+    const needEnemy=['EP_HEART_EFFECT','PORTRAIT_IDLE_MOTION','BATTLE_ENTRANCE','BATTLE_ACTION_TIMING','ENEMY_INTENT_TEXT','ENEMY_INTENT_COLORS','CARD_HOVER'].includes(group);
     const needCard=['CARD_TACTICS_UI','CARD_HOVER','CARD_INSPECTION'].includes(group);
     const [bg,body,portraits,enemy,art]=await Promise.all([
         picture(bgName),needBody&&picture('character/Succubus_normal_idle_1.png'),needBody&&o.readModel('characterPortraits'),
@@ -118,8 +118,14 @@ export async function stage(o,entranceState){
         ctx.restore();
     }
     let scene;
-    const preview={o,ctx,layout,controls,background,foe,card,choices,slider,related,restart:()=>replay()};
-    if(['PLAYER_PORTRAIT_HOVER','PLAYER_PORTRAIT_RENDERING','PORTRAIT_IDLE_MOTION'].includes(group)){
+    const preview={o,body,placement,portraits,ctx,layout,controls,background,foe,card,choices,slider,related,restart:()=>replay()};
+    if(group==='CRAYON_ANIMATION'){
+        scene=await (await import('./effect-preview.js')).crayonStage(preview);
+    }else if(group==='ENCOUNTER_RULES'){
+        scene=await (await import('./encounter-preview.js')).encounterStage(preview);
+    }else if(['ICON_APPEARANCE','EP_HEART_EFFECT','PORTRAIT_SIGIL_EFFECT'].includes(group)){
+        scene=await (await import('./effect-preview.js')).effectStage(preview);
+    }else if(['PLAYER_PORTRAIT_HOVER','PLAYER_PORTRAIT_RENDERING','PORTRAIT_IDLE_MOTION'].includes(group)){
         scene=await portraitStage(preview);
         if(!o.alive())return;
     }else if(group==='CARD_TACTICS_UI')scene=tacticsStage(preview);
@@ -258,6 +264,7 @@ export async function stage(o,entranceState){
     }else{
         scene=portraitScene({ctx,c,group,choices,slider,body,placement,background});
     }
+    if(!o.alive())return;
     view.append(el('small','動作見本 · 試作用のボタンやスライダーは保存されません。配置・文字・素材は一部簡略表示です。'));
     replay=clock(o,canvas,scene);
 }

@@ -9,6 +9,11 @@ const row=()=>el('div','','studio-fields');
 const groupNode=(model,key)=>model.declarations.find(d=>d.name===key)?.node;
 const entranceState={count:3};
 const labels={
+    CRAYON_ANIMATION:'redrawDuration 描き替え時間（秒）',
+    ENCOUNTER_RULES:'threatPower 危険度の指数（0～8）|maxEnemies 最大出現数（1～3）',
+    EP_HEART_EFFECT:'singlePartMaxCount 1部位時の上限|multiPartMaxCount 複数部位時の各上限|size 幅(px);burstRadius 広がる距離(px)|fanAngle 放射角度(度)|curveHeight 吸収時の弧(px);travelDuration 到着まで(ms)|burstEnd 放射終了の割合|burstEndVariation 終了のばらつき',
+    PORTRAIT_SIGIL_EFFECT:'widthRatio 立ち絵幅に対する割合|duration 表示時間(ms)|expansion 最終倍率|alpha 最大の濃さ',
+    ICON_APPEARANCE:'relicActivation.scale 拡大倍率|relicActivation.growDuration 拡大(ms)|relicActivation.glowRiseDuration 点灯(ms)|relicActivation.glowHoldDuration 維持(ms)|relicActivation.glowFadeDuration 減光(ms)|relicActivation.shrinkDuration 縮小(ms);relicGlow.color 発光色|relicGlow.spread 光の幅(px)|relicGlow.angularSamples 光の方向数|relicGlow.idleStrength 通常の強さ|relicGlow.activeStrength 発動時の強さ;statusCounter.offsetX 横補正(px)|statusCounter.offsetY 縦補正(px)|statusCounter.fontSize 文字(px)|statusCounter.stackPrefix 個数の接頭辞|statusCounter.turnPrefix ターンの接頭辞|maxDisplayedStacks スタック上限|imageCountStrokeColor 数字の縁の色|imageCountStrokeWidth 縁の幅;relicCounter.offsetX 横補正(px)|relicCounter.offsetY 縦補正(px)|relicCounter.fontSize 文字(px)|relicCounter.textColor 文字色|relicCounter.backgroundColor 背景色|relicRewardSize 報酬サイズ(px)|relicRewardFontSize 報酬文字(px);Status.fallbackColor 状態の色|Status.borderColor 枠色|Status.borderAlpha 枠の濃さ|Status.fontSize 文字(px)|Status.compactFontSize 小文字(px);Relic.fallbackColor レリックの色|Relic.borderColor 枠色|Relic.borderAlpha 枠の濃さ|Relic.fontSize 文字(px)|Relic.compactFontSize 小文字(px);borderWidth 枠の幅|textColor 文字色|fallbackTextLength 代替文字数|compactCountThreshold 小文字の境界',
     PORTRAIT_IDLE_MOTION:'breathPeriodMs 呼吸周期(ms)|breathHeight 上下幅(px);accentMinIntervalMs 最短間隔(ms)|accentMaxIntervalMs 最長間隔(ms);enemyConnectionDistance 敵の移動(px)|connectionLeadMs 敵が先に動く時間(ms)|connectionDistance 味方の移動(px);aftershockDistance 上下幅(px)|aftershockMaxRateStacks 最速になるスタック数|aftershockMaxRate 最大頻度(倍)',
     PLAYER_PORTRAIT_RENDERING:'transitionDuration 切り替え全体(ms)|smoothingPixels 平滑化幅(px)',
     PLAYER_PORTRAIT_HOVER:'delayMs マウスを重ねる・外す待ち時間(ms)',
@@ -30,6 +35,9 @@ const labels={
     RIBBON_HUD:'blockTextColor 数値|retainedBlockTextColor 維持時の数値|blockRowHeight 段の高さ|blockRowGap 段間|blockTopOffset 上端補正|shieldOffsetX 盾の横補正;epFlex.frame 外枠の膨張|epFlex.frameContraction 外枠の収縮|epFlex.liquid 内側の変位|epFlex.idleMin 最小振幅|epFlex.idleMax 最大振幅|epFlex.idleSpread 横への伸び|epFlex.idleTempo.slow 低速係数|epFlex.idleTempo.fast 高速係数|epFlex.idleTempo.fastBpm 高速の基準BPM;enemyReleaseDuration 放出の基準（ms）|enemyEjection.streamCount 本数|enemyEjection.streamWidth 太さ|enemyEjection.dropletCount 雫の数|enemyEjection.dropletRadius 雫の半径|enemyEjection.reach 飛距離|enemyEjection.spread 広がり'
 };
 const captions={
+    ENCOUNTER_RULES:['危険度が高い敵ほど選ばれやすくする'],
+    ICON_APPEARANCE:['レリックが発動するとき','光の広がり','状態異常の右上表示','レリックのカウンターと報酬','画像がない状態異常','画像がないレリック','代替表示の共通設定'],
+    EP_HEART_EFFECT:['1回で飛ぶハート','飛び出す方向と軌道','演出の長さとタイミング'],
     PORTRAIT_IDLE_MOTION:['呼吸','接続・余韻の発生間隔','接続中の動き','絶頂余韻'],
     NOVEL_AUTO:['ページを送るまで','文字ごとの換算'],
     CARD_TACTICS_UI:['カードの選択画面','選択・予約の発光','捨て札から手札へ','カード変換'],
@@ -55,6 +63,7 @@ function inputField(o,container,node,key,title,changed,assetNames){
         if(numeric){
             input.type='number';
             const policy=numericPolicy(key,{declaration:o.group});
+            if(o.group==='ENCOUNTER_RULES'){input.min=policy.min;input.max=policy.max;}
             input.step=policy.integer?1:Math.min(policy.step||1,10**-(String(value).split('.')[1]?.length??0));
         }
         input.value=value;
@@ -64,6 +73,7 @@ function inputField(o,container,node,key,title,changed,assetNames){
     const update=()=>{
         const current=read();
         if(numeric&&!Number.isFinite(current))return false;
+        if(o.group==='ENCOUNTER_RULES'&&(current<Number(input.min)||current>Number(input.max)||(key==='maxEnemies'&&!Number.isInteger(current))))return false;
         if(color)output.textContent=input.value;
         if(current!==last){changed(current);o.update();last=current;}return true;
     };

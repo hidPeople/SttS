@@ -74,6 +74,7 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
       stage: int(r.stage, d.stage, 1), battleIndex: int(r.battleIndex),
       eventBattleId: r.eventBattleId === undefined ? undefined : known(EVENT_BATTLES, r.eventBattleId) ? r.eventBattleId : bad(undefined),
       deckIds: ids(r.deckIds, CARD_DEFINITIONS, d.deckIds), relicIds: savedRelics(r.relicIds, d.relicIds),
+      ...(r.encounterThreat != null ? { encounterThreat: int(r.encounterThreat, 1, 1) } : {}),
       encounterEnemyIds: ids(r.encounterEnemyIds, ENEMY_DEFINITIONS).slice(0, MAX_ENCOUNTER_ENEMIES),
       portraitMarks: savedPortraitMarks(r.portraitMarks),
       playerHp: num(r.playerHp, d.playerHp), playerEp: num(r.playerEp), playerOrgasmCount: int(r.playerOrgasmCount),

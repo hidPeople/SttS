@@ -24,6 +24,9 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     });
     await fs.cp(path.join(repo, 'src'), path.join(root, 'src'), { recursive: true });
     await fs.copyFile(path.join(repo, 'tsconfig.json'), path.join(root, 'tsconfig.json'));
+    await fs.mkdir(path.join(root,'assets/ui'),{recursive:true});
+    for(const name of ['crayon-strokes.json','end-turn-brush.json','crayon-coverage.webp','menu-paper.webp'])
+        await fs.copyFile(path.join(repo,'assets/ui',name),path.join(root,'assets/ui',name));
     await fs.mkdir(tool, { recursive: true });
     await fs.copyFile(path.join(repo, 'tools/gallery-thumbnail.mjs'), path.join(root, 'tools/gallery-thumbnail.mjs'));
     for (const entry of await fs.readdir(path.join(repo, 'tools/data-editor'), { withFileTypes: true })) {
@@ -66,11 +69,15 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
             await checkModule(new URL(match[1], moduleUrl).href);
         }
     }
+    for(const file of ['crayon-coverage.webp','menu-paper.webp'])
+        assert.equal((await fetch(url+'/asset?name='+file)).headers.get('content-type'),'image/webp');
+    for(const name of ['shared/crayonMaterial.js','assets/ui/crayon-strokes.json','assets/ui/end-turn-brush.json','assets/ui/crayon-coverage.webp','assets/ui/menu-paper.webp','models/renderResolution'])
+        await checkModule(url+'/'+name);
     await checkModule(url + '/app.js');
     await checkModule(url + '/shared/portraitTouch.js');
     await checkModule(url + '/rule-editor.js');
     await checkModule(url + '/visual-settings.js');
-    for(const resource of ['presentation-studio.js','presentation-stage.js','presentation-extras.js','presentation-canvas.js','shared/portraitIdle.js','src/models/relicLayout.mjs','shared/cardHover.js','shared/battlePresentation.js','shared/ribbonDrawing.js','shared/ribbonMotion','data/ui','data/battlePresentation'])
+    for(const resource of ['presentation-studio.js','presentation-stage.js','effect-preview.js','encounter-preview.js','shared/epHeartMotion.js','shared/encounter.js','presentation-extras.js','presentation-canvas.js','shared/portraitIdle.js','src/models/relicLayout.mjs','shared/cardHover.js','shared/battlePresentation.js','shared/ribbonDrawing.js','shared/ribbonMotion','data/ui','data/battlePresentation'])
         await checkModule(url+'/'+resource);
     await checkModule(url + '/shared/conversationTransition.js');
     await checkModule(url + '/data/conversationTransitions');

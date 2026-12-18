@@ -402,8 +402,21 @@ const server = http.createServer(async (req, res) => {
         }
         if (req.method !== 'GET')
             return json(res, { error: '未対応の操作です。' }, 405);
+        // Browser equivalents of the JSON and asset imports used by the shared crayon renderer.
+        if (['/assets/ui/crayon-strokes.json','/assets/ui/end-turn-brush.json'].includes(url.pathname)) {
+            const data = JSON.parse(await fs.readFile(path.join(root,url.pathname),'utf8'));
+            res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});
+            res.end('export default '+JSON.stringify(data));return;
+        }
+        if (['/assets/ui/crayon-coverage.webp','/assets/ui/menu-paper.webp','/models/renderResolution'].includes(url.pathname)) {
+            res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});
+            res.end(url.pathname==='/models/renderResolution'?'export const renderScale=1':'export default '+JSON.stringify('/asset?name='+path.basename(url.pathname)));return;
+        }
         const sharedModules = {
+            '/shared/crayonMaterial.js':'src/ui/crayonMaterial.ts',
             '/shared/battlePresentation.js': 'src/models/battlePresentation.ts',
+            '/shared/encounter.js': 'src/models/encounter.ts',
+            '/shared/epHeartMotion.js': 'src/models/epHeartMotion.ts',
             '/shared/portraitIdle.js': 'src/models/portraitIdle.ts',
             '/shared/cardHover.js': 'src/models/cardHover.ts',
             '/shared/ribbonDrawing.js': 'src/ui/ribbonDrawing.ts',
@@ -462,11 +475,11 @@ const server = http.createServer(async (req, res) => {
         }
         if (url.pathname === '/asset') {
             const asset = url.searchParams.get('name');
-            if (!asset || asset!=='ui/Sigil.png' && asset!=='overlay/HandBackground.png' && !/^overlay\/title_smog[0-9]+\.png$/.test(asset) && !/^(?:(?:character|background|event|card)\/)?[^/\\:]+\.(png|webp|jpg|jpeg)$/i.test(asset))
+            if (!asset || !/^ui\/(?:Sigil|heart\d+)\.png$/.test(asset) && !/^icon\/(?:Relic|Status)\/[\w-]+\.png$/.test(asset) && asset!=='overlay/HandBackground.png' && !/^overlay\/title_smog[0-9]+\.png$/.test(asset) && !/^(?:(?:character|background|event|card)\/)?[^/\\:]+\.(png|webp|jpg|jpeg)$/i.test(asset))
                 throw Error('画像ファイル名が不正です。');
             const folder = path.dirname(asset);
             const thumbnail = url.searchParams.has('thumbnail') && ['event','background'].includes(folder);
-            const dir = folder === '.' ? 'assets/sprite' : thumbnail ? 'assets/image/gallery-thumbnails' : 'assets/image';
+            const dir = ['crayon-coverage.webp','menu-paper.webp'].includes(asset) ? 'assets/ui' : folder === '.' ? 'assets/sprite' : thumbnail ? 'assets/image/gallery-thumbnails' : 'assets/image';
             const assetRoot = await fs.realpath(path.join(root, dir, folder));
             const file = await fs.realpath(path.join(assetRoot, thumbnail ? path.parse(asset).name + '.webp' : path.basename(asset)));
             if (!file.startsWith(`${assetRoot}${path.sep}`))
@@ -489,7 +502,7 @@ const server = http.createServer(async (req, res) => {
         allowed['/conversation-preview.js'] = ['conversation-preview.js', 'text/javascript'];
         allowed['/conversation-fields.js'] = ['conversation-fields.js', 'text/javascript'];
         allowed['/data-overview.js'] = ['data-overview.js', 'text/javascript'];
-        for (const name of ['presentation-studio','presentation-stage','presentation-canvas','presentation-extras','presentation-values','presentation-bindings'])
+        for (const name of ['presentation-studio','presentation-stage','encounter-preview','effect-preview','presentation-canvas','presentation-extras','presentation-values','presentation-bindings'])
             allowed['/'+name+'.js'] = [name+'.js','text/javascript'];
         // Imports of the shared drawing modules use local preview data, never executable draft source.
         for (const name of ['/data/battlePresentation','/data/ui'])

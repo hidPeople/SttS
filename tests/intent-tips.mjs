@@ -241,3 +241,18 @@ test('a relic multiplier that rounds away produces no breakdown, even for fracti
   describe(action, 'en');
   assert.deepEqual(s.damage, Array(2).fill(['Pleasure +4', 'Stimulated areas: mouth\nSensitivity multiplier: None']));
 });
+
+test('enemy identifiers remain plain in gauges and multi-target Tips without hiding genuine part codes',()=>{
+  for(const [lang,name] of [['ja','下級兵'],['en','Grunt ']])for(const code of 'ABC'){
+    const label=name+code;
+    for(const bar of ['HP','EP']){
+      const body=label+' '+bar+': 10/20\n(V)';
+      const spans=tipSpans(body,new Set(),lang,[],[],[label]);
+      assert.equal(spans.map(s=>s.text).join(''),body);
+      assert.deepEqual(spans.filter(s=>s.term?.startsWith('part:')).map(s=>s.term),['part:V']);
+    }
+    const body=label+' +10 (B)';
+    const spans=tipSpans(body,new Set(),lang,[],[{start:label.length+1,end:label.length+4,description:'test'}],[label]);
+    assert.deepEqual(spans.filter(s=>s.term).map(s=>s.term),['inline:0','part:B']);
+  }
+});

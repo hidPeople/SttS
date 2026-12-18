@@ -136,7 +136,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
     const icon = heading && this.iconTerm ? tipHeadingIcon(this.iconTerm) : undefined;
     const excluded = new Set(this.excluded);
     // An action can have the exact same name as a status it applies.
-    for (const span of heading && !context?.intent ? tipSpans(heading[1], new Set()) : []) {
+    for (const span of heading && !context?.intent ? tipSpans(heading[1], new Set(), undefined, [], [], context?.enemyLabels) : []) {
       if (!span.term) continue;
       excluded.add(span.term);
     }
@@ -159,7 +159,7 @@ export class TipPanel extends Phaser.GameObjects.Container {
         gapBefore: 0,
       });
     }
-    appendBody(body, !!heading, section => this.context ? tipSpans(section, excluded, undefined, relatedCards, this.inlineTips) : [{ text: section }]);
+    appendBody(body, !!heading, section => this.context ? tipSpans(section, excluded, undefined, relatedCards, this.inlineTips, context?.enemyLabels) : [{ text: section }]);
     if (this.defeatMark) {
       const [title, ...rest] = this.defeatMark.text.split('\n');
       const term = this.defeatMark.memory ? 'memory:' + this.defeatMark.memory : undefined;

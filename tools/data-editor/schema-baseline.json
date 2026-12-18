@@ -321,6 +321,7 @@
     "maleInsertFallbackAReaction()": "function maleInsertFallbackAReaction(): EnemyReactionRule ",
     "sexToyRubOneReaction()": "function sexToyRubOneReaction(): EnemyReactionRule ",
     "const GRUNT_DEFINITION": "EnemyDefinition",
+    "const ENCOUNTER_RULES": "{ threatPower: number; maxEnemies: number; }",
     "const ENEMY_DEFINITIONS": "Record<string, EnemyDefinition>",
     "const hasInsertedAV": "import(\"C:/Git/repos/SttS/src/models/types\").ConditionDefinition[]",
     "const hasInsertedM": "import(\"C:/Git/repos/SttS/src/models/types\").ConditionDefinition[]",

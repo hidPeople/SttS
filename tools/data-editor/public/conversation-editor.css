@@ -68,9 +68,10 @@ main.cv-mode.cv-code{grid-template-columns:190px minmax(0,1fr) minmax(290px,24vw
 .cv-field small{font-variant-numeric:tabular-nums}
 .cv-editor .cv-section .cv-line{align-items:center}
 
-.outline-row{display:flex;gap:3px;align-items:stretch;margin-top:8px}
-aside .outline-row .group{margin-top:0;flex:1;min-width:0}
-aside .outline-row .outline-toggle{width:28px;padding:0;text-align:center;color:var(--accent)}
+.outline-row{margin-top:8px}
+aside .outline-row .group{position:relative;display:block;width:100%;margin-top:0;min-width:0}
+aside .outline-row .group[aria-expanded]::before{content:"";position:absolute;left:-7px;top:14px;border:3px solid transparent;border-left:4px solid var(--accent);pointer-events:none}
+aside .outline-row .group[aria-expanded=true]::before{transform:rotate(90deg);transform-origin:2px 3px}
 .outline-row small{overflow-wrap:anywhere}
 .se-panel section,.priority-panel{padding:12px;background:#152331;border:1px solid var(--border);border-radius:10px}
 .se-panel section{position:sticky;top:0;z-index:2;max-height:48vh;overflow:auto}
@@ -187,3 +188,8 @@ dialog.add-picker{width:min(900px,94vw);max-width:94vw;color:#e7f1fa;border:1px 
 
 .visual-settings .rule-output .cv-field:has(select,textarea){flex:1 1 220px}
 .visual-settings .rule-output .cv-field :is(select,textarea){width:100%;min-width:0}
+
+.encounter-stats{display:grid;gap:6px}
+.encounter-stats>strong{margin-top:12px;color:var(--accent)}
+.encounter-stats progress{width:100%;height:6px;accent-color:var(--accent)}
+.encounter-stats output{font-variant-numeric:tabular-nums}

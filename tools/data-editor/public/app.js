@@ -916,30 +916,20 @@ function renderList() {
         const expanded=!!search || readExpanded(file,d.name);
         if (match || visible.length) {
             const head=element('div',undefined,'outline-row');
-            const toggle=()=>{
-                if(search)return;
-                const top=editorSidebar.scrollTop;
-                rememberExpanded(file,d.name,!expanded);
-                renderList();updateWriteLock();
-                editorSidebar.scrollTop=top;
-            };
-            if(entries.length){
-                const arrow=element('button',expanded?'▾':'▸','outline-toggle');
-                arrow.onclick=toggle;
-                arrow.dataset.help=search?'検索中は一致した項目を表示します。':expanded?'この一覧を折りたたみます。':'この一覧を開きます。';
-                arrow.setAttribute('aria-expanded',String(expanded));
-                arrow.setAttribute('aria-label',title+(expanded?'を折りたたむ':'を開く'));
-                arrow.disabled=!!search;head.append(arrow);
-            }
+
             const group=navigationButton((d.template?'⚙ ':'')+title+(entries.length?'  ('+visible.length+')':''),async()=>{
                 confirmCodeNavigation();
                 if(!search&&entries.length){
-                    if(declaration===d.name&&entry===null&&!fullFile&&!focused){toggle();return;}
                     rememberExpanded(file,d.name,!expanded);
+                    if(declaration===d.name&&entry===null&&!fullFile&&!focused){
+                        const top=editorSidebar.scrollTop;
+                        renderList();updateWriteLock();editorSidebar.scrollTop=top;
+                        return;
+                    }
                 }
                 declaration=d.name;entry=null;fullFile=false;focused=null;render();
             },'group '+(declaration===d.name&&entry===null?'active':''));
-            if(entries.length&&!search)group.setAttribute('aria-expanded',String(expanded));
+            if(entries.length)group.setAttribute('aria-expanded',String(expanded));
             if(title!==d.name)group.append(element('small',d.name,'entry-id'));
             head.append(group);list.append(head);
             if(expanded)for (const e of visible) {
@@ -1016,6 +1006,8 @@ function renderContent() {
     const enemy=declaration==='ENEMY_DEFINITIONS'&&entry!==null;
     const rule=entry!==null&&['CARD_DEFINITIONS','STATUS_DESCRIPTIONS','RELIC_DEFINITIONS'].includes(declaration)&&object(n)?.entries;
     const visual=['PORTRAIT_TOUCH','CONVERSATION_TRANSITIONS','HAND_BACKGROUND'].includes(declaration)||(Object.hasOwn(studioTitles,declaration)
+        && !(declaration==='EP_HEART_EFFECT'&&['imageSources','depth'].includes(entry))
+        && !(declaration==='PORTRAIT_SIGIL_EFFECT'&&['requiredRelic','source'].includes(entry))
         && !(declaration==='CARD_TACTICS_UI'&&entry&&!['returnFromDiscard','shadeAlpha','revealDuration','revealStagger','transformOutDuration','transformInDuration','inspectScale','slotScale','inspectGroupGap','takeColor','discardColor','selectedColor','selectedAlpha','queuedColor'].includes(entry))
         && !(declaration==='RIBBON_HUD'&&['resolution','fps','nameGap','epResidue','epRim','retainedBlockRelicIds','blockDuration','blockBreakDuration','playerDrain'].includes(entry)));
     const custom=(script||index||sounds||priority||rule||enemy||visual) && !rawForms.has(mode);

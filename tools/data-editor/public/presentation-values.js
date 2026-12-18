@@ -1,4 +1,7 @@
 export const studioTitles={
+    CRAYON_ANIMATION:'クレヨンの描き替え時間',
+    ENCOUNTER_RULES:'通常戦闘の敵編成・再抽選',ICON_APPEARANCE:'アイコンとレリック発動時の光',
+    EP_HEART_EFFECT:'快感値のハートと吸収軌道',PORTRAIT_SIGIL_EFFECT:'立ち絵の淫紋の広がり',
     PORTRAIT_IDLE_MOTION:'立ち絵の呼吸と待機モーション',PLAYER_PORTRAIT_RENDERING:'立ち絵の切り替えと平滑化',PLAYER_PORTRAIT_HOVER:'立ち絵のホバー待ち',
     CONVERSATION_THEMES:'会話ウインドウの配色',CONVERSATION_APPEARANCE:'会話ウインドウの初期表示',NOVEL_AUTO:'自動送りの待ち時間',
     CARD_TACTICS_UI:'カード選択・回収・変換',

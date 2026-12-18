@@ -31,16 +31,34 @@ export function relatedTipCards(id?: string, extraTriggers: readonly StatusTrigg
   return [...cards];
 }
 
-export function tipSpans(body: string, excluded: ReadonlySet<string>, language = SETTINGS_STATE.language, relatedCards: readonly string[] = [], inline: readonly InlineTip[] = []): TipSpan[] {
+export function tipSpans(body: string, excluded: ReadonlySet<string>, language = SETTINGS_STATE.language, relatedCards: readonly string[] = [], inline: readonly InlineTip[] = [], enemyLabels: readonly string[] = []): TipSpan[] {
   if (inline.length) {
     const spans: TipSpan[] = [];
     let start = 0;
     for (const [index, link] of inline.entries()) {
-      spans.push(...tipSpans(body.slice(start, link.start), excluded, language, relatedCards));
+      spans.push(...tipSpans(body.slice(start, link.start), excluded, language, relatedCards, [], enemyLabels));
       spans.push({ text: body.slice(link.start, link.end), term: 'inline:' + index });
       start = link.end;
     }
-    return spans.concat(tipSpans(body.slice(start), excluded, language, relatedCards));
+    return spans.concat(tipSpans(body.slice(start), excluded, language, relatedCards, [], enemyLabels));
+  }
+  // Match the complete display label before the dictionary can split it (e.g. スライム + B).
+  // Preserve each inline value's original link index even when a target name precedes it.
+  const labels = enemyLabels.filter(name => name && body.includes(name)).sort((a, b) => b.length - a.length);
+  if (labels.length) {
+    const spans: TipSpan[] = [];
+    let cursor = 0;
+    while (cursor < body.length) {
+      let next = body.length, label = '';
+      for (const candidate of labels) {
+        const pos = body.indexOf(candidate, cursor);
+        if (pos >= 0 && pos < next) { next = pos; label = candidate; }
+      }
+      if (next > cursor) spans.push(...tipSpans(body.slice(cursor, next), excluded, language, relatedCards));
+      if (label) spans.push({ text: label });
+      cursor = next + label.length;
+    }
+    return spans;
   }
   const key = JSON.stringify([language, ...relatedCards]);
   let dictionary = dictionaries.get(key);
@@ -97,6 +115,7 @@ export function tipSpans(body: string, excluded: ReadonlySet<string>, language =
 }
 
 export type TipContext = {
+  enemyLabels?: readonly string[];
   tutorialStatuses?: readonly string[];
   eventBattleId?: string; orgasms: number; carryBlock: boolean; owner?: StatusOwner;
   consumptionBonus?: (status: StatusEffect) => number; extraTriggers?: readonly StatusTriggerDefinition[];

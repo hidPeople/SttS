@@ -800,6 +800,13 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>softBody</code> | 任意 | <code>EnemyReactionRule[] &#124; undefined</code> |  |
 | <code>sexToy</code> | 任意 | <code>EnemyReactionRule[] &#124; undefined</code> |  |
 
+### ENCOUNTER_RULES
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>threatPower</code> | 必須 | <code>number</code> | 抽選の重み = 各敵の危険度の累乗。0で均等、1で比例、2で2乗。0～8。 |
+| <code>maxEnemies</code> | 必須 | <code>number</code> | 通常戦闘の最大出現数。1～3。イベント・再挑戦は固定編成。 |
+
 ### ENEMY_DEFINITIONS
 
 構造: <code>Record&lt;string, EnemyDefinition&gt;</code>

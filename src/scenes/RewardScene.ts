@@ -79,6 +79,7 @@ export class RewardScene extends Phaser.Scene {
   private settingsButtonBg!: CrayonPatch;
   private tooltip!: TipPanel;
   private relayedTooltip = false;
+  private relayedEnemyLabels?: string[];
   private tooltipHover!: HoverTooltip;
   private relicIcons!: Phaser.GameObjects.Container;
   private localizedTextBindings: LocalizedTextBinding[] = [];
@@ -718,6 +719,7 @@ export class RewardScene extends Phaser.Scene {
 
   private createTooltip(): void {
     this.tooltip = new TipPanel(this, () => ({
+      enemyLabels: this.relayedEnemyLabels,
       eventBattleId: RUN_STATE.eventBattleId,
       orgasms: RUN_STATE.playerOrgasmCount, carryBlock: RUN_STATE.relicIds.includes('livingClothes'),
       consumptionBonus: status => relicStatusConsumptionBonus(RUN_STATE, status),
@@ -726,15 +728,16 @@ export class RewardScene extends Phaser.Scene {
     this.tooltip.setVisible(false);
   }
 
-  private showTooltip(text: string, x: number, y: number, above = false, term?: string, mark?: DefeatMarkTip, fromIcon = false): void {
+  private showTooltip(text: string, x: number, y: number, above = false, term?: string, mark?: DefeatMarkTip, fromIcon = false, enemyLabels?: string[]): void {
+    this.relayedEnemyLabels = enemyLabels;
     this.relayedTooltip = false;
     this.tooltip.show(text, relatedTipCards(term), undefined, mark, fromIcon ? undefined : term);
     this.tooltip.place(x, y, above);
   }
 
-  private showBattleTooltip(payload: { text: string; x: number; y: number; term?: string; mark?: DefeatMarkTip; fromIcon?: boolean }): void {
+  private showBattleTooltip(payload: { enemyLabels?: string[]; text: string; x: number; y: number; term?: string; mark?: DefeatMarkTip; fromIcon?: boolean }): void {
     // BattleScene already applied the hover delay before relaying this Tips.
-    this.showTooltip(payload.text, payload.x, payload.y, false, payload.term, payload.mark, payload.fromIcon);
+    this.showTooltip(payload.text, payload.x, payload.y, false, payload.term, payload.mark, payload.fromIcon, payload.enemyLabels);
     this.relayedTooltip = true;
   }
 

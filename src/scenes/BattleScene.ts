@@ -1,3 +1,4 @@
+import { encounterPool } from '../models/encounter';
 import { relicGrid } from '../models/relicLayout.mjs';
 import { logical } from '../models/renderResolution';
 import { heldEpTotal, resizeHeldEp, holdExcess, releasedEp, HOLD_PULSE_MS, type EpHold, type EpPortion } from '../models/epHold';
@@ -99,7 +100,7 @@ import { CARD_DEFINITIONS, createDeckDefinitions } from '../data/cards';
 import { installBattleAudioMonitor } from '../debug/battleAudio';
 import { appendDebugSettingsButtons, debugEncounterThreat, installDebugTurnRewind } from '../debug/debugMode';
 // DEBUG_MODE_END
-import { ENEMY_AFTERSHOCKS_OVERLOAD, ENEMY_DEFINITIONS, ENEMY_ORGASM_AFTERSHOCKS_INTENT } from '../data/enemies';
+import { ENCOUNTER_RULES, ENEMY_AFTERSHOCKS_OVERLOAD, ENEMY_DEFINITIONS, ENEMY_ORGASM_AFTERSHOCKS_INTENT } from '../data/enemies';
 import { ENEMY_SPRITES } from '../data/enemySprites';
 import { DAMAGE_SPRITE_EFFECTS } from '../data/sprites';
 import { preloadSprites, ensureSprites, createSpriteAnimations, playSpriteEffect } from '../ui/sprites';
@@ -119,7 +120,7 @@ import { Deck } from '../models/Deck';
 import { resolveEnemySpriteKey } from '../models/enemySprites';
 import { localizeGameText as localize } from '../models/gameText';
 import { SETTINGS_STATE, text as l, toggleLanguage, type Language, type LocalizedText } from '../models/localization';
-import { RUN_STATE, MAX_ENCOUNTER_ENEMIES, currentEncounterThreat, resetRunState, saveRunVitals, setCurrentEncounterEnemyIds, type SavedBattleLogEntry } from '../models/RunState';
+import { RUN_STATE, previousEncounter, currentEncounterThreat, resetRunState, saveRunVitals, setCurrentEncounterEnemyIds, type SavedBattleLogEntry } from '../models/RunState';
 import { markedPart, defeatMarkTip } from '../models/defeat';
 import { snapshotRunState, restoreRunState, sensitivityLevelForProgress } from '../models/RunState';
 import { retryableBattleAutoSave, RUN_SAVES } from '../models/runSaves';
@@ -1376,6 +1377,11 @@ export class BattleScene extends Phaser.Scene {
       occurrences.set(name, occurrence + 1);
       return `${name}${language === 'ja' ? '' : ' '}${this.enemyIdentifier(occurrence)}`;
     });
+  }
+
+  private numberedEnemyLabels(): string[] {
+    // Plain names may form part of a glossary entry such as 寄生A (スライム).
+    return this.enemyViews.filter(view => view.displayName !== localize(view.enemy.definition.name)).map(view => view.displayName);
   }
 
   private enemyIdentifier(index: number): string {
@@ -4072,6 +4078,7 @@ export class BattleScene extends Phaser.Scene {
       const enemy = this.enemyViews.find(view => view.statusIcons === this.statusTooltipOwner)?.enemy;
       const intentView = this.enemyViews.find(view => view.intentText === this.statusTooltipOwner);
       return {
+        enemyLabels: this.numberedEnemyLabels(),
         intent: intentView?.displayedIntent,
         intentTriggers: intentView?.enemy.definition.statusTriggers,
         eventBattleId: RUN_STATE.eventBattleId,
@@ -4569,7 +4576,7 @@ export class BattleScene extends Phaser.Scene {
     const mark = term && this.statusTooltipOwner === this.playerStatusIcons ? defeatMarkTip(term, RUN_STATE) : undefined;
     this.statusTooltip.show(text, relatedTipCards(term, extraTriggers, intent), typeof content === 'string' ? undefined : content.links, mark, fromIcon ? undefined : term);
     this.statusTooltip.place(intent ? x - this.statusTooltip.width / 2 : x, y, above);
-    this.game.events.emit('battle-tooltip-show', { text, x: this.statusTooltip.x, y: this.statusTooltip.y, term, fromIcon, ...(mark ? { mark } : {}) });
+    this.game.events.emit('battle-tooltip-show', { enemyLabels: this.numberedEnemyLabels(), text, x: this.statusTooltip.x, y: this.statusTooltip.y, term, fromIcon, ...(mark ? { mark } : {}) });
   }
 
   private hideStatusTooltip(): void {
@@ -8121,7 +8128,8 @@ export class BattleScene extends Phaser.Scene {
       .map((id) => ENEMY_DEFINITIONS[id])
       .filter((definition): definition is EnemyDefinition => Boolean(definition));
     const definitions = savedDefinitions.length > 0 ? savedDefinitions : this.chooseEncounterEnemies(encounterThreat);
-    setCurrentEncounterEnemyIds(definitions.map((definition) => definition.id));
+    setCurrentEncounterEnemyIds(definitions.map((definition) => definition.id),
+      savedDefinitions.length ? RUN_STATE.encounterThreat ?? encounterThreat : encounterThreat);
     // Remember the actual formation and seed after rolling the encounter, before battle-start effects.
     if (!this.resumeState && !RUN_STATE.eventBattleId) {
       RUN_SAVES.battleOrigin = { run: snapshotRunState(), seed: this.rngState };
@@ -8130,33 +8138,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private chooseEncounterEnemies(totalThreat: number): EnemyDefinition[] {
-    const candidates = Object.values(ENEMY_DEFINITIONS)
-      .filter((definition) => definition.stages.includes(RUN_STATE.stage) && definition.threat <= totalThreat)
-      .sort((a, b) => b.threat - a.threat);
-    const selected: EnemyDefinition[] = [];
-    let remainingThreat = totalThreat;
-
-    while (remainingThreat > 0 && selected.length < MAX_ENCOUNTER_ENEMIES) {
-      const available = candidates.filter((definition) =>
-        definition.threat <= remainingThreat && (selected.length === 0 || !definition.isGiant),
-      );
-      if (available.length === 0) {
-        break;
-      }
-
-      const weighted = available.flatMap((definition) =>
-        Array.from({ length: Math.max(1, definition.threat * definition.threat) }, () => definition),
-      );
-      const picked = weighted[Math.floor(this.battleRandom() * weighted.length)];
-      if (picked.isGiant) {
-        return [picked];
-      }
-
-      selected.push(picked);
-      remainingThreat -= picked.threat;
-    }
-
-    return selected.length > 0 ? selected : [ENEMY_DEFINITIONS.grunt];
+    const pool = encounterPool(Object.values(ENEMY_DEFINITIONS), RUN_STATE.stage, totalThreat, ENCOUNTER_RULES, previousEncounter());
+    const selected = pool.roll(() => this.battleRandom());
+    return selected.length ? selected : [ENEMY_DEFINITIONS.grunt];
   }
 
   private animateEpFillTo(

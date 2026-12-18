@@ -1,3 +1,4 @@
+import { MAX_ENCOUNTER_ENEMIES, type Encounter } from './encounter';
 import { PART_SENSITIVITY_LEVELS } from '../data/statuses';
 import { PLAYER_DEFINITION } from '../data/player';
 import { EVENT_BATTLES } from '../data/eventBattles';
@@ -25,6 +26,7 @@ export type RunState = {
   deckIds: string[];
   relicIds: string[];
   encounterEnemyIds: string[];
+  encounterThreat?: number;
   playerHp: number;
   playerEp: number;
   playerOrgasmCount: number;
@@ -42,7 +44,10 @@ export type RunState = {
 };
 
 export type RunStateSnapshot = RunState;
-export const MAX_ENCOUNTER_ENEMIES = 3;
+export { MAX_ENCOUNTER_ENEMIES };
+// Only spans the transition between clearing the old group and rolling the next.
+let previous: Encounter | undefined;
+export function previousEncounter() { return previous; }
 
 export function sensitivityLevelForProgress(orgasmCount: number, epDamage: number, bonus = 0): number {
   let level = 0;
@@ -94,6 +99,8 @@ export function createInitialRunState(): RunState { return {
 export const RUN_STATE: RunState = createInitialRunState();
 
 export function resetRunState(): void {
+  previous = undefined;
+  delete RUN_STATE.encounterThreat;
   RUN_STATE.stage = 1;
   RUN_STATE.eventBattleId = undefined;
   RUN_STATE.deckIds = [...PLAYER_DEFINITION.startingDeckIds];
@@ -125,7 +132,8 @@ export function restoreRunState(snapshot: RunStateSnapshot): void {
   RUN_STATE.eventBattleId = snapshot.eventBattleId && EVENT_BATTLES[snapshot.eventBattleId] ? snapshot.eventBattleId : undefined;
   RUN_STATE.deckIds = [...snapshot.deckIds];
   RUN_STATE.relicIds = [...snapshot.relicIds];
-  setCurrentEncounterEnemyIds(snapshot.encounterEnemyIds);
+  RUN_STATE.battleIndex = snapshot.battleIndex;
+  setCurrentEncounterEnemyIds(snapshot.encounterEnemyIds, snapshot.encounterThreat);
   RUN_STATE.playerHp = snapshot.playerHp;
   RUN_STATE.playerEp = snapshot.playerEp;
   RUN_STATE.playerOrgasmCount = snapshot.playerOrgasmCount;
@@ -142,7 +150,6 @@ export function restoreRunState(snapshot: RunStateSnapshot): void {
     text: typeof entry.text === 'string' ? entry.text : { ...entry.text },
   }));
   RUN_STATE.nextBattleLogId = snapshot.nextBattleLogId;
-  RUN_STATE.battleIndex = snapshot.battleIndex;
 }
 
 /** New Game用。HP/EP/エナジー等の現在戦闘値は持ち込まない。 */
@@ -181,11 +188,15 @@ export function addRelicToRun(relicId: string): void {
   RUN_STATE.relicIds.push(relicId);
 }
 
-export function setCurrentEncounterEnemyIds(enemyIds: string[]): void {
+export function setCurrentEncounterEnemyIds(enemyIds: string[], threat = RUN_STATE.encounterThreat ?? currentEncounterThreat()): void {
+  previous = undefined;
+  if (enemyIds.length) RUN_STATE.encounterThreat = threat;
   RUN_STATE.encounterEnemyIds = enemyIds.slice(0, MAX_ENCOUNTER_ENEMIES);
 }
 
 export function clearCurrentEncounterEnemyIds(): void {
+  previous = { ids: RUN_STATE.encounterEnemyIds, threat: RUN_STATE.encounterThreat ?? currentEncounterThreat() };
+  delete RUN_STATE.encounterThreat;
   RUN_STATE.encounterEnemyIds = [];
 }
 
@@ -217,6 +228,6 @@ export function currentEncounterThreat(): number {
 }
 
 export function advanceRunBattle(): void {
-  RUN_STATE.battleIndex += 1;
   clearCurrentEncounterEnemyIds();
+  RUN_STATE.battleIndex += 1;
 }

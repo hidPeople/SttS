@@ -58,7 +58,7 @@ export const RELIC_DEFINITIONS: Record<string, RelicDefinition> = defineRelicReg
   extremeYoga: defineRelic({
     name: l('Extreme Yoga', 'エクストリームヨガ'),
 // ===================================================================
-    rarity: 'common',
+    rarity: 'rare',
     // アイコン画像: extremeYoga.png / デザイン案: ヨガをやっている人のシルエットの様なデザイン。
     iconText: l('Ex', 'ヨガ'),
     iconColor: 0x6f4f2d,
