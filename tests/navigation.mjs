@@ -29,13 +29,23 @@ function setup() {
   };
   scene.tweens = {add: config => {returns.push(config);return {stop(){}};}};
 
-  const api = new Function('SCREEN_WIDTH','SCREEN_HEIGHT','exports','performance','requestAnimationFrame','cancelAnimationFrame','paintSelection',code+';return {...exports,holdPaint};')(
+  const api = new Function('SCREEN_WIDTH','SCREEN_HEIGHT','exports','performance','requestAnimationFrame','cancelAnimationFrame','paintSelection',code+';return {...exports,holdPaint,drawSelectionImage};')(
     1280,720,{}, {now:()=>now}, f=>{frames.add(f);return f;}, f=>frames.delete(f),
     () => ({blackout:()=>calls.push('black'),hold:parent=>hold(button,{width:80,height:40},parent,{strokes:[],w:80}),paint:(p,dark)=>calls.push(['paint',p,dark]),reveal:p=>calls.push(['reveal',p]),remove:()=>calls.push('clear')}));
   const hold = api.holdPaint;
   const step = ms => {now+=ms;for(const f of [...frames]){frames.delete(f);f(now);}};
   return {api,scene,button,target,step,calls,returns,removed};
 }
+
+test('selection keeps the exact thumbnail crop and full overlay during blackout',()=>{
+  const {api}=setup();
+  for (const [x,y,w,h,width,height] of [[0,13,528,297,480,270],[0,0,1830,1133,370,229],[0,0,320,180,320,180]]) {
+    const image={}, calls=[];
+    const canvas={width,height,getContext:()=>({drawImage:(...args)=>calls.push(args)})};
+    api.drawSelectionImage(canvas,{source:{image},cutX:x,cutY:y,cutWidth:w,cutHeight:h});
+    assert.deepEqual(calls,[[image,x,y,w,h,0,0,width,height]]);
+  }
+});
 
 test('rewind captures once before restart and uncovers the new scene counterclockwise on real time',()=>{
   const {api,scene,calls}=setup();

@@ -37,6 +37,13 @@ const MUSIC_PAGE_SIZE = MUSIC_COLUMNS * 7;
 const MUSIC_ROW_SPACING = 56;
 const MUSIC_BUTTON_HEIGHT = 47;
 const EVENT_PREVIEW = { width: 320, height: 180 };
+// The centered 1584 px image area fits the thumbnail. Keep the surrounding ink outside it.
+const EVENT_FRAME_REFERENCE_WIDTH = 1584;
+const EVENT_FRAME = {
+  textureKey: 'ExtraMemories',
+  source: new URL('../../assets/image/overlay/ExtraMemories.png', import.meta.url).href,
+  displayHeight: EVENT_PREVIEW.height,
+};
 const PORTRAIT_CENTER_X = 700;
 const PORTRAIT_ROW_Y = 360;
 const PORTRAIT_CAROUSEL_RADIUS = 430;
@@ -61,6 +68,9 @@ export class ExtraScene extends Phaser.Scene {
   }
   private eventThumbnailAsset(path: string | undefined) {
     return this.scopedGalleryAsset(galleryThumbnailAsset(path), 'event');
+  }
+  private eventFrameAsset() {
+    return this.scopedGalleryAsset(EVENT_FRAME, 'overlay')!;
   }
   private galleryPortraitAsset(id: string, full = false) {
     const asset = characterPortraitAssets[id];
@@ -174,6 +184,9 @@ export class ExtraScene extends Phaser.Scene {
     this.tweens.killTweensOf(this.content);
     if (this.portraitCarousel) this.tweens.killTweensOf(this.portraitCarousel);
     this.tab = tab;
+    // The event border extends beyond the image. Enlarged portraits still cover the tabs.
+    if (tab === 'events') this.tabChrome.setAbove(this.content);
+    else this.tabChrome.setBelow(this.content);
     this.renderTabSelector();
     this.transitioning = false;
     this.portraitMotionTween?.stop();
@@ -344,6 +357,7 @@ export class ExtraScene extends Phaser.Scene {
       const asset = this.eventThumbnailAsset(event.thumbnail);
       return asset ? [asset] : [];
     });
+    if (definitions.length) definitions.push(this.eventFrameAsset());
     if (definitions.every(asset => this.textures.exists(asset.textureKey))) return;
     await this.loadGallerySprites(definitions);
     if (request !== this.renderRequest || this.tab !== 'events' || !this.sys.isActive()) return;
@@ -357,12 +371,11 @@ export class ExtraScene extends Phaser.Scene {
     this.eventPage = Phaser.Math.Clamp(this.eventPage, 0, pageCount - 1);
     this.eventPreviewRefresh.clear();
     this.currentEventPage().forEach((event, index) => {
-      const x = 190 + (index % 3) * 450;
-      const y = 220 + Math.floor(index / 3) * 260;
+      const x = 200 + (index % 3) * 440;
+      const y = index < 3 ? 244 : 480;
       const unlocked = seen.has(event.conversationId);
       const root = this.add.container(x, y);
-      const frame = new CrayonPatch(this, 0, 0, 380, 220, 0x242d39, 1);
-      frame.setStrokeStyle(3, unlocked ? 0xd6b76a : 0x606977, 0.9);
+      const frame = new CrayonPatch(this, 0, -5, 396, 230, 0x242d39, 1);
       root.add(frame);
       const preview = this.add.container(0, -10);
       root.add(preview);
@@ -406,10 +419,14 @@ export class ExtraScene extends Phaser.Scene {
         image.preFX?.addBlur(0, 2, 2, 1, 0xffffff, 4);
       }
       root.add(image);
+      if (!unlocked) root.add(this.add.rectangle(0, 0, width, height, 0x080a0e, 0.28));
+      const border = this.eventFrameAsset();
+      if (this.textures.exists(border.textureKey)) {
+        const overlay = this.add.image(0, 0, border.textureKey).setOrigin(0.5);
+        root.add(overlay.setScale(width / EVENT_FRAME_REFERENCE_WIDTH));
+      }
     }
-    root.add(this.add.rectangle(0, 0, width, height, 0, 0).setStrokeStyle(2, unlocked ? 0xd6b76a : 0x667180, 0.9));
     if (!unlocked) {
-      root.add(this.add.rectangle(0, 0, width, height, 0x080a0e, 0.28));
       root.add(this.add.text(0, 0, localize(event.condition), {
         ...this.style(16, '#f5f7fa'), align: 'center', wordWrap: { width: width - 24, useAdvancedWrap: true },
         backgroundColor: 'rgba(12, 15, 20, 0.72)', padding: { x: 8, y: 6 },

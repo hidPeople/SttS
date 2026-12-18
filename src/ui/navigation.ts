@@ -262,6 +262,12 @@ export function createTransitionLayer(game: Phaser.Game) {
   };
 }
 
+// Extra thumbnails may use a cropped texture frame. Carry that exact region into the blackout.
+function drawSelectionImage(canvas: HTMLCanvasElement, frame: Phaser.Textures.Frame): void {
+  canvas.getContext('2d')!.drawImage(frame.source.image as CanvasImageSource,
+    frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, 0, 0, canvas.width, canvas.height);
+}
+
 function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | Phaser.GameObjects.Text) {
   cancelPaint.get(button)?.();
   const bounds = button.getBounds();
@@ -294,7 +300,7 @@ function paintSelection(scene: Phaser.Scene, button: Phaser.GameObjects.Image | 
     const image = child as Phaser.GameObjects.Image;
     const box = image.getBounds();
     const thumbnail = canvas(box.x, box.y, box.width, box.height);
-    thumbnail.getContext('2d')!.drawImage(image.frame.source.image as CanvasImageSource, 0, 0, thumbnail.width, thumbnail.height);
+    drawSelectionImage(thumbnail, image.frame);
   }
   // Text may be a sibling in a shared panel, or the button itself.
   for (const child of button.parentContainer?.list ?? [button]) {

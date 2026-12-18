@@ -60,6 +60,7 @@ for (const mode of ['save','saveQuit','load']) {
 // Only visible slots are queued. A page switch during loading must update the
 // new page without rebuilding its frame/buttons or waiting on unrelated images.
 const saves = harness('src/scenes/SaveLoadScene.ts', 'SaveLoadScene', ['queuePagePreviewImages'], {
+  slotCover: () => undefined, // Ordinary slots use the stored screenshot.
   Phaser, RUN_SAVE_PAGE_SIZE: 10, RUN_SAVES: { get: slot => ({ slot, preview: { image: `image-${slot}` } }) },
 });
 const loader = new EventEmitter(); let loading = false; const loaded = new Set(), queued = [], updates = [];
@@ -383,17 +384,44 @@ assert.equal(logSettings.value.battleLogHeight, undefined);
 
 // Event pagination only reads current thumbnails, not the entire gallery.
 const gallery = Array.from({ length: 14 }, (_, i) => ({ conversationId: `event-${i}`, thumbnail: `thumb-${i}` }));
-const extra = harness('src/scenes/ExtraScene.ts', 'ExtraScene', ['currentEventPage', 'loadEventThumbnails'], {
-  EVENT_PAGE_SIZE: 6, galleryEvents: () => gallery,
+const extra = harness('src/scenes/ExtraScene.ts', 'ExtraScene', ['currentEventPage', 'loadEventThumbnails', 'renderEventPreview'], {
+  EVENT_PAGE_SIZE: 6, galleryEvents: () => gallery, EVENT_PREVIEW: { width: 320, height: 180 },
+  EVENT_FRAME_REFERENCE_WIDTH: 1584, fitBackground() {}, localize: text => text,
 });
 let assets, refreshes = 0;
 Object.assign(extra, { eventPage: 1, renderRequest: 3, tab: 'events', sys: { isActive: () => true },
   textures: { exists: () => false }, eventThumbnailAsset: textureKey => ({ textureKey }),
+  eventFrameAsset: () => ({ textureKey: 'shared-frame' }),
   loadGallerySprites: async definitions => { assets = definitions; return true; },
   eventPreviewRefresh: new Map([['event-6', () => refreshes++]]),
 });
-await extra.loadEventThumbnails(); assert.deepEqual(assets.map(a => a.textureKey), gallery.slice(6, 12).map(e => e.thumbnail));
+await extra.loadEventThumbnails();
+assert.deepEqual(assets.map(a => a.textureKey), [...gallery.slice(6, 12).map(e => e.thumbnail), 'shared-frame']);
 assert.equal(refreshes, 1);
+
+// Only the central image area fits the thumbnail. The outer ink stays visible on both sides.
+const layers = [];
+const previewRoot = { removeAll() { layers.length = 0; }, add(layer) { layers.push(layer); } };
+Object.assign(extra, { textures: { exists: () => true }, style: () => ({}), add: {
+  rectangle: () => ({ key: 'shade' }),
+  text: () => ({ key: 'condition', setOrigin() { return this; } }),
+  image: (x, y, key) => ({
+    x, y, key, width: 1830, height: 1133,
+    setOrigin(origin) { this.origin = origin; return this; },
+    setScale(scale, scaleY = scale) { this.scale = scale; this.scaleY = scaleY; return this; },
+    setTint() { return this; }, setAlpha() { return this; },
+  }),
+} });
+for (const unlocked of [true, false]) {
+  extra.renderEventPreview(previewRoot, gallery[6], unlocked);
+  assert.deepEqual(layers.map(layer => layer.key), unlocked
+    ? ['shade', 'thumb-6', 'shared-frame']
+    : ['shade', 'thumb-6', 'shade', 'shared-frame', 'condition']);
+  const border = layers.find(layer => layer.key === 'shared-frame');
+  assert.deepEqual([border.x, border.y, border.origin], [0, 0, 0.5]);
+  assert.equal(border.scale, 320 / 1584);
+  assert.equal(border.scaleY, border.scale);
+}
 
 // Opacity wheel has priority over page/log bindings, but an open log still scrolls.
 const prefs = { opacity: 0.5 };
