@@ -9,10 +9,10 @@ const { PORTRAIT_FACTORS } = await server.ssrLoadModule('/src/data/portraitFacto
 await server.close();
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url),'utf8'),ts.ScriptTarget.Latest,true);
 const scene = source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
-const names = ['beginPlayerPortraitFactor','applyEffectEpDamage','resolveRegularPlayerOrgasm','resolveContinuousPlayerOrgasm','resolvePlayerOrgasmEffects'];
+const names = ['epNumberOrigin','resolvePlayerEpDamageParts','normalizedEpDamageParts','beginPlayerPortraitFactor','applyEffectEpDamage','resolveRegularPlayerOrgasm','resolveContinuousPlayerOrgasm','resolvePlayerOrgasmEffects'];
 const methods = [...names,'flashPlayerPeak'].map(name=>scene.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
 const code = ts.transpileModule(`class Harness { ${methods} }`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-const Harness = new Function('Enemy','receivedEpDamage','EFFECT_TIMINGS','ORGASM_FLASH_CYCLE_DURATION','PLAYER_EFFECT_X',`${code}; return Harness;`)(class Enemy {},()=>({cause:undefined}),{PlayerOrgasm:'orgasm',PlayerOrgasmRecovered:'recovered'},160,145);
+const Harness = new Function('Enemy','receivedEpDamage','EFFECT_TIMINGS','ORGASM_FLASH_CYCLE_DURATION','PLAYER_EFFECT_X','portraitEpOrigin','PORTRAIT_SCREEN_REGION',`${code}; return Harness;`)(class Enemy {},()=>({cause:undefined}),{PlayerOrgasm:'orgasm',PlayerOrgasmRecovered:'recovered'},160,145,(_body,_id,key)=>({x:key==='B1'?80:140,y:110}),{});
 const prefix = 'Succubus_prologue_Starvation_';
 function fresh() {
  const h=new Harness(), ctx={playerId:'Succubus',category:'prologue',statuses:new Set(['Starvation']),relics:new Set(),hpRatio:.04,epRatio:0};
@@ -75,4 +75,21 @@ test('damage and orgasm scopes restore portraits after early failures, including
   await assert.rejects(invoke(),/interrupted/);assert.equal(h.current,prefix+'EPdamage_1');
  }
  release();assert.equal(h.current,prefix+'idle_1');
+});
+
+test('pleasure numbers use the resolved anchors once, independent of the calculation fallback',async()=>{
+ const h=fresh(),numbers=[],parts=[];
+ delete h.resolvePlayerEpDamageParts;
+ h.currentPortraitId='pose';
+ h.damageEffectOrigin=part=>({M:{x:110,y:80},B:{x:110,y:130},V:{x:130,y:210}})[part];
+ h.showDamageNumber=(...args)=>numbers.push(args);
+ h.applyPlayerEpDamage=async(_n,hit)=>{parts.push(hit);return true;};
+ const hit=(epDamageParts,touch)=>h.applyEffectEpDamage({kind:'epDamage',target:'player',epDamageParts},h.player,3,
+  {source:'enemyIntent',flavorValues:{portraitTouchBOrigin:touch}},{messages:[]});
+ await hit(['M']);
+ await hit(['B','V']);
+ await hit(['B'],'B2');
+ await hit(undefined);
+ assert.deepEqual(numbers,[[3,110,80,'ep'],[3,120,170,'ep'],[3,140,110,'ep'],[3,145,200,'ep']]);
+ assert.deepEqual(parts,[['M'],['B','V'],['B'],['M']]);
 });

@@ -188,7 +188,7 @@ export function ruleControls({model,def,catalog,write,save,detail,pending,schedu
         const set=(k,v)=>opt?patch(opt,k,v):write(n,()=>n.source.slice(0,-1).trimEnd().replace(/,$/,'')+', '+sourceValue({[k]:v})+')');
         if(isEffect&&kind==='hpDamage'&&(n.args?.[1]??child(n,'target'))?.value==='player'){
             const position=named('ダメージ演出の位置',select('ダメージ演出の位置',damagePositions,child(opt,'damageEffectPart')?.value??'',v=>set('damageEffectPart',v||undefined)));
-            position.append(el('small','Mは汚れと同じ縮小率。数値や感度は変わりません。'));
+            position.append(el('small','数値も指定部位から表示。Mは画像だけ縮小します。'));
             area.append(position);
         }
         if(enemy&&isEffect&&['hpDamage','epDamage'].includes(kind)){

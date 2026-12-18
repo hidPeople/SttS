@@ -54,8 +54,8 @@ EP直接設定は絶頂を発生させません。現在EPを下限より下へ�
 | ratioBase | EP割合直接設定専用。上記の3種。他の効果には使わない |
 | status / statusGroup / stacks | statuses.tsの状態ID／exclusiveGroup名／正の付与数 |
 | attackAttribute | types.tsのAttackAttribute。攻撃素材はsprites.tsのDAMAGE_SPRITE_EFFECTS |
-| damageEffectPart | 任意。プレイヤーに対する hpDamage の攻撃スプライトを M/B/C/V/A の指定部位に置く。省略時は従来の中央。立ち絵の epPoints を使い、未設定なら DEFAULT_PORTRAIT_EP_POINTS。B は B1/B2 の中点（片方だけならその点）。epPresentation.ts の PORTRAIT_OVERLAY_STYLE.partScale を画像サイズ・散らばり・移動距離に乗算。ダメージ数字、計算、快感値の刺激部位、予告・Tips には影響しない |
-| epDamageParts | EP_DAMAGE_PARTSの配列。複数部位可 |
+| damageEffectPart | 任意。プレイヤーに対する hpDamage の攻撃スプライトとダメージ数値を M/B/C/V/A の指定部位に置く。省略時は従来の中央。立ち絵の epPoints を使い、未設定なら DEFAULT_PORTRAIT_EP_POINTS。B は B1/B2 の中点（片方だけならその点）。epPresentation.ts の PORTRAIT_OVERLAY_STYLE.partScale を画像サイズ・散らばり・移動距離に乗算。数値の文字サイズ、計算、快感値の刺激部位、予告・Tips には影響しない |
+| epDamageParts | EP_DAMAGE_PARTSの配列。プレイヤーの快感値の数値は効果ごとに解決した刺激部位から表示。複数部位なら中心に合計を1回、Bへのタッチでは触れた側。指定なしなら表示は従来の中央、計算の既定はM。蓄積の解放時は保存した部位を使う。Mでも数値の文字サイズは共通 |
 | epDamagePartRules | 各要素にconditionsとpartsが必須。最初に一致した部位を採用、なければ通常指定 |
 | epDamagePartMode | static（指定部位）、actorIntruded（主体の侵入部位）、lastPlayerEpDamageParts（直前に快感を受けた部位） |
 | cardId | CARD_DEFINITIONSのキー。addCardToHandで必須 |

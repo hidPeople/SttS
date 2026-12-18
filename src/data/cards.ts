@@ -1209,7 +1209,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
           // M接続を維持し、新たに別部位へ接続する動作は描かない。
           conditions: [condition('status', 'has', { target: 'selectedEnemy', status: 'InsertM' })],
           lines: [
-            { kind: 'narration', text: l('{player} leans closer to {enemy}, keeping her head in place.', '{player}は顔の位置を変えず、{enemy}に身を寄せる。') },
+            { kind: 'narration', text: l('{player} keeps her mouth in place and squeezes it between her breasts.', '{player}は口を離さず、胸の谷間で挟み込む。') },
           ],
         },
         {

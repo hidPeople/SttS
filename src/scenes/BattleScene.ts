@@ -3214,7 +3214,7 @@ export class BattleScene extends Phaser.Scene {
         this.playDamageEffect(attribute, point.x, point.y, total, context, blocked, part ? PORTRAIT_OVERLAY_STYLE.partScale[part] : 1);
         this.startOrgasmRelicDamage?.();
         const dealt = burst ? total : damage;
-        this.showDamageNumber(total, PLAYER_EFFECT_X, this.playerEffectY(), dealt > 0 ? 'hp' : 'block');
+        this.showDamageNumber(total, point.x, point.y, dealt > 0 ? 'hp' : 'block');
         if (dealt > 0) this.flashPlayer();
         this.addHpDamageBattleLog(target, burst ? total : damage, burst ? total : hpDamage);
       };
@@ -3265,10 +3265,11 @@ export class BattleScene extends Phaser.Scene {
   ): Promise<void> {
     if (this.afterEpReset && target === this.player) {
       // A hit on a still-full meter would re-enter the same orgasm. Snapshot it now and deliver after reset.
-      const parts = this.resolvePlayerEpDamageParts(effect, context);
+      const numberParts = this.resolvePlayerEpDamageParts(effect, context, []);
+      const parts: EpDamagePart[] = numberParts.length ? numberParts : ['M'];
       const override = receivedEpDamage(this.player, amount);
       const resolved = exactAmount ?? (override.cause ? override.amount : this.modifiedPlayerEpDamage(amount, parts));
-      const hit = { ...effect, epDamageParts: parts, epDamagePartRules: undefined, epDamagePartMode: undefined };
+      const hit = { ...effect, epDamageParts: numberParts, epDamagePartRules: undefined, epDamagePartMode: undefined };
       this.afterEpReset.push(() => this.applyEffectEpDamage(hit, target, amount, context, result, resolved));
       return;
     }
@@ -3307,7 +3308,9 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
 
-      const epDamageParts = this.resolvePlayerEpDamageParts(effect, context);
+      // The calculation defaults to M, but an unassigned hit has no visual anchor.
+      const numberParts = this.resolvePlayerEpDamageParts(effect, context, []);
+      const epDamageParts: EpDamagePart[] = numberParts.length ? numberParts : ['M'];
       if (exactAmount === undefined && context.source === 'card' && context.actor === this.player && amount > 0) {
         await this.spreadStatusesForCard(epDamageParts, context, result);
       }
@@ -3353,7 +3356,10 @@ export class BattleScene extends Phaser.Scene {
         if (holding) this.addPlayerEpDamageQuote(modifiedAmount, context, this.epHold, modifiedAmount >= capacity);
         const show = (total: number) => {
           if (attribute !== 'love') this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), total, context);
-          this.showDamageNumber(total, PLAYER_EFFECT_X, this.playerEffectY(), 'ep');
+          const point = this.currentPortraitId && numberParts.length
+            ? this.epNumberOrigin(numberParts, context.flavorValues?.portraitTouchBOrigin)
+            : { x: PLAYER_EFFECT_X, y: this.playerEffectY() };
+          this.showDamageNumber(total, point.x, point.y, 'ep');
           if (!holding) this.addPlayerEpDamageQuote(total, context);
           this.addEpDamageBattleLog(target, total);
         };
@@ -6259,9 +6265,9 @@ export class BattleScene extends Phaser.Scene {
     return orgasmed;
   }
 
-  private resolvePlayerEpDamageParts(effect: EffectDefinition, context: BattleEventContext): EpDamagePart[] {
+  private resolvePlayerEpDamageParts(effect: EffectDefinition, context: BattleEventContext, fallback?: EpDamagePart[]): EpDamagePart[] {
     const rule = effect.epDamagePartRules?.find(rule => evaluateConditions(rule.conditions, context));
-    if (rule) return this.normalizedEpDamageParts(rule.parts);
+    if (rule) return this.normalizedEpDamageParts(rule.parts, fallback);
     if (context.card?.connection && effect.kind === 'epDamage' && effect.target === 'player') {
       const repeatPart = context.flavorValues?.connectionEpDamagePart;
       if (typeof repeatPart === 'string' && EP_DAMAGE_PARTS.includes(repeatPart as EpDamagePart)) {
@@ -6294,12 +6300,12 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    return this.normalizedEpDamageParts(effect.epDamageParts);
+    return this.normalizedEpDamageParts(effect.epDamageParts, fallback);
   }
 
-  private normalizedEpDamageParts(parts?: EpDamagePart[]): EpDamagePart[] {
+  private normalizedEpDamageParts(parts?: EpDamagePart[], fallback?: EpDamagePart[]): EpDamagePart[] {
     if (!parts || parts.length <= 0) {
-      return ['M'];
+      return fallback ?? ['M'];
     }
 
     const normalized = parts.filter((part, index) => parts.indexOf(part) === index);
@@ -6504,8 +6510,12 @@ export class BattleScene extends Phaser.Scene {
           lastPeak ? voiceHit : undefined,
           releasing ? () => {
             const total = pendingTotal;
+            const parts = [...new Set(pending?.flatMap(hit => hit.parts))];
             this.playerBars.ribbon.clearHold(() => {
-              if (total > 0) this.showDamageNumber(total, PLAYER_EFFECT_X, this.playerEffectY(), 'ep');
+              if (total <= 0) return;
+              const point = this.currentPortraitId && parts.length
+                ? this.epNumberOrigin(parts) : { x: PLAYER_EFFECT_X, y: this.playerEffectY() };
+              this.showDamageNumber(total, point.x, point.y, 'ep');
             });
             if (total > 0) this.addEpDamageBattleLog(this.player, total, 'released');
           } : undefined,
@@ -8714,6 +8724,23 @@ export class BattleScene extends Phaser.Scene {
         });
       },
     });
+  }
+
+  /** A single total should appear once, even for simultaneous stimulation. */
+  private epNumberOrigin(parts: EpDamagePart[], touch?: unknown) {
+    if (parts.length === 1) {
+      if (parts[0] === 'B' && (touch === 'B1' || touch === 'B2')) {
+        return portraitEpOrigin(this.playerBody, this.currentPortraitId, touch, PORTRAIT_SCREEN_REGION);
+      }
+      return this.damageEffectOrigin(parts[0]);
+    }
+    let x = 0, y = 0;
+    for (const part of parts) {
+      const point = this.damageEffectOrigin(part);
+      x += point.x;
+      y += point.y;
+    }
+    return { x: x / parts.length, y: y / parts.length };
   }
 
   private damageEffectOrigin(part: EpDamagePart) {

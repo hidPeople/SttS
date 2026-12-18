@@ -29,7 +29,7 @@ class Player { hp=30; maxHp=30; block=5; takeHpDamage(amount){const absorbed=Mat
 class Enemy extends Player {}
 const {impactSound,BLOCK_SOUND_GAP_MS}=load('src/data/soundEffects.ts',['impactSound','BLOCK_SOUND_GAP_MS']);
 const cues=[];
-const dependencies={Player,Enemy,blockImpact,PLAYER_EFFECT_X:145,impactSound,BLOCK_SOUND_GAP_MS,
+const dependencies={Player,Enemy,blockImpact,PORTRAIT_OVERLAY_STYLE:{partScale:{M:.5}},PLAYER_EFFECT_X:145,impactSound,BLOCK_SOUND_GAP_MS,
  playSpriteEffect(){},DAMAGE_SPRITE_EFFECTS:{},playSe:cue=>cues.push(cue)};
 const Battle=new Function(...Object.keys(dependencies),code+';return Battle;')(...Object.values(dependencies));
 function battle(){
@@ -115,4 +115,17 @@ test('shutdown resolves pending fracture without spawning shards; destroying a s
  sounds.length=0;
  const promise=fx.break(undefined,0,0);assert.deepEqual(sounds,[]);assert.equal(s.timerList[0].duration,STYLE.breakLeadDuration);
  s.events.emit('shutdown');await promise;assert.equal(s.timerList[0].removed,true);
+});
+
+test('mouth damage uses one anchor and only scales the sprite',async()=>{
+ const {b}=battle();
+ b.player.block=0;
+ b.damageEffectOrigin=part=>{assert.equal(part,'M');return {x:83,y:104};};
+ let effect,number;
+ b.playDamageEffect=(...args)=>effect=args;
+ b.showDamageNumber=(...args)=>number=args;
+ await b.applyEffectHpDamage({damageEffectPart:'M',attackAttribute:'blackLove'},b.player,2,{source:'enemyIntent',actor:new Enemy()},{messages:[]});
+ assert.deepEqual(effect.slice(0,4),['blackLove',83,104,2]);
+ assert.equal(effect.at(-1),.5);
+ assert.deepEqual(number,[2,83,104,'hp']);
 });
