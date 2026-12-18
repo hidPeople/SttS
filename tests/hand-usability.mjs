@@ -9,6 +9,7 @@ const {blockingCardRestriction}=await server.ssrLoadModule('/src/models/statusRe
 const {evaluateConditions}=await server.ssrLoadModule('/src/models/conditions.ts');
 const {installEndTurnPrompt}=await server.ssrLoadModule('/src/ui/endTurnPrompt.ts');
 const {CARD_TACTICS_UI}=await server.ssrLoadModule('/src/data/cardTacticsUi.ts');
+const {setTargetAlpha}=await server.ssrLoadModule('/src/ui/targetFade.ts');
 const {END_TURN_PROMPT}=await server.ssrLoadModule('/src/data/ui.ts');
 const {targetOccupancyFailure}=await server.ssrLoadModule('/src/models/comboRules.ts');
 await server.close();
@@ -17,7 +18,7 @@ const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='Bat
 const names=['updateHud','cardPlayBlockReason','canPlayCardNow','refreshHandCardUsability','refreshHandCardUsabilities','setHandInputLocked'];
 const methods=names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
 const code=ts.transpileModule(`class Harness {${methods}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-const Harness=new Function('syncSharedStatuses','targetOccupancyFailure','blockingCardRestriction','evaluateConditions','localize','MAX_HAND_SIZE','BAR_HEIGHT','RIBBON_HUD','CARD_TACTICS_UI',code+';return Harness;')(()=>{},targetOccupancyFailure,blockingCardRestriction,evaluateConditions,x=>x,10,20,{nameGap:3},CARD_TACTICS_UI);
+const Harness=new Function('syncSharedStatuses','targetOccupancyFailure','blockingCardRestriction','evaluateConditions','localize','MAX_HAND_SIZE','BAR_HEIGHT','RIBBON_HUD','CARD_TACTICS_UI','setTargetAlpha',code+';return Harness;')(()=>{},targetOccupancyFailure,blockingCardRestriction,evaluateConditions,x=>x,10,20,{nameGap:3},CARD_TACTICS_UI,setTargetAlpha);
 function setup(){
  const h=new Harness(),statuses=new Map(),text=()=>({x:0,y:0,width:0,height:0,setText(){},setPosition(){},setY(){}});
  h.tooltipHover={cancelWithin(){},refreshVisible(){}};
@@ -34,6 +35,27 @@ function setup(){
  };
  return {h,statuses,attack:add('attack',['attack']),selfEp:add('selfEp',['lust']),add};
 }
+test('changing enemies fades affected cards from their current opacity and leaves exit animations alone',()=>{
+ const {h,attack}=setup(),a={},b={},queued=[];
+ const layer=attack.container;
+ layer.active=true;
+ layer.scene={tweens:{add(t){queued.push(t);return {stop(){t.stopped=true;}};}}};
+ h.cardPlayBlockReason=d=>d===attack.card.definition&&h.enemy===b?'condition':undefined;
+ h.enemy=a;h.updateHud();
+ h.enemy=b;h.refreshHandCardUsabilities();h.updateHud();
+ assert.equal(queued.length,1);assert.equal(layer.alpha,1);
+ const [out]=queued;
+ assert.notEqual(out.targets,layer);assert.equal(out.alpha,.45);
+ out.targets.alpha=.7;out.onUpdate();h.updateHud();assert.equal(layer.alpha,.7);
+ h.enemy=a;h.refreshHandCardUsabilities();h.updateHud();
+ assert.equal(out.stopped,true);assert.equal(queued.length,2);
+ const back=queued[1];
+ assert.equal(back.targets.alpha,.7);assert.equal(back.alpha,1);
+ back.targets.alpha=1;back.onUpdate();back.onComplete();assert.equal(layer.alpha,1);
+ h.enemy=b;h.updateHud();attack.ready=false;layer.alpha=.3;
+ queued[2].targets.alpha=.65;queued[2].onUpdate();
+ assert.equal(queued[2].stopped,true);assert.equal(layer.alpha,.3);
+});
 test('mid-turn craving updates existing cards while numerical previews remain deferred, and clears on removal',()=>{
  const {h,statuses,attack,selfEp}=setup();h.hoveredCardUid=attack.card.uid;h.updateHud();assert.equal(attack.container.alpha,1);
  assert.equal(attack.selectionGlow.usable,true);

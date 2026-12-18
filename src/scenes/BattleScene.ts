@@ -15,6 +15,7 @@ import { BGM } from '../platform/bgm';
 import { ComboRelics, connectedTargets, connectedParts, canRepeatSequence, canCopyCard, targetOccupancyFailure, type ComboEvent, type ComboAction } from '../models/comboRules';
 import { CardTacticsOverlay, type InspectionPose } from '../ui/cardTactics';
 import { animateCardTransformation } from '../ui/cardTransformation';
+import { setTargetAlpha } from '../ui/targetFade';
 import { CARD_TACTICS_UI } from '../data/cardTacticsUi';
 import { choiceEffects, growUnchosenEffects, cardInstanceDefinition, transformCandidates } from '../models/cardTactics';
 import { reportStorageError } from '../models/storageErrors';
@@ -167,6 +168,7 @@ const STATUS_REMOVAL_TRANSITIONS: Partial<Record<StatusEffect, StatusEffect>> = 
 type BlockImpact = ReturnType<typeof blockImpact>;
 
 type CardView = {
+  usabilityEnemy?: Enemy;
   previewTargets: ReadonlySet<Enemy>;
   automaticTargeting: boolean;
   queueBadge?: Phaser.GameObjects.Text;
@@ -1750,7 +1752,7 @@ export class BattleScene extends Phaser.Scene {
     if (targets !== this.dimmedPreview) {
       for (const other of this.enemyViews) {
         const dim = targets && !other.enemy.isDefeated && !targets.has(other.enemy);
-        other.idleMotionLayer.setAlpha(dim ? CARD_HOVER.nonTargetAlpha : 1);
+        setTargetAlpha(other.idleMotionLayer, dim ? CARD_HOVER.nonTargetAlpha : 1, true);
       }
       this.dimmedPreview = targets;
     }
@@ -5190,8 +5192,11 @@ export class BattleScene extends Phaser.Scene {
 
     const blockReason = this.cardPlayBlockReason(view.card.definition, view.card);
     const hasEnoughEnergy = this.player.energy >= view.card.definition.cost;
-    view.container.setAlpha(this.handSelection ? (this.handSelectionEligible && !this.handSelectionEligible(view.card) ? 0.45 : 1) : blockReason ? 0.45 : 1);
-    if (this.handSelection && this.handSelectionEligible && !this.handSelectionEligible(view.card)) {
+    const ineligible = this.handSelection && this.handSelectionEligible && !this.handSelectionEligible(view.card);
+    const enemyChanged = view.usabilityEnemy !== undefined && view.usabilityEnemy !== this.enemy;
+    view.usabilityEnemy = this.enemy;
+    setTargetAlpha(view.container, (this.handSelection ? ineligible : blockReason) ? 0.45 : 1, enemyChanged, view);
+    if (ineligible) {
       view.selectionGlow.set(false); view.hitArea.disableInteractive(); return;
     }
     if (this.handSelection && this.handSelectionUids.has(view.card.uid)) {

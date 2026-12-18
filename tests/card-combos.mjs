@@ -604,7 +604,7 @@ test('caress narration follows the selected connection and Gagged takes quote pr
   const choose=()=>h.resolveFlavorLines(entries,context(h,cards[id]));
   const narration=()=>choose().find(l=>l.kind==='narration').text.ja;
   h.enemy.addStatus('InsertM');
-  const expected=id==='handjob'?/姿勢を変えず/:id==='blowjob'?/そのまま続ける/:/顔の位置を変えず/;
+  const expected=id==='handjob'?/姿勢を変えず/:id==='blowjob'?/そのまま続ける/:/口を離さず/;
   assert.match(narration(),expected);
   assert.equal(choose().find(l=>l.kind==='quote').text.ja,'「んぐっ……っ！」');
   h.enemy.statuses.clear();h.enemies[1].addStatus('InsertM');
