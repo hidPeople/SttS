@@ -1502,6 +1502,23 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | --- | --- | --- | --- |
 | <code>redrawDuration</code> | 必須 | <code>number</code> | 描き替え全体の秒数。0で即時切替、0以上。Ctrl早送りの対象。 |
 
+### HAND_BACKGROUND
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>backPlayerColor</code> | 必須 | <code>string</code> |  |
+| <code>backEnemyColor</code> | 必須 | <code>string</code> |  |
+| <code>backAlpha</code> | 必須 | <code>number</code> | 奥の煙の不透明度（0～1） |
+| <code>frontPlayerColor</code> | 必須 | <code>string</code> |  |
+| <code>frontEnemyColor</code> | 必須 | <code>string</code> |  |
+| <code>frontAlpha</code> | 必須 | <code>number</code> | 手前の煙の不透明度（0～1） |
+| <code>turnFadeMs</code> | 必須 | <code>number</code> | 画面左端から右端までの色の切り替え時間。0で即時。 |
+| <code>backSpeed</code> | 必須 | <code>number</code> | 左右反転した奥の煙 |
+| <code>frontSpeed</code> | 必須 | <code>number</code> | 手前の煙 |
+| <code>backHeight</code> | 必須 | <code>number</code> | 画面下端からの奥の煙の高さ（論理px） |
+| <code>frontHeight</code> | 必須 | <code>number</code> | 画面下端からの手前の煙の高さ（論理px） |
+| <code>solidHeight</code> | 必須 | <code>number</code> | 各層の不透明度を掛ける前に、画面下端の透けをなくす高さ（論理px） |
+
 ### END_TURN_PROMPT
 
 | 設定パス | 必須／任意 | 型 | 注記 |

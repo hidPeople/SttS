@@ -3,7 +3,7 @@ import {backgroundShakeY} from '/shared/conversationTransition.js';
 import {child,readPage,timingFor,transitions,moveFrame} from './conversation-fields.js';
 import {createPreview} from './conversation-preview.js';
 import {portraitAnchorPositions} from './portrait-anchors.js';
-import {portraitGameRect} from './portrait-preview.js';
+import {portraitGameRect,handSmokePreview} from './portrait-preview.js';
 import {literal,portraitValues} from './sprite-values.js';
 
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -36,8 +36,58 @@ export function visualEditor(host,o) {
         return wrap;
     }
     const context={...o,root,config,edit,view,handlers,cleanup,update,number,alive:()=>!dead};
-    (group==='PORTRAIT_TOUCH'?touchView:transitionView)(context).catch(e=>{if(!dead)view.append(el('p',e.message));});
+    const render={PORTRAIT_TOUCH:touchView,CONVERSATION_TRANSITIONS:transitionView,HAND_BACKGROUND:handBackgroundView};
+    render[group](context).catch(e=>{if(!dead)view.append(el('p',e.message));});
     return {update,dispose(){dead=true;cleanup.forEach(fn=>fn());}};
+}
+
+async function handBackgroundView({root,config,edit,view,api,number,save,cleanup,alive}){
+    let enemy=false;
+    for(const [side,caption] of [['back','奥（左右反転）'],['front','手前']]){
+        const colors=row(),motion=row();
+        for(const [turn,title] of [['Player','プレイヤー'],['Enemy','敵']]){
+            const key=side+turn+'Color';
+            const input=el('input'),wrap=field(title,input),code=el('output',config[key]);
+            input.type='color';input.value=config[key];
+            input.oninput=()=>{enemy=turn==='Enemy';code.textContent=config[key]=input.value;};
+            input.onchange=()=>save(child(root,key),input.value,wrap,key);
+            wrap.append(code);colors.append(wrap);
+        }
+        colors.append(number(root,config,side+'Alpha','不透明度（0〜1）',0.01,0,1));
+        motion.append(number(root,config,side+'Speed','速度（px/秒）',0.5,''),
+            number(root,config,side+'Height','高さ（px）',1,1,720));
+        edit.append(el('strong',caption),colors,motion);
+    }
+    edit.append(el('small','速度は正で右へ、負で左へ流れます。0で停止します。不透明度は0で非表示、1で素材の濃さです。'),
+        el('strong','両層の共通設定'),
+        number(root,config,'turnFadeMs','左から右への色変更（ms・0で即時）',1,0),
+        number(root,config,'solidHeight','下端からの不透明補正（px）',1,0,720));
+    edit.append(el('small','高さを0にして保存すると、ゲームでも下端を不透明にする補正を外せます。'));
+    const canvas=el('canvas'),ctx=canvas.getContext('2d'),controls=row(),status=el('output');
+    const compare=el('input'),toggle=el('label','補正なしで比較（プレビューのみ）');
+    compare.type='checkbox';toggle.prepend(compare);
+    controls.append(btn('プレイヤーターン',()=>enemy=false),btn('敵ターン',()=>enemy=true),status);
+    canvas.style.width='100%';
+    view.append(controls,toggle,canvas,el('small','戦闘画面の下部を表示。ターンを切り替えても煙の位置は維持します。'));
+    const {width,height,backgrounds}=await api('portrait-preview');
+    if(!alive())return;
+    canvas.width=width;canvas.height=Math.min(320,height);
+    const bg=new Image(),smoke=handSmokePreview();
+    bg.src='/asset?name='+encodeURIComponent('background/'+backgrounds.fallback);
+    let last=performance.now(),frame;
+    function draw(now){
+        const visibleHeight=Math.min(height,Math.max(320,config.backHeight,config.frontHeight,compare.checked?0:config.solidHeight));
+        if(canvas.height!==visibleHeight)canvas.height=visibleHeight;
+        ctx.fillStyle='#394149';ctx.fillRect(0,0,width,canvas.height);
+        if(bg.naturalWidth)ctx.drawImage(bg,0,canvas.height-height,width,height);
+        smoke(ctx,width,canvas.height,config,enemy,now-last,compare.checked ? 0 : config.solidHeight);
+        last=now;
+        const label=enemy?'敵ターン':'プレイヤーターン';
+        if(status.textContent!==label)status.textContent=label;
+        frame=requestAnimationFrame(draw);
+    }
+    frame=requestAnimationFrame(draw);
+    cleanup.push(()=>cancelAnimationFrame(frame));
 }
 
 async function touchView({root,config,edit,view,readModel,catalog,api,number,handlers,alive,cleanup}){

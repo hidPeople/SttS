@@ -1,4 +1,47 @@
 import { drawBackground } from '../../../src/models/backgroundFrame.mjs';
+import { paintSmoke, smokeHeight, smokeOffset, smokeSweep, tintSmoke } from '../../../src/models/handBackground.mjs';
+
+// Shared by the placement preview and the turn colour/speed controls.
+export function handSmokePreview() {
+    const image = new Image();
+    let sweep;
+    image.src = '/asset?name=overlay/HandBackground.png';
+    function layer(mirror) {
+        const tile = document.createElement('canvas');
+        let pattern, settledColor, lastSolid, offset;
+        return (ctx, width, bottom, playerColor, enemyColor, alpha, speed, requestedHeight, solidHeight, delta) => {
+            const height = smokeHeight(requestedHeight, solidHeight);
+            const color = sweep.enemy ? enemyColor : playerColor;
+            offset = smokeOffset(offset ?? (mirror ? width / 3 : 0), speed, delta, width);
+            if (!pattern || solidHeight !== lastSolid || tile.height !== height || tile.width !== width) {
+                tile.width = width; tile.height = height;
+                paintSmoke(tile.getContext('2d'), image, color, height, solidHeight);
+                pattern = ctx.createPattern(tile, 'repeat-x');
+                settledColor = color; lastSolid = solidHeight;
+            }
+            if (sweep.progress !== 1 || settledColor !== color) {
+                tintSmoke(tile.getContext('2d'),playerColor,enemyColor,sweep,offset/width,mirror);
+                pattern = ctx.createPattern(tile, 'repeat-x');
+                settledColor = sweep.progress === 1 ? color : undefined;
+            }
+            ctx.save();
+            ctx.globalAlpha *= alpha;
+            ctx.fillStyle = pattern;
+            ctx.translate(offset, bottom - height);
+            if (mirror) ctx.scale(-1, 1);
+            ctx.fillRect(mirror ? offset - width : -offset, 0, width, height);
+            ctx.restore();
+        };
+    }
+    const back = layer(true), front = layer(false);
+    return (ctx, width, bottom, config, enemy = false, delta = 0, solidHeight = config.solidHeight) => {
+        if (!image.naturalWidth) return;
+        sweep ??= smokeSweep(enemy);
+        sweep.advance(enemy, delta, config.turnFadeMs);
+        back(ctx, width, bottom, config.backPlayerColor, config.backEnemyColor, config.backAlpha, config.backSpeed, config.backHeight, solidHeight, delta);
+        front(ctx, width, bottom, config.frontPlayerColor, config.frontEnemyColor, config.frontAlpha, config.frontSpeed, config.frontHeight, solidHeight, delta);
+    };
+}
 // Coordinates match the game's top-centred portrait with an outer battle scale.
 export function previewGamePoint(clientX, clientY, bounds, canvas, config) {
     const zoom = Math.min(canvas.width / config.width, canvas.height / config.height);
@@ -41,9 +84,7 @@ export function drawPortraitGame(ctx,image,placement,config,options={}) {
     const label=(text,x,y,color='#f3f6fa')=>{ctx.fillStyle=color;ctx.font='20px sans-serif';ctx.fillText(text,x,y);};
     const panel=(r,color,text)=>{ctx.fillStyle=color;ctx.fillRect(r.x,r.y,r.width,r.height);if(text)label(text,r.x+10,r.y+26);};
     if(options.hud!==false) {
-        const gradient=ctx.createLinearGradient(0,config.overlay.top,0,config.overlay.solidTop);
-        gradient.addColorStop(0,'rgba(23,61,120,0)');gradient.addColorStop(1,'rgba(23,61,120,1)');
-        ctx.fillStyle=gradient;ctx.fillRect(0,config.overlay.top,config.width,config.height-config.overlay.top);
+        options.smoke?.(ctx,config.width,config.height,config.overlay,options.enemyTurn,options.delta ?? 0);
         for(const [offset,color,text] of [[0,'#39b769','HP'],[config.epOffset,'#f28ac6','EP']]) {
             const hp=config.hp;panel({x:hp.x,y:hp.y+offset-hp.height/2,width:hp.width,height:hp.height},color);
             label(text,hp.x+hp.width/2-12,hp.y+offset+7,'#111');

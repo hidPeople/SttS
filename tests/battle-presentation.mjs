@@ -10,8 +10,85 @@ const { playBattleEntrance } = await server.ssrLoadModule('/src/ui/battleEntranc
 const { RUN_STATE, resetRunState, startEventBattle } = await server.ssrLoadModule('/src/models/RunState.ts');
 const { preloadBattleBackgrounds, addBattleBackground } = await server.ssrLoadModule('/src/ui/battleBackground.ts');
 const { fitBackground } = await server.ssrLoadModule('/src/ui/backgroundFrame.ts');
+const { createHandBackground, preloadHandBackground } = await server.ssrLoadModule('/src/ui/handBackground.ts');
+const { HAND_BACKGROUND } = await server.ssrLoadModule('/src/data/ui.ts');
 const { default: framing } = await server.ssrLoadModule('/src/data/backgroundFrames.json');
 await server.close();
+
+test('hand smoke joins edge to edge, stays bottom anchored and changes turns without restarting', () => {
+ const tiles=[], textures=new Map(), gradients=[];let paints=0;
+ const scene={
+   load:{image:key=>textures.set(key,{getSourceImage:()=>({width:1825,height:299})})},
+   textures:{exists:key=>textures.has(key), get:key=>textures.get(key),
+     createCanvas(key,width,height){
+       const ctx={canvas:{width,height},save(){},translate(){},scale(){},clearRect(){},drawImage(){},fillRect(){},restore(){},
+         createLinearGradient(...coords){gradients.push(coords);return {addColorStop(){}};}};
+       const texture={getContext:()=>ctx,refresh(){paints++;}};textures.set(key,texture);return texture;
+     }},
+   add:{image(x,y,key){
+     const tile={x,y,key,setOrigin(x,y){this.origin=[x,y];return this;},setFlipX(v){this.flip=v;return this;},
+       setDisplaySize(w,h){this.width=w;this.height=h;return this;},setDepth(d){this.depth=d;return this;},
+       setAlpha(alpha){this.alpha=alpha;return this;},
+       setPipeline(name,data,copy){assert.equal(copy,false);this.data=data;return this;}};
+     tiles.push(tile);return tile;
+   }},
+ };
+ preloadHandBackground(scene);
+ const smoke=createHandBackground(scene);
+ const positions=()=>tiles.map(t=>t.x);
+ assert.deepEqual(tiles.map(t=>t.flip),[true,true,false,false]);
+ for(const t of tiles){
+   assert.equal(t.height,Math.max(t.flip?HAND_BACKGROUND.backHeight:HAND_BACKGROUND.frontHeight,HAND_BACKGROUND.solidHeight));
+   assert.equal(t.y,720);assert.deepEqual(t.origin,[0,1]);assert.equal(t.depth,12);
+   assert.equal(textures.get(t.key).getContext().fillStyle,t.flip?HAND_BACKGROUND.backPlayerColor:HAND_BACKGROUND.frontPlayerColor);
+   assert.equal(t.alpha,t.flip?HAND_BACKGROUND.backAlpha:HAND_BACKGROUND.frontAlpha);
+ }
+ const original=positions();
+ smoke.update(1000);
+ for(const [index,speed] of [[1,HAND_BACKGROUND.backSpeed],[3,HAND_BACKGROUND.frontSpeed]]){
+   assert.ok(Math.abs(tiles[index].x-((original[index]+speed)%1280+1280)%1280)<1e-8);
+ }
+ const moved=positions();
+ smoke.setTurn('enemy');assert.deepEqual(positions(),moved);
+ smoke.update(HAND_BACKGROUND.turnFadeMs);
+ for(const t of tiles)assert.equal(textures.get(t.key).getContext().fillStyle,t.flip?HAND_BACKGROUND.backEnemyColor:HAND_BACKGROUND.frontEnemyColor);
+ const settled=paints;
+ for(const delta of [16,100,75000,250000]){
+   smoke.update(delta);
+   for(const i of [0,2]){
+     assert.ok(tiles[i].x<=0 && tiles[i+1].x>=0);
+     assert.ok(Math.abs(tiles[i].x+tiles[i].width-tiles[i+1].x)<1e-8);
+   }
+ }
+ const uniqueHeights=new Set(tiles.map(tile=>tile.height));
+ assert.equal(paints,settled,'no canvas repaints between turns');
+ if(HAND_BACKGROUND.solidHeight)for(const height of uniqueHeights)
+   assert.ok(gradients.some(coords=>Math.abs((1-coords[3]/299)*height-HAND_BACKGROUND.solidHeight)<1e-8));
+ createHandBackground(scene,undefined,true);
+ assert.equal(textures.size,3,'reuse the two canvas textures across battles');
+ tiles.length=0;
+ const gpu=createHandBackground(scene,'HandSmoke',true);
+ assert.equal(tiles.length,2);
+ const [back,front]=tiles.map(t=>t.data);
+ assert.equal(back.sweep,front.sweep);
+ assert.equal(back.sweep.enemy,true);
+ assert.equal(back.sweep.progress,1);
+ assert.deepEqual(tiles.map(t=>t.alpha),[HAND_BACKGROUND.backAlpha,HAND_BACKGROUND.frontAlpha]);
+ for(const [side,data] of [['back',back],['front',front]]) {
+   assert.equal(data.mirror,side==='back');
+   for(const turn of ['Player','Enemy']){
+     const color=HAND_BACKGROUND[side+turn+'Color'];
+     assert.deepEqual(data[turn.toLowerCase()],color.slice(1).match(/../g).map(v=>parseInt(v,16)/255));
+   }
+ }
+ gpu.setTurn('player');
+ gpu.update(HAND_BACKGROUND.turnFadeMs/2);
+ assert.equal(front.sweep.enemy,false);
+ assert.equal(front.sweep.progress,HAND_BACKGROUND.turnFadeMs?0.5:1);
+ gpu.setTurn('player');
+ gpu.update(HAND_BACKGROUND.turnFadeMs/2);
+ assert.equal(front.sweep.progress,1);
+});
 
 test('a crop is cached per position without changing the next event using the same texture', () => {
  const file='event/test-framing.png', scope='conversation:test-framing';

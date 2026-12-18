@@ -13,7 +13,7 @@ import { frameSetting } from '../../../src/models/backgroundFrame.mjs';
 import { createBgmPreview } from './bgm-preview.js';
 import { sourceLiteral, propertyKey, sourceValue, objectSource, arraySource, definitionEntry, portraitId, portraitChoices } from './source-format.js';
 import { diagnosticLinks, diagnosticRange, diagnosticNode } from './diagnostic-navigation.js';
-import { drawPortraitGame, portraitGameRect, previewGamePoint, draggedPlacement } from './portrait-preview.js';
+import { drawPortraitGame, portraitGameRect, previewGamePoint, draggedPlacement, handSmokePreview } from './portrait-preview.js';
 import { createCardArtworkEditor } from './card-artwork-editor.js';
 import { createSelectionGlowPreview } from './selection-glow-preview.js';
 import { updateCardArtworkSource } from './card-artwork-edit.js';
@@ -1003,7 +1003,7 @@ function renderContent() {
     const sounds=declaration==='SE_FILES',priority=declaration==='PORTRAIT_FACTORS'&&entry===null&&!!child(n,'priority')?.items;
     const enemy=declaration==='ENEMY_DEFINITIONS'&&entry!==null;
     const rule=entry!==null&&['CARD_DEFINITIONS','STATUS_DESCRIPTIONS','RELIC_DEFINITIONS'].includes(declaration)&&object(n)?.entries;
-    const visual=['PORTRAIT_TOUCH','CONVERSATION_TRANSITIONS'].includes(declaration);
+    const visual=['PORTRAIT_TOUCH','CONVERSATION_TRANSITIONS','HAND_BACKGROUND'].includes(declaration);
     const custom=(script||index||sounds||priority||rule||enemy||visual) && !rawForms.has(mode);
     const toolbar=document.querySelector('.workspace-title');
     if(script||index||sounds||priority||rule||enemy||visual)toolbar.append(navigationButton(custom?'詳細フォーム':script?'会話エディター':enemy?'行動エディター':rule?'効果エディター':visual?'動作プレビュー':'一覧表示',()=>{
@@ -1264,9 +1264,9 @@ function renderSpriteContent(n) {
             link.title = '参照元の立ち絵の編集位置へ移動します。';
             reference.append(link, document.createTextNode('（画像と配置を共有。配置を変える場合は参照元を編集してください。）'));panel.append(reference);
         }
-        previewOptions = {hud: true, handCount: 5, fainted: /(?:^|_)Fainted(?:_|$)/.test(entry)};
+        previewOptions = {hud: true, handCount: 5, smoke: handSmokePreview(), fainted: /(?:^|_)Fainted(?:_|$)/.test(entry)};
         const previewControls = element('div', undefined, 'controls portrait-game-controls');
-        for (const [key, caption] of [['hud', 'UIを重ねる'], ['fainted', '失神中の位置']]) {
+        for (const [key, caption] of [['hud', 'UIを重ねる'], ['enemyTurn', '敵ターン'], ['fainted', '失神中の位置']]) {
             const label = element('label', caption), input = element('input');input.type = 'checkbox';input.checked = previewOptions[key];
             input.onchange = () => previewOptions[key] = input.checked;label.prepend(input);previewControls.append(label);
         }
@@ -1418,7 +1418,7 @@ function renderSpriteContent(n) {
         else
             info.textContent = '画像・フレーム寸法を確認してください。';
         if (gameConfig) {
-            const rect = drawPortraitGame(gameCanvas.getContext('2d'), image, values, gameConfig, {...previewOptions, background, drawAnchors: (ctx, rect, screenRect) => anchorEditor.draw(ctx, rect, screenRect)});
+            const rect = drawPortraitGame(gameCanvas.getContext('2d'), image, values, gameConfig, {...previewOptions, background, delta, drawAnchors: (ctx, rect, screenRect) => anchorEditor.draw(ctx, rect, screenRect)});
             gameInfo.textContent = 'ゲーム ' + gameConfig.width + ' × ' + gameConfig.height + ' / 共通倍率 ' + gameConfig.player.scale + ' / 表示 ' + rect.width.toFixed(1) + ' × ' + rect.height.toFixed(1) + ' / 左上 (' + rect.x.toFixed(1) + ', ' + rect.y.toFixed(1) + ')';
         }
         spriteAnimation = requestAnimationFrame(draw);

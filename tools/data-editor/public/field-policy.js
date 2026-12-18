@@ -88,6 +88,13 @@ export function numericPolicy(key, context = {}) {
         if (key.endsWith('Ms')) return { step: 50, min: 0, exclusiveMin: true };
         return { step: 0.1, min: 0 };
     }
+    if (context.declaration === 'HAND_BACKGROUND') {
+        if (['backAlpha','frontAlpha'].includes(key)) return { step: 0.01, min: 0, max: 1 };
+        if (key === 'turnFadeMs') return { step: 1, min: 0, integer: true };
+        if (['backHeight','frontHeight'].includes(key)) return { step: 1, min: 1, max: 720, integer: true };
+        if (key === 'solidHeight') return { step: 1, min: 0, max: 720, integer: true };
+        if (['backSpeed','frontSpeed'].includes(key)) return { step: 0.5 };
+    }
     if (context.declaration === 'CARD_HOVER') {
         if (key === 'nonTargetAlpha') return { step: 0.01, min: 0, max: 1 };
         if (key === 'scales') return { step: 0.01, min: 0, exclusiveMin: true };

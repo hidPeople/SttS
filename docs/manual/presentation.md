@@ -125,6 +125,8 @@ PLAYER_PORTRAIT_FLASHはdamageColor、damageCycleDuration、damageFlashCount、o
 
 クレヨンは初回に一括表示し、同じUIの色・内容・サイズ変更時に描き替えます。短時間に反復するホバー発光では形を作り直しません。通常TipsとチュートリアルTipsは文章に合わせた紙面を作り、背景・見出し・本文を左上から右下へ一緒に描きます。チュートリアルのページ送りは紙面だけを描き直し、暗転とハイライトを維持します。
 
+戦闘画面の手札背景は `assets/image/overlay/HandBackground.png` の白い煙を下端に合わせ、前後2層で横に繰り返します。`src/data/ui.ts` の `HAND_BACKGROUND` で奥の色（`backPlayerColor`・`backEnemyColor`）と手前の色（`frontPlayerColor`・`frontEnemyColor`）をターンごとに #RRGGBB で指定します。`backAlpha` と `frontAlpha` は各層の不透明度（0で非表示、1で元の濃さ）です。`turnFadeMs` は左から右へなめらかに色が切り替わる時間（ミリ秒、0で即時）です。`backHeight`（奥）と `frontHeight`（手前）は、画面下端を固定した各層の高さです（1～720の整数px）。横幅とループ間隔は変わりません。不透明補正の高さより小さい場合は補正の高さまで広がります。左右反転した奥の `backSpeed` と手前の `frontSpeed` は論理px/秒で、正なら右、負なら左、0なら停止します。ターン交代で位置はリセットしません。`solidHeight` は各層の不透明度を掛ける前に画面下端の透けをなくす高さです（0～720の整数px、0で素材の透明度のみ）。高さを増やしても下端は動きません。
+
 `src/data/ui.ts` の `END_TURN_PROMPT` は、使用可能な手札がない時のEnd Turn背景の明滅を設定します。`cycleDuration`（必須、正のms）は元の色→濃い色→元の色の1周期で、Ctrl早送り対象です。`minBrightness`（必須、0～1）は最も濃い時の明るさで、1なら色変化なし。背景へのTintのみを変更し、文字色やクレヨンの形状は変更・再生成しません。
 
 手札0枚、または全カードがエナジー不足・拘束・快楽渇望・カード固有条件などで使用不可の場合に明滅します。手札・エナジー・状態変化時にカードの使用可否と同時に判定を更新します。End Turnが押せない間、カード演出・ドロー中、会話・チュートリアルTips・モーダル表示中は明滅せず元の色に戻ります。End Turnへのマウスホバー中も明滅せず通常のホバー色になり、離れた後も条件を満たしていれば明滅を再開します。

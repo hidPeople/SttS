@@ -125,7 +125,6 @@ export function portraitPreviewConfig(program, root) {
     const args=(node,start=0,end=node.arguments.length)=>[...node.arguments].slice(start,end).map(n=>value(n,bindings));
     const log=variables(method('createBattleLogPanel'),bindings);
     const logLayout=value(find(scene,n=>ts.isPropertyDeclaration(n)&&n.name.getText(scene)==='logLayout').initializer,bindings);
-    const overlay=variables(method('ensureTurnOverlayTexture'),bindings);
     const [energyX,energyY,energyWidth,energyHeight]=args(find(method('createEnergyHud'),n=>ts.isNewExpression(n)&&n.expression.getText(scene)==='CrayonPatch'),1,5);
     const [hpX,hpY]=args(call('createHud','this.createHudBars'),0,2);
     const faintOffset=value(find(method('playerVisualY'),ts.isConditionalExpression).whenTrue,bindings);
@@ -138,7 +137,7 @@ export function portraitPreviewConfig(program, root) {
         player:{x:bindings.PLAYER_VISUAL_X,y:bindings.PLAYER_VISUAL_Y,scale:bindings.PLAYER_VISUAL_SCALE,faintOffset},
         backgrounds:bindings.BATTLE_BACKGROUNDS,
         log:{x:log.x,y:log.y,width:log.width,height:logLayout.height},
-        overlay:{top:overlay.fadeTop,solidTop:overlay.solidTop},
+        overlay:bindings.HAND_BACKGROUND,
         energy:{x:energyX-energyWidth/2,y:energyY-energyHeight/2,width:energyWidth,height:energyHeight},
         hp:{x:hpX,y:hpY,width:bindings.BAR_WIDTH,height:bindings.BAR_HEIGHT},
         epOffset: value(find(method('createHudBars'),n=>ts.isVariableDeclaration(n)&&n.name.getText(scene)==='epY').initializer,{...bindings,y:0}),

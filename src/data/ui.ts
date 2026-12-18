@@ -18,6 +18,22 @@ export const CRAYON_ANIMATION: CrayonAnimationConfig = {
   redrawDuration: 0.25,
 };
 
+/** 手札の背面で流れるターン表示。速度は論理px/秒。正で右、負で左、0で停止。 */
+export const HAND_BACKGROUND = {
+  backPlayerColor: '#173d78',
+  backEnemyColor: '#7b1f2a',
+  backAlpha: 0.85, // 奥の煙の不透明度（0～1）
+  frontPlayerColor: '#173d78',
+  frontEnemyColor: '#7b1f2a',
+  frontAlpha: 1, // 手前の煙の不透明度（0～1）
+  turnFadeMs: 380, // 画面左端から右端までの色の切り替え時間。0で即時。
+  backSpeed: -18, // 左右反転した奥の煙
+  frontSpeed: 34, // 手前の煙
+  backHeight: 210, // 画面下端からの奥の煙の高さ（論理px）
+  frontHeight: 180, // 画面下端からの手前の煙の高さ（論理px）
+  solidHeight: 0, // 各層の不透明度を掛ける前に、画面下端の透けをなくす高さ（論理px）
+};
+
 /** 使用可能な手札がない時のEnd Turn背景。画像再生成なしの乗算Tint。 */
 export const END_TURN_PROMPT = {
   cycleDuration: 1500, // 元の色→濃い色→元の色の1周期ms。正の値。Ctrl早送り対象。

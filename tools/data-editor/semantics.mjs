@@ -283,6 +283,12 @@ export function inspectModel(model) {
   for (const d of model.declarations.filter(d => !d.typeDefinition)) visit(d.node, d.name, true, { template: d.template, statusOwner: d.name === 'STATUS_DESCRIPTIONS' || d.template && model.file.endsWith('/statuses.ts'), actor: /enemies/.test(model.file) ? 'enemy' : /cards|relics/.test(model.file) ? 'player' : undefined });
   if (model.file === 'src/data/ui.ts') {
     const find = name => fieldsOf(model.declarations.find(d => d.name === name)?.node);
+    const smoke = find('HAND_BACKGROUND');
+    for (const key of ['backPlayerColor', 'backEnemyColor', 'frontPlayerColor', 'frontEnemyColor']) {
+      const color = unwrap(smoke[key]);
+      if (color?.kind === 'string' && !/^#[0-9a-f]{6}$/i.test(color.value))
+        issue(color, 'HAND_BACKGROUND.' + key, '#RRGGBB形式で色を指定してください。');
+    }
     const scales = unwrap(find('CARD_HOVER').scales);
     if (scales?.kind === 'array' && !scales.items.some(item => item.source.startsWith('...')) && scales.items.length !== 3)
       issue(scales, 'CARD_HOVER.scales', '小・中・大の倍率を3個指定してください。');

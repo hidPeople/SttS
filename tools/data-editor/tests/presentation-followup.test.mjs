@@ -27,7 +27,7 @@ test('rank zero and plain phrases are editable as data',()=>{
 });
 test('reviewed source contracts and new editable declarations match the baseline',()=>{
  assert.deepEqual(contractChanges(JSON.parse(fs.readFileSync('tools/data-editor/schema-baseline.json','utf8')),contracts(program,root)),[]);
- for(const [file,names] of [['ui',['SELECTION_GLOW','END_TURN_PROMPT','CARD_HOVER','CARD_INSPECTION']],['cardText',['CARD_TEXT_PHRASES','CARD_BOOLEAN_CONDITIONS']],['cardAppearance',['CARD_ARTWORK','CARD_FRAME','CARD_RARITY_FINISH']]]) {
+ for(const [file,names] of [['ui',['SELECTION_GLOW','END_TURN_PROMPT','HAND_BACKGROUND','CARD_HOVER','CARD_INSPECTION']],['cardText',['CARD_TEXT_PHRASES','CARD_BOOLEAN_CONDITIONS']],['cardAppearance',['CARD_ARTWORK','CARD_FRAME','CARD_RARITY_FINISH']]]) {
   const model=analyze(program,root,`src/data/${file}.ts`);
   for(const name of names){const decl=model.declarations.find(d=>d.name===name);assert.equal(decl.node.kind,'object');assert.ok(help[name]);}
  }
@@ -46,11 +46,18 @@ test('hover and inspection forms expose number fields, nested shadow colors and 
  const scales=hover.entries.find(e=>e.key==='scales').node;
  assert.equal(scales.kind,'array'); assert.equal(scales.items.length,3);
  for(const n of scales.items) assert.equal(model.schemas[n.schema].kind,'number');
- for(const name of ['END_TURN_PROMPT','CARD_HOVER','CARD_INSPECTION']) {
+ for(const name of ['END_TURN_PROMPT','HAND_BACKGROUND','CARD_HOVER','CARD_INSPECTION']) {
   for(const entry of find(name).entries) assert.ok(help[entry.key],`${name}.${entry.key} needs help`);
  }
  assert.equal(isColorField('progressColor','CARD_INSPECTION'),true);
  assert.equal(isColorField('color','CARD_INSPECTION'),true);
+ const smoke={declaration:'HAND_BACKGROUND'};
+ for(const key of ['frontAlpha','backAlpha']) assert.deepEqual(numericPolicy(key,smoke),{step:0.01,min:0,max:1});
+ assert.deepEqual(numericPolicy('turnFadeMs',smoke),{step:1,min:0,integer:true});
+ for(const key of ['frontHeight','backHeight'])
+   assert.deepEqual(numericPolicy(key,smoke),{step:1,min:1,max:720,integer:true});
+ for (const key of ['frontSpeed','backSpeed']) assert.deepEqual(numericPolicy(key,smoke),{step:0.5});
+ assert.ok(numericWarnings(721,numericPolicy('solidHeight',smoke)).length);
  const context={declaration:'CARD_HOVER'};
  assert.deepEqual(numericPolicy('nonTargetAlpha',context),{step:0.01,min:0,max:1});
  assert.equal(numericPolicy('scales',context).step,0.01);

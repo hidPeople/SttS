@@ -35,6 +35,8 @@ import { CardSelectionGlow, EnemySelectionGlow, flashRejectedSource, addTutorial
 import { blockImpact } from '../models/blockImpact';
 import { settingsButton } from '../ui/menuButton';
 import { onPrimaryClick, onButtonClick, installPointerBack, emitPrimaryClick } from '../ui/pointerActions';
+import { handSmokePipeline } from '../ui/handSmokePipeline';
+import { createHandBackground, preloadHandBackground } from '../ui/handBackground';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
 import { bindPortraitHover, ignorePortraitHoverOcclusion } from '../ui/portraitHover';
 import { bindPortraitTouch } from '../ui/portraitTouch';
@@ -470,7 +472,7 @@ export class BattleScene extends Phaser.Scene {
   private endTurnButton!: Phaser.GameObjects.Container;
   private endTurnButtonBg!: EndTurnPaint;
   private endTurnButtonLabel!: Phaser.GameObjects.Text;
-  private turnOverlay!: Phaser.GameObjects.Image;
+  private turnOverlay?: ReturnType<typeof createHandBackground>;
   private deckPileText!: Phaser.GameObjects.Text;
   private handPileText!: Phaser.GameObjects.Text;
   private discardPileText!: Phaser.GameObjects.Text;
@@ -592,6 +594,7 @@ export class BattleScene extends Phaser.Scene {
   preload(): void {
     preloadCrayonMaterial(this);
     preloadEpEffects(this);
+    preloadHandBackground(this);
     let encounterThreat = currentEncounterThreat();
     // DEBUG_MODE_START
     encounterThreat = debugEncounterThreat(encounterThreat);
@@ -754,7 +757,7 @@ export class BattleScene extends Phaser.Scene {
     this.createArena();
     this.createPlayer();
     this.createEnemy();
-    this.createTurnOverlay();
+    this.turnOverlay = createHandBackground(this, handSmokePipeline(this), this.resumeState?.isPlayerTurn === false);
     this.createHud();
     this.createSettingsButton();
     this.createEndTurnButton();
@@ -1143,48 +1146,8 @@ export class BattleScene extends Phaser.Scene {
     addBattleBackground(this, RUN_STATE.stage, RUN_STATE.eventBattleId, SCREEN_WIDTH, SCREEN_HEIGHT);
   }
 
-  private createTurnOverlay(): void {
-    this.ensureTurnOverlayTexture('player');
-    this.ensureTurnOverlayTexture('enemy');
-    this.turnOverlay = this.add.image(0, 600, 'turn-overlay-player');
-    this.turnOverlay.setOrigin(0, 0);
-    this.turnOverlay.setDepth(12);
-    this.setTurnOverlayColor('player');
-  }
-
   private setTurnOverlayColor(turn: 'player' | 'enemy'): void {
-    if (!this.turnOverlay) {
-      return;
-    }
-
-    this.turnOverlay.setTexture(`turn-overlay-${turn}`);
-  }
-
-  private ensureTurnOverlayTexture(turn: 'player' | 'enemy'): void {
-    const key = `turn-overlay-${turn}`;
-    if (this.textures.exists(key)) {
-      return;
-    }
-
-    const fadeTop = 600;
-    const solidTop = 648;
-    const height = SCREEN_HEIGHT - fadeTop;
-    const color = turn === 'player' ? '23,61,120' : '123,31,42';
-    const texture = this.textures.createCanvas(key, SCREEN_WIDTH, height);
-    if (!texture) {
-      return;
-    }
-    const context = texture.getContext();
-    const gradient = context.createLinearGradient(0, 0, 0, height);
-    const solidStop = Phaser.Math.Clamp((solidTop - fadeTop) / height, 0, 1);
-
-    gradient.addColorStop(0, `rgba(${color}, 0)`);
-    gradient.addColorStop(solidStop, `rgba(${color}, 1)`);
-    gradient.addColorStop(1, `rgba(${color}, 1)`);
-    context.clearRect(0, 0, SCREEN_WIDTH, height);
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, SCREEN_WIDTH, height);
-    texture.refresh();
+    this.turnOverlay?.setTurn(turn);
   }
 
   private createPlayer(): void {
@@ -5672,7 +5635,8 @@ export class BattleScene extends Phaser.Scene {
     if (this.endTurnQueued) this.processRequestedActions();
   }
 
-  update(): void {
+  update(_time: number, delta: number): void {
+    this.turnOverlay?.update(delta);
     if (!this.endTurnQueued && !this.queuedCards.length) return;
     this.processRequestedActions();
   }

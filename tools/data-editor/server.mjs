@@ -457,7 +457,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (url.pathname === '/asset') {
             const asset = url.searchParams.get('name');
-            if (!asset || asset!=='ui/Sigil.png' && !/^overlay\/title_smog[0-9]+\.png$/.test(asset) && !/^(?:(?:character|background|event|card)\/)?[^/\\:]+\.(png|webp|jpg|jpeg)$/i.test(asset))
+            if (!asset || asset!=='ui/Sigil.png' && asset!=='overlay/HandBackground.png' && !/^overlay\/title_smog[0-9]+\.png$/.test(asset) && !/^(?:(?:character|background|event|card)\/)?[^/\\:]+\.(png|webp|jpg|jpeg)$/i.test(asset))
                 throw Error('画像ファイル名が不正です。');
             const folder = path.dirname(asset);
             const thumbnail = url.searchParams.has('thumbnail') && ['event','background'].includes(folder);
@@ -487,6 +487,7 @@ const server = http.createServer(async (req, res) => {
         allowed['/conversation-editor.css'] = ['conversation-editor.css', 'text/css'];
         allowed['/bgm-preview.js'] = ['bgm-preview.js', 'text/javascript'];
         allowed['/background-frames.js'] = ['background-frames.js', 'text/javascript'];
+        allowed['/src/models/handBackground.mjs'] = ['../../../src/models/handBackground.mjs', 'text/javascript'];
         allowed['/src/models/backgroundFrame.mjs'] = ['../../../src/models/backgroundFrame.mjs', 'text/javascript'];
         allowed['/voice-review.js'] = ['voice-review.js', 'text/javascript'];
         allowed['/voice-segments.js'] = ['voice-segments.js', 'text/javascript'];
