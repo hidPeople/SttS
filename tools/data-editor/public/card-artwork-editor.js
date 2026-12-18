@@ -1,12 +1,14 @@
 import { literal } from './sprite-values.js';
-import { artworkNumberKeys, validateArtworkValues, flipArtworkValues, dragArtworkValues } from './card-artwork-edit.js';
+import { bindStepButton } from './step-button.js';
+import { artworkNumberKeys, artworkStep, stepArtworkValue, validateArtworkValues, flipArtworkValues, dragArtworkValues } from './card-artwork-edit.js';
 import { drawCardFrame, drawCardArtwork } from '/shared/cardArtworkCanvas.js';
 import { cardArtworkPlacement } from '/shared/cardArtworkGeometry.js';
 import { cardArtworkSlot, cardArtworkCandidates } from '/shared/cardArtworkVariants.js';
 
 const el = (tag, text) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node; };
 const css = n => '#' + n.toString(16).padStart(6, '0');
-export function createCardArtworkEditor({ cardId, node, catalog, api, save, refresh, report, goToSource }) {
+const selectedSlots = new Map();
+export function createCardArtworkEditor({ cardId, node, catalog, api, save, discard, pending, refresh, report, goToSource }) {
   const readOnly = node.kind === 'string';
   const panel = el('div'); panel.className = 'preview card-artwork-editor';
   panel.append(el('h3', 'カード画像の配置'));
@@ -28,16 +30,51 @@ export function createCardArtworkEditor({ cardId, node, catalog, api, save, refr
   if (readOnly) canvas.style.cursor = 'default';
   const controls = el('div'); controls.className = 'controls'; panel.append(controls);
   const captions = { focusX: '中心に合わせる画像X', focusY: '中心に合わせる画像Y', scale: '倍率', offsetX: '左右位置', offsetY: '上下位置', rotation: '回転（度）', edgeFade: '端のぼかし（px）' };
-  const inputs = new Map(), edits = new Map();
+  const inputs = new Map(), edits = new Map(pending);
+  const modeLabel = el('label', '画像の端の処理'), mode = el('select');
+  mode.disabled = readOnly;
+  mode.append(new Option('縮小ぼかし', 'shrink'), new Option('拡散ぼかし', 'diffuse'));
+  mode.onchange = () => {
+    if (mode.value === 'shrink') delete values.edgeMode;
+    else values.edgeMode = mode.value;
+    changed();
+  };
+  modeLabel.append(mode); controls.append(modeLabel);
+  const modeHint = el('p'); modeHint.className = 'hint'; panel.append(modeHint);
+  let defaults = {};
   let config, values = {}, image, imageVersion = 0, overlays = true, drag;
   function changed() { edits.set(select.value, { ...values }); draw(); }
-  function sync() { for (const [key, input] of inputs) input.value = values[key] ?? ''; flip.checked = !!values.flipX; }
+  function sync() { mode.value = values.edgeMode ?? 'shrink'; for (const [key, input] of inputs) input.value = values[key] ?? ''; flip.checked = !!values.flipX; }
   for (const key of artworkNumberKeys) {
-    const label = el('label', captions[key]), input = el('input'); input.type = 'number'; input.step = key === 'scale' ? '0.01' : key === 'rotation' ? '0.1' : '1'; input.placeholder = '自動'; input.setAttribute('aria-label', `card artwork ${key}`);
+    const label = el('label', captions[key]), input = el('input'); input.type = 'number'; input.step = String(artworkStep(key)); input.placeholder = '自動'; input.setAttribute('aria-label', `card artwork ${key}`);
     input.disabled = readOnly;
     if (key === 'scale') input.min = '0.001'; if (key === 'edgeFade') input.min = '0';
     input.oninput = () => { if (input.validity.badInput) return; if (input.value === '') delete values[key]; else values[key] = Number(input.value); changed(); };
-    label.append(input); controls.append(label); inputs.set(key, input);
+    const step = direction => {
+      const current = values[key] ?? defaults[key];
+      if (readOnly || !Number.isFinite(current)) return;
+      const next = stepArtworkValue(key, current, direction);
+      if (next === current) return;
+      values[key] = next;
+      input.value = String(next);
+      changed();
+    };
+    input.onkeydown = e => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      step(e.key === 'ArrowUp' ? 1 : -1);
+    };
+    const field = el('div'), row = el('div');
+    row.className = 'artwork-number';
+    label.append(input); row.append(label);
+    for (const dir of [1, -1]) {
+      const button = el('button', dir > 0 ? '▲' : '▼');
+      button.type = 'button'; button.disabled = readOnly;
+      button.title = captions[key] + (dir > 0 ? 'を増やす' : 'を減らす') + '（長押しで加速）';
+      button.setAttribute('aria-label', button.title);
+      bindStepButton(button, () => step(dir)); row.append(button);
+    }
+    field.append(row); controls.append(field); inputs.set(key, input);
   }
   const flipLabel = el('label', '左右反転'), flip = el('input'); flip.type = 'checkbox'; flip.disabled = readOnly;
   flip.setAttribute('aria-label', 'カード画像の左右反転');
@@ -50,9 +87,19 @@ export function createCardArtworkEditor({ cardId, node, catalog, api, save, refr
   const actions = el('div'); actions.className = 'controls';
   const apply = el('button', 'プレビュー値を下書きへ反映'); apply.className = 'primary'; apply.title = '変更した戦闘区分の配置だけを下書きへ保存します。本体ソースはまだ変更しません。';
   apply.onclick = () => { try { for (const input of inputs.values()) if (input.validity.badInput) throw Error('数値欄を確認してください。'); for (const v of edits.values()) validateArtworkValues(v); save(edits); } catch (error) { report(error); } };
-  const reload = el('button', 'プレビューを再読込'); reload.title = 'フォームで変更した値を読み直します。未反映のプレビュー調整は破棄します。'; reload.onclick = refresh;
+  const reset = el('button', 'この画像の下書きを破棄');
+  reset.disabled = true;
+  reset.title = '選択中の戦闘区分・部位だけ、本体へ適用済みの配置に戻します。ほかの画像の調整は保持します。';
+  reset.onclick = () => {
+    const slot = select.value;
+    if (!window.confirm(cardId + ' / ' + slot + ' の下書きとプレビュー調整を破棄しますか？ ほかの画像は変更しません。')) return;
+    const remaining = new Map(edits);
+    remaining.delete(slot);
+    discard(slot, config.originalSlots, remaining);
+  };
+  const reload = el('button', '下書きから再読込'); reload.title = 'フォームで変更した値を読み直します。このカードの全区分の未反映のプレビュー調整を破棄します。保存済みの下書きは残ります。'; reload.onclick = refresh;
   if (!readOnly) actions.append(apply);
-  actions.append(reload); panel.append(actions);
+  actions.append(reload); if (!readOnly) actions.append(reset); panel.append(actions);
   function choose() {
     const sourceId = config?.artworkCardId ?? cardId;
     let slot = cardArtworkSlot(sourceId, select.value, config?.artworkParts ?? []);
@@ -78,7 +125,18 @@ export function createCardArtworkEditor({ cardId, node, catalog, api, save, refr
     size.disabled = readOnly || !image;
     rotation.disabled = readOnly;
     const inset = frame.rimWidth + frame.decorationWidth / 2;
-    const scale = image ? cardArtworkPlacement(values, image.naturalWidth, image.naturalHeight, w - inset * 2, h - inset * 2).scale : values.scale;
+    modeHint.textContent = mode.value === 'diffuse'
+      ? '画像の縁の色を余白全体に広げます。端のぼかしを0にしても背景は残ります。'
+      : '画像の端をカードの背景色になじませます。';
+    const auto = image && cardArtworkPlacement({}, image.naturalWidth, image.naturalHeight, w - inset * 2, h - inset * 2);
+    defaults = { focusX: auto?.focusX, focusY: auto?.focusY, scale: auto?.scale, offsetX: 0, offsetY: 0, rotation: 0, edgeFade: frame.imageEdgeFade };
+    for (const [key, input] of inputs) {
+      const value = defaults[key];
+      input.placeholder = value === undefined ? '自動' : '自動 ' + Number(value.toFixed(5));
+      input.title = value === undefined ? '画像の読み込み後に自動値が決まります。' : '空欄で自動（' + value + '）に戻ります。';
+      for (const button of input.parentElement.parentElement.querySelectorAll('button')) button.disabled = readOnly || (value === undefined && values[key] === undefined);
+    }
+    const scale = values.scale ?? auto?.scale;
     if (Number.isFinite(scale) && scale > 0) {
       size.max = String(Math.max(2, Number(size.max), Math.ceil(scale)));
       size.value = String(scale);
@@ -117,13 +175,15 @@ export function createCardArtworkEditor({ cardId, node, catalog, api, save, refr
   canvas.onpointerdown = e => { if (readOnly || e.button !== 0 || !image || !config) return; canvas.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, values: { ...values } }; e.preventDefault(); };
   canvas.onpointermove = e => { if (!drag) return; const rect = canvas.getBoundingClientRect(); values = dragArtworkValues(drag.values, (e.clientX - drag.x) * config.width / rect.width, (e.clientY - drag.y) * config.height / rect.height); sync(); changed(); };
   canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = () => { drag = undefined; };
-  select.onchange = choose;
+  select.onchange = () => { selectedSlots.set(cardId, select.value); choose(); };
   api('card-artwork-preview?entry=' + encodeURIComponent(cardId)).then(result => {
     config = result;
-    const slots = new Set([...Object.keys(config.artworkSettings), ...['normal', ...(catalog.refs.battles ?? []).map(b => b.key)].flatMap(battle => config.artworkParts.map(part => battle + part))]);
+    const slots = new Set([...Object.keys(config.originalSlots ?? {}), ...Object.keys(config.artworkSettings), ...['normal', ...(catalog.refs.battles ?? []).map(b => b.key)].flatMap(battle => config.artworkParts.map(part => battle + part))]);
     for (const slot of slots) if (!choices.has(slot)) {
       const option = el('option', slot); option.value = slot; select.append(option); choices.add(slot);
     }
+    reset.disabled = !config.originalSlots;
+    if (choices.has(selectedSlots.get(cardId))) select.value = selectedSlots.get(cardId);
     if (readOnly) {
       reference.append('参照元: ');
       config.artworkReferences.forEach((id, index) => {

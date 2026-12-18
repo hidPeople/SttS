@@ -240,3 +240,11 @@ main.checker-mode{grid-template-columns:215px minmax(0,1fr)}.checker-mode .code-
 .frame-range span{font-variant-numeric:tabular-nums;min-width:64px;text-align:center}
 .frame-work [data-id=message]{margin:8px 0;color:var(--accent)}
 .frame-work button:disabled{cursor:default}
+
+.card-artwork-editor .artwork-number{display:grid;grid-template-columns:minmax(0,1fr) 24px;grid-template-rows:auto 17px 17px;column-gap:3px}
+.card-artwork-editor .artwork-number label{grid-area:1/1/4/2;justify-content:space-between}
+.card-artwork-editor .artwork-number input[type=number]{appearance:textfield;height:34px;width:100%;min-width:110px;max-width:145px}
+.card-artwork-editor .artwork-number input::-webkit-inner-spin-button,.card-artwork-editor .artwork-number input::-webkit-outer-spin-button{appearance:none;margin:0}
+.card-artwork-editor .artwork-number button{grid-column:2;min-height:0;min-width:0;padding:0;font-size:10px;line-height:1;border-radius:4px;touch-action:none;user-select:none}
+.card-artwork-editor .artwork-number button:first-of-type{grid-row:2}
+.card-artwork-editor .artwork-number button:last-of-type{grid-row:3}

@@ -17,7 +17,7 @@ import { diagnosticLinks, diagnosticRange, diagnosticNode } from './diagnostic-n
 import { drawPortraitGame, portraitGameRect, previewGamePoint, draggedPlacement, handSmokePreview } from './portrait-preview.js';
 import { createCardArtworkEditor } from './card-artwork-editor.js';
 import { createSelectionGlowPreview } from './selection-glow-preview.js';
-import { updateCardArtworkSource } from './card-artwork-edit.js';
+import { restoreCardArtworkSource, updateCardArtworkSource } from './card-artwork-edit.js';
 import { referenceFieldRule, referenceKey } from './reference-fields.js';
 import { spriteValues as readSpriteValues, literal } from './sprite-values.js';
 import { labels, explain } from './help.js';
@@ -1085,6 +1085,8 @@ async function load(next, { preserveSelection = false } = {}) {
     focused = null;fullFile = false;codeNeedsRefresh = false;render();notice(file + ' を読み込みました。');return true;
 }
 
+// Only carry unsaved sibling previews through the render triggered by a single-slot discard.
+let artworkResume;
 function renderSprite(n) {return preservePortraitMenuScroll(() => renderSpriteContent(n));}
 function renderSpriteContent(n) {
     // Rescue the shared navigation before removing the previous preview/dialog.
@@ -1106,10 +1108,21 @@ function renderSpriteContent(n) {
     if (file.endsWith('/cardAppearance.ts') && declaration === 'CARD_ARTWORK' && entry && ['object', 'string'].includes(n?.kind)) {
         const sourceAtOpen = n.source;
         box.append(createCardArtworkEditor({ cardId: entry, node: n, catalog, api, refresh: () => render(),
+            pending: artworkResume?.nodeId === entry ? artworkResume.edits : undefined,
+            discard: (slot, originals, edits) => guard(async () => {
+                if (chosen() !== n || codeDirty) throw Error('先に編集中のフォームを確認してください。');
+                const source = restoreCardArtworkSource(n, slot, originals);
+                artworkResume = { nodeId: entry, edits };
+                try {
+                    if (source === n.source) render();
+                    else await replace(n, source);
+                    notice(entry + ' / ' + slot + ' の画像配置だけを元に戻しました。');
+                } finally { artworkResume = undefined; }
+            }),
             goToSource: id => navigate(() => goToDefinition({ file: 'src/data/cardAppearance.ts', declaration: 'CARD_ARTWORK', entry: id, name: id })),
             report: error => dialog('カード画像プレビュー', error.message),
             save: changes => guard(async () => {
-                if (chosen() !== n || n.source !== sourceAtOpen) throw Error('フォームが変更されています。「プレビューを再読込」してから調整してください。');
+                if (chosen() !== n || n.source !== sourceAtOpen) throw Error('フォームが変更されています。「下書きから再読込」してから調整してください。');
                 const source = updateCardArtworkSource(n, changes);
                 if (source !== n.source) await replace(n, source);
             }),

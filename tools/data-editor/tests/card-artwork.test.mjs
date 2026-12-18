@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import ts from 'typescript';
 import { analyze, programFor } from '../schema.mjs';
 import { literal } from '../public/sprite-values.js';
-import { updateCardArtworkSource, validateArtworkValues } from '../public/card-artwork-edit.js';
+import { updateCardArtworkSource, restoreCardArtworkSource, validateArtworkValues, stepArtworkValue } from '../public/card-artwork-edit.js';
 import { cardArtworkPreviewConfig } from '../card-artwork-preview.mjs';
 import { validateCardArtworkReferences } from '../card-artwork-reference.mjs';
 
@@ -105,4 +105,39 @@ test('alias preview shares source placement while retaining the destination card
  const cycle=model.source.replace("rubOne: 'rubOneOut'","rubOne: 'rubOne'");
  assert.ok(validateCardArtworkReferences(analyze(programFor(root,{[file]:cycle}),root,file)).some(i=>i.message.includes('循環')));
  assert.throws(()=>cardArtworkPreviewConfig(programFor(root,{[file]:cycle}),root,'rubOne'),/循環/);
+});
+
+test('artwork arrows step from actual automatic values in the requested direction', () => {
+  for (const [key, value, down, up] of [
+    ['edgeFade',12,11,13], ['edgeFade',0,0,1], ['focusX',500.5,500,501],
+    ['focusY',640,639,641], ['scale',0.15134,0.151,0.152], ['scale',0.001,0.001,0.002],
+    ['rotation',0,-0.1,0.1], ['offsetX',-3.5,-4,-3], ['offsetY',0,-1,1],
+  ]) {
+    assert.equal(stepArtworkValue(key,value,-1),down);
+    assert.equal(stepArtworkValue(key,value,1),up);
+  }
+});
+
+test('diffuse placement persists, resets to shrink and discards only the requested image against the saved base', () => {
+  assert.throws(() => validateArtworkValues({ edgeMode: 'unknown' }));
+  const original = entry(model, 'pullout');
+  const settings = literal(original);
+  const changed = updateCardArtworkSource(original, new Map([
+    ['normalV', { ...settings.normalV, edgeMode: 'diffuse' }],
+    ['normalA', { ...settings.normalA, offsetX: 132 }],
+    ['newSlot', { edgeMode: 'shrink' }],
+  ]));
+  const source = model.source.slice(0, original.start) + changed + model.source.slice(original.end);
+  const draft = programFor(root, { [file]: source });
+  const config = cardArtworkPreviewConfig(draft, root, 'pullout', model.source);
+  assert.equal(config.artworkSettings.normalV.edgeMode, 'diffuse');
+  const edited = entry(analyze(draft, root, file), 'pullout');
+  const restored = restoreCardArtworkSource(edited, 'normalV', config.originalSlots);
+  assert.equal(restored, updateCardArtworkSource(edited, new Map([['normalV', settings.normalV]])));
+  assert.match(restored, /offsetX: 132/);
+  assert.match(restored, /newSlot:/);
+  const withoutNew = restoreCardArtworkSource(edited, 'newSlot', config.originalSlots);
+  assert.doesNotMatch(withoutNew, /newSlot:/);
+  assert.match(withoutNew, /edgeMode: 'diffuse'/);
+  assert.equal(restoreCardArtworkSource(edited, 'normalM', config.originalSlots), changed);
 });

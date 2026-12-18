@@ -8,7 +8,8 @@ export interface CardArtwork {
   offsetY?: number; // カード中心からの位置補正px。省略時0、下が正。
   rotation?: number; // 時計回りの角度（度）。focus位置を回転中心とする。省略時0。
   flipX?: boolean; // 左右反転。省略時false。offsetXは描画時に符号反転。現在の切り抜きを鏡映する操作ではrotationも反転する。
-  edgeFade?: number; // 画像の端を透明にする幅。カード等倍時px。省略時CARD_FRAME.imageEdgeFade、0で無効。
+  edgeMode?: 'shrink' | 'diffuse'; // 縮小ぼかし（省略時・shrink）は枠内の背景色へ、拡散ぼかし（diffuse）は周囲に広げた画像の色へなじませる。
+  edgeFade?: number; // 画像の端を背景になじませる幅。カード等倍時px。省略時CARD_FRAME.imageEdgeFade、0でも拡散背景は残る。
 }
 
 export type CardArtworkSet = Record<string, CardArtwork>; // キーは戦闘ID、または戦闘ID+部位（normalV/prologueA等）。配置省略時は画像中央・自動倍率。

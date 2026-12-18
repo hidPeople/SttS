@@ -142,7 +142,7 @@ export function numericPolicy(key, context = {}) {
         if (['cornerRadius', 'rimWidth', 'decorationWidth', 'imageEdgeFade'].includes(key)) return { step: 1, min: 0 };
         if (key === 'textureResolution') return { step: 0.1, min: 0, exclusiveMin: true };
     }
-    if (key === 'scale') return { step: 0.01, min: 0, exclusiveMin: true };
+    if (key === 'scale') return { step: context.declaration === 'CARD_ARTWORK' ? 0.001 : 0.01, min: 0, exclusiveMin: true };
     if (['edgeFade', 'imageEdgeFade'].includes(key)) return { step: 1, min: 0 };
     if (['originX', 'originY', 'flashSwitchAt', 'pageFoldAlpha'].includes(key)) return { step: 0.01, min: 0, max: 1 };
     if (key === 'feather') return { step: 0.01, min: 0, max: 0.9 };

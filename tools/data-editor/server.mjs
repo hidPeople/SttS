@@ -243,7 +243,7 @@ const server = http.createServer(async (req, res) => {
             if (req.method === 'GET' && url.pathname === '/api/card-text-preview')
                 return json(res, cardTextPreview(currentProgram, root, url.searchParams.get('entry')));
             if (req.method === 'GET' && url.pathname === '/api/card-artwork-preview')
-                return json(res, cardArtworkPreviewConfig(currentProgram, root, url.searchParams.get('entry')));
+                return json(res, cardArtworkPreviewConfig(currentProgram, root, url.searchParams.get('entry'), drafts['src/data/cardAppearance.ts']?.base));
             if (req.method === 'GET' && url.pathname === '/api/portrait-preview') {
                 const dependencies = ['src/data/ui.ts', 'src/data/player.ts', 'src/data/battlePresentation.ts'];
                 const key = dependencies.map(file => drafts[file]?.source ?? '').join('\0');
@@ -515,6 +515,7 @@ const server = http.createServer(async (req, res) => {
         allowed['/src/models/backgroundFrame.mjs'] = ['../../../src/models/backgroundFrame.mjs', 'text/javascript'];
         allowed['/voice-review.js'] = ['voice-review.js', 'text/javascript'];
         allowed['/voice-segments.js'] = ['voice-segments.js', 'text/javascript'];
+        allowed['/step-button.js'] = ['step-button.js', 'text/javascript'];
         allowed['/card-artwork-editor.js'] = ['card-artwork-editor.js', 'text/javascript'];
         allowed['/card-artwork-edit.js'] = ['card-artwork-edit.js', 'text/javascript'];
         allowed['/selection-glow-preview.js'] = ['selection-glow-preview.js', 'text/javascript'];

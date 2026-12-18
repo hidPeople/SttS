@@ -222,6 +222,33 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     const invalid = await fetch(`${url}/api/analyze`, { method: 'POST', headers: { 'X-Editor-Token': token }, body: JSON.stringify({ file, source: 'const broken = {', previousHash: model.sourceHash }) });
     assert.equal(invalid.status, 400);
     assert.equal((await api('file?file=' + file)).source, model.source);
+    // Restore one pre-existing placement, then one newly added placement.
+    const { updateCardArtworkSource, restoreCardArtworkSource } = await import('../public/card-artwork-edit.js');
+    const artworkFile = 'src/data/cardAppearance.ts';
+    const preview = () => api('card-artwork-preview?entry=feverPiston');
+    const original = await preview();
+    let appearance = await api('file?file=' + artworkFile);
+    const originalSource = appearance.source;
+    async function changePlacement(edit) {
+        const card = appearance.declarations.find(d => d.name === 'CARD_ARTWORK').node.entries.find(e => e.key === 'feverPiston').node;
+        const source = appearance.source.slice(0, card.start) + edit(card) + appearance.source.slice(card.end);
+        appearance = await api('analyze', { file: artworkFile, source, previousHash: appearance.sourceHash, ensureAt: card.start });
+    }
+    await changePlacement(card => updateCardArtworkSource(card, new Map([
+        ['normal', { ...original.artworkSettings.normal, edgeMode: 'diffuse', offsetX: 123 }],
+        ['example', { rotation: 12 }],
+    ])));
+    const changed = await preview();
+    assert.deepEqual(changed.originalSlots, original.originalSlots);
+    assert.equal(changed.artworkSettings.normal.edgeMode, 'diffuse');
+    await changePlacement(card => restoreCardArtworkSource(card, 'normal', changed.originalSlots));
+    const restored = await preview();
+    assert.deepEqual(restored.artworkSettings.normal, original.artworkSettings.normal);
+    assert.equal(restored.artworkSettings.example.rotation, 12);
+    await changePlacement(card => restoreCardArtworkSource(card, 'example', restored.originalSlots));
+    assert.ok(appearance.source === originalSource, 'discarding both placements should leave no file-wide changes');
+    assert.equal(JSON.parse(await fs.readFile(path.join(root, 'state/drafts.json'), 'utf8'))[artworkFile], undefined);
+
     const {editSound}=await import('../public/sound-library.js');
     const soundFile='src/data/soundEffects.ts';
     const sounds=await api('file?file='+soundFile);

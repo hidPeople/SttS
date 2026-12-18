@@ -884,7 +884,8 @@
 | <code>offsetY</code> | 任意 | <code>number</code> | カード中心からの位置補正px。省略時0、下が正。 |
 | <code>rotation</code> | 任意 | <code>number</code> | 時計回りの角度（度）。focus位置を回転中心とする。省略時0。 |
 | <code>flipX</code> | 任意 | <code>boolean</code> | 左右反転。省略時false。offsetXは描画時に符号反転。現在の切り抜きを鏡映する操作ではrotationも反転する。 |
-| <code>edgeFade</code> | 任意 | <code>number</code> | 画像の端を透明にする幅。カード等倍時px。省略時CARD_FRAME.imageEdgeFade、0で無効。 |
+| <code>edgeMode</code> | 任意 | <code>'shrink' &#124; 'diffuse'</code> | 縮小ぼかし（省略時・shrink）は枠内の背景色へ、拡散ぼかし（diffuse）は周囲に広げた画像の色へなじませる。 |
+| <code>edgeFade</code> | 任意 | <code>number</code> | 画像の端を背景になじませる幅。カード等倍時px。省略時CARD_FRAME.imageEdgeFade、0でも拡散背景は残る。 |
 
 ## CardArtworkSet
 

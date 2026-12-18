@@ -2013,17 +2013,17 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 
 ## 参照元と更新
 
-ソース指紋: `c7213953b39f23e0b480b596d8d2aef31da988cca1fa8334d3a3c29ecde65fbb`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `4cf0f88f47f43ed82bc97deead86886981a05dd866354be1a3887768310f93bd`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
 | 参照元 | SHA256 |
 | --- | --- |
-| docs/manual/assets.md | dba6428164cbcaeb32af110e1ee9424072ad65d07d87ac2e16175699993b4c75 |
+| docs/manual/assets.md | 4389cc9b86510180a7388eb5347e7c7669efa745c39db3d502fe00930a818783 |
 | docs/manual/audio.md | 6be1a2072e26e92b8e2949d9d1171109e8d1b90f2f1c1e77e842187ec59ebc20 |
 | docs/manual/cards.md | 77405f179d242703f23d326bbf402ed4b21a23b1e42defafc8a6329847424327 |
 | docs/manual/combatants.md | 2cb7798c44d78e158041a266f235112adcbfbaba31aaecca573841776485a1b2 |
-| docs/manual/editor.md | bc85c95b5f3498f4554acb2d1f144f92c58aba1080feda125b16fc1076eb32a1 |
+| docs/manual/editor.md | cbaad933b339e4ebc72cc9af2c57f3b37b98bb9b4583a202fbb1c37ab859b149 |
 | docs/manual/effects.md | 810ad3f899d415d919382a85fa9ed3340cbb80d6e425a99e73d6c4e493e7d049 |
 | docs/manual/events.md | a1adcb624a9cec89d78d0d864ecc2fe7fcb40f01857c2dee175cbe14268c915c |
 | docs/manual/presentation.md | f7a0839b2968c9242dd45ca132378daf8940b91b90c1fbf86ba730e30c22d533 |

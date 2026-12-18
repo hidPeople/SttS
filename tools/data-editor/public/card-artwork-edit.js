@@ -1,8 +1,18 @@
 import { objectSource, propertyKey, sourceValue } from './source-format.js';
 
 export const artworkNumberKeys = ['focusX', 'focusY', 'scale', 'offsetX', 'offsetY', 'rotation', 'edgeFade'];
-export const artworkKeys = [...artworkNumberKeys, 'flipX'];
+export const artworkKeys = [...artworkNumberKeys, 'flipX', 'edgeMode'];
+export function artworkStep(key) {
+  return key === 'scale' ? 0.001 : key === 'rotation' ? 0.1 : 1;
+}
+export function stepArtworkValue(key, value, direction) {
+  const units = Number((value / artworkStep(key)).toFixed(9));
+  const target = direction > 0 ? Math.floor(units) + 1 : Math.ceil(units) - 1;
+  const min = key === 'scale' ? 0.001 : key === 'edgeFade' ? 0 : -Infinity;
+  return Math.max(min, Number((target * artworkStep(key)).toFixed(3)));
+}
 export function validateArtworkValues(values) {
+  if (values.edgeMode !== undefined && !['shrink', 'diffuse'].includes(values.edgeMode)) throw Error('画像の端は縮小ぼかし・拡散ぼかしから選んでください。');
   for (const key of artworkNumberKeys) if (values[key] !== undefined && !Number.isFinite(values[key])) throw Error(`${key} は有限の数値を入力してください。`);
   if (values.flipX !== undefined && typeof values.flipX !== 'boolean') throw Error('flipX は真偽値を指定してください。');
   if (values.scale !== undefined && values.scale <= 0) throw Error('scale は0より大きくしてください。');
@@ -36,7 +46,7 @@ function placementSource(node, values) {
   const entries = node.entries.flatMap(e => {
     keys.add(e.key);
     if (!artworkKeys.includes(e.key)) return [rawEntry(node, e)];
-    if (values[e.key] === undefined && e.node.kind !== 'number' && e.node.kind !== 'boolean') throw Error(`${e.key} に式があります。TS欄で編集してください。`);
+    if (values[e.key] === undefined && !['number', 'boolean', 'string'].includes(e.node.kind)) throw Error(`${e.key} に式があります。TS欄で編集してください。`);
     return values[e.key] === undefined ? [] : [rawEntry(node, e, sourceValue(values[e.key]))];
   });
   for (const key of artworkKeys) if (!keys.has(key) && values[key] !== undefined) entries.push({ raw: ` ${key}: ${sourceValue(values[key])}` });
@@ -52,5 +62,23 @@ export function updateCardArtworkSource(node, changes) {
     return rawEntry(node, e, source);
   });
   for (const [key, values] of remaining) entries.push({ raw: ` ${propertyKey(key)}: ${placementSource(null, values)}` });
+  return objectSource(node, entries);
+}
+
+/** Reset one placement, including slots newly created or removed in this draft. */
+export function restoreCardArtworkSource(node, slot, originals) {
+  const original = Object.hasOwn(originals, slot) ? originals[slot] : undefined;
+  const existing = node.entries.find(e => e.key === slot);
+  if (existing?.node.source === original) return node.source;
+  if (existing && original !== undefined) {
+    const start = existing.node.start - node.start;
+    return node.source.slice(0, start) + original + node.source.slice(start + existing.node.source.length);
+  }
+  const entries = node.entries.filter(e => e !== existing).map(e => rawEntry(node, e));
+  if (!existing) {
+    const keys = Object.keys(originals);
+    const next = entries.findIndex(e => keys.indexOf(e.key) > keys.indexOf(slot));
+    entries.splice(next < 0 ? entries.length : next, 0, { raw: ` ${propertyKey(slot)}: ${original}` });
+  }
   return objectSource(node, entries);
 }
