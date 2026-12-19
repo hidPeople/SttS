@@ -92,11 +92,12 @@ function toggle(title,checked,run,disabled=false){
 
 export function createConversationAudio({api,readModel,sounds,pause,state}){
     const player=voicePlayer();
-    let loading, index, profiles, logic, dialog, dead=false, inherited, mode=state.voiceFilter??'file';
+    let loading, index, profiles, restrictions, logic, dialog, dead=false, inherited, mode=state.voiceFilter??'file';
     function load(){
-        return loading??=Promise.all([api('conversation-voices'),readModel('baseVoice'),import('/shared/conversationVoice.js')])
-            .then(([tracks,m,lib])=>{
+        return loading??=Promise.all([api('conversation-voices'),readModel('baseVoice'),readModel('voices'),import('/shared/conversationVoice.js')])
+            .then(([tracks,m,v,lib])=>{
                 index=tracks;logic=lib;
+                restrictions=new Set(literal(v.declarations.find(d=>d.name==='VOICE_RESTRICTIONS')?.node)?.Gagged??[]);
                 profiles=literal(m.declarations.find(d=>d.name==='BASE_VOICE_PROFILES')?.node)??{};
             }).catch(e=>{loading=undefined;throw e;});
     }
@@ -118,6 +119,13 @@ export function createConversationAudio({api,readModel,sounds,pause,state}){
         let next=0;
         const prepared=new Set();
         return {cues,base,invalid,warning,
+            reroll(){
+                if(!cues.some(c=>c.loop&&c.index>=0))return false;
+                const carry=cues.filter(c=>c.index<0);
+                cues.splice(0,cues.length,...carry,...logic.conversationVoicePlan(page.voiceClips,index));
+                next=0;prepared.clear();
+                return true;
+            },
             sync(ms,rate,error){
                 const part=logic.voiceAt(cues,ms);
                 while(next<cues.length && cues[next].at<=ms+800){
@@ -131,7 +139,8 @@ export function createConversationAudio({api,readModel,sounds,pause,state}){
                         const file=part.ending.file;
                         player.media(file,index[file]).catch(()=>{});
                     }
-                    player.sync(index[r.file],r.file,r,r.start+part.offset,false,rate,error);
+                    const offset=r.start+part.offset;
+                    player.sync(index[r.file],r.file,r,part.cue.loop?offset%index[r.file].duration:offset,!!part.cue.loop,rate,error);
                 } else player.sync(index[base],base,base,undefined,true,rate,error);
             },
             carry(ms){
@@ -175,13 +184,18 @@ export function createConversationAudio({api,readModel,sounds,pause,state}){
                         const src=await player.media(range.file,index[range.file]);
                         if(!live())return;
                         const a=new Audio(src);
+                        a.loop=!!cue?.loop;
+                        let last=range.start??0,wrap=0;
                         a.currentTime=(base?pick(index[value].starts)??0:range.start)/1000;
                         await new Promise((resolve,reject)=>{
                             let frame;
                             finish=()=>{cancelAnimationFrame(frame);a.pause();resolve();};
                             a.onended=finish;
                             const check=()=>{
-                                if(!base&&a.currentTime*1000>=range.end)finish();
+                                const now=a.currentTime*1000;
+                                if(a.loop&&last-now>50)wrap+=index[range.file].duration;
+                                last=now;
+                                if(!base&&now+wrap>=range.end)finish();
                                 else frame=requestAnimationFrame(check);
                             };
                             a.play().then(()=>{if(live())check();},reject);
@@ -218,8 +232,12 @@ export function createConversationAudio({api,readModel,sounds,pause,state}){
                 const se=type==='effect'?soundTable(await sounds()):null;
                 if(!se&&type!=='heart')await load();
                 if(dead||!box.open)return;
-                const tracks=se||type==='heart'?[]:Object.keys(index).sort();
-                const all=se||type==='heart'?[]:ranges(index);
+                let tracks=[],all=[];
+                const voiceMenu=!se&&type!=='heart';
+                const filter=toggle('Gagged',!!state.gagged,v=>{
+                    state.gagged=v;filter.firstChild.checked=v;setup();
+                });
+                filter.title='チェック時はGagged対応音源だけを表示します';
                 const active=r=>r.tone?heartName(r)===heartName(selected):typeof r==='string'?selected===r:r.file===selected?.file && r.kind===(selected.kind??'ends') && r.start===selected.start && r.end===selected.end;
                 let group, options;
                 function draw(){
@@ -245,12 +263,19 @@ export function createConversationAudio({api,readModel,sounds,pause,state}){
                     else if(type==='base')options=tracks.filter(file=>index[file].starts.length).map(file=>[file,name(file)]);
                     else options=all.filter(r=>type==='ending'?r.kind==='ends':mode==='file'?r.file===key:r.kind===key)
                         .map(r=>[r,name(r.file)+'  ·  '+kinds[r.kind]+' #'+r.number+'　'+span(r)+(r.climax?'　◆ 本絶頂あり':'')]);
+                    if(type==='range'&&mode==='file'&&index[key]?.starts.length)
+                        options.unshift([{kind:'base',file:key,count:1},'ベースボイス切り出し　·　'+name(key)+'　ランダム開始']);
                     draw();
                 }
                 function setup(){
                     filters.replaceChildren();
+                    if(voiceMenu){
+                        tracks=Object.keys(index).sort().filter(file=>!state.gagged||restrictions.has(file));
+                        all=ranges(Object.fromEntries(tracks.map(file=>[file,index[file]])));
+                        if(type!=='range')filters.append(filter);
+                    }
                     if(type==='base'||type==='ending'||type==='heart'){optionsFor();return;}
-                    group=el('select');
+                    group=el('select');group.addEventListener('media-open',silence);if(mode==='file'&&voiceMenu)group.dataset.media='voice';
                     group.setAttribute('aria-label',se?'効果音の分類':mode==='file'?'音源':'区間種別');
                     if(se){
                         for(const key of ['UI系','戦闘行動系','ダメージ系','その他'])group.append(new Option(key,key));
@@ -259,7 +284,7 @@ export function createConversationAudio({api,readModel,sounds,pause,state}){
                     }else{
                         for(const [key,label] of [['file','音源から'],['kind','種類から']])
                             filters.append(button(label,()=>{mode=state.voiceFilter=key;setup();},mode===key?'current':''));
-                        const choices=mode==='file'?tracks.filter(file=>all.some(r=>r.file===file)).map(f=>[f,name(f)]):
+                        const choices=mode==='file'?tracks.filter(file=>index[file].starts.length||all.some(r=>r.file===file)).map(f=>[f,name(f)]):
                             Object.entries(kinds).filter(([kind])=>all.some(r=>r.kind===kind));
                         for(const [key,label] of choices)group.append(new Option(label,key));
                         const initial=selected?.[mode]??state['voiceGroup_'+mode];
@@ -269,7 +294,7 @@ export function createConversationAudio({api,readModel,sounds,pause,state}){
                         state[se?'seGroup':'voiceGroup_'+mode]=group.value;
                         search.value='';optionsFor(group.value);
                     };
-                    filters.append(group);group.onchange();
+                    filters.append(group);if(voiceMenu)filters.append(filter);group.onchange();
                 }
                 search.oninput=draw;setup();
             }catch(e){list.textContent=e.message;}
@@ -292,10 +317,25 @@ export function createConversationAudio({api,readModel,sounds,pause,state}){
             const line=el('div','','cv-line');line.append(pick);
             if(value)line.append(test(value));
             if(remove)line.append(button('削除',remove));
-            host.append(line);
+            host.append(line);return line;
         }
-        effects.forEach((id,i)=>row(sound,picker(id,'effect',id,v=>editSE(i,v)),id,()=>editSE(i)));
-        row(sound,picker('＋ 同時再生する効果音','effect',null,v=>editSE(effects.length,v)));
+        function number(label,value,min,save){
+            const input=el('input');input.type='number';input.min=min;input.step=1;input.value=value;
+            input.onchange=()=>{
+                const n=input.valueAsNumber;
+                if(!Number.isSafeInteger(n)||n<min){input.value=value;return;}
+                if(n!==value)save(n);
+            };
+            const field=el('label',label+' ','cv-cue-time');field.append(input);return field;
+        }
+        sound.append(el('small','開始時刻はページ表示からのミリ秒です。同じ時刻の音は同時に鳴ります。'));
+        effects.forEach((item,i)=>{
+            const id=item.sound??item,delay=item.delayMs??0;
+            const update=(sound,delayMs)=>editSE(i,delayMs?{sound,delayMs}:sound);
+            row(sound,picker(id,'effect',id,v=>update(v,delay)),id,()=>editSE(i))
+                .prepend(number('開始 (ms)',delay,0,n=>update(id,n)));
+        });
+        row(sound,picker('＋ 効果音','effect',null,v=>editSE(effects.length,v)));
         voice.append(el('small','ベースは未設定で停止。前後のページで同じ音源なら継続します。'));
         const base=page.baseVoice;
         row(voice,picker(base??'ベースボイスを選択','base',base,v=>save({baseVoice:v})),base,base?()=>save({baseVoice:undefined}):null);
@@ -303,9 +343,10 @@ export function createConversationAudio({api,readModel,sounds,pause,state}){
         const range=({file,start,end})=>({file,start,end});
         function choose(i){
             const old=clips[i];
-            return picker(old?kinds[old.kind]+'  ·  '+old.file+'　'+span(old):'＋ 区間ボイス','range',old,r=>{
+            return picker(old?old.kind==='base'?'ベース切り出し · '+old.file+'　ランダム':kinds[old.kind]+'  ·  '+old.file+'　'+span(old):'＋ 区間ボイス','range',old,r=>{
                 const last=clips.at(-1);
                 const delayMs=old?.delayMs??(old||!last?0:Math.max(0,...logic.conversationVoicePlan(clips,index).map(c=>c.at+c.duration)));
+                if(r.kind==='base')return editClip(i,{kind:r.kind,file:r.file,count:old?.count??1,delayMs});
                 editClip(i,{kind:r.kind,...range(r),delayMs,
                     coreOnly:r.climax?old?.coreOnly:undefined,ending:r.kind==='peaks'?old?.ending:undefined});
             });
@@ -322,6 +363,7 @@ export function createConversationAudio({api,readModel,sounds,pause,state}){
             if(clips.some((other,k)=>k>i&&(other.delayMs??0)===(clip.delayMs??0)))line.append(el('small','同時刻の後の行で上書き'));
             panel.append(line);
             row(panel,choose(i),clip,()=>editClip(i));
+            if(clip.kind==='base')line.append(number('区間数',clip.count,1,count=>editClip(i,{...clip,count})));
             if(clip.kind==='peaks'){
                 const ending=clip.ending;
                 const menu=picker(ending?ending.file+'　'+span(ending):'絶頂終了区間を選択','ending',ending,r=>editClip(i,{...clip,ending:range(r)}));

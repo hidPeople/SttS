@@ -132,7 +132,7 @@ export function chooseAddition(title,choices,commit,env,local=false){
                     input=el('select');
                     const index=options.indexOf(n.value);
                     if(index<0)input.append(new Option(n.value||'選択してください',''));
-                    options.forEach((v,i)=>input.append(new Option(typeof v==='boolean'?(v?'有効':'無効'):optionLabel(v,key),String(i))));
+                    options.forEach((v,i)=>{const option=new Option(typeof v==='boolean'?(v?'有効':'無効'):optionLabel(v,key),String(i));option.dataset.key=String(v);input.append(option);});
                     input.value=index<0?'':String(index);input.required=index<0&&!n.value;
                     input.onchange=()=>update(input.value===''?n.source:sourceLiteral(options[Number(input.value)],n.source));
                 }else{

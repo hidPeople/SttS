@@ -161,7 +161,7 @@ test('conversation voice controls round-trip typed pages and reject stale clips 
   const last=tracks[other].ends[0];
   const ending={file:other,start:last.start,end:last.end};
   const clip={file,start,end,kind:'peaks',delayMs:125,coreOnly:true,ending};
-  const config={baseVoice:files.find(f=>tracks[f].starts.length),voiceClips:[clip],heartbeat:{tone:'blackLove',intervalMs:160}};
+  const config={baseVoice:files.find(f=>tracks[f].starts.length),voiceClips:[clip,{file:files.find(f=>tracks[f].starts.length),kind:'base',count:3}],se:['walk',{sound:'cellStep',delayMs:525}],heartbeat:{tone:'blackLove',intervalMs:160}};
   function first(drafts={}){
     const m=analyze(programFor(root,drafts),root,conversationFile);
     return m.declarations.find(d=>d.name==='CONVERSATIONS').node.entries[0].node.items[0];
@@ -172,6 +172,7 @@ test('conversation voice controls round-trip typed pages and reject stale clips 
   const values=readPage(first(draft()));
   for(const key of Object.keys(config))assert.deepEqual(values[key],config[key]);
   clip.delayMs=-1;clip.start++;ending.end++;
+  config.voiceClips[1].count=0;config.se[1].delayMs=-2;
   const issues=validate(draft());
-  for(const key of ['開始時刻','登録区間','絶頂終了区間'])assert.ok(issues.some(i=>i.message.includes(key)),key);
+  for(const key of ['開始時刻','登録区間','絶頂終了区間','区間数','効果音の開始時刻'])assert.ok(issues.some(i=>i.message.includes(key)),key);
 });

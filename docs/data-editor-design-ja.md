@@ -318,3 +318,9 @@ CONVERSATION_EVENTS.defeatStatuses は StatusApplication 配列の汎用フォ�
 `conversation-audio.js` は必要時に `/api/conversation-voices` からゲームと同じ buildVoiceIndex の結果を取得し、指標は編集中の BASE_VOICE_PROFILES から読みます。開始点と区間の正本は voiceSilence.json と voiceReview.json です。保存時は番号に依存せず、event-validation.mjs でファイル名、種別、開始・終了位置の一致を検証します。
 
 本体と会話プレビューは `src/models/conversationVoice.ts` で区間の選択と時刻の解釈を共有します。本体は VoiceStream で分割音源を読み、試聴は認証済みの圧縮音源を最大3件キャッシュしてブラウザで再生します。音源の読み込み、ページ切替時の準備時間や再生位置の精度は環境に依存します。効果音と心音は sound-library.js の音量設定を使用します。
+
+### 素材選択とイラストプロンプト
+
+media-picker.js は選択時だけ候補を解決し、確定時に既存フォームの change を発火します。draft-pages.mjs は変更されたソースと保存元の TypeScript 構文木から変更箇所の開始位置を返し、各表示側が対応するボタンをマークします。
+
+illustration-prompts.mjs は固定パスの Markdown からコード枠の位置を抽出します。カード定義・画像の共有や部位差分・プロローグのカード設定・会話の event/ 背景を照合し、画像ファイル単位で追加候補を作ります。適用時に本文のハッシュと対象キーを検証し、選択した本文と追加枠だけを置換して原子的に保存します。下書きとバックアップは TypeScript の適用処理から独立しています。

@@ -1,3 +1,4 @@
+import {draftBadge} from './draft-badge.js';
 import { literal } from './sprite-values.js';
 import { bindStepButton } from './step-button.js';
 import { artworkNumberKeys, artworkStep, stepArtworkValue, validateArtworkValues, flipArtworkValues, dragArtworkValues } from './card-artwork-edit.js';
@@ -200,7 +201,7 @@ export function createCardArtworkEditor({ position,changedPage=()=>{},cardId, no
         selected = b.value;
         selectedSlots.set(cardId,b.value); showSlots(); choose();changedPage();
       };
-      strip.append(b);
+      strip.append(draftBadge(b,node.entries?.find(e=>e.key===b.value)?.node));
     }
     reset.disabled = !config.originalSlots;
     if(choices.has(position))selectedSlots.set(cardId,position);

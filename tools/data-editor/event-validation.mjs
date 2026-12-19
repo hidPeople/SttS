@@ -51,13 +51,21 @@ export function validateEventModels(root, conversations, battles, sprites, statu
         };
         for(const clip of p.voiceClips?.items??[]){
           const v=fields(clip), kind=v.kind?.value, r=find(v,kind);
-          if(!r)add(conversations,clip,'ボイス試聴の登録区間と一致しません。音源・種類・開始終了位置を再選択してください。');
+          if(kind==='base'){
+            if(!voices[v.file?.value]?.starts?.length)add(conversations,clip,'ランダム開始点のある音源を選んでください。');
+            if(!Number.isSafeInteger(v.count?.value)||v.count.value<1)add(conversations,clip,'切り出す区間数は1以上の整数で指定してください。');
+          } else if(!r)add(conversations,clip,'ボイス試聴の登録区間と一致しません。音源・種類・開始終了位置を再選択してください。');
           if(v.delayMs && (!Number.isInteger(v.delayMs.value)||v.delayMs.value<0))
             add(conversations,v.delayMs,'区間の開始時刻は0以上の整数（ms）で指定してください。');
           if(v.coreOnly?.value && !r?.climax)add(conversations,v.coreOnly,'本絶頂区間の登録が必要です。');
           if(v.ending && (kind!=='peaks'||!find(fields(v.ending),'ends')))
             add(conversations,v.ending,'絶頂区間に続ける登録済みの絶頂終了区間を選んでください。');
         }
+      }
+      for(const item of p.se?.items??[]){
+        const delay=fields(item).delayMs;
+        if(delay && (!Number.isSafeInteger(delay.value)||delay.value<0))
+          add(conversations,delay,'効果音の開始時刻は0以上の整数（ms）で指定してください。');
       }
       if (p.seDurationMs) {
         if (!p.se?.items?.length) add(conversations, p.seDurationMs, 'seDurationMsには効果音（se）が必要です。');

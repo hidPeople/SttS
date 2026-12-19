@@ -1,3 +1,4 @@
+import {draftBadge} from './draft-badge.js';
 import { createConversationAudio } from './conversation-audio.js';
 import { child, editPages, lineText, patchFields, readPage, speakers, timingFor, transitionFor, transitions } from './conversation-fields.js';
 import { portraitChoices } from './source-format.js';
@@ -59,6 +60,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
         return {defaults:{...SMOG_DEFAULTS,...value('SMOG_DEFAULTS')},layers:value('SMOG_LAYERS')};
     }).catch(()=>({defaults:SMOG_DEFAULTS}));
     let preview, disposed=false;
+    root.addEventListener('media-open',()=>{preview?.pause();context.voices.silence();});
     const dimMs=literal(model.declarations.find(d=>d.name==='CONVERSATION_WINDOW')?.node)?.backgroundDimDuration ?? 500;
     const pages=items.map(readPage);
     const line=el('div',null,'cv-line cv-head'), strip=el('div',null,'cv-strip');
@@ -98,7 +100,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
             const tags=[t&&transitions[t.type],p.heartbeat&&'鼓動',p.pageMotion&&'動き',p.pageFlash&&'点滅',t?.shakeDurationMs>0&&'振動',smokeChange(p,n)&&(p.smog?'煙＋':'煙－'),(p.baseVoice||p.voiceClips?.length)&&'声',p.se?.length&&'SE',p.showWhen&&'条件'].filter(Boolean);
             b.append(el('small',String(n+1).padStart(2,'0')+'  '+(speakers[p.speaker]??'')+(tags.length?'  · '+tags.join(' / '):'')),
                 el('span',p.text[state.lang]||'（未入力）'));
-            b.title=p.text[state.lang];return b;
+            b.title=p.text[state.lang];return draftBadge(b,items[n]);
         });
         strip.append(...tiles);
         requestAnimationFrame(()=>{if(root.isConnected)strip.scrollLeft=tiles[i].offsetLeft-(strip.clientWidth-tiles[i].offsetWidth)/2;});
@@ -266,7 +268,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
         context.voices.render(section('ボイス'),sound,page,values=>change(node,values));
         if(se.length) {
             sound.append(check('再生時間を制限',!!page.seDurationMs,v=>set('seDurationMs',v?1000:undefined)));
-            if(page.seDurationMs)sound.append(number(null,'seDurationMs','再生上限 (ms)',1000));
+            if(page.seDurationMs)sound.append(number(null,'seDurationMs','各音の再生上限 (ms)',1000));
         }
         const when=section('表示する戦闘ターン');
         const bounds=el('div',null,'cv-line');

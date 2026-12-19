@@ -1,3 +1,6 @@
+import {promptEditor,promptDrafts} from './prompt-editor.js';
+import {installMediaPickers} from './media-picker.js';
+import {refreshDraftBadges} from './draft-badge.js';
 import {connectNavigation} from './editor-navigation.js';
 import {relatedBar} from './related.js';
 import {conversationPosition} from './conversation-editor.js';
@@ -42,7 +45,7 @@ let catalog, model, file, declaration, entry = null, focused = null, fullFile = 
 let spriteFrame = 0, spriteAnimation = 0;
 let spriteChecker;
 let branchTab;
-let voiceTab, frameTab, releaseConversation, activeStudio;
+let promptTab,voiceTab, frameTab, releaseConversation, activeStudio;
 const rawForms = new Set();
 function closeConversation(){
     activeStudio?.dispose();activeStudio=undefined;
@@ -108,6 +111,7 @@ const SPRITE_CHECKER = '@sprite-checker';
 const isSpriteTab = () => /\/(enemySprites|sprites|characterPortraits)\.ts$/.test(file ?? '');
 const isSpriteChecker = () => isSpriteTab() && declaration === SPRITE_CHECKER;
 const spriteValues = n => readSpriteValues(n, model);
+installMediaPickers(()=>catalog,stem=>session.read('src/data/'+stem+'.ts',name=>api('file?file='+encodeURIComponent(name))),api);
 let parsingCode = false, parsingCodeScope;
 let duplicateStarts = new Set();
 let literalQueue = Promise.resolve(), pendingLiterals = 0;
@@ -238,6 +242,8 @@ async function saveLiteral(n, value, wrap, key, context, target) {
     if (result.refs) catalog.refs = result.refs;
     updateLiteralModel(target, n, replacement, value, result.sourceHash);
     session.remember(target);
+    target.marks=result.marks;
+    if(target===model)refreshDraftBadges(target.marks);
     target.diagnostics = [];
     if (typeof value !== 'string' || value.trim()) target.issues = target.issues.filter(issue => issue.start !== n.start || !issue.message.includes('空欄'));
     catalog.files.find(f => f.file === target.file).dirty = result.dirty;
@@ -637,13 +643,16 @@ function field(n, key, context = {}, property, depth = 0) {
         } else if (options.length) {
             const select = element('select');
             select.setAttribute('aria-label', key);
+            const refGroup=referenceRule(key)?.[0];
+            if(refGroup)select.dataset.group=refGroup;
+            if(key==='iconImage')select.dataset.media=refGroup==='relics'?'Relic':'Status';
             const match = options.findIndex(v => String(v) === String(n.value ?? n.source));
             if (match < 0) {
                 const opt = element('option', n.value === '' ? '未選択（選んでください）' : `${n.source} (式・現在値)`);
                 opt.value = '';
                 select.append(opt);
             }
-            options.forEach((v, i) => { const opt = element('option', optionLabel(v, key)); opt.value = String(i); select.append(opt); });
+            options.forEach((v, i) => { const opt = element('option', optionLabel(v, key)); opt.value = String(i); opt.dataset.key=String(v); select.append(opt); });
             select.value = match < 0 ? '' : String(match);
             select.onchange = () => guard(() => select.value === '' ? Promise.resolve() : replace(n, sourceLiteral(options[Number(select.value)], n.source)));
             controls.append(select);
@@ -828,6 +837,7 @@ $('draft-list').onclick=async()=>{
     try{
         await literalQueue;
         const pages=await api('draft-pages');
+        for(const [key,row] of Object.entries(promptDrafts()))pages.push({special:'prompts',position:key,file:'docs/illustration-prompts.md',kind:'変更',title:row.file||row.name});
         box.replaceChildren();
         let last;
         for(const page of pages){
@@ -837,10 +847,10 @@ $('draft-list').onclick=async()=>{
                 box.append(element('strong',(labels[stem]??stem)+' · '+file));
                 last=file;
             }
-            const name=declaration?outlineTitle(declaration):file;
+            const name=page.title??(declaration?outlineTitle(declaration):file);
             const item=key?entryTitle(declaration,key,key,catalog.refs):'';
             const b=navigationButton('［'+kind+'］ '+name+(item?' › '+item:''),async()=>{
-                await openSearchPage(page);
+                await openPage(page);
                 dialog.close();
             });
             b.title=key??name;
@@ -850,17 +860,31 @@ $('draft-list').onclick=async()=>{
     }catch(error){box.textContent=error.message;}
 };
 function renderTabs() {
-    const dirty=catalog.files.filter(f=>f.dirty).length;
+    const prompts=Object.keys(promptDrafts()).length;
+    const dirty=catalog.files.filter(f=>f.dirty).length+Number(!!prompts);
     $('draft-list').textContent=dirty?'下書き '+dirty+'ファイル':'下書き一覧';
     $('draft-list').classList.toggle('has-changes',dirty>0);
     const tabs = $('tabs'); tabs.replaceChildren(); for (const f of catalog.files) {
     const stem = f.file.split('/').at(-1).replace('.ts', '');
-    tabs.append(navigationButton(`${labels[stem] ?? stem}${f.dirty ? ' ●' : ''}${f.conflict ? ' ⚠' : ''}`, async () => { confirmCodeNavigation(); await load(f.file); }, file === f.file && $('portrait-branches').hidden && $('voice-review').hidden && $('background-frames').hidden ? 'active' : ''));
+    tabs.append(navigationButton(`${labels[stem] ?? stem}${f.dirty ? ' ●' : ''}${f.conflict ? ' ⚠' : ''}`, async () => { confirmCodeNavigation(); await load(f.file); }, file === f.file && $('prompts').hidden && $('portrait-branches').hidden && $('voice-review').hidden && $('background-frames').hidden ? 'active' : ''));
+    if(stem==='cardAppearance')tabs.append(navigationButton('イラストプロンプト'+(prompts?' ●':''),openPrompts,$('prompts').hidden?'':'active'));
     if (stem === 'battlePresentation') tabs.append(navigationButton('背景・スチル', openBackgroundFrames, $('background-frames').hidden ? '' : 'active'));
     if (stem === 'bgm') tabs.append(navigationButton('ボイス試聴', openVoiceReview, $('voice-review').hidden ? '' : 'active'));
     if (stem === 'characterPortraits') tabs.append(navigationButton('立ち絵の派生', openPortraitBranches, $('portrait-branches').hidden ? '' : 'active'));
 } }
+async function openPrompts(position){
+    closeVoiceReview();closeConversation();
+    $('background-frames').hidden=$('portrait-branches').hidden=true;
+    branchTab?.updateVisibility();document.body.classList.add('branch-tab');
+    cancelAnimationFrame(spriteAnimation);spriteChecker?.setActive(false);
+    bgmPreview?.dispose();selectionGlowPreview?.dispose();
+    $('prompts').hidden=false;renderTabs();
+    notice('データの下書きも含めて照合します。Markdownへの適用はこのタブ専用です。');
+    promptTab??=promptEditor($('prompts'),api,specialChanged,renderTabs);
+    await promptTab.open(position);showSpecialLinks();
+}
 async function openBackgroundFrames(position) {
+    $('prompts').hidden=true;
     closeVoiceReview();
     $('portrait-branches').hidden = true;
     branchTab?.updateVisibility();
@@ -879,6 +903,7 @@ async function openBackgroundFrames(position) {
     showSpecialLinks();
 }
 async function openVoiceReview(position) {
+    $('prompts').hidden=true;
     $('background-frames').hidden = true;
     $('portrait-branches').hidden = true;
     branchTab?.updateVisibility();
@@ -901,6 +926,7 @@ function closeVoiceReview() {
     voiceTab?.close();
 }
 async function openPortraitBranches(position) {
+    $('prompts').hidden=true;
     closeVoiceReview();
     $('background-frames').hidden = true;
     const panel = $('portrait-branches');
@@ -1052,6 +1078,7 @@ function renderContent() {
     main.classList.toggle('checker-mode', checker);
     $('filemode').hidden = checker;
     duplicateStarts = duplicateIdentifierStarts(model);
+    refreshDraftBadges(model?.marks);
     renderTabs();renderList();renderDrift();
     $('filename').textContent=file;
     $('heading').textContent=checker?'素材用スプライトチェッカー':entry!==null?entryTitle(declaration,entry,entry,catalog.refs):outlineTitle(declaration);
@@ -1132,6 +1159,7 @@ async function load(next, { preserveSelection = false, destination } = {}) {
     $('background-frames').hidden = true;
     $('portrait-branches').hidden = true;
     branchTab?.updateVisibility();
+    $('prompts').hidden=true;
     document.body.classList.remove('branch-tab');
     // A discard reload keeps the latest selection, including navigation while reading.
     const keepSelection = preserveSelection && file === next;
@@ -1373,7 +1401,7 @@ function renderSpriteContent(n) {
                 ...Object.entries(config.backgrounds.stages).map(([id,name]) => ['stage:' + id,name,'ステージ ' + id]),
                 ...Object.entries(config.backgrounds.events).map(([id,name]) => ['battle:' + id,name,id]),
             ];
-            for (const [scope,name,label] of options) {const option = element('option', label + ' / ' + name);option.value = scope;backgrounds.append(option);}
+            for (const [scope,name,label] of options) {const option = element('option', label + ' / ' + name);option.value = scope;option.dataset.asset='background/'+name;backgrounds.append(option);}
             const eventId = Object.keys(config.backgrounds.events).find(key => entry?.includes('_' + key + '_'));
             backgrounds.value = eventId ? 'battle:' + eventId : config.backgrounds.stages[1] ? 'stage:1' : '';
             const loadBackground = () => {
@@ -1590,6 +1618,7 @@ $('source-refresh').dataset.navigation = 'true';
 $('source-refresh').onclick = () => navigate(() => { confirmCodeNavigation(); setCode(chosen(), true); });
 let restoringPage;
 function currentPage(){
+    if(!$('prompts').hidden)return {special:'prompts',position:promptTab?.position()};
     if(!$('portrait-branches').hidden)return {special:'portrait',position:branchTab?.location()};
     if(!$('background-frames').hidden)return {special:'background',position:frameTab?.location()};
     if(!$('voice-review').hidden)return {special:'voice',position:voiceTab?.location()};
@@ -1615,7 +1644,10 @@ function showSpecialLinks(){
     const page=currentPage();
     if(!page?.special)return;
     const links=[];
-    if(page.special==='portrait'){
+    if(page.special==='prompts'){
+        const r=promptTab?.current();
+        if(r?.id)links.push(r.section.includes('カード')?['src/data/cards.ts','CARD_DEFINITIONS',r.id]:['src/data/conversations.ts','CONVERSATIONS',r.id]);
+    }else if(page.special==='portrait'){
         links.push(['src/data/portraitFactors.ts','PORTRAIT_FACTORS',null]);
         for(const id of branchTab.imageIds())links.push([portraitFile,'CHARACTER_PORTRAITS',id]);
     }else if(page.special==='voice'){
@@ -1629,7 +1661,8 @@ function showSpecialLinks(){
 function specialChanged(){recordPage();showSpecialLinks();}
 const related=relatedBar({api,refs:()=>catalog.refs,button:navigationButton,open:openPage});
 async function openPage(page){
-    if(page.special==='portrait')await openPortraitBranches(page.position);
+    if(page.special==='prompts')await openPrompts(page.position);
+    else if(page.special==='portrait')await openPortraitBranches(page.position);
     else if(page.special==='background')await openBackgroundFrames(page.position);
     else if(page.special==='voice')await openVoiceReview(page.position);
     else await openSearchPage(page);
@@ -1657,7 +1690,7 @@ async function openSearchPage(destination) {
 installPageSearch({
     api, getCatalog:()=>catalog,button:navigationButton,open:openSearchPage,
     special:{
-        '背景・スチル':openBackgroundFrames,'ボイス試聴':openVoiceReview,'立ち絵の派生':openPortraitBranches,
+        'イラストプロンプト':openPrompts,'背景・スチル':openBackgroundFrames,'ボイス試聴':openVoiceReview,'立ち絵の派生':openPortraitBranches,
         '素材用スプライトチェッカー':()=>openSearchPage({file:'src/data/sprites.ts',declaration:SPRITE_CHECKER,entry:null}),
     },
 });
@@ -1682,7 +1715,7 @@ $('refresh').onclick = () => guard(async () => { confirmCodeNavigation();const t
 $('validate').onclick = () => guard(async () => { requireCodeSynced(); notice('本体の型定義で確認しています…'); const r = await api('validate', {}); dialog(r.diagnostics.length ? '型チェック結果' : '型チェック成功', r.diagnostics.map(d => `${d.file}:${d.line} TS${d.code}\n${d.message}`).join('\n\n') || 'TypeScriptエラーはありません。', r.diagnostics); });
 const applyDrafts = build => guard(async () => { const invalid = [...document.querySelectorAll('#form input[type=number]')].find(input => input.value === '' || input.validity.badInput || !Number.isFinite(Number(input.value))); if (invalid) throw Error(`${invalid.getAttribute('aria-label')} の数値入力を確認してください。本体は変更していません。`); requireCodeSynced(); notice(build ? '入力を確認し、バックアップ・適用・ビルドを実行します…' : 'バックアップを保存し、ビルド・全体整合チェックを省略して適用します…'); $('apply').disabled = true; try {
     const r = await api('apply', { build });
-    if (r.ok) { for (const tab of catalog.files) { tab.dirty = false;tab.conflict = false; } model.base = model.source;for (const cached of session.models.values()) cached.base = cached.source; }
+    if (r.ok) { for (const tab of catalog.files) { tab.dirty = false;tab.conflict = false; } model.base = model.source;model.marks=[];refreshDraftBadges([]);for (const cached of session.models.values()) {cached.base = cached.source;cached.marks=[];} }
     render();
     notice(r.ok ? '本体ソースへの適用が完了しました。' : '適用に失敗しました。入力内容とログから修正できます。', !r.ok);
     dialog(r.ok ? build ? '適用・ビルド成功' : '適用成功（ビルド未実行）' : r.validationFailed ? '入力を確認してください：本体は変更していません' : r.restored ? 'ビルド失敗：本体ソースを復元しました' : '適用失敗：復元結果を確認してください', `${r.log}\n\n${r.backup ? 'バックアップ: ' + r.backup : ''}${r.conflicts?.length ? '\n外部変更を保護したファイル: ' + r.conflicts.join(', ') : ''}\n${r.ok ? '' : '入力した設定は下書きとして保持しています。'}`, r.diagnostics ?? []);

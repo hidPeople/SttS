@@ -40,7 +40,7 @@ export function referenceKey(key, parent, declaration) {
 /** Image references use the enclosing definition's namespace. */
 export function referenceFieldRule(key, declaration) {
   if (['ENEMY_AFTERSHOCKS_OVERLOAD', 'CONVERSATION_EVENTS'].includes(declaration) && key === 'effect') return ['statuses', 'key'];
-  if (declaration === 'CONVERSATIONS' && key === 'se') return ['soundEffects', 'key'];
+  if (declaration === 'CONVERSATIONS' && (key === 'se' || key === 'sound')) return ['soundEffects', 'key'];
   if (declaration === 'TITLE_VOICES' && ['base','touchB','touchBTurnedOn','sigilTurnedOn'].includes(key)) return ['voices','key'];
   if (declaration === 'VOICE_COOLDOWN' && ['strongReleaseFile','files'].includes(key)) return ['voices','key'];
   if (declaration === 'PORTRAIT_FACTORS' && key === 'statuses') return ['statuses', 'key'];

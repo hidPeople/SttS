@@ -516,6 +516,7 @@ export function explain(key, schema, property, declaration, caption=key) {
     if(declaration==='CONVERSATIONS'){
         const text={
             baseVoice:'未設定で停止。同じ音源が続く間は継続し、区間ボイスが終わると現在のページのベースを再開。',
+            count:'ベース切り出しでは通常開始点から進む区間数。点滅・鼓動では演出の回数。',
             voiceClips:'登録済み区間を指定時刻に再生。次の声で上書きし、ページ送り後も開始済みの声は継続。',
             coreOnly:'選択した絶頂区間のうち本絶頂区間だけを再生。',
             ending:'絶頂区間の直後に再生する終了区間。他の音源からも指定可能。',

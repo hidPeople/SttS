@@ -603,6 +603,25 @@ test('page sound plays once on entry, including auto, but not during button or h
  }
 });
 
+test('page sound offsets share the page clock and unplayed sounds are cancelled on advance or skip',()=>{
+  for(const mode of ['finish','next','skip']){
+    const h=setup();
+    h.complete();h.complete();
+    h.c.pages=h.c.pages.map((p,i)=>i===1?{...p,se:['walk',{sound:'cellStep',delayMs:420},{sound:'tvNoise',delayMs:120}],seDurationMs:250}:p);
+    h.c.next();
+    const ids=()=>h.sounds.flat().map(c=>c.sound);
+    h.c.updatePlayback(119,119);
+    assert.deepEqual(ids(),['walk']);
+    h.c.updatePlayback(120,1);
+    assert.deepEqual(ids(),['walk','tvNoise']);
+    if(mode==='next')h.c.next();
+    if(mode==='skip'){h.c.setPlaybackMode('skip');h.c.setPlaybackMode('off');}
+    h.c.updatePlayback(420,300);
+    assert.deepEqual(ids(),mode==='finish'?['walk','tvNoise','cellStep']:['walk','tvNoise']);
+    assert.ok(h.sounds.flat().every(c=>c.durationMs===250));
+  }
+});
+
 test('linked sounds respect button/Ctrl skip, do not replay on refresh and abort before closing fades',()=>{
   for(const mode of ['off','auto','skip','ctrl']){
     const h=setup();

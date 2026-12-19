@@ -245,9 +245,12 @@ export function createPreview(host, state, style, eventId, context, before, page
         else if(!carry)context.voices?.stop();
         stopAudio();cancelAnimationFrame(ticket);running=false;pause.textContent='続きから';
     }
+    let started=false;
     function start(from=0) {
         context.voices?.silence();
         stop(continuing);continuing=false; if(!total || dead) return;
+        if(!from&&started&&voices?.reroll?.())update();
+        started=true;
         paint(from); sound();syncVoice();running=true;pause.textContent='一時停止';
         let last=performance.now(), hold=0;
         function tick(now) {
@@ -255,7 +258,7 @@ export function createPreview(host, state, style, eventId, context, before, page
             const dt=Math.max(0,now-last);last=now;
             if (position<total) {paint(position+dt*Number(speed.value));syncBeat();syncVoice();}
             else if(!loop.checked) return stop();
-            else if((hold+=dt)>=400) {hold=0;context.voices?.stop();paint(0);sound();syncVoice();}
+            else if((hold+=dt)>=400) {hold=0;context.voices?.stop();if(voices?.reroll?.())update();paint(0);sound();syncVoice();}
             ticket=requestAnimationFrame(tick);
         }
         ticket=requestAnimationFrame(tick);
@@ -285,7 +288,7 @@ export function createPreview(host, state, style, eventId, context, before, page
         const smokeTimes=fog.map(l=>entering?[l.delay,Math.max(l.fadeMs,l.shrinkMs+l.expandMs)]:leaving?[l.exitDelay,l.exitFadeMs]:[0,0]);
         const cues=voices?.cues??[];
         const voiceEnd=Math.max(0,...cues.map((c,i)=>Math.min(c.at+c.duration,cues[i+1]?.at??Infinity)));
-        total=Math.max(voices?.base?Math.max(5000,voiceEnd+1200):voiceEnd,transitionEnd,clockEnd,...extras.map(([,at,ms])=>at+ms),hasDim()?dimMs:0,...smokeTimes.map(([a,b])=>a+b),...clips.map(clipTime));
+        total=Math.max(voices?.base?Math.max(5000,voiceEnd+1200):voiceEnd,transitionEnd,clockEnd,...extras.map(([,at,ms])=>at+ms),hasDim()?dimMs:0,...smokeTimes.map(([a,b])=>a+b),...clips.map(c=>(c.delayMs??0)+clipTime(c)));
         get('[data-mode]').textContent=transitions[options.type];
         scrub.max=total;
         play.disabled=pause.disabled=scrub.disabled=!total;
@@ -312,7 +315,7 @@ export function createPreview(host, state, style, eventId, context, before, page
             Math.min(c.at+c.duration,cues[i+1]?.at??Infinity)-Math.max(0,c.at)));
         if(hasDim())track('暗さ',0,dimMs);
         smokeTimes.forEach(([a,b],i)=>track('煙 '+(fog.length-i)+(entering?' 出現':' 消去'),a,b));
-        clips.forEach(c=>track('♪ '+c.id,0,clipTime(c)));
+        clips.forEach(c=>track('♪ '+c.id,c.delayMs??0,clipTime(c)));
         if(rewind)synced.clock.forEach(c=>track('♪ '+c.id,rewind.delay,clockTime(c)));
         if(synced.hearts.length)track('♪ 心音',page.heartbeat.delayMs??0,timing.pulse||total-(page.heartbeat.delayMs??0));
         const messages=[...clips,...synced.hearts,...synced.clock].map(c=>c.error).filter(Boolean);
@@ -355,7 +358,7 @@ export function createPreview(host, state, style, eventId, context, before, page
         const [config,oldImg,newImg,actor,model,images,tracks,effects,voicePlan]=await Promise.all([context.config,image(old),image(current),
             image(id && 'character/'+id+'.png'),id && context.portraits(),
             page.smog||before?.smog?Promise.all(layout().map(l=>image(l.file))):[],
-            page.se?.length?soundClips(page.se,modelSE):[],
+            page.se?.length?soundClips(page.se.map(s=>s.sound??s),modelSE).then(list=>list.map((c,i)=>({...c,perClip:true,delayMs:page.se[i].delayMs??0}))):[],
             modelSE && (page.heartbeat || withClock)?conversationSounds(modelSE,page.heartbeat,withClock):undefined,
             context.voices?.timeline(page,voice.checked)]);
         if(dead)return;

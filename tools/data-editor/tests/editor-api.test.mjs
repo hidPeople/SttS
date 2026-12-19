@@ -28,6 +28,9 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     for(const name of ['crayon-strokes.json','end-turn-brush.json','crayon-coverage.webp','menu-paper.webp'])
         await fs.copyFile(path.join(repo,'assets/ui',name),path.join(root,'assets/ui',name));
     await fs.mkdir(tool, { recursive: true });
+    await fs.mkdir(path.join(root,'docs'),{recursive:true});
+    const promptFile=path.join(root,'docs/illustration-prompts.md');
+    await fs.writeFile(promptFile,'## 通常カード\n\n## プロローグ専用カード\n\n## 通常イベントスチル\n\n## プロローグイベントスチル\n');
     await fs.mkdir(path.join(root,'scripts'),{recursive:true});
     await fs.copyFile(path.join(repo,'scripts/voice-index.mjs'),path.join(root,'scripts/voice-index.mjs'));
     await fs.copyFile(path.join(repo, 'tools/gallery-thumbnail.mjs'), path.join(root, 'tools/gallery-thumbnail.mjs'));
@@ -86,6 +89,8 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     await checkModule(url + '/shared/conversationTransition.js');
     await checkModule(url + '/shared/conversationVoice.js');
     await checkModule(url + '/conversation-audio.js');
+    for(const name of ['media-picker','draft-badge','prompt-editor'])await checkModule(url+'/'+name+'.js');
+
     await checkModule(url + '/data/conversationTransitions');
     assert.ok(visited.has(url + '/conversation-preview.js'));
     assert.equal((await fetch(url + '/conversation-editor.css')).status,200);
@@ -106,6 +111,12 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     const afterAddition=await api('file?file='+encodeURIComponent(file));
     assert.equal(afterAddition.sourceHash,beforeAddition.sourceHash);
     assert.equal(afterAddition.base,beforeAddition.base);
+    const prompts=await api('illustration-prompts');
+    const first=prompts.rows.find(r=>r.file==='card/strike_normal.png');
+    assert.ok(first.missing);
+    const updated=await api('illustration-prompts',{revision:prompts.revision,changes:{[first.key]:'例文'}});
+    assert.equal(updated.rows.find(r=>r.file===first.file).text,'例文');
+    assert.ok((await fs.readFile(promptFile,'utf8')).includes('例文'));
     const voiceName = '試聴.wav';
     const voiceBytes = Buffer.from('isolated voice fixture');
     const sha256 = createHash('sha256').update(voiceBytes).digest('hex');
@@ -149,6 +160,8 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     assert.deepEqual(Buffer.from(await seResponse.arrayBuffer()),voiceBytes);
     assert.equal((await fetch(url+'/se-asset?name=../test.mp3')).ok,false);
     assert.equal((await fetch(url+'/asset?name=overlay/title_smog1.png')).status,200);
+    assert.equal((await fetch(url+'/catalog-image?name=overlay/title_smog1.png')).status,200);
+    assert.equal((await fetch(url+'/catalog-image?name=../sprite/test.png')).ok,false);
     await fs.mkdir(path.join(root, 'assets/sprite'));
     await fs.writeFile(path.join(root, 'assets/sprite/test.png'), png);
     await fs.writeFile(path.join(root, 'assets/image/character', id + '.png'), png);

@@ -229,3 +229,30 @@ button.primary:hover,.cv-strip button.primary:hover {background:#a0ecd9;color:#1
 .cv-voice-clip{display:grid;gap:9px;border:1px solid #324f64;background:#12202b;border-radius:8px;padding:10px;grid-template-columns:minmax(0,1fr)}
 .cv-voice-clip input[type=number]{width:105px}
 .cv-audition{color:#97e8d6}
+
+button[data-draft-badge].is-draft{box-shadow:inset 0 -3px #f8bc51}
+button[data-draft-badge].is-draft::before{content:"下書き";display:inline-block;width:max-content;border-radius:4px;font-size:10px;line-height:1.45;padding:1px 5px;background:#ffcf76;color:#39250d;margin-right:4px;font-weight:700}
+.cv-cue-time input{width:96px}
+.cv-audio-menu .cv-line label{font-size:13px;white-space:nowrap}
+.cv-audio-menu input[type=checkbox]{width:auto;accent-color:#80d8be}
+
+.media-menu[open]{grid-template-rows:auto auto minmax(0,1fr) auto}
+.media-menu.has-image{width:min(860px,calc(100vw - 16px));grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.media-menu.has-image>:not(img){grid-column:1}
+.media-menu.has-image img{grid-column:2;grid-row:1/-1;align-self:center;width:100%;height:100%;min-height:0;object-fit:contain;border-radius:8px;background:#0b151d}
+.media-menu.has-image .cv-audio-option{grid-template-columns:minmax(0,1fr)}
+.media-menu small{overflow-wrap:anywhere}
+
+#prompts:not([hidden]){display:grid;grid-template-columns:clamp(230px,24vw,365px) minmax(0,1fr);padding:16px 24px;gap:22px;min-height:0;overflow:hidden}
+#prompts aside,#prompts section{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0;overflow:auto}
+#prompts nav{display:flex;flex-direction:column;gap:5px;overflow:auto}
+#prompts nav button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+#prompts nav .is-draft:before{content:'● ';color:#ed9f28}
+#prompts small,#prompts output{display:block;font-size:12px;color:#b6c7d6}
+#prompts .primary small{color:inherit}
+#prompts h2{margin:0;font-size:18px}
+#prompts .prompt-body{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;margin:16px 0}
+#prompts textarea{width:100%;height:49vh;font:inherit;line-height:1.65;resize:vertical;padding:14px}
+#prompts figure{margin:0}
+#prompts img{width:100%;max-height:46vh;object-fit:contain;background:#101a22}
+#prompts pre{white-space:pre-wrap}

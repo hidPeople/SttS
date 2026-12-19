@@ -1056,18 +1056,29 @@
 | <code>coreOnly</code> | 任意 | <code>boolean</code> | peaks の本絶頂区間だけ再生。 |
 | <code>ending</code> | 任意 | <code>ConversationVoiceRange</code> | peaks に続けて流す指定の絶頂終了区間。 |
 
+## ConversationBaseCut
+
+定義: [src/data/conversations.ts](../../src/data/conversations.ts) ／ [使い方](events.md)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>kind</code> | 必須 | <code>'base'</code> |  |
+| <code>file</code> | 必須 | <code>string</code> |  |
+| <code>count</code> | 必須 | <code>number</code> | 通常のランダム開始点から何区間進むか |
+| <code>delayMs</code> | 任意 | <code>number</code> |  |
+
 ## ConversationPage
 
 定義: [src/data/conversations.ts](../../src/data/conversations.ts) ／ [使い方](events.md)
 
-関連する型: [ConversationVoiceClip](reference-types.md#conversationvoiceclip) / [SoundEffect](reference-types.md#soundeffect) / [ConversationPageCondition](reference-types.md#conversationpagecondition) / [LocalizedText](reference-types.md#localizedtext) / [ConversationSmogSettings](reference-types.md#conversationsmogsettings) / [ConversationHeartbeat](reference-types.md#conversationheartbeat) / [ConversationMotion](reference-types.md#conversationmotion) / [ConversationTint](reference-types.md#conversationtint) / [ConversationBackgroundTransition](reference-types.md#conversationbackgroundtransition)
+関連する型: [ConversationVoiceClip](reference-types.md#conversationvoiceclip) / [ConversationBaseCut](reference-types.md#conversationbasecut) / [SoundEffect](reference-types.md#soundeffect) / [ConversationPageCondition](reference-types.md#conversationpagecondition) / [LocalizedText](reference-types.md#localizedtext) / [ConversationSmogSettings](reference-types.md#conversationsmogsettings) / [ConversationHeartbeat](reference-types.md#conversationheartbeat) / [ConversationMotion](reference-types.md#conversationmotion) / [ConversationTint](reference-types.md#conversationtint) / [ConversationBackgroundTransition](reference-types.md#conversationbackgroundtransition)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
 | <code>baseVoice</code> | 任意 | <code>string</code> | 同じファイルを指定した連続ページでのみ継続。省略時は停止。 |
-| <code>voiceClips</code> | 任意 | <code>ConversationVoiceClip[]</code> | 後から始まる声が前の声を上書き。同時刻は後の指定を優先。 |
+| <code>voiceClips</code> | 任意 | <code>(ConversationVoiceClip &#124; ConversationBaseCut)[]</code> | 後から始まる声が前の声を上書き。同時刻は後の指定を優先。 |
 | <code>bgm</code> | 任意 | <code>string &#124; null</code> | bgm直下の音源ID（拡張子なし）。nullは停止、省略は継続。曲ID（拡張子なし）。省略は継続、nullは停止。同じIDは再開せず継続。 |
-| <code>se</code> | 任意 | <code>SoundEffect[]</code> | ページ表示時に同時再生する効果音ID。スキップ時は鳴らさない。 |
+| <code>se</code> | 任意 | <code>(SoundEffect &#124; { sound: SoundEffect; delayMs?: number; })[]</code> | 文字列は即時、個別にページ先頭からの開始時刻（ms）も指定可能。スキップ時は鳴らさない。 |
 | <code>seDurationMs</code> | 任意 | <code>number</code> | 再生時間の上限（ミリ秒）。省略時は最後まで再生。 |
 | <code>showWhen</code> | 任意 | <code>ConversationPageCondition</code> | 会話開始時に判定。省略時は表示。戦闘ターン未提供の一覧再生・旧セーブでは全ページ表示。 |
 | <code>text</code> | 必須 | <code>LocalizedText</code> | LocalizedText（l(en, ja)） |

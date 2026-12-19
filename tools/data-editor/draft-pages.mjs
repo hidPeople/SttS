@@ -40,3 +40,44 @@ export function draftPages(drafts) {
     }
     return pages;
 }
+
+// Mark the current AST nodes themselves, including their ancestors. Match unchanged
+// array entries in order so inserting a page does not mark every subsequent page.
+export function changedStarts(file,base,source) {
+    if(!base||base===source)return [];
+    const parse=text=>ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true);
+    const old=parse(base), current=parse(source), starts=new Set();
+    const key=n=>n.name?.text ?? n.declarationList?.declarations?.[0]?.name?.text;
+    function visit(a,b){
+        if(!b || a?.getText(old)===b.getText(current))return;
+        starts.add(b.getStart(current));
+        if(!a || a.kind!==b.kind){
+            ts.forEachChild(b,n=>visit(undefined,n));return;
+        }
+        if(ts.isObjectLiteralExpression(b)||ts.isSourceFile(b)){
+            const lookup=new Map([...(a.properties??a.statements)].map(n=>[key(n),n]));
+            for(const n of b.properties??b.statements)visit(lookup.get(key(n)),n);
+        }else if(ts.isArrayLiteralExpression(b)){
+            const x=a.elements,y=b.elements;
+            let left=0,right=x.length,tail=y.length;
+            while(left<right&&left<tail&&x[left].getText(old)===y[left].getText(current))left++;
+            while(right>left&&tail>left&&x[right-1].getText(old)===y[tail-1].getText(current)){right--;tail--;}
+            const byText=new Map();
+            for(let i=left;i<right;i++){
+                const t=x[i].getText(old);
+                if(!byText.has(t))byText.set(t,[]);
+                byText.get(t).push(i);
+            }
+            let cursor=left;
+            for(let i=left;i<tail;i++){
+                const match=byText.get(y[i].getText(current))?.find(j=>j>=cursor);
+                if(match!=null)cursor=match+1;
+                else visit(x.length===y.length?x[i]:undefined,y[i]);
+            }
+        }else{
+            const prev=[];ts.forEachChild(a,n=>{prev.push(n);});
+            let i=0;ts.forEachChild(b,n=>visit(prev[i++],n));
+        }
+    }
+    visit(old,current);return [...starts];
+}

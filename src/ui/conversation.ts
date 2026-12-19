@@ -1,3 +1,4 @@
+import type { SoundEffect } from '../data/soundEffects';
 import { ConversationVoice } from '../platform/conversationVoice';
 import { playPageEffects } from './conversationPageEffects';
 import { fitBackground } from './backgroundFrame';
@@ -71,6 +72,8 @@ export class ConversationWindow {
   private background?: Phaser.GameObjects.Image;
   private scenery: Phaser.GameObjects.Container;
   private matte: Phaser.GameObjects.Rectangle;
+  private delayedSe: {sound:SoundEffect;delayMs:number;durationMs?:number}[]=[];
+  private seElapsed=0;
   private voice?: ConversationVoice;
   private syncedAudio?: AbortController;
   private startPageEffects?: () => void;
@@ -159,6 +162,7 @@ export class ConversationWindow {
   private setPlaybackMode(mode: NovelPlaybackMode): void {
     if (mode !== 'off' && (!this.ready || this.done || this.blocked())) return;
     if (mode === 'skip') {
+      this.delayedSe=[];
       this.syncedAudio?.abort();
       this.voice?.skip();
     }
@@ -169,10 +173,20 @@ export class ConversationWindow {
 
   private updatePlayback(_time:number, delta:number): void {
     if (this.done) return;
-    if ((this.syncedAudio || this.voice) && this.controls.skipping) {
+    if (this.controls.skipping || this.playback.mode==='skip') {
+      this.delayedSe=[];
       this.syncedAudio?.abort();
       this.voice?.skip();
-    } else this.voice?.update(delta);
+    } else {
+      this.voice?.update(delta);
+      if(this.delayedSe.length){
+        this.seElapsed+=delta;
+        while(this.delayedSe.length && this.delayedSe[0].delayMs<=this.seElapsed){
+          const {sound,durationMs}=this.delayedSe.shift()!;
+          playSe([{sound,durationMs}]);
+        }
+      }
+    }
     this.surface.update();
     const now = this.scene.game.loop.now;
     const ready = this.ready && !this.blocked() && !this.hidden && !this.log
@@ -333,6 +347,8 @@ export class ConversationWindow {
   }
 
   private startPagePresentation(): void {
+    this.delayedSe=[];
+    this.seElapsed=0;
     this.startPageEffects?.();
     this.startPageEffects=undefined;
     const page = this.pages[this.index];
@@ -344,7 +360,18 @@ export class ConversationWindow {
       this.voice ??= new ConversationVoice(active=>this.scene.events.emit('conversation-voice',active));
     this.voice?.enter(page);
     if (!page.se?.length) return;
-    playSe(page.se.map(sound => ({ sound, durationMs: page.seDurationMs })));
+    const immediate=[];
+    for(const item of page.se){
+      const {sound,delayMs=0}=typeof item==='string'?{sound:item}:item;
+      const cue={sound,durationMs:page.seDurationMs};
+      if(delayMs>0){
+        prepareSe(sound);
+        this.delayedSe.push({...cue,delayMs});
+      }
+      else immediate.push(cue);
+    }
+    this.delayedSe.sort((a,b)=>a.delayMs-b.delayMs);
+    if(immediate.length)playSe(immediate);
   }
 
   next(): void {
@@ -360,6 +387,7 @@ export class ConversationWindow {
   }
 
   private close(): void {
+    this.delayedSe=[];
     this.ready = false;
     this.syncedAudio?.abort();
     this.syncedAudio = undefined;

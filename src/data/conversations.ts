@@ -21,11 +21,18 @@ export interface ConversationVoiceClip extends ConversationVoiceRange {
   ending?: ConversationVoiceRange; // peaks に続けて流す指定の絶頂終了区間。
 }
 
+export interface ConversationBaseCut {
+  kind: 'base';
+  file: string;
+  count: number; // 通常のランダム開始点から何区間進むか
+  delayMs?: number;
+}
+
 export interface ConversationPage {
   baseVoice?: string; // 同じファイルを指定した連続ページでのみ継続。省略時は停止。
-  voiceClips?: ConversationVoiceClip[]; // 後から始まる声が前の声を上書き。同時刻は後の指定を優先。
+  voiceClips?: (ConversationVoiceClip | ConversationBaseCut)[]; // 後から始まる声が前の声を上書き。同時刻は後の指定を優先。
   bgm?: string | null; // 曲ID（拡張子なし）。省略は継続、nullは停止。同じIDは再開せず継続。
-  se?: SoundEffect[]; // ページ表示時に同時再生する効果音ID。スキップ時は鳴らさない。
+  se?: (SoundEffect | { sound: SoundEffect; delayMs?: number })[]; // 文字列は即時、個別にページ先頭からの開始時刻（ms）も指定可能。スキップ時は鳴らさない。
   seDurationMs?: number; // 再生時間の上限（ミリ秒）。省略時は最後まで再生。
   showWhen?: ConversationPageCondition; // 会話開始時に判定。省略時は表示。戦闘ターン未提供の一覧再生・旧セーブでは全ページ表示。
   text: LocalizedText;

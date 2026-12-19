@@ -1,3 +1,4 @@
+import {draftBadge} from './draft-badge.js';
 import { child, lineText } from './conversation-fields.js';
 import { literal } from './sprite-values.js';
 import { el, button, box, text } from './presentation-canvas.js';
@@ -98,7 +99,7 @@ export async function textStudio(o) {
                 paint=()=>{paper.textContent=body();drawTip(canvas,{...settings,anchor:child(pos,'anchor')?.value},body());};
                 paint();
             }
-            pages.forEach((_,i)=>nav.append(button('ページ '+(i+1),()=>pageAt(i))));
+            pages.forEach((_,i)=>nav.append(draftBadge(button('ページ '+(i+1),()=>pageAt(i)),pages[i])));
             if(pages.length)pageAt(0);
         }else{
             const title=terms?pair(child(node,'name'),'用語名'):()=>key;
@@ -111,7 +112,7 @@ export async function textStudio(o) {
     for(const [i,{key,node}] of rows.entries()){
         const label=tutorial?child(node,'id')?.value:lineText(terms?child(node,'name'):node).ja?.value;
         const b=button(label?.slice(0,20)||key,()=>o.changeEntry(key,()=>select(i)));
-        b.title=key;buttons.push(b);strip.append(b);
+        b.title=key;buttons.push(b);strip.append(draftBadge(b,rows[buttons.length-1].node));
     }
     o.handlers.push(()=>paint());
     if(rows.length)select(Math.max(0,rows.findIndex(e=>e.key===entry)));

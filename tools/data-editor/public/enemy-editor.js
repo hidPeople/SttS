@@ -1,3 +1,4 @@
+import {draftBadge} from './draft-badge.js';
 import {child,lineText,patchFields} from './conversation-fields.js';
 import {arraySource} from './source-format.js';
 import {ruleControls,label,addRuleList} from './rule-editor.js';
@@ -106,7 +107,7 @@ export function enemyEditor(host,o){
                 b.append(' 〈適用中〉');
                 b.title='試算中の条件で敵が使うテーブルです。下書きの変更を示す印ではありません。';
             }
-            tabs.append(b);
+            tabs.append(draftBadge(b,p.array,...p.items.map(a=>a.node)));
         }
         blurb.textContent=active.key==='normal'?'上から順に条件を判定。使用できる行動へ進み、末尾で先頭に戻ります。':
             active.key==='forced'?'全敵共通の休み行動です。':'条件を満たす候補から等確率で抽選します。選択済みの行動は条件が有効な間維持されます。';
@@ -115,7 +116,7 @@ export function enemyEditor(host,o){
             const b=btn('',()=>{select(active,i);o.changed?.();},i===state.i?'current':'');
             const caption=r?(r.rate?'選択 '+pct(r.rate):!r.eligible?'条件外':answer.active===active.key?'順番待ち':'別テーブル'):'判定中';
             b.append(el('strong',(i+1)+'　'+intentLabel(a.node)),el('small',caption));
-            if(r?.rate)b.classList.add('eligible');list.append(b);
+            if(r?.rate)b.classList.add('eligible');list.append(draftBadge(b,a.node));
         }
         if(active.key==='forced'||active.array&&!active.array.items)return;
         const add=btn('＋ 行動を追加…',()=>{

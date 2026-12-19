@@ -1,21 +1,37 @@
-import type { ConversationVoiceClip, ConversationVoiceRange } from '../data/conversations';
+import type { ConversationBaseCut, ConversationVoiceClip, ConversationVoiceRange } from '../data/conversations';
 
 type Range = { start:number; end:number; climax?: {start:number; end:number} };
-type Index = Record<string, Record<ConversationVoiceClip['kind'], readonly Range[]>>;
+type Index = Record<string, Record<ConversationVoiceClip['kind'], readonly Range[]> & {starts:number[];stops:number[];duration:number}>;
 export interface VoiceCue {
   at:number;
   index:number;
   range:ConversationVoiceRange;
   ending?:ConversationVoiceRange;
   duration:number;
+  loop?:boolean;
+}
+
+// Count boundaries, not seconds. A file boundary is only a stop when configured.
+export function baseCut(track:Index[string], count:number, random=Math.random) {
+  if(!track?.starts.length || !track.stops.length || !Number.isSafeInteger(count) || count<1)return;
+  const start=track.starts[Math.floor(random()*track.starts.length)];
+  const i=track.stops.indexOf(start);
+  if(i<0)return;
+  const last=i+count, n=track.stops.length;
+  return {start,end:track.stops[last%n]+Math.floor(last/n)*track.duration};
 }
 
 // Resolve the approved boundaries again, never silently substitute a different take.
-export function conversationVoicePlan(clips:readonly ConversationVoiceClip[] = [], index:Index) {
+export function conversationVoicePlan(clips:readonly (ConversationVoiceClip|ConversationBaseCut)[] = [], index:Index) {
   const result: VoiceCue[] = [];
   const find = (range:ConversationVoiceRange, kind:ConversationVoiceClip['kind']) =>
     index[range.file]?.[kind]?.find(r => r.start===range.start && r.end===range.end);
   clips.forEach((clip,i)=>{
+    if(clip.kind==='base'){
+      const cut=baseCut(index[clip.file],clip.count);
+      if(cut)result.push({index:i,at:clip.delayMs??0,range:{file:clip.file,...cut},loop:true,duration:cut.end-cut.start});
+      return;
+    }
     const found=find(clip,clip.kind);
     if(!found || (clip.coreOnly && !found.climax)) return;
     const {start,end}=clip.coreOnly ? found.climax! : found;

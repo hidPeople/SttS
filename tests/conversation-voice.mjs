@@ -126,3 +126,26 @@ test('editor transport preserves same base and active excerpt, cancels future st
   assert.equal(requests.length,2);
   editor.dispose();assert.equal(played.at(-1).paused,true);
 });
+
+test('base cuts choose only random starts, count stop-only boundaries and wrap only where configured',()=>{
+  const track={starts:[200,850],stops:[200,700,850],duration:1000};
+  assert.deepEqual(logic.baseCut(track,1,()=>0),{start:200,end:700});
+  assert.deepEqual(logic.baseCut(track,1,()=>.9),{start:850,end:1200});
+  assert.deepEqual(logic.baseCut(track,4,()=>.9),{start:850,end:2200});
+  assert.deepEqual(logic.baseCut({...track,stops:[0,...track.stops]},1,()=>.9),{start:850,end:1000});
+  assert.equal(logic.baseCut(track,0),undefined);
+  const [cue]=logic.conversationVoicePlan([{kind:'base',file:'a',count:3,delayMs:400}],{a:track});
+  assert.equal(cue.at,400);assert.equal(cue.duration,1000);
+});
+test('finite base excerpt streams through the file boundary exactly once and completes',async()=>{
+  const {VoiceStream}=module('src/platform/voiceStream.ts',{
+    'virtual:voice-media':{pieceMs:4000,leadMs:50,default:{}},'./bgm':{}
+  });
+  const starts=[],nodes=[];
+  const ctx={currentTime:0,createBufferSource(){const node={connect(){},disconnect(){},start(...args){starts.push(args);}};nodes.push(node);return node;}};
+  let ended=0;
+  const stream=new VoiceStream({offset:850,lengthMs:350},{duration:1000},{read:async()=>({})},ctx,{},()=>{},()=>ended++);
+  await stream.fill();
+  assert.deepEqual(starts,[[0,.85,.15],[.15,0,.2]]);
+  nodes.forEach(n=>n.onended());assert.equal(ended,1);
+});

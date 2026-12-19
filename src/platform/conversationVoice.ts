@@ -37,7 +37,8 @@ export class ConversationVoice {
     const part=voiceAt([cue],this.elapsed);
     this.stop();
     if(part && voiceMedia[part.range.file]){
-      this.start(part.range.file,{offset:part.range.start+part.offset,range:part.range,
+      this.start(part.range.file,{offset:part.range.start+part.offset,
+        range:part.cue.loop?undefined:part.range,lengthMs:part.cue.loop?part.cue.duration-part.offset:undefined,
         ending:part.ending,endingTrack:part.ending && voiceMedia[part.ending.file]});
     } else this.resume();
   }
@@ -55,12 +56,12 @@ export class ConversationVoice {
       this.gain.gain.value=audioGain(USER_SETTINGS.value.audio,'voice');
       this.gain.connect(ctx.destination);
     }
-    this.foreground=!!clip.range;
+    this.foreground=!!(clip.range||clip.lengthMs);
     const stream=new VoiceStream(clip,voiceMedia[file],this.cache,ctx,this.gain,()=>{},error=>{
       if(this.stream!==stream)return;
       if(error)console.warn('Conversation voice playback failed',file,error);
       this.stop();
-      if(clip.range)this.resume();
+      if(clip.range||clip.lengthMs)this.resume();
       else this.active(false);
     });
     this.stream=stream;

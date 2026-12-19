@@ -1,4 +1,5 @@
-import {draftPages} from './draft-pages.mjs';
+import {illustrationPrompts} from './illustration-prompts.mjs';
+import {draftPages,changedStarts} from './draft-pages.mjs';
 import {relatedIndex} from './related-pages.mjs';
 import {enemyPreview} from './enemy-preview.mjs';
 import { frameCatalog, saveFrame } from './background-frames.mjs';
@@ -28,6 +29,11 @@ import { updateLiteralModel } from './public/field-policy.js';
 import { validateSpriteModels } from './sprite-validation.mjs';
 import { validateEventModels } from './event-validation.mjs';
 import { atomicWrite, safeFile, Transactions } from './transaction.mjs';
+function marks(file){
+    const draft=drafts[file];
+    return draft && !file.endsWith('characterPortraits.ts')
+        ? changedStarts(file,draft.base,draft.source) : [];
+}
 const toolRoot = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(toolRoot, '../..');
 const stateFile = path.join(process.env.STTS_EDITOR_STATE_DIR ?? path.join(toolRoot, '.state'), 'drafts.json');
@@ -136,7 +142,7 @@ function referenceOptions(program) {
             const obj = name==='ENEMY_DEFINITIONS'&&e.node.kind==='expression'?declarations.find(d=>d.name===e.node.source)?.node??e.node:e.node.kind === 'call' ? e.node.args[0] : e.node;
             const localizedName = name === 'INTENT_POOL_NAMES' ? e.node : obj?.entries?.find(p => p.key === 'name')?.node;
             return { key: e.key, ...(name==='STATUS_DESCRIPTIONS'?{exclusiveGroup:obj?.entries?.find(p=>p.key==='exclusiveGroup')?.node.value}:{}), id: obj?.entries?.find(p => p.key === 'id')?.node.value ?? (name === 'CARD_DEFINITIONS' || name === 'RELIC_DEFINITIONS' ? e.key : undefined), english: localizedName?.args?.[0]?.value ?? localizedName?.entries?.find(p=>p.key==='en')?.node.value, label: localizedName?.args?.[1]?.value ?? localizedName?.entries?.find(p => p.key === 'ja')?.node.value ?? localizedName?.value ?? e.key,
-                assetFile: name === 'CHARACTER_PORTRAITS' ? e.key + '.png' : obj?.entries?.find(p => p.key === 'source')?.node.source.match(/image\/character\/([^'"`]+)/)?.[1],
+                assetFile: name === 'CHARACTER_PORTRAITS' ? e.key + '.png' : e.node.source.match(/assets\/sprite\/([^'"`]+)/)?.[1] ?? obj?.entries?.find(p => p.key === 'source')?.node.source.match(/image\/character\/([^'"`]+)/)?.[1],
                 definition: { file: `src/data/${file}.ts`, declaration: name, entry: e.key, name: e.key } };
         }) ?? [];
     }
@@ -223,6 +229,9 @@ const server = http.createServer(async (req, res) => {
             // Numeric/text saves don't invalidate unrelated preview configuration.
             // Compiler work is deferred until a schema-dependent request needs it.
             if (['/api/catalog', '/api/card-text-preview', '/api/card-artwork-preview'].includes(url.pathname)) ensureProgram();
+            if(req.method==='GET' && url.pathname==='/api/illustration-prompts'){
+                ensureProgram();return json(res,await illustrationPrompts(root,currentProgram));
+            }
             if (req.method === 'GET' && url.pathname === '/api/draft-pages') return json(res, draftPages(drafts));
             if (req.method === 'GET' && url.pathname === '/api/related-pages')
                 return json(res, relations(currentProgram,drafts));
@@ -273,7 +282,7 @@ const server = http.createServer(async (req, res) => {
                 const file = url.searchParams.get('file');
                 await safeFile(root, file);
                 if (activeModel?.file !== file) { ensureProgram(); activeModel = analyze(currentProgram, root, file); }
-                return json(res, { ...activeModel, base: drafts[file]?.base });
+                return json(res, { ...activeModel, marks:marks(file), base: drafts[file]?.base });
             }
             if (req.method !== 'POST')
                 return json(res, { error: '未対応の操作です。' }, 404);
@@ -295,6 +304,9 @@ const server = http.createServer(async (req, res) => {
                 return json(res, { error: '処理中です。完了後に再操作してください。' }, 409);
             modifying = true;
             try {
+                if(url.pathname==='/api/illustration-prompts'){
+                    const input=await body(req);ensureProgram();return json(res,await illustrationPrompts(root,currentProgram,input));
+                }
                 if (url.pathname === '/api/background-frames') return json(res, await saveFrame(root, drafts, await body(req)));
                 if (url.pathname === '/api/voice-review') return json(res, await saveVoiceReview(root, await body(req)));
                 if (url.pathname === '/api/portrait-import') {
@@ -336,7 +348,7 @@ const server = http.createServer(async (req, res) => {
                     const refsChanged = referenceSignature(previous) !== referenceSignature(source);
                     let refs;
                     if (refsChanged) { ensureProgram(); refs = referenceOptions(currentProgram); }
-                    return json(res, { sourceHash: hash(source), dirty: source !== base, refs });
+                    return json(res, { sourceHash: hash(source), marks:marks(file), dirty: source !== base, refs });
                 }
                 if (url.pathname === '/api/snippet')
                     return json(res, { source: mergeProperties(input.original, input.fragment) });
@@ -360,7 +372,7 @@ const server = http.createServer(async (req, res) => {
                         patchActiveModel(file, edits, hash(input.source), targetModel);
                         activeModel = targetModel;
                         programDirty = true;
-                        return json(res, { ...targetModel, base });
+                        return json(res, { ...targetModel, marks:marks(file), base });
                     }
                     let proposed, candidate;
                     if (Number.isInteger(input.ensureAt)) {
@@ -383,7 +395,7 @@ const server = http.createServer(async (req, res) => {
                         activeModel = analyze(currentProgram, root, file);
                     }
                     const refsChanged = file === 'src/models/types.ts' || referenceSignature(analyzedSource) !== referenceSignature(input.source);
-                    return json(res, { ...activeModel, base, ...(refsChanged ? { refs: referenceOptions(currentProgram) } : {}) });
+                    return json(res, { ...activeModel, marks:marks(file), base, ...(refsChanged ? { refs: referenceOptions(currentProgram) } : {}) });
                 }
                 if (url.pathname === '/api/refresh') {
                     portraitConfigCache = undefined;
@@ -500,6 +512,18 @@ const server = http.createServer(async (req, res) => {
             res.writeHead(200, { 'Content-Type': 'image/webp', 'Cache-Control':'no-cache' });
             res.end(bytes); return;
         }
+        if (url.pathname === '/catalog-image') {
+            const asset=url.searchParams.get('name');
+            if(!asset||!/\.(png|webp|jpe?g)$/i.test(asset)||asset.split('/').some(p=>!p||p==='.'||p==='..'||/[\\:]/.test(p)))
+                throw Error('画像ファイル名が不正です。');
+            const base=await fs.realpath(path.join(root,'assets/image'));
+            const file=await fs.realpath(path.join(base,asset));
+            if(!file.startsWith(base+path.sep)||!/\.(png|webp|jpe?g)$/i.test(file))throw Error('画像の参照先が不正です。');
+            const ext=path.extname(file).slice(1).toLowerCase();
+            res.writeHead(200,{'Content-Type':'image/'+(ext==='jpg'?'jpeg':ext),'Cache-Control':'no-cache'});
+            res.end(await fs.readFile(file));
+            return;
+        }
         if (url.pathname === '/asset') {
             const asset = url.searchParams.get('name');
             if (!asset || !/^ui\/(?:Sigil|heart\d+)\.png$/.test(asset) && !/^icon\/(?:Relic|Status)\/[\w-]+\.png$/.test(asset) && asset!=='overlay/HandBackground.png' && !/^overlay\/(?:slime_(?:blue|pink)(?:_tare)?|milk)_\d+\.png$/.test(asset) && !/^overlay\/title_smog[0-9]+\.png$/.test(asset) && !/^(?:(?:character|background|event|card)\/)?[^/\\:]+\.(png|webp|jpg|jpeg)$/i.test(asset))
@@ -541,6 +565,7 @@ const server = http.createServer(async (req, res) => {
         allowed['/src/models/relicLayout.mjs'] = ['../../../src/models/relicLayout.mjs','text/javascript'];
         allowed['/src/models/handBackground.mjs'] = ['../../../src/models/handBackground.mjs', 'text/javascript'];
         allowed['/src/models/backgroundFrame.mjs'] = ['../../../src/models/backgroundFrame.mjs', 'text/javascript'];
+        for(const name of ['draft-badge','media-picker','prompt-editor'])allowed['/'+name+'.js']=[name+'.js','text/javascript'];
         allowed['/conversation-audio.js'] = ['conversation-audio.js','text/javascript'];
         allowed['/voice-review.js'] = ['voice-review.js', 'text/javascript'];
         allowed['/voice-segments.js'] = ['voice-segments.js', 'text/javascript'];

@@ -23,7 +23,6 @@ export async function conversationVoiceCatalog(root) {
     const index=buildVoiceIndex(map,reviews);
     for(const [file,track] of Object.entries(index)){
         track.sha256=map.tracks[file].sha256;
-        track.duration=map.tracks[file].durationMs;
     }
     return index;
 }

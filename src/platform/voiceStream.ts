@@ -106,10 +106,10 @@ export class VoiceStream {
   private endingAt = 0;
   started = false;
 
-  constructor(private clip: Pick<VoiceClip, 'offset' | 'range' | 'ending' | 'endingGapMs'> & {endingTrack?:VoiceMediaTrack}, readonly track: VoiceMediaTrack, private cache: VoicePieceCache,
+  constructor(private clip: Pick<VoiceClip, 'offset' | 'range' | 'ending' | 'endingGapMs'> & {endingTrack?:VoiceMediaTrack;lengthMs?:number}, readonly track: VoiceMediaTrack, private cache: VoicePieceCache,
     private ctx: AudioContext, private gain: GainNode, private onStarted: () => void,
     private onEnd: (error?: unknown) => void) {
-    this.until = clip.range ? clip.range.end - clip.offset + (clip.ending ? clip.ending.end - clip.ending.start : 0) : Infinity;
+    this.until = clip.lengthMs ?? (clip.range ? clip.range.end - clip.offset + (clip.ending ? clip.ending.end - clip.ending.start : 0) : Infinity);
   }
 
   get elapsed() {

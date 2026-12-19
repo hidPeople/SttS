@@ -148,3 +148,11 @@ test('diagonal movement uses the source margin for vertical movement without add
     assert.ok(points.some(p=>p.y!==26.5));
     assert.ok(points.every(p=>p.y>=0&&p.y<=53));
 });
+
+test('a delayed effect receives its full per-clip cap, also after seeking',async()=>{
+    const h=await harness('cut','crop',{page:{se:['walk',{sound:'cellStep',delayMs:970}],seDurationMs:300}});
+    assert.equal(h.time.max,1270);
+    h.seek(980);h.get('[data-pause]').onclick();
+    assert.deepEqual(h.sounds.at(-1),[2,980,1,300]);
+    h.preview.dispose();
+});

@@ -368,11 +368,23 @@ export interface ConversationVoiceClip extends ConversationVoiceRange {
 ```
 
 ```ts
+export interface ConversationBaseCut {
+    kind: 'base';
+    file: string;
+    count: number;
+    delayMs?: number;
+}
+```
+
+```ts
 export interface ConversationPage {
     baseVoice?: string;
-    voiceClips?: ConversationVoiceClip[];
+    voiceClips?: (ConversationVoiceClip | ConversationBaseCut)[];
     bgm?: string | null;
-    se?: SoundEffect[];
+    se?: (SoundEffect | {
+        sound: SoundEffect;
+        delayMs?: number;
+    })[];
     seDurationMs?: number;
     showWhen?: ConversationPageCondition;
     text: LocalizedText;
@@ -2086,25 +2098,25 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 
 ## 参照元と更新
 
-ソース指紋: `5ab7addca06df236fda2cce92ed5fddf993b0a73554eda5407025580c79b4af9`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `2fc4d9941fd34881c322e6e3126038a80eeebe9b4bd43c456ab5f4b50cd85117`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
 | 参照元 | SHA256 |
 | --- | --- |
 | docs/manual/assets.md | 4389cc9b86510180a7388eb5347e7c7669efa745c39db3d502fe00930a818783 |
-| docs/manual/audio.md | 34274f5d0c0136399d3bb4dfbe350fc25591c255c72897abdc34663513fb1326 |
+| docs/manual/audio.md | 702f84fd614c62ec21e201d316527664ea55318f0c926fc99e0a1a9e4b4cbc85 |
 | docs/manual/cards.md | 77405f179d242703f23d326bbf402ed4b21a23b1e42defafc8a6329847424327 |
 | docs/manual/combatants.md | d7a1d971af2a04667c483b76ae8c7884b8a1c6a25ece0b874c0026a85ce4e195 |
-| docs/manual/editor.md | f42127ac2287df4606f39e9e70ed1c5f5cf1ebd11cd65c18844f3c7e6c954cf5 |
+| docs/manual/editor.md | 964b0b30e2519be05c6d5cffaae7bdca80d67d87da46b41b5a1911bf163f9304 |
 | docs/manual/effects.md | 810ad3f899d415d919382a85fa9ed3340cbb80d6e425a99e73d6c4e493e7d049 |
-| docs/manual/events.md | 0f9357ef7bf799a3e4046a5d6a28d7114a9ce6f641ba91fbe80d04240595957a |
+| docs/manual/events.md | d47c1375fd59c9a0fde3c63abba178da032054d556b1094675a9f070e274738a |
 | docs/manual/presentation.md | 3bbe87439ceb432abfb7366d4c632f702815e1b67de673fc2391378440f18895 |
 | src/data/bgm.ts | 28fd5367393b9759400a36da7b576ab5de746ae2c6298cb7d753aeb7486da460 |
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
 | src/data/cards.ts | 1cacb61809d18f342ddec7829246d415799032202fbcfc010828983814ed4281 |
 | src/data/conversationTransitions.ts | d46c75aef8acae4e6ebdb00e0022e56041caff276d4aa2317c455b650e756e1e |
-| src/data/conversations.ts | 32b83c4c4b18d01125f6e1a9303d40e65d759c24969f06b61c89e085e833cdfe |
+| src/data/conversations.ts | 48f5c3c8df2a13126e9d0c7bbd31552cc3d75d4f79ba7461cec26db5704f9634 |
 | src/data/effectBuilders.ts | 1c66e0d98066d302a452b79acbe2232c3e903f5b39e560105a31aa2717b7a63c |
 | src/data/enemies.ts | 0b8fb7e11a6a4d60223cf7ef24c04ca7f1bb2a599aca3597b93d61a492914a47 |
 | src/data/eventBattles.ts | 42b1e741e7974ca1f7b7c99a008c3eed5eed609a5f98817736c40232735af07b |
@@ -2128,4 +2140,4 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | src/scenes/BattleScene.ts | 8eb60a75302174d30a47a857bb7e1a066db221757a7d078d8fd2e67e98623cf0 |
 | src/scenes/DefeatEventScene.ts | bbd1968bff682e83ba2a4b27ee4a953b22a5d2305de795cea8e6775a64138229 |
 | src/ui/battleLogStyle.ts | ff5526c7c6a9d7b3a712f394076fd35949b1ffd68782d8df12f269177756d88c |
-| src/ui/conversation.ts | f230fef0b989fa0f8db255d9a2e236c32e33a7acf896a259cec2b5ca36461ec9 |
+| src/ui/conversation.ts | 25b48275a9afdc3ae365b206c75fc33ca5fca62150939f339642454e28f89106 |

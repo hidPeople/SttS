@@ -65,10 +65,10 @@ export function playClips(clips, offset=0, rate=1, limit=Infinity, volume=1) {
     const playing=[];
     if(clips.length)audio?.resume();
     const at=audio?.currentTime;
-    for (const {buffer,gain,delayMs=0,durationMs=Infinity} of clips) {
+    for (const {buffer,gain,delayMs=0,durationMs=Infinity,perClip=false} of clips) {
         if(!buffer)continue;
         const skip=Math.max(0,offset-delayMs)/1000,when=at+Math.max(0,delayMs-offset)/1000/rate;
-        const cap=Math.min(durationMs,limit-delayMs)/1000;
+        const cap=Math.min(durationMs,perClip?limit:limit-delayMs)/1000;
         const length=Math.min(buffer.duration,cap)-skip;
         if(length<=0)continue;
         const source=audio.createBufferSource(),level=audio.createGain();
@@ -144,7 +144,7 @@ export function soundEditor(host,model,catalog,entry,save,refresh,changeEntry=(_
         tools.append(btn('▶ 試聴',()=>{if(selected.length)listen(selected[Math.floor(Math.random()*selected.length)],gain.valueAsNumber);}),btn('停止',silence),submit,note);
         editor.replaceChildren(title,node('small','候補が複数あるときは再生ごとに1件を等確率で選択します。音量は1で原音。'),tools);
         for(const [i,f] of selected.entries()){
-            const row=line(),field=node('select');
+            const row=line(),field=node('select');field.dataset.media='se-file';field.addEventListener('media-open',silence);
             for(const x of new Set([f,...all]))field.append(new Option(x+(all.includes(x)?'':'（ファイルなし）'),x));
             field.onchange=()=>{selected[i]=field.value;};
             row.append('候補 '+(i+1),field,btn('▶',()=>listen(selected[i],gain.valueAsNumber)),btn('外す',()=>{selected.splice(i,1);draw();}));
