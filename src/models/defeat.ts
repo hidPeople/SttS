@@ -35,10 +35,14 @@ export function finalEventImage(id: string): string | undefined {
 export function defeatMarkTip(status: string, run: RunStateSnapshot, language = SETTINGS_STATE.language): DefeatMarkTip | undefined {
   if (run.playerArousalMark && STATUS_DESCRIPTIONS[status as StatusEffect]?.exclusiveGroup === 'arousal') {
     const id = 'defeatForcedOrgasmMachine';
+    const tipFlavor = text(
+      'The relentless climaxes overwhelmed her mind. Her body constantly craves pleasure.',
+      'キャパ越えのアクメ地獄で脳みそが壊れてしまった。身体が常に快感を欲している。',
+    );
     const description = formatNamedDescription(
       language === 'ja' ? '敗北刻印（鬼イカせマシン）' : 'Defeat Mark (Forced Orgasm Machine)',
       language === 'ja' ? '・欲情Lv +1' : '• Arousal Lv +1',
-      language, { flavor: localizeGameText(CONVERSATION_EVENTS[id]?.defeatFlavor ?? '', language) },
+      language, { flavor: localizeGameText(tipFlavor, language) },
     );
     return { text: description, memory: finalEventImage(id) };
   }
@@ -47,7 +51,7 @@ export function defeatMarkTip(status: string, run: RunStateSnapshot, language = 
   const name = '{default' + part + '}';
   const tipFlavor = text(
     'After repeated climaxes over a long period, her ' + name + ' has become hypersensitive.',
-    '長時間にわたりイカされ続けて' + name + 'がおかしくなってしまった。',
+    '長時間にわたりイかされ続けて' + name + 'がおかしくなってしまった。',
   );
   const description = formatNamedDescription(
     language === 'ja' ? '敗北刻印（下級兵）' : 'Defeat Mark (Grunt)',
