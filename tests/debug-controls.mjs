@@ -15,10 +15,10 @@ try {
 const source = ts.createSourceFile('debugMode.ts', fs.readFileSync('src/debug/debugMode.ts', 'utf8'), ts.ScriptTarget.Latest, true);
 const names = ['installDebugTurnRewind', 'installTitleDebugSequence', 'installDebugBarControls', 'setPlayerEpForDebug', 'setPlayerEpFloorForDebug', 'setPlayerEpReserveForDebug',
   'heldEpTotal', 'armEpHoldForDebug', 'setHeldEpForDebug',
-  'selectDebugStat', 'syncSensitivityForDebug', 'setSensitivityLevelForDebug', 'sensitivityLevelForDebug', 'setMutableNumber',
+  'toggleArousalMarkForDebug', 'selectDebugStat', 'syncSensitivityForDebug', 'setSensitivityLevelForDebug', 'sensitivityLevelForDebug', 'setMutableNumber',
   'applyStrongDebugPreset', 'applySensitivityDebugPreset', 'addAllRelicsForDebug', 'refreshBattleScene', 'refreshRelicsForDebug', 'createDebugPanel'];
 const declarations = source.statements.filter(node => names.includes(node.name?.text)
-  || (ts.isVariableStatement(node) && node.declarationList.declarations.some(d => ['DEBUG_PRESETS', 'DEBUG_SEQUENCE'].includes(d.name.getText(source)))));
+  || (ts.isVariableStatement(node) && node.declarationList.declarations.some(d => ['DEBUG_PRESETS', 'DEBUG_SEQUENCE', 'cappedArousalMarks'].includes(d.name.getText(source)))));
 const code = ts.transpileModule(declarations.map(node => node.getText(source).replace(/^export /, '')).join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 let enabled = true;
 const run = { relicIds: [], playerSensitivityBonus: deps.createInitialRunState().playerSensitivityBonus };
@@ -272,6 +272,53 @@ test('mark toggles keep progress and combine with the normal level through Lv.6'
   assert.equal(api.sensitivityLevelForDebug(p,'C'),5);
   assert.equal(p.epDamageByPart.C, deps.PART_SENSITIVITY_LEVELS[5].requiredEpDamage + 19);
   assert.equal(p.statuses.has('CSensitivityLv6'),false);
+});
+
+test('debug mark preserves a direct sensitivity gain even with zero counters', () => {
+  const p = player();
+  api.setSensitivityLevelForDebug(p, 'V', 0);
+  p.addStatus('VSensitivityLv1');
+  for (const mark of [1, 0]) {
+    run.playerSensitivityBonus.V = mark;
+    api.syncSensitivityForDebug(p, 'V', 1);
+    assert.equal(api.sensitivityLevelForDebug(p, 'V'), 1 + mark);
+    assert.equal(p.epDamageByPart.V, 0);
+    assert.equal(p.orgasmByPart.V, 0);
+  }
+});
+
+test('machine mark toggles one rank, including the floor and both ways to reach MAX', () => {
+  const ids = ['KeepingItTogether', 'Horny', 'InHeat', 'Frustrated', 'DesperateToCum'];
+  for (const [rank, id] of ids.entries()) {
+    const s = scene(), updates = [], labels = [];
+    s.player.statuses = new Map([[id, 1], ['Focused', 2]]);
+    s.statusLabels = { add: (_, effect) => labels.push(effect) };
+    s.playerStatusIcons = {};
+    s.statusIconViews = new Map([[s.playerStatusIcons, new Map([[id, {
+      getData(key) { assert.equal(key, 'updateStacks'); return (...args) => updates.push(args); }
+    }]])]]);
+    const higher = ids[Math.min(rank + 1, ids.length - 1)];
+    for (const marked of [true, false]) {
+      api.toggleArousalMarkForDebug(s);
+      assert.equal(s.player.arousalMark, marked);
+      assert.equal(run.playerArousalMark, marked);
+      assert.deepEqual(ids.filter(status => s.player.hasStatus(status)), [marked ? higher : id]);
+      assert.equal(s.player.statuses.get('Focused'), 2);
+    }
+    assert.deepEqual(labels, id === higher ? [] : [higher]);
+    assert.deepEqual(updates, id === higher ? [[1, true], [1, false]] : []);
+  }
+});
+
+test('machine mark from a save can be removed after clearing higher levels', () => {
+  const s = scene();
+  s.player.arousalMark = run.playerArousalMark = true;
+  s.player.statuses = new Map([['InHeat', 1]]);
+  s.player.consumeStatus('InHeat');
+  assert.ok(s.player.hasStatus('Horny'));
+  api.toggleArousalMarkForDebug(s);
+  assert.deepEqual([...s.player.statuses], [['KeepingItTogether', 1]]);
+  assert.equal(run.playerArousalMark, false);
 });
 
 test('strong preset sets both current/max HP and energy and updates HUD once', () => {

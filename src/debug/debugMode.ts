@@ -6,7 +6,7 @@ import Phaser from 'phaser';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { ENEMY_DEFINITIONS } from '../data/enemies';
 import { RELIC_DEFINITIONS } from '../data/relics';
-import { PART_SENSITIVITY_LEVELS, STATUS_DESCRIPTIONS, sensitivityStatusId, type BaseSensitivityLevel, type SensitivityLevel } from '../data/statuses';
+import { PART_SENSITIVITY_LEVELS, raisedGroupStatus, STATUS_DESCRIPTIONS, sensitivityStatusId, type BaseSensitivityLevel, type SensitivityLevel } from '../data/statuses';
 import { heldEpTotal, resizeHeldEp, type EpHold } from '../models/epHold';
 import { enemySpriteAssets } from '../models/sceneAssets';
 import { ensureSprites } from '../ui/sprites';
@@ -349,6 +349,38 @@ function showStatsDebugPanel(scene: DebugScene): void {
   overlay.setVisible(true);
 }
 
+// A mark added to an already capped level must not lower it on an immediate undo.
+const cappedArousalMarks = new WeakSet<Player>();
+
+function toggleArousalMarkForDebug(scene: DebugScene): void {
+  if (!isDebugMode()) return;
+  const player: Player = scene.player;
+  const enabled = !player.arousalMark;
+  const levels = (Object.keys(STATUS_DESCRIPTIONS) as StatusEffect[]).filter(id =>
+    STATUS_DESCRIPTIONS[id].exclusiveGroup === 'arousal');
+  const current = levels.find(id => player.hasStatus(id));
+  const rank = current ? STATUS_DESCRIPTIONS[current].groupRank ?? 0 : 0;
+  const higher = raisedGroupStatus(player.statuses, 'arousal', 1);
+  const capped = higher === current;
+  const next = enabled ? higher : capped && cappedArousalMarks.has(player) ? current
+    : levels.find(id => STATUS_DESCRIPTIONS[id].groupRank === Math.max(0, rank - 1));
+  if (!next) return;
+  if (enabled && capped) cappedArousalMarks.add(player);
+  else cappedArousalMarks.delete(player);
+
+  RUN_STATE.playerArousalMark = player.arousalMark = enabled;
+  if (current !== next) {
+    for (const id of levels) player.statuses.delete(id);
+    player.addStatus(next, 1);
+    if (enabled) scene.statusLabels?.add(player, next);
+  } else {
+    // The HUD retains the same icon at MAX.
+    const icon = scene.statusIconViews?.get(scene.playerStatusIcons)?.get(next);
+    icon?.getData('updateStacks')?.(1, enabled);
+  }
+  refreshBattleScene(scene);
+}
+
 function showStatusDebugPanel(scene: DebugScene, targetId = 'player'): void {
   const overlay = resetOverlay(scene);
   const { shade, panel, title, back } = createDebugPanel(scene, 'DEBUG: 状態異常操作', 980, 620);
@@ -386,12 +418,16 @@ function showStatusDebugPanel(scene: DebugScene, targetId = 'player'): void {
           refresh();
         }, { disabled: base === nextLevel }));
       }
-      scrollArea.content.add(createDebugButton(scene, 690, y + 10, 162, 40, marked ? '敗北刻印　ON' : '敗北刻印　OFF', () => {
+      scrollArea.content.add(createDebugButton(scene, 630, y + 10, 64, 40, '刻印', () => {
         RUN_STATE.playerSensitivityBonus[part] = marked ? 0 : 1;
-        syncSensitivityForDebug(target.value, part);
+        syncSensitivityForDebug(target.value, part, base);
         refresh();
-      }));
+      }, { checked: marked }));
     });
+    scrollArea.content.add(createDebugButton(scene, 769, startY + 10, 158, 40, '欲情Lv刻印', () => {
+      toggleArousalMarkForDebug(scene);
+      showStatusDebugPanel(scene, target.id);
+    }, { checked: target.value.arousalMark, checkbox: true }));
     startY += EP_DAMAGE_PARTS.length * DEBUG_COMPACT_ROW_HEIGHT + 20;
   } else {
     scrollArea.content.add(scene.add.text(210, startY - 18, '開発レベルはPlayer専用', debugTextStyle(15, true)));
@@ -407,6 +443,7 @@ function showStatusDebugPanel(scene: DebugScene, targetId = 'player'): void {
     const stacks = target.value.statuses.get(status) ?? 0;
     scrollArea.content.add(scene.add.text(x, y, `${localize(statusDefinition.name)} (${stacks})`, debugTextStyle(15, disabled)));
     scrollArea.content.add(createDebugButton(scene, x + 190, y + 10, 50, 40, '+', () => {
+      if (target.owner === 'player' && statusDefinition.exclusiveGroup === 'arousal') cappedArousalMarks.delete(scene.player);
       if (statusDefinition.exclusiveGroup) {
         for (const id of target.value.statuses.keys() as Iterable<StatusEffect>) {
           if (STATUS_DESCRIPTIONS[id]?.exclusiveGroup === statusDefinition.exclusiveGroup) target.value.statuses.delete(id);
@@ -422,7 +459,7 @@ function showStatusDebugPanel(scene: DebugScene, targetId = 'player'): void {
       if (target.owner === 'player' && statusDefinition.exclusiveGroup) scene.player.restoreGroupDefaults();
       refreshBattleScene(scene);
       showStatusDebugPanel(scene, target.id);
-    }, { disabled: disabled || stacks <= 0 }));
+    }, { disabled: disabled || stacks <= 0 || (target.owner === 'player' && target.value.arousalMark && status === 'Horny') }));
   });
 
   scrollArea.setContentBottom(startY + Math.ceil(statuses.length / 3) * DEBUG_COMPACT_ROW_HEIGHT + 12);
@@ -949,30 +986,38 @@ function createDebugButton(
   height: number,
   labelText: string,
   onClick: () => void,
-  options: { disabled?: boolean } = {},
+  options: { disabled?: boolean; checked?: boolean; checkbox?: boolean } = {},
 ): Phaser.GameObjects.Container {
   const button = scene.add.container(x, y);
   button.setData('debugBaseX', x);
-  const disabled = options.disabled ?? false;
-  const bg = scene.add.rectangle(0, 0, width, height, disabled ? 0x343942 : 0x514826, 1);
-  bg.setStrokeStyle(2, disabled ? 0x6b7280 : 0xfacc15, disabled ? 0.65 : 0.9);
-  const label = scene.add.text(0, 0, labelText, {
+  const { disabled, checked, checkbox } = options;
+  const fill = disabled ? 0x343942 : checked ? 0xfacc15 : checked === false ? 0x334155 : 0x514826;
+  const hover = checked ? 0xffdf62 : checked === false ? 0x475569 : 0x6b5d2c;
+  const bg = scene.add.rectangle(0, 0, width, height, fill, 1);
+  bg.setStrokeStyle(2, disabled || checked === false ? 0x6b7280 : 0xfacc15, disabled ? 0.65 : 0.9);
+  const label = scene.add.text(checkbox ? 11 : 0, 0, labelText, {
     fontFamily: GAME_FONT,
     fontSize: '14px',
     fontStyle: 'bold',
-    color: disabled ? '#8b93a1' : '#fff7d6',
+    color: disabled ? '#8b93a1' : checked ? '#1f2937' : '#fff7d6',
   });
   label.setOrigin(0.5);
   if (!disabled) {
     bg.setInteractive({ useHandCursor: true });
-    bg.on('pointerover', () => bg.setFillStyle(0x6b5d2c));
-    bg.on('pointerout', () => bg.setFillStyle(0x514826));
+    bg.on('pointerover', () => bg.setFillStyle(hover));
+    bg.on('pointerout', () => bg.setFillStyle(fill));
     onPrimaryClick(bg, (pointer: Phaser.Input.Pointer) => {
       pointer.event?.stopPropagation();
       onClick();
     });
   }
   button.add([bg, label]);
+  if (checkbox) {
+    const box = scene.add.graphics({ x: -width / 2 + 21 });
+    box.lineStyle(2, checked ? 0x1f2937 : 0xf8fafc).strokeRoundedRect(-8, -8, 16, 16, 3);
+    if (checked) box.beginPath().moveTo(-5, 0).lineTo(-1, 4).lineTo(5, -4).strokePath();
+    button.add(box);
+  }
   button.setDepth(7100);
   return button;
 }
@@ -1189,8 +1234,11 @@ function setSensitivityLevelForDebug(
 function syncSensitivityForDebug(
   target: Pick<Player, 'statuses' | 'orgasmByPart' | 'epDamageByPart'>,
   part: EpDamagePart,
+  base?: number,
 ): void {
-  const level = sensitivityLevelForProgress(target.orgasmByPart[part], target.epDamageByPart[part], RUN_STATE.playerSensitivityBonus[part]);
+  const bonus = RUN_STATE.playerSensitivityBonus[part];
+  // Direct gains from defeat can exceed the level earned from counters alone.
+  const level = base === undefined ? sensitivityLevelForProgress(target.orgasmByPart[part], target.epDamageByPart[part], bonus) : base + bonus;
   for (let currentLevel = 1; currentLevel <= 6; currentLevel += 1) {
     target.statuses.delete(sensitivityStatusId(part, currentLevel as SensitivityLevel));
   }

@@ -143,6 +143,11 @@ export function createDataIcon(
   const group = scene.add.container(0, 0, [icon, label]).setVisible(false);
   if (kind === 'Relic') relicGlowStates.set(group, { progress: 0 });
   let statusCounter: Phaser.GameObjects.Text | undefined;
+  const styleCounter = (counter: Phaser.GameObjects.Text, marked: boolean) => {
+    counter.setFontSize(ICON_APPEARANCE.statusCounter.fontSize + (marked ? 4 : 0))
+      .setColor(marked ? '#98112b' : ICON_APPEARANCE.textColor)
+      .setStroke(marked ? '#fff1ed' : ICON_APPEARANCE.imageCountStrokeColor, marked ? 3 : ICON_APPEARANCE.imageCountStrokeWidth);
+  };
   if (kind === 'Status') {
     const c = ICON_APPEARANCE.statusCounter;
     const statusDefinition = STATUS_DESCRIPTIONS[id as keyof typeof STATUS_DESCRIPTIONS];
@@ -150,7 +155,7 @@ export function createDataIcon(
     const counter = scene.add.text(size / 2 + c.offsetX, -size / 2 + c.offsetY, text, {
       fontFamily: GAME_FONT, fontSize: c.fontSize, fontStyle: 'bold', color: ICON_APPEARANCE.textColor,
     }).setOrigin(1, 0.5).setStroke(ICON_APPEARANCE.imageCountStrokeColor, ICON_APPEARANCE.imageCountStrokeWidth);
-    if (options.defeatMark) counter.setFontSize(c.fontSize + 4).setColor('#98112b').setStroke('#fff1ed', 3);
+    if (options.defeatMark) styleCounter(counter, true);
     group.add(counter);
     statusCounter = counter;
   }
@@ -167,11 +172,16 @@ export function createDataIcon(
     group.setVisible(true);
     group.emit('iconready');
   });
-  const updateStacks = (value: number) => {
+  let marked = !!options.defeatMark;
+  const updateStacks = (value: number, defeatMark = marked) => {
+    if (statusCounter && marked !== defeatMark) {
+      marked = defeatMark;
+      styleCounter(statusCounter, marked);
+    }
     label.setText(getLabelText());
     label.setFontSize(options.fontSize ?? (value > ICON_APPEARANCE.compactCountThreshold ? style.compactFontSize : style.fontSize));
     const statusDefinition = STATUS_DESCRIPTIONS[id as keyof typeof STATUS_DESCRIPTIONS];
-    statusCounter?.setText(options.defeatMark ? '＋' : statusDefinition ? statusIconCount(statusDefinition, value) : '');
+    statusCounter?.setText(marked ? '＋' : statusDefinition ? statusIconCount(statusDefinition, value) : '');
   };
   return { group, icon, label, getLabelText, updateStacks };
 }
