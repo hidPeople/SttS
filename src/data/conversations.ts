@@ -68,7 +68,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
       '――冷たい廊下に、足音が響く。'), portrait: '', background: 'event/prologue_pre1.png', se: ['footsteps', 'walk'], seDurationMs: 3000 },
     { speaker: 'narration', text: l(
      'Three men step into the cell.', 
-     '男たちが三人、牢の中へと入ってくる。'), portrait: '', background: 'event/prologue_pre2.png', se: ['cellStep'] },
+     '男たちが三人、牢の中へと入ってくる。'), portrait: '', background: 'event/prologue_pre2.png', se: ['cellStep'], backgroundTransition: { type: 'jaggedPan', duration: 320 } },
     { speaker: 'narration', text: l(
       'Remembering the relentless pleasure forced upon me just moments ago, \nthe last of my moisture spills out as tears.', 
       '先ほどまで受けていた強制的な快楽責めを思い出し、\n残り少ない水分が涙として溢れ出てくる。'), portrait: '', background: 'event/prologue_pre2.png' },
@@ -77,7 +77,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
      '男: 「おい。今日のエネルギー生産が少ないって、上から怒られたじゃねーか」'), portrait: '', background: 'event/prologue_pre2.png' },
     { speaker: 'quote', text: l(
      '"Hii...!"', 
-     '「ひっ……！」'), portrait: '', background: 'event/prologue_pre2.png' },
+     '「ひっ……！」'), portrait: '', background: 'event/prologue_pre2.png', backgroundTransition: { type: 'cut', shakeStartMs: 0, shakeDurationMs: 215, shakePattern: 'bounce' } },
     { speaker: 'quote', text: l(
       '"...P-Please... just a little water..."', 
       '「……お、お願い……します………………み、……水を……」'), portrait: '', background: 'event/prologue_pre2.png' },
@@ -169,7 +169,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
     { speaker: 'quote', text: l(
       '"——What is this♡ I\'m cumming......~~~~♡♡♡"', 
       '「――なにっこれ♡、あたし、イって……～～～～っ♡♡♡」'), portrait: '', background: 'event/prologue_inmon2.png',
-      backgroundTransition: { type: 'radial', duration: 1000, originX: 0.37, originY: 0.8, feather: 0.16, showText: false } },
+      backgroundTransition: { type: 'radial', duration: 1000, originX: 0.37, originY: 0.8, feather: 0.16, showText: false, shakeStartMs: 610, shakeDurationMs: 723, shakePattern: 'tremble' } },
     { speaker: 'quote', text: l(
       '"...♡ ...Haah♡ ............Haah♡"', 
       '「……っ♡ ……はぁっ♡ …………はぁっ♡」'), portrait: '', background: 'event/prologue_inmon3.png',
@@ -311,7 +311,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
 
     { speaker: 'narration', text: l(
       'The man lifts her blindfold and looks into a face stained with pleasure.',
-      '男が目隠しを捲り、快感に染まった顔を覗き込む。'), portrait: '', background: 'event/defeatGrunt3.png', backgroundTransition: { type: 'blink', duration: 800 } },
+      '男が目隠しを捲り、快感に染まった顔を覗き込む。'), portrait: '', background: 'event/defeatGrunt3.png', backgroundTransition: { type: 'wake', duration: 1250, shakeStartMs: 870, shakeDurationMs: 781, shakePattern: 'tremble' } },
     { speaker: 'narration', text: l(
       'Man 2: "Hey, that\'s dangerous!"',
       '男2: 「おい、あぶねーぞ」'), portrait: '', background: 'event/defeatGrunt3.png' },
@@ -345,7 +345,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
 
     { speaker: 'narration', text: l(
       'Forced past her limit, she puts her strength into her arms against the pain.',
-      '限界を超えてイかされ続ける苦痛に、腕へ力を込める。'), portrait: '', background: 'event/defeatGrunt5.png' },
+      '限界を超えてイかされ続ける苦痛に、腕へ力を込める。'), portrait: '', background: 'event/defeatGrunt5.png', backgroundTransition: { type: 'jaggedPan', duration: 250, shakeStartMs: 0, shakeDurationMs: 500, shakePattern: 'tremble' } },
     { speaker: 'quote', text: l(
       '"No... I have to... get away...!"',
       '「や……だめっ……逃げなきゃ……っ」'), portrait: '', background: 'event/defeatGrunt5.png' },
@@ -358,7 +358,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
     { speaker: 'quote', text: l(
       '"It... I can\'t... I\'m cumming♡♡"',
       '「いっ……苦しい……イくぅっ♡♡」'), portrait: '', background: 'event/defeatGrunt5.png',
-      backgroundTransition: { type: 'flash', duration: 800, shakeStartMs: 352, shakeDurationMs: 500, showText: true } },
+      backgroundTransition: { type: 'flash', duration: 800, shakeStartMs: 493, shakeDurationMs: 917, showText: true, shakePattern: 'tremble' } },
     { speaker: 'narration', text: l(
       'Even so, it does not end. The climaxes repeat, again and again.',
       'それでも責めは終わらない。絶頂は何度も、何度も繰り返された。'), portrait: '', background: 'event/defeatGrunt5.png' },
@@ -371,7 +371,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
 
     { speaker: 'quote', text: l(
       '"......♡♡"',
-      '「……♡♡」'), portrait: '', background: 'event/defeatGrunt6.png', backgroundDim: 0.4, backgroundTransition: { type: 'blink', duration: 800 } },
+      '「……♡♡」'), portrait: '', background: 'event/defeatGrunt6.png', backgroundDim: 0.4, backgroundTransition: { type: 'wake', duration: 1250 } },
     { speaker: 'narration', text: l(
       'The blindfold is lifted again. Too many climaxes, and almost no consciousness left.',
       '再び目隠しを捲られる。絶頂のし過ぎで、もう意識が残っていない。'), portrait: '', background: 'event/defeatGrunt6.png' },
