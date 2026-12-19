@@ -119,3 +119,16 @@ test('literal endpoint cannot alter structure or use stale offsets', () => {
     const i = source.indexOf('0.5');
     assert.equal(editLiteral(source, {start:i,end:i+3,original:'0.5',replacement:'-0.25'}), source.replace('0.5','-0.25'));
 });
+
+import {paletteValue} from '../public/field-policy.js';
+test('palette recognizes single literal terms, ribbon stops, named shield colours and hexadecimal numbers',()=>{
+    const term={kind:'string',value:'#478dc7'};
+    assert.equal(paletteValue(term,'CARD_SYSTEM_TERM_COLOR','CARD_SYSTEM_TERM_COLOR'),'#478dc7');
+    assert.equal(paletteValue(term,'0','RIBBON_HUD'),'#478dc7');
+    for(const key of ['shieldEdge','shieldFill','highlight'])
+        assert.equal(paletteValue({kind:'number',value:5},key,'BLOCK_PRESENTATION'),'#000005');
+    assert.equal(paletteValue({kind:'number',source:'0xff1100',value:0xff1100},'future','FUTURE'),'#ff1100');
+    assert.equal(paletteValue({kind:'number',value:160},'colorDuration','FUTURE'),undefined);
+    assert.equal(paletteValue({kind:'number',value:.72},'gainSilver','BLOCK_PRESENTATION'),undefined);
+    assert.equal(paletteValue({kind:'expression',source:'other.color'},'color','CONVERSATIONS'),undefined);
+});

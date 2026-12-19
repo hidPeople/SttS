@@ -1,5 +1,5 @@
 import { text as l, type LocalizedText } from '../models/localization';
-import type { ConversationBackgroundTransition, ConversationSmogSettings } from './conversationTransitions';
+import type { ConversationBackgroundTransition, ConversationSmogSettings, ConversationHeartbeat, ConversationMotion, ConversationTint } from './conversationTransitions';
 import type { ConditionDefinition, StatusApplication } from '../models/types';
 import type { SoundEffect } from './soundEffects';
 
@@ -20,6 +20,9 @@ export interface ConversationPage {
   smogSettings?: ConversationSmogSettings; // 表示開始ページで配置・出現、消えるページで消去方法を指定。
   backgroundDim?: number; // 背景の暗さ。0=通常、1=黒。省略時0。
   background?: string; // assets/image内の相対ファイル名。空欄は表示なし。
+  heartbeat?: ConversationHeartbeat; // 背景の鼓動。拡大・ぼかし・周辺光を他の演出と合成。
+  pageMotion?: ConversationMotion; // 呼吸やランダムな振動。ページ送りで終了。
+  pageFlash?: ConversationTint; // 戦闘と同じ乗算色の点滅。
   backgroundTransition?: ConversationBackgroundTransition; // 省略時は背景画像が変わるとクロスフェード。指定時は同じ画像でも実行。初回・空欄は対象外。
 }
 
@@ -289,7 +292,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
       backgroundTransition: { type: 'flash', duration: 800, shakeStartMs: 352, shakeDurationMs: 500, showText: true } },
     { speaker: 'quote', text: l(
       '"(...What is this... is it the crest...?)"',
-      '「（……なに、これ……淫紋の、せい……？）」'), portrait: '', background: 'event/defeatGrunt1.png' },
+      '「（……なに、これ……淫紋の、せい……？）」'), portrait: '', background: 'event/defeatGrunt1.png', heartbeat: { delayMs: 0, cycleMs: 880, count: 1, zoom: 1.03, blur: 2.4, vignette: 'pink', sound: true } },
 
     { speaker: 'narration', text: l(
       'Climax after climax, until she has no room left to resist.',
@@ -361,17 +364,17 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
       backgroundTransition: { type: 'flash', duration: 800, shakeStartMs: 493, shakeDurationMs: 917, showText: true, shakePattern: 'tremble' } },
     { speaker: 'narration', text: l(
       'Even so, it does not end. The climaxes repeat, again and again.',
-      'それでも責めは終わらない。絶頂は何度も、何度も繰り返された。'), portrait: '', background: 'event/defeatGrunt5.png' },
+      'それでも責めは終わらない。絶頂は何度も、何度も繰り返された。'), portrait: '', background: 'event/defeatGrunt5.png', backgroundTransition: { type: 'cut', shakeStartMs: 0, shakeDurationMs: 949, shakePattern: 'tremble' } },
     { speaker: 'narration', text: l(
       '"......"',
-      '「…………」'), portrait: '', background: 'event/defeatGrunt5.png', backgroundDim: 0.4 },
+      '「…………」'), portrait: '', background: 'event/defeatGrunt5.png', backgroundDim: 0.4, backgroundTransition: { type: 'cut', shakeStartMs: 0, shakeDurationMs: 723, shakePattern: 'tremble' } },
     { speaker: 'narration', text: l(
       '"..."',
-      '「……」'), portrait: '', background: 'event/defeatGrunt5.png', backgroundDim: 0.6 },
+      '「……」'), portrait: '', background: 'event/defeatGrunt5.png', backgroundDim: 0.6, backgroundTransition: { type: 'cut', shakeStartMs: 0, shakeDurationMs: 695, shakePattern: 'tremble' } },
 
     { speaker: 'quote', text: l(
       '"......♡♡"',
-      '「……♡♡」'), portrait: '', background: 'event/defeatGrunt6.png', backgroundDim: 0.4, backgroundTransition: { type: 'wake', duration: 1250 } },
+      '「……♡♡」'), portrait: '', background: 'event/defeatGrunt6.png', backgroundDim: 0.4, backgroundTransition: { type: 'faint', duration: 1600, shakeStartMs: 0, shakeDurationMs: 500, shakePattern: 'tremble' } },
     { speaker: 'narration', text: l(
       'The blindfold is lifted again. Too many climaxes, and almost no consciousness left.',
       '再び目隠しを捲られる。絶頂のし過ぎで、もう意識が残っていない。'), portrait: '', background: 'event/defeatGrunt6.png' },

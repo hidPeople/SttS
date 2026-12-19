@@ -28,6 +28,8 @@ class Node {
   active=true; visible=true; alpha=1;
   frame={source:{height:720},cutHeight:720};
   setFrame(frame){this.frame=frame;return this;}
+  setTint(v){this.tint=v;return this;} clearTint(){this.tint=undefined;return this;}
+  setPosition(x,y){this.x=x;this.y=y;return this;} setScale(v){this.scaleX=v;return this;}
   setAlpha(v){this.alpha=v;return this;} setVisible(v){this.visible=v;return this;}
   setDisplaySize(w,h){this.width=w;this.height=h;return this;} setOrigin(){return this;} setX(){return this;}
   fillGradientStyle(){return this;} fillPoints(pts){this.points=pts;return this;}
@@ -36,17 +38,17 @@ class Node {
   setMask(mask){this.mask=mask;return this;} clearMask(){this.mask=undefined;return this;}
   destroy(){this.active=false;}
 }
-function harness(type, webgl=true, shared) {
+function harness(type, webgl=true, shared, onRewind) {
   const nodes=[],textures=new Set(),tweens=[];let completions=0;
-  const scene={sys:{game:{renderer:{type:webgl?2:1}}},textures:{createCanvas(key){textures.add(key);return {context:{createRadialGradient(){return {addColorStop(){}};},beginPath(){},arc(){},fill(){}},refresh(){}};},remove(key){textures.delete(key);}},make:{graphics(){const n=new Node();nodes.push(n);return n;},image(){const n=new Node();nodes.push(n);return n;}},add:{graphics(){const n=new Node();nodes.push(n);return n;}},tweens:{add(config){const tween={...config,remove(){this.removed=true;}};tweens.push(tween);return tween;}}};
+  const scene={sys:{game:{renderer:{type:webgl?2:1}}},textures:{exists:()=>false,createCanvas(key){textures.add(key);return {context:{createRadialGradient(){return {addColorStop(){}};},beginPath(){},arc(){},fill(){}},refresh(){}};},remove(key){textures.delete(key);}},make:{graphics(){const n=new Node();nodes.push(n);return n;},image(){const n=new Node();nodes.push(n);return n;}},add:{graphics(){const n=new Node();nodes.push(n);return n;}},tweens:{add(config){const tween={...config,remove(){this.removed=true;}};tweens.push(tween);return tween;}}};
   const previous=new Node(),next=new Node(),root={list:[next,previous],getIndex(n){return this.list.indexOf(n);},moveTo(n,index){this.list.splice(this.getIndex(n),1);this.list.splice(index,0,n);},addAt(n,index){this.list.splice(index,0,n);}};
   if (shared) previous.frame=next.frame=shared;
   const module=load('src/ui/conversationBackgroundTransition.ts',{'phaser':{default:{WEBGL:2,Display:{Masks:{BitmapMask:class {destroy(){this.destroyed=true;}}}}}},'./layout':{SCREEN_WIDTH:1280,SCREEN_HEIGHT:720},'../data/conversationTransitions':data,'../models/conversationTransition':logic});
-  const handle=module.transitionConversationBackground(scene,root,previous,next,typeof type==="string" ? {type} : type,()=>completions++);
+  const handle=module.transitionConversationBackground(scene,root,previous,next,typeof type==="string" ? {type} : type,()=>completions++,onRewind);
   return {handle,previous,next,root,nodes,textures,tweens,get completions(){return completions;}};
 }
 test('all transitions keep the previous image until completion and dispose their temporary resources', () => {
-  for (const type of ['crossfade','radial','flash','pageTurn','fade','blink','jaggedPan','wake']) {
+  for (const type of ['crossfade','radial','flash','pageTurn','fade','blink','jaggedPan','wake','rewind','faint']) {
     const h=harness(type); assert.equal(h.previous.active,true); assert.equal(h.completions,0);
     const t=h.tweens[0];t.targets.progress=0.8;t.onUpdate();t.onComplete();
     assert.equal(h.previous.active,false); assert.equal(h.next.active,true); assert.equal(h.next.alpha,1);assert.equal(h.next.visible,true);
@@ -163,5 +165,123 @@ test('shake tracks start on cue, pass through configured points and settle',()=>
     assert.equal(y(199),0);
     for(const f of data.CONVERSATION_TRANSITIONS[pattern+'Frames'])assert.ok(Math.abs(y(200+800*f.at)-f.y)<1e-6);
     assert.equal(y(1001),0);
+  }
+});
+
+test('delay offsets exchange only; even an uncropped background can shake horizontally',()=>{
+  const c={type:'crossfade',delayMs:500,duration:200,shakePattern:'horizontal',shakeDurationMs:500};
+  const h=harness(c),t=h.tweens[0];
+  assert.equal(t.duration,700);
+  assert.equal(logic.conversationMotion(settings(c),160,'horizontal',1280).x,12);
+  assert.equal(logic.conversationMotion(settings(c),160,'horizontal',1280).y,0);
+  t.targets.progress=400/700; t.onUpdate(); assert.equal(h.previous.alpha,1);
+  t.targets.progress=600/700; t.onUpdate(); assert.equal(h.previous.alpha,.5);
+  h.handle.cancel();
+  const cut=harness({type:'cut',delayMs:190});
+  assert.equal(cut.previous.visible,true);assert.equal(cut.tweens[0].duration,190);
+});
+test('clock fades after reaching twelve and blackout fully covers the image swap',()=>{
+  assert.equal(logic.rewindFrame(0).sweep,0);
+  const stop=logic.rewindFrame(1850/1950);
+  assert.equal(stop.sweep,1);assert.equal(stop.angle,-Math.PI*2);
+  assert.equal(logic.rewindFrame(1).opacity,0);
+  assert.equal(logic.faintFrame(.72).dark,1);assert.equal(logic.faintFrame(1).blur,0);
+  assert.equal(logic.faintFrame(.7).swapped,false);assert.equal(logic.faintFrame(.73).swapped,true);
+});
+test('independent page effects have two diminishing beats, optional delays and stable random paths',()=>{
+  const flash={damageColor:1,orgasmColor:2,tintRatio:.45,maxTintDuration:72,damageFlashCount:2,damageCycleDuration:160};
+  const page={heartbeat:{cycleMs:1000,delayMs:200},pageFlash:{type:'pleasure',delayMs:50},pageMotion:{pattern:'breath'}};
+  const sample=(ms,seed=1)=>logic.pageFrame(page,ms,flash,seed);
+  assert.equal(sample(150).scale,1);assert.equal(sample(300).y,16);
+  assert.equal(sample(50).color,2);assert.equal(sample(130).color,undefined);
+  assert.ok(sample(218).power>sample(398).power&&sample(398).power>.5);
+  assert.equal(sample(1200).blur,0);assert.equal(sample(1200).scale,1);
+  for(const pattern of ['thrust','tremor']){
+    page.pageMotion={pattern,delayMs:100};
+    assert.equal(sample(99).y,0);
+    const run=seed=>Array.from({length:80},(_,i)=>sample(9000+i*10,seed).y);
+    assert.deepEqual(run(4),run(4));assert.notDeepEqual(run(4),run(5));
+    assert.ok(Math.min(...run(4))<-7);
+  }
+});
+
+test('page-local effects release their listeners and transforms on page advance or natural completion',()=>{
+  const {playPageEffects}=load('src/ui/conversationPageEffects.ts',{
+    '../data/ui':{PLAYER_PORTRAIT_FLASH:{damageColor:1,damageCycleDuration:160,damageFlashCount:2,tintRatio:.45,maxTintDuration:72}},
+    './layout':{SCREEN_WIDTH:1280,SCREEN_HEIGHT:720},'../models/conversationTransition':logic,
+  });
+  const scenery=new Node(),portrait=new Node().setPosition(145,47).setScale(.8),img=new Node();
+  portrait.list=[new Node()];
+  let tick;
+  const scene={events:{on:(_,fn)=>tick=fn,off:()=>tick=undefined},sys:{renderer:{}}};
+  const stop=playPageEffects(scene,scenery,img,img,portrait,{
+    heartbeat:{vignette:'none'},pageMotion:{pattern:'tremor'},pageFlash:{type:'damage'}
+  });
+  tick(0,50);
+  assert.ok(scenery.scaleX>1);
+  assert.equal(portrait.list[0].tint,1);
+  stop();stop();
+  assert.equal(tick,undefined);assert.equal(scenery.scaleX,1);assert.equal(portrait.list[0].tint,undefined);
+  assert.deepEqual([portrait.x,portrait.y,portrait.scaleX],[145,47,.8]);
+  playPageEffects(scene,scenery,undefined,img,undefined,{pageMotion:{pattern:'breath'}});
+  tick(0,300);assert.equal(scenery.y,16);
+  tick(0,300);assert.equal(scenery.y,0);assert.equal(tick,undefined);
+});
+
+test('rewind waits for the exchange delay, fires once and follows the duration',()=>{
+  for(const enabled of [true,false]){
+    const calls=[];
+    const h=harness({type:'rewind',delayMs:500,duration:975,rewindSound:enabled},false,undefined,c=>calls.push(c));
+    const t=h.tweens[0];
+    const at=ms=>{t.targets.progress=ms/t.duration;t.onUpdate();};
+    at(499);assert.deepEqual(calls,[]);
+    at(501);at(505);at(1100);
+    assert.equal(calls.length,enabled?1:0);
+    if(enabled){assert.equal(calls[0].rate,2);assert.ok(Math.abs(calls[0].offset-1)<1e-8);}
+    h.handle.cancel();
+  }
+  assert.equal(logic.rewindCue({},settings({type:'rewind',duration:0})),undefined);
+  assert.equal(logic.rewindCue({},settings({type:'fade'})),undefined);
+});
+
+test('heartbeat cue and pulse use the same variant on every cycle, after seeking and with audio disabled',()=>{
+  const files=[160,180,200].map(n=>'sigil-smooth-'+n);
+  const page={heartbeat:{delayMs:350,cycleMs:1250,count:0}};
+  const seen=new Set();
+  const sample=ms=>logic.pageFrame(page,ms,{},888,files);
+  assert.equal(sample(349).pulse,undefined);
+  for(let i=0;i<30;i++){
+    const start=350+i*1250, cue=sample(start).pulse;
+    assert.equal(cue.index,i);
+    assert.equal(cue.file,'sigil-smooth-'+cue.secondMs);
+    seen.add(cue.secondMs);
+    assert.equal(sample(start+18).power,1);
+    assert.equal(sample(start+cue.secondMs).power,0);
+    assert.equal(sample(start+cue.secondMs+18).power,.62);
+    assert.equal(sample(start+970).power,0);
+  }
+  assert.equal(seen.size,3);
+  const prev=sample(401);
+  page.heartbeat.sound=false;
+  assert.deepEqual(sample(401),prev);
+  page.heartbeat.count=2;
+  assert.equal(sample(2850).pulse,undefined);
+});
+
+test('heartbeat callback plays each cycle once without catch-up bursts or sounds after stop',()=>{
+  const {playPageEffects}=load('src/ui/conversationPageEffects.ts',{
+    '../data/ui':{PLAYER_PORTRAIT_FLASH:{}},'./layout':{SCREEN_WIDTH:1280,SCREEN_HEIGHT:720},
+    '../models/conversationTransition':logic
+  });
+  let tick;
+  const scene={events:{on:(_,fn)=>tick=fn,off:()=>tick=undefined}};
+  for(const sound of [true,false]){
+    const cues=[];
+    const stop=playPageEffects(scene,new Node(),undefined,undefined,undefined,
+      {heartbeat:{vignette:'none',sound,count:0,delayMs:50}},['sigil-smooth-200'],cue=>cues.push(cue.index));
+    tick(0,49);assert.deepEqual(cues,[]);
+    tick(0,1);tick(0,200);tick(0,680);tick(0,1800);
+    assert.deepEqual(cues,sound?[0,1,3]:[]);
+    stop();assert.equal(tick,undefined);
   }
 });

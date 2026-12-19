@@ -1,3 +1,13 @@
+import {factorNames} from './priority-editor.js';
+
+const comparisonSigns={gte:'≥',gt:'>',lte:'≤',lt:'<'};
+export function factorLabel(t,refs,english=false) {
+    const {group,base,operator,value}=t;
+    const ref=refs?.[group==='states'?'playerStates':group]?.find(r=>r.key===base||r.id===base);
+    const name=english ? ref?.english||base : factorNames[base]??ref?.label??base;
+    return operator ? name+' '+comparisonSigns[operator]+value+(group==='percentComparisons'?'%':'') : name;
+}
+
 export const groupNames = { states:'状態', statuses:'状態異常', connections:'接続', relics:'レリック', events:'演出・行動', cards:'最後に使ったカード', percentComparisons:'割合条件', interactions:'マウス操作' };
 const folderPageSize = 60;
 function element(tag, text, className) {
@@ -87,7 +97,23 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
     unregisteredList.setAttribute('aria-live', 'polite');
     showUnregistered.setAttribute('aria-expanded', 'false');
     unregistered.append(element('h2', '未登録素材の登録'), showUnregistered, unregisteredList);
-    host.append(element('h1','立ち絵の派生'),status,filters,current,destinations,unregistered,source);
+    const choicesPane=element('div',undefined,'branch-options'),resultsPane=element('div',undefined,'branch-results');
+    let english=false;
+    const language=button('英語に変更',()=>{
+        english=!english;
+        language.textContent=english?'日本語に変更':'英語に変更';
+        for(const [node,translate] of captions)node.textContent=translate();
+    });
+    const captions=new Map();
+    function caption(node,translate){
+        captions.set(node,translate);
+        node.textContent=translate();
+        return node;
+    }
+    language.className='small';
+    choicesPane.append(element('h1','立ち絵の派生'),status,filters,language);
+    resultsPane.append(current,destinations,unregistered,source);
+    host.append(choicesPane,resultsPane);
     let listRequest = 0;
     function closeUnregisteredFiles() {
         listRequest++;
@@ -160,9 +186,10 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
         for (const tag of extra) q.append('option',tag);
         return q;
     }
-    function label(t) {
-        const localized = refs()?.[t.group === 'states' ? 'playerStates' : t.group]?.find(r => r.key === t.base || r.id === t.base)?.label;
-        return localized && localized !== t.base ? localized + ' · ' + t.tag : t.tag;
+    function label(t) { return factorLabel(t,refs(),english); }
+    function tagLabel(tag) {
+        const t=data.choices.find(c=>c.tag===tag);
+        return t?label(t):tag;
     }
     function toggle(t) {
         if (selected.includes(t.tag)) selected = selected.filter(tag => tag !== t.tag);
@@ -185,7 +212,9 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
             if (request !== revision) return;
             data = result; selected = result.selected;
             if(!host.hidden)changed();
+            const scroll=choicesPane.scrollTop;
             render();
+            choicesPane.scrollTop=scroll;
             status.textContent = message;
         } catch (error) {
             if (request !== revision) return;
@@ -231,12 +260,17 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
         return reset;
     }
     function render() {
+        captions.clear();
         filters.replaceChildren();
-        const select = element('select');
-        for (const id of data.categories) select.append(option(id));
-        select.value = category;
-        select.onchange = () => { category = select.value; refresh(); };
-        const top = element('label',data.player + ' ／ 戦闘区分 '); top.append(select);
+        const top=element('div',undefined,'artwork-slots branch-categories');
+        top.dataset.wheelStrip='';
+        top.setAttribute('role','group');top.setAttribute('aria-label','戦闘区分');
+        top.append(element('strong','戦闘区分'));
+        for(const id of data.categories){
+            const item=button('',()=>{if(category!==id){category=id;refresh();}});
+            caption(item,()=>english?id:({normal:'通常',prologue:'プロローグ'}[id]??refs()?.battles?.find(b=>b.key===id)?.label??id));
+            item.title=id;item.setAttribute('aria-pressed',String(id===category));top.append(item);
+        }
         const lookup = element('select');
         lookup.append(option('', '立ち絵を選択…'));
         for (const p of data.portraits) lookup.append(option(p.id));
@@ -248,22 +282,25 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
         lookupLabel.append(lookup);
         const controls = element('div',undefined,'branch-tools branch-filter-bar');
         controls.append(top,lookupLabel);
-        filters.append(controls, element('p','要因を発動順に選択してください。最後に使ったカードや、同じ要因の閾値は選び直せます。', 'hint'));
+        filters.append(controls);
+        const active=top.querySelector('[aria-pressed=true]');
+        if(active)top.scrollLeft=active.offsetLeft-(top.clientWidth-active.offsetWidth)/2;
+        filters.append(element('p','要因を発動順に選択してください。最後に使ったカードや、同じ要因の閾値は選び直せます。', 'hint'));
         for (const {type:group, factors} of data.priority) {
             const choices = data.choices.filter(c => c.group === group && factors.includes(c.base));
             if (!choices.length) continue;
             const line = element('div',undefined,'branch-tools branch-factors');
             line.append(element('strong',groupNames[group]));
             for (const t of choices) {
-                const b = button(label(t),()=>toggle(t)); b.setAttribute('aria-pressed', String(selected.includes(t.tag)));
+                const b = caption(button('',()=>toggle(t)),()=>label(t)); b.title=t.tag; b.setAttribute('aria-pressed', String(selected.includes(t.tag)));
                 line.append(b);
             }
             filters.append(line);
         }
         const addComparison = element('form',undefined,'branch-threshold');
         const base = element('select'), operator = element('select'), amount = element('input');
-        for (const [group,ids] of Object.entries(data.comparisonBases)) for (const id of ids) base.append(option(group+'/'+id,id));
-        for (const [op,sign] of Object.entries({gte:'≥',gt:'>',lte:'≤',lt:'<'})) operator.append(option(op,sign));
+        for (const [group,ids] of Object.entries(data.comparisonBases)) for (const id of ids) base.append(caption(option(group+'/'+id),()=>label({group,base:id})));
+        for (const [op,sign] of Object.entries(comparisonSigns)) operator.append(option(op,sign));
         base.setAttribute('aria-label','比較する要因'); operator.setAttribute('aria-label','比較演算子');
         amount.type='number'; amount.min='0'; amount.step='any'; amount.value='1'; amount.required=true; amount.setAttribute('aria-label','閾値');
         addComparison.append(element('strong','新しい閾値'),base,operator,amount,element('button','条件を追加'));
@@ -275,9 +312,9 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
             if (!selected.includes(tag)) selected.push(tag);
             refresh();
         };
-        controls.append(addComparison,resetButton());
+        filters.append(addComparison,resetButton());
         const summary = element('div',undefined,'branch-tools');
-        summary.append(element('span',selected.join(' → ') || '通常待機'),resetButton());
+        summary.append(caption(element('span'),()=>selected.map(tagLabel).join(' → ') || '通常待機'),resetButton());
         current.replaceChildren(element('h2','選択中の組み合わせ'),summary);
         const result = data.current;
         if (result.appliedFactors.length) {
@@ -285,10 +322,11 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
             applied.append(element('strong', '採用要因'));
             for (const {tag, inputs} of result.appliedFactors) {
                 const choice = data.choices.find(t => t.tag === tag);
-                const chip = button(choice ? label(choice) : tag, () => {
+                const chip = button('', () => {
                     selected = selected.filter(t => !inputs.includes(t));
                     refresh();
                 });
+                caption(chip,()=>choice ? label(choice) : tag);
                 chip.disabled = inputs.length === 0;
                 chip.setAttribute('aria-pressed', 'true');
                 chip.title = chip.disabled ? '自動で適用される要因です' : inputs.join('・') + ' を解除';
@@ -296,7 +334,7 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
             }
             current.append(applied);
         }
-        if (result.missing.length) current.append(element('p','不足している要因：' + result.missing.join('・'),'branch-missing'),
+        if (result.missing.length) current.append(caption(element('p',undefined,'branch-missing'),()=> '不足している要因：'+result.missing.map(tagLabel).join('・')),
             button('この条件で画像を追加…',()=>{source.scrollIntoView({block:'start'});folder.focus({preventScroll:true});}));
         comparison.replaceChildren();
         showResult(comparison,result);
@@ -307,7 +345,7 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
         for (const branch of data.branches) {
             const box = element('article');
             const action = selected.every(tag => branch.selected.includes(tag)) ? '＋ ' : '変更：';
-            box.append(button(action+label(data.choices.find(t=>t.tag===branch.tag)),()=>{selected=branch.selected;refresh();current.scrollIntoView({block:'start'});}));
+            box.append(caption(button('',()=>{selected=branch.selected;refresh();current.scrollIntoView({block:'start'});}),()=>action+tagLabel(branch.tag)));
             showResult(box,branch,true);destinations.append(box);
         }
         updateImport();

@@ -40,7 +40,8 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
     const root=el('div',null,'cv-editor');
     host.append(root);
     const context={config:items.length?api('portrait-preview'):undefined,portraits:()=>readModel('characterPortraits')};
-    let sounds,battle;
+    let sounds,battle,flash;
+    context.flash=()=>flash??=readModel('ui').then(m=>literal(m.declarations.find(d=>d.name==='PLAYER_PORTRAIT_FLASH').node));
     context.sounds=()=>sounds??=readModel('soundEffects');
     context.battle=()=>battle??=Promise.all([readModel('eventBattles'),readModel('battlePresentation')]).then(([events,stages])=>{
         const value=(model,name)=>literal(model.declarations.find(d=>d.name===name)?.node);
@@ -85,14 +86,14 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
             disabled('後ろへ移動 →',()=>pagesChange('down'),i===items.length-1),
             disabled('削除',()=>pagesChange('delete'),items.length===1));
         const smokeChange=(p,n)=>!!p.smog!==!!pages[n-1]?.smog;
-        const effect=(p,n)=>p.backgroundTransition||p.se?.length||smokeChange(p,n)||(p.backgroundDim??0)!==(pages[n-1]?.backgroundDim??0);
+        const effect=(p,n)=>p.backgroundTransition||p.heartbeat||p.pageFlash||p.pageMotion||p.se?.length||smokeChange(p,n)||(p.backgroundDim??0)!==(pages[n-1]?.backgroundDim??0);
         const nextEffect=pages.findIndex((p,n)=>n>i && effect(p,n));
         const firstEffect=pages.findIndex(effect);
         if(firstEffect>=0)line.append(action('次の演出へ ↷',()=>jump(nextEffect<0?firstEffect:nextEffect)));
         const tiles=pages.map((p,n)=>{
             const b=action('',()=>jump(n,n===i+1),i===n?'current':'');
             const t=p.backgroundTransition;
-            const tags=[t&&transitions[t.type],t?.shakeDurationMs>0&&'振動',smokeChange(p,n)&&(p.smog?'煙＋':'煙－'),p.se?.length&&'SE',p.showWhen&&'条件'].filter(Boolean);
+            const tags=[t&&transitions[t.type],p.heartbeat&&'鼓動',p.pageMotion&&'動き',p.pageFlash&&'点滅',t?.shakeDurationMs>0&&'振動',smokeChange(p,n)&&(p.smog?'煙＋':'煙－'),p.se?.length&&'SE',p.showWhen&&'条件'].filter(Boolean);
             b.append(el('small',String(n+1).padStart(2,'0')+'  '+(speakers[p.speaker]??'')+(tags.length?'  · '+tags.join(' / '):'')),
                 el('span',p.text[state.lang]||'（未入力）'));
             b.title=p.text[state.lang];return b;
@@ -106,7 +107,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
         function valueOf(n) {return failed(n)?.value??n.value;}
         function stored(n,v,wrap,key) {if(v!==n.value || failed(n))save(n,v,wrap,key);}
         function number(group,key,label,initial,max,step=1) {
-            const field=el('input');field.type='number';field.min=key==='seDurationMs'?1:key==='scale' ? .01 : key.startsWith('anchor')?-9999:0;field.step=step;
+            const field=el('input');field.type='number';field.min=['cycleMs','zoom','seDurationMs'].includes(key)||group==='pageFlash'&&key==='count'?1:key==='scale' ? .01 : key.startsWith('anchor')?-9999:0;field.step=step;
             field.setAttribute('aria-label',label);
             if(max!=null)field.max=max;
             const groupNode=group?child(node,group):node;
@@ -114,7 +115,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
             const wrap=labeled(label,field);
             field.value=n?valueOf(n):initial;
             let range,seconds;
-            if(group==='backgroundTransition' && ['duration','shakeStartMs','shakeDurationMs'].includes(key)){
+            if(group==='backgroundTransition' && ['duration','delayMs','shakeStartMs','shakeDurationMs'].includes(key)){
                 range=el('input');range.type='range';range.min=0;range.max=Math.max(2400,+field.value);range.step=1;range.value=field.value;
                 range.setAttribute('aria-label',label+' スライダー');
                 seconds=el('small',(+field.value/1000).toFixed(3)+' 秒');
@@ -172,10 +173,11 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
             motion.replaceChildren(el('h3','背景の切り替え'));
             const type=select('切り替え方法',[['','自動（'+auto+'）'],...Object.entries(transitions)],t?.type??'',v=>{
                 if(!v)return set('backgroundTransition',undefined);
-                set('backgroundTransition',{type:v,duration:style.durations[v],...(v==='radial'?{}:{originX:undefined,originY:undefined,feather:undefined})});
+                set('backgroundTransition',{type:v,...(v==='rewind'?{}:{rewindSound:undefined}),duration:style.durations[v],...(v==='radial'?{}:{originX:undefined,originY:undefined,feather:undefined})});
             });
             const row=el('div',null,'cv-line');row.append(type);
             if(t && t.type!=='cut') row.append(number('backgroundTransition','duration','切り替え (ms)',style.durations[t.type]));
+            if(t)row.append(number('backgroundTransition','delayMs','切り替え開始 (ms)',0));
             motion.append(row);
             const enabled=!!t?.shakeDurationMs;
             const checks=el('div',null,'cv-line');
@@ -183,7 +185,9 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
                 const kind=t?.type??autoType;
                 set('backgroundTransition',{type:kind,...(value?timingFor(kind,style,t):{shakeStartMs:undefined,shakeDurationMs:undefined,shakePattern:undefined})});
             };
-            checks.append(check('上下に振動',enabled,shake));
+            if(t?.type==='rewind')checks.append(check('発動音と時計音を同期',t.rewindSound??true,
+                v=>change(child(node,'backgroundTransition'),{rewindSound:v})));
+            checks.append(check('背景を振動',enabled,shake));
             if(t) checks.append(check('演出中も本文を表示',t.showText??style.showText,v=>change(child(node,'backgroundTransition'),{showText:v})));
             motion.append(checks);
             if(enabled) {
@@ -200,9 +204,40 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
                     number('backgroundTransition','feather','ぼかし',style.feather,.9,.01));
                 motion.append(pos);
             }
-            motion.append(el('small','1000 ms ＝ 1 秒。振動開始は切り替え開始からの時間です。'));
+            motion.append(el('small','1000 ms ＝ 1 秒。各開始時刻はページ表示からの時間です。'));
         }
         controls();
+        const extras=section('ページに重ねる演出');
+        extras.append(el('small','切り替えとは独立して合成。開始はページ表示からのms。ページ送りで停止します。'));
+        const toggle=el('div',null,'cv-line');
+        extras.append(toggle);
+        for(const [group,title,initial] of [
+            ['heartbeat','鼓動',{delayMs:0,cycleMs:880,count:1,zoom:1.06,blur:2.4,vignette:'dark'}],
+            ['pageFlash','点滅',{type:'damage',delayMs:0}],
+            ['pageMotion','呼吸・痙攣・突き上げ',{pattern:'breath',delayMs:0,strength:1}]
+        ]){
+            const cfg=page[group];
+            toggle.append(check(title,!!cfg,v=>set(group,v?initial:undefined)));
+            if(!cfg)continue;
+            const line=el('div',null,'cv-line');
+            const choose=(key,name,choices,fallback)=>labeled(name,select(name,Object.entries(choices),cfg[key]??fallback,
+                v=>set(group,{[key]:v||undefined})));
+            const num=(key,name,value,step=1)=>number(group,key,name,value,undefined,step);
+            line.append(el('strong',title),num('delayMs','開始 (ms)',0));
+            if(group!=='heartbeat')line.append(choose('target','対象',{'':'立ち絵優先',portrait:'立ち絵だけ',background:'背景だけ',both:'両方'},''));
+            if(group==='heartbeat'){
+                line.append(check('心音を同期',cfg.sound??true,v=>set(group,{sound:v})),choose('vignette','周辺光',{dark:'暗転',red:'赤',pink:'ピンク',white:'白',none:'なし'},'dark'),
+                    num('zoom','拡大倍率',1.06,.01),num('blur','ぼかし (px)',2.4,.1),
+                    num('cycleMs','二拍の周期 (ms)',880),num('count','周期数（0で継続）',1));
+            }else if(group==='pageMotion'){
+                line.append(choose('pattern','動き',{breath:'呼吸',tremor:'上端で痙攣',thrust:'斜め突き上げ'},'breath'),
+                    num('strength','振幅倍率',1,.1),num('durationMs','時間 (ms、0で継続)',cfg.pattern==='breath'?600:0));
+            }else{
+                line.append(choose('type','色',{damage:'ダメージ',pleasure:'快感'},'damage'),
+                    num('cycleMs','周期 (ms)',160),num('count','点滅回数',cfg.type==='damage'?2:5));
+            }
+            extras.append(line);
+        }
         const visuals=section('画面');
         const files=(catalog.imageFiles??[]).filter(f=>/^(event|background)\/[^/]+\.(png|webp|jpe?g)$/i.test(f));
         visuals.append(labeled('背景・スチル',select('背景・スチル',fileChoices(['',...files],'背景なし'),page.background??'',v=>set('background',v))),

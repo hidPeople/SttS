@@ -1,12 +1,14 @@
-import { SMOG_DEFAULTS, SMOG_LAYERS, type ConversationSmogSettings, CONVERSATION_TRANSITIONS as STYLE, type ConversationBackgroundTransition } from '../data/conversationTransitions';
+import { SMOG_DEFAULTS, SMOG_LAYERS, type ConversationSmogSettings, CONVERSATION_TRANSITIONS as STYLE, type ConversationBackgroundTransition, type ConversationHeartbeat, type ConversationMotion, type ConversationTint } from '../data/conversationTransitions';
 
 export function backgroundTransitionSettings(config: ConversationBackgroundTransition, style = STYLE) {
   const duration = config.type === 'cut' ? 0 : Math.max(0, config.duration ?? style.durations[config.type]);
+  const delayMs = Math.max(0, config.delayMs ?? 0);
   const shakeStartMs = Math.max(0, config.shakeStartMs ?? 0);
   const shakeDurationMs = Math.max(0, config.shakeDurationMs ?? 0);
   return {
     type: config.type, duration, shakeStartMs, shakeDurationMs,
-    totalDuration: Math.max(duration, shakeDurationMs ? shakeStartMs + shakeDurationMs : 0),
+    ...(delayMs ? {delayMs} : {}),
+    totalDuration: Math.max(delayMs + duration, shakeDurationMs ? shakeStartMs + shakeDurationMs : 0),
     showText: config.showText ?? style.showText,
     originX: Math.max(0, Math.min(1, config.originX ?? style.originX)),
     originY: Math.max(0, Math.min(1, config.originY ?? style.originY)),
@@ -49,10 +51,11 @@ export function backgroundShakeY(phase: number, style = STYLE, pattern: ShakePat
 export function conversationMotion(options: ReturnType<typeof backgroundTransitionSettings>, elapsed: number,
   pattern: ShakePattern, width: number, style = STYLE) {
   const { duration, shakeStartMs, shakeDurationMs } = options;
-  const p = duration ? Math.min(1, Math.max(0, elapsed / duration)) : 1;
+  const time = elapsed - (options.delayMs ?? 0);
+  const p = time < 0 ? 0 : duration ? Math.min(1, time / duration) : 1;
   const y = shakeDurationMs ? backgroundShakeY((elapsed - shakeStartMs) / shakeDurationMs, style, pattern) : 0;
   const edge = width * Math.cos(p * Math.PI / 2);
-  return { p, y, edge, foldAlpha: Math.sin(p * Math.PI) * style.pageFoldAlpha };
+  return { p, x: pattern === 'horizontal' ? y : 0, y: pattern === 'horizontal' ? 0 : y, edge, foldAlpha: Math.sin(p * Math.PI) * style.pageFoldAlpha };
 }
 
 // The old image occupies the polygon above this boundary. Only the Y offset advances.
@@ -91,3 +94,108 @@ export function smogLayout(settings: ConversationSmogSettings = {}, width = 1280
 
 export const smogFade = (t: number) => Math.sin(Math.PI * t / 2);
 export const smogScale = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
+
+const clamp = (p: number) => Math.max(0, Math.min(1, p));
+const ease = (p: number) => clamp(p) ** 2 * (3 - 2 * clamp(p));
+
+/** 120 ms darkening, one counter-clockwise sweep, 100 ms stopped fade at default duration. */
+export function rewindFrame(p: number) {
+  const sweep = clamp((1950 * p - 120) / 1730);
+  return { angle: -Math.PI * 2 * sweep, sweep, dim: clamp(p * 1950 / 120),
+    opacity: clamp((1950 * p - 120) / 100) * clamp((1950 - 1950 * p) / 100) };
+}
+
+export function faintFrame(p: number) {
+  const swapped = p >= .72;
+  return { swapped, blur: 10 * (swapped ? 1 - ease((p - .72) / .28) : ease(p / .72)),
+    dark: swapped ? 1 - ease((p - .72) / .28) : ease((p - .21) / .51) };
+}
+
+type PageFx = {heartbeat?: ConversationHeartbeat; pageMotion?: ConversationMotion; pageFlash?: ConversationTint};
+type FlashStyle = {damageColor:number; orgasmColor:number; damageFlashCount:number; damageCycleDuration:number; tintRatio:number; maxTintDuration:number};
+export function pageTiming(page: PageFx, flash: FlashStyle) {
+  const {heartbeat:h, pageFlash:f, pageMotion:m} = page;
+  const cycle = Math.max(1, f?.cycleMs ?? (f?.type === 'damage' ? flash.damageCycleDuration : 160));
+  const beatMs = Math.max(1,h?.cycleMs ?? 880);
+  return {
+    cycle, beatMs,
+    pulse: h ? beatMs * Math.max(0,Math.floor(h.count ?? 1)) : 0,
+    flash: f ? cycle * Math.max(1,Math.floor(f.count ?? (f.type === 'damage' ? flash.damageFlashCount : 5))) : 0,
+    motion: m ? Math.max(0,m.durationMs ?? (m.pattern === 'breath' ? 600 : 0)) : 0,
+  };
+}
+
+// Audio and image use the same page clock. Sampling any frame (including a seek)
+// gives the same file, even when earlier cycles were skipped.
+export function heartbeatCue(h: ConversationHeartbeat, ms: number, seed: number, files: readonly string[]) {
+  const cycle = Math.max(1, h.cycleMs ?? 880);
+  const elapsed = ms - (h.delayMs ?? 0);
+  const index = Math.floor(elapsed / cycle);
+  if (index < 0 || (h.count !== 0 && index >= (h.count ?? 1))) return;
+  let hash = Math.imul(seed + index, 0x45d9f3b);
+  hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
+  const file = files[Math.floor(((hash ^ (hash >>> 16)) >>> 0) / 4294967296 * files.length)];
+  // sigil-smooth-160/180/200 encode the actual second impact, in milliseconds.
+  const gap = Number(file?.match(/-(\d+)$/)?.[1]) || 180;
+  const rate = Math.max(1, (gap + 150) / cycle);
+  return { index, file, rate, secondMs: gap / rate, offset: elapsed - index * cycle };
+}
+
+export function rewindCue(config: ConversationBackgroundTransition | undefined,
+  options: ReturnType<typeof backgroundTransitionSettings>) {
+  if (options.type !== 'rewind' || !options.duration || config?.rewindSound === false) return;
+  return { delay: options.delayMs ?? 0, rate: 1950 / options.duration };
+}
+
+// Keep a random trajectory stable during replay, scrubbing and different frame rates.
+export function pageFrame(page: PageFx, ms: number, flash: FlashStyle, seed: number, files: readonly string[] = []) {
+  const {heartbeat:h,pageMotion:m,pageFlash:f}=page;
+  const timing=pageTiming(page,flash);
+  const ft=ms-(f?.delayMs??0), mt=ms-(m?.delayMs??0);
+  const pulse=h && heartbeatCue(h,ms,seed,files);
+  let power=0;
+  if(pulse){
+    const beat=(at:number,fall:number)=>{
+      const t=(pulse.offset-at)*pulse.rate;
+      return ease(t/18)*(1-ease((t-18)/fall));
+    };
+    power=beat(0,pulse.secondMs*pulse.rate-18)+.62*beat(pulse.secondMs,
+      Math.min(380,(timing.beatMs-pulse.secondMs)*pulse.rate-18));
+  }
+  const tintMs=Math.min(timing.cycle*Math.min(.9,Math.max(.05,flash.tintRatio)),Math.max(0,flash.maxTintDuration));
+  const color=f && ft>=0 && ft<timing.flash && ft%timing.cycle<tintMs ? f.type==='damage'?flash.damageColor:flash.orgasmColor : undefined;
+  let x=0,y=0;
+  if(m && mt>=0 && (!timing.motion || mt<timing.motion)){
+    const rand=(i:number)=>{
+      let n=Math.imul(seed+i,0x45d9f3b);
+      n=Math.imul(n^(n>>>16),0x45d9f3b);
+      return ((n^(n>>>16))>>>0)/4294967296;
+    };
+    if(m.pattern==='breath') y=8*(1-Math.cos(2*Math.PI*mt/(timing.motion||600)));
+    else if(m.pattern==='thrust'){
+      const i=Math.floor(mt/440)*4, u=mt%440, start=rand(i)*105, peak=start+50+36*rand(i+1);
+      const force=ease((u-start)/(peak-start))*(1-ease((u-peak)/(155+85*rand(i+2))));
+      x=(rand(i+3)*2-1)*15*force;
+      y=-(12+10*rand(i+1))*force;
+    }else{
+      const i=Math.floor(mt/810)*8, u=mt%810, up=45+rand(i)*15, hold=385+rand(i+1)*195;
+      const high=ease(u/up)*(1-ease((u-hold)/125));
+      const tremble=Math.max(0,Math.sin((u-up)*Math.PI/(29+9*rand(i+2))))**2;
+      const rest=u<up+32 || (u>218+48*rand(i+3)&&u<300+65*rand(i+4));
+      y=(-8+(rest?0:(1+1.5*rand(i+5))*tremble))*high
+        +(6+Math.sin(u*.09)*1.7)*ease((u-hold)/125)*(1-ease((u-735)/75));
+    }
+    const gain=(m.strength??1)*(timing.motion?ease((timing.motion-mt)/75):1);
+    x*=gain;y*=gain;
+  }
+  return {x,y,color,power,pulse,scale:1+power*((h?.zoom??1.06)-1),blur:power*(h?.blur??2.4),
+    jitter:power*power*Math.sin((ms-(h?.delayMs??0))*.14)*1.4};
+}
+
+export const pulseColors = { dark:'#10091f',red:'#a60925',pink:'#ed378e',white:'#ffffff',none:'transparent' };
+export function paintPulse(ctx: CanvasRenderingContext2D, w:number,h:number,kind: keyof typeof pulseColors) {
+  ctx.save();ctx.scale(w,h);
+  const g=ctx.createRadialGradient(.5,.5,.22,.5,.5,.71);
+  g.addColorStop(0,'transparent');g.addColorStop(1,pulseColors[kind]);
+  ctx.fillStyle=g;ctx.fillRect(0,0,1,1);ctx.restore();
+}

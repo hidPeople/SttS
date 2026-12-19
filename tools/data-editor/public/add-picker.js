@@ -1,3 +1,4 @@
+import { paletteValue } from './field-policy.js';
 import {label,ruleSeed,damagePositions} from './rule-editor.js';
 import {sourceLiteral,propertyKey,arraySource,objectSource} from './source-format.js';
 import {explain} from './help.js';
@@ -124,7 +125,8 @@ export function chooseAddition(title,choices,commit,env,local=false){
             }else if(n.kind==='expression'){
                 line.append(el('code',n.source));
             }else{
-                const options=schema.values??(n.kind==='boolean'?[true,false]:n.kind==='string'?refs(key):[]);
+                const palette=paletteValue(n,key,declaration);
+                const options=palette?[]:schema.values??(n.kind==='boolean'?[true,false]:n.kind==='string'?refs(key):[]);
                 let input;
                 if(options.length){
                     input=el('select');
@@ -138,6 +140,21 @@ export function chooseAddition(title,choices,commit,env,local=false){
                     if(n.kind==='number'){input.type='number';input.step='any';input.required=true;if(key==='chance'){input.min=0;input.max=1;}}
                     input.value=n.value;
                     input.oninput=()=>update(n.kind==='number'?input.value:sourceLiteral(input.value,n.source));
+                }
+                if(palette){
+                    const picker=el('input');
+                    picker.type='color';picker.value=palette;
+                    picker.setAttribute('aria-label',caption(key)+' の色');
+                    const numeric=n.kind==='number';
+                    picker.oninput=()=>{
+                        input.value=numeric?parseInt(picker.value.slice(1),16):picker.value;
+                        update(numeric?'0x'+picker.value.slice(1):sourceLiteral(input.value,n.source));
+                    };
+                    input.addEventListener('input',()=>{
+                        const value=numeric?input.valueAsNumber:input.value;
+                        picker.value=paletteValue({...n,value},key,declaration)??picker.value;
+                    });
+                    line.append(picker);
                 }
                 input.setAttribute('aria-label',caption(key));line.append(input);
             }

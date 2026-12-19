@@ -687,7 +687,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
-| <code>durations</code> | 必須 | <code>{ crossfade: number; radial: number; flash: number; pageTurn: number; fade: number; blink: number; jaggedPan: number; wake: number; }</code> |  |
+| <code>durations</code> | 必須 | <code>{ crossfade: number; radial: number; flash: number; pageTurn: number; fade: number; blink: number; jaggedPan: number; wake: number; faint: number; rewind: number; }</code> |  |
 | <code>durations.crossfade</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>durations.radial</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>durations.flash</code> | 親を設定時必須 | <code>number</code> |  |
@@ -696,6 +696,8 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>durations.blink</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>durations.jaggedPan</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>durations.wake</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>durations.faint</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>durations.rewind</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>showText</code> | 必須 | <code>boolean</code> |  |
 | <code>originX</code> | 必須 | <code>number</code> |  |
 | <code>originY</code> | 必須 | <code>number</code> |  |

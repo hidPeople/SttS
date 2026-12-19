@@ -951,9 +951,11 @@
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
-| <code>type</code> | 必須 | <code>'cut' &#124; 'crossfade' &#124; 'radial' &#124; 'flash' &#124; 'pageTurn' &#124; 'fade' &#124; 'blink' &#124; 'jaggedPan' &#124; 'wake'</code> | 即時交換／画像を重ねてフェード／円形ぼかし／連続白フラッシュ／横ページめくり／黒暗転／まばたき／下から走るギザギザ／目覚め。 |
+| <code>type</code> | 必須 | <code>'cut' &#124; 'crossfade' &#124; 'radial' &#124; 'flash' &#124; 'pageTurn' &#124; 'fade' &#124; 'blink' &#124; 'jaggedPan' &#124; 'wake' &#124; 'faint' &#124; 'rewind'</code> | 即時交換／画像を重ねてフェード／円形ぼかし／連続白フラッシュ／横ページめくり／黒暗転／まばたき／下から走るギザギザ／目覚め／意識消失／時計の逆回転。 |
+| <code>delayMs</code> | 任意 | <code>number</code> | ページ開始から画像交換演出まで。振動の開始時刻には加算しない。 |
+| <code>rewindSound</code> | 任意 | <code>boolean</code> | 時戻しに発動音と時計音を同期。省略時は有効。 |
 | <code>duration</code> | 任意 | <code>number</code> | 背景の切り替え時間。0なら即時切り替え。振動とは独立。 |
-| <code>shakePattern</code> | 任意 | <code>'smooth' &#124; 'tremble' &#124; 'bounce'</code> | 上下振動の軌道。省略時は従来の滑らかな振動。 |
+| <code>shakePattern</code> | 任意 | <code>'smooth' &#124; 'horizontal' &#124; 'tremble' &#124; 'bounce'</code> | 上下振動の軌道。省略時は従来の滑らかな振動。 |
 | <code>shakeStartMs</code> | 任意 | <code>number</code> | 切り替え開始から振動開始まで。省略時0。 |
 | <code>shakeDurationMs</code> | 任意 | <code>number</code> | 振動の長さ。省略または0なら振動なし。 |
 | <code>showText</code> | 任意 | <code>boolean</code> | 切り替え中も次ページのテキストを表示する。省略時true。 |
@@ -980,6 +982,44 @@
 | <code>exitIntervalMs</code> | 任意 | <code>number</code> | 奥から順に消す間隔 |
 | <code>exitFadeMs</code> | 任意 | <code>number</code> | 各層が消える時間 |
 
+## ConversationHeartbeat
+
+定義: [src/data/conversationTransitions.ts](../../src/data/conversationTransitions.ts) ／ [使い方](events.md)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>sound</code> | 任意 | <code>boolean</code> | 周期ごとに心音を同期。省略時は有効。 |
+| <code>delayMs</code> | 任意 | <code>number</code> |  |
+| <code>cycleMs</code> | 任意 | <code>number</code> | 二拍で1周期 |
+| <code>count</code> | 任意 | <code>number</code> | 0ならページ中継続 |
+| <code>zoom</code> | 任意 | <code>number</code> | 第一拍での拡大率（1.06で106%） |
+| <code>blur</code> | 任意 | <code>number</code> | ピーク時のぼかし幅（px） |
+| <code>vignette</code> | 任意 | <code>'dark' &#124; 'red' &#124; 'pink' &#124; 'white' &#124; 'none'</code> |  |
+
+## ConversationMotion
+
+定義: [src/data/conversationTransitions.ts](../../src/data/conversationTransitions.ts) ／ [使い方](events.md)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>pattern</code> | 必須 | <code>'breath' &#124; 'tremor' &#124; 'thrust'</code> |  |
+| <code>target</code> | 任意 | <code>'portrait' &#124; 'background' &#124; 'both'</code> | 省略時は立ち絵があれば立ち絵、なければ背景 |
+| <code>delayMs</code> | 任意 | <code>number</code> |  |
+| <code>durationMs</code> | 任意 | <code>number</code> | 0ならページ中継続。省略は呼吸600ms、ランダム系は継続 |
+| <code>strength</code> | 任意 | <code>number</code> | 振幅倍率 |
+
+## ConversationTint
+
+定義: [src/data/conversationTransitions.ts](../../src/data/conversationTransitions.ts) ／ [使い方](events.md)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>type</code> | 必須 | <code>'damage' &#124; 'pleasure'</code> |  |
+| <code>target</code> | 任意 | <code>'portrait' &#124; 'background' &#124; 'both'</code> |  |
+| <code>delayMs</code> | 任意 | <code>number</code> |  |
+| <code>count</code> | 任意 | <code>number</code> |  |
+| <code>cycleMs</code> | 任意 | <code>number</code> |  |
+
 ## ConversationPageCondition
 
 定義: [src/data/conversations.ts](../../src/data/conversations.ts) ／ [使い方](events.md)
@@ -993,7 +1033,7 @@
 
 定義: [src/data/conversations.ts](../../src/data/conversations.ts) ／ [使い方](events.md)
 
-関連する型: [SoundEffect](reference-types.md#soundeffect) / [ConversationPageCondition](reference-types.md#conversationpagecondition) / [LocalizedText](reference-types.md#localizedtext) / [ConversationSmogSettings](reference-types.md#conversationsmogsettings) / [ConversationBackgroundTransition](reference-types.md#conversationbackgroundtransition)
+関連する型: [SoundEffect](reference-types.md#soundeffect) / [ConversationPageCondition](reference-types.md#conversationpagecondition) / [LocalizedText](reference-types.md#localizedtext) / [ConversationSmogSettings](reference-types.md#conversationsmogsettings) / [ConversationHeartbeat](reference-types.md#conversationheartbeat) / [ConversationMotion](reference-types.md#conversationmotion) / [ConversationTint](reference-types.md#conversationtint) / [ConversationBackgroundTransition](reference-types.md#conversationbackgroundtransition)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
@@ -1008,6 +1048,9 @@
 | <code>smogSettings</code> | 任意 | <code>ConversationSmogSettings</code> | 表示開始ページで配置・出現、消えるページで消去方法を指定。 |
 | <code>backgroundDim</code> | 任意 | <code>number</code> | 背景の暗さ。0=通常、1=黒。省略時0。 |
 | <code>background</code> | 任意 | <code>string</code> | assets/image/からの相対パス。assets/image内の相対ファイル名。空欄は表示なし。 |
+| <code>heartbeat</code> | 任意 | <code>ConversationHeartbeat</code> | 背景の鼓動。拡大・ぼかし・周辺光を他の演出と合成。 |
+| <code>pageMotion</code> | 任意 | <code>ConversationMotion</code> | 呼吸やランダムな振動。ページ送りで終了。 |
+| <code>pageFlash</code> | 任意 | <code>ConversationTint</code> | 戦闘と同じ乗算色の点滅。 |
 | <code>backgroundTransition</code> | 任意 | <code>ConversationBackgroundTransition</code> | 省略時は背景画像が変わるとクロスフェード。指定時は同じ画像でも実行。初回・空欄は対象外。 |
 
 ## ConversationEventMetadata

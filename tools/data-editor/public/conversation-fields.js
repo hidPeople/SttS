@@ -53,14 +53,14 @@ export function transitionFor(before, page) {
     if (!before?.background || !page.background) return {type:'cut'};
     return page.backgroundTransition ?? {type:before.background === page.background ? 'cut' : 'crossfade'};
 }
-export const transitions = { cut:'即時切り替え', crossfade:'クロスフェード', flash:'白フラッシュ', radial:'中心から広がる', pageTurn:'ページめくり', fade:'暗転', blink:'まばたき', jaggedPan:'ギザギザの上昇パン', wake:'目覚め' };
-export const shakePatterns={smooth:'滑らかな上下振動',tremble:'沈み込みと上端の震え',bounce:'2回バウンド'};
+export const transitions = { cut:'即時切り替え', crossfade:'クロスフェード', flash:'白フラッシュ', radial:'中心から広がる', pageTurn:'ページめくり', fade:'暗転', blink:'まばたき', jaggedPan:'ギザギザの上昇パン', wake:'目覚め', faint:'意識消失（ぼかし暗転）', rewind:'時戻し（時計）' };
+export const shakePatterns={smooth:'滑らかな上下振動',horizontal:'滑らかな左右振動',tremble:'沈み込みと上端の震え',bounce:'2回バウンド'};
 export const speakers = { quote:'サキュバス', narration:'地の文', user:'操作者' };
 export function timingFor(type, style, previous) {
     const duration = type==='cut'?0:previous?.duration ?? style.durations[type] ?? 0;
     const frames = style.flashFrames;
     const start = type === 'flash' ? frames.filter((f,i)=>f.alpha === 0 && frames[i+1]?.alpha > 0).at(-1)?.at ?? 0 : 0;
-    return {shakeStartMs:Math.round(duration*start), shakeDurationMs:Math.max(500,Math.round(duration*.625))};
+    return {shakeStartMs:(previous?.delayMs??0)+Math.round(duration*start), shakeDurationMs:Math.max(500,Math.round(duration*.625))};
 }
 
 // Keep both endpoints anchored in time, with a distinct sample between adjacent nodes.

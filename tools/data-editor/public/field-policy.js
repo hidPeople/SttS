@@ -1,8 +1,21 @@
 // UI-only guidance. Bounds are warnings, never browser min/max constraints.
 export function isColorField(key, declaration) {
-    return /color/i.test(key) || ['surface', 'accent'].includes(key) || declaration === 'CARD_CATEGORY_COLORS'
+    return /colors?$/i.test(key) || ['surface', 'accent'].includes(key) || declaration === 'CARD_CATEGORY_COLORS'
+        || declaration === 'BLOCK_PRESENTATION' && ['shieldFill','shieldEdge','highlight'].includes(key)
         || declaration === 'CARD_RARITY_FINISH' && ['base', 'shadow', 'highlight'].includes(key)
         || declaration === 'CARD_FRAME' && key === 'background';
+}
+// A top-level const such as the term ink is inferred as a one-value enum.
+export function paletteValue(node,key,declaration) {
+    if(node.kind==='string') {
+        if(/^#[\da-f]{6}$/i.test(node.value))return node.value;
+        if(isColorField(key,declaration) || declaration==='ENEMY_INTENT_COLORS' ||
+            declaration==='CONVERSATION_THEMES' && ['quote','narration','user','outline'].includes(key))return '#000000';
+    }
+    if(node.kind==='number' && (isColorField(key,declaration)||/^0x[\da-f]{6}$/i.test(node.source))) {
+        return Number.isInteger(node.value)&&node.value>=0&&node.value<=0xffffff
+            ? '#'+node.value.toString(16).padStart(6,'0') : '#000000';
+    }
 }
 export function numericPolicy(key, context = {}) {
     if (context.declaration === 'ENEMY_INTENT_TEXT') return { step: 1, min: 1 };
@@ -16,6 +29,10 @@ export function numericPolicy(key, context = {}) {
     if (context.declaration === 'SE_MIX' && key === 'gapMs') return { step: 1, min: 0 };
     if (context.declaration === 'SE_MIX' && ['startMs','endMs','crossfadeMs','fadeOutMs'].includes(key))
         return { step: 1, min: key === 'endMs' ? 1 : 0, integer: true };
+    if (context.declaration==='CONVERSATIONS'){
+        if (['zoom','strength','blur'].includes(key))return {step:.01,min:key==='zoom'?1:0};
+        if (['delayMs','cycleMs','durationMs','count'].includes(key))return {step:1,min:key==='cycleMs'?1:0,integer:true};
+    }
     if (key === 'wakeDarkAt') return { step: 0.01, min: 0.01, max: 0.99 };
     if (key === 'jaggedTeeth') return { step: 1, min: 1, max: 100 };
     if (['jaggedHeight', 'wakeFeather', 'shakeStartMs', 'shakeDurationMs'].includes(key)) return { step: 1, min: 0 };

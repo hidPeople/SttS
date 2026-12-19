@@ -5,7 +5,7 @@ import {entranceSchedule,entranceProgress} from '/shared/battlePresentation.js';
 import {cardHoverPose} from '/shared/cardHover.js';
 import {bindPresentation} from '/data/ui';
 import {handPreviewRects,portraitGameRect} from './portrait-preview.js';
-import {literal,portraitValues} from './sprite-values.js';
+import {literal,portraitValues,spriteValues} from './sprite-values.js';
 import {drawBackground,frameSetting} from '../../../src/models/backgroundFrame.mjs';
 import {hex,clamp,ratio,actionStarts,promptBrightness,holdProgress,tintMs,pct} from './presentation-values.js';
 
@@ -91,10 +91,13 @@ export async function stage(o,entranceState){
     const needBody=['EP_HEART_EFFECT','PORTRAIT_SIGIL_EFFECT','BLOCK_PRESENTATION','PLAYER_PORTRAIT_FLASH','BATTLE_ENTRANCE'].includes(group);
     const needEnemy=['EP_HEART_EFFECT','PORTRAIT_IDLE_MOTION','BATTLE_ENTRANCE','BATTLE_ACTION_TIMING','ENEMY_INTENT_TEXT','ENEMY_INTENT_COLORS','CARD_HOVER'].includes(group);
     const needCard=['CARD_TACTICS_UI','CARD_HOVER','CARD_INSPECTION'].includes(group);
-    const [bg,body,portraits,enemy,art]=await Promise.all([
+    const [bg,body,portraits,enemyModel,art]=await Promise.all([
         picture(bgName),needBody&&picture('character/Succubus_normal_idle_1.png'),needBody&&o.readModel('characterPortraits'),
-        needEnemy&&picture('grunt_idle.png'),needCard&&picture('card/strike_normal.png')
+        needEnemy&&o.readModel('enemySprites'),needCard&&picture('card/strike_normal.png')
     ]);
+    if(!o.alive())return;
+    const sheet=enemyModel&&spriteValues(enemyModel.declarations.find(d=>d.name==='ENEMY_SPRITES')?.node.entries?.find(e=>e.key==='grunt')?.node,enemyModel);
+    const enemy=sheet?.source&&await picture(sheet.source);
     if(!o.alive())return;
     const W=canvas.width,H=canvas.height,mid=W/2;
     const base=document.createElement('canvas');base.width=W;base.height=H;
@@ -109,9 +112,10 @@ export async function stage(o,entranceState){
         else box(ctx,-90,-200,180,400,'#bf849f',80);
         ctx.restore();
     };
-    function foe(x,y,size=220,p=1){
+    function foe(x,y,p=1){
+        const size=sheet?.displayWidth??230;
         ctx.save();ctx.beginPath();ctx.rect(x-size/2,y+size*(.5-p),size,size*p);ctx.clip();
-        if(enemy)ctx.drawImage(enemy,0,0,200,200,x-size/2,y-size/2,size,size);
+        if(enemy)ctx.drawImage(enemy,0,0,sheet.frameWidth,sheet.frameHeight,x-size/2,y-size/2,size,size);
         else box(ctx,x-size*.25,y-size*.45,size*.5,size*.9,'#899fbc',30);
         ctx.restore();
     }
@@ -144,7 +148,7 @@ export async function stage(o,entranceState){
             actor(214,340,entranceProgress(t,c.playerDuration));
             for(const e of steps){
                 const x=405+space*(.5+e.index);
-                foe(x,365,Math.min(270,space),entranceProgress(t,e.duration,e.delay));
+                foe(x,365,entranceProgress(t,e.duration,e.delay));
                 text(ctx,(e.index+1)+'番',x,570,28);
             }
             return '登場開始　'+steps.map(e=>(e.index+1)+'番 '+Math.round(e.delay)+'ms').join(' → ');
@@ -157,7 +161,7 @@ export async function stage(o,entranceState){
             background();const list=steps(),scale=1120/Math.max(1,total());
             list.forEach(({start,duration,wait},i)=>{
                 const active=t>=start&&t<start+duration;
-                ctx.globalAlpha=active?1:.45;foe(240+400*i,200,active?268:225);ctx.globalAlpha=1;
+                ctx.globalAlpha=active?1:.45;foe(240+400*i,200);ctx.globalAlpha=1;
                 const y=405+i*80;
                 text(ctx,(i+1)+'番',44,y,21);
                 box(ctx,85+start*scale,y-18,duration*scale,36,'#66c2ad');
@@ -205,7 +209,7 @@ export async function stage(o,entranceState){
             box(ctx,-width/2-24,-height/2,width+48,height,'#182130');
             let x=-width/2;
             parts.forEach(([v,s,color,b],i)=>{text(ctx,v,x+widths[i]/2,0,s,color,b);x+=widths[i];});
-            ctx.restore();foe(mid,307,253);
+            ctx.restore();foe(mid,307);
             return '表示倍率 '+zoom.toFixed(2)+'倍。値を0にするとその項目を省略します。敵タブで各行動を確認できます。';
         }};
     }else if(group==='TUTORIAL_TIP_PRESENTATION'){

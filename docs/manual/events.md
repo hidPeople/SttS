@@ -116,9 +116,11 @@ Badend1の先頭と7ページ目は`minBattleTurn: 3`です。2ターン目以�
 | fade | 黒暗転して交換 | duration |
 | blink | 上下の幕を閉じて交換 | duration |
 | jaggedPan | ギザギザの境界を下から上へ直線的に走らせ、新しい画像に置き換える | 共通jaggedHeight（高低差px）、jaggedTeeth（山の数1～100） |
+| faint | ぼやけながら暗くなり、暗転中に交換して焦点が戻る | duration |
+| rewind | 針を重ね、上から反時計回りに次の画像に切り替える | duration、rewindSound。履歴やゲーム状態は変更しない |
 | wake | 前の画像を暗くし、真っ暗なところで交換して下から上に明転する | 共通wakeDarkAt（暗転完了の時間比0.01～0.99）、wakeFeather（境界幅px） |
 
-durationは背景の切り替え時間（ms）で、0は即時交換です。showText=falseで切り替え中の本文を隠します。省略時は共通showTextを使います。**画像が同じページでも指定演出は実行します**。最初のページや、背景画像がない箇所の遷移には適用しません。
+delayMs はページ表示から切り替えまでの待ち時間（ms、省略時0）。cut でも指定できます。durationは背景の切り替え時間（ms）で、0は即時交換です。showText=falseで切り替え中の本文を隠します。省略時は共通showTextを使います。**画像が同じページでも指定演出は実行します**。最初のページや、背景画像がない箇所の遷移には適用しません。
 
 ~~~ts
 background: 'event/example.png',
@@ -128,9 +130,29 @@ backgroundTransition: {
 },
 ~~~
 
-振動はどの切り替えにも追加できます。shakePattern は省略時に smooth（従来の上下振動）になります。tremble は沈み込んで上端で小刻みに震え、少し沈んで戻ります。bounce は接地と頂点を交互に通り、放物線で2回跳ねます。「会話背景の切り替え」の標準値で各軌道のグラフを編集できます。位置は下が正の論理pxです。
+時戻しは切り替えの開始に合わせて発動音と時計音（4音目まで）を鳴らします。標準の1950msでは等速で、duration を変更すると音の再生速度も連動します。背景が揃わない場合や長さ0では鳴りません。映像だけ使う場合は `backgroundTransition: { type: 'rewind', rewindSound: false }` とします。戦闘の巻き戻し操作にあるBGMの加工は行いません。
 
-shakeStartMsはページ切り替え開始から振動までの時間（省略時0ms）、shakeDurationMsは振動の長さ（省略・0で無効）です。背景の切り替えと振動を並行して再生し、両方が終わるとページ送りが可能になります。
+### ページ内の演出
+
+次の3つはページの任意項目です。最初のページや同じ背景でも使用できます。開始時刻はすべてページ表示からの delayMs（省略時0ms）で、切り替えの待ち時間は加算しません。本文やボタンは動かしません。演出中もページ送りが可能で、次ページに進むと停止します。背景の切り替え中は従来どおり切り替えの完了を待ちます。
+
+- `heartbeat` は強弱二拍の拡大と微ブレに、ぼかしと周辺光を重ねます。全項目任意。cycleMs は二拍の周期（880ms）、count は周期数（1、0で継続）、zoom は最大倍率（1.06、1で拡大なし）、blur はぼかし幅（2.4px、0で無効）。vignette は dark（既定）、red、pink、white、none。ぼかしはWebGL使用時のみです。心音は各周期に1回、選んだ音源の二拍目（160・180・200ms）と同期します。二拍と余韻150msが周期に収まらないときは音と動きを一緒に早めます。`heartbeat.sound: false` で心音のみ無効にできます。
+- `pageFlash` は type が必須。damage は戦闘のダメージ色・周期・回数、pleasure は快感の色で160msを5回。cycleMs と count で周期と回数を上書きできます。
+- `pageMotion` は pattern が必須。breath は余韻解除時の呼吸（600ms）、tremor は上端で不規則に震え、thrust は斜めに突き上げます。後者2つは省略時に継続します。durationMs で時間（0で継続）、strength で振幅倍率（既定1）を設定します。
+- 点滅・動きの target は portrait（ページの立ち絵）、background（背景）、both（両方）。省略時はページに立ち絵があれば立ち絵、なければ背景。音は必要に応じてページの se で設定します。
+
+~~~ts
+backgroundTransition: { type: 'faint', delayMs: 200, duration: 1600 },
+heartbeat: { vignette: 'red', count: 2, zoom: 1.05, blur: 2, sound: true },
+pageFlash: { type: 'damage', delayMs: 50 },
+pageMotion: { pattern: 'tremor', delayMs: 300, strength: 0.7 },
+~~~
+
+### 背景切り替え中の振動
+
+振動はどの切り替えにも追加できます。horizontal は smooth と同じ軌道を左右に使い、露出した端を黒で埋めます。shakePattern は省略時に smooth（従来の上下振動）になります。tremble は沈み込んで上端で小刻みに震え、少し沈んで戻ります。bounce は接地と頂点を交互に通り、放物線で2回跳ねます。「会話背景の切り替え」の標準値で各軌道のグラフを編集できます。位置は下が正の論理pxです。
+
+shakeStartMsはページ表示から振動までの時間（省略時0ms）、shakeDurationMsは振動の長さ（省略・0で無効）です。背景の切り替えと振動を並行して再生し、両方が終わるとページ送りが可能になります。
 
 ~~~ts
 // 点滅だけ
@@ -141,7 +163,7 @@ backgroundTransition: { type: 'cut', shakeDurationMs: 500 }
 backgroundTransition: { type: 'flash', duration: 800, shakeStartMs: 352, shakeDurationMs: 500 }
 ~~~
 
-振幅・方向は共通のshakeFramesで指定します。atは振動内の0～1の位置、yは下向きを正とする論理pxです。始点・終点はyを0にします。[背景・スチル](editor.md#背景スチル)の切り取りで上下に残した余白を使い、下→上→下→上→元の構図へ戻ります。上下に余白がない画像は振動しません。切り取り位置が端に近いときは、その方向だけ動きが小さくなります。
+振幅・方向は共通のshakeFramesで指定します。atは振動内の0～1の位置、yは下向きを正とする論理pxです。始点・終点はyを0にします。[背景・スチル](editor.md#背景スチル)の切り取りで上下に残した余白を使い、下→上→下→上→元の構図へ戻ります。上下に余白がない画像は切り取りを使った上下振動だけ省略します。左右振動は右が正で、上下の余白は不要です。切り取り位置が端に近いときは、その方向だけ動きが小さくなります。
 
 共通flashFramesの各点はat（全時間に対する0～1の位置）とalpha（白さ0～1）必須。at順に並べ、flashSwitchAtを白い期間に置きます。maskResolutionは円形ぼかし用マスクの解像度で、素材画像のサイズを変更しません。
 

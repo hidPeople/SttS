@@ -438,3 +438,30 @@ test('rewind cuts active, delayed, looping and pending SE and permits only the r
   await audio.play('confirm');
   assert.deepEqual(sources.slice(6).map(s=>s.buffer.name),[SE_FILES.confirm]);
 });
+
+test('synced cues play the requested file, compensate for frame lateness and keep the clock cap at double speed', async()=>{
+  const starts=[];
+  const ctx={
+    state:'running',currentTime:10,
+    createGain:()=>({gain:{value:1,setValueAtTime(){},linearRampToValueAtTime(){}},connect(){},disconnect(){}}),
+    createBufferSource:()=>({playbackRate:{},connect:n=>n,stop(){},start(...args){
+      starts.push([this.buffer.name,this.playbackRate.value,...args]);
+    }}),
+    async decodeAudioData(bytes){return {name:Buffer.from(bytes).toString(),duration:5};}
+  };
+  const urls=Object.fromEntries(Object.values(SE_FILES).flat().map(name=>[name,'data:text/plain,'+name]));
+  const audio=new SoundEffects(ctx,urls);
+  try{
+    const signal=new AbortController();
+    audio.prepare('sigil');
+    await audio.play('sigil',1,signal.signal,undefined,true,{file:SE_FILES.sigil[1],rate:1,offset:12});
+    await audio.play(TURN_REWIND_SE,1,signal.signal,undefined,true,{rate:2,offset:0});
+    signal.abort();
+    await audio.play('sigil',1,signal.signal,undefined,true,{rate:1,offset:0});
+    assert.deepEqual(starts,[
+      ['sigil-smooth-180',1,10,.012],
+      ['se_time_ability01',2,10],
+      ['se_clock01_speedy',2,10,0,2.25]
+    ]);
+  } finally {audio.dispose();}
+});

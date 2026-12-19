@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { SCREEN_WIDTH as W, SCREEN_HEIGHT as H } from './layout';
 import { CONVERSATION_TRANSITIONS as STYLE, type ConversationBackgroundTransition } from '../data/conversationTransitions';
-import { backgroundRevealRadius, backgroundTransitionFrame, backgroundTransitionSettings, conversationMotion, jaggedWipe, wakeWipe } from '../models/conversationTransition';
+import { backgroundRevealRadius, backgroundTransitionFrame, backgroundTransitionSettings, conversationMotion, jaggedWipe, wakeWipe, rewindCue, rewindFrame, faintFrame } from '../models/conversationTransition';
 
 // Each image may share its texture frame with other pages, including the
 // other side of this transition. Only move a private crop, never the UI.
@@ -29,6 +29,7 @@ export function transitionConversationBackground(
   scene: Phaser.Scene, root: Phaser.GameObjects.Container,
   previous: Phaser.GameObjects.Image, next: Phaser.GameObjects.Image,
   config: ConversationBackgroundTransition, complete: () => void,
+  onRewind?: (cue: { rate: number; offset: number }) => void,
 ): { cancel: () => void } {
   const options = backgroundTransitionSettings(config);
   const state = { progress: 0 };
@@ -43,14 +44,21 @@ export function transitionConversationBackground(
   const isRadial = options.type === 'radial';
   const isPage = options.type === 'pageTurn';
   const instant = options.duration === 0;
-  const outgoing = options.shakeDurationMs && options.shakeStartMs < options.duration ? movableCrop(previous) : undefined;
-  const incoming = options.shakeDurationMs ? movableCrop(next) : undefined;
+  const horizontal = config.shakePattern === 'horizontal' && options.shakeDurationMs > 0;
+  const exchangeEnd = (options.delayMs ?? 0) + options.duration;
+  const outgoing = !horizontal && options.shakeDurationMs && options.shakeStartMs < exchangeEnd ? movableCrop(previous) : undefined;
+  const incoming = !horizontal && options.shakeDurationMs ? movableCrop(next) : undefined;
   // A full-height source has no room to shake. Do not hold the page for
   // invisible motion; the outgoing image is gone when the transition ends.
-  const totalDuration = incoming ? options.totalDuration : options.duration;
+  const totalDuration = incoming || horizontal ? options.totalDuration : exchangeEnd;
+  const rewind = options.type === 'rewind';
+  const blurred = rewind || options.type === 'faint';
+  const filters = !instant && blurred && scene.sys.game.renderer.type === Phaser.WEBGL
+    ? [previous,next].map(img => img.preFX?.addBlur(1, 0, 0, 1, 0xffffff, 2)) : [];
+  const hands: Phaser.GameObjects.Image[] = [];
   // next was inserted below previous. Radial reveal needs it directly above previous.
   if (isRadial) root.moveTo(next, root.getIndex(previous));
-  if (instant) previous.setVisible(false);
+  if (instant) previous.setVisible(!!options.delayMs);
   else if (options.type === 'jaggedPan') {
     wipe = scene.make.graphics({ x: 0, y: 0 }, false);
     geometry = wipe.createGeometryMask();
@@ -74,14 +82,59 @@ export function transitionConversationBackground(
     overlay = scene.add.graphics();
     root.addAt(overlay, Math.max(root.getIndex(previous), root.getIndex(next)) + 1);
   }
+  if (!instant && rewind) {
+    wipe = scene.make.graphics({ x: 0, y: 0 }, false);
+    geometry = wipe.createGeometryMask();
+    previous.setMask(geometry);
+    for (const kind of ['minute','hour']) {
+      const key = 'novel-clock-' + kind;
+      if (!scene.textures.exists(key)) continue;
+      const hand = scene.add.image(W/2,H/2,key).setOrigin(.5,.8);
+      hand.setScale(.6*H/hand.height);
+      root.addAt(hand,root.getIndex(overlay!)+1+hands.length);
+      hands.push(hand);
+    }
+  }
   if (isPage) previous.setOrigin(0, 0.5).setX(0);
   const radius = backgroundRevealRadius(W, H, options.originX, options.originY, options.feather);
+  let cue = rewindCue(config,options);
   const draw = () => {
     const elapsed = totalDuration * state.progress;
-    const { p, y, edge, foldAlpha } = conversationMotion(options, elapsed, config.shakePattern, W);
+    if (cue && elapsed >= cue.delay) {
+      onRewind?.({ rate: cue.rate, offset: elapsed - cue.delay });
+      cue = undefined;
+    }
+    const { p, x, y, edge, foldAlpha } = conversationMotion(options, elapsed, config.shakePattern, W);
     outgoing?.move(y);
     incoming?.move(y);
-    if (instant) return;
+    if (horizontal) {
+      previous.setX((isPage ? 0 : W/2) + x);
+      next.setX(W/2 + x);
+    }
+    if (instant) {previous.setVisible(p < 1);return;}
+    if (blurred) {
+      const clock = rewindFrame(p), faint = faintFrame(p);
+      const radius = rewind ? 4.5 * clock.dim : faint.blur;
+      filters.forEach((f,i) => {
+        if (f) { f.x=f.y=(rewind ? i===0 : i===Number(faint.swapped)) ? radius : 0; f.setActive(f.x>0); }
+      });
+      if (rewind) {
+        previous.setVisible(clock.sweep<1).setTint(Math.round(255-66*clock.dim)*0x010101);
+        const points=[{x:W/2,y:H/2}];
+        const n=Math.ceil(96*(1-clock.sweep));
+        for(let i=0; i<=n && n>0; i++){
+          const angle=(2*Math.PI+clock.angle)*i/n;
+          points.push({x:W/2+Math.sin(angle)*W,y:H/2-Math.cos(angle)*W});
+        }
+        wipe!.clear();
+        if(n>0)wipe!.fillStyle(0xffffff).fillPoints(points,true);
+        hands.forEach((hand,i)=>hand.setRotation(clock.angle/(i?12:1)).setAlpha(clock.opacity));
+      } else {
+        previous.setVisible(!faint.swapped);
+        overlay!.clear().fillStyle(0,faint.dark).fillRect(0,0,W,H);
+      }
+      return;
+    }
     if (options.type === 'crossfade') {
       // The new background is already opaque underneath the outgoing image.
       previous.setAlpha(1 - p);
@@ -121,6 +174,9 @@ export function transitionConversationBackground(
     if (geometry) { previous.clearMask(); geometry.destroy(); wipe?.destroy(); }
     next.clearMask(); mask?.destroy(); maskImage?.destroy();
     if (maskKey) scene.textures.remove(maskKey);
+    hands.forEach(hand=>hand.destroy());
+    if(horizontal)next.setX(W/2);
+    if(filters[1])next.preFX?.remove(filters[1]);
     overlay?.destroy(); previous.destroy(); next.setAlpha(1).setVisible(true);
   };
   draw();

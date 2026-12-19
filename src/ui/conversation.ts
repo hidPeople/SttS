@@ -1,5 +1,7 @@
+import { playPageEffects } from './conversationPageEffects';
 import { fitBackground } from './backgroundFrame';
-import { playSe } from '../platform/soundEffects';
+import { SE_FILES, TURN_REWIND_SE } from '../data/soundEffects';
+import { playSe, playSyncedSe, prepareSe } from '../platform/soundEffects';
 import { BGM } from '../platform/bgm';
 import { conversationBgm, type BgmSelection } from '../models/bgm';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from './layout';
@@ -37,6 +39,12 @@ export function preloadConversationAssets(scene: Phaser.Scene, conversationIds: 
   preloadConversationGraphite(scene);
   const queued = new Set<string>();
   const pages = [...new Set(conversationIds)].flatMap(id => CONVERSATIONS[id] ?? []);
+  if (pages.some(p=>p.backgroundTransition?.type==='rewind')) {
+    for(const kind of ['minute','hour']){
+      const key='novel-clock-'+kind;
+      if(!scene.textures.exists(key))scene.load.image(key,assets[`../../assets/image/ui/Clock_${kind}.png`]);
+    }
+  }
   if (pages.some(page => page.smog)) preloadSmog(scene);
   preloadSprites(scene, pages.flatMap(page => {
     const id = page.portrait?.replace(/\.png$/i, '');
@@ -60,6 +68,11 @@ export class ConversationWindow {
   private playback = new NovelPlayback();
   private portrait?: Phaser.GameObjects.Container;
   private background?: Phaser.GameObjects.Image;
+  private scenery: Phaser.GameObjects.Container;
+  private matte: Phaser.GameObjects.Rectangle;
+  private syncedAudio?: AbortController;
+  private startPageEffects?: () => void;
+  private stopPageEffects?: () => void;
   private backgroundFile?: string;
   private backgroundPageIndex = -1;
   private backgroundTransition?: { cancel: () => void };
@@ -85,6 +98,9 @@ export class ConversationWindow {
     this.previousMusic = BGM.state.id;
     this.pages = epilogue ? [{ speaker: 'narration', text: epilogue.text }] : selectConversationPages(CONVERSATIONS[id] ?? [], context);
     this.index = Math.max(0, Math.min(this.pages.length - 1, initialPage));
+    if (this.pages.some(p => p.heartbeat && p.heartbeat.sound !== false)) prepareSe('sigil');
+    if (this.pages.some(p => p.backgroundTransition?.type === 'rewind' && p.backgroundTransition.rewindSound !== false))
+      prepareSe(TURN_REWIND_SE);
     const initialMusic = epilogue ? undefined : initialBgm !== undefined ? initialBgm : conversationBgm(id, this.pages, this.index);
     if (initialMusic !== undefined) void BGM.play(initialMusic, initialBgm !== undefined);
     this.musicPageIndex = this.index;
@@ -92,7 +108,9 @@ export class ConversationWindow {
     this.root = scene.add.container(0, 0).setDepth(5500);
     const input = scene.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x000000, 0).setInteractive();
     this.backgroundShade = scene.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x000000, 1).setAlpha(0);
-    this.root.add([input, this.backgroundShade]);
+    this.scenery = scene.add.container(0,0);
+    this.matte = scene.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0).setVisible(false);
+    this.root.add([this.matte, this.scenery, input, this.backgroundShade]);
     this.surface = new ConversationSurface(scene, Boolean(originalPortrait), {
       enabled: () => this.ready && !this.done && !this.blocked() && !this.log,
       mode: mode => this.setPlaybackMode(mode),
@@ -137,6 +155,7 @@ export class ConversationWindow {
 
   private setPlaybackMode(mode: NovelPlaybackMode): void {
     if (mode !== 'off' && (!this.ready || this.done || this.blocked())) return;
+    if (mode === 'skip') this.syncedAudio?.abort();
     this.playback.setMode(mode);
     setSceneFastForward(this.scene, mode === 'skip');
     this.surface.setPlayback(mode, 0);
@@ -144,6 +163,7 @@ export class ConversationWindow {
 
   private updatePlayback(): void {
     if (this.done) return;
+    if (this.syncedAudio && this.controls.skipping) this.syncedAudio.abort();
     this.surface.update();
     const now = this.scene.game.loop.now;
     const ready = this.ready && !this.blocked() && !this.hidden && !this.log
@@ -192,7 +212,7 @@ export class ConversationWindow {
   }
 
   private open(): void {
-    this.playPageSound();
+    this.startPagePresentation();
     this.surface.setOpeningProgress(0);
     this.window.setVisible(true);
     const opening = { fraction: 0 };
@@ -231,7 +251,17 @@ export class ConversationWindow {
       this.hideSmog = undefined;
     }
     if (this.log) this.openLog();
+    const entering = this.backgroundPageIndex !== this.index;
+    if(entering){
+      this.syncedAudio?.abort();
+      this.syncedAudio = (page.heartbeat || page.backgroundTransition?.type === 'rewind') &&
+        this.playback.mode !== 'skip' && !this.controls.skipping ? new AbortController() : undefined;
+      this.stopPageEffects?.();
+      this.stopPageEffects=undefined;
+    }
+    const previous=this.background;
     this.refreshBackground(page);
+    if(!entering && this.stopPageEffects) return;
     this.portrait?.destroy(true); this.portrait = undefined;
     const file = page.portrait;
     const key = file?.endsWith(CHARACTER_IMAGE_EXTENSION) ? file.slice(0, -CHARACTER_IMAGE_EXTENSION.length) : file;
@@ -247,6 +277,16 @@ export class ConversationWindow {
       this.restorePortrait?.();
       this.restorePortrait = undefined;
     }
+    if(entering && (page.heartbeat || page.pageMotion || page.pageFlash)){
+      // The first page is prepared behind the opening fade. Start its clock with the SE.
+      this.startPageEffects=()=>{
+        this.stopPageEffects=playPageEffects(this.scene,this.scenery,previous,this.background,this.portrait,page,
+          [SE_FILES.sigil].flat(), cue => {
+            if (this.syncedAudio && this.playback.mode !== 'skip' && !this.controls.skipping)
+              playSyncedSe('sigil', cue, this.syncedAudio.signal);
+          });
+      };
+    }
   }
 
   private refreshBackground(page: ConversationPage): void {
@@ -261,24 +301,30 @@ export class ConversationWindow {
     if (file && this.scene.textures.exists(conversationBackgroundTextureKey(file))) {
       this.background = fitBackground(this.scene.add.image(SCREEN_CENTER_X, SCREEN_CENTER_Y, conversationBackgroundTextureKey(file)),
         file, 'conversation:' + this.id, SCREEN_WIDTH, SCREEN_HEIGHT);
-      this.root.addAt(this.background, 0);
+      this.scenery.addAt(this.background, 0);
     }
+    this.matte.setVisible(!!this.background);
     const config = page.backgroundTransition ?? { type: 'crossfade' };
     const options = backgroundTransitionSettings(config);
     if (previous && this.background && options.totalDuration > 0) {
       this.ready = false;
       this.window.setVisible(options.showText && !this.hidden);
-      this.backgroundTransition = transitionConversationBackground(this.scene, this.root, previous, this.background, config, () => {
+      this.backgroundTransition = transitionConversationBackground(this.scene, this.scenery, previous, this.background, config, () => {
         this.backgroundTransition = undefined;
         if (this.done) return;
         this.window.setVisible(!this.hidden);
         this.playback.page(this.pageEntry(this.pages[this.index]).text);
         this.ready = true;
+      }, cue => {
+        if (this.syncedAudio && this.playback.mode !== 'skip' && !this.controls.skipping)
+          playSyncedSe(TURN_REWIND_SE, cue, this.syncedAudio.signal);
       });
     } else previous?.destroy();
   }
 
-  private playPageSound(): void {
+  private startPagePresentation(): void {
+    this.startPageEffects?.();
+    this.startPageEffects=undefined;
     const page = this.pages[this.index];
     if (!page?.se?.length || this.playback.mode === 'skip' || this.controls.skipping) return;
     playSe(page.se.map(sound => ({ sound, durationMs: page.seDurationMs })));
@@ -289,7 +335,7 @@ export class ConversationWindow {
     if (this.log) return;
     if (this.hidden) { this.setHidden(false); return; }
     if (this.index + 1 >= this.pages.length) this.close();
-    else { this.index++; this.refresh(); this.playPageSound(); }
+    else { this.index++; this.refresh(); this.startPagePresentation(); }
   }
 
   snapshot(): { conversationId: string; pageIndex: number; page: ConversationPage | undefined } {
@@ -298,6 +344,8 @@ export class ConversationWindow {
 
   private close(): void {
     this.ready = false;
+    this.syncedAudio?.abort();
+    this.syncedAudio = undefined;
     if (this.presentation && this.shade) {
       this.shade.setVisible(true).setAlpha(0);
       this.tween = this.scene.tweens.add({ targets: this.shade, alpha: 1, duration: this.presentation.fadeOutDuration, ease: 'Linear', onComplete: () => this.dispose(true) });
@@ -312,6 +360,9 @@ export class ConversationWindow {
     this.done = true; this.ready = false;
     this.tween?.stop();
     this.dimTween?.stop();
+    this.startPageEffects=undefined;
+    this.syncedAudio?.abort();
+    this.stopPageEffects?.();
     this.backgroundTransition?.cancel();
     this.backgroundTransition = undefined;
     this.setPlaybackMode('off');

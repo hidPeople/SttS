@@ -6,6 +6,7 @@ import { audioGain, USER_SETTINGS } from '../models/userSettings';
 const layers = (take: SoundTake) => typeof take === 'string' ? [{ sound: take }] : take;
 // Shared only by consecutive enemy actions in one turn using the same choices array.
 export type IntentSoundHistory = { choices: readonly SoundTake[]; lastIndex?: number };
+type SyncedPlayback = { file?: string; rate: number; offset: number };
 type Schedule = (delayMs: number, callback: () => void) => { remove(): void };
 
 /** The BGM host owns the context, including browser unlock and pause on blur. */
@@ -31,9 +32,9 @@ export class SoundEffects {
     for (const key of ['titleNeon', 'newGameStroke', 'hover', 'confirm', 'back', 'menu'] as const) void this.buffer(key);
   }
 
-  private buffer(key: SoundEffect, loop?: IntentLoop): Promise<AudioBuffer | undefined> {
+  private buffer(key: SoundEffect, loop?: IntentLoop, selected?: string): Promise<AudioBuffer | undefined> {
     const files = SE_FILES[key];
-    const name = typeof files === 'string' ? files : files[Math.floor(Math.random() * files.length)];
+    const name = selected ?? (typeof files === 'string' ? files : files[Math.floor(Math.random() * files.length)]);
     const cacheKey = loop ? key + ':loop:' + name : name;
     let pending = this.buffers.get(cacheKey);
     if (!pending) {
@@ -53,6 +54,13 @@ export class SoundEffects {
       this.buffers.set(cacheKey, pending);
     }
     return pending;
+  }
+
+  prepare(take: SoundTake): void {
+    if (!this.output.gain.value) return;
+    for (const { sound } of layers(take)) {
+      for (const file of [SE_FILES[sound]].flat()) void this.buffer(sound, undefined, file);
+    }
   }
 
   private track(source: AudioBufferSourceNode, level: GainNode, signal?: AbortSignal): void {
@@ -120,9 +128,9 @@ export class SoundEffects {
       (this.pendingPlays > 0 || this.activeLoops.size > 0 || this.context.currentTime < this.playingUntil);
   }
 
-  async play(cue: SoundCue, gain = 1, signal?: AbortSignal, history?: IntentSoundHistory, stopOnAbort = false): Promise<number | undefined> {
+  async play(cue: SoundCue, gain = 1, signal?: AbortSignal, history?: IntentSoundHistory, stopOnAbort = false, sync?: SyncedPlayback): Promise<number | undefined> {
     const ctx = this.context;
-    if (this.exclusive || ctx.state !== 'running' || !this.output.gain.value) return;
+    if (signal?.aborted || this.exclusive || ctx.state !== 'running' || !this.output.gain.value) return;
     const generation = this.generation;
     let take: SoundTake | undefined;
     let index: number | undefined;
@@ -144,37 +152,44 @@ export class SoundEffects {
     const at = ctx.currentTime;
     const elapsed = (at - (this.last.get(group) ?? -Infinity)) * 1000;
     // Coalesce same-frame events, but keep intentional layers on one shared clock.
-    const repeat = repeatVolume(mix, elapsed);
+    const repeat = sync ? 1 : repeatVolume(mix, elapsed);
     if (repeat === undefined) return;
-    this.last.set(group, at);
+    if (!sync) this.last.set(group, at);
     this.pendingPlays++;
     let buffers: (AudioBuffer | undefined)[];
     try {
-      buffers = await Promise.all(parts.map(layer => this.buffer(layer.sound)));
+      buffers = await Promise.all(parts.map(layer => this.buffer(layer.sound, undefined, sync?.file)));
     } finally {
       if (generation === this.generation) this.pendingPlays--;
     }
     const now = ctx.currentTime;
-    if (generation !== this.generation || signal?.aborted || ctx.state !== 'running' || now - at > 0.18 || !this.output.gain.value) return;
+    if (generation !== this.generation || signal?.aborted || ctx.state !== 'running' || (!sync && now - at > 0.18) || !this.output.gain.value) return;
     let durationMs = 0;
     parts.forEach((layer, i) => {
       const buffer = buffers[i];
       if (!buffer) return;
+      const rate = sync?.rate ?? 1;
+      const offset = sync ? (sync.offset / 1000 + (now - at)) * rate : 0;
+      const delay = (layer.delayMs ?? 0) / 1000;
+      const skip = Math.max(0,offset-delay);
+      const start = now + Math.max(0,delay-offset) / rate;
+      const limit = Math.min(buffer.duration, (layer.durationMs ?? Infinity) / 1000);
+      if (skip >= limit) return;
+      const duration = (limit-skip) / rate;
       const source = ctx.createBufferSource();
       source.buffer = buffer;
+      if (sync) source.playbackRate.value = rate;
       const level = ctx.createGain();
       level.gain.value = gain * repeat * (SE_MIX[layer.sound]?.gain ?? 1) * (layer.gain ?? 1);
       source.connect(level).connect(this.output);
       this.track(source, level, stopOnAbort ? signal : undefined);
-      const delay = layer.delayMs ?? 0;
-      const start = now + delay / 1000;
-      const duration = Math.min(buffer.duration, (layer.durationMs ?? Infinity) / 1000);
-      if (duration < buffer.duration) {
+      if (limit < buffer.duration) {
         level.gain.setValueAtTime(level.gain.value, start + Math.max(0, duration - 0.08));
         level.gain.linearRampToValueAtTime(0, start + duration);
-        source.start(start, 0, duration);
-      } else source.start(start);
-      durationMs = Math.max(durationMs, delay + duration * 1000);
+        source.start(start, skip, limit-skip);
+      } else if (skip) source.start(start, skip);
+      else source.start(start);
+      durationMs = Math.max(durationMs, Math.max(0,delay-offset) * 1000 / rate + duration * 1000);
     });
     if (durationMs > 0) {
       this.playingUntil = Math.max(this.playingUntil, now + durationMs / 1000);
@@ -232,6 +247,15 @@ export function beginExclusiveSe(cue: SoundCue): (() => void) | undefined {
 
 export function playSe(cue?: SoundCue, gain = 1, history?: IntentSoundHistory): void {
   if (cue) void player?.play(cue, gain, undefined, history);
+}
+
+export function prepareSe(take: SoundTake): void {
+  player?.prepare(take);
+}
+
+/** Only paired animation cues use elapsed media time to compensate for decoding. */
+export function playSyncedSe(take: SoundTake, sync: SyncedPlayback, signal: AbortSignal): void {
+  void player?.play(take, 1, signal, undefined, true, sync);
 }
 
 /** Cancel both a pending decode and an already audible short UI cue. */

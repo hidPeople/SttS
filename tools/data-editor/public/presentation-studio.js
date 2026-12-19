@@ -1,3 +1,4 @@
+import { paletteValue } from './field-policy.js';
 import {child,lineText} from './conversation-fields.js';
 import {literal} from './sprite-values.js';
 import {numericPolicy} from './field-policy.js';
@@ -48,15 +49,14 @@ const captions={
     PLAYER_PORTRAIT_FLASH:['ダメージ','絶頂の色と共通の点滅設定'],
     BLOCK_PRESENTATION:['獲得','完全防御','破壊','立ち絵の反射','盾と縁取り'],
 };
-const colourKeys=new Set(['shieldFill','shieldEdge','highlight','color']);
 function inputField(o,container,node,key,title,changed,assetNames){
     const wrap=el('label',title,'cv-field'),input=el(assetNames?'select':'input');
     const value=node.value, numeric=typeof value==='number';
-    const color=numeric?(o.group==='CARD_CATEGORY_COLORS'||o.group==='CONVERSATION_THEMES'||colourKeys.has(key)||key.endsWith('Color')):/^#[0-9a-f]{6}$/i.test(value);
+    const color=paletteValue(node,key,o.group);
     const output=el('output');
     wrap.append(input);container.append(wrap);
     if(color){
-        input.type='color';input.value=hex(value);output.textContent=input.value;wrap.append(output);
+        input.type='color';input.value=color;output.textContent=input.value;wrap.append(output);
     }else if(assetNames){
         for(const item of new Set([value,...assetNames]))input.add(new Option(item,item));
         input.value=value;

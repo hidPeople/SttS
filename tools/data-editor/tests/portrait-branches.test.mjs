@@ -191,3 +191,14 @@ test('imports only the chosen PNG, preserves bytes, builds a thumbnail and rejec
   assert.ok(!(await fs.readdir(folder)).includes(matchingPreview.filenames[0]));
   await assert.rejects(register('const CHARACTER_PORTRAITS = { P_normal_A_play_1: {} };'), /未登録/);
 });
+
+import {factorLabel} from '../public/portrait-branches.js';
+test('factor buttons show one language at a time and never lose threshold distinctions',()=>{
+  const refs={statuses:[{key:'Aftershocks',label:'絶頂余韻',english:'Orgasm Aftershocks'}]};
+  const t={group:'statuses',base:'Aftershocks',operator:'gte',value:5};
+  assert.equal(factorLabel(t,refs),'絶頂余韻 ≥5');
+  assert.equal(factorLabel(t,refs,true),'Orgasm Aftershocks ≥5');
+  assert.equal(factorLabel({group:'connections',base:'hasInserted'},refs),'挿入中');
+  assert.equal(factorLabel({group:'percentComparisons',base:'EPReserve',operator:'lt',value:30},refs),'快感値下限 <30%');
+  assert.equal(factorLabel({group:'events',base:'Future'},refs),'Future');
+});

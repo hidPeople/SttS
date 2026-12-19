@@ -83,7 +83,9 @@ exampleWarning: [
 
 ## 背景を切り替えながら揺らす
 
-演出指定がある場合は切り替え先ページの `backgroundTransition` に書きます。下からギザギザの境界を走らせる場合は `type: 'jaggedPan'`、暗転後に下から明るくする場合は `type: 'wake'` を使います。上下に切り取り余白のある画像なら、振動だけを `{ type: 'cut', shakeDurationMs: 700, shakePattern: 'bounce' }` のように指定できます。振動開始は `shakeStartMs`、長さは `shakeDurationMs` で、切り替え時間 `duration` とは独立です。振動の形は通常の上下動（smooth、省略可）、沈んで上端で震える動き（tremble）、2回跳ねる動き（bounce）から選びます。
+意識消失は `backgroundTransition.type` の `faint`、時戻しは `rewind`、左右振動は `shakePattern: 'horizontal'` を使えます。鼓動 `heartbeat`、点滅 `pageFlash`、呼吸・痙攣・斜め突き上げ `pageMotion` は独立したページ項目で併用できます。各 delayMs はページ表示からの時間です。依頼がある場合だけ指定してください。鼓動の心音と時戻しの発動音・時計音は自動で同期し、`se` への重複指定は不要です。無音で演出する場合は `heartbeat.sound` または `backgroundTransition.rewindSound` を `false` にします。
+
+背景の演出指定がある場合は切り替え先ページの `backgroundTransition` に書きます。下からギザギザの境界を走らせる場合は `type: 'jaggedPan'`、暗転後に下から明るくする場合は `type: 'wake'` を使います。上下に切り取り余白のある画像なら、振動だけを `{ type: 'cut', shakeDurationMs: 700, shakePattern: 'bounce' }` のように指定できます。振動開始は `shakeStartMs`、長さは `shakeDurationMs` で、切り替え時間 `duration` とは独立です。振動の形は通常の上下動（smooth、省略可）、沈んで上端で震える動き（tremble）、2回跳ねる動き（bounce）から選びます。
 
 ## 最終ページを暗くする
 

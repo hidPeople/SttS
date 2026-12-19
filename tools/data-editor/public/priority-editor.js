@@ -2,7 +2,7 @@ import { literal } from './sprite-values.js';
 import { child,patchFields } from './conversation-fields.js';
 import { arraySource, sourceValue } from './source-format.js';
 
-const names={Death:'死亡',hasInserted:'挿入中',hasIntruded:'侵入中',hover:'ホバー',HPdamage:'ダメージ',EPdamage:'快感値上昇',
+export const factorNames={Death:'死亡',hasInserted:'挿入中',hasIntruded:'侵入中',hover:'ホバー',HPdamage:'ダメージ',EPdamage:'快感値上昇',
     AftershockBreath:'余韻消費',orgasm:'絶頂',EPReserve:'快感値下限',Desire:'欲求',Battered:'満身創痍',Invasion:'侵襲',Infestation:'寄生'};
 const schemaNames={states:'PortraitState',connections:'PortraitConnection',events:'PortraitEvent',percentComparisons:'PortraitPercentStat',interactions:'PortraitInteraction'};
 
@@ -77,7 +77,7 @@ export function priorityEditor(host,model,root,refs,groupNames,write) {
     const taken=new Set(groups.flatMap(g=>g.factors));
     groups.forEach(({type,factors},row)=>{
         const choices=refs[type]??refs[type==='states'?'playerStates':'']??[];
-        const name=id=>names[id]??choices.find(c=>c.key===id)?.label??id;
+        const name=id=>factorNames[id]??choices.find(c=>c.key===id)?.label??id;
         const def=Object.values(model.schemas).find(s=>s.name===schemaNames[type]);
         const options=(def?.values??(type==='interactions'?['hover']:choices.map(c=>c.key))).filter(id=>!taken.has(id));
         const line=el('div',null,'priority-row');

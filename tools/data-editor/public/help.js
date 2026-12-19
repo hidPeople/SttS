@@ -513,6 +513,21 @@ const ribbonHelp = {
     betweenEjections: '敵の1回目と2回目の放出の間に残す収縮の振幅（0～1）。',
 };
 export function explain(key, schema, property, declaration, caption=key) {
+    if(declaration==='CONVERSATIONS'){
+        const text={
+            rewindSound:'時戻しの開始時に発動音と時計音を再生。省略時は有効。長さを変えると音の速度も連動。',
+            sound:'鼓動の各周期に心音を同期。省略時は有効。ページ先頭の効果音とは別に設定。',
+            heartbeat:'独立した二拍の拡大・ぼかしと周辺光。回数を0にするとページ送りまで継続。',
+            pageFlash:'戦闘と同じ色で点滅。対象を省略すると立ち絵がある場合は立ち絵、ない場合は背景。',
+            pageMotion:'呼吸、上端での痙攣、斜め突き上げ。時間0はページ送りまで継続。',
+            strength:'揺れ幅の倍率。1が標準。',zoom:'一拍目の最大倍率。1で拡大なし。',blur:'鼓動の頂点のぼかし幅（px）。0で無効。',
+            delayMs:'ページ表示から開始までの待ち時間（ms）。別の演出の待ち時間は加算しません。',
+            cycleMs:'1周期の長さ（ms）。鼓動は二拍で1周期です。',
+            shakeDurationMs:'背景を揺らす長さ（ms）。上下は切り取りの余白内で移動し、左右は端を黒で埋めます。',
+            shakePattern:'smoothは上下、horizontalは左右、trembleは上端で震える軌道、bounceは2回バウンド。',
+        }[key];
+        if(text)return text;
+    }
     if (declaration === 'ENEMY_AFTERSHOCKS_OVERLOAD' && key === 'effect') return 'この敵に付与する状態。敵に付与可能なものを選んでください。';
     if (declaration === 'ENEMY_AFTERSHOCKS_OVERLOAD' && key === 'stacks') return '付与数は1以上の整数。誘惑などのターン制の状態はターン数です。';
     const specific = declaration === 'TITLE_VOICES' ? ({

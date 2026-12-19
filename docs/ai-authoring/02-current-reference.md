@@ -363,6 +363,9 @@ export interface ConversationPage {
     smogSettings?: ConversationSmogSettings;
     backgroundDim?: number;
     background?: string;
+    heartbeat?: ConversationHeartbeat;
+    pageMotion?: ConversationMotion;
+    pageFlash?: ConversationTint;
     backgroundTransition?: ConversationBackgroundTransition;
 }
 ```
@@ -386,15 +389,49 @@ export interface ConversationEventMetadata {
 
 ```ts
 export interface ConversationBackgroundTransition {
-    type: 'cut' | 'crossfade' | 'radial' | 'flash' | 'pageTurn' | 'fade' | 'blink' | 'jaggedPan' | 'wake';
+    type: 'cut' | 'crossfade' | 'radial' | 'flash' | 'pageTurn' | 'fade' | 'blink' | 'jaggedPan' | 'wake' | 'faint' | 'rewind';
+    delayMs?: number;
+    rewindSound?: boolean;
     duration?: number;
-    shakePattern?: 'smooth' | 'tremble' | 'bounce';
+    shakePattern?: 'smooth' | 'horizontal' | 'tremble' | 'bounce';
     shakeStartMs?: number;
     shakeDurationMs?: number;
     showText?: boolean;
     originX?: number;
     originY?: number;
     feather?: number;
+}
+```
+
+```ts
+export interface ConversationHeartbeat {
+    sound?: boolean;
+    delayMs?: number;
+    cycleMs?: number;
+    count?: number;
+    zoom?: number;
+    blur?: number;
+    vignette?: 'dark' | 'red' | 'pink' | 'white' | 'none';
+}
+```
+
+```ts
+export interface ConversationMotion {
+    pattern: 'breath' | 'tremor' | 'thrust';
+    target?: 'portrait' | 'background' | 'both';
+    delayMs?: number;
+    durationMs?: number;
+    strength?: number;
+}
+```
+
+```ts
+export interface ConversationTint {
+    type: 'damage' | 'pleasure';
+    target?: 'portrait' | 'background' | 'both';
+    delayMs?: number;
+    count?: number;
+    cycleMs?: number;
 }
 ```
 
@@ -497,7 +534,7 @@ export type RelicDefinitionInput = {
 
 ```ts
 const CONVERSATION_TRANSITIONS = {
-    durations: { crossfade: 200, radial: 1800, flash: 1800, pageTurn: 700, fade: 650, blink: 800, jaggedPan: 320, wake: 1250 },
+    durations: { crossfade: 200, radial: 1800, flash: 1800, pageTurn: 700, fade: 650, blink: 800, jaggedPan: 320, wake: 1250, faint: 1600, rewind: 1950 },
     showText: true,
     originX: 0.5,
     originY: 0.5,
@@ -2028,25 +2065,25 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 
 ## 参照元と更新
 
-ソース指紋: `dab81146ff543f2c63aa3a31aca199404e7dbc72aaf74bcb3887fff8c68e120f`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `63d3349c2324e1211d792badfe714efd3910ebc5ba55e9458bba1211f22c52a8`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
 | 参照元 | SHA256 |
 | --- | --- |
 | docs/manual/assets.md | 4389cc9b86510180a7388eb5347e7c7669efa745c39db3d502fe00930a818783 |
-| docs/manual/audio.md | 5f4626e05f07363043139e05961d67c2927a5c2b65608b6facd189b7e483a0b9 |
+| docs/manual/audio.md | dd26696f512f432f9d364277142daa677cc14b46ca40c2d27c16103140618e49 |
 | docs/manual/cards.md | 77405f179d242703f23d326bbf402ed4b21a23b1e42defafc8a6329847424327 |
 | docs/manual/combatants.md | d7a1d971af2a04667c483b76ae8c7884b8a1c6a25ece0b874c0026a85ce4e195 |
-| docs/manual/editor.md | 9911c60cbed2b15175049b979f943dffc001940359ce50cc902b00a18518e346 |
+| docs/manual/editor.md | 10c71aef4b3bbf1019979c2eb4f3408005f1b5fe241e92c39bb0a5706f8b1254 |
 | docs/manual/effects.md | 810ad3f899d415d919382a85fa9ed3340cbb80d6e425a99e73d6c4e493e7d049 |
-| docs/manual/events.md | 3ceba6c70534ec7174a696e68145a94eb95eb675fb5518e8d58085fef64571dd |
+| docs/manual/events.md | dd5f5a81036f4dacd92909d2dd3cbacc3467d0286039d0838aa55ca76b9313a0 |
 | docs/manual/presentation.md | 3bbe87439ceb432abfb7366d4c632f702815e1b67de673fc2391378440f18895 |
 | src/data/bgm.ts | 28fd5367393b9759400a36da7b576ab5de746ae2c6298cb7d753aeb7486da460 |
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
 | src/data/cards.ts | 1cacb61809d18f342ddec7829246d415799032202fbcfc010828983814ed4281 |
-| src/data/conversationTransitions.ts | ead09fda66fab1cf800ece6feaca84330658d86766d337f675a04881c04b94d7 |
-| src/data/conversations.ts | 8a6545f2d26c9cb601cfea0f822d7afaa7dc7d0a6b5b0042be6283363ecfd937 |
+| src/data/conversationTransitions.ts | 21f84b03ca5fcb1e0a2fe024c09a9a51c40d33746a0c64793d5c8cc9a3fd36ee |
+| src/data/conversations.ts | f61340632f37136478d853ae59295180d7d2bd22a431ba8f8c64efe0b77cd4b1 |
 | src/data/effectBuilders.ts | 1c66e0d98066d302a452b79acbe2232c3e903f5b39e560105a31aa2717b7a63c |
 | src/data/enemies.ts | 0b8fb7e11a6a4d60223cf7ef24c04ca7f1bb2a599aca3597b93d61a492914a47 |
 | src/data/eventBattles.ts | 42b1e741e7974ca1f7b7c99a008c3eed5eed609a5f98817736c40232735af07b |
@@ -2070,4 +2107,4 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | src/scenes/BattleScene.ts | 6603fd8fb543a31157bdc1c9cf48a5059ab69fcd0e2c333a7096123d0d7fccf6 |
 | src/scenes/DefeatEventScene.ts | bbd1968bff682e83ba2a4b27ee4a953b22a5d2305de795cea8e6775a64138229 |
 | src/ui/battleLogStyle.ts | ff5526c7c6a9d7b3a712f394076fd35949b1ffd68782d8df12f269177756d88c |
-| src/ui/conversation.ts | 31e545f22c6d7bf6c0ece8446e587486c6c9c863d36caf73f6ad0bbdd3812f00 |
+| src/ui/conversation.ts | 35230e7c62e140e403da70ff32eb23419b3567234c5729d377fb48c1f07dc061 |

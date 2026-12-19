@@ -19,14 +19,17 @@ const logic=load('src/models/conversationTransition.ts',{'../data/conversationTr
 const style=data.CONVERSATION_TRANSITIONS;
 async function harness(type,mode='crop',extras={}) {
     const sounds=[], fog=[],draws=[], controls=new Map();
-    const ctx={translate(x,y){fog.push({x,y});},rotate(){},fillRect(){},save(){},restore(){},drawImage(img,x,y){draws.push({src:decodeURIComponent(img.src),x,y});}};
+    const ctx={scale(){},beginPath(){},arc(){},moveTo(){},closePath(){},clip(){},translate(x,y){fog.push({x,y});},rotate(){},fillRect(){},save(){},restore(){},drawImage(img,x,y){draws.push({src:decodeURIComponent(img.src),x,y});}};
     const field=()=>({style:{},append(){},replaceChildren(){},getContext:()=>ctx});
     const get=key=>{if(!controls.has(key))controls.set(key,field());return controls.get(key);};
     let tick;
     const {createPreview}=load('tools/data-editor/public/conversation-preview.js',{
         '/shared/conversationTransition.js':logic,'../../../src/models/backgroundFrame.mjs':frames,
         './conversation-fields.js':fields,
-        './sound-library.js':{soundClips:async ids=>ids.map(id=>({id,ms:2200})),playClips:(clips,...args)=>{sounds.push([clips.length,...args]);return ()=>sounds.push('stop');}},
+        './sound-library.js':{conversationSounds:async(_,h,rewind)=>({
+            clock:rewind?[{ms:1881},{ms:4859,durationMs:2250}]:[],files:['sigil-smooth-160'],
+            hearts:h&&h.sound!==false?[{file:'sigil-smooth-160',ms:930,buffer:{}}]:[]
+        }),soundClips:async ids=>ids.map(id=>({id,ms:2200})),playClips:(clips,...args)=>{sounds.push([clips.length,...args]);return ()=>sounds.push('stop');}},
     },{
         document:{createElement:field},Image:class {naturalWidth=1584;naturalHeight=944;async decode(){}},
         requestAnimationFrame:fn=>{tick=fn;return 1;},cancelAnimationFrame:()=>tick=undefined,performance:{now:()=>0}
@@ -101,4 +104,21 @@ test('a page without smoke can explicitly time the reverse exit',async()=>{
     h.fog.length=0;h.seek(110);assert.equal(h.fog.length,2);
     h.fog.length=0;h.seek(450);assert.equal(h.fog.length,0);
     h.preview.dispose();
+});
+
+test('preview keeps page, rewind and repeated heartbeat sounds independent on their common timeline',async()=>{
+    for(const sound of [true,false]){
+        const h=await harness('rewind','crop',{page:{
+            backgroundTransition:{type:'rewind',delayMs:500,duration:975,rewindSound:sound},
+            heartbeat:{sound,delayMs:250,cycleMs:600,count:2,vignette:'none'},
+            se:['walk'],seDurationMs:120
+        }});
+        assert.equal(h.time.max,sound?1625:1475);
+        h.get('[data-play]').onclick();
+        assert.deepEqual(h.sounds,sound?[[2,-1000,2],[1,0,1,120]]:[[1,0,1,120]]);
+        h.tick(249);h.tick(260);h.tick(300);h.tick(850);h.tick(1500);
+        const beats=h.sounds.filter(c=>c.length===3&&c[0]===1);
+        assert.deepEqual(beats,sound?[[1,10,1],[1,0,1]]:[]);
+        h.preview.dispose();
+    }
 });

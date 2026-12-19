@@ -32,7 +32,7 @@ import { installPageSearch } from './page-search.js';
 import { createSpriteChecker } from './sprite-checker.js';
 import { updateSpriteSource } from './sprite-edit.js';
 import { createPortraitAnchorEditor, beginPortraitAnchorDrag, previousPortraitAnchors, portraitDetailRect, zoomPortraitDetail, pointInImage, snapshotPlacement, updatePortraitSource } from './portrait-anchors.js';
-import { numericPolicy, numericWarnings, duplicateIdentifierStarts, updateLiteralModel, isColorField } from './field-policy.js';
+import { numericPolicy, numericWarnings, duplicateIdentifierStarts, updateLiteralModel, paletteValue } from './field-policy.js';
 import { EditorSession } from './editor-session.js';
 import { createPortraitBranches, groupNames } from './portrait-branches.js';
 import { createVoiceReview } from './voice-review.js';
@@ -248,7 +248,7 @@ async function saveLiteral(n, value, wrap, key, context, target) {
     // Update warnings and code without replacing inputs or losing the caret/focus.
     wrap.querySelectorAll(':scope > .warning').forEach(e => e.remove());
     const notes = warning(n, key, context);
-    wrap.querySelector(':scope > .controls > input, :scope > .controls > textarea')?.classList.toggle('warn', notes.length > 0);
+    wrap.querySelector(':scope > .controls > input:not([type=color]), :scope > .controls > textarea')?.classList.toggle('warn', notes.length > 0);
     notes.forEach(note => wrap.append(element('div', note, 'warning')));
     const blank = typeof value === 'string' && !value.trim();
     if (!blank) {
@@ -618,7 +618,8 @@ function field(n, key, context = {}, property, depth = 0) {
     else {
         const controls = element('div', undefined, 'controls');
         const voiceRequirement = declaration === 'BASE_VOICE_PROFILES' && key === 'requires';
-        const options = voiceRequirement && schema(n)?.kind === 'union'
+        const palette = paletteValue(n,key,declaration);
+        const options = palette ? [] : voiceRequirement && schema(n)?.kind === 'union'
             ? schema(n).variants.flatMap(id => model.schemas[id]?.values ?? [])
             : s.kind === 'enum' ? s.values : refs(key);
         if (voiceRequirement && property && n.kind === 'string')
@@ -662,21 +663,6 @@ function field(n, key, context = {}, property, depth = 0) {
                 if (structural) guard(action); else queueLiteral(action, wrap, n, target, raw);
             };
             controls.append(input);
-            if (isColorField(key, declaration)) {
-                const color = element('input');
-                color.type = 'color';
-                const syncColor = () => {
-                    const value = input.valueAsNumber;
-                    if (Number.isInteger(value) && value >= 0 && value <= 0xffffff)
-                        color.value = '#' + value.toString(16).padStart(6, '0');
-                };
-                syncColor();
-                input.addEventListener('input', syncColor);
-                color.setAttribute('aria-label', `${key} の色`);
-                color.oninput=()=>activeStudio?.preview?.(n,parseInt(color.value.slice(1),16));
-                color.onchange = () => guard(() => replace(n, `0x${color.value.slice(1)}`));
-                controls.append(color);
-            }
         }
         else if (n.kind === 'boolean') {
             input = element('select');
@@ -699,17 +685,6 @@ function field(n, key, context = {}, property, depth = 0) {
                 else queueLiteral(() => saveLiteral(n, value, wrap, key, context, target), wrap, n, target, value);
             };
             controls.append(input);
-            if(/^#[\da-f]{6}$/i.test(n.value)){
-                const picker=element('input');picker.type='color';picker.value=n.value;
-                picker.setAttribute('aria-label',key+' の色');
-                input.oninput=()=>{
-                    if(/^#[\da-f]{6}$/i.test(input.value))picker.value=input.value;
-                    activeStudio?.preview?.(n,input.value);
-                };
-                picker.oninput=()=>{input.value=picker.value;input.oninput();};
-                picker.onchange=()=>{input.value=picker.value;input.onchange();};
-                controls.append(picker);
-            }
         }
         else {
             input = element('input');
@@ -718,6 +693,26 @@ function field(n, key, context = {}, property, depth = 0) {
             input.onchange = () => guard(() => replace(n, input.value));
             controls.append(input);
             wrap.append(element('p', '参照・計算式です。式を保持して編集できます。型チェックで整合性を確認します。', 'hint'));
+        }
+        if(palette){
+            const picker=element('input');
+            picker.type='color';picker.value=palette;
+            picker.setAttribute('aria-label',key+' の色');
+            const numeric=n.kind==='number';
+            input.oninput=()=>{
+                const value=numeric?input.valueAsNumber:input.value;
+                const hex=paletteValue({...n,value},key,declaration);
+                if(hex)picker.value=hex;
+                if(!numeric)activeStudio?.preview?.(n,value);
+            };
+            const sync=()=>{
+                const value=numeric?parseInt(picker.value.slice(1),16):picker.value;
+                input.value=String(value);
+                activeStudio?.preview?.(n,value);
+            };
+            picker.oninput=sync;
+            picker.onchange=()=>{sync();input.onchange();};
+            controls.prepend(picker);
         }
         if (failedLiterals.has(n)) input.value = failedLiterals.get(n).value;
         if (notes.length)
@@ -825,7 +820,40 @@ function flavorTable(n, context, depth) {
 async function askKey(n, suggested) { const name = window.prompt('登録キーを入力してください（同じ種類の中で一意）', suggested); if (name === null)
     return null; if (!name.trim())
     throw Error('登録キーが空です。'); return name; }
-function renderTabs() { const tabs = $('tabs'); tabs.replaceChildren(); for (const f of catalog.files) {
+$('draft-close').onclick=()=>$('draft-dialog').close();
+$('draft-list').onclick=async()=>{
+    const box=$('draft-items'),dialog=$('draft-dialog');
+    box.textContent='下書きを確認しています…';
+    dialog.showModal();
+    try{
+        await literalQueue;
+        const pages=await api('draft-pages');
+        box.replaceChildren();
+        let last;
+        for(const page of pages){
+            const {file,declaration,key,kind}=page;
+            if(file!==last){
+                const stem=file.split('/').at(-1).replace(/\.ts$/,'');
+                box.append(element('strong',(labels[stem]??stem)+' · '+file));
+                last=file;
+            }
+            const name=declaration?outlineTitle(declaration):file;
+            const item=key?entryTitle(declaration,key,key,catalog.refs):'';
+            const b=navigationButton('［'+kind+'］ '+name+(item?' › '+item:''),async()=>{
+                await openSearchPage(page);
+                dialog.close();
+            });
+            b.title=key??name;
+            box.append(b);
+        }
+        if(!pages.length)box.textContent='未適用の下書きはありません。';
+    }catch(error){box.textContent=error.message;}
+};
+function renderTabs() {
+    const dirty=catalog.files.filter(f=>f.dirty).length;
+    $('draft-list').textContent=dirty?'下書き '+dirty+'ファイル':'下書き一覧';
+    $('draft-list').classList.toggle('has-changes',dirty>0);
+    const tabs = $('tabs'); tabs.replaceChildren(); for (const f of catalog.files) {
     const stem = f.file.split('/').at(-1).replace('.ts', '');
     tabs.append(navigationButton(`${labels[stem] ?? stem}${f.dirty ? ' ●' : ''}${f.conflict ? ' ⚠' : ''}`, async () => { confirmCodeNavigation(); await load(f.file); }, file === f.file && $('portrait-branches').hidden && $('voice-review').hidden && $('background-frames').hidden ? 'active' : ''));
     if (stem === 'battlePresentation') tabs.append(navigationButton('背景・スチル', openBackgroundFrames, $('background-frames').hidden ? '' : 'active'));

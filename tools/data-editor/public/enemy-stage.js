@@ -1,3 +1,4 @@
+import {spriteCount,spriteTravel} from '../../../src/models/presentationMath.mjs';
 import {portraitGameRect} from './portrait-preview.js';
 import {portraitAnchorPositions} from './portrait-anchors.js';
 import {spriteValues,literal,portraitValues} from './sprite-values.js';
@@ -6,6 +7,7 @@ import {soundClips,playClips} from './sound-library.js';
 
 const sheet=(model,group,key)=>spriteValues(child(model.declarations.find(d=>d.name===group)?.node,key),model);
 const images=new Map();
+const viewScale=202/720;
 function image(file){
     if(!file)return;
     if(!images.has(file)){
@@ -35,7 +37,7 @@ async function stagePortrait(readModel,api){
     const [poses,layout,ep]=await Promise.all([readModel('characterPortraits'),api('portrait-preview'),readModel('epPresentation')]);
     const pose=portraitValues('Succubus_normal_idle_1',poses);
     const img=await image(pose.source);
-    const scale=202/layout.height;
+    const scale=viewScale;
     const rect=img?portraitGameRect(img,pose,layout):null;
     const {x,y}=layout.player;
     const fit=r=>({x:118+(r.x-x)*scale,y:r.y*scale,width:r.width*scale,height:r.height*scale});
@@ -47,8 +49,10 @@ async function stagePortrait(readModel,api){
     return {img,rect:rect&&fit(rect),points,scales};
 }
 export function enemyStage(host,readModel,api){
-    host.innerHTML='<canvas width="610" height="238"></canvas><div class="cv-line"><button class="primary">▶ 演出を再生</button><button>失敗時</button><button>停止</button><label><input type="checkbox" checked> 効果音</label></div><small></small>';
+    host.innerHTML='<canvas width="1830" height="714"></canvas><div class="cv-line"><button class="primary">▶ 演出を再生</button><button>失敗時</button><button>停止</button><label><input type="checkbox" checked> 効果音</label></div><small></small>';
     const canvas=host.querySelector('canvas'),ctx=canvas.getContext('2d'),note=host.querySelector('small'),sound=host.querySelector('input');
+    // Draw near the native sprite resolution even when the preview is enlarged.
+    ctx.scale(canvas.width/610,canvas.height/238);
     const [play,fail,stop]=host.querySelectorAll('button');
     let revision=0,request,ticket,info,rest,models,portrait;
     const playing=[],delays=[];
@@ -72,7 +76,7 @@ export function enemyStage(host,readModel,api){
             ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.stroke();
             ctx.fillStyle='#ffbdd5';ctx.fillText(part,p.x+22,p.y+6);
         }
-        if(img)drawFrame(ctx,actor,img,460+dx,102,ms,Math.min(1.6,198/actor.displayHeight));
+        if(img)drawFrame(ctx,actor,img,460+dx,102,ms,viewScale);
         else ctx.fillText(info.fallback,460,105);
     }
     async function run(start,failed=false){
@@ -101,16 +105,20 @@ export function enemyStage(host,readModel,api){
             const fx=defs[a.type];if(!fx?.spriteIds?.length)continue;
             const {x,y,scale}=stagePlacement(portrait.points,a.part,portrait.scales,a.target==='player');
             cue(a.sound,at);
-            const count=fx.count?Math.min(fx.count.max,Math.max(1,Math.ceil(a.amount/fx.count.amountPerSprite))):1;
+            const count=spriteCount(fx,a.amount);
+            const ids=fx.uniqueSprites?[...new Set(fx.spriteIds)]:fx.spriteIds;
             let length=0;
             for(let i=0;i<count;i++){
-                const s=sheet(sprites,'EFFECT_SPRITES',fx.spriteIds[i%fx.spriteIds.length]);
+                const pick=Math.floor(Math.random()*ids.length);
+                const s=sheet(sprites,'EFFECT_SPRITES',fx.uniqueSprites?ids.splice(pick,1)[0]:ids[pick]);
                 if(!s.source)continue;
-                const ms=1000*s.frameCount/s.frameRate;
-                const end=Math.max(ms,fx.motion?.duration??0)+(fx.finish?.duration??0);
+                const ms=1000*s.frameCount*(1+Math.max(0,s.repeat??0))/s.frameRate;
+                const end=ms+(fx.finish?.duration??0);
                 length=Math.max(length,end);
-                tracks.push({s,at,ms,end,fx,scale,x:x+(Math.random()-.5)*2*(fx.scatter?.x??0)*scale,
-                    y:y+(Math.random()-.5)*2*(fx.scatter?.y??0)*scale});
+                const size=scale*viewScale;
+                const travel=fx.motion?spriteTravel(fx.motion,s.displayWidth,Math.random()*2*Math.PI,size):{x:0,y:0};
+                tracks.push({s,at,ms,end,fx,scale:size,travel,x:x+(Math.random()-.5)*2*(fx.scatter?.x??0)*size,
+                    y:y+(Math.random()-.5)*2*(fx.scatter?.y??0)*size});
             }
             at+=length;
         }
@@ -132,13 +140,13 @@ export function enemyStage(host,readModel,api){
             if(token!==revision)return;
             const time=Math.max(0,t-t0);
             display(actor,img,time,0);
-            tracks.forEach(({at,s,end,ms,x,y,fx,scale},i)=>{
+            tracks.forEach(({at,s,end,ms,x,y,fx,scale,travel},i)=>{
                 const age=time-at;
                 if(age<0||age>=end)return;
                 const fade=fx.finish?Math.min(1,(end-age)/fx.finish.duration):1;
                 const p=fx.motion?Math.sin(Math.min(1,age/fx.motion.duration)*Math.PI/2):0;
-                drawFrame(ctx,s,imgs[i],x,y-p*scale*s.displayHeight*(fx.motion?.distanceRatio??0),Math.min(ms-.01,age),
-                    scale*(1+(1-fade)*((fx.finish?.scaleMultiplier??1)-1)),fade*fx.alpha);
+                drawFrame(ctx,s,imgs[i],x+p*travel.x,y+p*travel.y,Math.min(ms-.01,age),
+                    scale*(1+(1-fade)*((fx.finish?.scaleMultiplier??1)-1)),(fade+(1-fade)*(fx.finish?.alpha??0))*fx.alpha);
             });
             if(time<Math.max(1350,at))ticket=requestAnimationFrame(tick);else rest();
         }

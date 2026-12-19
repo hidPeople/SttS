@@ -1,3 +1,4 @@
+import {draftPages} from './draft-pages.mjs';
 import {relatedIndex} from './related-pages.mjs';
 import {enemyPreview} from './enemy-preview.mjs';
 import { frameCatalog, saveFrame } from './background-frames.mjs';
@@ -222,6 +223,7 @@ const server = http.createServer(async (req, res) => {
             // Numeric/text saves don't invalidate unrelated preview configuration.
             // Compiler work is deferred until a schema-dependent request needs it.
             if (['/api/catalog', '/api/card-text-preview', '/api/card-artwork-preview'].includes(url.pathname)) ensureProgram();
+            if (req.method === 'GET' && url.pathname === '/api/draft-pages') return json(res, draftPages(drafts));
             if (req.method === 'GET' && url.pathname === '/api/related-pages')
                 return json(res, relations(currentProgram,drafts));
             if (req.method === 'GET' && url.pathname === '/api/search-index') {

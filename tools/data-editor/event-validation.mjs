@@ -25,9 +25,17 @@ export function validateEventModels(root, conversations, battles, sprites, statu
       }
       if (p.backgroundTransition) {
         const config = fields(p.backgroundTransition);
-        for (const [key, max] of [['originX', 1], ['originY', 1], ['feather', 0.9], ['duration', Infinity], ['shakeStartMs', Infinity], ['shakeDurationMs', Infinity]]) {
+        for (const [key, max] of [['originX', 1], ['originY', 1], ['feather', 0.9], ['duration', Infinity], ['delayMs', Infinity], ['shakeStartMs', Infinity], ['shakeDurationMs', Infinity]]) {
           const value = config[key];
           if (value?.kind === 'number' && (value.value < 0 || value.value > max)) add(conversations, value, `backgroundTransition.${key}は0以上${max === Infinity ? '' : max + '以下'}で指定してください。`);
+        }
+      }
+      for (const group of ['heartbeat','pageMotion','pageFlash']) {
+        for(const {key,node} of p[group]?.entries??[]) {
+          if(node.kind!=='number')continue;
+          const min=key==='cycleMs'||key==='zoom'||(key==='count'&&group==='pageFlash')?1:0;
+          if(node.value<min || ((key.endsWith('Ms')||key==='count')&&!Number.isInteger(node.value)))
+            add(conversations,node,group+'.'+key+'は'+min+'以上'+(key.endsWith('Ms')||key==='count'?'の整数':'')+'で指定してください。');
         }
       }
       if (p.seDurationMs) {

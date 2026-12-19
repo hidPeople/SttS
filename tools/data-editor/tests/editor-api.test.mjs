@@ -242,6 +242,7 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
         ['normal', { ...original.artworkSettings.normal, edgeMode: 'diffuse', offsetX: 123 }],
         ['example', { rotation: 12 }],
     ])));
+    assert.ok((await api('draft-pages')).some(p=>p.file===artworkFile&&p.declaration==='CARD_ARTWORK'&&p.entry==='feverPiston'));
     const changed = await preview();
     const pages = await api('search-index');
     const artIndex = pages.find(p=>p.file===artworkFile).declarations.find(d=>d.name==='CARD_ARTWORK');
@@ -263,6 +264,7 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     assert.ok(edited.refs.soundEffects.some(s=>s.key==='sampleAdded'));
     assert.deepEqual(edited.diagnostics??[],[]);
     const result = await api('apply', { build: false });
+    assert.deepEqual(await api('draft-pages'),[]);
     assert.equal(result.ok, true); // Fixture has no build script: this proves no build was attempted.
     assert.equal(await fs.readFile(path.join(root, file), 'utf8'), model.source);
     assert.equal(await fs.readFile(path.join(result.backup, file), 'utf8'), base);

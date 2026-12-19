@@ -40,7 +40,7 @@ export function pageHistory(history, {open,confirm,update,failed}) {
 }
 
 const panes=['#tabs','main > aside','.workspace','.code-pane','#source','.cv-strip','.cv-edit','.rule-inputs',
-    '.rule-output','.voice-sidebar','.frame-list','.branch-images'];
+    '.rule-output','.voice-sidebar','.frame-list','.branch-images','.branch-options','.branch-results'];
 export function connectNavigation({read,open,confirm,failed}) {
     const back=document.getElementById('page-back'),next=document.getElementById('page-next');
     const nav=pageHistory(window.history,{

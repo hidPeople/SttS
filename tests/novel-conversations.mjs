@@ -50,8 +50,15 @@ class Node extends EventEmitter {
 function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample', context, initialPage = 0) {
   const sounds = [];
   const deps = { createSmog, playSe: key => sounds.push(key), SCREEN_WIDTH:1280, SCREEN_HEIGHT:720, SCREEN_CENTER_X:640, SCREEN_CENTER_Y:360,
+    SE_FILES:{sigil:['sigil-smooth-180']},TURN_REWIND_SE:'clock',prepareSe(){},
+    playSyncedSe:(key,cue,signal)=>sounds.push({key,cue,signal}),
+    playPageEffects:(_scene,_root,_old,_next,_portrait,page,files,beat)=>{
+      if(page.heartbeat?.sound!==false)beat({file:files[0],rate:1,offset:0});
+      return ()=>{};
+    },
     backgroundTransitionSettings,
-    transitionConversationBackground: (scene,root,previous,next,config,complete) => {
+    transitionConversationBackground: (scene,root,previous,next,config,complete,onRewind) => {
+      if(config.type==='rewind'&&config.rewindSound!==false)onRewind({rate:1,offset:0});
       const record={config,complete:()=>{previous.destroy();complete();},cancel(){this.cancelled=true;}};
       (scene.backgroundTransitions ??= []).push(record);return record;
     },
@@ -594,4 +601,24 @@ test('page sound plays once on entry, including auto, but not during button or h
      assert.deepEqual(h.sounds.slice(beforeAdvance),['skip','ctrl'].includes(mode)?[]:expected);
    }
  }
+});
+
+test('linked sounds respect button/Ctrl skip, do not replay on refresh and abort before closing fades',()=>{
+  for(const mode of ['off','auto','skip','ctrl']){
+    const h=setup();
+    h.complete();h.complete();
+    h.c.pages=h.c.pages.map((p,index)=>index===1?{...p,heartbeat:{},backgroundTransition:{type:'rewind'}}:
+      index===3?{...p,heartbeat:{}}:p);
+    if(mode==='ctrl')h.c.controls.skipping=true;
+    else h.c.setPlaybackMode(mode);
+    h.c.next();h.c.refresh();
+    const silent=mode==='ctrl'||mode==='skip';
+    assert.deepEqual(h.sounds.map(s=>s.key),silent?[]:['clock','sigil']);
+    h.scene.backgroundTransitions.at(-1).complete();
+    h.c.controls.skipping=false;h.c.setPlaybackMode('off');
+    h.c.next();
+    assert.ok(h.sounds.every(s=>s.signal.aborted));
+    h.c.next();assert.equal(h.sounds.at(-1).signal.aborted,false);
+    h.c.next();assert.equal(h.sounds.at(-1).signal.aborted,true);
+  }
 });

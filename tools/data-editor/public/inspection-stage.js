@@ -152,13 +152,13 @@ async function damage(o){
         const sprite=spriteValues(child(definition(model,'EFFECT_SPRITES'),id),model);
         return {sprite,image:await picture(sprite.source),ms:sprite.frameCount*1000/sprite.frameRate*(1+Math.max(0,sprite.repeat??0))};
     }));
-    const target=await picture('grunt_idle.png');
+    const [target]=await loadEnemies(o,['grunt']);
     const amount=el('input');amount.type='range';amount.min=1;amount.max=20;amount.value=5;amount.oninput=o.update;
     const label=el('label','与える値 ','cv-line');label.append(amount);o.controls.append(label);
     const ease=(name,t)=>name==='Sine.easeOut'?Math.sin(t*Math.PI/2):name==='Sine.easeIn'?1-Math.cos(t*Math.PI/2):name==='Sine.easeInOut'?(1-Math.cos(t*Math.PI))/2:t;
     return {duration:()=>Math.max(0,...sheets.map(s=>s.ms))+(effect().finish?.duration??0),
         draw(t){
-            background();if(target)ctx.drawImage(target,0,0,200,200,450,160,380,380);
+            background();if(target.img)drawFrame(ctx,target.sprite,target.img,640,350,t,1);
             const fx=effect(),count=Math.min(50,spriteCount(fx,amount.valueAsNumber));
             if(!sheets.length)return '演出素材がありません。';
             for(let i=0;i<count;i++){
@@ -183,7 +183,7 @@ async function loadEnemies(o,ids){
         const key=(child(n,'sprite')??child(parent,'sprite'))?.value??id;
         const sprite=spriteValues(child(sprites,key),actors);
         if(!pool.has(key))pool.set(key,sprite.source?picture(sprite.source):null);
-        return {sprite,img:await pool.get(key),name:o.lookup.get(id)??id};
+        return {sprite,img:await pool.get(key),name:o.lookup?.get(id)??id};
     }));
 }
 async function portrait(o){

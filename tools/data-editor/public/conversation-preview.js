@@ -1,5 +1,5 @@
-import { playClips, soundClips } from './sound-library.js';
-import { smogFade, smogScale, smogLayout, backgroundTransitionSettings, conversationMotion, jaggedWipe, wakeWipe, backgroundTransitionFrame, backgroundRevealRadius } from '/shared/conversationTransition.js';
+import { playClips, soundClips, conversationSounds } from './sound-library.js';
+import { faintFrame, rewindFrame, rewindCue, pageTiming, pageFrame, paintPulse, smogFade, smogScale, smogLayout, backgroundTransitionSettings, conversationMotion, jaggedWipe, wakeWipe, backgroundTransitionFrame, backgroundRevealRadius } from '/shared/conversationTransition.js';
 import { frameSetting, sourceRect } from '../../../src/models/backgroundFrame.mjs';
 import { portraitGameRect } from './portrait-preview.js';
 import { portraitValues } from './sprite-values.js';
@@ -34,14 +34,68 @@ export function createPreview(host, state, style, eventId, context, before, page
     const note=get('.cv-note');
     let dead=false, ticket=0, running=false, position=0, total=0, options, prev, next, portrait, rect;
     let layout=smogLayout;
+    const seed=Math.floor(Math.random()*0x7fffffff);
+    let flash={}, fx, shiftX=0, transitionBlur=0, hands=[], loadingHands=false, tinted, tintKey;
+    const motionTarget=page.pageMotion?.target??(page.portrait?'portrait':'background');
+    const tintTarget=page.pageFlash?.target??(page.portrait?'portrait':'background');
+    function clockAssets(){
+        if(loadingHands)return;
+        loadingHands=true;
+        Promise.all(['minute','hour'].map(kind=>image('ui/Clock_'+kind+'.png'))).then(imgs=>{
+            hands=imgs;if(!dead&&options?.type==='rewind')paint(position);
+        });
+    }
+    function clock(frame){
+        hands.forEach((hand,i)=>{
+            if(!hand||frame.opacity<=0)return;
+            const height=H*.6,w=height*hand.naturalWidth/hand.naturalHeight;
+            ctx.save();ctx.translate(W/2,H/2);ctx.rotate(frame.angle/(i?12:1));ctx.globalAlpha=frame.opacity;
+            ctx.drawImage(hand,-w/2,-height*.8,w,height);ctx.restore();
+        });
+    }
+    function actorImage(){
+        if(tintTarget==='background'||fx.color==null)return portrait;
+        if(tintKey===fx.color)return tinted;
+        tintKey=fx.color;
+        tinted=document.createElement('canvas');
+        tinted.width=Math.ceil(rect.width);tinted.height=Math.ceil(rect.height);
+        const c=tinted.getContext('2d');
+        c.drawImage(portrait,0,0,tinted.width,tinted.height);
+        c.globalCompositeOperation='multiply';c.fillStyle='#'+fx.color.toString(16).padStart(6,'0');
+        c.fillRect(0,0,tinted.width,tinted.height);
+        c.globalCompositeOperation='destination-in';c.drawImage(portrait,0,0,tinted.width,tinted.height);
+        return tinted;
+    }
     let lastLimit=page.seDurationMs;
     let fog=[], smokeImages=[], clips=[], silence, battle;
     const audio=get('[data-se]');
     audio.checked=state.se??true;
     const entering=page.smog&&!before?.smog, leaving=!page.smog&&before?.smog;
     const clipTime=c=>Math.min(c.ms??0,page.seDurationMs??Infinity);
+    let synced={files:[],hearts:[],clock:[]}, rewind, lastBeat=-1, lastSchedule;
+    const beating=new Map();
+    let stopClock;
+    function stopAudio(){
+        silence?.();silence=undefined;
+        stopClock?.();stopClock=undefined;
+        for(const {stop} of beating.values())stop();
+        beating.clear();lastBeat=-1;
+    }
+    function syncBeat(){
+        const pulse=fx?.pulse;
+        if(!pulse || !audio.checked || !synced.hearts.length || pulse.index===lastBeat)return;
+        lastBeat=pulse.index;
+        const clip=synced.hearts.find(c=>c.file===pulse.file);
+        if(!clip?.buffer)return;
+        for(const [i,source] of beating)if(source.end<=position)beating.delete(i);
+        const stop=playClips([clip],pulse.offset*pulse.rate,Number(speed.value)*pulse.rate);
+        beating.set(lastBeat,{stop,end:position-pulse.offset+clip.ms/pulse.rate});
+    }
     function sound() {
-        silence?.();
+        stopAudio();
+        if(audio.checked && rewind && synced.clock.length)
+            stopClock=playClips(synced.clock,(position-rewind.delay)*rewind.rate,Number(speed.value)*rewind.rate);
+        syncBeat();
         if(clips.length && audio.checked)silence=playClips(clips,position,Number(speed.value),page.seDurationMs);
     }
     audio.onchange=()=>{state.se=audio.checked;if(running)sound();};
@@ -51,7 +105,16 @@ export function createPreview(host, state, style, eventId, context, before, page
         if (!info) return;
         const {img,r}=info;
         const sy=Math.min(img.naturalHeight-r.height,Math.max(0,r.y-y*r.height/H));
-        ctx.drawImage(img,r.x,sy,r.width,r.height,0,0,width,H);
+        const blur=fx.blur+transitionBlur;
+        const dx=shiftX+(motionTarget==='portrait'?0:fx.x),dy=motionTarget==='portrait'?0:fx.y;
+        ctx.save();
+        if(blur>.02)ctx.filter='blur('+blur+'px)';
+        ctx.drawImage(img,r.x,sy,r.width,r.height,dx,dy,width,H);
+        if(fx.color!=null&&tintTarget!=='portrait'){
+            ctx.filter='none';ctx.globalCompositeOperation='multiply';
+            ctx.fillStyle='#'+fx.color.toString(16).padStart(6,'0');ctx.fillRect(dx,dy,width,H);
+        }
+        ctx.restore();
     }
     function shade(alpha,color='#000') {
         ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,alpha));ctx.fillStyle=color;ctx.fillRect(0,0,W,H);ctx.restore();
@@ -80,9 +143,32 @@ export function createPreview(host, state, style, eventId, context, before, page
         scrub.value=position;
         get('output').textContent=Math.round(position)+' / '+Math.round(total)+' ms';
         const {type,duration,shakeDurationMs,shakeStartMs,originX,originY,feather}=options;
-        const {p,y,edge,foldAlpha}=conversationMotion(options,position,page.backgroundTransition?.shakePattern,W,style);
+        const {p,x,y,edge,foldAlpha}=conversationMotion(options,position,page.backgroundTransition?.shakePattern,W,style);
         ctx.fillStyle='#0b111b';ctx.fillRect(0,0,W,H);
+        fx=pageFrame(page,position,flash,seed,synced.files);
+        shiftX=x;transitionBlur=0;
+        ctx.save();
+        if(fx.scale!==1||fx.jitter){
+            ctx.translate((1-fx.scale)*W/2+fx.jitter,(1-fx.scale)*H/2-fx.jitter);
+            ctx.scale(fx.scale,fx.scale);
+        }
         if (p===1) layer(ctx,next,y);
+        else if(type==='cut')layer(ctx,prev,y);
+        else if(type==='faint'){
+            const f=faintFrame(p);transitionBlur=f.blur;
+            layer(ctx,f.swapped?next:prev,y);shade(f.dark);
+        }else if(type==='rewind'){
+            const f=rewindFrame(p);
+            layer(ctx,next,y);
+            if(f.sweep<1){
+                ctx.save();ctx.beginPath();ctx.moveTo(W/2,H/2);
+                ctx.arc(W/2,H/2,W,-Math.PI/2,1.5*Math.PI+f.angle);
+                ctx.closePath();ctx.clip();
+                transitionBlur=4.5*f.dim;layer(ctx,prev,y);shade(.26*f.dim);
+                ctx.restore();
+            }
+            clock(f);
+        }
         else if (type==='crossfade') {
             layer(ctx,next,y);ctx.globalAlpha=1-p;layer(ctx,prev,y);ctx.globalAlpha=1;
         } else if (type==='radial') {
@@ -126,9 +212,17 @@ export function createPreview(host, state, style, eventId, context, before, page
                 const h=H*f.alpha/2; ctx.fillStyle='#000';ctx.fillRect(0,0,W,h);ctx.fillRect(0,H-h,W,h);
             } else shade(f.alpha,type==='flash'?'white':'black');
         }
+        ctx.restore();
         const t=hasDim() && dimMs ? Math.min(1,position/dimMs):1;
         shade(dimFrom*(1-t)+(page.backgroundDim??0)*t);
-        if (portrait && rect) ctx.drawImage(portrait,rect.x,rect.y,rect.width,rect.height);
+        if (portrait && rect){
+            const dx=motionTarget==='background'?0:fx.x,dy=motionTarget==='background'?0:fx.y;
+            ctx.drawImage(actorImage(),(rect.x-W/2)*fx.scale+W/2+fx.jitter+dx,
+                (rect.y-H/2)*fx.scale+H/2-fx.jitter+dy,rect.width*fx.scale,rect.height*fx.scale);
+        }
+        if(fx.power && page.heartbeat?.vignette!=='none'){
+            ctx.save();ctx.globalAlpha=.8*fx.power;paintPulse(ctx,W,H,page.heartbeat.vignette??'dark');ctx.restore();
+        }
         fog.forEach((layer,i)=>drawSmokeLayer(ctx,smokeImages[i],layer,position,entering,leaving));
         if (show.checked && (options.showText || position>=options.totalDuration)) {
             ctx.fillStyle='rgba(27,36,51,.92)';ctx.fillRect(60,514,1160,178);
@@ -138,7 +232,7 @@ export function createPreview(host, state, style, eventId, context, before, page
     }
     let radial;
     function stop() {
-        silence?.();silence=undefined;cancelAnimationFrame(ticket);running=false;pause.textContent='続きから';
+        stopAudio();cancelAnimationFrame(ticket);running=false;pause.textContent='続きから';
     }
     function start(from=0) {
         stop(); if(!total || dead) return;
@@ -147,7 +241,7 @@ export function createPreview(host, state, style, eventId, context, before, page
         function tick(now) {
             if(dead || !running) return;
             const dt=Math.max(0,now-last);last=now;
-            if (position<total) paint(position+dt*Number(speed.value));
+            if (position<total) {paint(position+dt*Number(speed.value));syncBeat();}
             else if(!loop.checked) return stop();
             else if((hold+=dt)>=400) {hold=0;paint(0);sound();}
             ticket=requestAnimationFrame(tick);
@@ -159,12 +253,24 @@ export function createPreview(host, state, style, eventId, context, before, page
         const oldTotal=total, end=position===oldTotal, wasRunning=running;
         options=backgroundTransitionSettings(transitionFor(before,page),style);
         const room=info=>info && info.r.height<info.img.naturalHeight-.001;
-        const transitionEnd=room(next)?options.totalDuration:options.duration;
+        const horizontal=page.backgroundTransition?.shakePattern==='horizontal';
+        const transitionEnd=room(next)||horizontal?options.totalDuration:(options.delayMs??0)+options.duration;
+        if(options.type==='rewind')clockAssets();
+        rewind=prev && next && rewindCue(page.backgroundTransition,options);
+        const clockTime=c=>Math.round(((c.delayMs??0)+Math.min(c.ms??0,c.durationMs??Infinity))/rewind.rate);
+        const clockEnd=rewind ? rewind.delay+Math.max(0,...synced.clock.map(clockTime)) : 0;
+        audio.disabled=!(clips.length || synced.hearts.length || rewind && synced.clock.length);
+        const schedule=[rewind?.delay,rewind?.rate,page.heartbeat?.cycleMs,page.heartbeat?.count,page.heartbeat?.delayMs].join('/');
+        const timing=pageTiming(page,flash);
+        const extras=[];
+        if(page.heartbeat)extras.push(['鼓動',page.heartbeat.delayMs??0,timing.pulse||timing.beatMs*3,!timing.pulse]);
+        if(page.pageFlash)extras.push(['点滅',page.pageFlash.delayMs??0,timing.flash]);
+        if(page.pageMotion)extras.push(['動き',page.pageMotion.delayMs??0,timing.motion||3200,!timing.motion]);
         options.totalDuration=transitionEnd;
         if(smokeImages.length)fog=layout(entering?page.smogSettings:{...context.previousSmoke,
             ...(leaving?Object.fromEntries(Object.entries(page.smogSettings??{}).filter(([k])=>k.startsWith('exit'))):{})});
         const smokeTimes=fog.map(l=>entering?[l.delay,Math.max(l.fadeMs,l.shrinkMs+l.expandMs)]:leaving?[l.exitDelay,l.exitFadeMs]:[0,0]);
-        total=Math.max(transitionEnd,hasDim()?dimMs:0,...smokeTimes.map(([a,b])=>a+b),...clips.map(clipTime));
+        total=Math.max(transitionEnd,clockEnd,...extras.map(([,at,ms])=>at+ms),hasDim()?dimMs:0,...smokeTimes.map(([a,b])=>a+b),...clips.map(clipTime));
         get('[data-mode]').textContent=transitions[options.type];
         scrub.max=total;
         play.disabled=pause.disabled=scrub.disabled=!total;
@@ -176,24 +282,28 @@ export function createPreview(host, state, style, eventId, context, before, page
             bar.style.left=100*start/total+'%';bar.style.width=100*duration/total+'%';
             row.append(bar);tracks.append(row);
         }
-        track(transitions[options.type],0,options.duration);
-        if(room(next)) track('上下振動',options.shakeStartMs,options.shakeDurationMs);
+        track(transitions[options.type],options.delayMs??0,options.duration);
+        extras.forEach(([label,at,ms,continuous])=>track(label+(continuous?'（ページ中継続）':''),at,continuous?total-at:ms));
+        if(horizontal||room(next)) track(horizontal?'左右振動':'上下振動',options.shakeStartMs,options.shakeDurationMs);
         if(hasDim())track('暗さ',0,dimMs);
         smokeTimes.forEach(([a,b],i)=>track('煙 '+(fog.length-i)+(entering?' 出現':' 消去'),a,b));
         clips.forEach(c=>track('♪ '+c.id,0,clipTime(c)));
-        const messages=clips.map(c=>c.error).filter(Boolean);
+        if(rewind)synced.clock.forEach(c=>track('♪ '+c.id,rewind.delay,clockTime(c)));
+        if(synced.hearts.length)track('♪ 心音',page.heartbeat.delayMs??0,timing.pulse||total-(page.heartbeat.delayMs??0));
+        const messages=[...clips,...synced.hearts,...synced.clock].map(c=>c.error).filter(Boolean);
         if(smokeImages.some(x=>!x))messages.push('煙の画像が読み込めません。');
         if(battle)messages.push('戦闘背景 '+battle.file);
         if(before?.background && page.background)messages.push(before.background.split('/').at(-1)+' → '+page.background.split('/').at(-1));
         if(!battle && (!before?.background || !page.background)) messages.push('前後の背景が揃うページで切り替えを再生できます。');
-        if(options.shakeDurationMs && !room(next))messages.push('切り替え先に上下の余白がありません。背景・スチルの切り取り設定を確認してください。');
+        if(options.shakeDurationMs && !horizontal && !room(next))messages.push('切り替え先に上下の余白がありません。背景・スチルの切り取り設定を確認してください。');
         if(before?.background&&!prev || page.background&&!next || page.portrait&&!portrait) messages.push('読み込めない画像があります。');
         note.textContent=messages.join(' ')+'　本文・立ち絵は目安です。BGM・ボイスは対象外です。';
         if(!total)stop();
-        else if(wasRunning&&clips.length&&lastLimit!==page.seDurationMs)sound();
-        lastLimit=page.seDurationMs;
+
         if(total && (replay || !oldTotal && loop.checked) && !wasRunning) start();
         else paint(end?total:position);
+        if(total && wasRunning && (lastLimit!==page.seDurationMs||schedule!==lastSchedule))sound();
+        lastLimit=page.seDurationMs;lastSchedule=schedule;
     }
     let ready=false;
     play.disabled=pause.disabled=scrub.disabled=true;
@@ -205,6 +315,7 @@ export function createPreview(host, state, style, eventId, context, before, page
     show.onchange=()=>{state.text=show.checked;paint(position);};
     async function load() {
         const id=page.portrait?.replace(/\.png$/i,'');
+        if(page.pageFlash && context.flash)flash=await context.flash();
         if(context.smoke){
             const {defaults,layers}=await context.smoke;
             layout=o=>smogLayout(o,W,defaults,layers);
@@ -212,12 +323,15 @@ export function createPreview(host, state, style, eventId, context, before, page
         if(!page.background || !before?.background)battle=await context.battle?.();
         if(dead)return;
         const old=before?.background || battle?.file, current=page.background || battle?.file;
-        const [config,oldImg,newImg,actor,model,images,tracks]=await Promise.all([context.config,image(old),image(current),
+        const withClock=before?.background && page.background && page.backgroundTransition?.type==='rewind' && page.backgroundTransition.rewindSound!==false;
+        const modelSE=context.sounds && (page.se?.length || page.heartbeat || withClock) ? await context.sounds() : undefined;
+        const [config,oldImg,newImg,actor,model,images,tracks,effects]=await Promise.all([context.config,image(old),image(current),
             image(id && 'character/'+id+'.png'),id && context.portraits(),
             page.smog||before?.smog?Promise.all(layout().map(l=>image(l.file))):[],
-            page.se?.length?soundClips(page.se,await context.sounds()):[]]);
+            page.se?.length?soundClips(page.se,modelSE):[],
+            modelSE && (page.heartbeat || withClock)?conversationSounds(modelSE,page.heartbeat,withClock):undefined]);
         if(dead)return;
-        smokeImages=images;clips=tracks;audio.disabled=!clips.length;
+        smokeImages=images;clips=tracks;if(effects)synced=effects;
         function info(img,file) {
             if(img)return {img,r:sourceRect(img.naturalWidth,img.naturalHeight,frameSetting(config.framing,file,battle?.file===file?'battle:'+battle.key:'conversation:'+eventId))};
         }

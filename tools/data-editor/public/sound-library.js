@@ -1,9 +1,16 @@
 import { literal } from './sprite-values.js';
 import { patchFields } from './conversation-fields.js';
 
-export function soundTable(model) {
+function bindingsFor(model) {
     const bindings = {};
     for (const {name,node} of model.declarations) bindings[name]=literal(node,bindings);
+    return bindings;
+}
+
+export function soundTable(model) {
+    return tableFrom(bindingsFor(model));
+}
+function tableFrom(bindings) {
     if (!bindings.SE_FILES) throw Error('効果音の登録表を読み込めません。');
     return Object.fromEntries(Object.entries(bindings.SE_FILES).map(([id,files])=>[id,{
         files: [files].flat().filter(x=>typeof x==='string'), mix:bindings.SE_MIX[id]??{}
@@ -27,29 +34,46 @@ async function decode(file) {
 }
 export async function soundClips(ids,model) {
     const table=soundTable(model);
-    return Promise.all(ids.map(async id=>{
-        const item=table[id], files=item?.files;
-        if (!files?.length) return {id,error:'未登録の効果音 '+id};
-        const file=files[Math.floor(Math.random()*files.length)];
-        try {
-            const buffer=await decode(file);
-            return {id,file,buffer,gain:item.mix.gain??1,ms:Math.ceil(buffer.duration*1000)};
-        } catch {return {id,error:file+'.mp3 を再生できません。'};}
-    }));
+    return Promise.all(ids.map(id=>loadClip(table,id)));
 }
+
+async function loadClip(table,id,variant) {
+    const item=table[id], files=item?.files;
+    if (!files?.length) return {id,error:'未登録の効果音 '+id};
+    const file=variant??files[Math.floor(Math.random()*files.length)];
+    try {
+        const buffer=await decode(file);
+        return {id,file,buffer,gain:item.mix.gain??1,ms:Math.ceil(buffer.duration*1000)};
+    } catch {return {id,error:file+'.mp3 を再生できません。'};}
+}
+export async function conversationSounds(model,heartbeat,rewind) {
+    const bindings=bindingsFor(model),table=tableFrom(bindings);
+    const files=heartbeat?table.sigil?.files??[]:[];
+    const hearts=heartbeat && heartbeat.sound!==false
+        ? await Promise.all(files.map(file=>loadClip(table,'sigil',file))) : [];
+    const take=rewind?bindings.TURN_REWIND_SE:undefined;
+    const layers=typeof take==='string'?[{sound:take}]:take??[];
+    const clock=await Promise.all(layers.map(async layer=>{
+        const clip=await loadClip(table,layer.sound);
+        return {...clip,delayMs:layer.delayMs??0,durationMs:layer.durationMs,gain:clip.gain*(layer.gain??1)};
+    }));
+    return {files,hearts,clock};
+}
+
 export function playClips(clips, offset=0, rate=1, limit=Infinity, volume=1) {
     const playing=[];
     if(clips.length)audio?.resume();
     const at=audio?.currentTime;
-    for (const {buffer,gain,delayMs=0} of clips) {
+    for (const {buffer,gain,delayMs=0,durationMs=Infinity} of clips) {
         if(!buffer)continue;
         const skip=Math.max(0,offset-delayMs)/1000,when=at+Math.max(0,delayMs-offset)/1000/rate;
-        const length=Math.min(buffer.duration,(limit-delayMs)/1000)-skip;
+        const cap=Math.min(durationMs,limit-delayMs)/1000;
+        const length=Math.min(buffer.duration,cap)-skip;
         if(length<=0)continue;
         const source=audio.createBufferSource(),level=audio.createGain();
         source.buffer=buffer;source.playbackRate.value=rate;
         level.gain.value=gain*volume;
-        if(limit/1000<buffer.duration) {
+        if(cap<buffer.duration) {
             level.gain.setValueAtTime(gain*volume,when+Math.max(0,length-.08)/rate);
             level.gain.linearRampToValueAtTime(0,when+length/rate);
         }

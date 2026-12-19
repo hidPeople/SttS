@@ -305,7 +305,8 @@ async function transitionView({root,config,edit,view,readModel,api,handlers,numb
     }
     if(graphPanels[entry])edit.prepend(graphPanels[entry]);
     if(entry==='durations')edit.prepend(pane);
-    const context={config:await api('portrait-preview')};
+    let sounds;
+    const context={config:await api('portrait-preview'),sounds:()=>sounds??=readModel('soundEffects')};
     const events=await readModel('conversations');
     if(!alive())return;
     const all=events.declarations.find(d=>d.name==='CONVERSATIONS').node.entries;
@@ -318,21 +319,23 @@ async function transitionView({root,config,edit,view,readModel,api,handlers,numb
     function redraw(){
         if(!page)return;
         const type=mode.value,duration=config.durations[type]??0;
+        if(preview && (type==='rewind')!==(page.backgroundTransition?.type==='rewind'))return load();
         const timing=timingFor(type,config,{duration});
         page.backgroundTransition={type,duration,...(shake.checked?{...timing,shakePattern:shape.value}:{})};
         caption.textContent='標準値の試写。振動開始・長さは試写用に自動計算します。会話ページの個別指定は変更しません。';
         preview?.update();
     }
-    function load(){
+    function load(autoplay=false){
         preview?.dispose();preview=null;
         const before={background:old.value};
         page={background:next.value,text:examplePages[index]?.text??{ja:'背景切り替えの確認',en:'Transition preview'}};redraw();
         const event=all.find(e=>e.node.items?.some(n=>child(n,'background')?.value===next.value))?.key??'';
-        preview=createPreview(stage,example,config,event,context,before,page,0);
-        stage.querySelector('[data-se]').closest('label').hidden=true;
+        preview=createPreview(stage,example,config,event,context,before,page,0,autoplay);
+        stage.querySelector('[data-se]').closest('label').hidden=mode.value!=='rewind';
     }
     old.onchange=next.onchange=()=>{example.from=old.value;example.to=next.value;load();};
     shape.onchange=()=>{example.shape=shape.value;shake.checked=example.shake=true;redraw();preview?.replay();};
-    mode.onchange=shake.onchange=()=>{example.type=mode.value;example.shake=shake.checked;redraw();preview.replay();};
+    mode.onchange=()=>{example.type=mode.value;load(true);};
+    shake.onchange=()=>{example.shake=shake.checked;redraw();preview.replay();};
     handlers.push(redraw);cleanup.push(()=>preview?.dispose());load();
 }

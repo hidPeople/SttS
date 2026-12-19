@@ -112,7 +112,7 @@ for (const name of ['FLAVOR_EVENTS', 'EP_DAMAGE_PARTS', 'EFFECT_TIMINGS']) ref +
 ref += '\n## 会話とイベントの入力型\n';
 for (const [p, names] of [
   ['src/data/conversations.ts', ['ConversationPageCondition', 'ConversationPage', 'ConversationEventMetadata']],
-  ['src/data/conversationTransitions.ts', ['ConversationBackgroundTransition']],
+  ['src/data/conversationTransitions.ts', ['ConversationBackgroundTransition','ConversationHeartbeat','ConversationMotion','ConversationTint']],
   ['src/data/eventBattles.ts', ['EventBattleDefinition']],
 ]) for (const name of names) ref += code(textOf(declaration(p, name), source(p)));
 ref += '\n### ビルダーに渡す入力型\n\n実行時に生成される集計値を手入力しないため、ビルダーの入力契約を掲載します。型内の参照先は保存版マニュアルと登録表を併用してください。\n';

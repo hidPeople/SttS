@@ -102,7 +102,10 @@ export function enemyEditor(host,o){
         tabs.replaceChildren();list.replaceChildren();
         for(const p of pools){
             const b=btn(poolName(p.key)+' '+p.items.length,()=>{select(p,0);o.changed?.();},active===p?'primary':'');
-            if(answer?.active===p.key)b.prepend('● ');
+            if(answer?.active===p.key){
+                b.append(' 〈適用中〉');
+                b.title='試算中の条件で敵が使うテーブルです。下書きの変更を示す印ではありません。';
+            }
             tabs.append(b);
         }
         blurb.textContent=active.key==='normal'?'上から順に条件を判定。使用できる行動へ進み、末尾で先頭に戻ります。':

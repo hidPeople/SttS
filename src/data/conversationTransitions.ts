@@ -1,8 +1,10 @@
 /** 切り替え先の会話ページに指定。時間はms、位置は画面左上からの0〜1比率。 */
 export interface ConversationBackgroundTransition {
-  type: 'cut' | 'crossfade' | 'radial' | 'flash' | 'pageTurn' | 'fade' | 'blink' | 'jaggedPan' | 'wake'; // 即時交換／画像を重ねてフェード／円形ぼかし／連続白フラッシュ／横ページめくり／黒暗転／まばたき／下から走るギザギザ／目覚め。
+  type: 'cut' | 'crossfade' | 'radial' | 'flash' | 'pageTurn' | 'fade' | 'blink' | 'jaggedPan' | 'wake' | 'faint' | 'rewind'; // 即時交換／画像を重ねてフェード／円形ぼかし／連続白フラッシュ／横ページめくり／黒暗転／まばたき／下から走るギザギザ／目覚め／意識消失／時計の逆回転。
+  delayMs?: number; // ページ開始から画像交換演出まで。振動の開始時刻には加算しない。
+  rewindSound?: boolean; // 時戻しに発動音と時計音を同期。省略時は有効。
   duration?: number; // 背景の切り替え時間。0なら即時切り替え。振動とは独立。
-  shakePattern?: 'smooth' | 'tremble' | 'bounce'; // 上下振動の軌道。省略時は従来の滑らかな振動。
+  shakePattern?: 'smooth' | 'horizontal' | 'tremble' | 'bounce'; // 上下振動の軌道。省略時は従来の滑らかな振動。
   shakeStartMs?: number; // 切り替え開始から振動開始まで。省略時0。
   shakeDurationMs?: number; // 振動の長さ。省略または0なら振動なし。
   showText?: boolean; // 切り替え中も次ページのテキストを表示する。省略時true。
@@ -12,7 +14,7 @@ export interface ConversationBackgroundTransition {
 }
 
 export const CONVERSATION_TRANSITIONS = {
-  durations: { crossfade: 200, radial: 1800, flash: 1800, pageTurn: 700, fade: 650, blink: 800, jaggedPan: 320, wake: 1250 },
+  durations: { crossfade: 200, radial: 1800, flash: 1800, pageTurn: 700, fade: 650, blink: 800, jaggedPan: 320, wake: 1250, faint: 1600, rewind: 1950 },
   showText: true,
   originX: 0.5,
   originY: 0.5,
@@ -74,3 +76,28 @@ export const SMOG_DEFAULTS: Required<ConversationSmogSettings> = {
   delayMs: 0, intervalMs: 200, fadeMs: 300, shrinkMs: 300, expandMs: 480,
   exitDelayMs: 0, exitIntervalMs: 100, exitFadeMs: 100,
 };
+
+/** 切り替えと独立。時刻はすべてページ表示からのms。 */
+export interface ConversationHeartbeat {
+  sound?: boolean; // 周期ごとに心音を同期。省略時は有効。
+  delayMs?: number;
+  cycleMs?: number; // 二拍で1周期
+  count?: number; // 0ならページ中継続
+  zoom?: number; // 第一拍での拡大率（1.06で106%）
+  blur?: number; // ピーク時のぼかし幅（px）
+  vignette?: 'dark' | 'red' | 'pink' | 'white' | 'none';
+}
+export interface ConversationMotion {
+  pattern: 'breath' | 'tremor' | 'thrust';
+  target?: 'portrait' | 'background' | 'both'; // 省略時は立ち絵があれば立ち絵、なければ背景
+  delayMs?: number;
+  durationMs?: number; // 0ならページ中継続。省略は呼吸600ms、ランダム系は継続
+  strength?: number; // 振幅倍率
+}
+export interface ConversationTint {
+  type: 'damage' | 'pleasure';
+  target?: 'portrait' | 'background' | 'both';
+  delayMs?: number;
+  count?: number;
+  cycleMs?: number;
+}
