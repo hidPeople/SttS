@@ -74,7 +74,6 @@ main.checker-mode{grid-template-columns:215px minmax(0,1fr)}.checker-mode .code-
 
 /* Portrait combination browser */
 .branch-tab main, .branch-tab header .actions, .branch-tab #discard { display:none }
-#portrait-branches { max-width:1440px; margin:auto; padding:16px 24px 48px }
 #portrait-branches section { padding:16px 0; border-top:1px solid var(--border) }
 #portrait-branches h1, #portrait-branches h2 { margin:0 0 12px }
 .branch-tools, .branch-pair, .branch-images { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:8px 0 }
@@ -302,10 +301,15 @@ body>header .actions{margin-left:0}
 
 .inspect-list button[hidden]{display:none}
 
-#portrait-branches:not([hidden]){display:grid;grid-template-columns:minmax(340px,36%) minmax(0,1fr);max-width:none;padding:0;gap:0}
+/* Keep the left pane anchored even when the selected result has little content. */
+#portrait-branches:not([hidden]){display:grid;width:100%;min-width:0;margin:0;grid-template-columns:clamp(300px,var(--branch-width,36%),100% - 370px) 10px minmax(0,1fr);padding:0;gap:0}
 .branch-options,.branch-results{height:calc(100dvh - 221px);min-height:320px;overflow:auto;padding:18px 24px 44px;scrollbar-gutter:stable}
-.branch-options{background:#14202b;border-right:1px solid var(--border)}
-.branch-results{min-width:0}
+.branch-options{background:#14202b}
+.branch-divider{cursor:col-resize;touch-action:none;user-select:none;display:grid;place-items:center;background:#101a22}
+.branch-divider::before{content:"";width:3px;height:46px;border-radius:2px;background:var(--muted)}
+.branch-divider:is(:hover,:focus-visible,:active){background:#245c55}
+.branch-divider:is(:hover,:focus-visible,:active)::before{background:#83d9c3}
+.branch-options,.branch-results{min-width:0}
 #portrait-branches .branch-results section:first-child{padding-top:0;border-top:none}
 #draft-list{margin-left:auto;white-space:nowrap}
 #draft-list+.page-search{margin-left:12px}
@@ -314,4 +318,4 @@ body>header .actions{margin-left:0}
 #draft-dialog h2{display:flex;align-items:center;justify-content:space-between}
 #draft-items{display:grid;gap:6px}
 #draft-items button{text-align:left;overflow-wrap:anywhere}
-@media(max-width:760px){#portrait-branches:not([hidden]){grid-template-columns:1fr}.branch-options,.branch-results{height:40dvh;min-height:200px;padding:10px}}
+@media(max-width:760px){.branch-divider{display:none}#portrait-branches:not([hidden]){grid-template-columns:1fr}.branch-options,.branch-results{height:40dvh;min-height:200px;padding:10px}}

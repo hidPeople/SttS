@@ -1,3 +1,4 @@
+import * as timeline from '../public/timeline.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -25,7 +26,7 @@ async function harness(type,mode='crop',extras={}) {
     let tick;
     const {createPreview}=load('tools/data-editor/public/conversation-preview.js',{
         '/shared/conversationTransition.js':logic,'../../../src/models/backgroundFrame.mjs':frames,
-        './conversation-fields.js':fields,
+        './conversation-fields.js':fields,'./timeline.js':timeline,
         './sound-library.js':{conversationSounds:async(_,h,rewind)=>({
             clock:rewind?[{ms:1881},{ms:4859,durationMs:2250}]:[],files:['sigil-smooth-160'],
             hearts:h&&h.sound!==false?[{file:'sigil-smooth-160',ms:930,buffer:{}}]:[]

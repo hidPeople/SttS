@@ -37,6 +37,25 @@ function marks(file){
 const toolRoot = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(toolRoot, '../..');
 const stateFile = path.join(process.env.STTS_EDITOR_STATE_DIR ?? path.join(toolRoot, '.state'), 'drafts.json');
+const tabFile=path.join(path.dirname(stateFile),'tabs.json');
+function tabSettings(input){
+    function list(values=[]){
+        if(!Array.isArray(values)||values.some(v=>typeof v!=='string'||!v.trim()))throw Error('タブIDは文字列の配列にしてください。');
+        return [...new Set(values)];
+    }
+    if(!input||typeof input!=='object'||Array.isArray(input))throw Error('tabs.json の形式が不正です。');
+    return {favorites:list(input.favorites),order:list(input.order)};
+}
+async function readTabs(){
+    try{return tabSettings(JSON.parse(await fs.readFile(tabFile,'utf8')));}
+    catch(error){
+        if(error.code!=='ENOENT')return {...tabSettings({}),warning:'tabs.json を読み込めません。既定順を表示します。設定ファイルを修正して再読み込みしてください。'};
+        const defaults=tabSettings({});
+        await atomicWrite(tabFile,JSON.stringify(defaults,null,2)+'\n');
+        return defaults;
+    }
+}
+let tabWrites=Promise.resolve();
 const token = crypto.randomBytes(24).toString('hex');
 const transactions = new Transactions(root, toolRoot);
 const recovery = await transactions.recover();
@@ -158,7 +177,7 @@ function referenceOptions(program) {
     result.bgm.push(...[...availableBgm].map(key => ({key, label: key})));
     result.statuses = statusReferenceOptions(program, root, result.statuses);
     result.battles = [{ key: 'normal', label: '通常戦闘' }, ...result.eventBattles];
-    result.cardArtwork = analyze(program, root, 'src/data/cardAppearance.ts').declarations.find(d => d.name === 'CARD_ARTWORK')?.node.entries?.map(e => ({ key: e.key, label: e.key, definition: { file: 'src/data/cardAppearance.ts', declaration: 'CARD_ARTWORK', entry: e.key, name: e.key } })) ?? [];
+    result.cardArtwork = analyze(program, root, 'src/data/cardAppearance.ts').declarations.find(d => d.name === 'CARD_ARTWORK')?.node.entries?.map(e => ({ key: e.key, label: e.key, shared:e.node.kind==='string'?e.node.value:undefined, definition: { file: 'src/data/cardAppearance.ts', declaration: 'CARD_ARTWORK', entry: e.key, name: e.key } })) ?? [];
     for (const file of readdirSync(path.join(root, 'assets/image/character')).filter(f => /^.+_.+_[1-9]\d*\.png$/.test(f))) {
         const key = file.slice(0, -4);
         if (!result.characterSprites.some(r => r.key === key)) result.characterSprites.push({ key, label: key, assetFile: file });
@@ -229,6 +248,12 @@ const server = http.createServer(async (req, res) => {
             // Numeric/text saves don't invalidate unrelated preview configuration.
             // Compiler work is deferred until a schema-dependent request needs it.
             if (['/api/catalog', '/api/card-text-preview', '/api/card-artwork-preview'].includes(url.pathname)) ensureProgram();
+            if(req.method==='GET'&&url.pathname==='/api/tabs')return json(res,await readTabs());
+            if(req.method==='GET'&&url.pathname==='/api/prompt-status'){
+                ensureProgram();
+                const {rows}=await illustrationPrompts(root,currentProgram);
+                return json(res,{missing:rows.filter(r=>r.missing).length,links:rows.filter(r=>r.file).map(({key,id,file})=>({key,id,file}))});
+            }
             if(req.method==='GET' && url.pathname==='/api/illustration-prompts'){
                 ensureProgram();return json(res,await illustrationPrompts(root,currentProgram));
             }
@@ -286,6 +311,13 @@ const server = http.createServer(async (req, res) => {
             }
             if (req.method !== 'POST')
                 return json(res, { error: '未対応の操作です。' }, 404);
+            if(url.pathname==='/api/tabs'){
+                const settings=tabSettings(await body(req));
+                const write=tabWrites.then(()=>atomicWrite(tabFile,JSON.stringify(settings,null,2)+'\n'));
+                tabWrites=write.catch(()=>{});
+                await write;
+                return json(res,settings);
+            }
             if (url.pathname === '/api/add-preview') {
                 const { source } = await body(req);
                 return json(res, additionTree(source));
@@ -565,7 +597,7 @@ const server = http.createServer(async (req, res) => {
         allowed['/src/models/relicLayout.mjs'] = ['../../../src/models/relicLayout.mjs','text/javascript'];
         allowed['/src/models/handBackground.mjs'] = ['../../../src/models/handBackground.mjs', 'text/javascript'];
         allowed['/src/models/backgroundFrame.mjs'] = ['../../../src/models/backgroundFrame.mjs', 'text/javascript'];
-        for(const name of ['draft-badge','media-picker','prompt-editor'])allowed['/'+name+'.js']=[name+'.js','text/javascript'];
+        for(const name of ['draft-badge','media-picker','prompt-editor','timeline','tab-layout'])allowed['/'+name+'.js']=[name+'.js','text/javascript'];
         allowed['/conversation-audio.js'] = ['conversation-audio.js','text/javascript'];
         allowed['/voice-review.js'] = ['voice-review.js', 'text/javascript'];
         allowed['/voice-segments.js'] = ['voice-segments.js', 'text/javascript'];

@@ -15,6 +15,8 @@ export function createCardArtworkEditor({ position,changedPage=()=>{},cardId, no
   const panel = el('div'); panel.className = 'preview card-artwork-editor';
   panel.append(el('h3', 'カード画像の配置'));
   const hint = el('p', readOnly ? '参照元の画像・配置を表示します。配置を変える場合は下の参照元リンクから編集してください。' : '左のつまみでサイズ、下のつまみで回転、画像のドラッグで位置を調整できます。数値欄の空欄は自動値。プレビュー値を下書きへ反映してから「本体へ適用・ビルド」で保存します。'); hint.className = 'hint'; panel.append(hint);
+  // History is recorded before the preview request completes.
+  if(position)selectedSlots.set(cardId,position);
   let selected = 'normal';
   const choices = new Set(['normal', ...(node.entries ?? []).map(e => e.key).filter(Boolean), ...(catalog.refs.battles ?? []).map(b => b.key)]);
   const strip = el('div'); strip.className = 'artwork-slots'; strip.dataset.wheelStrip = '';
@@ -204,7 +206,7 @@ export function createCardArtworkEditor({ position,changedPage=()=>{},cardId, no
       strip.append(draftBadge(b,node.entries?.find(e=>e.key===b.value)?.node));
     }
     reset.disabled = !config.originalSlots;
-    if(choices.has(position))selectedSlots.set(cardId,position);
+    if(!choices.has(selectedSlots.get(cardId)))selectedSlots.delete(cardId);
     if (choices.has(selectedSlots.get(cardId))) selected = selectedSlots.get(cardId);
     showSlots();
     if (readOnly) {

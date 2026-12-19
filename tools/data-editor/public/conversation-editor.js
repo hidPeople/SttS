@@ -1,7 +1,8 @@
+import {timePatch} from './timeline.js';
 import {draftBadge} from './draft-badge.js';
 import { createConversationAudio } from './conversation-audio.js';
 import { child, editPages, lineText, patchFields, readPage, speakers, timingFor, transitionFor, transitions } from './conversation-fields.js';
-import { portraitChoices } from './source-format.js';
+import { portraitChoices, sourceValue } from './source-format.js';
 import { shakePatterns } from './conversation-fields.js';
 import { createPreview } from './conversation-preview.js';
 import { literal } from './sprite-values.js';
@@ -251,6 +252,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
         const visualOptions=el('div',null,'cv-line');
         visualOptions.append(number(null,'backgroundDim','暗さ（0 〜 1）',0,1,.01),check('煙を表示',!!page.smog,v=>set('smog',v||undefined)));
         visuals.append(visualOptions);
+        if(i>0)visualOptions.append(number(null,'backgroundDimDelayMs','暗さの変更開始 (ms)',0));
         if(smokeChange(page,i)) {
             const smoke=section(page.smog?'煙の出現':'煙の消去');
             const row=el('div',null,'cv-line');
@@ -281,6 +283,26 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
             if(checked)bounds.append(number('showWhen',key,label+'ターン',1));
         }
         when.append(bounds,el('small','プレビューはイベント一覧と同じく全ページを表示します。'));
+        context.moveTime=(key,ms)=>{
+            if(disposed)return;
+            state.timelineScroll={index:i,top:view.scrollTop};
+            const patch=timePatch(page,key,ms,transitionFor(pages[i-1],page).type);
+            const [group,index]=key.split('.');
+            if(group==='se'||group==='voiceClips'){
+                const cue=child(node,group)?.items?.[index];
+                if(cue?.kind==='object'&&typeof patch[group][index]==='object'){
+                    change(cue,{delayMs:ms});return;
+                }
+                if(cue){
+                    structural(cue,()=>sourceValue(patch[group][index]));return;
+                }
+            }
+            change(node,patch);
+        };
+        context.afterLoad=()=>{
+            if(state.timelineScroll?.index===i)view.scrollTop=state.timelineScroll.top;
+            delete state.timelineScroll;
+        };
         function drawPreview() {
             preview?.dispose();
             let first=i-1;

@@ -1086,6 +1086,7 @@
 | <code>portrait</code> | 任意 | <code>string</code> | characterPortraits.ts / 拡張子なし画像ID（自動検出も可）。assets/image/character内のファイル名（自動検出）、または登録ID。空欄は既存の立ち絵を制御しない。 |
 | <code>smog</code> | 任意 | <code>boolean</code> | 煙を表示。連続指定で維持し、省略またはfalseで消す。 |
 | <code>smogSettings</code> | 任意 | <code>ConversationSmogSettings</code> | 表示開始ページで配置・出現、消えるページで消去方法を指定。 |
+| <code>backgroundDimDelayMs</code> | 任意 | <code>number</code> | ページ間で暗さが変わるまでの待ち時間。初回は即時。 |
 | <code>backgroundDim</code> | 任意 | <code>number</code> | 背景の暗さ。0=通常、1=黒。省略時0。 |
 | <code>background</code> | 任意 | <code>string</code> | assets/image/からの相対パス。assets/image内の相対ファイル名。空欄は表示なし。 |
 | <code>heartbeat</code> | 任意 | <code>ConversationHeartbeat</code> | 背景の鼓動。拡大・ぼかし・周辺光を他の演出と合成。 |

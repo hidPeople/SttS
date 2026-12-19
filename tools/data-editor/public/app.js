@@ -1,3 +1,4 @@
+import {tabBar,orderedTabs} from './tab-layout.js';
 import {promptEditor,promptDrafts} from './prompt-editor.js';
 import {installMediaPickers} from './media-picker.js';
 import {refreshDraftBadges} from './draft-badge.js';
@@ -79,7 +80,7 @@ function updateWriteLock() {
     writeLocked.clear();
     $('source').readOnly = busy || (codeNeedsRefresh && !codeDirty);
     if (!busy) return;
-    for (const control of document.querySelectorAll('main button, main input, main select, main textarea, main canvas, header .actions button, #discard')) {
+    for (const control of document.querySelectorAll('main button, main input, main select, main textarea, main canvas, main .timing-edit, header .actions button, #discard')) {
         if (control.dataset.navigation === 'true' || control.id === 'search' || control.id === 'source' || control.closest('legend') || control.closest('.portrait-zoom-controls')) continue;
         control.inert = true;writeLocked.add(control);
     }
@@ -127,6 +128,13 @@ function dialog(title, text, diagnostics = []) { $('dialog-title').textContent =
     $('dialog').showModal(); }
 async function api(url,data){
     const result=await requestEditor(url,data);
+    if(url==='illustration-prompts'){
+        clearTimeout(promptTimer);promptTicket++;
+        related.setPrompts(result.rows);
+        setMissing(result.rows.filter(r=>r.missing).length);
+    }else if(['refresh','discard','apply','catalog'].includes(url)||
+        /^(?:literal|analyze)$/.test(url)&&/\/(cards|cardAppearance|conversations|eventBattles)\.ts$/.test(data?.file??'')&&
+        (url!=='literal'||!Number.isFinite(Number(data.replacement))))checkMissing();
     if(['refresh','discard','analyze','portrait-rename'].includes(url)||(url==='portrait-edit'&&result.added)||(url==='literal'&&!Number.isFinite(Number(data?.replacement))))related.refresh();
     return result;
 }
@@ -859,19 +867,46 @@ $('draft-list').onclick=async()=>{
         if(!pages.length)box.textContent='未適用の下書きはありません。';
     }catch(error){box.textContent=error.message;}
 };
-function renderTabs() {
+let preferences={favorites:[],order:[]},tabWrites=Promise.resolve(),missing=0,promptTimer,promptTicket=0;
+function setMissing(count){
+    if(count===missing)return;
+    missing=count;
+    if(catalog)renderTabs();
+}
+function checkMissing(){
+    const ticket=++promptTicket;
+    clearTimeout(promptTimer);
+    promptTimer=setTimeout(async()=>{
+        try{
+            const status=await requestEditor('prompt-status');
+            if(ticket===promptTicket){related.setPrompts(status.links);setMissing(status.missing);}
+        }catch(error){if(ticket===promptTicket)notice('プロンプト不足枠の確認に失敗しました。'+error.message,true);}
+    },350);
+}
+async function chooseTab(id){
+    const special={prompts:openPrompts,voice:openVoiceReview,background:openBackgroundFrames,portrait:openPortraitBranches};
+    const tab=orderedTabs(catalog.files,preferences).find(t=>t.id===id);
+    if(tab.file)await load(tab.file);
+    else await special[id]();
+}
+const drawTabs=tabBar($('tabs'),navigationButton,chooseTab,(next,id)=>{
+    if(preferences.warning)return notice(preferences.warning,true);
+    const old=preferences;
+    preferences=next;renderTabs(id);
+    tabWrites=tabWrites.then(()=>requestEditor('tabs',next)).catch(error=>{
+        if(preferences===next){preferences=old;renderTabs();}
+        notice('タブ設定の保存に失敗しました。'+error.message,true);
+    });
+});
+function renderTabs(reveal){
     const prompts=Object.keys(promptDrafts()).length;
     const dirty=catalog.files.filter(f=>f.dirty).length+Number(!!prompts);
     $('draft-list').textContent=dirty?'下書き '+dirty+'ファイル':'下書き一覧';
     $('draft-list').classList.toggle('has-changes',dirty>0);
-    const tabs = $('tabs'); tabs.replaceChildren(); for (const f of catalog.files) {
-    const stem = f.file.split('/').at(-1).replace('.ts', '');
-    tabs.append(navigationButton(`${labels[stem] ?? stem}${f.dirty ? ' ●' : ''}${f.conflict ? ' ⚠' : ''}`, async () => { confirmCodeNavigation(); await load(f.file); }, file === f.file && $('prompts').hidden && $('portrait-branches').hidden && $('voice-review').hidden && $('background-frames').hidden ? 'active' : ''));
-    if(stem==='cardAppearance')tabs.append(navigationButton('イラストプロンプト'+(prompts?' ●':''),openPrompts,$('prompts').hidden?'':'active'));
-    if (stem === 'battlePresentation') tabs.append(navigationButton('背景・スチル', openBackgroundFrames, $('background-frames').hidden ? '' : 'active'));
-    if (stem === 'bgm') tabs.append(navigationButton('ボイス試聴', openVoiceReview, $('voice-review').hidden ? '' : 'active'));
-    if (stem === 'characterPortraits') tabs.append(navigationButton('立ち絵の派生', openPortraitBranches, $('portrait-branches').hidden ? '' : 'active'));
-} }
+    const active=!$('prompts').hidden?'prompts':!$('portrait-branches').hidden?'portrait':
+        !$('voice-review').hidden?'voice':!$('background-frames').hidden?'background':file?.split('/').at(-1).replace(/\.ts$/,'');
+    drawTabs(catalog.files,preferences,active,labels,prompts,missing,reveal);
+}
 async function openPrompts(position){
     closeVoiceReview();closeConversation();
     $('background-frames').hidden=$('portrait-branches').hidden=true;
@@ -1069,7 +1104,7 @@ function renderDrift() { const box = $('drift'); box.replaceChildren(); const re
 } }
 function render() {
     const result=preservePortraitMenuScroll(renderContent);
-    if(!document.body.classList.contains('branch-tab'))related.show({declaration,entry});
+    if(!document.body.classList.contains('branch-tab'))related.show(currentPage());
     return result;
 }
 function renderContent() {
@@ -1207,7 +1242,7 @@ function renderSpriteContent(n) {
     }
     if (file.endsWith('/cardAppearance.ts') && declaration === 'CARD_ARTWORK' && entry && ['object', 'string'].includes(n?.kind)) {
         const sourceAtOpen = n.source;
-        box.append(createCardArtworkEditor({position:restoringPage?.position,changedPage:()=>recordPage(),cardId:entry, node: n, catalog, api, refresh: () => render(),
+        box.append(createCardArtworkEditor({position:restoringPage?.position,changedPage:()=>{recordPage();related.show(currentPage());},cardId:entry, node: n, catalog, api, refresh: () => render(),
             pending: artworkResume?.nodeId === entry ? artworkResume.edits : undefined,
             discard: (slot, originals, edits) => guard(async () => {
                 if (chosen() !== n || codeDirty) throw Error('先に編集中のフォームを確認してください。');
@@ -1645,38 +1680,43 @@ function showSpecialLinks(){
     if(!page?.special)return;
     const links=[];
     if(page.special==='prompts'){
-        const r=promptTab?.current();
-        if(r?.id)links.push(r.section.includes('カード')?['src/data/cards.ts','CARD_DEFINITIONS',r.id]:['src/data/conversations.ts','CONVERSATIONS',r.id]);
+        page.prompt=promptTab?.current();
     }else if(page.special==='portrait'){
         links.push(['src/data/portraitFactors.ts','PORTRAIT_FACTORS',null]);
         for(const id of branchTab.imageIds())links.push([portraitFile,'CHARACTER_PORTRAITS',id]);
     }else if(page.special==='voice'){
         links.push(['src/data/voices.ts','VOICE_TRACKS',page.position||null]);
-    }else for(const scope of frameTab.uses()){
-        const [type,id]=scope.split(':');
-        links.push(type==='battle'?['src/data/eventBattles.ts','EVENT_BATTLES',id]:['src/data/conversations.ts','CONVERSATIONS',id]);
+    }else if(page.special==='background'){
+        page.image=frameTab.image();
+        for(const scope of frameTab.uses()){
+            const [type,id]=scope.split(':');
+            links.push(type==='battle'?['src/data/eventBattles.ts','EVENT_BATTLES',id]:['src/data/conversations.ts','CONVERSATIONS',id]);
+        }
     }
     related.show({...page,links});
 }
 function specialChanged(){recordPage();showSpecialLinks();}
-const related=relatedBar({api,refs:()=>catalog.refs,button:navigationButton,open:openPage});
+const related=relatedBar({api,refs:()=>catalog.refs,images:()=>catalog.imageFiles,button:navigationButton,open:openPage});
 async function openPage(page){
     if(page.special==='prompts')await openPrompts(page.position);
     else if(page.special==='portrait')await openPortraitBranches(page.position);
     else if(page.special==='background')await openBackgroundFrames(page.position);
     else if(page.special==='voice')await openVoiceReview(page.position);
-    else await openSearchPage(page);
+    else {
+        restoringPage=page;
+        try{await openSearchPage(page);}
+        finally{if(restoringPage===page)restoringPage=undefined;}
+    }
 }
 const recordPage=connectNavigation({
     read:currentPage,confirm:confirmCodeNavigation,
     async open(page){
         if(preparation)await preparation;
         session.navigate();
-        restoringPage=page;
         try{
             await openPage(page);
             $('tabs').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'});
-        }finally{if(restoringPage===page)restoringPage=undefined;updateWriteLock();}
+        }finally{updateWriteLock();}
     },
     failed(error){if(error!==cancelledOperation)notice(error.message,true);}
 });
@@ -1745,7 +1785,13 @@ window.addEventListener('beforeunload', event => { if (codeDirty || busy || pend
     event.preventDefault();
     event.returnValue = '';
 } });
-await guard(async () => { catalog = await api('catalog'); await load(catalog.files.find(f => f.file.endsWith('/cards.ts'))?.file ?? catalog.files[0].file); recordPage(); if (catalog.recovery.length)
+await guard(async () => { [catalog,preferences]=await Promise.all([api('catalog'),api('tabs')]);
+    const first=orderedTabs(catalog.files,preferences)[0];
+    if(!first.file)await load(catalog.files[0].file);
+    await chooseTab(first.id);
+    $('tabs').scrollLeft=0;
+    if(preferences.warning)notice(preferences.warning,true);
+    recordPage(); if (catalog.recovery.length)
     dialog('前回の未完了処理を復元しました', JSON.stringify(catalog.recovery, null, 2)); });
 
 function renderCardTextPreviewButton(n) {

@@ -111,11 +111,18 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     const afterAddition=await api('file?file='+encodeURIComponent(file));
     assert.equal(afterAddition.sourceHash,beforeAddition.sourceHash);
     assert.equal(afterAddition.base,beforeAddition.base);
+    assert.deepEqual(await api('tabs'),{favorites:[],order:[]});
+    const prefs={favorites:['voice','cards'],order:['cards','future','voice']};
+    await api('tabs',prefs);assert.deepEqual(await api('tabs'),prefs);
     const prompts=await api('illustration-prompts');
+    const status=await api('prompt-status');
+    assert.equal(status.missing,prompts.rows.filter(r=>r.missing).length);
     const first=prompts.rows.find(r=>r.file==='card/strike_normal.png');
     assert.ok(first.missing);
+    assert.deepEqual(status.links.find(r=>r.file===first.file),{key:first.key,id:'strike',file:first.file});
     const updated=await api('illustration-prompts',{revision:prompts.revision,changes:{[first.key]:'例文'}});
     assert.equal(updated.rows.find(r=>r.file===first.file).text,'例文');
+    assert.equal((await api('prompt-status')).missing,status.missing-1);
     assert.ok((await fs.readFile(promptFile,'utf8')).includes('例文'));
     const voiceName = '試聴.wav';
     const voiceBytes = Buffer.from('isolated voice fixture');

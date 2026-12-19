@@ -1,3 +1,4 @@
+import { editableTracks } from './timeline.js';
 import { playClips, soundClips, conversationSounds } from './sound-library.js';
 import { faintFrame, rewindFrame, rewindCue, pageTiming, pageFrame, paintPulse, smogFade, smogScale, smogLayout, backgroundTransitionSettings, conversationMotion, jaggedWipe, wakeWipe, backgroundTransitionFrame, backgroundRevealRadius } from '/shared/conversationTransition.js';
 import { frameSetting, sourceRect } from '../../../src/models/backgroundFrame.mjs';
@@ -27,6 +28,7 @@ export function createPreview(host, state, style, eventId, context, before, page
       <label><input type="checkbox" data-loop> 繰り返す</label>
       <select data-speed aria-label="再生速度"><option value="1">等速</option><option value="0.5">½ 速</option><option value="0.25">¼ 速</option></select></div>
       <div class="cv-line"><input type="range" min="0" step="1" data-time aria-label="再生位置"><output></output></div>
+      <small>横棒をドラッグして開始位置を変更。前後の端に吸着します。Alt で吸着解除。</small>
       <div class="cv-tracks"></div><div class="cv-note" role="status">画像を読み込み中…</div>`;
     const get = sel=>host.querySelector(sel), canvas=get('canvas'), ctx=canvas.getContext('2d');
     const scrub=get('[data-time]'), pause=get('[data-pause]'), play=get('[data-play]'), loop=get('[data-loop]'), speed=get('[data-speed]'), show=get('[data-text]');
@@ -222,7 +224,7 @@ export function createPreview(host, state, style, eventId, context, before, page
             } else shade(f.alpha,type==='flash'?'white':'black');
         }
         ctx.restore();
-        const t=hasDim() && dimMs ? Math.min(1,position/dimMs):1;
+        const t=hasDim() && dimMs ? Math.min(1,Math.max(0,position-(page.backgroundDimDelayMs??0))/dimMs):1;
         shade(dimFrom*(1-t)+(page.backgroundDim??0)*t);
         if (portrait && rect){
             const dx=motionTarget==='background'?0:fx.x,dy=motionTarget==='background'?0:fx.y;
@@ -279,45 +281,59 @@ export function createPreview(host, state, style, eventId, context, before, page
         const schedule=[rewind?.delay,rewind?.rate,page.heartbeat?.cycleMs,page.heartbeat?.count,page.heartbeat?.delayMs].join('/');
         const timing=pageTiming(page,flash);
         const extras=[];
-        if(page.heartbeat)extras.push(['鼓動',page.heartbeat.delayMs??0,timing.pulse||timing.beatMs*3,!timing.pulse]);
-        if(page.pageFlash)extras.push(['点滅',page.pageFlash.delayMs??0,timing.flash]);
-        if(page.pageMotion)extras.push(['動き',page.pageMotion.delayMs??0,timing.motion||3200,!timing.motion]);
+        if(page.heartbeat)extras.push(['鼓動',page.heartbeat.delayMs??0,timing.pulse||timing.beatMs*3,!timing.pulse,'heartbeat']);
+        if(page.pageFlash)extras.push(['点滅',page.pageFlash.delayMs??0,timing.flash,false,'pageFlash']);
+        if(page.pageMotion)extras.push(['動き',page.pageMotion.delayMs??0,timing.motion||3200,!timing.motion,'pageMotion']);
         options.totalDuration=transitionEnd;
         if(smokeImages.length)fog=layout(entering?page.smogSettings:{...context.previousSmoke,
             ...(leaving?Object.fromEntries(Object.entries(page.smogSettings??{}).filter(([k])=>k.startsWith('exit'))):{})});
         const smokeTimes=fog.map(l=>entering?[l.delay,Math.max(l.fadeMs,l.shrinkMs+l.expandMs)]:leaving?[l.exitDelay,l.exitFadeMs]:[0,0]);
         const cues=voices?.cues??[];
         const voiceEnd=Math.max(0,...cues.map((c,i)=>Math.min(c.at+c.duration,cues[i+1]?.at??Infinity)));
-        total=Math.max(voices?.base?Math.max(5000,voiceEnd+1200):voiceEnd,transitionEnd,clockEnd,...extras.map(([,at,ms])=>at+ms),hasDim()?dimMs:0,...smokeTimes.map(([a,b])=>a+b),...clips.map(c=>(c.delayMs??0)+clipTime(c)));
+        total=Math.max(voices?.base?Math.max(5000,voiceEnd+1200):voiceEnd,transitionEnd,clockEnd,...extras.map(([,at,ms])=>at+ms),hasDim()?(page.backgroundDimDelayMs??0)+dimMs:0,...smokeTimes.map(([a,b])=>a+b),...clips.map(c=>(c.delayMs??0)+clipTime(c)));
         get('[data-mode]').textContent=transitions[options.type];
         scrub.max=total;
         play.disabled=pause.disabled=scrub.disabled=!total;
         const tracks=get('.cv-tracks');tracks.replaceChildren();
-        function track(label,start,duration) {
-            if(duration<=0 || !total)return;
+        const rows=[],points=[];
+        function track(label,start,duration,key,derived=false) {
+            if(!total||duration<=0&&!key?.startsWith('voiceClips.'))return;
             const row=document.createElement('div'), bar=document.createElement('i');
+            if(duration<=0)label+='（同時開始で上書き）';
             row.textContent=label+'　'+Math.round(start)+' – '+Math.round(start+duration)+' ms';
             bar.style.left=100*start/total+'%';bar.style.width=100*duration/total+'%';
             row.append(bar);tracks.append(row);
+            rows.push({row,bar,label,start:Math.round(start),end:Math.round(start+duration),key,derived});
         }
-        track(transitions[options.type],options.delayMs??0,options.duration);
-        extras.forEach(([label,at,ms,continuous])=>track(label+(continuous?'（ページ中継続）':''),at,continuous?total-at:ms));
-        if(horizontal||room(next)) track(horizontal?'左右振動':'上下振動',options.shakeStartMs,options.shakeDurationMs);
+        track(transitions[options.type],options.delayMs??0,options.duration,'backgroundTransition');
+        if(options.type==='flash'){
+            style.flashFrames.forEach((f,i)=>{
+                if(f.alpha===0&&style.flashFrames[i+1]?.alpha>0)
+                    points.push({key:'backgroundTransition',at:Math.round((options.delayMs??0)+f.at*options.duration),label:'白フラッシュ 開始'});
+            });
+        }
+        if(page.pageFlash){
+            for(let i=1;i<Math.min(512,timing.flash/timing.cycle);i++)
+                points.push({key:'pageFlash',at:(page.pageFlash.delayMs??0)+i*timing.cycle,label:'点滅 '+(i+1)+' 回目'});
+        }
+        extras.forEach(([label,at,ms,continuous,key])=>track(label+(continuous?'（ページ中継続）':''),at,continuous?total-at:ms,key));
+        if(horizontal||room(next)) track(horizontal?'左右振動':'上下振動',options.shakeStartMs,options.shakeDurationMs,'backgroundTransition.shakeStartMs');
         if(voices?.base){
             let from=0;
             for(const c of cues){
-                track('ベース',from,c.at-from);
+                track('ベース',from,c.at-from,null,true);
                 from=c.at+c.duration;
             }
-            track('ベース',from,total-from);
+            track('ベース',from,total-from,null,true);
         }
         cues.forEach((c,i)=>track(c.index<0?'声 継続':'声 '+(c.index+1),Math.max(0,c.at),
-            Math.min(c.at+c.duration,cues[i+1]?.at??Infinity)-Math.max(0,c.at)));
-        if(hasDim())track('暗さ',0,dimMs);
-        smokeTimes.forEach(([a,b],i)=>track('煙 '+(fog.length-i)+(entering?' 出現':' 消去'),a,b));
-        clips.forEach(c=>track('♪ '+c.id,c.delayMs??0,clipTime(c)));
-        if(rewind)synced.clock.forEach(c=>track('♪ '+c.id,rewind.delay,clockTime(c)));
-        if(synced.hearts.length)track('♪ 心音',page.heartbeat.delayMs??0,timing.pulse||total-(page.heartbeat.delayMs??0));
+            Math.min(c.at+c.duration,cues[i+1]?.at??Infinity)-Math.max(0,c.at),c.index>=0?'voiceClips.'+c.index:null));
+        if(hasDim())track('暗さ',page.backgroundDimDelayMs??0,dimMs,'backgroundDimDelayMs');
+        smokeTimes.forEach(([a,b],i)=>track('煙 '+(fog.length-i)+(entering?' 出現':' 消去'),a,b,entering?'smogSettings.delayMs':'smogSettings.exitDelayMs'));
+        clips.forEach((c,i)=>track('♪ '+c.id,c.delayMs??0,clipTime(c),'se.'+i));
+        if(rewind)synced.clock.forEach(c=>track('♪ '+c.id,rewind.delay,clockTime(c),'backgroundTransition'));
+        if(synced.hearts.length)track('♪ 心音',page.heartbeat.delayMs??0,timing.pulse||total-(page.heartbeat.delayMs??0),'heartbeat');
+        editableTracks(tracks,rows,total,points,()=>{if(running)stop();},context.moveTime);
         const messages=[...clips,...synced.hearts,...synced.clock].map(c=>c.error).filter(Boolean);
         if(voices?.warning)messages.push(voices.warning);
         if(voices?.invalid)messages.push('音源または区間が見つかりません。再選択してください。');
@@ -371,7 +387,7 @@ export function createPreview(host, state, style, eventId, context, before, page
         prev=info(oldImg,old);next=info(newImg,current);
         portrait=actor;
         if(actor) rect=portraitGameRect(actor,portraitValues(id,model),{...config,player:{...config.player,x:145}});
-        ready=true;update(autoplay||state.loop);
+        ready=true;update(autoplay||state.loop);context.afterLoad?.();
     }
     load().catch(error=>{if(!dead){context.voices?.stop();note.textContent=error.message;}});
     return {update,pause:()=>{if(running)stop();},seek(ms){stop();paint(ms);},replay:()=>start(),redraw:()=>paint(position),dispose(next=false){dead=true;stop(next&&running);}};

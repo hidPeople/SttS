@@ -1,3 +1,4 @@
+import {dragTime,voiceStartTargets} from './timeline.js';
 import { baseTempoMs, cueRuns, reviewIntervals, segmentAt, selectedIntervals, selectedRuns } from './voice-segments.js';
 
 const rangeTypes = {
@@ -86,7 +87,7 @@ export function createVoiceReview(panel, api, token, onFileChange=()=>{}) {
         <button data-id="prevPeak">前へ</button><strong data-id="peakNumber"></strong><button data-id="nextPeak">次へ</button>
         <button data-id="playPeak">▶ 絶頂区間全体</button>${epMeter}
       </div>
-      <div class="voice-wave" data-id="plot"><canvas data-id="wave" aria-label="音声波形。クリックで再生位置を指定"></canvas><i data-id="cursor" hidden></i></div>
+      <div class="voice-wave" data-id="plot"><canvas data-id="wave" title="色帯の左端をドラッグして区間の開始を区切りに合わせます。終了位置は固定です。" aria-label="音声波形。クリックで再生位置を指定"></canvas><i data-id="cursor" hidden></i></div>
       <input class="voice-pan" type="range" data-id="pan" min="0" value="0" aria-label="拡大波形の表示位置" hidden>
       <div class="voice-scale"><span data-id="extent"></span><label>波形の拡大 <select data-id="zoom"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option><option>32</option><option>64</option></select> 倍</label></div>
       <div class="voice-controls"><button data-id="play">▶ 選択区間を再生</button><button class="voice-normal" data-id="loop">↻ 指定位置から連続再生</button><label class="voice-normal"><input data-id="repeat" type="checkbox" checked>ループ</label>
@@ -271,6 +272,9 @@ export function createVoiceReview(panel, api, token, onFileChange=()=>{}) {
                 g.fillStyle = climaxColor + '44';
                 g.fillRect(left, 0, width, h);
             }
+        }
+        if(rangeDrag){
+            g.fillStyle='#ffda78';g.fillRect(x(rangeDrag.at)-1,0,2,h);
         }
         el.extent.textContent = fmt(viewStart) + ' – ' + fmt(viewStart + length);
         cursor(displayMs);
@@ -571,7 +575,7 @@ export function createVoiceReview(panel, api, token, onFileChange=()=>{}) {
         el.table.scrollTop = prior.tableTop;
         el.table.scrollLeft = prior.tableLeft;
         const row = rangeRows.get(prior.peak);
-        window.scrollBy(0, row.getBoundingClientRect().top - prior.rowTop);
+        panel.querySelector('.voice-content').scrollBy(0, row.getBoundingClientRect().top - prior.rowTop);
     }
     el.back.onclick = el.backBelow.onclick = leavePeak;
     el.prevPeak.onclick = () => focusPeak(data.peaks[data.peaks.indexOf(focusedPeak) - 1]);
@@ -777,7 +781,47 @@ export function createVoiceReview(panel, api, token, onFileChange=()=>{}) {
         const ms = el.time.valueAsNumber * 1000;
         if (Number.isFinite(ms)) { stop(); place(ms); draw(); }
     };
+    let rangeDrag,skipSeek=false;
+    function boundary(e){
+        if(!buffer||!data||data.saving||!data.segments.length)return;
+        const rect=el.wave.getBoundingClientRect(), y=rect.bottom-e.clientY;
+        const key=focusedPeak?(y<=7?'climax':null):Math.abs(e.clientY-rect.top-13)<=4?'baseTempo':rangeKeys[Math.ceil(y/6)-1];
+        if(!key)return;
+        const ranges=key==='climax'?[focusedPeak.climax]:key==='baseTempo'?[data.baseTempo]:data[key];
+        const x=ms=>(ms-viewStart)*rect.width/viewLength()+rect.left;
+        const distance=p=>Math.abs(x(p.start)-e.clientX);
+        const p=ranges.filter(p=>p&&p.start>=viewStart&&distance(p)<=7).sort((a,b)=>distance(a)-distance(b))[0];
+        if(p)return {key,p,ranges};
+    }
+    el.wave.addEventListener('pointermove',e=>{
+        if(!rangeDrag)el.wave.style.cursor=boundary(e)?'ew-resize':'crosshair';
+    });
+    dragTime(el.wave,el.wave,e=>{
+        skipSeek=false;
+        const mark=boundary(e);
+        if(!mark)return;
+        const {key,p,ranges}=mark,owner=data;
+        const targets=voiceStartTargets(data.segments,p,ranges,viewMin());
+        return {origin:p.start,scale:viewLength(),offsets:[0],targets,boundariesOnly:true,
+            preview(at){
+                if(!rangeDrag)stop();
+                rangeDrag={at};skipSeek=true;draw();
+                el.extent.textContent=(rangeTypes[key]?.label??(key==='climax'?'本絶頂区間':'ベーステンポ'))+'　'+fmt(at)+' – '+fmt(p.end);
+            },
+            reset(){rangeDrag=undefined;draw();},
+            save(start){
+                if(data!==owner||data.saving)return;
+                if(key==='baseTempo')return setTempo({start,end:p.end});
+                p.start=start;
+                if(key!=='climax'){
+                    ranges.sort((a,b)=>a.start-b.start||a.end-b.end);
+                    renderRanges(key);
+                }
+                changed();sync();
+            }};
+    });
     el.wave.onclick = e => {
+        if(skipSeek){skipSeek=false;return;}
         if (!buffer) return;
         const rect = el.wave.getBoundingClientRect();
         const ms = viewStart + (e.clientX - rect.left) / rect.width * viewLength();
@@ -796,6 +840,7 @@ export function createVoiceReview(panel, api, token, onFileChange=()=>{}) {
         zoomTo(Number(el.zoom.value), position, 0.5);
     };
     el.wave.addEventListener('wheel', e => {
+        if(rangeDrag){e.preventDefault();return;}
         if (!data || !e.deltaY) return;
         e.preventDefault();
         const value = Math.max(1, Math.min(64, Number(el.zoom.value) * (e.deltaY < 0 ? 2 : 0.5)));

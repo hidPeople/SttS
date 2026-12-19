@@ -265,7 +265,7 @@ export class ConversationWindow {
     if (dim !== this.dimTarget) {
       this.dimTween?.stop();
       if (this.dimTarget === undefined) this.backgroundShade.setAlpha(dim);
-      else this.dimTween = this.scene.tweens.add({ targets: this.backgroundShade, alpha: dim, duration: CONVERSATION_WINDOW.backgroundDimDuration, ease: 'Linear' });
+      else this.dimTween = this.scene.tweens.add({ targets: this.backgroundShade, alpha: dim, delay: Math.max(0,page.backgroundDimDelayMs ?? 0), duration: CONVERSATION_WINDOW.backgroundDimDuration, ease: 'Linear' });
       this.dimTarget = dim;
     }
     if (page.smog) this.hideSmog ??= createSmog(this.scene, this.root, true, page.smogSettings);

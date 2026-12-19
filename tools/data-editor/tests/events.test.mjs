@@ -94,6 +94,9 @@ test('intro, battle start and conditional defeat dialogues reject unregistered c
 
 test('conversation background darkness is editable and bounded from zero to one', () => {
   assert.deepEqual(validate(), []);
+  assert.deepEqual(numericPolicy('backgroundDimDelayMs'),{step:1,min:0,integer:true});
+  const invalid=read(conversationFile).replace('backgroundDim: 0.6','backgroundDim: 0.6, backgroundDimDelayMs: -1');
+  assert.ok(validate({[conversationFile]:invalid}).some(issue=>issue.message.includes('backgroundDimDelayMs')));
   for (const value of [-0.1, 1.1]) {
     const source = read(conversationFile).replace('backgroundDim: 0.6', 'backgroundDim: ' + value);
     assert.ok(validate({ [conversationFile]: source }).some(issue => issue.message.includes('backgroundDim')));

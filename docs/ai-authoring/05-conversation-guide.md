@@ -45,7 +45,7 @@ exampleWarning: [
 
 最低出力単位は `会話ID: [全ページ],` です。本文は非露骨な範囲で書きます。ページ単体や台詞だけで終えず、結末まで含む1つ以上の完成ブロックを出します。上の例は具体的なサンプルで、同じIDや本文を毎回使う指示ではありません。
 
-各ページの項目順は `speaker` → `text` → 固定2欄 → 必要時だけ `backgroundDim`・`smog`・`smogSettings`・`showWhen`・`bgm`・`se`・`seDurationMs` です。既存importに `text as l` があれば、そのまま使えます。通常、importやCONVERSATIONS全体の宣言を出し直す必要はありません。
+各ページの項目順は `speaker` → `text` → 固定2欄 → 必要時だけ `backgroundDim`・`backgroundDimDelayMs`・`smog`・`smogSettings`・`showWhen`・`bgm`・`se`・`seDurationMs` です。既存importに `text as l` があれば、そのまま使えます。通常、importやCONVERSATIONS全体の宣言を出し直す必要はありません。
 
 ## speakerの選び方
 
@@ -95,7 +95,7 @@ exampleWarning: [
 
 暗めにする指定なら該当ページへ `backgroundDim: 0.6`、完全に黒くする指定なら1を入れます。数値が明示されていれば従います。暗転のためだけの空ページは増やしません。
 
-backgroundDimは黒を重ねる量で、0が通常、0.6が60%、1が100%です。ページ間で値が変わると共通のbackgroundDimDuration（現行500ms）で補間します。最初のページは即時適用です。省略すると0に戻るため、複数ページで暗さを維持するなら毎ページ書きます。本文は暗さの上に残ります。
+backgroundDimは黒を重ねる量で、0が通常、0.6が60%、1が100%です。ページ間で値が変わると共通のbackgroundDimDuration（現行500ms）で補間します。暗さの変化を遅らせる場合は `backgroundDimDelayMs` に開始時刻（0以上の整数ms）を指定します。最初のページは即時適用です。省略すると0に戻るため、複数ページで暗さを維持するなら毎ページ書きます。本文は暗さの上に残ります。
 
 本文まで消す画面全体のフェードや、暗転後の自動終了は別処理です。そこまで依頼された場合だけ、プロジェクト側の終了演出へ引き継ぎます。`end`や`fadeOut`など未対応のページ項目は作りません。
 

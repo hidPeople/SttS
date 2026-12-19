@@ -78,6 +78,8 @@ export function validateEventModels(root, conversations, battles, sprites, statu
           add(conversations,node,'煙の時間は0以上の整数（ms）で指定してください。');
         if (key === 'scale' && node.value <= 0) add(conversations,node,'煙の倍率は0より大きくしてください。');
       }
+      if (p.backgroundDimDelayMs && (!Number.isSafeInteger(p.backgroundDimDelayMs.value)||p.backgroundDimDelayMs.value<0))
+        add(conversations,p.backgroundDimDelayMs,'backgroundDimDelayMsは0以上の整数（ms）で指定してください。');
       if (p.backgroundDim?.kind === 'number' && (p.backgroundDim.value < 0 || p.backgroundDim.value > 1)) add(conversations, p.backgroundDim, 'backgroundDimは0以上1以下で指定してください。');
       if (p.portrait?.kind === 'string' && p.portrait.value && !portraits.has(p.portrait.value)) add(conversations, p.portrait, `${event.key}: 立ち絵の命名形式と画像ファイルを確認してください: ${p.portrait.value}`);
       if (p.background?.kind === 'string' && p.background.value) {

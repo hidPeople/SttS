@@ -169,8 +169,11 @@ export function createBackgroundFrames(root, api, changed=()=>{}) {
     window.addEventListener('beforeunload', event => {
         if (drafts.size) { event.preventDefault(); event.returnValue = ''; }
     });
-    return {open,uses:()=>entries.filter(e=>e.scope&&e.file===selected?.file).map(e=>e.scope),location:()=>selected?.key,restore(key){
+    return {open,image:()=>selected?.file,uses:()=>entries.filter(e=>e.scope&&e.file===selected?.file).map(e=>e.scope),location:()=>selected?.key,restore(key){
         const target=entries.find(e=>e.key===key);
-        if(target && target!==selected)select(target);
+        if(!target)return;
+        if(target.button.hidden)search.value='';
+        if(target!==selected)select(target);else updateRows();
+        target.button.scrollIntoView({block:'nearest'});
     }};
 }

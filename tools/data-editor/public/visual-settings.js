@@ -1,3 +1,4 @@
+import {snappedStart,timePatch} from './timeline.js';
 import { inspectionTitles } from './inspection-values.js';
 import {textGroups,textStudio} from './text-studio.js';
 import {resolvePortraitTouch} from '/shared/portraitTouch.js';
@@ -273,11 +274,13 @@ async function transitionView({root,config,edit,view,readModel,api,handlers,numb
         graph.onpointermove=e=>{
             if(!drag)return;
             const [px,py]=coords(e),{index,point}=drag;
-            moveFrame(frames,index,axis,(px-20)/860,axis==='alpha'?(182-py)/162:Math.max(-1,Math.min(1,(py-101)/81))*extent);
+            const targets=[0,.25,.5,.75,1,...(axis==='alpha'?[config.flashSwitchAt]:[])].map(at=>({at}));
+            const snap=snappedStart((px-20)/860,[0],targets,e.altKey?-1:7/graph.getBoundingClientRect().width);
+            moveFrame(frames,index,axis,snap.start,axis==='alpha'?(182-py)/162:Math.max(-1,Math.min(1,(py-101)/81))*extent);
             output.textContent=Number((point.at*100).toFixed(2))+'%  ·  '+(axis==='alpha'?Math.round(point.alpha*100)+'%':point.y+' px');
             draw();
             const t=page?.backgroundTransition;
-            if(t)preview?.seek(axis==='alpha'?point.at*t.duration:t.shakeStartMs+point.at*t.shakeDurationMs);
+            if(t)preview?.seek(axis==='alpha'?(t.delayMs??0)+point.at*t.duration:t.shakeStartMs+point.at*t.shakeDurationMs);
         };
         graph.onpointerup=()=>{
             if(!drag)return;
@@ -316,13 +319,18 @@ async function transitionView({root,config,edit,view,readModel,api,handlers,numb
     for(const f of files)for(const s of [old,next])s.append(new Option(f,f));
     old.value=example.from??examplePages[index-1]?.background??files[0];
     next.value=example.to??examplePages[index]?.background??files[1];
+    let offsets={};
+    context.moveTime=(key,ms)=>{
+        Object.assign(offsets,timePatch(page,key,ms).backgroundTransition);
+        redraw();
+    };
     function redraw(){
         if(!page)return;
         const type=mode.value,duration=config.durations[type]??0;
         if(preview && (type==='rewind')!==(page.backgroundTransition?.type==='rewind'))return load();
         const timing=timingFor(type,config,{duration});
-        page.backgroundTransition={type,duration,...(shake.checked?{...timing,shakePattern:shape.value}:{})};
-        caption.textContent='標準値の試写。振動開始・長さは試写用に自動計算します。会話ページの個別指定は変更しません。';
+        page.backgroundTransition={type,duration,delayMs:offsets.delayMs??0,...(shake.checked?{...timing,shakeStartMs:offsets.shakeStartMs??timing.shakeStartMs,shakePattern:shape.value}:{})};
+        caption.textContent='開始位置のドラッグは試写のみ。会話ページの個別指定は変更しません。';
         preview?.update();
     }
     function load(autoplay=false){
@@ -335,7 +343,7 @@ async function transitionView({root,config,edit,view,readModel,api,handlers,numb
     }
     old.onchange=next.onchange=()=>{example.from=old.value;example.to=next.value;load();};
     shape.onchange=()=>{example.shape=shape.value;shake.checked=example.shake=true;redraw();preview?.replay();};
-    mode.onchange=()=>{example.type=mode.value;load(true);};
+    mode.onchange=()=>{offsets={};example.type=mode.value;load(true);};
     shake.onchange=()=>{example.shake=shake.checked;redraw();preview.replay();};
     handlers.push(redraw);cleanup.push(()=>preview?.dispose());load();
 }

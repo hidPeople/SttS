@@ -25,6 +25,56 @@ function option(value, name = value) {
     const node = element('option', name); node.value = value; return node;
 }
 
+export function branchDivider(host,left) {
+    const bar=element('div',undefined,'branch-divider');
+    bar.tabIndex=0;
+    bar.title='ドラッグで幅を変更 ／ ダブルクリックで初期幅に戻す';
+    bar.setAttribute('role','separator');
+    bar.setAttribute('aria-label','立ち絵の派生と選択中の組み合わせの幅');
+    bar.setAttribute('aria-orientation','vertical');
+    const pref='stts.portraitBranches.width';
+    function resize(percent){
+        const ratio=Math.min(75,Math.max(20,percent));
+        host.style.setProperty('--branch-width',ratio+'%');
+        bar.setAttribute('aria-valuenow',String(Math.round(ratio)));
+    }
+    bar.setAttribute('aria-valuemin','20');
+    bar.setAttribute('aria-valuemax','75');
+    function save(){
+        try{localStorage.setItem(pref,parseFloat(host.style.getPropertyValue('--branch-width')));}catch{}
+    }
+    function reset(){resize(36);save();}
+    let initial=36;
+    try{initial=Number(localStorage.getItem(pref))||36;}catch{}
+    resize(initial);
+    let drag;
+    bar.onpointerdown=e=>{
+        if(e.button!==0||drag)return;
+        const rect=left.getBoundingClientRect();
+        drag={id:e.pointerId,offset:e.clientX-rect.right};
+        bar.setPointerCapture(e.pointerId);
+    };
+    bar.onpointermove=e=>{
+        if(drag?.id!==e.pointerId)return;
+        const rect=host.getBoundingClientRect();
+        const width=Math.max(300,Math.min(rect.width-370,e.clientX-drag.offset-rect.left));
+        resize(width/rect.width*100);
+    };
+    bar.onlostpointercapture=e=>{
+        if(drag?.id===e.pointerId){drag=undefined;save();}
+    };
+    bar.ondblclick=reset;
+    bar.onkeydown=e=>{
+        if(e.key==='Enter')reset();
+        else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+            const width=left.getBoundingClientRect().width+(e.key==='ArrowRight'?24:-24);
+            resize(100*width/host.getBoundingClientRect().width);save();
+        }else return;
+        e.preventDefault();
+    };
+    return bar;
+}
+
 export function createPortraitBranches(host, {api, token, onImport, editPlacement, refs, changed=()=>{}}) {
     let data, category = 'normal', selected = [], extra = [], revision = 0, importing = false, loading = false;
     let files = [], chosen, filePage = 0, previewUrl;
@@ -113,7 +163,7 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
     language.className='small';
     choicesPane.append(element('h1','立ち絵の派生'),status,filters,language);
     resultsPane.append(current,destinations,unregistered,source);
-    host.append(choicesPane,resultsPane);
+    host.append(choicesPane,branchDivider(host,choicesPane),resultsPane);
     let listRequest = 0;
     function closeUnregisteredFiles() {
         listRequest++;

@@ -256,3 +256,63 @@ button[data-draft-badge].is-draft::before{content:"下書き";display:inline-blo
 #prompts figure{margin:0}
 #prompts img{width:100%;max-height:46vh;object-fit:contain;background:#101a22}
 #prompts pre{white-space:pre-wrap}
+
+/* Let the header and related links keep their actual height when they wrap. */
+body.branch-tab{display:flex;flex-direction:column;box-sizing:border-box;height:100dvh;overflow:hidden}
+body.branch-tab>header,body.branch-tab>.tab-bar,body.branch-tab>#notice{flex:none}
+body.branch-tab>section:not([hidden]){flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr);overflow:hidden}
+#prompts>aside,#prompts>section,#background-frames .frame-list,#background-frames .frame-work,
+#voice-review .voice-sidebar,#voice-review .voice-content,#portrait-branches .branch-options,#portrait-branches .branch-results{
+    min-height:0;max-height:none;height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#prompts>aside,#background-frames .frame-list{overflow:hidden;position:static}
+#prompts>aside>*:not(nav),#prompts>section>*,#prompts nav button{flex:none}
+#prompts nav{flex:1;min-height:0;padding:5px;overscroll-behavior:contain}
+#prompts nav button.primary{background:#88e1cd;color:#0d2827}
+#prompts nav button.is-draft.primary:before{color:#75400a}
+#voice-review .voice-content{container-type:size}
+#voice-review .voice-sidebar{position:static}
+@media(min-width:901px){.voice-content .voice-trials{max-height:calc(100cqh - var(--voice-monitor-height,0px) - 8px)}}
+@media(max-width:760px){body.branch-tab>#portrait-branches:not([hidden]){grid-template-rows:45% minmax(0,1fr)}}
+@media(min-width:1101px){
+    body:not(.branch-tab){display:flex;flex-direction:column;box-sizing:border-box;height:100dvh}
+    body:not(.branch-tab)>main{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr)}
+}
+main>aside,.workspace,.code-pane,.rule-inputs,.rule-output,.cv-edit,.cv-view,.frame-items,.add-grid>div{overscroll-behavior:contain}
+.cv-tracks{position:relative;flex:none}
+.cv-tracks .timing-edit{touch-action:none;user-select:none;cursor:ew-resize}
+.cv-tracks .timing-edit:hover,.cv-tracks .timing-edit:focus-visible{background:#223845;outline:1px solid #77ccbc}
+.cv-tracks .timing-edit i{border-right:1px solid #9acbc98a;min-width:3px}
+.cv-tracks .timing-active i,.cv-tracks .timing-active:nth-child(n) i{background:#7cf1d642;border-color:#b5fff2}
+.timing-guide{position:absolute;inset-block:0;width:2px;background:#ffca63;box-shadow:0 0 5px #ffc663;pointer-events:none}
+.pulse-track span{cursor:ew-resize;touch-action:none}
+.pulse-track span.snapped{background:#f8c365}
+#tabs button{--tab:#aac2d9;color:var(--tab);background:color-mix(in srgb,var(--tab) 8%,#101a26);flex:none}
+#tabs [data-group=cards]{--tab:#ffd295}
+#tabs [data-group=scene]{--tab:#84ddd2}
+#tabs [data-group=images]{--tab:#efadd2}
+#tabs [data-group=audio]{--tab:#c7b1ff}
+#tabs [data-group=ui]{--tab:#8aceff}
+#tabs [data-group=story]{--tab:#b4dc9b}
+#tabs button.favorite{border-color:var(--tab)}
+#tabs button:hover{background:color-mix(in srgb,var(--tab) 23%,#101a26)}
+#tabs button.active{background:var(--tab);color:#101924}
+#tabs button.missing{--tab:#ffbf60;background:#773a13;color:#fff1be}
+#tabs button.missing.active{background:#ffbf60;color:#492007}
+#tabs button.moving{opacity:.48}
+#tabs .drop-before{box-shadow:-4px 0 #fff}
+#tabs .drop-after{box-shadow:4px 0 #fff}
+
+#voice-review .voice-wave canvas{touch-action:none}
+@container (max-height:610px){
+    .voice-content .voice-trials{position:static;max-height:none}
+    .voice-content .voice-monitor{position:static}
+    .voice-content .voice-range-heading{top:0}
+}
+@container (max-width:740px){
+    .cv-work{display:grid;grid-template-rows: minmax(0,1fr) minmax(0,1fr);grid-template-columns:minmax(0,1fr);overflow:hidden}
+    .cv-work>.cv-view,.cv-work>.cv-edit{overflow:auto;max-height:100%;min-height:0}
+}
+@media(max-width:980px){
+    .rule-panel{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));overflow:hidden}
+    .rule-panel .rule-inputs,.rule-panel .rule-output{min-height:0;overflow:auto;max-height:none}
+}

@@ -70,6 +70,7 @@ Extraのイベント一覧へ出す独立イベントは、同じファイルの
 | portrait | 任意 | CHARACTER_PORTRAITSまたは自動検出画像の拡張子なしID。空欄は現在の戦闘立ち絵を制御しない |
 | background | 任意 | assets/image/からの相対パス（例event/example.png）。空欄はページ背景を表示しない |
 | backgroundDim | 任意 | 0通常～1黒。省略0 |
+| backgroundDimDelayMs | 任意 | 前のページから暗さが変わるときの補間開始待ち（0以上の整数ms、既定0）。最初のページは即時 |
 | smog | 任意 | trueで背景の暗転より手前、会話ウインドウより奥に煙を表示。連続指定で回転を維持し、falseまたは省略で消える。 |
 | smogSettings | 任意 | 煙の配置と出現・消去の時間。下記参照。 |
 | backgroundTransition | 任意 | 次の節。切り替え先ページに置く |

@@ -37,6 +37,7 @@ export function numericPolicy(key, context = {}) {
     if (key === 'jaggedTeeth') return { step: 1, min: 1, max: 100 };
     if (['jaggedHeight', 'wakeFeather', 'shakeStartMs', 'shakeDurationMs'].includes(key)) return { step: 1, min: 0 };
     if (context.declaration === 'CONVERSATION_TRANSITIONS' && key === 'at') return { step: 0.01, min: 0, max: 1 };
+    if (key === 'backgroundDimDelayMs') return { step: 1, min: 0, integer: true };
     if (key === 'seDurationMs') return { step: 1, min: 1, integer: true };
     if (key === 'groupRank') return {step: 1, min: 0, integer: true};
     if (context.declaration === 'VOICE_COOLDOWN') return {step:1, min:0, max:100};

@@ -40,6 +40,7 @@ export interface ConversationPage {
   portrait?: string; // assets/image/character内のファイル名（自動検出）、または登録ID。空欄は既存の立ち絵を制御しない。
   smog?: boolean; // 煙を表示。連続指定で維持し、省略またはfalseで消す。
   smogSettings?: ConversationSmogSettings; // 表示開始ページで配置・出現、消えるページで消去方法を指定。
+  backgroundDimDelayMs?: number; // ページ間で暗さが変わるまでの待ち時間。初回は即時。
   backgroundDim?: number; // 背景の暗さ。0=通常、1=黒。省略時0。
   background?: string; // assets/image内の相対ファイル名。空欄は表示なし。
   heartbeat?: ConversationHeartbeat; // 背景の鼓動。拡大・ぼかし・周辺光を他の演出と合成。

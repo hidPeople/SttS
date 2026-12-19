@@ -1,5 +1,6 @@
+import {dragTime,snappedStart} from './timeline.js';
 import { paletteValue } from './field-policy.js';
-import {child,lineText} from './conversation-fields.js';
+import {child,lineText,patchFields} from './conversation-fields.js';
 import {literal} from './sprite-values.js';
 import {numericPolicy} from './field-policy.js';
 import {hex,pct,rarityLabels,rewardShares,reorder,pulseBounds,studioTitles} from './presentation-values.js';
@@ -275,7 +276,7 @@ function pulseEditor(o){
     const {enemyPulses:pulses}=o.config;
     const node=child(o.root,'enemyPulses');
     const section=el('section');
-    section.append(el('strong','敵の放出タイミング'),el('p','左右のつまみで開始・終了を調整。数値は全体を1とした位置です。初回の開始前はゲームでも省略されます。','hint'));
+    section.append(el('strong','敵の放出タイミング'),el('p','横棒で区間を移動し、両端のつまみで長さを調整。前後の端に吸着します（Alt で解除）。数値は全体を1とした位置です。初回の開始前はゲームでも省略されます。','hint'));
     const issue=el('small');
     section.append(issue);
     if(o.entry==='enemyPulses')section.classList.add('studio-attention');
@@ -283,9 +284,26 @@ function pulseEditor(o){
     pulses.forEach((p,i)=>{
         const line=el('div','','studio-fields'),title=el('p'),track=el('div','','pulse-track'),bar=el('span');
         track.append(bar);section.append(title,track,line);
+        const targets=()=>[0,1,...pulses.flatMap((other,k)=>k===i?[]:[other.start,other.end])].map(at=>({at:Math.round(at*100)}));
+        const controls={};
+        dragTime(bar,track,()=>{
+            const origin=Math.round(p.start*100),end=Math.round(p.end*100),length=end-origin;
+            const [min]=pulseBounds(pulses,i,'start'),[,max]=pulseBounds(pulses,i,'end');
+            if(length<1||max-min<length/100-1e-8)return;
+            const paint=(ms,hit)=>{
+                for(const [key,v] of [['start',ms],['end',ms+length]]){
+                    controls[key].value=v/100;controls[key].oninput();
+                }
+                bar.classList.toggle('snapped',!!hit);
+            };
+            return {origin,offsets:[0,length],scale:100,min:Math.round(min*100),max:Math.round(max*100)-length,
+                targets:targets(),preview:paint,reset:()=>paint(origin),
+                save:start=>o.write(node.items[i],()=>patchFields(node.items[i],{start:start/100,end:(start+length)/100}))};
+        });
         for(const [key,name] of [['start','開始'],['end','終了'],['remaining','放出後の残量']]){
             const input=inputField(o,line,child(node.items[i],key),key,name,v=>p[key]=v).querySelector('input');
             if(key==='remaining')continue;
+            controls[key]=input;
             const thumb=el('button',key==='start'?'◀':'▶');
             thumb.setAttribute('aria-label',(i+1)+'回目の'+name);
             track.append(thumb);
@@ -302,12 +320,15 @@ function pulseEditor(o){
                 thumb.setPointerCapture(e.pointerId);
             };
             thumb.onpointermove=e=>{
-                if(drag?.id===e.pointerId)set(drag.origin+(e.clientX-drag.x)/drag.width);
+                if(drag?.id!==e.pointerId)return;
+                const raw=(drag.origin+(e.clientX-drag.x)/drag.width)*100;
+                const {start,hit}=snappedStart(raw,[0],targets(),e.altKey?-1:800/drag.width);
+                bar.classList.toggle('snapped',!!hit);set(start/100);
             };
-            thumb.onpointercancel=()=>{if(drag){input.value=drag.origin;drag=undefined;input.oninput();}};
+            thumb.onpointercancel=()=>{bar.classList.remove('snapped');if(drag){input.value=drag.origin;drag=undefined;input.oninput();}};
             thumb.onpointerup=e=>{
                 if(drag?.id!==e.pointerId)return;
-                if(drag.origin!==p[key])input.onchange();
+                bar.classList.remove('snapped');if(drag.origin!==p[key])input.onchange();
                 drag=undefined;
             };
             thumb.onlostpointercapture=thumb.onpointercancel;

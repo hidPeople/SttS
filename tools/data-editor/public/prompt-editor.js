@@ -92,7 +92,11 @@ export function promptEditor(host,api,changed,dirty){
         filter.replaceChildren(new Option('全区分',''),...[...new Set(rows.map(r=>r.section))].map(s=>new Option(s,s)));
         if(rows.some(r=>r.section===section))filter.value=section;
         const current=rows.find(r=>r.key===preferred)??rows.find(r=>preferred==='add|'+r.file)??rows[0];
-        select(current);buttons();list.querySelector('.primary')?.scrollIntoView({block:'nearest'});
+        select(current);
+        if(preferred&&current&&!list.querySelector('.primary')){
+            filter.value=search.value='';edits.checked=missing.checked=false;drawList();
+        }
+        buttons();list.querySelector('.primary')?.scrollIntoView({block:'nearest'});
     }
     async function open(preferred=key){
         const id=++request;notice.textContent='カード・会話と照合中…';host.inert=true;
@@ -112,7 +116,7 @@ export function promptEditor(host,api,changed,dirty){
         try{
             const result=await api('illustration-prompts',{revision:data.revision,changes:Object.fromEntries(pending().map(k=>[k,drafts[k].text]))});
             if(localStorage.getItem(storage)===saved)localStorage.removeItem(storage);
-            install(result,key);dirty();notice.textContent='Markdown に適用しました。';
+            install(result,key);changed();dirty();notice.textContent='Markdown に適用しました。';
         }catch(e){notice.textContent=e.message;}finally{host.inert=false;}
     };
     return {open,position:()=>key,current:()=>rows.find(r=>r.key===key)};

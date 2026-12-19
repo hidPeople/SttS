@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {relatedIndex} from '../related-pages.mjs';
 import {programFor,dataFiles,analyze} from '../schema.mjs';
-import {indexRelations} from '../public/related.js';
+import {illustrationLinks,indexRelations} from '../public/related.js';
 import {pageHistory} from '../public/editor-navigation.js';
 import path from 'node:path';
 
@@ -50,4 +50,30 @@ test('Back and Forward reuse routes, skip duplicates, truncate a branch and hand
     canLeave=true;await nav.pop(state[0]);nav.remember({special:'voice'});
     assert.equal(state.at(-1).index,1);
     await nav.pop(null);assert.equal(visited.length,3);
+});
+
+test('card, artwork, prompts and frames navigate to the matching item, slot or exact still',()=>{
+    const cards=['shrewd','pullout','shared'].map(key=>({key,label:key==='shrewd'?'したたか':key}));
+    const rows=['shrewd_normal','pullout_normal','pulloutV_normal','pulloutV_prologue'].map((key,i)=>({
+        key,section:'カード',id:i?'pullout':'shrewd',file:'card/'+key+'.png'
+    }));
+    const stills=['one','two'].map(key=>({key,section:'通常イベントスチル',id:'event',file:'event/'+key+'.png'}));
+    const refs={cards,cardArtwork:cards.map(({key})=>({key,shared:key==='shared'?'pullout':undefined}))};
+    const links=page=>illustrationLinks(page,[...rows,...stills],{refs,imageFiles:[stills[1].file]});
+    for(const declaration of ['CARD_DEFINITIONS','CARD_ARTWORK']){
+        const direct=links({declaration,entry:'shrewd'});
+        assert.equal(direct[0][1],declaration==='CARD_ARTWORK'?'CARD_DEFINITIONS':'CARD_ARTWORK');
+        assert.equal(direct[0][2],'shrewd');
+        assert.match(direct[1][1],/したたか/);
+        assert.equal(direct[1][2],rows[0].key);
+    }
+    assert.deepEqual(links({special:'prompts',prompt:rows[3]}).map(r=>r.slice(1)),[
+        ['CARD_DEFINITIONS','pullout'],['CARD_ARTWORK','pullout','prologueV']
+    ]);
+    assert.equal(links({declaration:'CARD_ARTWORK',entry:'shared',position:'prologueV'})[1][2],rows[3].key);
+    assert.equal(links({special:'prompts',prompt:stills[0]}).some(([f])=>f==='background'),false);
+    const frame=links({special:'prompts',prompt:stills[1]})[0];
+    assert.equal(frame[0],'background');
+    assert.deepEqual(JSON.parse(frame[2]),['',stills[1].file]);
+    assert.deepEqual(links({special:'background',image:stills[1].file}).map(r=>r[2]),['two']);
 });

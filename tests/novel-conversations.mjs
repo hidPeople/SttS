@@ -603,6 +603,17 @@ test('page sound plays once on entry, including auto, but not during button or h
  }
 });
 
+test('page dim delay is independent of the transition and does not restart on refresh',()=>{
+  const h=setup();
+  h.complete();h.complete();
+  h.c.pages=h.c.pages.map((p,i)=>i===1?{...p,backgroundDim:.6,backgroundDimDelayMs:246}:p);
+  h.c.next();h.c.refresh();
+  const tweens=h.tweens.filter(t=>t.targets===h.c.backgroundShade);
+  assert.equal(tweens.length,1);
+  assert.equal(tweens[0].delay,246);
+  assert.equal(tweens[0].alpha,.6);
+});
+
 test('page sound offsets share the page clock and unplayed sounds are cancelled on advance or skip',()=>{
   for(const mode of ['finish','next','skip']){
     const h=setup();
