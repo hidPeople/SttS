@@ -110,7 +110,7 @@ export async function textStudio(o) {
     }
     for(const [i,{key,node}] of rows.entries()){
         const label=tutorial?child(node,'id')?.value:lineText(terms?child(node,'name'):node).ja?.value;
-        const b=button(label?.slice(0,20)||key,()=>select(i));
+        const b=button(label?.slice(0,20)||key,()=>o.changeEntry(key,()=>select(i)));
         b.title=key;buttons.push(b);strip.append(b);
     }
     o.handlers.push(()=>paint());

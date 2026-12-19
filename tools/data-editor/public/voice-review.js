@@ -74,7 +74,7 @@ function makeEnvelope(buffer) {
     }
     return peaks;
 }
-export function createVoiceReview(panel, api, token) {
+export function createVoiceReview(panel, api, token, onFileChange=()=>{}) {
     panel.innerHTML = `
     <aside class="voice-sidebar" aria-label="ボイス音源"><input data-id="filter" type="search" placeholder="音源を検索" aria-label="音源を検索"><div data-id="files"></div></aside>
     <div class="voice-content"><div class="voice-heading"><strong data-id="title"></strong>
@@ -759,7 +759,7 @@ export function createVoiceReview(panel, api, token) {
         e.preventDefault();
         const next = items[Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
         next.focus();
-        if (next.value !== name) load(next.value);
+        if (next.value !== name) {load(next.value);onFileChange();}
     };
     const minimumMs = () => Math.round(el.minimum.valueAsNumber * 1000);
     el.minimum.oninput = () => {
@@ -882,17 +882,21 @@ export function createVoiceReview(panel, api, token) {
         finally { draft.saving = false; marked(); }
     };
     return {
-        async open() {
-            if (data || (controller && !controller.signal.aborted)) return;
+        location:()=>name,
+        async open(requested) {
+            if (data || (controller && !controller.signal.aborted)) {
+                if(requested&&requested!==name)await load(requested);
+                return;
+            }
             const version = ++generation;
             const {files} = await api('voice-review');
             if (version !== generation) return;
             el.files.replaceChildren(...files.map(f => {
-                const item = button(f, () => { if (f !== name || !data) load(f); });
+                const item = button(f, () => { if (f !== name || !data) {load(f);onFileChange();} });
                 item.value = f; item.className = 'entry'; return item;
             }));
             el.filter.oninput();
-            await load(files.includes(name) ? name : files[0] ?? '');
+            await load(files.includes(requested)?requested:files.includes(name) ? name : files[0] ?? '');
         },
         close: release,
     };

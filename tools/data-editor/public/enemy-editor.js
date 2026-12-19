@@ -17,11 +17,16 @@ const pct=n=>Number((100*n).toFixed(2))+'%';
 const emptyScenario=()=>({enemy:{},player:{},relic:{},usage:{},cursor:0});
 const rowId=(p,i)=>p.key==='forced'?'forced:orgasmAftershocks':p.key+':'+i;
 
+export function enemyPosition(id){
+    const s=memory.get(id);
+    return s&&{pool:s.pool,i:s.i};
+}
 export function enemyEditor(host,o){
     const {entry,model,catalog,write,api,readModel,chooseAddition}=o;
     let data;
     try{data=enemyTables(model,entry);}catch(e){host.append(el('p',e.message));return {dispose(){},update(){}};}
     const state=memory.get(entry)??{scenario:emptyScenario(),pool:'normal',i:0,lang:'ja'};
+    if(o.position)Object.assign(state,o.position);
     memory.set(entry,state);
     const {pools}=data,pending=new Map();
     const poolName=k=>({normal:'通常',forced:'絶頂余韻'})[k]??catalog.refs.intentPools.find(r=>r.key===k)?.label??k;
@@ -96,7 +101,7 @@ export function enemyEditor(host,o){
     function showList(){
         tabs.replaceChildren();list.replaceChildren();
         for(const p of pools){
-            const b=btn(poolName(p.key)+' '+p.items.length,()=>select(p,0),active===p?'primary':'');
+            const b=btn(poolName(p.key)+' '+p.items.length,()=>{select(p,0);o.changed?.();},active===p?'primary':'');
             if(answer?.active===p.key)b.prepend('● ');
             tabs.append(b);
         }
@@ -104,7 +109,7 @@ export function enemyEditor(host,o){
             active.key==='forced'?'全敵共通の休み行動です。':'条件を満たす候補から等確率で抽選します。選択済みの行動は条件が有効な間維持されます。';
         for(const [i,a] of active.items.entries()){
             const id=rowId(active,i),r=answer?.rows.find(x=>x.id===id);
-            const b=btn('',()=>select(active,i),i===state.i?'current':'');
+            const b=btn('',()=>{select(active,i);o.changed?.();},i===state.i?'current':'');
             const caption=r?(r.rate?'選択 '+pct(r.rate):!r.eligible?'条件外':answer.active===active.key?'順番待ち':'別テーブル'):'判定中';
             b.append(el('strong',(i+1)+'　'+intentLabel(a.node)),el('small',caption));
             if(r?.rate)b.classList.add('eligible');list.append(b);

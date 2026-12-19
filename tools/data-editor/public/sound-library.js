@@ -76,7 +76,7 @@ export function editSound(model,id,files,gain) {
     return source;
 }
 
-export function soundEditor(host,model,catalog,entry,save,refresh) {
+export function soundEditor(host,model,catalog,entry,save,refresh,changeEntry=(_,select)=>select()) {
     const table=soundTable(model), all=(catalog.seFiles??[]).map(x=>x.slice(0,-4));
     const registered=new Set(Object.values(table).flatMap(s=>s.files));
     const node=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
@@ -136,7 +136,7 @@ export function soundEditor(host,model,catalog,entry,save,refresh) {
             const row=line();
             if(key&&active===key)row.classList.add('current');
             row.append(btn('▶',()=>{if(files.length)listen(files[Math.floor(Math.random()*files.length)],mix.gain??1);}),
-                btn(key||files[0],()=>pick(key,files[0])),node('small',key?'×'+(mix.gain??1)+'   '+files.join(' / '):registered.has(files[0])?'登録済み':'未登録'));
+                btn(key||files[0],()=>key?changeEntry(key,()=>pick(key)):pick(key,files[0])),node('small',key?'×'+(mix.gain??1)+'   '+files.join(' / '):registered.has(files[0])?'登録済み':'未登録'));
             if(!key)row.append(btn('＋ 候補に追加',()=>{if(!selected.includes(files[0]))selected.push(files[0]);draw();}));
             list.append(row);
         }

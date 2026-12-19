@@ -102,14 +102,16 @@ test('failed save leaves destination and previous cached data intact',async()=>{
 });
 test('navigation proceeds while a guarded save is awaiting its response',async()=>{
  const saving=deferred(),session=new EditorSession(),locked={dataset:{},closest:()=>null},nav={dataset:{navigation:'true'}};
- const context=vm.createContext({session,busy:false,codeNeedsRefresh:false,codeDirty:false,preparation:undefined,releasePreparation:undefined,writeLocked:new Set(),literalQueue:Promise.resolve(),failedLiterals:new Map(),
+ const visits=[];
+ const context=vm.createContext({session,entry:null,recordPage(){visits.push(context.entry);},busy:false,codeNeedsRefresh:false,codeDirty:false,preparation:undefined,releasePreparation:undefined,writeLocked:new Set(),literalQueue:Promise.resolve(),failedLiterals:new Map(),
   document:{activeElement:null,body:{classList:{add(){},remove(){}}},querySelectorAll:()=>[locked,nav],querySelector:()=>null},
   $:()=>({querySelector:()=>null}),confirmCodeNavigation(){},notice(){},dialog(){},cancelledOperation:Symbol(),saving,
  });
  vm.runInContext(code(['updateWriteLock','guard','navigate']),context);
  const task=vm.runInContext('guard(() => saving.promise)',context);await Promise.resolve();
  assert.equal(locked.inert,true);assert.notEqual(nav.inert,true);
- await vm.runInContext('navigate(() => { navigated = true; })',context);
+ await vm.runInContext('navigate(() => { navigated = true; entry = "other"; })',context);
  assert.equal(context.navigated,true);assert.equal(context.busy,true);
  saving.resolve();await task;assert.equal(locked.inert,false);assert.equal(context.busy,false);
+ assert.deepEqual(visits,['other']);
 });

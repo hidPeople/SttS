@@ -15,7 +15,7 @@ function option(value, name = value) {
     const node = element('option', name); node.value = value; return node;
 }
 
-export function createPortraitBranches(host, {api, token, onImport, editPlacement, refs}) {
+export function createPortraitBranches(host, {api, token, onImport, editPlacement, refs, changed=()=>{}}) {
     let data, category = 'normal', selected = [], extra = [], revision = 0, importing = false, loading = false;
     let files = [], chosen, filePage = 0, previewUrl;
     const tiles = new Map(), versions = new Map();
@@ -184,6 +184,7 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
             const result = await api('portrait-branches?' + params());
             if (request !== revision) return;
             data = result; selected = result.selected;
+            if(!host.hidden)changed();
             render();
             status.textContent = message;
         } catch (error) {
@@ -533,5 +534,11 @@ export function createPortraitBranches(host, {api, token, onImport, editPlacemen
     }
     renderFiles();
     document.addEventListener('visibilitychange', updateVisibility);
-    return { refresh, updateVisibility };
+    return { refresh, updateVisibility,
+        imageIds:()=>[...data?.current?.normal??[],...data?.current?.hover??[]].map(p=>p.id),
+        location:()=>({category,selected:[...selected],extra:[...extra]}),
+        restore(state){
+            category=state.category;selected=[...state.selected];extra=[...state.extra];
+        }
+    };
 }

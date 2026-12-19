@@ -227,7 +227,7 @@ afterDefeatExhaustion: { title: l('Too Exhausted', '力尽きて'), category: 'p
     { speaker: 'quote', text: l(
       '"——What is this♡ I\'m cumming......~~~~♡♡♡"', 
       '「――なにっこれ♡、あたし、イって……～～～～っ♡♡♡」'), portrait: '', background: 'event/prologue_inmon2.png',
-      backgroundTransition: { type: 'radial', duration: 1000, originX: 0.37, originY: 0.8, feather: 0.16, showText: false } },
+      backgroundTransition: { type: 'radial', duration: 1000, originX: 0.37, originY: 0.8, feather: 0.16, showText: false, shakeStartMs: 610, shakeDurationMs: 723, shakePattern: 'tremble' } },
     { speaker: 'quote', text: l(
       '"...♡ ...Haah♡ ............Haah♡"', 
       '「……っ♡ ……はぁっ♡ …………はぁっ♡」'), portrait: '', background: 'event/prologue_inmon3.png',

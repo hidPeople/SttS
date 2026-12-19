@@ -1,3 +1,8 @@
+import {connectNavigation} from './editor-navigation.js';
+import {relatedBar} from './related.js';
+import {conversationPosition} from './conversation-editor.js';
+import {enemyPosition} from './enemy-editor.js';
+import {artworkPosition} from './card-artwork-editor.js';
 import { inspectionTitles } from './inspection-values.js';
 import {chooseAddition as openAddition,arrayChoices,propertyChoices} from './add-picker.js';
 import {enemyEditor} from './enemy-editor.js';
@@ -84,6 +89,7 @@ async function navigate(action) {
         const revision = session.navigate();
         await action();
         if (session.current(revision)) {
+            recordPage();
             const selected = $('declarations').querySelector('button.active');
             if (menuFocus) {
                 selected?.focus({preventScroll:true});
@@ -115,15 +121,22 @@ const button = (text, action, className) => { const b = element('button', text, 
 function notice(text, error = false) { $('notice').textContent = text; $('notice').classList.toggle('error', error); }
 function dialog(title, text, diagnostics = []) { $('dialog-title').textContent = title; $('dialog-log').textContent = text; renderDiagnosticLinks($('dialog-issues'), diagnosticLinks(text, diagnostics, catalog?.files ?? [])); if (!$('dialog').open)
     $('dialog').showModal(); }
-async function api(url, data) { const r = await fetch(`/api/${url}`, { method: data === undefined ? 'GET' : 'POST', headers: { 'X-Editor-Token': token, 'Content-Type': 'application/json' }, body: data === undefined ? undefined : JSON.stringify(data) }); const result = await r.json(); if (!r.ok)
+async function api(url,data){
+    const result=await requestEditor(url,data);
+    if(['refresh','discard','analyze','portrait-rename'].includes(url)||(url==='portrait-edit'&&result.added)||(url==='literal'&&!Number.isFinite(Number(data?.replacement))))related.refresh();
+    return result;
+}
+async function requestEditor(url, data) { const r = await fetch(`/api/${url}`, { method: data === undefined ? 'GET' : 'POST', headers: { 'X-Editor-Token': token, 'Content-Type': 'application/json' }, body: data === undefined ? undefined : JSON.stringify(data) }); const result = await r.json(); if (!r.ok)
     throw Error(result.error ?? r.statusText); return result; }
 async function guard(action, allowUnsaved = false) { if (busy)
     return; const menuFocus = document.activeElement?.closest('#declarations button'), revision = session.revision; busy = true; preparation = new Promise(resolve => releasePreparation = resolve); document.body.classList.add('busy'); updateWriteLock(); try {
     await literalQueue;
     if (failedLiterals.size && !allowUnsaved) throw Error('保存できていない入力があります。該当欄を修正して再入力してください。入力内容は画面に残しています。');
+    const previousEntry=entry;
     const task = action();
     releasePreparation();preparation = undefined;
     await task;
+    if(previousEntry!==entry&&session.current(revision))recordPage();
 }
 catch (e) {
     if (e === cancelledOperation) return;
@@ -819,7 +832,7 @@ function renderTabs() { const tabs = $('tabs'); tabs.replaceChildren(); for (con
     if (stem === 'bgm') tabs.append(navigationButton('ボイス試聴', openVoiceReview, $('voice-review').hidden ? '' : 'active'));
     if (stem === 'characterPortraits') tabs.append(navigationButton('立ち絵の派生', openPortraitBranches, $('portrait-branches').hidden ? '' : 'active'));
 } }
-async function openBackgroundFrames() {
+async function openBackgroundFrames(position) {
     closeVoiceReview();
     $('portrait-branches').hidden = true;
     branchTab?.updateVisibility();
@@ -832,10 +845,12 @@ async function openBackgroundFrames() {
     selectionGlowPreview?.dispose(); selectionGlowPreview = undefined;
     renderTabs();
     notice('画像の共通設定と、使用先ごとの上書きを編集します。保存すると直接反映されます。');
-    frameTab ??= createBackgroundFrames($('background-frames'), api);
+    frameTab ??= createBackgroundFrames($('background-frames'), api,specialChanged);
     await frameTab.open();
+    if(position)frameTab.restore(position);
+    showSpecialLinks();
 }
-async function openVoiceReview() {
+async function openVoiceReview(position) {
     $('background-frames').hidden = true;
     $('portrait-branches').hidden = true;
     branchTab?.updateVisibility();
@@ -848,15 +863,16 @@ async function openVoiceReview() {
     selectionGlowPreview?.dispose(); selectionGlowPreview = undefined;
     renderTabs();
     notice('音源を選んで区間を試聴できます。');
-    voiceTab ??= createVoiceReview($('voice-review'), api, token);
-    await voiceTab.open();
+    voiceTab ??= createVoiceReview($('voice-review'), api, token,specialChanged);
+    await voiceTab.open(position);
+    showSpecialLinks();
 }
 function closeVoiceReview() {
     if ($('voice-review').hidden) return;
     $('voice-review').hidden = true;
     voiceTab?.close();
 }
-async function openPortraitBranches() {
+async function openPortraitBranches(position) {
     closeVoiceReview();
     $('background-frames').hidden = true;
     const panel = $('portrait-branches');
@@ -868,7 +884,7 @@ async function openPortraitBranches() {
     bgmPreview?.dispose(); bgmPreview = undefined;
     selectionGlowPreview?.dispose(); selectionGlowPreview = undefined;
     renderTabs();
-    branchTab ??= createPortraitBranches(panel, {api, token, refs:()=>catalog.refs, editPlacement:openBranchPlacement, onImport:(name, previous)=>{
+    branchTab ??= createPortraitBranches(panel, {api, token, changed:specialChanged, refs:()=>catalog.refs, editPlacement:openBranchPlacement, onImport:(name, previous)=>{
         const key = name.slice(0,-4);
         if (previous) {
             catalog.imageFiles = catalog.imageFiles.filter(file => file !== 'character/'+previous);
@@ -880,6 +896,7 @@ async function openPortraitBranches() {
         markPlacementAdded();
     }});
     notice('本体に適用済みの立ち絵と要因を表示します。');
+    if(position)branchTab.restore(position);
     await branchTab.refresh();
 }
 const portraitFile = 'src/data/characterPortraits.ts';
@@ -996,7 +1013,11 @@ function renderDrift() { const box = $('drift'); box.replaceChildren(); const re
     d.append(button('Codexへの修正依頼を表示・コピー', () => dialog('本体定義の変更', relevant.map(c => c.message).join('\n\n'))));
     box.append(d);
 } }
-function render() {return preservePortraitMenuScroll(renderContent);}
+function render() {
+    const result=preservePortraitMenuScroll(renderContent);
+    if(!document.body.classList.contains('branch-tab'))related.show({declaration,entry});
+    return result;
+}
 function renderContent() {
     closeConversation();
     const checker = isSpriteChecker(), main=document.querySelector('main'), form=$('form');
@@ -1034,7 +1055,7 @@ function renderContent() {
         main.classList.add('cv-mode');
         document.querySelector('.workspace').scrollTop=0;
         toolbar.append(navigationButton('TypeScript',()=>main.classList.toggle('cv-code'),'mode-control'));
-        const options={model,node:n,group:declaration,entry,catalog,api,chooseAddition,
+        const options={model,node:n,group:declaration,entry,catalog,api,chooseAddition,position:restoringPage?.position,changed:()=>recordPage(),changeEntry,
             selectEntry:key=>navigate(()=>{entry=key;rememberExpanded(file,declaration,true);focused=null;fullFile=false;render();$('declarations').querySelector('.active')?.scrollIntoView({block:'nearest'});}),
             readModel:stem=>session.read('src/data/'+stem+'.ts',name=>api('file?file='+encodeURIComponent(name))),
             write:(node,source)=>guard(()=>replace(node,source(),target)),
@@ -1049,7 +1070,7 @@ function renderContent() {
         $('filemode').hidden=true;
         toolbar.append(navigationButton('TypeScript',()=>main.classList.toggle('cv-code'),'mode-control'));
         releaseConversation=conversationEditor(form,{
-            list:n,eventId:entry,model,catalog,api,
+            list:n,eventId:entry,model,catalog,api,position:restoringPage?.position,changed:()=>recordPage(),
             readModel:stem=>session.read('src/data/'+stem+'.ts',name=>api('file?file='+encodeURIComponent(name))),
             failed:node=>failedLiterals.get(node),
             save:(node,value,wrap,key)=>queueLiteral(()=>saveLiteral(node,value,wrap,key,{declaration:'CONVERSATIONS'},target),wrap,node,target,value),
@@ -1061,7 +1082,7 @@ function renderContent() {
             const updated=source();
             await saveSource(updated,undefined,target);
             if(file===target.file&&declaration==='SE_FILES'){entry=id;render();}
-        }),()=>$('refresh').click());
+        }),()=>$('refresh').click(),changeEntry);
     } else if(custom && priority) {
         priorityEditor(form,model,n,catalog.refs,groupNames,(node,source)=>guard(()=>replace(node,source(),target)));
     } else if(custom && index) {
@@ -1089,9 +1110,13 @@ async function load(next, { preserveSelection = false, destination } = {}) {
     const keepChecker = keepSelection && isSpriteChecker();
     const selected = keepSelection ? result.declarations.find(d => d.name === declaration) : undefined;
     file = next;model = result;
-    if (destination?.declaration) {
+    if (destination?.declaration && (destination.declaration===SPRITE_CHECKER||result.declarations.some(d=>d.name===destination.declaration))) {
         declaration = destination.declaration;
-        entry = destination.entry;
+        entry = destination.entry??null;
+        if(entry!==null){
+            const node=unwrap(result.declarations.find(d=>d.name===declaration)?.node);
+            if(!node?.entries?.some(e=>e.key===entry)&&!node?.items?.[Number(entry)])entry=null;
+        }
         if (entry !== null) rememberExpanded(file,declaration,true);
     } else if (selected) {
         const n = unwrap(selected.node);
@@ -1101,7 +1126,7 @@ async function load(next, { preserveSelection = false, destination } = {}) {
         declaration = (file.endsWith('/types.ts') ? model.declarations.find(d => d.typeDefinition)?.name : null) ?? (typeof orderedDeclarations==="function"?orderedDeclarations(model.declarations):model.declarations).find(d => d.exported)?.name ?? model.declarations[0]?.name;
         entry = null;
     }
-    focused = null;fullFile = false;codeNeedsRefresh = false;render();notice(file + ' を読み込みました。');return true;
+    focused = null;fullFile = !!destination?.fullFile;codeNeedsRefresh = false;render();notice(file + ' を読み込みました。');return true;
 }
 
 // Only carry unsaved sibling previews through the render triggered by a single-slot discard.
@@ -1126,7 +1151,7 @@ function renderSpriteContent(n) {
     }
     if (file.endsWith('/cardAppearance.ts') && declaration === 'CARD_ARTWORK' && entry && ['object', 'string'].includes(n?.kind)) {
         const sourceAtOpen = n.source;
-        box.append(createCardArtworkEditor({ cardId: entry, node: n, catalog, api, refresh: () => render(),
+        box.append(createCardArtworkEditor({position:restoringPage?.position,changedPage:()=>recordPage(),cardId:entry, node: n, catalog, api, refresh: () => render(),
             pending: artworkResume?.nodeId === entry ? artworkResume.edits : undefined,
             discard: (slot, originals, edits) => guard(async () => {
                 if (chosen() !== n || codeDirty) throw Error('先に編集中のフォームを確認してください。');
@@ -1535,6 +1560,65 @@ $('discard-code').dataset.navigation = 'true';
 $('discard-code').onclick = () => navigate(discardCodeInput);
 $('source-refresh').dataset.navigation = 'true';
 $('source-refresh').onclick = () => navigate(() => { confirmCodeNavigation(); setCode(chosen(), true); });
+let restoringPage;
+function currentPage(){
+    if(!$('portrait-branches').hidden)return {special:'portrait',position:branchTab?.location()};
+    if(!$('background-frames').hidden)return {special:'background',position:frameTab?.location()};
+    if(!$('voice-review').hidden)return {special:'voice',position:voiceTab?.location()};
+    if(!file)return;
+    const position=entry==null?undefined:declaration==='CONVERSATIONS'?conversationPosition(entry):
+        declaration==='ENEMY_DEFINITIONS'?enemyPosition(entry):declaration==='CARD_ARTWORK'?artworkPosition(entry):undefined;
+    return {file,declaration,entry,fullFile,position};
+}
+function changeEntry(key,select){
+    return navigate(()=>{
+        select();
+        if(entry===key)return;
+        entry=key;fullFile=false;focused=null;
+        rememberExpanded(file,declaration,true);
+        renderList();
+        $('heading').textContent=entryTitle(declaration,entry,entry,catalog.refs);
+        $('declarations').querySelector('.active')?.scrollIntoView({block:'nearest'});
+        setCode();
+        related.show({declaration,entry});
+    });
+}
+function showSpecialLinks(){
+    const page=currentPage();
+    if(!page?.special)return;
+    const links=[];
+    if(page.special==='portrait'){
+        links.push(['src/data/portraitFactors.ts','PORTRAIT_FACTORS',null]);
+        for(const id of branchTab.imageIds())links.push([portraitFile,'CHARACTER_PORTRAITS',id]);
+    }else if(page.special==='voice'){
+        links.push(['src/data/voices.ts','VOICE_TRACKS',page.position||null]);
+    }else for(const scope of frameTab.uses()){
+        const [type,id]=scope.split(':');
+        links.push(type==='battle'?['src/data/eventBattles.ts','EVENT_BATTLES',id]:['src/data/conversations.ts','CONVERSATIONS',id]);
+    }
+    related.show({...page,links});
+}
+function specialChanged(){recordPage();showSpecialLinks();}
+const related=relatedBar({api,refs:()=>catalog.refs,button:navigationButton,open:openPage});
+async function openPage(page){
+    if(page.special==='portrait')await openPortraitBranches(page.position);
+    else if(page.special==='background')await openBackgroundFrames(page.position);
+    else if(page.special==='voice')await openVoiceReview(page.position);
+    else await openSearchPage(page);
+}
+const recordPage=connectNavigation({
+    read:currentPage,confirm:confirmCodeNavigation,
+    async open(page){
+        if(preparation)await preparation;
+        session.navigate();
+        restoringPage=page;
+        try{
+            await openPage(page);
+            $('tabs').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'});
+        }finally{if(restoringPage===page)restoringPage=undefined;updateWriteLock();}
+    },
+    failed(error){if(error!==cancelledOperation)notice(error.message,true);}
+});
 async function openSearchPage(destination) {
     confirmCodeNavigation();
     if(!await load(destination.file,{destination}))return;
@@ -1600,7 +1684,7 @@ window.addEventListener('beforeunload', event => { if (codeDirty || busy || pend
     event.preventDefault();
     event.returnValue = '';
 } });
-await guard(async () => { catalog = await api('catalog'); await load(catalog.files.find(f => f.file.endsWith('/cards.ts'))?.file ?? catalog.files[0].file); if (catalog.recovery.length)
+await guard(async () => { catalog = await api('catalog'); await load(catalog.files.find(f => f.file.endsWith('/cards.ts'))?.file ?? catalog.files[0].file); recordPage(); if (catalog.recovery.length)
     dialog('前回の未完了処理を復元しました', JSON.stringify(catalog.recovery, null, 2)); });
 
 function renderCardTextPreviewButton(n) {

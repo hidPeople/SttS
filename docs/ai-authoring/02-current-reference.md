@@ -2028,7 +2028,7 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 
 ## 参照元と更新
 
-ソース指紋: `1b9c455f589d8ddad55a781763c000569d496be720f68cc68b7983752d5acb53`。改行コードをLFへ正規化して計算しています。
+ソース指紋: `dab81146ff543f2c63aa3a31aca199404e7dbc72aaf74bcb3887fff8c68e120f`。改行コードをLFへ正規化して計算しています。
 
 再生成: `node tools/docs/generate-authoring-reference.mjs`。鮮度確認: `node tools/docs/generate-authoring-reference.mjs --check`。再生成だけでは手書きのナレッジ本文の意味は更新されません。イベント追加・実行器変更時は本文も照合してください。
 
@@ -2038,7 +2038,7 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | docs/manual/audio.md | 5f4626e05f07363043139e05961d67c2927a5c2b65608b6facd189b7e483a0b9 |
 | docs/manual/cards.md | 77405f179d242703f23d326bbf402ed4b21a23b1e42defafc8a6329847424327 |
 | docs/manual/combatants.md | d7a1d971af2a04667c483b76ae8c7884b8a1c6a25ece0b874c0026a85ce4e195 |
-| docs/manual/editor.md | 2c7a3ccf6a763e60e62bc69f66c11e52d521ac5ea0cc55ce4200162222fe3a82 |
+| docs/manual/editor.md | 9911c60cbed2b15175049b979f943dffc001940359ce50cc902b00a18518e346 |
 | docs/manual/effects.md | 810ad3f899d415d919382a85fa9ed3340cbb80d6e425a99e73d6c4e493e7d049 |
 | docs/manual/events.md | 3ceba6c70534ec7174a696e68145a94eb95eb675fb5518e8d58085fef64571dd |
 | docs/manual/presentation.md | 3bbe87439ceb432abfb7366d4c632f702815e1b67de673fc2391378440f18895 |
@@ -2046,7 +2046,7 @@ timeAbility、rewindClock、titleNeon、newGameStroke、hover、confirm、back�
 | src/data/bodyParts.ts | 489c58947361d2701f785fdd53629f0527b4e2204b2be7323b6f2fe19eba82d5 |
 | src/data/cards.ts | 1cacb61809d18f342ddec7829246d415799032202fbcfc010828983814ed4281 |
 | src/data/conversationTransitions.ts | ead09fda66fab1cf800ece6feaca84330658d86766d337f675a04881c04b94d7 |
-| src/data/conversations.ts | f7001d7812affbd66aeee8f50ed68a1eb7a30d4a4c2f42c592fe12ea95edbbc4 |
+| src/data/conversations.ts | 8a6545f2d26c9cb601cfea0f822d7afaa7dc7d0a6b5b0042be6283363ecfd937 |
 | src/data/effectBuilders.ts | 1c66e0d98066d302a452b79acbe2232c3e903f5b39e560105a31aa2717b7a63c |
 | src/data/enemies.ts | 0b8fb7e11a6a4d60223cf7ef24c04ca7f1bb2a599aca3597b93d61a492914a47 |
 | src/data/eventBattles.ts | 42b1e741e7974ca1f7b7c99a008c3eed5eed609a5f98817736c40232735af07b |

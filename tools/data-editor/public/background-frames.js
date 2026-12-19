@@ -1,6 +1,6 @@
 import { drawBackground, frameSetting, sourceRect } from '../../../src/models/backgroundFrame.mjs';
 
-export function createBackgroundFrames(root, api) {
+export function createBackgroundFrames(root, api, changed=()=>{}) {
     root.innerHTML = `
       <div class="frame-list"><input type="search" placeholder="画像名・イベントIDで検索" aria-label="背景を検索"><div class="frame-items"></div></div>
       <div class="frame-work">
@@ -155,7 +155,7 @@ export function createBackgroundFrames(root, api) {
                 label.textContent = file.split('/').at(-1);
                 button.append(thumb,label,badge);
                 const item = {file,scope:group.scope,label:group.label,key:JSON.stringify([group.scope,file]),button,badge};
-                button.onclick = () => select(item);
+                button.onclick = () => {select(item);changed();};
                 entries.push(item);
                 section.append(button);
             }
@@ -169,5 +169,8 @@ export function createBackgroundFrames(root, api) {
     window.addEventListener('beforeunload', event => {
         if (drafts.size) { event.preventDefault(); event.returnValue = ''; }
     });
-    return {open};
+    return {open,uses:()=>entries.filter(e=>e.scope&&e.file===selected?.file).map(e=>e.scope),location:()=>selected?.key,restore(key){
+        const target=entries.find(e=>e.key===key);
+        if(target && target!==selected)select(target);
+    }};
 }

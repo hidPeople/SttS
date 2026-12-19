@@ -8,7 +8,8 @@ import { cardArtworkSlot, cardArtworkCandidates } from '/shared/cardArtworkVaria
 const el = (tag, text) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node; };
 const css = n => '#' + n.toString(16).padStart(6, '0');
 const selectedSlots = new Map();
-export function createCardArtworkEditor({ cardId, node, catalog, api, save, discard, pending, refresh, report, goToSource }) {
+export const artworkPosition=id=>selectedSlots.get(id)??'normal';
+export function createCardArtworkEditor({ position,changedPage=()=>{},cardId, node, catalog, api, save, discard, pending, refresh, report, goToSource }) {
   const readOnly = node.kind === 'string';
   const panel = el('div'); panel.className = 'preview card-artwork-editor';
   panel.append(el('h3', 'カード画像の配置'));
@@ -197,11 +198,12 @@ export function createCardArtworkEditor({ cardId, node, catalog, api, save, disc
       b.onclick = () => {
         if(selected === b.value)return;
         selected = b.value;
-        selectedSlots.set(cardId,b.value); showSlots(); choose();
+        selectedSlots.set(cardId,b.value); showSlots(); choose();changedPage();
       };
       strip.append(b);
     }
     reset.disabled = !config.originalSlots;
+    if(choices.has(position))selectedSlots.set(cardId,position);
     if (choices.has(selectedSlots.get(cardId))) selected = selectedSlots.get(cardId);
     showSlots();
     if (readOnly) {

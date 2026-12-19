@@ -79,7 +79,7 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     await checkModule(url + '/shared/portraitTouch.js');
     await checkModule(url + '/rule-editor.js');
     await checkModule(url + '/visual-settings.js');
-    for(const resource of ['inspection-values.js','inspection-stage.js','inspection.js','shared/baseVoiceFormula.js','shared/cardTextResolution.js','shared/renderResolution','shared/cardArtworkVariants.js','presentation-studio.js','presentation-stage.js','effect-preview.js','encounter-preview.js','shared/epHeartMotion.js','shared/encounter.js','presentation-extras.js','presentation-canvas.js','shared/portraitIdle.js','src/models/relicLayout.mjs','src/models/presentationMath.mjs','shared/cardTactics.js','shared/cardHover.js','shared/battlePresentation.js','shared/ribbonDrawing.js','shared/ribbonMotion','data/ui','data/battlePresentation'])
+    for(const resource of ['related.js','editor-navigation.js','inspection-values.js','inspection-stage.js','inspection.js','shared/baseVoiceFormula.js','shared/cardTextResolution.js','shared/renderResolution','shared/cardArtworkVariants.js','presentation-studio.js','presentation-stage.js','effect-preview.js','encounter-preview.js','shared/epHeartMotion.js','shared/encounter.js','presentation-extras.js','presentation-canvas.js','shared/portraitIdle.js','src/models/relicLayout.mjs','src/models/presentationMath.mjs','shared/cardTactics.js','shared/cardHover.js','shared/battlePresentation.js','shared/ribbonDrawing.js','shared/ribbonMotion','data/ui','data/battlePresentation'])
         await checkModule(url+'/'+resource);
     await checkModule(url + '/shared/conversationTransition.js');
     await checkModule(url + '/data/conversationTransitions');
@@ -112,6 +112,8 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     }));
     assert.deepEqual((await api('voice-review')).files,[voiceName]);
     const voiceQuery = new URLSearchParams({name:voiceName,sha256});
+    const graph=await api('related-pages');
+    assert.ok(graph.pages.some(([,d,key])=>d==='EFFECT_SPRITES'&&key==='mucus'));
     const voiceInfo = await api('voice-review?' + voiceQuery);
     const audio = await fetch(url + '/api/voice-audio?' + voiceQuery,{headers:{'X-Editor-Token':token}});
     assert.equal(audio.status,200); assert.deepEqual(Buffer.from(await audio.arrayBuffer()),voiceBytes);

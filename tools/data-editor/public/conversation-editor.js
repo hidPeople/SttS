@@ -31,8 +31,10 @@ function labeled(text,input) {
 }
 const fileChoices=(values,none)=>values.map(id=>[id,id||none]);
 
-export function conversationEditor(host, {list,eventId,model,catalog,api,readModel,save,structural,failed}) {
+export function conversationPosition(id){return states.get(id)?.index??0;}
+export function conversationEditor(host, {list,eventId,model,catalog,api,readModel,save,structural,failed,position,changed=()=>{}}) {
     const state=states.get(eventId) ?? {index:0,lang:'ja',loop:false,speed:'1',text:true,scroll:0};
+    if(Number.isInteger(position))state.index=position;
     states.set(eventId,state);
     const items=list.items;
     const root=el('div',null,'cv-editor');
@@ -63,7 +65,9 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
     function jump(index, autoplay=false) {
         if(scrollable)state.scroll=scrollable.scrollTop;
         preview?.dispose();edit.replaceChildren();line.replaceChildren();strip.replaceChildren();
+        const last=state.index;
         state.index=Math.max(0,Math.min(items.length-1,index));
+        if(last!==state.index)changed();
         const i=state.index, node=items[i], page=pages[i];
         const disabled=(caption,fn,off)=>{const b=action(caption,fn);b.disabled=off;return b;};
         function pagesChange(mode) {

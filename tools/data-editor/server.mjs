@@ -1,3 +1,4 @@
+import {relatedIndex} from './related-pages.mjs';
 import {enemyPreview} from './enemy-preview.mjs';
 import { frameCatalog, saveFrame } from './background-frames.mjs';
 import { bgmFiles, validateBgm, validateIntentLoops } from './bgm-validation.mjs';
@@ -205,6 +206,7 @@ async function body(req) {
     return JSON.parse(text || '{}');
 }
 function json(res, value, status = 200) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(value)); }
+const relations=relatedIndex(root,dataFiles(root));
 let modifying = false, shuttingDown = false;
 const portraitStreams = new Set();
 const server = http.createServer(async (req, res) => {
@@ -220,6 +222,8 @@ const server = http.createServer(async (req, res) => {
             // Numeric/text saves don't invalidate unrelated preview configuration.
             // Compiler work is deferred until a schema-dependent request needs it.
             if (['/api/catalog', '/api/card-text-preview', '/api/card-artwork-preview'].includes(url.pathname)) ensureProgram();
+            if (req.method === 'GET' && url.pathname === '/api/related-pages')
+                return json(res, relations(currentProgram,drafts));
             if (req.method === 'GET' && url.pathname === '/api/search-index') {
                 ensureProgram();
                 return json(res, dataFiles(root).map(file => analyze(currentProgram, root, file, true)));
@@ -538,6 +542,8 @@ const server = http.createServer(async (req, res) => {
         allowed['/inspection.js'] = ['inspection.js','text/javascript'];
         allowed['/inspection-stage.js'] = ['inspection-stage.js','text/javascript'];
         allowed['/inspection-values.js'] = ['inspection-values.js','text/javascript'];
+        allowed['/related.js'] = ['related.js', 'text/javascript'];
+        allowed['/editor-navigation.js'] = ['editor-navigation.js', 'text/javascript'];
         allowed['/page-search.js'] = ['page-search.js', 'text/javascript'];
         allowed['/step-button.js'] = ['step-button.js', 'text/javascript'];
         allowed['/card-artwork-editor.js'] = ['card-artwork-editor.js', 'text/javascript'];
