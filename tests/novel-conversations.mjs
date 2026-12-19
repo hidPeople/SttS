@@ -59,7 +59,7 @@ function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample',
     backgroundTransitionSettings,
     transitionConversationBackground: (scene,root,previous,next,config,complete,onRewind) => {
       if(config.type==='rewind'&&config.rewindSound!==false)onRewind({rate:1,offset:0});
-      const record={config,complete:()=>{previous.destroy();complete();},cancel(){this.cancelled=true;}};
+      const record={config,skipMotion(){this.skipped=true;},complete:()=>{previous.destroy();complete();},cancel(){this.cancelled=true;}};
       (scene.backgroundTransitions ??= []).push(record);return record;
     },
     NovelPlayback, selectConversationPages, setSceneFastForward: (scene, active) => { scene.fastForward = active; },
@@ -84,9 +84,9 @@ test('defeat retry uses the linked opening, never an unrelated save or the post-
   const calls = [];
   const saves = {};
   let auto;
-  const Scene = new Function('RUN_SAVES','RUN_STATE','retryableBattleAutoSave','restoreRunState','startScreen',
+  const Scene = new Function('RUN_SAVES','RUN_STATE','retryableBattleAutoSave','restoreRunState','retryWithRewind',
     classCode('src/scenes/DefeatEventScene.ts','DefeatEventScene',['canRetryAutoSave','retryBattle']) + ';return DefeatEventScene;')(
-    saves, {playerHp:0}, () => auto, run=>calls.push(run), (_scene,target,data)=>calls.push([target,data]));
+    saves, {playerHp:0}, () => auto, run=>calls.push(run), (_scene,data)=>calls.push(['BattleScene',data]));
   const scene = new Scene();
   scene.normalDefeat = true;
   assert.equal(scene.canRetryAutoSave(),false);
@@ -127,14 +127,14 @@ test('ordinary defeat keeps the artwork, releases novel input and applies the pe
   const deps = {
     USER_SETTINGS:new UserSettingsStore(), RUN_STATE, snapshotRunState:() => structuredClone(RUN_STATE),
     SCREEN_CENTER_X:640, SCREEN_CENTER_Y:360, StatusLabels:Labels, ConversationWindow:h.c.constructor,
-    CONVERSATION_EVENTS:{defeatSlime:{defeatFlavor:{ja:'結果',en:'Result'},defeatStatuses:[{effect:'TurnedOn',stacks:1}]}},
+    BGM:{state:{}},PLAYER_DEFINITION:{maxHp:30,maxEp:10},CONVERSATION_EVENTS:{defeatSlime:{defeatFlavor:{ja:'結果',en:'Result'},defeatStatuses:[{effect:'TurnedOn',stacks:1}]}},
     applyDefeatStatuses: statuses => statuses.map(s=>s.effect),
   };
   const Scene = new Function(...Object.keys(deps),
     classCode('src/scenes/DefeatEventScene.ts', 'DefeatEventScene', ['finishConversation','showDefeatEffects','captureRunSave']) + ';return DefeatEventScene;')(...Object.values(deps));
   const scene = Object.assign(new Scene(),h.scene,{conversationId:'defeatSlime',normalDefeat:true,completion:'title',
     sys:{isActive:()=>true}, settingsButtonBg:{parentContainer:new Node()},modalOverlay:{visible:false},
-    showDefeatChoices:()=>changes.push('choices')});
+    showDefeatChoices(){this.choices=new Node();changes.push('choices');}});
   scene.finishConversation();
   scene.finishConversation();
   assert.deepEqual(changes, []);
@@ -144,14 +144,33 @@ test('ordinary defeat keeps the artwork, releases novel input and applies the pe
   scene.conversation.next();
   assert.equal(scene.conversation.transitioning,false);
   unblock();
+  scene.conversation.controls.skipping=true;
+  scene.conversation.controls.host.skip();
+  scene.conversation.setPlaybackMode('skip');
+  assert.equal(scene.conversation.transitioning,false);
+  assert.equal(scene.conversation.playback.mode,'off');
   scene.conversation.next();
   h.complete();
   await scene.conversation.finished;
   assert.deepEqual(changes,['TurnedOn','choices']);
-  const captured = scene.captureRunSave();
+  const normal = scene.captureRunSave();
+  assert.equal(normal.scene,'novel');
+  assert.equal(normal.sceneState.defeatChoices,true);
+  const captured = scene.captureRunSave(true);
   assert.equal(captured.scene,'defeat');
   assert.equal(captured.preview.kind,'defeat');
   assert.deepEqual(captured.sceneState,{conversationId:'defeatSlime'});
+});
+
+test('restoring the choice uses the final eligible still without replaying its timeline', () => {
+  const h = setup();
+  const files=[];
+  const add=h.scene.add.image;
+  h.scene.add.image=(x,y,key)=>{files.push(key);return add(x,y,key);};
+  const before = h.sounds.length;
+  h.c.constructor.restoreBackdrop(h.scene,'defeatGrunt');
+  assert.deepEqual(files,['event/defeatGrunt6.png']);
+  assert.equal(h.sounds.length,before);
 });
 
 test('conditional pages use the visible count, log and final-page boundary', async () => {
@@ -637,7 +656,7 @@ test('linked sounds respect button/Ctrl skip, do not replay on refresh and abort
   for(const mode of ['off','auto','skip','ctrl']){
     const h=setup();
     h.complete();h.complete();
-    h.c.pages=h.c.pages.map((p,index)=>index===1?{...p,heartbeat:{},backgroundTransition:{type:'rewind'}}:
+    h.c.pages=h.c.pages.map((p,index)=>index===1?{...p,background:'next.png',heartbeat:{},backgroundTransition:{type:'rewind'}}:
       index===3?{...p,heartbeat:{}}:p);
     if(mode==='ctrl')h.c.controls.skipping=true;
     else h.c.setPlaybackMode(mode);
@@ -647,8 +666,39 @@ test('linked sounds respect button/Ctrl skip, do not replay on refresh and abort
     h.scene.backgroundTransitions.at(-1).complete();
     h.c.controls.skipping=false;h.c.setPlaybackMode('off');
     h.c.next();
+    h.scene.backgroundTransitions.at(-1).complete();
     assert.ok(h.sounds.every(s=>s.signal.aborted));
     h.c.next();assert.equal(h.sounds.at(-1).signal.aborted,false);
     h.c.next();assert.equal(h.sounds.at(-1).signal.aborted,true);
+  }
+});
+
+test('skip suppresses page overlays and shake, retaining only real background exchanges',()=>{
+  for(const ctrl of [false,true]){
+    const h=setup(null);
+    h.complete();
+    const visible=[];
+    h.c.onWindowVisibility=value=>visible.push(value);
+    h.c.action('hide');h.c.action('hide');
+    assert.deepEqual(visible,[false,true]);
+    const effects={smog:true,heartbeat:{},pageMotion:{},pageFlash:{},backgroundDim:0.8,
+      backgroundTransition:{type:'flash',shakeDurationMs:800,delayMs:900}};
+    h.c.pages[1]={...h.c.pages[1],...effects};
+    h.c.pages[2]={...h.c.pages[1],background:'next.png'};
+    if(ctrl)h.c.controls.skipping=true;
+    else h.c.setPlaybackMode('skip');
+    h.c.next();
+    assert.equal(h.c.index,1);
+    assert.equal(h.scene.backgroundTransitions,undefined);
+    assert.equal(h.c.hideSmog,undefined);
+    assert.equal(h.c.stopPageEffects,undefined);
+    assert.equal(h.c.backgroundShade.alpha,0);
+    h.c.next();
+    const transition=h.scene.backgroundTransitions[0];
+    assert.equal(transition.config.type,'flash');
+    assert.equal(transition.config.shakeDurationMs,0);
+    assert.equal(transition.config.delayMs,0);
+    transition.complete();
+    assert.equal(h.c.transitioning,false);
   }
 });

@@ -4,7 +4,7 @@ import hourUrl from '../../assets/image/ui/Clock_hour.png';
 import { TURN_REWIND_SE } from '../data/soundEffects';
 import { beginRewindBgm } from '../platform/bgm';
 import { beginExclusiveSe } from '../platform/soundEffects';
-import { createTransitionLayer, holdNavigation } from './navigation';
+import { createTransitionLayer, holdNavigation, startScreen } from './navigation';
 
 // se_time_ability01 lasts 1.88 s. Keep the same timing with SE muted or Ctrl held.
 const SWEEP_MS = 1850;
@@ -21,7 +21,7 @@ function clockHand(url: string): HTMLImageElement {
   return hand;
 }
 
-export function playTurnRewind(scene: Phaser.Scene, restore: () => void, onRevealed: () => void): void {
+export function playTurnRewind(scene: Phaser.Scene, restore: () => void, onRevealed: () => void, fromBlack = false): void {
   const { game, events } = scene;
   const release = holdNavigation(game);
   const overlay = createTransitionLayer(game);
@@ -38,7 +38,7 @@ export function playTurnRewind(scene: Phaser.Scene, restore: () => void, onRevea
   const start = performance.now();
   // Keep rendering the final frame but freeze timers, input and tweens immediately.
   events.emit('turn-rewind-start');
-  scene.sys.pause();
+  if (!fromBlack) scene.sys.pause();
   const restoreBgm = beginRewindBgm();
   const releaseSe = beginExclusiveSe(TURN_REWIND_SE);
 
@@ -57,7 +57,7 @@ export function playTurnRewind(scene: Phaser.Scene, restore: () => void, onRevea
   const sweep = () => {
     const now = performance.now();
     const elapsed = now - start;
-    if (!before.parentNode || (stoppedAt !== undefined && now - stoppedAt >= HAND_FADE_MS)) {
+    if ((!fromBlack && !before.parentNode) || (stoppedAt !== undefined && now - stoppedAt >= HAND_FADE_MS)) {
       finish();
       onRevealed();
       return;
@@ -102,7 +102,19 @@ export function playTurnRewind(scene: Phaser.Scene, restore: () => void, onRevea
     events.once('create', ready);
     restore();
   };
-  events.once('shutdown', finish);
   game.events.once('destroy', finish);
-  game.events.once('postrender', capture);
+  if (fromBlack) {
+    layer.append(oldFrame, hands);
+    ready();
+  } else {
+    events.once('shutdown', finish);
+    game.events.once('postrender', capture);
+  }
+}
+
+/** The retry button already painted the screen black. Sweep it away over the restored battle. */
+export function retryWithRewind(scene: Phaser.Scene, data: object, stop: string[] = []): void {
+  startScreen(scene, 'BattleScene', { ...data, retryRewind: true }, stop, target => {
+    playTurnRewind(target, () => {}, () => target.events.emit('retry-revealed'), true);
+  });
 }

@@ -103,10 +103,13 @@ export function validateEventModels(root, conversations, battles, sprites, statu
       add(conversations, metadata.defeatStatuses, 'defeatStatusesは通常の敗北イベントに指定してください。');
     }
     for (const status of metadata.defeatStatuses?.items ?? []) {
-      const { effect, stacks } = fields(status);
+      const { effect, stacks, defeatMark } = fields(status);
       if (!Number.isInteger(stacks?.value) || stacks.value < 1) add(conversations, status, 'defeatStatusesのstacksは正の整数です。');
       if (/^[ABCVM]SensitivityLv\d+$/.test(effect?.value) && (!effect.value.endsWith('Lv1') || stacks?.value !== 1)) {
         add(conversations, status, '敗北刻印は対象部位のSensitivityLv1をstacks=1で指定してください。');
+      }
+      if (defeatMark?.value === true && (stacks?.value !== 1 || !/^(?:[ABCVM]SensitivityLv1|Horny)$/.test(effect?.value))) {
+        add(conversations, status, '敗北刻印には感度Lv1またはHornyをstacks=1で指定してください。');
       }
       const def = statusDefinitions.get(effect?.value);
       if (def && (def.remain?.value !== 1 || !def.allowedOwners?.items?.some(owner => owner.value === 'player'))) {

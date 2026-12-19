@@ -16,6 +16,46 @@ try {
     if (this.fail) throw { code: 'ENOSPC' }; this.raw = v;
   }, async remove() { if (this.fail) throw { code: 'EACCES' }; this.raw = null; } });
   {
+    const byEnemy = id => m.applyDefeatStatuses(m.CONVERSATION_EVENTS[id].defeatStatuses);
+    m.resetRunState();
+    assert.deepEqual(byEnemy('defeatSlime'),['InfestedV_Slime','InfestedA_Slime']);
+    assert.deepEqual(m.RUN_STATE.playerStatuses.map(s=>s.stacks),[2,2]);
+    m.resetRunState();
+    assert.deepEqual(byEnemy('defeatAphrodisiacSlime'),['InfestedV_AphrodisiacSlime','InfestedA_AphrodisiacSlime','Aphrodisiac']);
+    assert.deepEqual(m.RUN_STATE.playerStatuses.map(s=>s.stacks),[2,2,3]);
+    m.resetRunState();
+    for(const part of ['B','V','A'])m.RUN_STATE.playerEpDamageByPart[part]=m.RUN_STATE.playerOrgasmByPart[part]=0;
+    assert.deepEqual(byEnemy('defeatSlimeColony'),['InfestedV_Slime','InfestedA_Slime','BSensitivityLv1','VSensitivityLv1','ASensitivityLv1']);
+    assert.equal(m.hasDefeatMark('VSensitivityLv1',m.RUN_STATE),false);
+    assert.ok(byEnemy('defeatGrunt').includes('VSensitivityLv2'));
+    assert.equal(m.RUN_STATE.playerEpDamageByPart.V,0);
+    m.resetRunState();
+    assert.deepEqual(byEnemy('defeatForcedOrgasmMachine'),['Horny']);
+    assert.deepEqual(byEnemy('defeatForcedOrgasmMachine'),[]);
+    const marked=m.snapshotRunState();
+    const slot=normalizeSave({slot:1,savedAt:1,scene:'novel',run:marked,floor:1,preview:{kind:'novel'},
+      sceneState:{conversationId:'defeatForcedOrgasmMachine',completion:'title',defeatChoices:true}}).save;
+    assert.equal(slot.sceneState.defeatChoices,true);
+    assert.equal(slot.run.playerArousalMark,true);
+    m.resetRunState();
+    assert.equal(m.RUN_STATE.playerArousalMark,false);
+    m.restoreBodyProgress(slot.run);
+    assert.equal(m.hasDefeatMark('Horny',m.RUN_STATE),true);
+    assert.match(m.defeatMarkTip('DesperateToCum',m.RUN_STATE,'ja').text,/敗北刻印（鬼イカせマシン）：[\s\S]*・欲情Lv \+1/);
+    const markedPlayer=new Player(PLAYER_DEFINITION);
+    markedPlayer.arousalMark=true;
+    markedPlayer.restoreGroupDefaults();
+    assert.ok(markedPlayer.hasStatus('Horny'));
+    assert.ok(!markedPlayer.hasStatus('KeepingItTogether'));
+    markedPlayer.consumeStatus('Horny');
+    assert.ok(markedPlayer.hasStatus('Horny'));
+    for(const [id,next] of [['Horny','InHeat'],['DesperateToCum','DesperateToCum']]){
+      m.resetRunState();
+      m.RUN_STATE.playerStatuses=[{effect:id,stacks:1}];
+      assert.deepEqual(byEnemy('defeatForcedOrgasmMachine'),[next]);
+      assert.deepEqual(m.RUN_STATE.playerStatuses,[{effect:next,stacks:1}]);
+    }
+    m.resetRunState();
     const { memoryLayout } = await server.ssrLoadModule('/src/ui/memoryPreview.ts');
     for (const [width,height] of [[1584,944],[528,314],[640,360],[960,1280]]) {
       const layout = memoryLayout(width,height,1830,1200);
@@ -410,7 +450,7 @@ try {
   const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync('src/scenes/BattleScene.ts', 'utf8'), ts.ScriptTarget.Latest, true);
   const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
   const member = name => scene.members.find(n => n.name?.getText(source) === name);
-  const startBranch = member('create').body.statements.find(n => ts.isIfStatement(n) && n.elseStatement && n.expression.getText(source) === 'this.resumeState');
+  const startBranch = member('create').body.statements.find(n => ts.isIfStatement(n) && n.expression.getText(source) === 'this.resumeState' && n.thenStatement.getText(source).includes('resumeSavedBattle'));
   const code = ts.transpileModule(`class Harness {
     create() { ${startBranch.getText(source)} }
     ${member('resumeSavedBattle').getText(source)}

@@ -108,6 +108,22 @@ test('rewind captures once before restart and uncovers the new scene countercloc
   assert.deepEqual(calls.slice(5),['resume SE','normal','unbind','remove','resume base']);
   assert.equal(events.listenerCount('render'),0);
   assert.equal(game.events.listenerCount('destroy'),0);
+
+  // Retrying starts over an already restored battle. It must neither pause nor copy it.
+  calls.length=0;
+  layer.children.length=0;
+  rewind(scene,()=>assert.fail('second restore'),()=>calls.push('resume base'),true);
+  assert.deepEqual(calls,['muffle','cue']);
+  assert.equal(game.events.listenerCount('postrender'),0);
+  const [black,clock]=layer.children;
+  assert.equal(black.children.length,0);
+  now+=120+(1850-120)/2; events.emit('render');
+  assert.match(black.style.maskImage,/black 179deg/);
+  assert.match(clock.children[0].style.transform,/rotate\(-180deg\)/);
+  now=3800; events.emit('render');
+  now+=100; events.emit('render');
+  assert.equal(calls.at(-1),'resume base');
+  assert.equal(api.isNavigationInProgress(game),false);
 });
 
 test('initial title holds black for the button paint, reveals from the sigil and releases the cover',()=>{

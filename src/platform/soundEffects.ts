@@ -245,8 +245,8 @@ export function beginExclusiveSe(cue: SoundCue): (() => void) | undefined {
   return player?.beginExclusive(cue);
 }
 
-export function playSe(cue?: SoundCue, gain = 1, history?: IntentSoundHistory): void {
-  if (cue) void player?.play(cue, gain, undefined, history);
+export function playSe(cue?: SoundCue, gain = 1, history?: IntentSoundHistory, signal?: AbortSignal): void {
+  if (cue) void player?.play(cue, gain, signal, history, !!signal);
 }
 
 export function prepareSe(take: SoundTake): void {

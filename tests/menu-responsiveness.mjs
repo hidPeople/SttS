@@ -384,9 +384,12 @@ assert.equal(logSettings.value.battleLogHeight, undefined);
 
 // Event pagination only reads current thumbnails, not the entire gallery.
 const gallery = Array.from({ length: 14 }, (_, i) => ({ conversationId: `event-${i}`, thumbnail: `thumb-${i}` }));
+const frameSource = source('src/ui/memoryFrame.ts');
+const frameCode = frameSource.statements.find(n => n.name?.text === 'addMemoryFrame').getText(frameSource);
+const addMemoryFrame = compile(frameCode.replace('export ', '') + '; return addMemoryFrame;', { referenceWidth: 1584, pinkKey: 'pink' });
 const extra = harness('src/scenes/ExtraScene.ts', 'ExtraScene', ['currentEventPage', 'loadEventThumbnails', 'renderEventPreview'], {
   EVENT_PAGE_SIZE: 6, galleryEvents: () => gallery, EVENT_PREVIEW: { width: 320, height: 180 },
-  EVENT_FRAME_REFERENCE_WIDTH: 1584, fitBackground() {}, localize: text => text,
+  addMemoryFrame, fitBackground() {}, localize: text => text,
 });
 let assets, refreshes = 0;
 Object.assign(extra, { eventPage: 1, renderRequest: 3, tab: 'events', sys: { isActive: () => true },
@@ -401,7 +404,7 @@ assert.equal(refreshes, 1);
 
 // Only the central image area fits the thumbnail. The outer ink stays visible on both sides.
 const layers = [];
-const previewRoot = { removeAll() { layers.length = 0; }, add(layer) { layers.push(layer); } };
+const previewRoot = { scene: extra, removeAll() { layers.length = 0; }, add(layer) { layers.push(layer); } };
 Object.assign(extra, { textures: { exists: () => true }, style: () => ({}), add: {
   rectangle: () => ({ key: 'shade' }),
   text: () => ({ key: 'condition', setOrigin() { return this; } }),
@@ -421,6 +424,23 @@ for (const unlocked of [true, false]) {
   assert.deepEqual([border.x, border.y, border.origin], [0, 0, 0.5]);
   assert.equal(border.scale, 320 / 1584);
   assert.equal(border.scaleY, border.scale);
+}
+
+// Both defeat lists reuse the tinted alpha mask, even after the image loader refreshes.
+{
+  let copies=0;
+  const context = { drawImage(){}, fillRect(){} };
+  const scene = { add: extra.add, textures: {
+    exists:key=>key==='shared-frame'||copies>0,
+    get:()=>({getSourceImage:()=>({width:1830,height:1133})}),
+    createCanvas:()=>({context,refresh(){copies++;}}),
+  }};
+  const frames=[];
+  for (let i=0;i<2;i++) addMemoryFrame({scene,add:frame=>frames.push(frame)},'shared-frame',0,-39,210,true);
+  assert.equal(copies,1);
+  assert.equal(context.globalCompositeOperation,'source-in');
+  assert.equal(context.fillStyle,'#a51b5e');
+  assert.ok(frames.every(f=>f.key==='pink'&&f.scale===210/1584*4));
 }
 
 // Opacity wheel has priority over page/log bindings, but an open log still scrolls.

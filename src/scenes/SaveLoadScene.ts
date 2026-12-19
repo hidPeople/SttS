@@ -1,3 +1,4 @@
+import { MEMORY_FRAME, addMemoryFrame } from '../ui/memoryFrame';
 import { backgroundSetting, fitBackground } from '../ui/backgroundFrame';
 import { logical } from '../models/renderResolution';
 import { deferButtonAction, navigate, openPanel, startScreen } from '../ui/navigation';
@@ -122,6 +123,10 @@ export class SaveLoadScene extends Phaser.Scene {
     this.failedPreviewKeys.clear();
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, this.onPreviewLoadError);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.load.off(Phaser.Loader.Events.FILE_LOAD_ERROR, this.onPreviewLoadError));
+  }
+
+  preload(): void {
+    if (!this.textures.exists(MEMORY_FRAME.textureKey)) this.load.image(MEMORY_FRAME.textureKey, MEMORY_FRAME.source);
   }
 
   create(): void {
@@ -265,12 +270,10 @@ export class SaveLoadScene extends Phaser.Scene {
       const image = this.add.image(x, y, snapshotKey);
       const cover = slotCover(slot);
       root.add(cover ? fitBackground(image, cover.file, cover.scope, width, height) : image.setDisplaySize(width, height));
-      root.add(this.add.rectangle(x, y, width, height, 0, 0).setStrokeStyle(2, 0x8da0b7, 0.9));
-      this.addSlotMetadata(root, slot);
-      return;
+    } else {
+      root.add(this.add.rectangle(x, y, width, height, slot.scene === 'battle' ? 0x182332 : 0x10151c, 1));
     }
-    root.add(this.add.rectangle(x, y, width, height, slot.scene === 'battle' ? 0x182332 : 0x10151c, 1));
-    root.add(this.add.rectangle(x, y, width, height, 0, 0).setStrokeStyle(2, 0x8da0b7, 0.9));
+    addMemoryFrame(root, MEMORY_FRAME.textureKey, x, y, width, this.defeatList);
     this.addSlotMetadata(root, slot);
   }
 
@@ -352,7 +355,7 @@ export class SaveLoadScene extends Phaser.Scene {
   private choose(slotIndex: number, slot?: RunSaveSlot): void {
     if (this.busy || !this.canChoose(slotIndex, slot)) return;
     if (this.mode === 'save') {
-      const captured = RUN_SAVES.capture();
+      const captured = RUN_SAVES.capture(this.defeatSave);
       if (!captured || (captured.scene === 'defeat') !== this.defeatSave) return;
       captured.preview.image = this.previewImage;
       const pending = this.previewPending;

@@ -353,7 +353,7 @@ BGM_TRACKSの曲を選ぶと試聴パネルが出ます。試聴には曲のbase
 
 ## 通常敗北イベントの完了時に付与する状態
 
-CONVERSATION_EVENTS の defeatStatuses に行を追加し、effect でプレイヤー用の継続状態（remain が1）を選び、stacks に正の整数を入力します。通常敗北の完了時だけ付与されます。部位感度には対象部位のLv1とstacks=1を指定します。敗北刻印は各部位1回までで、通常の感度に1を加えます。通常Lv.1～5の条件と倍率は PART_SENSITIVITY_LEVELS、実効Lv.6の倍率は MARKED_SENSITIVITY_MULTIPLIER で編集します。付与時の地の文は任意の defeatFlavor に日英で入力します。defeatStatuses が空のときに地の文だけを指定すると警告します。会話プレビューでは付与・敗北後の選択・セーブを実行しません。
+CONVERSATION_EVENTS の defeatStatuses に行を追加し、effect でプレイヤー用の継続状態（remain が1）を選び、stacks に正の整数を入力します。通常敗北の完了時だけ付与されます。部位感度には対象部位のLv1とstacks=1を指定します。defeatMark を省略またはオフにすると通常付与です。オンにできるのは部位感度Lv1または Horny で stacks=1 の場合だけです。感度は各部位1回まで通常の上限と別枠で+1、Horny は欲情Lvを最大値まで1段階上げ、最低Lvが1になります。付与後のメニューと刻印は会話プレビューの対象外です。通常Lv.1～5の条件と倍率は PART_SENSITIVITY_LEVELS、実効Lv.6の倍率は MARKED_SENSITIVITY_MULTIPLIER で編集します。付与時の地の文は任意の defeatFlavor に日英で入力します。defeatStatuses が空のときに地の文だけを指定すると警告します。会話プレビューでは付与・敗北後の選択・セーブを実行しません。
 
 ### 解像度とプレビュー
 

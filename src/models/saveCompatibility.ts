@@ -80,6 +80,7 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
       playerHp: num(r.playerHp, d.playerHp), playerEp: num(r.playerEp), playerOrgasmCount: int(r.playerOrgasmCount),
       playerEpReserveValue: num(r.playerEpReserveValue), playerEpDamageByPart: partRecord(r.playerEpDamageByPart, d.playerEpDamageByPart),
       playerOrgasmByPart: partRecord(r.playerOrgasmByPart, d.playerOrgasmByPart), playerRecentOrgasmByPart: partRecord(r.playerRecentOrgasmByPart),
+      playerArousalMark: r.playerArousalMark === true,
       playerSensitivityBonus: r.playerSensitivityBonus === undefined ? d.playerSensitivityBonus
         : Object.fromEntries(EP_DAMAGE_PARTS.map(part => [part, Math.min(1, int(object(r.playerSensitivityBonus)[part], 0, 0, 5))])) as typeof d.playerSensitivityBonus,
       playerStatuses: arr(r.playerStatuses).flatMap(v => { const s = object(v); return known(STATUS_DESCRIPTIONS, s.effect)
@@ -263,7 +264,7 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
     const conversationContext = s.completion === 'extra' || battleTurn === undefined ? undefined : { battleTurn: int(battleTurn) };
     const pageCount = selectConversationPages(CONVERSATIONS[s.conversationId], conversationContext).length;
     sceneState = { conversationId: s.conversationId, pageIndex: int(s.pageIndex, 0, 0, Math.max(0, pageCount - 1)),
-      conversationContext,
+      conversationContext, ...(s.defeatChoices === true ? { defeatChoices: true } : {}),
       eventBattleId: known(EVENT_BATTLES, s.eventBattleId) ? s.eventBattleId : undefined,
       nextAction: s.nextAction === 'newGame' ? 'newGame' : undefined,
       completion: ['battle', 'newGame', 'title', 'extra'].includes(String(s.completion)) ? s.completion : bad('title') };

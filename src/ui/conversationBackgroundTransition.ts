@@ -12,7 +12,8 @@ export function transitionConversationBackground(
   previous: Phaser.GameObjects.Image, next: Phaser.GameObjects.Image,
   config: ConversationBackgroundTransition, complete: () => void,
   onRewind?: (cue: { rate: number; offset: number }) => void,
-): { cancel: () => void } {
+  exchanging = true,
+): { cancel: () => void; skipMotion: () => void } {
   const options = backgroundTransitionSettings(config);
   const state = { progress: 0 };
   let tween: Phaser.Tweens.Tween | undefined;
@@ -80,6 +81,7 @@ export function transitionConversationBackground(
   if (isPage) previous.setOrigin(0, 0.5).setX(0);
   const radius = backgroundRevealRadius(W, H, options.originX, options.originY, options.feather);
   let cue = rewindCue(config,options);
+  let skipping = false;
   const draw = () => {
     const elapsed = totalDuration * state.progress;
     if (cue && elapsed >= cue.delay) {
@@ -87,11 +89,12 @@ export function transitionConversationBackground(
       cue = undefined;
     }
     const { p, x, y, edge, foldAlpha } = conversationMotion(options, elapsed, config.shakePattern, W);
-    outgoing?.move(y);
-    incoming?.move(y);
+    if (skipping && elapsed >= exchangeEnd) { cleanup(); complete(); return; }
+    outgoing?.move(skipping ? 0 : y);
+    incoming?.move(skipping ? 0 : y);
     if (horizontal) {
-      previous.setX((isPage ? 0 : W/2) + x);
-      next.setX(W/2 + x);
+      previous.setX((isPage ? 0 : W/2) + (skipping ? 0 : x));
+      next.setX(W/2 + (skipping ? 0 : x));
     }
     if (instant) {previous.setVisible(p < 1);return;}
     if (blurred) {
@@ -163,5 +166,10 @@ export function transitionConversationBackground(
   };
   draw();
   tween = scene.tweens.add({ targets: state, progress: 1, duration: Math.max(1, totalDuration), ease: 'Linear', onUpdate: draw, onComplete: () => { cleanup(); complete(); } });
-  return { cancel: cleanup };
+  return { cancel: cleanup, skipMotion() {
+    if (finished) return;
+    skipping = true;
+    if (!exchanging) { cleanup(); complete(); }
+    else draw();
+  } };
 }

@@ -5,7 +5,7 @@ import { heldEpTotal, resizeHeldEp, holdExcess, releasedEp, HOLD_PULSE_MS, type 
 import { closeMenuPage, openMenuPage } from '../ui/menuPage';
 import { openMenuConfirmation } from '../ui/menuConfirmation';
 import { isNavigationInProgress, startScreen } from '../ui/navigation';
-import { playTurnRewind } from '../ui/turnRewind';
+import { playTurnRewind, retryWithRewind } from '../ui/turnRewind';
 import { playSe, repeatSe, loopIntentSe, type IntentSoundHistory } from '../platform/soundEffects';
 import { BLOCK_SOUND_GAP_MS, SE_MIX, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, STATUS_REMOVAL_SOUNDS, impactSound, intentAttackSound, intentSound } from '../data/soundEffects';
 import { passiveCardEpBonus } from '../models/passiveEffects';
@@ -121,7 +121,7 @@ import { resolveEnemySpriteKey } from '../models/enemySprites';
 import { localizeGameText as localize } from '../models/gameText';
 import { SETTINGS_STATE, text as l, toggleLanguage, type Language, type LocalizedText } from '../models/localization';
 import { RUN_STATE, previousEncounter, currentEncounterThreat, resetRunState, saveRunVitals, setCurrentEncounterEnemyIds, type SavedBattleLogEntry } from '../models/RunState';
-import { markedPart, defeatMarkTip } from '../models/defeat';
+import { hasDefeatMark, defeatMarkTip } from '../models/defeat';
 import { snapshotRunState, restoreRunState, sensitivityLevelForProgress } from '../models/RunState';
 import { retryableBattleAutoSave, RUN_SAVES } from '../models/runSaves';
 import { BattleTurnHistory } from '../models/battleTurnHistory';
@@ -359,6 +359,7 @@ export class BattleScene extends Phaser.Scene {
   private resumeState?: BattleSceneSaveState;
   private turnHistory!: BattleTurnHistory;
   private rewinding = false;
+  private retryRewind = false;
   private rngState = 1;
   private readonly battleRandom = (): number => {
     this.rngState = (Math.imul(this.rngState, 1664525) + 1013904223) >>> 0;
@@ -569,8 +570,9 @@ export class BattleScene extends Phaser.Scene {
 
   private openingConversation?: string;
 
-  init(data: { openingConversation?: string; resumeState?: BattleSceneSaveState; turnHistory?: BattleTurnHistory; initialRngState?: number; freshRun?: boolean; bgm?: string | null } = {}): void {
-    this.rewinding = !!data.turnHistory;
+  init(data: { retryRewind?: boolean; openingConversation?: string; resumeState?: BattleSceneSaveState; turnHistory?: BattleTurnHistory; initialRngState?: number; freshRun?: boolean; bgm?: string | null } = {}): void {
+    this.retryRewind = !!data.retryRewind;
+    this.rewinding = !!data.turnHistory || this.retryRewind;
     this.initialBgm = data.bgm;
     this.restartBgm = data.bgm !== undefined && !data.turnHistory;
     // A fresh run must not inherit event-battle state restored by a previously loaded save.
@@ -633,6 +635,7 @@ export class BattleScene extends Phaser.Scene {
     this.player.orgasmByPart = { ...RUN_STATE.playerOrgasmByPart };
     this.player.recentOrgasmByPart = { ...RUN_STATE.playerRecentOrgasmByPart };
     this.statusRuntime = new StatusRuntime();
+    this.player.arousalMark = RUN_STATE.playerArousalMark;
     this.player.statusActiveTurns = { ...RUN_STATE.playerStatusActiveTurns };
     for (const status of RUN_STATE.playerStatuses) {
       if (status.stacks > 0) {
@@ -796,11 +799,20 @@ export class BattleScene extends Phaser.Scene {
 
     const releaseSaveCapture = RUN_SAVES.setCaptureProvider(() => this.captureRunSave());
     this.events.once('shutdown', releaseSaveCapture);
+    // Restore the hand and HUD under the clock just like Undo. A seeded replay
+    // without a snapshot waits to run its opening effects until the clock clears.
     if (this.resumeState) this.events.once(Phaser.Scenes.Events.CREATE, () => this.resumeSavedBattle());
-    else {
+    const startFresh = !this.resumeState;
+    const start = () => {
       const generation = RUN_SAVES.retryGeneration;
       void this.startInitialTurn().then(() => this.saveBattleStartAutoSave(generation));
-    }
+    };
+    if (this.retryRewind) this.events.once('retry-revealed', () => {
+      this.rewinding = false;
+      this.startBattleVoice();
+      if (startFresh) start();
+    });
+    else if (startFresh) start();
   }
 
   private startBattleVoice(): void {
@@ -1075,6 +1087,7 @@ export class BattleScene extends Phaser.Scene {
     const onVoice=(active:boolean)=>this.voice?.setConversationActive(active);
     this.events.on('conversation-voice',onVoice);
     this.conversation = new ConversationWindow(this, conversationId, () => this.modalOverlay.visible, this.playerArea, undefined, 0, { battleTurn: this.statusRuntime.turn });
+    this.conversation.onWindowVisibility = visible => this.settingsButtonBg?.parentContainer?.setVisible(visible);
     this.refreshSaveMenuAvailability();
     const completed = await this.waitForBattleUi(this.conversation.finished);
     this.events.off('conversation-voice',onVoice);
@@ -3913,6 +3926,7 @@ export class BattleScene extends Phaser.Scene {
       const removedStatuses: StatusEffect[] = [];
       for (const [status, definition] of Object.entries(STATUS_DESCRIPTIONS) as [StatusEffect, StatusDefinition][]) {
         if (definition.exclusiveGroup === effect.statusGroup && definition.groupRank !== 0 && target.hasStatus(status)) {
+          if (target === this.player && this.player.arousalMark && status === 'Horny') continue;
           target.statuses.delete(status);
           removedStatuses.push(status);
         }
@@ -3924,6 +3938,7 @@ export class BattleScene extends Phaser.Scene {
     const status = effect.status ?? fallbackStatus;
     const definition = STATUS_DESCRIPTIONS[status];
     if (definition?.exclusiveGroup && definition.groupRank === 0) return [];
+    if (target === this.player && this.player.arousalMark && status === 'Horny') return [];
     const changed = target.hasStatus(status);
     if (changed) {
       target.statuses.delete(status);
@@ -4666,7 +4681,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createStatusIconVisual(status: StatusEffect, stacks: number, size: number) {
-    return createDataIcon(this, 'Status', status, STATUS_DESCRIPTIONS[status], size, { stacks, defeatMark: Boolean(markedPart(status, RUN_STATE)) });
+    return createDataIcon(this, 'Status', status, STATUS_DESCRIPTIONS[status], size, { stacks, defeatMark: hasDefeatMark(status, RUN_STATE) });
   }
 
   private orderedStatusEntries(statuses: Map<StatusEffect, number>): [StatusEffect, number][] {
@@ -4696,7 +4711,7 @@ export class BattleScene extends Phaser.Scene {
     const autoSave = retryableBattleAutoSave(RUN_STATE, 'battle');
     if (!autoSave) return;
     restoreRunState(autoSave.run);
-    startScreen(this, this.scene.key, { resumeState: autoSave.sceneState, bgm: autoSave.bgm });
+    retryWithRewind(this, { resumeState: autoSave.sceneState, bgm: autoSave.bgm });
   }
 
   private hasBattleAutoSave(): boolean {
@@ -6762,7 +6777,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private sensitivityLevelForProgress(orgasmCount: number, epDamage: number, part?: EpDamagePart): number {
-    return sensitivityLevelForProgress(orgasmCount, epDamage, part && RUN_STATE.playerSensitivityBonus[part]);
+    const earned = sensitivityLevelForProgress(orgasmCount, epDamage, part && RUN_STATE.playerSensitivityBonus[part]);
+    // Direct gains persist as ordinary status levels without fabricating damage or orgasm history.
+    return part ? Math.max(earned, this.currentPlayerSensitivityLevel(part)) : earned;
   }
 
   private currentPlayerSensitivityLevel(part: EpDamagePart): number {
@@ -6960,7 +6977,7 @@ export class BattleScene extends Phaser.Scene {
         if (!evaluateConditions(statusDefinition.applyConditions, { ...repeatContext, actor: projected, statusOwner: projected })) continue;
         const current = this.highestStatusInGroup(projected, 'arousal');
         if (current) projected.statuses.delete(current);
-        projected.statuses.set(next, 1);
+        projected.statuses.set(projected.arousalMark && statusDefinition.groupRank === 0 ? 'Horny' : next, 1);
       }
     }
 
@@ -7297,6 +7314,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private applyExclusiveStatus(target: Player | Enemy, nextStatus: StatusEffect, group: string): StatusApplicationResult {
+    if (target === this.player && this.player.arousalMark && group === 'arousal' && STATUS_DESCRIPTIONS[nextStatus].groupRank === 0) {
+      nextStatus = 'Horny';
+    }
     const currentStatus = this.highestStatusInGroup(target, group);
     if (currentStatus === nextStatus) {
       return {

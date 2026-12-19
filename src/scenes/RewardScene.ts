@@ -1,3 +1,4 @@
+import { retryWithRewind } from '../ui/turnRewind';
 import { relicGrid } from '../models/relicLayout.mjs';
 import { logical } from '../models/renderResolution';
 import type { DefeatMarkTip } from '../models/defeat';
@@ -586,9 +587,9 @@ export class RewardScene extends Phaser.Scene {
     const save = this.createButton(640, 198, 360, 42, this.uiText('Save', 'セーブ'), saves.save);
     const saveQuit = this.createButton(640, 248, 360, 42, this.uiText('Save and Quit', 'セーブして終了'), saves.saveQuit);
     const load = this.createButton(640, 298, 360, 42, this.uiText('Load', 'ロード'), saves.load);
-    const retry = this.createButton(640, 348, 360, 42, this.uiText('Retry Previous Battle', '直前の戦闘に再挑戦'), () => {
+    const retry = this.createButton(640, 348, 360, 42, this.uiText('Retry Previous Battle', '直前の戦闘をやりなおす'), () => {
       this.showConfirmDialog(
-        l('Retry the previous battle?', '直前の戦闘に再挑戦します。よろしいですか？'),
+        l('Retry the previous battle?', '直前の戦闘をやりなおします。よろしいですか？'),
         () => this.retryBattle(),
       );
     }, this.canRetryAutoSave());
@@ -686,7 +687,7 @@ export class RewardScene extends Phaser.Scene {
     const autoSave = retryableBattleAutoSave(RUN_STATE, 'afterBattle');
     if (!autoSave) return;
     restoreRunState(autoSave.run);
-    startScreen(this, 'BattleScene', { resumeState: autoSave.sceneState, bgm: autoSave.bgm }, ['BattleScene']);
+    retryWithRewind(this, { resumeState: autoSave.sceneState, bgm: autoSave.bgm }, ['BattleScene']);
   }
 
   private canRetryAutoSave(): boolean {

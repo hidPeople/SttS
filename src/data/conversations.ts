@@ -49,13 +49,17 @@ export interface ConversationPage {
   backgroundTransition?: ConversationBackgroundTransition; // 省略時は背景画像が変わるとクロスフェード。指定時は同じ画像でも実行。初回・空欄は対象外。
 }
 
+export interface DefeatStatusApplication extends StatusApplication {
+  defeatMark?: boolean; // 感度Lv1・欲情Lv1の付与を、通常の上昇と別枠の敗北刻印にする。
+}
+
 export interface ConversationEventMetadata {
   title: LocalizedText;
   category: 'prologue' | 'normal';
   gallery: boolean;
   thumbnail?: string; // Extra一覧の表紙に使うevent/またはbackground/直下のPNG。空欄・省略時は会話の最初の背景。
   defeatFlavor?: LocalizedText; // 通常敗北の本編終了後、状態付与時に別のウインドウで表示する地の文。
-  defeatStatuses?: StatusApplication[]; // 通常敗北イベント完了時に加える、戦闘をまたぐプレイヤーの状態。
+  defeatStatuses?: DefeatStatusApplication[]; // 通常敗北イベント完了時に加える、戦闘をまたぐプレイヤーの状態。
   defeatEnemyId?: string; // 通常敗北用。ENEMY_DEFINITIONSのID。生存敵のうち危険度が最も高い登録敵を採用。
   defeatWhen?: { // 特殊敗北用。敵別の会話より先に定義順で判定。各項目はAND。
     enemyIds?: string[]; // 必要な生存敵のID。重複は必要体数。ほかの敵がいても成立。
@@ -451,12 +455,25 @@ export const CONVERSATION_EVENTS: Record<string, ConversationEventMetadata> = {
     defeatFlavor: l(
       'After being forced to climax over and over for so long, the succubus has become more sensitive in her {defaultC} and {defaultV}.',
       'サキュバスは長時間執拗にイかされ続け、{defaultC}と{defaultV}が開発されてしまった。'),
-    defeatStatuses: [{ effect: 'CSensitivityLv1', stacks: 1 }, { effect: 'VSensitivityLv1', stacks: 1 }],
+    defeatStatuses: [{ effect: 'CSensitivityLv1', stacks: 1, defeatMark: true }, { effect: 'VSensitivityLv1', stacks: 1, defeatMark: true }],
   },
-  defeatSlime: { title: l('Defeat (Slime):', '敗北(スライム)：'), category: 'normal', gallery: true, defeatEnemyId: 'slime' },
-  defeatAphrodisiacSlime: { title: l('Defeat (Aphrodisiac Slime):', '敗北(媚毒スライム)：'), category: 'normal', gallery: true, defeatEnemyId: 'aphrodisiacSlime' },
-  defeatSlimeColony: { title: l('Defeat (Slime Colony):', '敗北(スライム群生体)：'), category: 'normal', gallery: true, defeatEnemyId: 'slimeColony' },
-  defeatForcedOrgasmMachine: { title: l('Defeat (Forced Orgasm Machine):', '敗北(鬼イかせマシン)：'), category: 'normal', gallery: true, defeatEnemyId: 'ForcedOrgasmMachine' },
+  defeatSlime: { title: l('Defeat (Slime):', '敗北(スライム)：'), category: 'normal', gallery: true, defeatEnemyId: 'slime',
+    defeatStatuses: [{ effect: 'InfestedV_Slime', stacks: 2 }, { effect: 'InfestedA_Slime', stacks: 2 }],
+  },
+  defeatAphrodisiacSlime: { title: l('Defeat (Aphrodisiac Slime):', '敗北(媚毒スライム)：'), category: 'normal', gallery: true, defeatEnemyId: 'aphrodisiacSlime',
+    defeatStatuses: [{ effect: 'InfestedV_AphrodisiacSlime', stacks: 2 }, { effect: 'InfestedA_AphrodisiacSlime', stacks: 2 }, { effect: 'Aphrodisiac', stacks: 3 }],
+  },
+  defeatSlimeColony: { title: l('Defeat (Slime Colony):', '敗北(スライム群生体)：'), category: 'normal', gallery: true, defeatEnemyId: 'slimeColony',
+    defeatStatuses: [
+      { effect: 'InfestedV_Slime', stacks: 2 }, { effect: 'InfestedA_Slime', stacks: 2 },
+      { effect: 'BSensitivityLv1', stacks: 1 }, { effect: 'VSensitivityLv1', stacks: 1 }, { effect: 'ASensitivityLv1', stacks: 1 },
+    ],
+  },
+  defeatForcedOrgasmMachine: { title: l('Defeat (Forced Orgasm Machine):', '敗北(鬼イかせマシン)：'), category: 'normal', gallery: true, defeatEnemyId: 'ForcedOrgasmMachine',
+    defeatFlavor: l('The relentless climaxes overwhelmed her mind. Her body constantly craves pleasure.',
+      'キャパ越えのアクメ地獄で脳みそが壊れてしまった。身体が常に快感を欲している。'),
+    defeatStatuses: [{ effect: 'Horny', stacks: 1, defeatMark: true }],
+  },
   defeatDefault: { title: l('Defeat', '敗北'), category: 'normal', gallery: true, thumbnail: 'background/Prison.png' },
 };
 

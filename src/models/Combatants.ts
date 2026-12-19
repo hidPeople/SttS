@@ -106,6 +106,8 @@ export class Player extends Combatant {
     }
   }
 
+  arousalMark = false;
+
   /** Rank zero represents an empty group. Restoring it is silent, not a status grant. */
   restoreGroupDefaults(): void {
     for (const id of Object.keys(STATUS_DESCRIPTIONS) as StatusEffect[]) {
@@ -114,7 +116,10 @@ export class Player extends Combatant {
       const active = [...this.statuses].some(([other, stacks]) => stacks > 0 && other !== id
         && STATUS_DESCRIPTIONS[other]?.exclusiveGroup === def.exclusiveGroup);
       if (active) this.statuses.delete(id);
-      else this.statuses.set(id, 1);
+      else if (this.arousalMark && def.exclusiveGroup === 'arousal') {
+        this.statuses.delete(id);
+        this.statuses.set('Horny', 1);
+      } else this.statuses.set(id, 1);
     }
   }
 

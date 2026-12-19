@@ -1,3 +1,4 @@
+import { MEMORY_FRAME, addMemoryFrame } from '../ui/memoryFrame';
 import { fitBackground } from '../ui/backgroundFrame';
 import { openPanel, startScreen } from '../ui/navigation';
 import { playSe } from '../platform/soundEffects';
@@ -37,13 +38,7 @@ const MUSIC_PAGE_SIZE = MUSIC_COLUMNS * 7;
 const MUSIC_ROW_SPACING = 56;
 const MUSIC_BUTTON_HEIGHT = 47;
 const EVENT_PREVIEW = { width: 320, height: 180 };
-// The centered 1584 px image area fits the thumbnail. Keep the surrounding ink outside it.
-const EVENT_FRAME_REFERENCE_WIDTH = 1584;
-const EVENT_FRAME = {
-  textureKey: 'ExtraMemories',
-  source: new URL('../../assets/image/overlay/ExtraMemories.png', import.meta.url).href,
-  displayHeight: EVENT_PREVIEW.height,
-};
+const EVENT_FRAME = { ...MEMORY_FRAME, displayHeight: EVENT_PREVIEW.height };
 const PORTRAIT_CENTER_X = 700;
 const PORTRAIT_ROW_Y = 360;
 const PORTRAIT_CAROUSEL_RADIUS = 430;
@@ -421,10 +416,7 @@ export class ExtraScene extends Phaser.Scene {
       root.add(image);
       if (!unlocked) root.add(this.add.rectangle(0, 0, width, height, 0x080a0e, 0.28));
       const border = this.eventFrameAsset();
-      if (this.textures.exists(border.textureKey)) {
-        const overlay = this.add.image(0, 0, border.textureKey).setOrigin(0.5);
-        root.add(overlay.setScale(width / EVENT_FRAME_REFERENCE_WIDTH));
-      }
+      addMemoryFrame(root, border.textureKey, 0, 0, width);
     }
     if (!unlocked) {
       root.add(this.add.text(0, 0, localize(event.condition), {

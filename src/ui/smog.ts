@@ -13,10 +13,10 @@ export function preloadSmog(scene: Phaser.Scene): void {
 }
 
 /** A conversation inserts the layers just below the text window. */
-export function createSmog(scene: Phaser.Scene, conversation?: Phaser.GameObjects.Container, fadeIn = !!conversation, settings?: ConversationSmogSettings) {
+export function createSmog(scene: Phaser.Scene, conversation?: Phaser.GameObjects.Container, fadeIn = !!conversation, settings?: ConversationSmogSettings, centered = false) {
   const layout = smogLayout(conversation ? settings : { anchorX: W/2, anchorY: H/2, mirrorX: false }, W);
   const fades = layout.map(({ key, x, y, seconds, startScale, minScale, scale, delay, fadeMs, shrinkMs, expandMs }) => {
-    const image = scene.add.image(x, y, key).setScale(scale);
+    const image = scene.add.image(centered ? W / 2 : x, centered ? H / 2 : y, key).setScale(scale);
     const spin = scene.tweens.add({ targets: image, rotation: Math.PI * 2, duration: seconds * 1000, ease: 'Linear', repeat: -1 });
     if (!fadeIn) return;
 
@@ -30,18 +30,18 @@ export function createSmog(scene: Phaser.Scene, conversation?: Phaser.GameObject
     ] });
     if (!conversation) return;
     image.once('destroy', () => { spin.stop(); fade.stop(); motion.stop(); });
-    return ({ exitDelay, exitFadeMs }: typeof layout[number]) => {
+    return ({ exitDelay, exitFadeMs }: typeof layout[number], instant: boolean) => {
       fade.stop();
       motion.stop();
-      if (!image.alpha) { image.destroy(); return; }
+      if (instant || !image.alpha) { image.destroy(); return; }
       fade = scene.tweens.add({
         targets: image, alpha: 0, delay: exitDelay, duration: exitFadeMs, ease: 'Linear',
         onComplete: () => image.destroy(),
       });
     };
   });
-  return (exit?: ConversationSmogSettings) => {
+  return (exit?: ConversationSmogSettings, instant = false) => {
     const timing = smogLayout(exit);
-    fades.forEach((hide, i) => hide?.(timing[i]));
+    fades.forEach((hide, i) => hide?.(timing[i], instant));
   };
 }

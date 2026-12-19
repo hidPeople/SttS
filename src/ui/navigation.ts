@@ -45,11 +45,11 @@ export function openPanel(scene: Phaser.Scene, show: Action): void {
   navigate(scene, show);
 }
 
-export function startScreen(scene: Phaser.Scene, key: string, data?: object, stop: string[] = []): void {
+export function startScreen(scene: Phaser.Scene, key: string, data?: object, stop: string[] = [], revealScreen?: (target: Phaser.Scene) => void): void {
   navigate(scene, () => {
     for (const other of new Set(stop)) if (other !== scene.scene.key) scene.scene.stop(other);
     scene.scene.start(key, data);
-  }, key, true);
+  }, key, true, revealScreen);
 }
 
 // A fresh scene can start its entrance on the transition layer, before preload.
@@ -58,8 +58,14 @@ export type EntranceImage = (source: HTMLImageElement | HTMLCanvasElement, x: nu
 type Screen = Phaser.Scene & { beginEntrance?: (source: Phaser.Scene, image: EntranceImage, blackout: Action) => Action | undefined };
 
 // launch/pause (save browser) uses the same transition as start/stop.
-export function navigate(scene: Phaser.Scene, change: Action, destination?: string, fresh = false): void {
-  if (!pressed || pressed.scene !== scene || !('getBounds' in pressed)) { change(); return; }
+export function navigate(scene: Phaser.Scene, change: Action, destination?: string, fresh = false, revealScreen?: (target: Phaser.Scene) => void): void {
+  if (!pressed || pressed.scene !== scene || !('getBounds' in pressed)) {
+    if (revealScreen && destination) {
+      const target = scene.scene.get(destination);
+      target.events.once('create', () => target.events.once('render', () => revealScreen(target)));
+    }
+    change(); return;
+  }
   const button = pressed as Phaser.GameObjects.Image | Phaser.GameObjects.Text;
   // Restarting a battle also replaces the whole screen, with the same scene key.
   const target: Screen | undefined = destination ? scene.scene.get(destination) : undefined;
@@ -95,7 +101,12 @@ export function navigate(scene: Phaser.Scene, change: Action, destination?: stri
     };
     frame = requestAnimationFrame(step);
   };
-  const reveal = () => animate(REVEAL_MS, effect.reveal, finish);
+  const reveal = () => {
+    if (!revealScreen) return animate(REVEAL_MS, effect.reveal, finish);
+    // Transfer the input lock and black cover synchronously before the next paint.
+    finish();
+    revealScreen(target!);
+  };
   const created = () => {
     target!.events.off('resume', created);
     target!.events.off('create', created);

@@ -6,7 +6,7 @@ import { RELIC_DEFINITIONS } from '../data/relics';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import { compareCardCategories } from '../models/cardOrder';
 import { cardDescriptionLines } from '../models/cardDescription';
-import { markedPart, defeatMarkTip, cycleInheritanceSelection, groupInheritanceItems, inheritanceCardGroups, inheritanceChoices, INHERIT_LIMIT } from '../models/defeat';
+import { hasDefeatMark, defeatMarkTip, cycleInheritanceSelection, groupInheritanceItems, inheritanceCardGroups, inheritanceChoices, INHERIT_LIMIT } from '../models/defeat';
 import { localizeGameText } from '../models/gameText';
 import { SETTINGS_STATE } from '../models/localization';
 import type { RunStateSnapshot } from '../models/RunState';
@@ -174,7 +174,7 @@ export function populateInheritance(scene: Phaser.Scene, root: Container, run: R
   root.add(label(start - 12, 77, ja ? '身体の状態' : 'Condition', 16, '#ffc2d9').setOrigin(1, 0.5));
   if (!conditions.length) root.add(label(677, 77, ja ? 'なし' : 'None', 16));
   conditions.forEach(({ effect, stacks }, i) => {
-    const { group, icon } = createDataIcon(scene, 'Status', effect, STATUS_DESCRIPTIONS[effect], gap - 7, { stacks, defeatMark: Boolean(markedPart(effect, run)) });
+    const { group, icon } = createDataIcon(scene, 'Status', effect, STATUS_DESCRIPTIONS[effect], gap - 7, { stacks, defeatMark: hasDefeatMark(effect, run) });
     root.add(group.setPosition(start + gap * (i + 0.5), 77));
     details(icon, effect);
   });

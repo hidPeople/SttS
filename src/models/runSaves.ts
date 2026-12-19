@@ -44,7 +44,7 @@ export interface RunSaveStorage {
   remove(): Promise<void>;
 }
 
-type CaptureProvider = () => Omit<RunSaveSlot, 'slot' | 'savedAt'>;
+type CaptureProvider = (defeat: boolean) => Omit<RunSaveSlot, 'slot' | 'savedAt'>;
 
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value)
   ? value as Record<string, unknown> : {};
@@ -115,8 +115,8 @@ export class RunSaveStore {
     this.captureProvider = provider;
     return () => { if (this.captureProvider === provider) this.captureProvider = undefined; };
   }
-  capture(): Omit<RunSaveSlot, 'slot' | 'savedAt'> | undefined {
-    const captured = this.captureProvider?.();
+  capture(defeat = false): Omit<RunSaveSlot, 'slot' | 'savedAt'> | undefined {
+    const captured = this.captureProvider?.(defeat);
     if (captured && !captured.run.eventBattleId && (captured.scene === 'battle' || captured.scene === 'novel') && this.battleOrigin)
       captured.battleOrigin = this.battleOrigin;
     return captured;

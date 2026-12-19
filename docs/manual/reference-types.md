@@ -1094,11 +1094,23 @@
 | <code>pageFlash</code> | 任意 | <code>ConversationTint</code> | 戦闘と同じ乗算色の点滅。 |
 | <code>backgroundTransition</code> | 任意 | <code>ConversationBackgroundTransition</code> | 省略時は背景画像が変わるとクロスフェード。指定時は同じ画像でも実行。初回・空欄は対象外。 |
 
+## DefeatStatusApplication
+
+定義: [src/data/conversations.ts](../../src/data/conversations.ts) ／ [使い方](effects.md)
+
+関連する型: [StatusApplication](reference-types.md#statusapplication)
+
+継承元の項目も必要: <code>extends StatusApplication</code>
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>defeatMark</code> | 任意 | <code>boolean</code> | 感度Lv1・欲情Lv1の付与を、通常の上昇と別枠の敗北刻印にする。 |
+
 ## ConversationEventMetadata
 
 定義: [src/data/conversations.ts](../../src/data/conversations.ts) ／ [使い方](events.md)
 
-関連する型: [LocalizedText](reference-types.md#localizedtext) / [StatusApplication](reference-types.md#statusapplication) / [ConditionDefinition](reference-types.md#conditiondefinition)
+関連する型: [LocalizedText](reference-types.md#localizedtext) / [DefeatStatusApplication](reference-types.md#defeatstatusapplication) / [ConditionDefinition](reference-types.md#conditiondefinition)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
@@ -1107,7 +1119,7 @@
 | <code>gallery</code> | 必須 | <code>boolean</code> |  |
 | <code>thumbnail</code> | 任意 | <code>string</code> | Extra一覧の表紙に使うevent/またはbackground/直下のPNG。空欄・省略時は会話の最初の背景。 |
 | <code>defeatFlavor</code> | 任意 | <code>LocalizedText</code> | 通常敗北の本編終了後、状態付与時に別のウインドウで表示する地の文。 |
-| <code>defeatStatuses</code> | 任意 | <code>StatusApplication[]</code> | 通常敗北イベント完了時に加える、戦闘をまたぐプレイヤーの状態。 |
+| <code>defeatStatuses</code> | 任意 | <code>DefeatStatusApplication[]</code> | 通常敗北イベント完了時に加える、戦闘をまたぐプレイヤーの状態。 |
 | <code>defeatEnemyId</code> | 任意 | <code>string</code> | 通常敗北用。ENEMY_DEFINITIONSのID。生存敵のうち危険度が最も高い登録敵を採用。 |
 | <code>defeatWhen</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>defeatWhen.enemyIds</code> | 任意 | <code>string[]</code> | enemies.ts / ENEMY_DEFINITIONSのキー。必要な生存敵のID。重複は必要体数。ほかの敵がいても成立。 |

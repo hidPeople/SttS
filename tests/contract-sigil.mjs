@@ -61,6 +61,20 @@ test('rank zero is a silent default after load and removal, and promotes normall
   assert.deepEqual([...p.statuses], [[base, 1]]);
 });
 
+test('machine mark keeps the level-one floor after removal, reset and promotion', () => {
+  const s = fresh(), p = s.player;
+  s.queueComboEvent = () => {};
+  p.arousalMark = true;
+  p.restoreGroupDefaults();
+  assert.deepEqual(s.removeStatusByEffect(p, {statusGroup:'arousal'}, 'Horny'), []);
+  assert.deepEqual(s.removeStatusByEffect(p, {status:'Horny'}, 'Horny'), []);
+  assert.equal(s.applyExclusiveStatus(p, modules.raisedGroupStatus(p.statuses, 'arousal', 1), 'arousal').upgradeTo, 'InHeat');
+  assert.deepEqual(s.removeStatusByEffect(p, {statusGroup:'arousal'}, 'InHeat'), ['InHeat']);
+  assert.deepEqual([...p.statuses], [['Horny', 1]]);
+  s.applyExclusiveStatus(p, 'KeepingItTogether', 'arousal');
+  assert.deepEqual([...p.statuses], [['Horny', 1]]);
+});
+
 test('turn start spreads a carried status to each susceptible connected enemy without refreshing its duration', async () => {
   const s = fresh(), carrier = 'Aphrodisiac';
   const contacts = STATUS_DESCRIPTIONS[carrier].spreadRule.appliedStatuses;

@@ -34,6 +34,7 @@ export type RunState = {
   playerEpDamageByPart: EpPartRecord;
   playerOrgasmByPart: EpPartRecord;
   playerSensitivityBonus: EpPartRecord;
+  playerArousalMark: boolean;
   playerRecentOrgasmByPart: EpPartRecord;
   playerStatuses: SavedStatus[];
   portraitMarks: PortraitMark[];
@@ -88,6 +89,7 @@ export function createInitialRunState(): RunState { return {
   playerOrgasmByPart: createEpPartRecord('orgasmCount'),
   playerRecentOrgasmByPart: createEpPartRecord(),
   playerSensitivityBonus: createEpPartRecord(),
+  playerArousalMark: false,
   playerStatuses: [],
   portraitMarks: [],
   playerStatusActiveTurns: {},
@@ -114,6 +116,7 @@ export function resetRunState(): void {
   RUN_STATE.playerOrgasmByPart = createEpPartRecord('orgasmCount');
   RUN_STATE.playerRecentOrgasmByPart = createEpPartRecord();
   RUN_STATE.playerSensitivityBonus = createEpPartRecord();
+  RUN_STATE.playerArousalMark = false;
   RUN_STATE.playerStatuses = [];
   RUN_STATE.portraitMarks = [];
   RUN_STATE.playerStatusActiveTurns = {};
@@ -141,6 +144,7 @@ export function restoreRunState(snapshot: RunStateSnapshot): void {
   RUN_STATE.playerEpDamageByPart = cloneEpPartRecord(snapshot.playerEpDamageByPart);
   RUN_STATE.playerOrgasmByPart = cloneEpPartRecord(snapshot.playerOrgasmByPart);
   RUN_STATE.playerRecentOrgasmByPart = cloneEpPartRecord(snapshot.playerRecentOrgasmByPart);
+  RUN_STATE.playerArousalMark = snapshot.playerArousalMark === true;
   RUN_STATE.playerSensitivityBonus = cloneEpPartRecord(snapshot.playerSensitivityBonus ?? createEpPartRecord());
   RUN_STATE.playerStatuses = snapshot.playerStatuses.map(status => ({ ...status }));
   RUN_STATE.portraitMarks = (snapshot.portraitMarks ?? []).map(mark => ({ ...mark }));
@@ -158,6 +162,7 @@ export function restoreBodyProgress(snapshot: RunStateSnapshot): void {
   RUN_STATE.playerOrgasmCount = snapshot.playerOrgasmCount;
   RUN_STATE.playerEpDamageByPart = cloneEpPartRecord(snapshot.playerEpDamageByPart);
   RUN_STATE.playerOrgasmByPart = cloneEpPartRecord(snapshot.playerOrgasmByPart);
+  RUN_STATE.playerArousalMark = snapshot.playerArousalMark === true;
   RUN_STATE.playerSensitivityBonus = cloneEpPartRecord(snapshot.playerSensitivityBonus ?? createEpPartRecord());
   RUN_STATE.playerStatuses = snapshot.playerStatuses.map(status => ({ ...status }));
   RUN_STATE.playerStatusActiveTurns = { ...snapshot.playerStatusActiveTurns };
