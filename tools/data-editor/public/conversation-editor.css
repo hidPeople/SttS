@@ -214,3 +214,18 @@ button.primary:hover,.cv-strip button.primary:hover {background:#a0ecd9;color:#1
 .has-related {padding-bottom:44px}
 .has-related main:not(.checker-mode){height:calc(100vh - 221px)}
 @media(max-width:920px){.has-related main:not(.cv-mode){height:auto}}
+
+.cv-audio-menu{position:fixed;box-sizing:border-box;margin:0;width:min(540px,calc(100vw - 16px));height:min(456px,calc(100vh - 16px));border:1px solid #53758a;border-radius:12px;padding:14px;background:#152735;color:#e7f1fa;box-shadow:0 14px 38px #03091299}
+.cv-audio-menu[open]{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:9px}
+.cv-audio-menu::backdrop{background:#060f183d}
+.cv-audio-menu input,.cv-audio-menu select,.cv-audio-menu button{font-size:13px;min-width:0;padding:7px 9px}
+.cv-audio-menu select{flex:1}
+.cv-audio-menu .current{background:#9fe7d4;color:#0f2f32;border-color:#9fe7d4}
+.cv-audio-list{overflow:auto;scrollbar-width:thin}
+.cv-audio-option{display:grid;grid-template-columns:minmax(0,1fr) 42px;gap:6px;margin-bottom:5px}
+.cv-audio-option button:first-child,.cv-audio-pick{text-align:left;overflow-wrap:anywhere;line-height:1.55}
+.cv-audio-pick{flex:1}
+.cv-audio-pick::after{content:" ▾";float:right}
+.cv-voice-clip{display:grid;gap:9px;border:1px solid #324f64;background:#12202b;border-radius:8px;padding:10px;grid-template-columns:minmax(0,1fr)}
+.cv-voice-clip input[type=number]{width:105px}
+.cv-audition{color:#97e8d6}

@@ -1,3 +1,4 @@
+import { movableCrop } from './conversationCrop';
 import type Phaser from 'phaser';
 import type { ConversationPage } from '../data/conversations';
 import { PLAYER_PORTRAIT_FLASH as flash } from '../data/ui';
@@ -17,6 +18,7 @@ export function playPageEffects(scene: Phaser.Scene, scenery: Phaser.GameObjects
   const anchor = portrait && {x: portrait.x, y: portrait.y, scale: portrait.scaleX};
   const sprite = portrait?.list[0] as Phaser.GameObjects.Sprite | undefined;
   const motion = m?.target ?? (portrait ? 'portrait' : 'background');
+  const crops = m && motion !== 'portrait' ? images.map(img => ({img,crop:movableCrop(img)})) : [];
   const tint = f?.target ?? (portrait ? 'portrait' : 'background');
   const seed = Math.floor(Math.random() * 0x7fffffff);
   const length = pageTiming(page,flash);
@@ -41,6 +43,10 @@ export function playPageEffects(scene: Phaser.Scene, scenery: Phaser.GameObjects
     if(ended)return;
     ended=true;
     scene.events.off('update',update);
+    for(const {img,crop} of crops){
+      crop?.restore();
+      if(img.active && !crop)img.y=H/2;
+    }
     if(scenery.active)scenery.setPosition(0,0).setScale(1);
     if(portrait?.active && anchor)portrait.setPosition(anchor.x,anchor.y).setScale(anchor.scale);
     if(sprite?.active && f)sprite.clearTint();
@@ -60,7 +66,12 @@ export function playPageEffects(scene: Phaser.Scene, scenery: Phaser.GameObjects
       onBeat?.(pulse);
     }
     const offsetX=(1-scale)*W/2+jitter,offsetY=(1-scale)*H/2-jitter;
-    scenery.setScale(scale).setPosition(offsetX+(motion==='portrait'?0:x),offsetY+(motion==='portrait'?0:y));
+    scenery.setScale(scale).setPosition(offsetX+(motion==='portrait'?0:x),offsetY+(crops.length || motion==='portrait'?0:y));
+    for(const {img,crop} of crops){
+      if(!img.active)continue;
+      if(crop)crop.move(y/scale);
+      else img.y=H/2+y/scale;
+    }
     if(portrait && anchor){
       portrait.setPosition(anchor.x*scale+offsetX+(motion==='background'?0:x),
         anchor.y*scale+offsetY+(motion==='background'?0:y)).setScale(anchor.scale*scale);

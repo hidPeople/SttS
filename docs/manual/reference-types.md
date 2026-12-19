@@ -988,6 +988,8 @@
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
+| <code>tone</code> | 任意 | <code>'sigil' &#124; 'blackLove'</code> | 鼓動の余韻（既定）または沈む鼓動。 |
+| <code>intervalMs</code> | 任意 | <code>160 &#124; 180 &#124; 200</code> | 第二拍までの間隔。省略時は周期ごとに抽選。 |
 | <code>sound</code> | 任意 | <code>boolean</code> | 周期ごとに心音を同期。省略時は有効。 |
 | <code>delayMs</code> | 任意 | <code>number</code> |  |
 | <code>cycleMs</code> | 任意 | <code>number</code> | 二拍で1周期 |
@@ -1029,14 +1031,41 @@
 | <code>minBattleTurn</code> | 任意 | <code>number</code> | 表示する戦闘ターンの下限（含む）。0以上の整数。省略時は下限なし。 |
 | <code>maxBattleTurn</code> | 任意 | <code>number</code> | 表示する戦闘ターンの上限（含む）。0以上の整数。省略時は上限なし。 |
 
+## ConversationVoiceRange
+
+定義: [src/data/conversations.ts](../../src/data/conversations.ts) ／ [使い方](events.md)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>file</code> | 必須 | <code>string</code> |  |
+| <code>start</code> | 必須 | <code>number</code> |  |
+| <code>end</code> | 必須 | <code>number</code> |  |
+
+## ConversationVoiceClip
+
+定義: [src/data/conversations.ts](../../src/data/conversations.ts) ／ [使い方](events.md)
+
+関連する型: [ConversationVoiceRange](reference-types.md#conversationvoicerange)
+
+継承元の項目も必要: <code>extends ConversationVoiceRange</code>
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>kind</code> | 必須 | <code>'peaks' &#124; 'ends' &#124; 'headTouch' &#124; 'titleSigil' &#124; 'hpDamage' &#124; 'aftershockBreath' &#124; 'gaggedRelease'</code> |  |
+| <code>delayMs</code> | 任意 | <code>number</code> | ページ先頭からの開始時刻。省略は0。 |
+| <code>coreOnly</code> | 任意 | <code>boolean</code> | peaks の本絶頂区間だけ再生。 |
+| <code>ending</code> | 任意 | <code>ConversationVoiceRange</code> | peaks に続けて流す指定の絶頂終了区間。 |
+
 ## ConversationPage
 
 定義: [src/data/conversations.ts](../../src/data/conversations.ts) ／ [使い方](events.md)
 
-関連する型: [SoundEffect](reference-types.md#soundeffect) / [ConversationPageCondition](reference-types.md#conversationpagecondition) / [LocalizedText](reference-types.md#localizedtext) / [ConversationSmogSettings](reference-types.md#conversationsmogsettings) / [ConversationHeartbeat](reference-types.md#conversationheartbeat) / [ConversationMotion](reference-types.md#conversationmotion) / [ConversationTint](reference-types.md#conversationtint) / [ConversationBackgroundTransition](reference-types.md#conversationbackgroundtransition)
+関連する型: [ConversationVoiceClip](reference-types.md#conversationvoiceclip) / [SoundEffect](reference-types.md#soundeffect) / [ConversationPageCondition](reference-types.md#conversationpagecondition) / [LocalizedText](reference-types.md#localizedtext) / [ConversationSmogSettings](reference-types.md#conversationsmogsettings) / [ConversationHeartbeat](reference-types.md#conversationheartbeat) / [ConversationMotion](reference-types.md#conversationmotion) / [ConversationTint](reference-types.md#conversationtint) / [ConversationBackgroundTransition](reference-types.md#conversationbackgroundtransition)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
+| <code>baseVoice</code> | 任意 | <code>string</code> | 同じファイルを指定した連続ページでのみ継続。省略時は停止。 |
+| <code>voiceClips</code> | 任意 | <code>ConversationVoiceClip[]</code> | 後から始まる声が前の声を上書き。同時刻は後の指定を優先。 |
 | <code>bgm</code> | 任意 | <code>string &#124; null</code> | bgm直下の音源ID（拡張子なし）。nullは停止、省略は継続。曲ID（拡張子なし）。省略は継続、nullは停止。同じIDは再開せず継続。 |
 | <code>se</code> | 任意 | <code>SoundEffect[]</code> | ページ表示時に同時再生する効果音ID。スキップ時は鳴らさない。 |
 | <code>seDurationMs</code> | 任意 | <code>number</code> | 再生時間の上限（ミリ秒）。省略時は最後まで再生。 |

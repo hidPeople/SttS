@@ -3,25 +3,7 @@ import { SCREEN_WIDTH as W, SCREEN_HEIGHT as H } from './layout';
 import { CONVERSATION_TRANSITIONS as STYLE, type ConversationBackgroundTransition } from '../data/conversationTransitions';
 import { backgroundRevealRadius, backgroundTransitionFrame, backgroundTransitionSettings, conversationMotion, jaggedWipe, wakeWipe, rewindCue, rewindFrame, faintFrame } from '../models/conversationTransition';
 
-// Each image may share its texture frame with other pages, including the
-// other side of this transition. Only move a private crop, never the UI.
-function movableCrop(image: Phaser.GameObjects.Image) {
-  const original = image.frame;
-  const travel = original.source.height - original.cutHeight;
-  if (travel <= 0) return;
-  const moving = original.clone();
-  image.setFrame(moving, false, false);
-  return {
-    move(offset: number) {
-      const y = original.cutY - offset * original.cutHeight / H;
-      moving.setSize(original.cutWidth, original.cutHeight, original.cutX, Math.max(0, Math.min(travel, y)));
-    },
-    restore() {
-      image.setFrame(original, false, false);
-      moving.destroy();
-    },
-  };
-}
+import { movableCrop } from './conversationCrop';
 
 let maskSequence = 0;
 /** Only background layers are touched; text/portraits/dimming retain their own ordering. */

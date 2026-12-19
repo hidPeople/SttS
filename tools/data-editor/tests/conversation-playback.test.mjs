@@ -39,7 +39,7 @@ async function harness(type,mode='crop',extras={}) {
     Object.assign(before,extras.before);Object.assign(page,extras.page);
     const settings={images:{'old.png':{mode,position:50},'new.png':{mode,position:50}},overrides:{}};
     const preview=createPreview({querySelector:get},{speed:'1',loop:false,text:false},style,'demo',
-        {config:Promise.resolve({framing:settings}),battle:async()=>({file:'background/Prison_cell.png',key:'prologue'}),sounds:async()=>({})},before,page,500);
+        {voices:extras.voices,config:Promise.resolve({framing:settings}),battle:async()=>({file:'background/Prison_cell.png',key:'prologue'}),sounds:async()=>({})},before,page,500);
     await new Promise(resolve=>setImmediate(resolve));
     const time=get('[data-time]');
     return {get,preview,time,page,draws,fog,sounds,tick:ms=>tick(ms),active:()=>!!tick,
@@ -121,4 +121,30 @@ test('preview keeps page, rewind and repeated heartbeat sounds independent on th
         assert.deepEqual(beats,sound?[[1,10,1],[1,0,1]]:[]);
         h.preview.dispose();
     }
+});
+
+test('voice preview follows speed, mute, pause, seek and next-page handoff',async()=>{
+    const calls=[];
+    const voices={
+        stop:()=>calls.push('stop'),silence(){},
+        timeline:async()=>({base:'test.mp3',cues:[{index:0,at:3000,duration:2000}],
+            sync:(ms,speed)=>calls.push([ms,speed]),carry:ms=>calls.push({ms})})
+    };
+    const h=await harness('cut','crop',{voices});
+    assert.equal(h.time.max,6200);
+    h.get('[data-play]').onclick();h.tick(500);
+    assert.deepEqual(calls.at(-1),[500,1]);
+    const mute=h.get('[data-voice]');mute.checked=false;mute.onchange();
+    h.tick(600);assert.equal(calls.at(-1),'stop');
+    mute.checked=true;mute.onchange();assert.deepEqual(calls.at(-1),[600,1]);
+    h.preview.pause();assert.equal(h.active(),false);
+    h.seek(3200);h.get('[data-speed]').value='0.5';h.get('[data-pause]').onclick();
+    h.tick(100);assert.deepEqual(calls.at(-1),[3250,.5]);
+    h.preview.dispose(true);assert.deepEqual(calls.at(-1),{ms:3250});
+});
+test('diagonal movement uses the source margin for vertical movement without adding vertical borders',async()=>{
+    const h=await harness('cut','crop',{page:{pageMotion:{pattern:'thrust',target:'background',strength:2}}});
+    const points=Array.from({length:16},(_,i)=>h.seek(20+i*45));
+    assert.ok(points.some(p=>p.y!==26.5));
+    assert.ok(points.every(p=>p.y>=0&&p.y<=53));
 });

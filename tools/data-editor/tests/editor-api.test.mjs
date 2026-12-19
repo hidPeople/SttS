@@ -28,6 +28,8 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     for(const name of ['crayon-strokes.json','end-turn-brush.json','crayon-coverage.webp','menu-paper.webp'])
         await fs.copyFile(path.join(repo,'assets/ui',name),path.join(root,'assets/ui',name));
     await fs.mkdir(tool, { recursive: true });
+    await fs.mkdir(path.join(root,'scripts'),{recursive:true});
+    await fs.copyFile(path.join(repo,'scripts/voice-index.mjs'),path.join(root,'scripts/voice-index.mjs'));
     await fs.copyFile(path.join(repo, 'tools/gallery-thumbnail.mjs'), path.join(root, 'tools/gallery-thumbnail.mjs'));
     for (const entry of await fs.readdir(path.join(repo, 'tools/data-editor'), { withFileTypes: true })) {
         if (entry.name === 'public' || entry.isFile()) await fs.cp(path.join(repo, 'tools/data-editor', entry.name), path.join(tool, entry.name), { recursive: true });
@@ -82,6 +84,8 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     for(const resource of ['related.js','editor-navigation.js','inspection-values.js','inspection-stage.js','inspection.js','shared/baseVoiceFormula.js','shared/cardTextResolution.js','shared/renderResolution','shared/cardArtworkVariants.js','presentation-studio.js','presentation-stage.js','effect-preview.js','encounter-preview.js','shared/epHeartMotion.js','shared/encounter.js','presentation-extras.js','presentation-canvas.js','shared/portraitIdle.js','src/models/relicLayout.mjs','src/models/presentationMath.mjs','shared/cardTactics.js','shared/cardHover.js','shared/battlePresentation.js','shared/ribbonDrawing.js','shared/ribbonMotion','data/ui','data/battlePresentation'])
         await checkModule(url+'/'+resource);
     await checkModule(url + '/shared/conversationTransition.js');
+    await checkModule(url + '/shared/conversationVoice.js');
+    await checkModule(url + '/conversation-audio.js');
     await checkModule(url + '/data/conversationTransitions');
     assert.ok(visited.has(url + '/conversation-preview.js'));
     assert.equal((await fetch(url + '/conversation-editor.css')).status,200);
@@ -118,6 +122,9 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     const audio = await fetch(url + '/api/voice-audio?' + voiceQuery,{headers:{'X-Editor-Token':token}});
     assert.equal(audio.status,200); assert.deepEqual(Buffer.from(await audio.arrayBuffer()),voiceBytes);
     await api('voice-review',{...voiceInfo,name:voiceName,enabled:[],peaks:[{start:460,end:1000}]});
+    const library=await api('conversation-voices');
+    assert.equal(library[voiceName].sha256,sha256);
+    assert.deepEqual(library[voiceName].peaks,[{start:460,end:1000}]);
     const savedVoice = await api('voice-review?' + voiceQuery);
     assert.deepEqual(savedVoice.enabled,[]); assert.deepEqual(savedVoice.peaks,[{start:460,end:1000}]);
     const base = await fs.readFile(path.join(root, file), 'utf8');

@@ -37,7 +37,7 @@ export async function soundClips(ids,model) {
     return Promise.all(ids.map(id=>loadClip(table,id)));
 }
 
-async function loadClip(table,id,variant) {
+export async function loadClip(table,id,variant) {
     const item=table[id], files=item?.files;
     if (!files?.length) return {id,error:'未登録の効果音 '+id};
     const file=variant??files[Math.floor(Math.random()*files.length)];
@@ -48,9 +48,10 @@ async function loadClip(table,id,variant) {
 }
 export async function conversationSounds(model,heartbeat,rewind) {
     const bindings=bindingsFor(model),table=tableFrom(bindings);
-    const files=heartbeat?table.sigil?.files??[]:[];
+    const tone=heartbeat?.tone??'sigil';
+    const files=heartbeat?table[tone]?.files??[]:[];
     const hearts=heartbeat && heartbeat.sound!==false
-        ? await Promise.all(files.map(file=>loadClip(table,'sigil',file))) : [];
+        ? await Promise.all(files.map(file=>loadClip(table,tone,file))) : [];
     const take=rewind?bindings.TURN_REWIND_SE:undefined;
     const layers=typeof take==='string'?[{sound:take}]:take??[];
     const clock=await Promise.all(layers.map(async layer=>{

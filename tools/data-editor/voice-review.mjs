@@ -1,3 +1,4 @@
+import { buildVoiceIndex } from '../../scripts/voice-index.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -16,6 +17,16 @@ function getTrack(map, name) {
     return map.tracks[name];
 }
 const revision = review => digest(JSON.stringify(review ?? null));
+
+export async function conversationVoiceCatalog(root) {
+    const [map,reviews]=await Promise.all([readMap(root),readReviews(root)]);
+    const index=buildVoiceIndex(map,reviews);
+    for(const [file,track] of Object.entries(index)){
+        track.sha256=map.tracks[file].sha256;
+        track.duration=map.tracks[file].durationMs;
+    }
+    return index;
+}
 
 export async function loadVoiceReview(root, name) {
     const map = await readMap(root);

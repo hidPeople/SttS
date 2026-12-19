@@ -1,8 +1,11 @@
+import { buildVoiceIndex } from '../../scripts/voice-index.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
 export function validateEventModels(root, conversations, battles, sprites, statuses) {
   const issues = [];
+  let voices;
+  const read=name=>JSON.parse(fs.readFileSync(path.join(root,'src/data',name+'.json'),'utf8'));
   const entries = (model, name) => model.declarations.find(d => d.name === name)?.node.entries ?? [];
   const add = (model, node, message) => issues.push({ file: model.file, line: model.source.slice(0, node.start).split('\n').length, code: 'CONFIG', message });
   const fields = node => Object.fromEntries((node.entries ?? []).map(e => [e.key, e.node]));
@@ -36,6 +39,24 @@ export function validateEventModels(root, conversations, battles, sprites, statu
           const min=key==='cycleMs'||key==='zoom'||(key==='count'&&group==='pageFlash')?1:0;
           if(node.value<min || ((key.endsWith('Ms')||key==='count')&&!Number.isInteger(node.value)))
             add(conversations,node,group+'.'+key+'は'+min+'以上'+(key.endsWith('Ms')||key==='count'?'の整数':'')+'で指定してください。');
+        }
+      }
+      if(p.baseVoice || p.voiceClips) {
+        voices??=buildVoiceIndex(read('voiceSilence'),read('voiceReview'));
+        if(p.baseVoice && !voices[p.baseVoice.value]?.starts?.length)
+          add(conversations,p.baseVoice,'ベースボイスに使用できる音源・開始点がありません。');
+        const find=(v,kind)=>{
+          const list=voices[v.file?.value]?.[kind];
+          return Array.isArray(list) && list.find(r=>r.start===v.start?.value && r.end===v.end?.value);
+        };
+        for(const clip of p.voiceClips?.items??[]){
+          const v=fields(clip), kind=v.kind?.value, r=find(v,kind);
+          if(!r)add(conversations,clip,'ボイス試聴の登録区間と一致しません。音源・種類・開始終了位置を再選択してください。');
+          if(v.delayMs && (!Number.isInteger(v.delayMs.value)||v.delayMs.value<0))
+            add(conversations,v.delayMs,'区間の開始時刻は0以上の整数（ms）で指定してください。');
+          if(v.coreOnly?.value && !r?.climax)add(conversations,v.coreOnly,'本絶頂区間の登録が必要です。');
+          if(v.ending && (kind!=='peaks'||!find(fields(v.ending),'ends')))
+            add(conversations,v.ending,'絶頂区間に続ける登録済みの絶頂終了区間を選んでください。');
         }
       }
       if (p.seDurationMs) {

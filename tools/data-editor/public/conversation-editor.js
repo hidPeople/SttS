@@ -1,3 +1,4 @@
+import { createConversationAudio } from './conversation-audio.js';
 import { child, editPages, lineText, patchFields, readPage, speakers, timingFor, transitionFor, transitions } from './conversation-fields.js';
 import { portraitChoices } from './source-format.js';
 import { shakePatterns } from './conversation-fields.js';
@@ -43,6 +44,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
     let sounds,battle,flash;
     context.flash=()=>flash??=readModel('ui').then(m=>literal(m.declarations.find(d=>d.name==='PLAYER_PORTRAIT_FLASH').node));
     context.sounds=()=>sounds??=readModel('soundEffects');
+    context.voices=createConversationAudio({api,readModel,state,sounds:context.sounds,pause:()=>preview?.pause()});
     context.battle=()=>battle??=Promise.all([readModel('eventBattles'),readModel('battlePresentation')]).then(([events,stages])=>{
         const value=(model,name)=>literal(model.declarations.find(d=>d.name===name)?.node);
         const found=Object.entries(value(events,'EVENT_BATTLES')??{}).find(([,v])=>
@@ -65,7 +67,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
     let scrollable;
     function jump(index, autoplay=false) {
         if(scrollable)state.scroll=scrollable.scrollTop;
-        preview?.dispose();edit.replaceChildren();line.replaceChildren();strip.replaceChildren();
+        context.voices.silence();preview?.dispose(autoplay);preview=undefined;edit.replaceChildren();line.replaceChildren();strip.replaceChildren();
         const last=state.index;
         state.index=Math.max(0,Math.min(items.length-1,index));
         if(last!==state.index)changed();
@@ -86,14 +88,14 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
             disabled('後ろへ移動 →',()=>pagesChange('down'),i===items.length-1),
             disabled('削除',()=>pagesChange('delete'),items.length===1));
         const smokeChange=(p,n)=>!!p.smog!==!!pages[n-1]?.smog;
-        const effect=(p,n)=>p.backgroundTransition||p.heartbeat||p.pageFlash||p.pageMotion||p.se?.length||smokeChange(p,n)||(p.backgroundDim??0)!==(pages[n-1]?.backgroundDim??0);
+        const effect=(p,n)=>p.backgroundTransition||p.heartbeat||p.pageFlash||p.pageMotion||p.baseVoice||p.voiceClips?.length||p.se?.length||smokeChange(p,n)||(p.backgroundDim??0)!==(pages[n-1]?.backgroundDim??0);
         const nextEffect=pages.findIndex((p,n)=>n>i && effect(p,n));
         const firstEffect=pages.findIndex(effect);
         if(firstEffect>=0)line.append(action('次の演出へ ↷',()=>jump(nextEffect<0?firstEffect:nextEffect)));
         const tiles=pages.map((p,n)=>{
             const b=action('',()=>jump(n,n===i+1),i===n?'current':'');
             const t=p.backgroundTransition;
-            const tags=[t&&transitions[t.type],p.heartbeat&&'鼓動',p.pageMotion&&'動き',p.pageFlash&&'点滅',t?.shakeDurationMs>0&&'振動',smokeChange(p,n)&&(p.smog?'煙＋':'煙－'),p.se?.length&&'SE',p.showWhen&&'条件'].filter(Boolean);
+            const tags=[t&&transitions[t.type],p.heartbeat&&'鼓動',p.pageMotion&&'動き',p.pageFlash&&'点滅',t?.shakeDurationMs>0&&'振動',smokeChange(p,n)&&(p.smog?'煙＋':'煙－'),(p.baseVoice||p.voiceClips?.length)&&'声',p.se?.length&&'SE',p.showWhen&&'条件'].filter(Boolean);
             b.append(el('small',String(n+1).padStart(2,'0')+'  '+(speakers[p.speaker]??'')+(tags.length?'  · '+tags.join(' / '):'')),
                 el('span',p.text[state.lang]||'（未入力）'));
             b.title=p.text[state.lang];return b;
@@ -226,7 +228,9 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
             line.append(el('strong',title),num('delayMs','開始 (ms)',0));
             if(group!=='heartbeat')line.append(choose('target','対象',{'':'立ち絵優先',portrait:'立ち絵だけ',background:'背景だけ',both:'両方'},''));
             if(group==='heartbeat'){
-                line.append(check('心音を同期',cfg.sound??true,v=>set(group,{sound:v})),choose('vignette','周辺光',{dark:'暗転',red:'赤',pink:'ピンク',white:'白',none:'なし'},'dark'),
+                line.append(check('心音を同期',cfg.sound??true,v=>set(group,{sound:v})),
+                    context.voices.heartbeat(cfg,v=>set(group,v)),
+                    choose('vignette','周辺光',{dark:'暗転',red:'赤',pink:'ピンク',white:'白',none:'なし'},'dark'),
                     num('zoom','拡大倍率',1.06,.01),num('blur','ぼかし (px)',2.4,.1),
                     num('cycleMs','二拍の周期 (ms)',880),num('count','周期数（0で継続）',1));
             }else if(group==='pageMotion'){
@@ -258,15 +262,8 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
         } else if(page.smog)visuals.append(el('small','前ページから煙を維持中。配置は出現ページで変更できます。'));
         const sound=section('音楽・効果音');
         sound.append(labeled('BGM',select('BGM',[['','前の曲を継続'],['-','停止'],...catalog.refs.bgm.map(x=>[x.key,x.key])],page.bgm===null?'-':page.bgm??'',v=>set('bgm',v==='-'?null:v||undefined))));
-        const se=page.se??[], sounds=catalog.refs.soundEffects.map(x=>[x.key,x.key]);
-        const soundRow=(id,k)=>{
-            const add=k===se.length;
-            sound.append(select(add?'効果音を追加':'効果音 '+(k+1),[['',add?'＋ 同時再生する効果音':'削除'],...sounds],id,v=>{
-                const ids=se.slice();ids.splice(k,1,...(v?[v]:[]));
-                change(node,ids.length?{se:ids}:{se:undefined,seDurationMs:undefined});
-            }));
-        };
-        se.forEach(soundRow);soundRow('',se.length);
+        const se=page.se??[];
+        context.voices.render(section('ボイス'),sound,page,values=>change(node,values));
         if(se.length) {
             sound.append(check('再生時間を制限',!!page.seDurationMs,v=>set('seDurationMs',v?1000:undefined)));
             if(page.seDurationMs)sound.append(number(null,'seDurationMs','再生上限 (ms)',1000));
@@ -300,5 +297,5 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
         smokeDefaults=config.defaults;
         jump(state.index);
     });
-    return ()=>{disposed=true;state.scroll=scrollable?.scrollTop??0;preview?.dispose();};
+    return ()=>{disposed=true;state.scroll=scrollable?.scrollTop??0;preview?.dispose();context.voices.dispose();};
 }

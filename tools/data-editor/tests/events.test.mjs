@@ -1,3 +1,5 @@
+import { conversationVoiceCatalog } from '../voice-review.mjs';
+import { patchFields, readPage } from '../public/conversation-fields.js';
 import { referenceFieldRule } from '../public/reference-fields.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -149,4 +151,27 @@ test('background shake timing is optional, independent and nonnegative', () => {
     .replace(flash, "backgroundTransition: { type: 'flash', shakeStartMs: -1, shakeDurationMs: -1 }");
   assert.deepEqual(validate({ [conversationFile]: draft }).map(i=>i.message.split('は')[0]).sort(),
     ['backgroundTransition.shakeDurationMs', 'backgroundTransition.shakeStartMs']);
+});
+
+test('conversation voice controls round-trip typed pages and reject stale clips and negative offsets',async()=>{
+  const tracks=await conversationVoiceCatalog(root);
+  const files=Object.keys(tracks), file=files.find(f=>tracks[f].peaks.some(p=>p.climax));
+  const {start,end}=tracks[file].peaks.find(p=>p.climax);
+  const other=files.find(f=>f!==file&&tracks[f].ends.length);
+  const last=tracks[other].ends[0];
+  const ending={file:other,start:last.start,end:last.end};
+  const clip={file,start,end,kind:'peaks',delayMs:125,coreOnly:true,ending};
+  const config={baseVoice:files.find(f=>tracks[f].starts.length),voiceClips:[clip],heartbeat:{tone:'blackLove',intervalMs:160}};
+  function first(drafts={}){
+    const m=analyze(programFor(root,drafts),root,conversationFile);
+    return m.declarations.find(d=>d.name==='CONVERSATIONS').node.entries[0].node.items[0];
+  }
+  const source=read(conversationFile), page=first();
+  const draft=()=>({[conversationFile]:source.slice(0,page.start)+patchFields(page,config)+source.slice(page.end)});
+  assert.deepEqual(validate(draft()),[]);
+  const values=readPage(first(draft()));
+  for(const key of Object.keys(config))assert.deepEqual(values[key],config[key]);
+  clip.delayMs=-1;clip.start++;ending.end++;
+  const issues=validate(draft());
+  for(const key of ['開始時刻','登録区間','絶頂終了区間'])assert.ok(issues.some(i=>i.message.includes(key)),key);
 });

@@ -8,6 +8,7 @@ function load(file, dependencies = {}) {
   new Function('require', 'exports', js)(id => { if (!(id in dependencies)) throw Error(id); return dependencies[id]; }, result);
   return result;
 }
+const crop = load('src/ui/conversationCrop.ts',{'./layout':{SCREEN_HEIGHT:720}});
 const data = load('src/data/conversationTransitions.ts');
 const logic = load('src/models/conversationTransition.ts', { '../data/conversationTransitions': data });
 const { backgroundTransitionSettings: settings, backgroundTransitionFrame: frame, backgroundRevealRadius: radius } = logic;
@@ -43,7 +44,7 @@ function harness(type, webgl=true, shared, onRewind) {
   const scene={sys:{game:{renderer:{type:webgl?2:1}}},textures:{exists:()=>false,createCanvas(key){textures.add(key);return {context:{createRadialGradient(){return {addColorStop(){}};},beginPath(){},arc(){},fill(){}},refresh(){}};},remove(key){textures.delete(key);}},make:{graphics(){const n=new Node();nodes.push(n);return n;},image(){const n=new Node();nodes.push(n);return n;}},add:{graphics(){const n=new Node();nodes.push(n);return n;}},tweens:{add(config){const tween={...config,remove(){this.removed=true;}};tweens.push(tween);return tween;}}};
   const previous=new Node(),next=new Node(),root={list:[next,previous],getIndex(n){return this.list.indexOf(n);},moveTo(n,index){this.list.splice(this.getIndex(n),1);this.list.splice(index,0,n);},addAt(n,index){this.list.splice(index,0,n);}};
   if (shared) previous.frame=next.frame=shared;
-  const module=load('src/ui/conversationBackgroundTransition.ts',{'phaser':{default:{WEBGL:2,Display:{Masks:{BitmapMask:class {destroy(){this.destroyed=true;}}}}}},'./layout':{SCREEN_WIDTH:1280,SCREEN_HEIGHT:720},'../data/conversationTransitions':data,'../models/conversationTransition':logic});
+  const module=load('src/ui/conversationBackgroundTransition.ts',{'phaser':{default:{WEBGL:2,Display:{Masks:{BitmapMask:class {destroy(){this.destroyed=true;}}}}}},'./layout':{SCREEN_WIDTH:1280,SCREEN_HEIGHT:720},'../data/conversationTransitions':data,'./conversationCrop':crop,'../models/conversationTransition':logic});
   const handle=module.transitionConversationBackground(scene,root,previous,next,typeof type==="string" ? {type} : type,()=>completions++,onRewind);
   return {handle,previous,next,root,nodes,textures,tweens,get completions(){return completions;}};
 }
@@ -208,7 +209,7 @@ test('independent page effects have two diminishing beats, optional delays and s
 test('page-local effects release their listeners and transforms on page advance or natural completion',()=>{
   const {playPageEffects}=load('src/ui/conversationPageEffects.ts',{
     '../data/ui':{PLAYER_PORTRAIT_FLASH:{damageColor:1,damageCycleDuration:160,damageFlashCount:2,tintRatio:.45,maxTintDuration:72}},
-    './layout':{SCREEN_WIDTH:1280,SCREEN_HEIGHT:720},'../models/conversationTransition':logic,
+    './layout':{SCREEN_WIDTH:1280,SCREEN_HEIGHT:720},'./conversationCrop':crop,'../models/conversationTransition':logic,
   });
   const scenery=new Node(),portrait=new Node().setPosition(145,47).setScale(.8),img=new Node();
   portrait.list=[new Node()];
@@ -224,7 +225,7 @@ test('page-local effects release their listeners and transforms on page advance 
   assert.equal(tick,undefined);assert.equal(scenery.scaleX,1);assert.equal(portrait.list[0].tint,undefined);
   assert.deepEqual([portrait.x,portrait.y,portrait.scaleX],[145,47,.8]);
   playPageEffects(scene,scenery,undefined,img,undefined,{pageMotion:{pattern:'breath'}});
-  tick(0,300);assert.equal(scenery.y,16);
+  tick(0,300);assert.equal(img.y,376);
   tick(0,300);assert.equal(scenery.y,0);assert.equal(tick,undefined);
 });
 
@@ -271,7 +272,7 @@ test('heartbeat cue and pulse use the same variant on every cycle, after seeking
 test('heartbeat callback plays each cycle once without catch-up bursts or sounds after stop',()=>{
   const {playPageEffects}=load('src/ui/conversationPageEffects.ts',{
     '../data/ui':{PLAYER_PORTRAIT_FLASH:{}},'./layout':{SCREEN_WIDTH:1280,SCREEN_HEIGHT:720},
-    '../models/conversationTransition':logic
+    './conversationCrop':crop,'../models/conversationTransition':logic
   });
   let tick;
   const scene={events:{on:(_,fn)=>tick=fn,off:()=>tick=undefined}};
@@ -283,5 +284,26 @@ test('heartbeat callback plays each cycle once without catch-up bursts or sounds
     tick(0,1);tick(0,200);tick(0,680);tick(0,1800);
     assert.deepEqual(cues,sound?[0,1,3]:[]);
     stop();assert.equal(tick,undefined);
+  }
+});
+
+test('page motion and transition share vertical room, with each owner restoring independently',()=>{
+  const original={source:{height:800},cutHeight:720,cutWidth:1280,cutX:0,cutY:40,
+    clone(){return {...this,setSize(w,h,x,y){this.cutY=y;},destroy(){this.destroyed=true;}};}};
+  for(const reverse of [false,true]){
+    const img=new Node().setFrame(original), a=crop.movableCrop(img), b=crop.movableCrop(img);
+    a.move(30);b.move(20);assert.equal(img.frame.cutY,0);
+    a.move(-60);b.move(-5);assert.equal(img.frame.cutY,80);
+    a.move(10);assert.equal(img.frame.cutY,35);
+    (reverse?b:a).restore();
+    assert.equal(img.frame.cutY,reverse?30:45);
+    (reverse?a:b).restore();assert.equal(img.frame,original);
+  }
+});
+test('selected heartbeat variant keeps its second pulse when the seed changes',()=>{
+  for(const intervalMs of [160,180,200])for(const seed of [0,17,391]){
+    const pulse=logic.heartbeatCue({intervalMs},0,seed,[160,180,200].map(n=>'blackLove-smooth-'+n));
+    assert.equal(pulse.file,'blackLove-smooth-'+intervalMs);
+    assert.equal(pulse.secondMs,intervalMs);
   }
 });

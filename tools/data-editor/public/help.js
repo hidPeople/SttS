@@ -515,6 +515,11 @@ const ribbonHelp = {
 export function explain(key, schema, property, declaration, caption=key) {
     if(declaration==='CONVERSATIONS'){
         const text={
+            baseVoice:'未設定で停止。同じ音源が続く間は継続し、区間ボイスが終わると現在のページのベースを再開。',
+            voiceClips:'登録済み区間を指定時刻に再生。次の声で上書きし、ページ送り後も開始済みの声は継続。',
+            coreOnly:'選択した絶頂区間のうち本絶頂区間だけを再生。',
+            ending:'絶頂区間の直後に再生する終了区間。他の音源からも指定可能。',
+            tone:'鼓動の余韻または沈む鼓動を指定。',intervalMs:'心音は二拍目までの間隔（160・180・200 ms）。煙は各層の間隔（ms）。',
             rewindSound:'時戻しの開始時に発動音と時計音を再生。省略時は有効。長さを変えると音の速度も連動。',
             sound:'鼓動の各周期に心音を同期。省略時は有効。ページ先頭の効果音とは別に設定。',
             heartbeat:'独立した二拍の拡大・ぼかしと周辺光。回数を0にするとページ送りまで継続。',

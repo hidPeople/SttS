@@ -106,7 +106,7 @@ export class VoiceStream {
   private endingAt = 0;
   started = false;
 
-  constructor(private clip: Pick<VoiceClip, 'offset' | 'range' | 'ending' | 'endingGapMs'>, readonly track: VoiceMediaTrack, private cache: VoicePieceCache,
+  constructor(private clip: Pick<VoiceClip, 'offset' | 'range' | 'ending' | 'endingGapMs'> & {endingTrack?:VoiceMediaTrack}, readonly track: VoiceMediaTrack, private cache: VoicePieceCache,
     private ctx: AudioContext, private gain: GainNode, private onStarted: () => void,
     private onEnd: (error?: unknown) => void) {
     this.until = clip.range ? clip.range.end - clip.offset + (clip.ending ? clip.ending.end - clip.ending.start : 0) : Infinity;
@@ -137,18 +137,18 @@ export class VoiceStream {
     if (!range) return {position:(offset+this.cursor)%this.track.duration, end:this.track.duration};
     const firstLength = range.end - offset;
     if (this.cursor < firstLength || !ending) return {position:offset+this.cursor, end:range.end};
-    return {position:ending.start+this.cursor-firstLength, end:ending.end};
+    return {position:ending.start+this.cursor-firstLength, end:ending.end, track:this.clip.endingTrack};
   }
   async fill() {
     if (this.filling || this.cancel.signal.aborted) return;
     this.filling = true;
     try {
       while (!this.cancel.signal.aborted && this.scheduled.length < 2 && this.cursor < this.until) {
-        const {position,end} = this.section();
+        const {position,end,track=this.track} = this.section();
         // Near a join, its lead-in already contains the requested start. Avoid loading a
         // separate piece just to play its final milliseconds before the next one is ready.
-        const index = Math.min(Math.floor((position + leadMs / 2) / pieceMs), Math.ceil(this.track.duration / pieceMs) - 1);
-        const buffer = await this.cache.read(this.track,index,this.cancel.signal);
+        const index = Math.min(Math.floor((position + leadMs / 2) / pieceMs), Math.ceil(track.duration / pieceMs) - 1);
+        const buffer = await this.cache.read(track,index,this.cancel.signal);
         if (this.cancel.signal.aborted || this.cursor >= this.until) break;
         const length = Math.min(end - position, (index+1)*pieceMs - position, this.until - this.cursor);
         if (!(length > 0)) throw Error('Invalid voice interval at ' + position);

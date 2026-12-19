@@ -8,7 +8,22 @@ export interface ConversationPageCondition {
   maxBattleTurn?: number; // 表示する戦闘ターンの上限（含む）。0以上の整数。省略時は上限なし。
 }
 
+// 区間番号は挿入・並べ替えで変わるので、元ファイルと区切りの両端（ms）を保存する。
+export interface ConversationVoiceRange {
+  file: string;
+  start: number;
+  end: number;
+}
+export interface ConversationVoiceClip extends ConversationVoiceRange {
+  kind: 'peaks' | 'ends' | 'headTouch' | 'titleSigil' | 'hpDamage' | 'aftershockBreath' | 'gaggedRelease';
+  delayMs?: number; // ページ先頭からの開始時刻。省略は0。
+  coreOnly?: boolean; // peaks の本絶頂区間だけ再生。
+  ending?: ConversationVoiceRange; // peaks に続けて流す指定の絶頂終了区間。
+}
+
 export interface ConversationPage {
+  baseVoice?: string; // 同じファイルを指定した連続ページでのみ継続。省略時は停止。
+  voiceClips?: ConversationVoiceClip[]; // 後から始まる声が前の声を上書き。同時刻は後の指定を優先。
   bgm?: string | null; // 曲ID（拡張子なし）。省略は継続、nullは停止。同じIDは再開せず継続。
   se?: SoundEffect[]; // ページ表示時に同時再生する効果音ID。スキップ時は鳴らさない。
   seDurationMs?: number; // 再生時間の上限（ミリ秒）。省略時は最後まで再生。
@@ -354,7 +369,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
       '「や……だめっ……逃げなきゃ……っ」'), portrait: '', background: 'event/defeatGrunt5.png' },
     { speaker: 'narration', text: l(
       'She grits her teeth, strains, and thrashes. The restraints do not give.',
-      '歯を食いしばり、体に力を入れて暴れる。それでも拘束は抜けない。'), portrait: '', background: 'event/defeatGrunt5.png', backgroundTransition: { type: 'cut', shakeStartMs: 150, shakeDurationMs: 800 } },
+      '歯を食いしばり、体に力を入れて暴れる。それでも拘束は抜けない。'), portrait: '', background: 'event/defeatGrunt5.png', backgroundTransition: { type: 'cut', shakeStartMs: 150, shakeDurationMs: 800, shakePattern: 'horizontal' }, pageMotion: { pattern: 'breath', delayMs: 0, strength: 1 } },
     { speaker: 'narration', text: l(
       'Man 1: "At your limit already? You can take more, can\'t you!?"\nHe does not wait for an answer, and drives her harder.',
       '男1: 「もう限界か？まだいけるだろっ！？」\n答えを待たず、男はさらに責め立てる。'), portrait: '', background: 'event/defeatGrunt5.png' },

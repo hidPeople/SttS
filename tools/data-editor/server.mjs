@@ -3,7 +3,7 @@ import {relatedIndex} from './related-pages.mjs';
 import {enemyPreview} from './enemy-preview.mjs';
 import { frameCatalog, saveFrame } from './background-frames.mjs';
 import { bgmFiles, validateBgm, validateIntentLoops } from './bgm-validation.mjs';
-import { loadVoiceReview, saveVoiceReview, voiceBytes } from './voice-review.mjs';
+import { conversationVoiceCatalog, loadVoiceReview, saveVoiceReview, voiceBytes } from './voice-review.mjs';
 import { cardTextPreview, definitionPreview } from './card-text-preview.mjs';
 import { cardArtworkPreviewConfig } from './card-artwork-preview.mjs';
 import { validateCardArtworkReferences } from './card-artwork-reference.mjs';
@@ -234,6 +234,8 @@ const server = http.createServer(async (req, res) => {
                 return json(res, await catalog());
             if (req.method === 'GET' && url.pathname === '/api/background-frames')
                 return json(res, await frameCatalog(root, drafts));
+            if (req.method === 'GET' && url.pathname === '/api/conversation-voices')
+                return json(res,await conversationVoiceCatalog(root));
             if (req.method === 'GET' && url.pathname === '/api/voice-review')
                 return json(res, await loadVoiceReview(root, url.searchParams.get('name')));
             if (req.method === 'GET' && url.pathname === '/api/voice-audio') {
@@ -445,6 +447,7 @@ const server = http.createServer(async (req, res) => {
             '/shared/cardHover.js': 'src/models/cardHover.ts',
             '/shared/ribbonDrawing.js': 'src/ui/ribbonDrawing.ts',
             '/shared/ribbonMotion': 'src/ui/ribbonMotion.ts',
+            '/shared/conversationVoice.js':'src/models/conversationVoice.ts',
             '/shared/conversationTransition.js': 'src/models/conversationTransition.ts',
             '/shared/portraitTouch.js': 'src/models/portraitTouch.ts',
             '/data/conversationTransitions': 'src/data/conversationTransitions.ts',
@@ -538,6 +541,7 @@ const server = http.createServer(async (req, res) => {
         allowed['/src/models/relicLayout.mjs'] = ['../../../src/models/relicLayout.mjs','text/javascript'];
         allowed['/src/models/handBackground.mjs'] = ['../../../src/models/handBackground.mjs', 'text/javascript'];
         allowed['/src/models/backgroundFrame.mjs'] = ['../../../src/models/backgroundFrame.mjs', 'text/javascript'];
+        allowed['/conversation-audio.js'] = ['conversation-audio.js','text/javascript'];
         allowed['/voice-review.js'] = ['voice-review.js', 'text/javascript'];
         allowed['/voice-segments.js'] = ['voice-segments.js', 'text/javascript'];
         allowed['/text-studio.js'] = ['text-studio.js', 'text/javascript'];

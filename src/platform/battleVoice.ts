@@ -38,6 +38,12 @@ export class BattleVoice {
   private disposed = false;
   private gain?: GainNode;
   private audible = true;
+  private conversationActive = false;
+  setConversationActive(active:boolean) {
+    if(this.conversationActive === active)return;
+    this.conversationActive=active;
+    this.updateVolume();
+  }
   private started?: (clip: VoiceClip) => void;
   onPlaybackStarted(listener: (clip: VoiceClip) => void) {
     this.started = listener;
@@ -53,7 +59,7 @@ export class BattleVoice {
 
   private updateVolume() {
     const {audio} = USER_SETTINGS.value;
-    if (this.gain) this.gain.gain.value = this.audible ? audioGain(audio, 'voice') : 0;
+    if (this.gain) this.gain.gain.value = this.audible && !this.conversationActive ? audioGain(audio, 'voice') : 0;
   }
   private stopExcludedVoice(facts: VoiceFacts) {
     if (this.current && !voiceAllowed(facts, this.current.file, this.current.choice.rule)) {

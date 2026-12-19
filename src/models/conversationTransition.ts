@@ -134,9 +134,10 @@ export function heartbeatCue(h: ConversationHeartbeat, ms: number, seed: number,
   if (index < 0 || (h.count !== 0 && index >= (h.count ?? 1))) return;
   let hash = Math.imul(seed + index, 0x45d9f3b);
   hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
-  const file = files[Math.floor(((hash ^ (hash >>> 16)) >>> 0) / 4294967296 * files.length)];
+  const fixed = h.intervalMs && files.find(name => name.endsWith('-' + h.intervalMs));
+  const file = fixed || files[Math.floor(((hash ^ (hash >>> 16)) >>> 0) / 4294967296 * files.length)];
   // sigil-smooth-160/180/200 encode the actual second impact, in milliseconds.
-  const gap = Number(file?.match(/-(\d+)$/)?.[1]) || 180;
+  const gap = Number(file?.match(/-(\d+)$/)?.[1]) || h.intervalMs || 180;
   const rate = Math.max(1, (gap + 150) / cycle);
   return { index, file, rate, secondMs: gap / rate, offset: elapsed - index * cycle };
 }

@@ -71,12 +71,13 @@ function scan(file) {
                     if(field==='backgroundTransition')refs.push(['CONVERSATION_TRANSITIONS',null]);
                     if(group==='CONVERSATIONS' && (field==='heartbeat'||field==='backgroundTransition')){
                         const option=key=>n.initializer.properties?.find(p=>p.name?.text===key)?.initializer;
-                        if(field==='heartbeat' && option('sound')?.kind!==ts.SyntaxKind.FalseKeyword)link('SE_FILES','sigil');
+                        if(field==='heartbeat' && option('sound')?.kind!==ts.SyntaxKind.FalseKeyword)link('SE_FILES',option('tone')?.text??'sigil');
                         if(option('type')?.text==='rewind' && option('rewindSound')?.kind!==ts.SyntaxKind.FalseKeyword)
                             refs.push(['TURN_REWIND_SE',null]);
                     }
                     if(field==='smog'||field==='smogSettings')refs.push(['SMOG_LAYERS',null],['SMOG_DEFAULTS',null]);
-                    visit(n.initializer,fieldTarget(field));
+                    if(group==='CONVERSATIONS' && (field==='baseVoice'||field==='file'))visit(n.initializer,'VOICE_TRACKS');
+                    else visit(n.initializer,fieldTarget(field));
                     return;
                 }
                 if(ts.isIdentifier(n)){

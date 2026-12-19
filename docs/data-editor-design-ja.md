@@ -312,3 +312,9 @@ CONVERSATION_EVENTS.defeatStatuses は StatusApplication 配列の汎用フォ�
 [ページ別の対応表](data-editor-coverage-ja.md) に演出ごとの共通範囲を記載する。数値から座標・時刻・個数を求める関数は本体側のモデルに置く。表示部はゲームがPhaser、工房がCanvasとDOMを使い、ゲームシーン全体を立ち上げない。試聴の時刻は各プレビューの時計に合わせる。ボイス割り当てはトークン付きで音源を取得し、audio要素に一時URLを渡す。配信のmedia-srcは同一オリジンとblobを許可し、終了時にURLを解放する。
 
 保存APIはUTF-8を受信単位をまたいでデコードする。構造編集ではファイル全体へのTypeScript整形を行わない。source-format.js の objectSource / arraySource で、既存の式、改行、字下げ、末尾のカンマを保ち、新しい項目は隣接要素の区切りを使う。会話、汎用フォーム、必須項目の補完、部分貼り付け、画像・スプライト、優先順位、音源の設定を対象とする。新規定義の区切りコメント、式を手で置換する場合、生成ファイルやJSON固有のシリアライズは別に扱う。
+
+### 会話音声の参照と試聴
+
+`conversation-audio.js` は必要時に `/api/conversation-voices` からゲームと同じ buildVoiceIndex の結果を取得し、指標は編集中の BASE_VOICE_PROFILES から読みます。開始点と区間の正本は voiceSilence.json と voiceReview.json です。保存時は番号に依存せず、event-validation.mjs でファイル名、種別、開始・終了位置の一致を検証します。
+
+本体と会話プレビューは `src/models/conversationVoice.ts` で区間の選択と時刻の解釈を共有します。本体は VoiceStream で分割音源を読み、試聴は認証済みの圧縮音源を最大3件キャッシュしてブラウザで再生します。音源の読み込み、ページ切替時の準備時間や再生位置の精度は環境に依存します。効果音と心音は sound-library.js の音量設定を使用します。

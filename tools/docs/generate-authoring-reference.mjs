@@ -111,7 +111,7 @@ for (const name of types) {
 for (const name of ['FLAVOR_EVENTS', 'EP_DAMAGE_PARTS', 'EFFECT_TIMINGS']) ref += code(variable('src/models/types.ts', name));
 ref += '\n## 会話とイベントの入力型\n';
 for (const [p, names] of [
-  ['src/data/conversations.ts', ['ConversationPageCondition', 'ConversationPage', 'ConversationEventMetadata']],
+  ['src/data/conversations.ts', ['ConversationPageCondition', 'ConversationVoiceRange', 'ConversationVoiceClip', 'ConversationPage', 'ConversationEventMetadata']],
   ['src/data/conversationTransitions.ts', ['ConversationBackgroundTransition','ConversationHeartbeat','ConversationMotion','ConversationTint']],
   ['src/data/eventBattles.ts', ['EventBattleDefinition']],
 ]) for (const name of names) ref += code(textOf(declaration(p, name), source(p)));

@@ -1072,9 +1072,13 @@ export class BattleScene extends Phaser.Scene {
     if (this.isGameOver || !this.sys.isActive()) return false;
     if (!conversationId) return true;
     this.hideStatusTooltip();
+    const onVoice=(active:boolean)=>this.voice?.setConversationActive(active);
+    this.events.on('conversation-voice',onVoice);
     this.conversation = new ConversationWindow(this, conversationId, () => this.modalOverlay.visible, this.playerArea, undefined, 0, { battleTurn: this.statusRuntime.turn });
     this.refreshSaveMenuAvailability();
     const completed = await this.waitForBattleUi(this.conversation.finished);
+    this.events.off('conversation-voice',onVoice);
+    onVoice(false);
     this.conversation = undefined;
     this.refreshSaveMenuAvailability();
     if (completed) USER_SETTINGS.markConversationSeen(conversationId);

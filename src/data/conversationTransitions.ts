@@ -79,6 +79,8 @@ export const SMOG_DEFAULTS: Required<ConversationSmogSettings> = {
 
 /** 切り替えと独立。時刻はすべてページ表示からのms。 */
 export interface ConversationHeartbeat {
+  tone?: 'sigil' | 'blackLove'; // 鼓動の余韻（既定）または沈む鼓動。
+  intervalMs?: 160 | 180 | 200; // 第二拍までの間隔。省略時は周期ごとに抽選。
   sound?: boolean; // 周期ごとに心音を同期。省略時は有効。
   delayMs?: number;
   cycleMs?: number; // 二拍で1周期

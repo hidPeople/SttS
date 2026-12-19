@@ -147,7 +147,7 @@ export class SoundEffects {
     if (!parts.length) return;
     const key = parts[0].sound;
     const mix = SE_MIX[key];
-    if (mix?.orgasmOnly && !USER_SETTINGS.value.audio.orgasmSe) return;
+    if (!sync && mix?.orgasmOnly && !USER_SETTINGS.value.audio.orgasmSe) return;
     const group = mix?.group ?? key;
     const at = ctx.currentTime;
     const elapsed = (at - (this.last.get(group) ?? -Infinity)) * 1000;

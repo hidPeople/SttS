@@ -1,3 +1,4 @@
+import { ConversationVoice } from '../platform/conversationVoice';
 import { playPageEffects } from './conversationPageEffects';
 import { fitBackground } from './backgroundFrame';
 import { SE_FILES, TURN_REWIND_SE } from '../data/soundEffects';
@@ -70,6 +71,7 @@ export class ConversationWindow {
   private background?: Phaser.GameObjects.Image;
   private scenery: Phaser.GameObjects.Container;
   private matte: Phaser.GameObjects.Rectangle;
+  private voice?: ConversationVoice;
   private syncedAudio?: AbortController;
   private startPageEffects?: () => void;
   private stopPageEffects?: () => void;
@@ -98,7 +100,8 @@ export class ConversationWindow {
     this.previousMusic = BGM.state.id;
     this.pages = epilogue ? [{ speaker: 'narration', text: epilogue.text }] : selectConversationPages(CONVERSATIONS[id] ?? [], context);
     this.index = Math.max(0, Math.min(this.pages.length - 1, initialPage));
-    if (this.pages.some(p => p.heartbeat && p.heartbeat.sound !== false)) prepareSe('sigil');
+    for (const tone of new Set(this.pages.flatMap(p =>
+      p.heartbeat && p.heartbeat.sound !== false ? [p.heartbeat.tone ?? 'sigil' as const] : []))) prepareSe(tone);
     if (this.pages.some(p => p.backgroundTransition?.type === 'rewind' && p.backgroundTransition.rewindSound !== false))
       prepareSe(TURN_REWIND_SE);
     const initialMusic = epilogue ? undefined : initialBgm !== undefined ? initialBgm : conversationBgm(id, this.pages, this.index);
@@ -155,15 +158,21 @@ export class ConversationWindow {
 
   private setPlaybackMode(mode: NovelPlaybackMode): void {
     if (mode !== 'off' && (!this.ready || this.done || this.blocked())) return;
-    if (mode === 'skip') this.syncedAudio?.abort();
+    if (mode === 'skip') {
+      this.syncedAudio?.abort();
+      this.voice?.skip();
+    }
     this.playback.setMode(mode);
     setSceneFastForward(this.scene, mode === 'skip');
     this.surface.setPlayback(mode, 0);
   }
 
-  private updatePlayback(): void {
+  private updatePlayback(_time:number, delta:number): void {
     if (this.done) return;
-    if (this.syncedAudio && this.controls.skipping) this.syncedAudio.abort();
+    if ((this.syncedAudio || this.voice) && this.controls.skipping) {
+      this.syncedAudio?.abort();
+      this.voice?.skip();
+    } else this.voice?.update(delta);
     this.surface.update();
     const now = this.scene.game.loop.now;
     const ready = this.ready && !this.blocked() && !this.hidden && !this.log
@@ -280,10 +289,11 @@ export class ConversationWindow {
     if(entering && (page.heartbeat || page.pageMotion || page.pageFlash)){
       // The first page is prepared behind the opening fade. Start its clock with the SE.
       this.startPageEffects=()=>{
+        const tone=page.heartbeat?.tone ?? 'sigil';
         this.stopPageEffects=playPageEffects(this.scene,this.scenery,previous,this.background,this.portrait,page,
-          [SE_FILES.sigil].flat(), cue => {
+          [SE_FILES[tone]].flat(), cue => {
             if (this.syncedAudio && this.playback.mode !== 'skip' && !this.controls.skipping)
-              playSyncedSe('sigil', cue, this.syncedAudio.signal);
+              playSyncedSe(tone, cue, this.syncedAudio.signal);
           });
       };
     }
@@ -326,7 +336,14 @@ export class ConversationWindow {
     this.startPageEffects?.();
     this.startPageEffects=undefined;
     const page = this.pages[this.index];
-    if (!page?.se?.length || this.playback.mode === 'skip' || this.controls.skipping) return;
+    if (!page || this.playback.mode === 'skip' || this.controls.skipping) {
+      this.voice?.skip();
+      return;
+    }
+    if(page.baseVoice || page.voiceClips?.length)
+      this.voice ??= new ConversationVoice(active=>this.scene.events.emit('conversation-voice',active));
+    this.voice?.enter(page);
+    if (!page.se?.length) return;
     playSe(page.se.map(sound => ({ sound, durationMs: page.seDurationMs })));
   }
 
@@ -346,6 +363,7 @@ export class ConversationWindow {
     this.ready = false;
     this.syncedAudio?.abort();
     this.syncedAudio = undefined;
+    this.voice?.skip();
     if (this.presentation && this.shade) {
       this.shade.setVisible(true).setAlpha(0);
       this.tween = this.scene.tweens.add({ targets: this.shade, alpha: 1, duration: this.presentation.fadeOutDuration, ease: 'Linear', onComplete: () => this.dispose(true) });
@@ -363,6 +381,7 @@ export class ConversationWindow {
     this.startPageEffects=undefined;
     this.syncedAudio?.abort();
     this.stopPageEffects?.();
+    this.voice?.dispose();
     this.backgroundTransition?.cancel();
     this.backgroundTransition = undefined;
     this.setPlaybackMode('off');
