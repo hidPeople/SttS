@@ -4,6 +4,8 @@ import {fileURLToPath} from 'node:url';
 import {createServer} from 'vite';
 import {programFor,analyze} from '../schema.mjs';
 import {reactionCards} from '../public/reaction-editor.js';
+import {shapeDraft,shapeSource} from '../public/reaction-shape-editor.js';
+import {literal} from '../public/sprite-values.js';
 import {reactionStyles,reactionSettings,reactionTables,reactionWhen} from '../public/reaction-labels.js';
 import {definitionPreview} from '../card-text-preview.mjs';
 import {ruleSnapshot,ruleSeed,addRuleList} from '../public/rule-editor.js';
@@ -18,9 +20,21 @@ test('unsaved rule previews agree with game descriptions for both languages and 
         const {relicTipDescription}=await model('tipTerms');
         const {localizeGameText}=await model('gameText');
         const program=programFor(root);
-        const {declarations}=analyze(program,root,'src/data/reactions.ts');
+        const {declarations,source}=analyze(program,root,'src/data/reactions.ts');
         const groupNode=group=>declarations.find(d=>d.name===group).node;
         for(const row of groupNode('REACTION_UI').entries)assert.ok(reactionSettings[row.key]);
+        const ui=groupNode('REACTION_UI'),shapes=groupNode('REACTION_SHAPES'),defaults=literal(ui);
+        const draft=(patches,values)=>{
+            const edit=shapeDraft(source,shapes,patches,ui,{...defaults,...values});
+            return edit?source.slice(0,edit.start)+edit.value+source.slice(edit.end):source;
+        };
+        const values={touchGap:defaults.touchGap+12,thoughtFollow:79,speechFollow:35};
+        const patches={'cloud/thought':{...literal(shapes).cloud.thought,follow:0},'wing/speech':{length:38}};
+        const expected=Object.entries(values).reduce((s,[key,v])=>s.replace(key+': '+defaults[key],key+': '+v),source);
+        assert.equal(shapeDraft(source,shapes,{},ui,defaults),undefined);
+        assert.equal(draft({},values),expected);
+        assert.equal(draft(patches,values),expected.replace(shapes.source,shapeSource(shapes,patches)));
+        assert.equal(draft(patches,{}),source.replace(shapes.source,shapeSource(shapes,patches)));
         for(const table of groupNode('REACTION_TABLES').entries){
             assert.ok(reactionTables[table.key]);
             for(const row of table.node.items){

@@ -365,6 +365,11 @@ main>aside,.workspace,.code-pane,.rule-inputs,.rule-output,.cv-edit,.cv-view,.fr
 .rx-shape .rx-follow input[type=range]{flex:1;min-width:72px}
 .rx-shape .rx-follow input[type=number]{width:68px}
 .rx-shape .rx-follow label{white-space:nowrap}
+.rx-shared .cv-line{justify-content:space-between}
+.rx-shared button{font-size:12px;padding:4px 8px}
+.rx-shared-row{display:grid;grid-template-columns:6.5em minmax(52px,1fr) 65px 1.5em;align-items:center;gap:6px;margin:5px 0;font-size:13px}
+.rx-shared-row input{width:100%;min-width:0}
+.rx-shared small{color:#f4c28b}
 @media(min-width:981px){.rule-panel.rx-shape{grid-template-columns:minmax(310px,1fr) minmax(0,1.4fr)}}
 @media(min-width:981px){
     .rule-panel.rx-settings{grid-template-columns:minmax(280px,2fr) minmax(0,3fr)}

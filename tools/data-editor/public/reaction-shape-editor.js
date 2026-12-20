@@ -2,6 +2,7 @@ import {reactionStyles} from './reaction-labels.js';
 import {literal} from './sprite-values.js';
 import {child} from './conversation-fields.js';
 import {sourceValue} from './source-format.js';
+import {numericPolicy} from './field-policy.js';
 
 function el(tag,text='',cls=''){
     const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;
@@ -14,6 +15,7 @@ const names={width:'左右の余白',height:'上下の余白',textX:'文字 X',t
     lobes:'山の数',swell:'膨らみ',upper:'付け根・上',lower:'付け根・下',length:'長さ',tip:'先端 Y',curve:'しなり',
     x:'中心 X',y:'中心 Y',radius:'半径',aspect:'縦倍率',delay:'出始め %',duration:'登場時間 ms'};
 const baseKeys=['width','height','textX','textY','duration'];
+const sharedKeys={touchGap:'最小間隔',thoughtFollow:'思考の追尾',speechFollow:'台詞の追尾'};
 const outlines={round:'楕円・角丸',cloud:'雲',heart:'ハート',puff:'わた雲',paper:'ちぎり紙'};
 const clamp=(v,[lo,hi])=>Math.max(lo,Math.min(hi,v));
 const dotRanges=d=>({x:[13+d.radius,86-d.radius],y:[-42,42],radius:[2,Math.min(15,d.x-13,86-d.x)],aspect:[.5,1.5],delay:[0,95]});
@@ -29,6 +31,26 @@ export function shapeSource(root,changes){
     }
     for(const e of edits.sort((a,b)=>b.start-a.start))result=result.slice(0,e.start)+e.value+result.slice(e.end);
     return result;
+}
+
+// Submit both declarations in one draft revision. Keep comments, whitespace
+// and any declarations between the two edited ranges intact.
+export function shapeDraft(source,root,patches,uiNode,ui){
+    const edits=[];
+    if(Object.keys(patches).length)edits.push({node:root,value:shapeSource(root,patches)});
+    for(const key of Object.keys(sharedKeys)){
+        const node=child(uiNode,key);
+        if(ui[key]!==node.value)edits.push({node,value:String(ui[key])});
+    }
+    if(!edits.length)return;
+    edits.sort((a,b)=>a.node.start-b.node.start);
+    const start=edits[0].node.start;
+    let end=start,value='';
+    for(const edit of edits){
+        value+=source.slice(end,edit.node.start)+edit.value;
+        end=edit.node.end;
+    }
+    return {start,end,value};
 }
 
 export function shapeHandles(g){
@@ -76,8 +98,9 @@ function sizeAt(g,key,offset){
     return best;
 }
 
-export function shapeEditor(panel,edit,view,o,root,ui,assets,{placementPreview,drawPlacement,metrics}){
+export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPreview,drawPlacement,metrics}){
     panel.classList.add('rx-shape');
+    const ui=literal(uiNode);
     const source=literal(root),pos=o.position??{};
     let style=pos.style??o.entry??'cloud',mode=pos.mode??'thought',disposed=false,raf,art,layers,g,points=[],drag,hover;
     const patches={},fields=new Map();
@@ -85,8 +108,11 @@ export function shapeEditor(panel,edit,view,o,root,ui,assets,{placementPreview,d
     const current=()=>patches[id()]??source[style][mode];
     const nav=el('div','','cv-line'),variants=el('div','','cv-line'),form=el('div'),buttons=el('div','','cv-line');
     const samples=el('div','','cv-line'),text=el('textarea'),canvas=el('canvas','','rx-board'),status=el('div','','rx-help'),range=el('small'),rows=el('div','', 'rx-lines');
-    const apply=button('下書きへ反映',()=>o.write(root,()=>shapeSource(root,patches)));
-    const undo=button('変更を取り消す',()=>{delete patches[id()];refresh();});
+    const apply=button('下書きへ反映',()=>{
+        const draft=shapeDraft(o.model.source,root,patches,uiNode,ui);
+        if(draft)o.write(draft,()=>draft.value);
+    });
+    const undo=button('この種類の変更を取り消す',()=>{delete patches[id()];refresh();});
     const reset=button('この種類を初期形状に戻す',()=>{patches[id()]={};refresh();});
     text.rows=2;text.value=pos.sample??examples[1];text.setAttribute('aria-label','確認する本文');
     const guides=el('input'),toggle=el('label');guides.type='checkbox';guides.checked=true;
@@ -95,14 +121,58 @@ export function shapeEditor(panel,edit,view,o,root,ui,assets,{placementPreview,d
     const together=el('input'),combine=el('label'),portraits=el('div','','cv-line rx-portrait');
     const borders=el('input'),boundaryLabel=el('label'),screen=el('canvas','','rx-combined'),details=el('small');
     together.type=borders.type='checkbox';together.checked=!!pos.together;borders.checked=!!pos.borders;
-    combine.append(together,' 立ち絵と合わせる');boundaryLabel.append(borders,' タッチ境界');
+    const sharedMark=el('span');
+    combine.append(together,' 立ち絵と合わせる',sharedMark);boundaryLabel.append(borders,' タッチ境界');
     portraits.append(boundaryLabel);
     samples.append(button('▶ 登場・退場',()=>draw(true)),toggle,combine);
+    const shared=el('section','','rx-shared'),heading=el('div','','cv-line'),sharedInfo=el('small');
+    const sharedControls=new Map();
+    let syncFollow;
+    const original=key=>child(uiNode,key).value;
+    const undoShared=button('共通値だけ戻す',()=>{
+        for(const key of sharedControls.keys())ui[key]=original(key);
+        syncShared();draw();dirty();
+    });
+    heading.append(el('strong','全デザインの共通値'),undoShared);
+    shared.append(heading);
+    for(const [key,name] of Object.entries(sharedKeys)){
+        const row=el('div','','rx-shared-row'),label=el('label',name),slider=el('input'),num=el('input');
+        const {min,max,step}=numericPolicy(key,{declaration:'REACTION_UI'});
+        const unit=key==='touchGap'?'px':'%';
+        slider.type='range';num.type='number';
+        label.htmlFor=num.id='rx-shared-'+key;
+        for(const input of [slider,num]){
+            input.min=min;input.step=step;
+            if(max!=null)input.max=max;
+            input.setAttribute('aria-label','共通 '+name+'（'+unit+'）');
+            input.oninput=()=>{
+                if(!Number.isFinite(input.valueAsNumber))return;
+                ui[key]=clamp(input.valueAsNumber,[min,max??Infinity]);
+                syncShared();dirty();
+                cancelAnimationFrame(raf);
+                raf=requestAnimationFrame(()=>draw());
+            };
+        }
+        num.onblur=()=>num.value=ui[key];
+        row.append(label,slider,num,el('span',unit));shared.append(row);
+        sharedControls.set(key,{label,slider,num});
+    }
+    shared.append(sharedInfo);
+    function syncShared(){
+        for(const [key,{slider,num,label}] of sharedControls){
+            if(key==='touchGap')slider.max=Math.max(80,ui[key],original(key),Number(slider.max));
+            slider.value=ui[key];
+            if(document.activeElement!==num)num.value=ui[key];
+            label.textContent=(ui[key]!==original(key)?'● ':'')+sharedKeys[key];
+        }
+        syncFollow?.();
+    }
+    syncShared();
     let placement,loading=false,sceneLayers;
     function setCombined(){
         const active=together.checked;
         panel.classList.toggle('rx-with-portrait',active);
-        portraits.hidden=details.hidden=!active;
+        shared.hidden=portraits.hidden=details.hidden=!active;
         screen.hidden=!active||!placement;
         if(active&&!placement&&!loading){
             loading=true;
@@ -117,21 +187,33 @@ export function shapeEditor(panel,edit,view,o,root,ui,assets,{placementPreview,d
         }
         draw();
     }
-    together.onchange=()=>{setCombined();o.rememberPreview();};
+    together.onchange=()=>{
+        setCombined();
+        if(together.checked)shared.scrollIntoView({block:'nearest'});
+        o.rememberPreview();
+    };
     borders.onchange=()=>{draw();o.rememberPreview();};
     buttons.append(apply,undo,reset);
-    edit.append(nav,variants,form);
+    edit.append(nav,variants,shared,form);
     view.append(el('strong','形を調整'),samples,text,portraits,screen,details,canvas,status,range,rows,buttons,
         el('small','付け根の上下は中心線を越えず、しっぽの上下の曲線が途中で交差しないようにします。その他の赤い端点は、描画領域や文字の余白を考慮した編集上の制限です。'),
         el('small','このページで試した変更をまとめて下書きに反映します。別のページに移ると未反映の調整は破棄されます。'));
     status.textContent='描画素材を読み込んでいます…';
     canvas.width=880;canvas.height=480;
     const ctx=canvas.getContext('2d');
-    const location=()=>({style,mode,sample:text.value,together:together.checked,borders:borders.checked,portrait:placement?.portrait??pos.portrait});
+    const location=()=>({style,mode,sample:text.value,together:together.checked,borders:borders.checked,
+        portrait:placement?.portrait??pos.portrait,fainted:placement?.fainted??pos.fainted});
     setCombined();
     function dirty(){
         if(JSON.stringify(patches[id()])===JSON.stringify(source[style][mode]))delete patches[id()];
-        const count=Object.keys(patches).length;
+        const changed=Object.keys(sharedKeys).filter(key=>ui[key]!==original(key)).length;
+        undoShared.disabled=!changed;
+        const count=Object.keys(patches).length+changed;
+        sharedMark.textContent=changed?'（共通値 ●）':'';
+        const hasTail=mode==='speech'?g?.tail:g?.dots.length;
+        sharedInfo.textContent=!hasTail?'この形状に追尾するしっぽはありません。':
+            current().follow!=null?'この'+(mode==='speech'?'台詞':'思考')+'は固有値 '+current().follow+'% を優先中です。':
+            '現在は'+(mode==='speech'?'台詞':'思考')+'の共通値を使用します。';
         apply.disabled=!count;apply.textContent=count?'下書きへ反映（'+count+'件）':'下書きへ反映';
         undo.disabled=!patches[id()];
         for(const b of nav.children)b.textContent=(Object.keys(patches).some(k=>k.startsWith(b.dataset.style+'/'))?'● ':'')+reactionStyles[b.dataset.style];
@@ -169,7 +251,7 @@ export function shapeEditor(panel,edit,view,o,root,ui,assets,{placementPreview,d
         dirty();
     }
     function controls(){
-        form.replaceChildren();fields.clear();
+        form.replaceChildren();fields.clear();syncFollow=undefined;
         function section(title,keys,dot=-1){
             const box=el('section'),grid=el('div','','rx-grid');
             box.append(el('strong',title),grid);form.append(box);
@@ -197,14 +279,19 @@ export function shapeEditor(panel,edit,view,o,root,ui,assets,{placementPreview,d
         form.append(family);
         if(g.tail||!g.speech){
             const box=el('section'),line=el('div','','cv-line'),label=el('label'),own=el('input'),slider=el('input'),num=el('input');
-            const common=clamp(ui[g.speech?'speechFollow':'thoughtFollow'],[0,100]);
+            const caption=el('strong');
+            syncFollow=()=>{
+                const common=clamp(ui[g.speech?'speechFollow':'thoughtFollow'],[0,100]);
+                caption.textContent='自動追尾　共通 '+common+'%';
+                if(!own.checked)slider.value=num.value=common;
+            };
             own.type='checkbox';own.checked=current().follow!=null;
             label.append(own,' 固有値');
             slider.type='range';num.type='number';num.setAttribute('aria-label','自動追尾（%）');
             slider.setAttribute('aria-label','自動追尾の重み');
             for(const control of [slider,num]){
                 control.min=0;control.max=100;control.step=1;
-                control.value=clamp(current().follow??common,[0,100]);
+                if(own.checked)control.value=clamp(current().follow,[0,100]);
                 control.oninput=()=>{
                     if(!Number.isFinite(control.valueAsNumber))return;
                     const value=clamp(Math.round(control.valueAsNumber),[0,100]);
@@ -219,8 +306,9 @@ export function shapeEditor(panel,edit,view,o,root,ui,assets,{placementPreview,d
                 patches[id()]=v;refresh();
             };
             line.append(label,slider,num,el('span','%'));line.classList.add('rx-follow');
-            box.append(el('strong','自動追尾　共通 '+common+'%'),line,
-                el('small','0%で元の位置、100%でM方向。数値変更で固有値になり、チェックを外すと共通値に戻ります。共通値と間隔は「位置・時間・タッチ」で設定します。'));
+            syncFollow();
+            box.append(caption,line,
+                el('small','0%で元の位置、100%でM方向。数値変更で固有値になり、チェックを外すと共通値に戻ります。「立ち絵と合わせる」で共通値も調整できます。'));
             form.append(box);
         }
         section('本体・文字（px）',[...baseKeys,...(g.outline==='round'?['cornerX','cornerY']:g.outline==='cloud'?['lobes','swell']:g.outline==='puff'?['swell']:[])]);

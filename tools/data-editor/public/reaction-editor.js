@@ -45,7 +45,7 @@ async function placementPreview(o,host,selected,ready,alive){
     if(!ids.length)throw Error('立ち絵がありません。');
     const select=el('select'),search=el('input'),status=el('small'),faint=el('input'),label=el('label');
     search.type='search';search.placeholder='立ち絵を絞り込み';select.setAttribute('aria-label','確認する立ち絵');
-    faint.type='checkbox';label.append(faint,' 失神位置');
+    faint.type='checkbox';faint.checked=!!o.position?.fainted;label.append(faint,' 失神位置');
     host.append(search,select,label,status);
     let portrait=[selected,'Succubus_normal_idle_1'].find(id=>ids.includes(id))??ids[0],revision=0;
     function filter(){
@@ -83,7 +83,7 @@ async function placementPreview(o,host,selected,ready,alive){
             const radii=literal(touch.declarations.find(d=>d.name==='PORTRAIT_TOUCH').node).radii;
             const circles=touchCircles(placement,world);
             const boundary=touchRight(circles,radii,placement,world,actor);
-            ready({screen,top,portrait,mouth:circles.find(p=>p.target==='M'),right:config.log.x+config.log.width,boundary,circles,radii});
+            ready({screen,top,portrait,fainted:faint.checked,mouth:circles.find(p=>p.target==='M'),right:config.log.x+config.log.width,boundary,circles,radii});
         }catch(error){if(ticket===revision)status.textContent='立ち絵を表示できません。'+error.message;}
     }
     search.oninput=filter;select.onchange=()=>{portrait=select.value;refresh();};faint.onchange=refresh;
@@ -148,7 +148,7 @@ export function reactionEditor(form,o){
     sections.querySelector('.primary')?.scrollIntoView({block:'nearest',inline:'nearest'});
     const shapes=root('REACTION_SHAPES');
     const design=literal(shapes);
-    if(group==='REACTION_SHAPES')return shapeEditor(panel,edit,view,o,shapes,literal(ui),assets??=loadArt(),{placementPreview,drawPlacement,metrics});
+    if(group==='REACTION_SHAPES')return shapeEditor(panel,edit,view,o,shapes,ui,assets??=loadArt(),{placementPreview,drawPlacement,metrics});
     const pending=new Map();
     const get=n=>pending.get(n)??n?.value;
     let current,field,theme,art,layers,frame,disposed=false,lang='ja',sample,context=false;
