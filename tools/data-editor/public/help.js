@@ -1,9 +1,23 @@
-export const labels = { soundEffects: '効果音', intentPools: '特殊行動テーブル名', ruleTipText: '専用効果のTips文面', bgm: 'BGM・音量・場面割当', cardTacticsUi: 'カード選択・変換UI', conversationTransitions: '会話背景の切り替え', blockPresentation: 'ブロック演出', cardText: 'カード説明・用語Tips', conversationAppearance: '会話ウインドウ・自動送り', tutorialTips: 'チュートリアルTips', battlePresentation: '戦闘背景・登場演出', characterPortraits: 'キャラクター立ち絵', portraitFactors: '立ち絵の変更要因', portraitTouch: '立ち絵タッチ', playerStates: 'プレイヤー状態条件', conversations: '会話イベント', eventBattles: 'イベント戦闘', cards: 'カード', relics: 'レリック', statuses: '状態異常', enemies: '敵', enemySprites: '敵スプライト', sprites: 'エフェクト・UIスプライト', ui: 'UI演出', player: 'プレイヤー', flavorCatalog: '共通フレーバー', bodyParts: '部位名称', rarities: 'レアリティ', cardCategories: 'カード種別', effectBuilders: 'データ生成処理', types: '型定義・登録候補' };
+export const labels = { reactions: '戦闘の吹き出し', soundEffects: '効果音', intentPools: '特殊行動テーブル名', ruleTipText: '専用効果のTips文面', bgm: 'BGM・音量・場面割当', cardTacticsUi: 'カード選択・変換UI', conversationTransitions: '会話背景の切り替え', blockPresentation: 'ブロック演出', cardText: 'カード説明・用語Tips', conversationAppearance: '会話ウインドウ・自動送り', tutorialTips: 'チュートリアルTips', battlePresentation: '戦闘背景・登場演出', characterPortraits: 'キャラクター立ち絵', portraitFactors: '立ち絵の変更要因', portraitTouch: '立ち絵タッチ', playerStates: 'プレイヤー状態条件', conversations: '会話イベント', eventBattles: 'イベント戦闘', cards: 'カード', relics: 'レリック', statuses: '状態異常', enemies: '敵', enemySprites: '敵スプライト', sprites: 'エフェクト・UIスプライト', ui: 'UI演出', player: 'プレイヤー', flavorCatalog: '共通フレーバー', bodyParts: '部位名称', rarities: 'レアリティ', cardCategories: 'カード種別', effectBuilders: 'データ生成処理', types: '型定義・登録候補' };
 labels.cardAppearance = 'カード画像・レアリティ縁';
 labels.epPresentation = 'EPハート・立ち絵淫紋演出';
 labels.voices = '戦闘ボイスの割り当て';
 labels.baseVoice = 'ベースボイスの指標式';
 export const help = {
+    REACTION_UI: '思考の丸と台詞の待ち時間、表示位置、タッチ回数ごとの枠を調整します。',
+    REACTION_ROUTES: '使用可能なカードの専用反応がないとき、上から最初に一致する経路を使います。最後の空条件は共通反応です。',
+    REACTION_TABLES: '各表の上から条件が合う行を探し、候補を抽選します。放置は全行、立ち絵ホバーは同じ優先度の行をまとめます。',
+    SILENT_REACTION: '失神中、他の抽選より先に使う思考です。',
+    NO_SPEECH: '口が塞がっていて、思考候補も専用指定もない場合の反応です。',
+    thoughtLeadMs: '小丸から本体までの時間（ms）。台詞も同じ時間待ってから表示します。',
+    touchMs: 'クリック後の表示時間（ms）。同じ位置でホバーに戻りません。',
+    idleMs: '放置から表示までと自動で次の候補に切り替える間隔（ms）。',
+    idleIntensityBelow: 'ベースボイスの指標がこの値未満なら放置反応を表示します。',
+    cardGap: '最大拡大カードの上端から吹き出し下端までの余白（px）。',
+    touchHeartFrom: '頭以外のタッチで、繰り返し用の枠に変わる回数です。',
+    bubble: '吹き出しの種類。カードでは card.hover の quote に設定します。',
+    quotes: '日英の候補から抽選します。「」は台詞、（）は思考です。',
+    gagged: '口が塞がっている場合の専用候補です。省略時は通常候補の思考だけを抽選します。',
     ENCOUNTER_RULES:'通常戦闘で、残りの危険度に収まる敵を1体ずつ選ぶときの設定。固定編成や再挑戦には影響しません。',
     threatPower:'敵の危険度に掛ける指数。0は均等、1は比例、2は2乗です。上げると危険度の高い敵が選ばれやすくなります。',
     maxEnemies:'通常戦闘の最大出現数（1～3）。巨大な敵は常に単独です。',

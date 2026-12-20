@@ -72,6 +72,7 @@ export const FLAVOR_EVENTS = {
     PortraitHeadTouch: 'battle.portraitHeadTouch',
   },
   Card: {
+    Hover: 'card.hover',
     Play: 'card.play',
     Resolved: 'card.resolved', // カード本体・派生効果・絶頂・除去処理の完了後。flavorValueのplayerCummed / enemyCummedは今回の実績（真偽値）。
     PurgeFailed: 'card.purgeFailed',
@@ -185,6 +186,7 @@ export interface StatusApplication {
 }
 
 export interface BattleFlavorLine {
+  bubble?: ReactionBubble; // card.hover の枠。引用符は台詞、丸括弧は思考。
   kind: BattleLogKind;
   text: LocalizedText;
   conditions?: ConditionDefinition[]; // 個々の抽選候補を絞るAND条件。省略時は候補に残す。
@@ -198,6 +200,24 @@ export interface BattleFlavorVariant {
 
 export type BattleFlavorEntry = BattleFlavorLine | BattleFlavorVariant;
 export type BattleFlavorSet = Partial<Record<BattleFlavorEvent, BattleFlavorEntry[]>>;
+
+export type ReactionBubble = 'cloud' | 'wing' | 'milk' | 'heart' | 'honey' | 'memo' | 'pant' | 'dizzy' | 'pulse';
+export type ReactionFlag = PlayerState | EnemyTrait | CardCategory | 'DesperateToCum' | 'Frustrated' | 'MultipleOrgasmsTorture'
+  | 'held' | 'willPeak' | 'enemyHp' | 'enemyEp' | 'selfEp' | 'hold' | 'escape' | 'charm'
+  | 'energy' | 'paidAftershocks' | 'cravingLock' | 'boundLock' | 'mouthLock' | 'connectionLock' | 'arousalLock';
+export type ReactionTable = 'idle' | 'portrait' | 'blocked' | 'exhaustion' | 'craving' | 'remedy' | 'escape' | 'focus'
+  | 'damage' | 'enemyEp' | 'bothEp' | 'selfEp' | 'hold' | 'utility' | 'physiology' | 'charm';
+export interface ReactionRule {
+  when?: ReactionFlag[];
+  conditions?: ConditionDefinition[];
+  bubble: ReactionBubble;
+  quotes: LocalizedText[];
+  gagged?: LocalizedText[];
+}
+export interface ReactionRoute {
+  when: ReactionFlag[];
+  tables: ReactionTable[];
+}
 
 export interface ConditionDefinition {
   kind: ConditionKind;

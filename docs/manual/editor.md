@@ -2,6 +2,14 @@
 
 [マニュアル目次](README.md) / [内部設計](../data-editor-design-ja.md)
 
+## 戦闘の吹き出し
+
+- 「戦闘の吹き出し」の REACTION_UI で思考の小丸から本体までの時間を変更します。台詞にも同じ待ち時間が入ります。時間はすべてミリ秒です。放置と切り替えの間隔は idleMs、指標の条件は idleIntensityBelow 未満、クリックの表示は touchMs です。left は本体の左位置、cardGap は最大拡大カードとの間隔です。
+- 特定のカードに追加するには「カード」から対象を開き、フレーバーの要因 card.hover を選びます。種類は quote、枠を選んで、日本語は「台詞」か（思考）、英語は "speech" か (thought) で入力します。条件のある候補は上から最初に成立したグループ内で抽選します。防御魔法が条件付きの例です。使用不可時には専用候補を使いません。
+- 共通候補は REACTION_TABLES の各表にあります。idle は放置、portrait は立ち絵、blocked は使用不可です。when の要因と conditions の条件をすべて満たす行を上から選びます。放置では該当する全候補、立ち絵では最初の行と同じ when の候補が対象です。quotes が通常候補、gagged が口を塞がれた場合の専用候補です。専用指定がなければ思考のみ、該当なしなら NO_SPEECH になります。失神時は SILENT_REACTION が最優先です。
+- REACTION_ROUTES は使用可能なカードで専用候補がない時の判定順です。最初に合う経路の tables を左から検索します。enemyHp はダメージ、enemyEp と selfEp は敵と自身への快感値の定義、willPeak は自身の絶頂見込み、held は蓄積中の我慢値です。最後の空条件は汎用枠として残してください。
+- 立ち絵クリックは既存のログ本文を使います。枠は head、body、repeated で変更でき、頭以外は touchHeartFrom 回目から repeated を使います。
+
 ## 起動と編集
 
 敵同士の行動間隔は「戦闘背景・登場演出」→ `BATTLE_ACTION_TIMING` で編集します。単位と適用される場面は[戦闘演出](presentation.md)を参照してください。

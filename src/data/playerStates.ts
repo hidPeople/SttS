@@ -49,7 +49,7 @@ export const PLAYER_STATE_CONDITIONS = {
     name: l('Aroused', '興奮状態'),
     anyOf: [
       [{ kind: 'epPercent', operator: 'gte', target: 'player', value: 75 }],
-      [{ kind: 'status', operator: 'has', target: 'player', statuses: ['Horny', 'InHeat', 'Frustrated', 'DesperateToCum'] }],
+      [{ kind: 'status', operator: 'has', target: 'player', statuses: ['Horny', 'InHeat', 'Frustrated', 'DesperateToCum', 'TurnedOn', 'Aphrodisiac'] }],
       [
         { kind: 'status', operator: 'gte', target: 'player', status: 'Aftershocks', value: 1 },
         { kind: 'status', operator: 'lte', target: 'player', status: 'Aftershocks', value: 9 },

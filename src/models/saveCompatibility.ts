@@ -200,6 +200,7 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
           paid: int(object(s.voiceTurn).paid ?? 0),
           hpDamage: int(object(s.voiceTurn).hpDamage ?? 0),
           continuous: TURN_START_VOICE_STATUSES.find(id => id === object(s.voiceTurn).continuous),
+          ...(object(s.voiceTurn).lastEnergyAftershocks === true ? {lastEnergyAftershocks:true} : {}),
           ...(object(s.voiceTurn).lastOralCard === true ? {lastOralCard:true} : {}),
         },
         ...(Array.isArray(s.portraitMarks) ? { portraitMarks: savedPortraitMarks(s.portraitMarks) } : {}),

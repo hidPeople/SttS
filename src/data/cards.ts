@@ -214,6 +214,15 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     cost: 1,
     effects: [effect('block', 'player', 5)],
     flavors: {
+      [FLAVOR_EVENTS.Card.Hover]: [
+        {
+          conditions: [condition('relic', 'has', { relicId: 'livingClothes' }), condition('block', 'gt', { target: 'player', value: 0 })],
+          lines: [
+            { kind: 'quote', bubble: 'milk', text: l('"These clothes feel weird! I said no!"', '「この服変だよ？だめだって！」'), conditions: [condition('playerState', 'notHas', { playerState: 'Gagged' })] },
+            { kind: 'quote', bubble: 'milk', text: l('(These clothes feel so strange! Nooo!)', '（この服変なのに！だめぇ！）'), conditions: [condition('playerState', 'has', { playerState: 'Gagged' })] },
+          ],
+        },
+      ],
       [FLAVOR_EVENTS.Card.Play]: [
         {
           conditions: [condition('relic', 'has', { relicId: 'livingClothes' }), condition('playerState', 'has', { playerState: 'Gagged' })],
@@ -2194,6 +2203,9 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
       effect('status', 'player', 1, { status: 'Fainted' }),
     ],
     flavors: {
+      [FLAVOR_EVENTS.Card.Hover]: [
+        { kind: 'quote', bubble: 'pant', text: l('(I’m not even sleepy…)', '（別に眠くないんだけど…）') },
+      ],
       [FLAVOR_EVENTS.Card.Play]: [
         {
           conditions: [condition('status', 'has', { target: 'player', status: 'ExtremeFatigue' })],
@@ -3075,6 +3087,11 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
       },
     })],
     flavors: {
+      [FLAVOR_EVENTS.Card.Hover]: [
+        { kind: 'quote', bubble: 'honey', text: l('"More…♡♡ More, more…♡♡♡"', '「もっと……♡♡ もっともっと……♡♡♡」') },
+        { kind: 'quote', bubble: 'honey', text: l('"I can keep going…♡♡ I have to finish this…♡"', '「まだやれるもん…♡♡ イかせないとっ♡」') },
+        { kind: 'quote', bubble: 'honey', text: l('(My head feels so foggy…)', '（頭がぼうっとして……）') },
+      ],
       [FLAVOR_EVENTS.Card.Play]: [
         {
           conditions: [condition('playerState', 'has', { playerState: 'Breathless' }), condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'sexToy' }), condition('playerState', 'has', { playerState: 'Gagged' })],

@@ -274,6 +274,11 @@ export class BattleVoice {
   createStream(clip:VoiceClip, gain:GainNode, started:()=>void, ended:(error?:unknown)=>void) {
     return new VoiceStream(clip,this.files[clip.choice.file],this.cache,gameAudioContext(),gain,started,ended);
   }
+  get reactionIntensity(): number {
+    const file = this.current?.event === 'base' ? this.current.file : this.base[0]?.file;
+    return file ? BASE_VOICE_PROFILES[file]?.intensity ?? this.baseIntensity ?? 0 : this.baseIntensity ?? 0;
+  }
+
   get baseRhythm() {
     const p = this.current;
     if (p?.event !== 'base' || !p.stream?.started) return;

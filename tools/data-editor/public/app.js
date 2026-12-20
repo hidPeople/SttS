@@ -358,7 +358,9 @@ function definitionFor(n, key) {
     const rule = referenceRule(key);
     return rule ? catalog.refs[rule[0]]?.find(r => (r[rule[1]] ?? r.key) === n.value)?.definition : undefined;
 }
+const reactionStyles = { cloud:'白墨のわた雲', wing:'小悪魔の羽', milk:'いちごミルク', heart:'とろけるハート', honey:'蜜のゲージ', memo:'ちぎり紙のメモ', pant:'息も絶え絶え', dizzy:'立ちくらみ', pulse:'最後の鼓動' };
 function optionLabel(value, key) {
+    if ((key === 'bubble' || declaration === 'REACTION_UI') && Object.hasOwn(reactionStyles,value)) return reactionStyles[value] + ' · ' + value;
     if (declaration === 'PORTRAIT_FACTORS' && key === 'type' && groupNames[value])
         return `${groupNames[value]} · ${value}`;
     if (key === 'playerState') {
@@ -476,7 +478,7 @@ function field(n, key, context = {}, property, depth = 0) {
     if (n.callee === 'condition' && ['has', 'notHas'].includes(n.args[1]?.value)) wrap.classList.add('condition-presence');
     if (n.requiredByLogic) property = { ...property, optional: false };
     const title = element('div', undefined, 'field-label');
-    const fieldLabels = { kind: '種類', target: '対象', amount: '数値', operator: '判定', relicId: 'レリック', status: '状態異常', value: '比較値', en: '英語 (en)', ja: '日本語 (ja)', text: 'テキスト文', flavors: 'フレーバー', conditions: '条件', displayNameRules: '条件付きカード名', enemyTrait: '敵の性質', enemyTraits: '敵の性質（複数）', parts: '対象部位', bodyPartStatusKinds: '状態種別', playerState: 'プレイヤー状態' };
+    const fieldLabels = { bubble: '吹き出し', thoughtLeadMs:'本体までの待ち時間（ms）', idleMs:'放置時間（ms）', idleIntensityBelow:'放置反応の指標上限（未満）', touchMs:'タッチ表示時間（ms）', touchHeartFrom:'枠を切り替える回数', quotes:'通常候補', gagged:'口が塞がっている時', kind: '種類', target: '対象', amount: '数値', operator: '判定', relicId: 'レリック', status: '状態異常', value: '比較値', en: '英語 (en)', ja: '日本語 (ja)', text: 'テキスト文', flavors: 'フレーバー', conditions: '条件', displayNameRules: '条件付きカード名', enemyTrait: '敵の性質', enemyTraits: '敵の性質（複数）', parts: '対象部位', bodyPartStatusKinds: '状態種別', playerState: 'プレイヤー状態' };
     const portraitLabel = declaration === 'PORTRAIT_FACTORS'
         ? ({ priority: '優先順', type: '分類', ...groupNames })[key] : undefined;
     title.append(element('span', portraitLabel ?? fieldLabels[key] ?? entryTitle(declaration,key,outlineTitle(key),catalog.refs)));
@@ -780,8 +782,8 @@ function field(n, key, context = {}, property, depth = 0) {
 function flavorTable(n, context, depth) {
     const table = element('div', undefined, 'flavor-table');
     const keys = resolveSchema(n.schema, n).properties ?? [];
-    const lineSource = () => `{ kind: 'narration', text: ${model.constructors.some(c => c.name === 'l') ? "l('', '')" : "{ en: '', ja: '' }"} }`;
-    function linesView(array) {
+    const lineSource = hover => `{ ${hover ? "kind: 'quote', bubble: 'cloud'" : "kind: 'narration'"}, text: ${model.constructors.some(c => c.name === 'l') ? "l('', '')" : "{ en: '', ja: '' }"} }`;
+    function linesView(array, hover) {
         const list = element('div', undefined, 'flavor-lines');
         array.items.forEach((line, index) => {
             const row = element('div', undefined, 'flavor-line');
@@ -789,13 +791,22 @@ function flavorTable(n, context, depth) {
             const kind = fields.find(e => e.key === 'kind'), text = fields.find(e => e.key === 'text');
             const variants = fields.find(e => e.key === 'lines');
             if (kind && text) {
-                row.append(field(kind.node, 'kind', context, { optional: false }, depth + 1), field(text.node, 'text', { ...context, logKind: kind.node.value }, { optional: false }, depth + 1));
+                const meta = element('div');
+                meta.append(field(kind.node, 'kind', context, { optional: false }, depth + 1));
+                const bubble = fields.find(e => e.key === 'bubble');
+                if (bubble) meta.append(field(bubble.node, 'bubble', context, undefined, depth + 1));
+                else if (hover) meta.append(button('＋ 吹き出し', () => replace(obj, objectText(obj, [...rawEntries(obj), {key:'bubble', keySource:'bubble', node:{source:"'cloud'"}}])), 'add'));
+                const content = element('div');
+                content.append(field(text.node, 'text', { ...context, logKind: kind.node.value }, { optional: false }, depth + 1));
+                const filter = fields.find(e => e.key === 'conditions');
+                if (filter) content.append(field(filter.node, 'conditions', context, undefined, depth + 1));
+                row.append(meta, content);
             } else if (variants?.node.kind === 'array') {
                 const group = element('div', undefined, 'conditional-lines');
                 const conditions = fields.find(e => e.key === 'conditions');
                 if (conditions) group.append(field(conditions.node, 'conditions', context, undefined, depth + 1));
                 else group.append(button('＋ 条件を追加', () => replace(obj, objectText(obj, [...rawEntries(obj), { key: 'conditions', keySource: 'conditions', node: { source: '[]' } }])), 'add'));
-                group.append(linesView(variants.node)); row.append(group);
+                group.append(linesView(variants.node, hover)); row.append(group);
             } else row.append(field(line, '文章・参照', context, undefined, depth + 1));
             const actions = element('div', undefined, 'actions line-actions');
             if (kind && text) actions.append(button('条件を付ける', () => replace(line, `{ conditions: [], lines: [${line.source}] }`), 'small'));
@@ -805,7 +816,7 @@ function flavorTable(n, context, depth) {
             actions.append(button('複製', () => replace(array, arrayText([...array.items.slice(0, index + 1), line, ...array.items.slice(index + 1)], array))), button('削除', () => replace(array, arrayText(array.items.filter((_, i) => i !== index), array)), 'danger'));
             row.append(actions); list.append(row);
         });
-        list.append(button('＋ 文章を追加', () => replace(array, arrayText([...array.items, lineSource()], array)), 'add'));
+        list.append(button('＋ 文章を追加', () => replace(array, arrayText([...array.items, lineSource(hover)], array)), 'add'));
         return list;
     }
     n.entries.forEach((event, index) => {
@@ -823,13 +834,14 @@ function flavorTable(n, context, depth) {
         if (index) actions.append(button('↑', () => swap(-1)));
         if (index < n.entries.length - 1) actions.append(button('↓', () => swap(1)));
         actions.append(button('要因を削除', () => replace(n, objectText(n, rawEntries(n).filter((_, i) => i !== index))), 'danger'));
-        eventCell.append(actions); group.append(eventCell, linesView(event.node)); table.append(group);
+        if (event.key === 'card.hover') eventCell.append(element('p', '使用可能時に表示。quote の「」は台詞、（）は思考。'));
+        eventCell.append(actions); group.append(eventCell, linesView(event.node, event.key === 'card.hover')); table.append(group);
     });
     const available = keys.filter(p => !n.entries.some(e => e.key === p.name));
     if (available.length) {
         const add = element('div', undefined, 'controls'); const select = element('select'); select.setAttribute('aria-label', '追加するフレーバーの要因');
         for (const p of available) { const option = element('option', p.name); option.value = p.name; select.append(option); }
-        add.append(select, button('＋ 要因を追加', () => replace(n, objectText(n, [...rawEntries(n), { key: select.value, keySource: propertyKey(select.value), node: { source: `[${lineSource()}]` } }])), 'add')); table.append(add);
+        add.append(select, button('＋ 要因を追加', () => replace(n, objectText(n, [...rawEntries(n), { key: select.value, keySource: propertyKey(select.value), node: { source: `[${lineSource(select.value === 'card.hover')}]` } }])), 'add')); table.append(add);
     }
     return table;
 }

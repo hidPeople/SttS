@@ -1,5 +1,9 @@
 import { encounterPool } from '../models/encounter';
 import { relicGrid } from '../models/relicLayout.mjs';
+import { BattleReactions } from '../ui/battleReactions';
+import { chooseReaction, reactionLine } from '../models/reactions';
+import { REACTION_UI } from '../data/reactions';
+import type { ReactionBubble } from '../models/types';
 import { logical } from '../models/renderResolution';
 import { heldEpTotal, resizeHeldEp, holdExcess, releasedEp, HOLD_PULSE_MS, type EpHold, type EpPortion } from '../models/epHold';
 import { closeMenuPage, openMenuPage } from '../ui/menuPage';
@@ -439,6 +443,8 @@ export class BattleScene extends Phaser.Scene {
 
   private portraitHovered = false;
   private portraitTouchBusy = false;
+  private reactions?: BattleReactions;
+  private touchBubble?: ReactionBubble;
   private dormantSigilTouchCount = 0;
   private arousedSigilTouchCount = 0;
   private bodyTouchCount = 0;
@@ -764,6 +770,27 @@ export class BattleScene extends Phaser.Scene {
     this.createEnemy();
     this.turnOverlay = createHandBackground(this, handSmokePipeline(this), this.resumeState?.isPlayerTurn === false);
     this.createHud();
+    this.touchBubble = undefined;
+    this.reactions = new BattleReactions(this, CARD_HEIGHT, this.logPanel.x + this.logHitArea.width, (trigger, previous) => {
+      const card = typeof trigger === 'string' ? undefined : trigger;
+      const definition = card?.definition;
+      const preview = card && this.cardViews.get(card.uid);
+      const selectedEnemy = preview?.automaticTargeting && !preview.previewTargets.has(this.enemy)
+        ? preview.previewTargets.values().next().value ?? this.enemy : this.enemy;
+      const ctx = this.battleEventContext(definition ? {
+        source: 'card', card: definition, sourceId: definition.id, sourceName: localize(definition.name),
+        selectedEnemy, triggerEnemy: selectedEnemy, status: definition.purgeStatus,
+      } : { source: 'system' });
+      return chooseReaction(ctx, {
+        event: typeof trigger === 'string' ? trigger : 'card', previous,
+        blocked: definition && this.cardPlayBlockReason(definition, card),
+        held: heldEpTotal(this.epHold) > 0,
+        paidAftershocks: this.voiceTurn.lastEnergyAftershocks,
+        willPeak: () => !!definition && !this.epHold?.armed && this.cardWillCausePlayerOrgasm(definition, ctx),
+        hover: () => this.resolveFlavorLines(definition?.flavors?.[FLAVOR_EVENTS.Card.Hover], ctx),
+        display: text => this.localizeDisplayText(text, ctx),
+      });
+    });
     this.createSettingsButton();
     this.createEndTurnButton();
     this.createTutorialTips();
@@ -1242,6 +1269,13 @@ export class BattleScene extends Phaser.Scene {
   private async touchPlayerPortrait(hit: PortraitTouchHit): Promise<void> {
     if (!this.canTouchPlayerPortrait()) return;
     this.portraitTouchBusy = true;
+    const previous = hit.target === 'sigil' ? this.dormantSigilTouchCount + this.arousedSigilTouchCount : this.bodyTouchCount;
+    this.touchBubble = hit.target === 'head' ? REACTION_UI.head
+      : previous + 1 >= REACTION_UI.touchHeartFrom ? REACTION_UI.repeated : REACTION_UI.body;
+    if (this.player.hasStatus('Fainted')) {
+      this.touchBubble = undefined;
+      this.reactions?.touch(chooseReaction(this.battleEventContext({ source: 'system' }), { event: 'portrait' }));
+    }
     this.isAnimating = true;
     if (hit.target !== 'sigil') playSe(hit.target === 'head' ? 'touchHead' : 'touchBody');
     const finishVoice = this.voice?.play('touch', {['touch:' + hit.target]:1});
@@ -1253,6 +1287,7 @@ export class BattleScene extends Phaser.Scene {
       else await this.presentDefeatedEnemies();
     } finally {
       finishVoice?.();
+      this.touchBubble = undefined;
       this.portraitTouchBusy = false;
       if (!this.isGameOver) this.isAnimating = false;
     }
@@ -2928,6 +2963,7 @@ export class BattleScene extends Phaser.Scene {
     const beforeEnergy = this.player.energy;
     this.player.energy = Math.max(0, this.player.energy + amount);
     const changed = this.player.energy - beforeEnergy;
+    if (changed < 0 && this.voiceTurn) this.voiceTurn.lastEnergyAftershocks = context.status === 'Aftershocks';
     if (changed !== 0) {
       result.onApplied?.(context);
       const show = (total: number) => this.addGlobalFlavorEvent(FLAVOR_EVENTS.Effect.EnergyChange, {
@@ -5666,6 +5702,15 @@ export class BattleScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     this.turnOverlay?.update(delta);
+    if (this.reactions) {
+      const enabled = this.isPlayerTurn && !this.isGameOver && !this.conversation && !this.rewinding
+        && !this.isModalOpen() && !this.logHistoryMode && !this.handSelection
+        && (this.portraitTouchBusy || (!this.isAnimating && !this.handInputLocked));
+      const card = this.hoveredCardUid ? this.cardViews.get(this.hoveredCardUid)?.card : undefined;
+      this.reactions.update(delta, enabled, card, this.enemy, this.portraitHovered,
+        !this.statusTooltip?.visible && !this.portraitTouchBusy && (this.voice?.reactionIntensity ?? 0) < REACTION_UI.idleIntensityBelow,
+        this.input.activePointer.upTime);
+    }
     if (!this.endTurnQueued && !this.queuedCards.length) return;
     this.processRequestedActions();
   }
@@ -5740,6 +5785,7 @@ export class BattleScene extends Phaser.Scene {
     this.refreshPlayerPortrait();
     void this.renderHand();
     this.player.energy -= card.definition.cost;
+    if (card.definition.cost > 0 && this.voiceTurn) this.voiceTurn.lastEnergyAftershocks = false;
     this.cardsPlayedThisTurn += 1;
     this.updateHud();
     hitArea.disableInteractive();
@@ -9592,6 +9638,10 @@ export class BattleScene extends Phaser.Scene {
       this.logScrollOffset += 1 + this.battleLogs.length - this.battleLogEnd();
     }
     this.battleLogs.push({ id: entryId, kind, text, spacing });
+    if (kind === 'quote' && this.touchBubble) {
+      this.reactions?.touch(reactionLine(this.touchBubble, this.localizeDisplayText(text)));
+      this.touchBubble = undefined;
+    }
     this.nextBattleLogId += 1;
     RUN_STATE.battleLogs = this.battleLogs;
     RUN_STATE.nextBattleLogId = this.nextBattleLogId;

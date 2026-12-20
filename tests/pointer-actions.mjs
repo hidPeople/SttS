@@ -62,10 +62,10 @@ function sceneClass(name) {
 test('Escape and right-click back follow the modal cancel action before closing menus',()=>{
  for(const name of ['BattleScene','RewardScene','DefeatEventScene']) {
   const Harness=sceneClass(name),h=new Harness(),calls=[];
-  Object.assign(h,{modalOverlay:{visible:true},modalBack:()=>calls.push('no'),hideModal:()=>calls.push('close'),showSettingsMenu:()=>calls.push('settings')});
+  Object.assign(h,{settingsButtonBg:{parentContainer:{visible:true}},modalOverlay:{visible:true},modalBack:()=>calls.push('no'),hideModal:()=>calls.push('close'),showSettingsMenu:()=>calls.push('settings')});
   h.goBack();assert.deepEqual(calls,['no']);
   h.modalBack=()=>h.hideModal();h.goBack();assert.deepEqual(calls,['no','close']);
-  h.settingsButtonBg=Object.assign(new EventEmitter(),{input:{enabled:true},scene:{input:{activePointer:{button:2}}}});
+  h.settingsButtonBg=Object.assign(new EventEmitter(),{parentContainer:{visible:true},input:{enabled:true},scene:{input:{activePointer:{button:2}}}});
   onPrimaryClick(h.settingsButtonBg,()=>calls.push('settings'));
   h.showSettingsMenu=()=>assert.fail('must activate the settings button');
   h.modalOverlay.visible=false;h.goBack();assert.equal(calls.at(-1),'settings');
@@ -80,6 +80,7 @@ test('help and confirmations preserve settings and restore its input scope on ev
    setInteractive(){return this;},setStrokeStyle(){return this;},setOrigin(){return this;},
   });
   const menu={scene:h,visible:true,children:['settings'],add(dialog){this.children.push(dialog);}};
+  h.settingsButtonBg={parentContainer:{visible:true}};
   h.modalOverlay=menu;
   h.uiText=en=>en;
   h.centerStyle=h.centerTextStyle=()=>({});

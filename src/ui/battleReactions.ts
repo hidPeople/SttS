@@ -1,0 +1,117 @@
+import type Phaser from 'phaser';
+import { REACTION_UI as ui } from '../data/reactions';
+import { cardHoverPose } from '../models/cardHover';
+import { renderScale } from '../models/renderResolution';
+import type { CardInstance } from '../models/types';
+import type { Reaction } from '../models/reactions';
+import { reactionLayers, reactionPainter } from './reactionArt';
+import { ignorePortraitHoverOcclusion } from './portraitHover';
+import { onPrimaryClick } from './pointerActions';
+
+type Trigger = 'portrait' | 'idle' | CardInstance;
+let serial = 0;
+
+export class BattleReactions {
+  private readonly texture: Phaser.Textures.CanvasTexture;
+  private readonly image: Phaser.GameObjects.Image;
+  private readonly materials: CanvasImageSource[];
+  private readonly width: number;
+  private readonly layer = reactionLayers();
+  private art?: ReturnType<typeof reactionPainter>;
+  private elapsed = 0;
+  private exit = 0;
+  private timer = 0;
+  private trigger?: Trigger | 'touch';
+  private lastText?: string;
+  private target?: object;
+  private suppressPortrait = false;
+  private upTime = 0;
+
+  constructor(scene: Phaser.Scene, cardHeight: number, logRight: number,
+    private choose: (trigger: Trigger, previous?: string) => Reaction) {
+    const x = ui.left - 90;
+    const pose = cardHoverPose(0, 1, 2, cardHeight);
+    const bottom = pose.y - cardHeight * pose.scale / 2 - ui.cardGap;
+    this.width = logRight - x;
+    this.materials = ['shared-crayon-coverage', 'shared-menu-paper'].map(key => scene.textures.get(key).getSourceImage() as HTMLImageElement);
+    this.texture = scene.textures.createCanvas('battle-reaction-' + serial++, Math.ceil(this.width * renderScale), 240 * renderScale)!;
+    this.texture.context.scale(renderScale, renderScale);
+    this.image = ignorePortraitHoverOcclusion(scene.add.image(x, bottom - 240, this.texture.key)
+      .setOrigin(0).setScale(1 / renderScale).setDepth(46).setVisible(false),
+      (px, py) => this.trigger !== 'idle' || !this.art?.contains(px - x, py - bottom + 240));
+    // Only the idle bubble consumes input. No pixel readback during pointer movement.
+    this.image.setInteractive({}, (_area: unknown, px: number, py: number) =>
+      this.trigger === 'idle' && !!this.art?.contains(px / renderScale, py / renderScale));
+    onPrimaryClick(this.image, (pointer, _x, _y, event) => {
+      if (this.trigger !== 'idle') return;
+      event?.stopPropagation();
+      this.upTime = pointer.upTime;
+      this.show('idle', this.choose('idle', this.lastText));
+    });
+    scene.events.once('shutdown', () => {
+      this.art = undefined;
+      scene.textures.remove(this.texture.key);
+    });
+  }
+
+  touch(line: Reaction) {
+    this.suppressPortrait = true;
+    this.show('touch', line);
+  }
+
+  private show(trigger: Trigger | 'touch', line: Reaction) {
+    this.trigger = trigger;
+    this.lastText = line.text;
+    this.timer = this.elapsed = this.exit = 0;
+    this.art = reactionPainter(this.texture.context, this.materials, line.bubble, line.speech,
+      line.text, ui.fontSize, Math.max(0, ui.thoughtLeadMs), this.width - 95, this.layer);
+    this.image.setVisible(false);
+  }
+
+  update(delta: number, enabled: boolean, card: CardInstance | undefined, target: object | undefined,
+    portrait: boolean, idleAllowed: boolean, upTime: number) {
+    const pressed = this.upTime !== upTime;
+    this.upTime = upTime;
+    if (!portrait && this.trigger !== 'touch') this.suppressPortrait = false;
+    if (!enabled) {
+      this.timer = 0;
+      this.trigger = this.art = undefined;
+      this.image.setVisible(false);
+      return;
+    }
+    this.timer += delta;
+    if (card) {
+      if (this.trigger !== card || target !== this.target) this.show(card, this.choose(card));
+      this.target = target;
+      this.suppressPortrait = false;
+    } else if (this.trigger === 'touch' && this.timer < ui.touchMs) {
+      // Moving off the portrait does not cut off a touch response.
+    } else if (portrait && !this.suppressPortrait) {
+      if (this.trigger !== 'portrait') this.show('portrait', this.choose('portrait'));
+    } else {
+      if ((this.trigger && this.trigger !== 'idle') || !idleAllowed || pressed || portrait) {
+        this.trigger = undefined;
+        this.timer = 0;
+      } else if (this.timer >= ui.idleMs) {
+        this.show('idle', this.choose('idle', this.lastText));
+      }
+    }
+    const art = this.art;
+    if (!art) return;
+    const next = this.trigger ? Math.min(art.duration, this.elapsed + delta) : this.elapsed;
+    if (!this.trigger) this.exit += delta;
+    if (!this.trigger && (this.exit >= art.exitMs || next <= art.wait)) {
+      this.art = undefined;
+      this.image.setVisible(false);
+    } else if (next <= art.wait) {
+      this.image.setVisible(false);
+    } else if (next !== this.elapsed || this.exit > 0) {
+      const ctx = this.texture.context;
+      ctx.clearRect(0, 0, this.width, 240);
+      art.draw(next, this.exit);
+      this.texture.refresh();
+      this.image.setVisible(true);
+    }
+    this.elapsed = next;
+  }
+}

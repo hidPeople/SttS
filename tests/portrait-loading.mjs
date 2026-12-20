@@ -85,7 +85,7 @@ test('repeated HUD refreshes do not requeue loads; failures keep old image and a
 test('battle preload restores vitals/statuses before selecting art and only loads the current pools',()=>{
  const source=ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),ts.ScriptTarget.Latest,true);
  const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
- const names=['preload','restorePlayerForBattle','playerPortraitContext','setPlayerSensitivityLevel','clearPlayerSensitivityStatusesForPart','sensitivityLevelForProgress','playerEffectiveMaxEp','enemyHasBodyPartStatus','bodyPartStatusForKind'];
+ const names=['preload','restorePlayerForBattle','playerPortraitContext','setPlayerSensitivityLevel','currentPlayerSensitivityLevel','clearPlayerSensitivityStatusesForPart','sensitivityLevelForProgress','playerEffectiveMaxEp','enemyHasBodyPartStatus','bodyPartStatusForKind'];
  const code=ts.transpileModule('class Harness {'+names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
  const state={...m.RUN_STATE,eventBattleId:'prologue',playerHp:2,playerEp:1,playerEpReserveValue:1,playerStatuses:[{effect:'Starvation',stacks:1},{effect:'ExtremeFatigue',stacks:1}],playerOrgasmCount:123};
  const requests=[],deps={...m,preloadCrayonMaterial(){},preloadEpEffects(){},preloadHandBackground(){},BGM:{play(){}},battleBgm(){},RUN_STATE:state,Phaser:{Math:{Clamp:(value,min,max)=>Math.max(min,Math.min(max,value))}},currentEncounterThreat:()=>5,debugEncounterThreat:x=>x,preloadConversationAssets:()=>{},preloadBattleBackgrounds:()=>{},preloadSprites:(_scene,assets)=>requests.push(...assets)};

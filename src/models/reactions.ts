@@ -1,0 +1,117 @@
+import { REACTION_ROUTES, REACTION_TABLES, SILENT_REACTION, NO_SPEECH } from '../data/reactions';
+import { evaluateConditions, playerStateValues } from './conditions';
+import { connectedTargets, targetOccupancyFailure } from './comboRules';
+import { FLAVOR_EVENTS, type BattleEventContext, type BattleFlavorLine, type CardCategoryRestriction,
+  type ReactionFlag, type ReactionBubble, type ReactionTable, type ReactionRule } from './types';
+import { localize, type LocalizedText } from './localization';
+
+export type Reaction = { text: string; speech: boolean; bubble: ReactionBubble };
+export function reactionLine(bubble: ReactionBubble, line: string): Reaction {
+  // The log may also put quotation marks around a thought.
+  const value = line.trim().replace(/^(?:「([\s\S]*)」|"([\s\S]*)")$/, '$1$2').trim();
+  const thought = /^(?:（[\s\S]*）|\([\s\S]*\))$/.test(value);
+  return { bubble, speech: !thought, text: thought ? value.slice(1, -1).trim() : value };
+}
+
+export interface ReactionInput {
+  event: 'idle' | 'portrait' | 'card';
+  blocked?: CardCategoryRestriction | 'condition';
+  paidAftershocks?: boolean;
+  held?: boolean;
+  willPeak?: () => boolean;
+  hover?: () => BattleFlavorLine[];
+  display?: (line: LocalizedText) => string;
+  previous?: string;
+}
+
+function blockedFlags(ctx: BattleEventContext, request: ReactionInput, flags: Set<ReactionFlag>) {
+  const card = ctx.card!;
+  if (ctx.player.energy < card.cost) {
+    flags.add('energy');
+    if (request.paidAftershocks) flags.add('paidAftershocks');
+  }
+  const reason = request.blocked;
+  if (!reason) return flags.has('energy');
+  if (reason !== 'condition') {
+    if (reason.rejectEvent === FLAVOR_EVENTS.Card.RejectCraving) flags.add('cravingLock');
+    if (reason.rejectEvent === FLAVOR_EVENTS.Card.RejectBound) flags.add('boundLock');
+    return true;
+  }
+  const conflict = targetOccupancyFailure(card, ctx.selectedEnemy, ctx.enemies);
+  if (conflict) flags.add((conflict.kind === 'full' ? conflict.parts.includes('M') : conflict.part === 'M') && flags.has('Gagged') ? 'mouthLock' : 'connectionLock');
+  if (card.connection && !card.connection.fallbackPart && !connectedTargets(card, ctx.enemies).length) flags.add('connectionLock');
+  for (const c of [...card.conditions, ...card.availability?.conditions ?? []]) {
+    if (evaluateConditions([c], ctx)) continue;
+    if (c.playerState === 'Gagged' && flags.has('Gagged')) flags.add('mouthLock');
+    if (c.kind === 'bodyPartStatus' || c.playerState === 'BoundOrConnected' || c.status === 'Bound') flags.add('connectionLock');
+    if (c.playerState === 'Aroused' || c.status === 'TurnedOn' || c.status === 'Horny') flags.add('arousalLock');
+  }
+  return true;
+}
+
+export function reactionFlags(ctx: BattleEventContext, request: ReactionInput) {
+  const flags = new Set<ReactionFlag>();
+  for (const [key, level] of Object.entries(playerStateValues(ctx))) if (level > 0) flags.add(key as ReactionFlag);
+  for (const id of ['DesperateToCum', 'Frustrated', 'MultipleOrgasmsTorture'] as const) {
+    if (ctx.player.hasStatus(id)) flags.add(id);
+  }
+  for (const trait of ctx.selectedEnemy?.definition.traits ?? []) flags.add(trait);
+  const card = ctx.card;
+  if (card) {
+    for (const category of card.categories) flags.add(category);
+    if (card.hpDamage || card.hpDrain || card.effects.some(e => e.kind === 'blockToHpDamage')) flags.add('enemyHp');
+    if (card.epDamage) flags.add('enemyEp');
+    if (card.selfEpDamage || card.selfEpDamagePercent) flags.add('selfEp');
+    if (card.effects.some(e => e.kind === 'epHold')) flags.add('hold');
+    if (card.playerStatuses.some(s => s.effect === 'Escaping')) flags.add('escape');
+    if (card.enemyStatuses.some(s => s.effect === 'Charm')) flags.add('charm');
+    if (request.held) flags.add('held');
+  }
+  return flags;
+}
+
+export function reactionOptions(ctx: BattleEventContext, request: ReactionInput): Reaction[] {
+  const display = request.display ?? localize;
+  const single = (rule: ReactionRule) => [reactionLine(rule.bubble, rule.quotes.length ? display(rule.quotes[0]) : '（……。）')];
+  if (ctx.player.hasStatus('Fainted')) return single(SILENT_REACTION);
+  const flags = reactionFlags(ctx, request);
+  let peak: boolean | undefined;
+  const matches = (when?: ReactionFlag[]) => !when || when.every(key =>
+    key === 'willPeak' ? (peak ??= !!request.willPeak?.()) : flags.has(key));
+  const muted = flags.has('Gagged');
+  const permitted = (pool: Reaction[]) => pool.length ? pool : single(NO_SPEECH);
+  let tables: ReactionTable[];
+  if (request.event !== 'card') tables = [request.event];
+  else if (blockedFlags(ctx, request, flags)) tables = ['blocked'];
+  else {
+    const custom = request.hover?.().filter(line => line.kind === 'quote');
+    if (custom?.length) {
+      return permitted(custom.flatMap(line => {
+        const reaction = reactionLine(line.bubble ?? 'cloud', display(line.text));
+        if (!muted || !reaction.speech) return [reaction];
+        const group = ctx.card?.flavors?.[FLAVOR_EVENTS.Card.Hover]?.find(entry => 'lines' in entry && entry.lines.includes(line));
+        return [line, group].some(entry => entry?.conditions?.some(c => c.playerState === 'Gagged' && c.operator === 'has')) ? [reaction] : [];
+      }));
+    }
+    tables = REACTION_ROUTES.find(route => matches(route.when))?.tables ?? ['utility'];
+  }
+  for (const table of tables) {
+    const rows = REACTION_TABLES[table].filter(row => matches(row.when) && evaluateConditions(row.conditions, ctx));
+    if (!rows.length) continue;
+    const selected = table === 'idle' ? rows : table === 'portrait'
+      ? rows.filter(r => r.when?.join() === rows[0].when?.join()) : [rows[0]];
+    return permitted(selected.flatMap(rule => {
+      const explicit = rule.gagged || rule.when?.includes('Gagged');
+      const lines = muted && rule.gagged ? rule.gagged : rule.quotes;
+      return lines.map(t => reactionLine(rule.bubble, display(t))).filter(r => !muted || explicit || !r.speech);
+    }));
+  }
+  return single(NO_SPEECH);
+}
+
+export function chooseReaction(ctx: BattleEventContext, request: ReactionInput, random = Math.random) {
+  const pool = reactionOptions(ctx, request);
+  const others = request.previous ? pool.filter(r => r.text !== request.previous) : pool;
+  const choices = others.length ? others : pool;
+  return choices[Math.floor(random() * choices.length)];
+}
