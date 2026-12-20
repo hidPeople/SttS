@@ -83,7 +83,7 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     for(const name of ['shared/crayonMaterial.js','assets/ui/crayon-strokes.json','assets/ui/end-turn-brush.json','assets/ui/crayon-coverage.webp','assets/ui/menu-paper.webp','models/renderResolution'])
         await checkModule(url+'/'+name);
     await checkModule(url + '/app.js');
-    for (const file of ['reaction-editor.js','reaction-labels.js','shared/reactionArt.js','models/reactionLayout','shared/fonts','shared/cardHover.js','data/ui'])
+    for (const file of ['reaction-editor.js','reaction-shape-editor.js','models/reactionShape','reaction-simulation.js','reaction-labels.js','shared/reactionArt.js','models/reactionLayout','shared/fonts','shared/cardHover.js','data/ui'])
         await checkModule(url+'/'+file);
     assert.equal(await (await fetch(url+'/reaction-font.ttf')).text(),'test font');
     await checkModule(url + '/shared/portraitTouch.js');
@@ -157,6 +157,9 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     const tip=await api('definition-preview',{group:'STATUS_DESCRIPTIONS',entry:'Starvation',initial:true});
     assert.match(tip.variants[0].ja,/飢餓/);
     const enemies=await api('file?file=src/data/enemies.ts');
+    const rx=await api('reaction-preview',{initial:true,scenario:{card:'strike',target:'grunt'}});
+    assert.ok(rx.catalog.cards.length);
+    assert.equal(rx.options[0].entry,'damage');
     const forecast=await api('enemy-preview',{initial:true,data:enemyTables(enemies,'grunt').snapshot(),scenario:{enemy:{Charm:1}}});
     assert.equal(forecast.active,'e');
     assert.ok(forecast.forecast.length);

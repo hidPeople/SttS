@@ -16,6 +16,8 @@ export interface ReactionInput {
   willPeak?: () => boolean;
   hover?: () => BattleFlavorLine[];
   display?: (line: LocalizedText) => string;
+  /** Editors can retain the original localized entry even for identical lines. */
+  renderLine?: (bubble: Reaction['bubble'], line: LocalizedText) => Reaction;
   previous?: string;
 }
 
@@ -67,7 +69,8 @@ export function reactionFlags(ctx: BattleEventContext, request: ReactionInput) {
 
 export function reactionOptions(ctx: BattleEventContext, request: ReactionInput): Reaction[] {
   const display = request.display ?? localize;
-  const single = (rule: ReactionRule) => [reactionLine(rule.bubble, rule.quotes.length ? display(rule.quotes[0]) : '（……。）')];
+  const render = request.renderLine ?? ((bubble, line) => reactionLine(bubble, display(line)));
+  const single = (rule: ReactionRule) => [rule.quotes.length ? render(rule.bubble, rule.quotes[0]) : reactionLine(rule.bubble, '（……。）')];
   if (ctx.player.hasStatus('Fainted')) return single(SILENT_REACTION);
   const flags = reactionFlags(ctx, request);
   let peak: boolean | undefined;
@@ -82,7 +85,7 @@ export function reactionOptions(ctx: BattleEventContext, request: ReactionInput)
     const custom = request.hover?.().filter(line => line.kind === 'quote');
     if (custom?.length) {
       return permitted(custom.flatMap(line => {
-        const reaction = reactionLine(line.bubble ?? 'cloud', display(line.text));
+        const reaction = render(line.bubble ?? 'cloud', line.text);
         if (!muted || !reaction.speech) return [reaction];
         const group = ctx.card?.flavors?.[FLAVOR_EVENTS.Card.Hover]?.find(entry => 'lines' in entry && entry.lines.includes(line));
         return [line, group].some(entry => entry?.conditions?.some(c => c.playerState === 'Gagged' && c.operator === 'has')) ? [reaction] : [];
@@ -98,7 +101,7 @@ export function reactionOptions(ctx: BattleEventContext, request: ReactionInput)
     return permitted(selected.flatMap(rule => {
       const explicit = rule.gagged || rule.when?.includes('Gagged');
       const lines = muted && rule.gagged ? rule.gagged : rule.quotes;
-      return lines.map(t => reactionLine(rule.bubble, display(t))).filter(r => !muted || explicit || !r.speech);
+      return lines.map(t => render(rule.bubble, t)).filter(r => !muted || explicit || !r.speech);
     }));
   }
   return single(NO_SPEECH);

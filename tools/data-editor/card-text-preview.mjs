@@ -48,12 +48,17 @@ export function value(node) {
 const compiled=new Map(), catalogs=new WeakMap();
 const permitted=new Set(['types','localization','descriptionValues','descriptionReferences','passiveEffects',
   'triggerTips','statusConsumption','statusCountUnit','effectValue','damageTrace','epHold','relicRules',
-  'gameText','tipTerms','cardDescription','Combatants','enemySprites','statusRuntime','conditions','comboRules','statusRestrictions','intentTips','intentPools','soundEffects','effectBuilders']);
+  'cardTactics','reactions','reactionLayout','gameText','tipTerms','cardDescription','Combatants','enemySprites','statusRuntime','conditions','comboRules','statusRestrictions','intentTips','intentPools','soundEffects','effectBuilders']);
 function implementation(root,name) {
-  const file=path.join(root,'src',['cardCategories','intentPools','soundEffects','effectBuilders'].includes(name)?'data':'models',name+'.ts');
+  const file=path.join(root,'src',['cardCategories','intentPools','soundEffects','effectBuilders','statuses'].includes(name)?'data':'models',name+'.ts');
   const stamp=fs.statSync(file).mtimeMs;
   if(compiled.get(file)?.stamp===stamp)return compiled.get(file).fn;
   let source=fs.readFileSync(file,'utf8');
+  if(name==='statuses'){
+    const tree=ts.createSourceFile(file,source,ts.ScriptTarget.Latest);
+    source="const {STATUS_DESCRIPTIONS,PART_SENSITIVITY_LEVELS,MARKED_SENSITIVITY_MULTIPLIER}=require('../data/statuses');\n"+
+      tree.statements.filter(n=>ts.isFunctionDeclaration(n)&&['raisedGroupStatus','sensitivityMultiplier','sensitivityStatusId'].includes(n.name.text)).map(n=>n.getText(tree)).join('\n');
+  }
   if(name==='cardCategories') {
     const tree=ts.createSourceFile(file,source,ts.ScriptTarget.Latest);
     const fn=tree.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name.text==='restrictionText');
@@ -83,7 +88,7 @@ export function renderer(program,root,group,entry,node) {
   const sources={...data,cards:{CARD_DEFINITIONS:cards},relics:{RELIC_DEFINITIONS:relics},
     statuses:{STATUS_DESCRIPTIONS:statuses,TIP_CATALOG:{statuses,cards}},
     cardCategories:{...data.cardCategories},bodyParts:{BODY_PART_TOKENS:Object.keys(names),bodyPartDefaultName:id=>names[id]}};
-  if(group==='ENEMY_DEFINITIONS'){
+  if(group==='ENEMY_DEFINITIONS'||group==='REACTION_TABLES'){
     sources.enemies={ENEMY_TRAIT_REACTIONS:{},ENEMY_AFTERSHOCKS_OVERLOAD:node.overload,ENEMY_ORGASM_AFTERSHOCKS_INTENT:node.aftershocks};
     sources.statuses.statusTriggersForTiming=(id,timing)=>(statuses[id]?.triggers??[]).filter(t=>t.timing===timing);
   }
@@ -98,6 +103,10 @@ export function renderer(program,root,group,entry,node) {
   }
   if(group==='ENEMY_DEFINITIONS')implementation(root,'intentPools')(sources.intentPools,load);
   implementation(root,'cardCategories')(sources.cardCategories,load);
+  if(group==='REACTION_TABLES'){
+    Object.assign(sources.statuses,data.statuses,{STATUS_DESCRIPTIONS:statuses});
+    implementation(root,'statuses')(sources.statuses,load);
+  }
   return {cards,statuses,relics,load,sources,tipCatalog:sources.statuses.TIP_CATALOG};
 }
 

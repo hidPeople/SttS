@@ -1,0 +1,112 @@
+import {renderer,value} from './card-text-preview.mjs';
+import {scene} from './enemy-preview.mjs';
+import {analyze} from './schema.mjs';
+
+const methods=['cardPlayerEpDamagePreview','cardWillCausePlayerOrgasm','modifiedPlayerEpDamageForCard',
+  'cardEffectsInExecutionOrder','effectTargets','cardPlayBlockReason','cardPrimaryTargetEnemy',
+  'resolveFlavorLines','cardPreviewEffectAmount','effectRepeatContext','isEnemyTargetEffect',
+  'bindingEnemyForContext','counterCardTargetEnemy','cardPreviewEffectTimes','cardEffectDisplay','indexPlayerRelics','relicTriggersForTiming'];
+const cache=new WeakMap();
+const member=(node,key)=>node?.entries?.find(e=>e.key===key)?.node;
+const labels=map=>Object.entries(map).filter(([,d])=>d?.name).map(([id,d])=>({id,label:d.name.ja??id}));
+
+// Resolve inert data once per draft revision. Object identity distinguishes repeated
+// quotes in different branches, even when their text and style are identical.
+function prepare(program,root){
+  const read=file=>analyze(program,root,'src/data/'+file+'.ts').declarations;
+  const {cards,relics,statuses,sources,load}=renderer(program,root,'REACTION_TABLES',null,{});
+  const refs=new WeakMap();
+  const reactions=sources.reactions=Object.fromEntries(read('reactions').filter(d=>d.exported).map(d=>[d.name,value(d.node)]));
+  function register(rule,group,entry=null,row=0){
+    [...rule.quotes,...rule.gagged??[]].forEach((q,slot)=>refs.set(q,{group,entry,row,slot}));
+  }
+  for(const [key,rows] of Object.entries(reactions.REACTION_TABLES))rows.forEach((r,i)=>register(r,'REACTION_TABLES',key,i));
+  for(const id of ['SILENT_REACTION','NO_SPEECH'])register(reactions[id],id);
+  const cardNodes=read('cards').find(d=>d.name==='CARD_DEFINITIONS').node;
+  const {defineCard}=load('effectBuilders');
+  for(const {key,node} of (cardNodes.args?.[0]??cardNodes).entries){
+    const hover=member(member(node.args?.[0],'flavors'),'card.hover');
+    const pool=value(hover);
+    pool?.forEach((entry,i)=>{
+      const n=hover.items[i];
+      (entry.lines??[entry]).forEach((line,j)=>{
+        if(line.kind==='quote')refs.set(line.text,{group:'CARD_DEFINITIONS',entry:key,start:(member(n,'lines')?.items[j]??n).start});
+      });
+    });
+    cards[key]={...defineCard(cards[key]),id:key,flavors:{'card.hover':pool}};
+  }
+  const {FLAVOR_EVENTS,EFFECT_TIMINGS,EP_DAMAGE_PARTS}=load('types');
+  const statusNodes=read('statuses').find(d=>d.name==='STATUS_DESCRIPTIONS').node;
+  for(const [id,status] of Object.entries(statuses)){
+    if(!status?.cardRestriction)continue;
+    const n=member(statusNodes,id);
+    const ref=member(member(n?.args?.[0]??n,'cardRestriction'),'rejectEvent')?.source;
+    if(ref?.startsWith('FLAVOR_EVENTS.Card.'))statuses[id]={...status,cardRestriction:{...status.cardRestriction,rejectEvent:FLAVOR_EVENTS.Card[ref.split('.').at(-1)]}};
+  }
+  const defs=read('enemies'),get=id=>defs.find(d=>d.name===id)?.node;
+  const grunt=value(get('GRUNT_DEFINITION'));
+  const enemies=Object.fromEntries(get('ENEMY_DEFINITIONS').entries.map(({key,node})=>
+    [key,{...(node.source.includes('GRUNT_DEFINITION')?grunt:{}),...value(node),id:key,intents:[]}]));
+  const catalog={cards:labels(cards),enemies:labels(enemies),relics:labels(relics),
+    statuses:labels(statuses).map(row=>({...row,owners:statuses[row.id].allowedOwners,group:statuses[row.id].exclusiveGroup})),
+    parts:EP_DAMAGE_PARTS,
+    player:sources.player.PLAYER_DEFINITION,ui:reactions.REACTION_UI};
+  // Damage traces used while resolving automatic targets look up generated sensitivity labels.
+  for(const part of EP_DAMAGE_PARTS)for(let level=1;level<=6;level++){
+    const id=sources.statuses.sensitivityStatusId(part,level);
+    statuses[id]={name:{ja:id,en:id},triggers:[]};
+  }
+  for(const {id} of catalog.relics)relics[id]={...relics[id],id};
+  const {Player,Enemy}=load('Combatants');
+  const {statusTriggersForTiming,sensitivityMultiplier,sensitivityStatusId,raisedGroupStatus}=sources.statuses;
+  const bindings={EP_DAMAGE_PARTS,RELIC_DEFINITIONS:relics,STATUS_DESCRIPTIONS:statuses,
+    statusTriggersForTiming,sensitivityMultiplier,sensitivityStatusId,raisedGroupStatus,
+    ...load('passiveEffects'),...load('statusRuntime'),...load('comboRules'),...load('statusRestrictions'),
+    ...load('cardTactics'),...load('relicRules'),...load('conditions'),Enemy,Player,EFFECT_TIMINGS,SETTINGS_STATE:{language:'ja'},
+    localize:t=>t?.ja,Phaser:{Math:{Clamp:(v,a,b)=>Math.max(a,Math.min(b,v))}},
+    cardDescriptionLines:load('cardDescription').cardDescriptionLines};
+  return {cards,statuses,refs,enemies,catalog,bindings,load};
+}
+
+export function reactionPreview(program,root,{scenario:s={},initial=false}={}){
+  if(!cache.has(program))cache.set(program,prepare(program,root));
+  const {cards,statuses,refs,enemies:defs,catalog,bindings,load}=cache.get(program);
+  const {Player,Enemy}=bindings;
+  const player=new Player({...catalog.player,relics:catalog.relics.filter(r=>s.relic?.[r.id]).map(r=>r.id),maxEp:s.maxEp??catalog.player.maxEp});
+  const makeEnemy=id=>new Enemy(defs[catalog.enemies.find(d=>d.id===id)?.id??catalog.enemies[0].id],()=>0);
+  const enemy=makeEnemy(s.target),enemies=[enemy];
+  if(s.other)enemies.push(makeEnemy(s.other));
+  for(const [key,unit] of [['player',player],['enemy',enemy],['second',enemies[1]]]){
+    if(!unit)continue;
+    for(const {id} of catalog.statuses){
+      if(statuses[id].allowedOwners?.includes(key==='player'?'player':'enemy')&&s[key]?.[id]>0)unit.statuses.set(id,s[key][id]);
+    }
+  }
+  player.energy=s.energy??player.maxEnergy;
+  player.ep=s.ep??0;player.hp=s.hp??player.maxHp;player.block=s.block??0;
+  const event=s.event??'card',card=event==='card'?cards[catalog.cards.find(c=>c.id===s.card)?.id??catalog.cards[0].id]:undefined;
+  const ctx={source:card?'card':'system',player,actor:player,enemies,selectedEnemy:enemy,triggerEnemy:enemy,
+    card,sourceId:card?.id,status:card?.purgeStatus,cardsPlayedThisTurn:s.played??0};
+  const h=scene(root,bindings,methods);
+  Object.assign(h,{player,enemy,enemies,statusRuntime:new (load('statusRuntime').StatusRuntime)(),
+    currentPlayerSensitivityLevel:part=>s.levels?.[part]??0,battleEventContext:input=>({...ctx,...input}),
+    isPlayerTurn:true,relicsByTiming:new Map(),enemyLinkedCards:new Map(),enemyViews:[],playerEpReserveValue:s.reserve??0,
+    deck:{drawPile:s.empty?[]:[{}],hand:s.generated?[{generated:true,definition:{id:'generated'}}]:[]},
+    exitingCardUids:new Set(),epHold:{armed:s.armed},cardsPlayedThisTurn:ctx.cardsPlayedThisTurn});
+  h.indexPlayerRelics();
+  if(card&&enemies.length>1){
+    const preview=h.cardEffectDisplay(card);
+    if(preview.automaticTargeting&&!preview.previewTargets.has(enemy))
+      ctx.selectedEnemy=ctx.triggerEnemy=preview.previewTargets.values().next().value??enemy;
+  }
+  const {reactionOptions,reactionLine,reactionFlags}=load('reactions');
+  const request={event,blocked:card&&h.cardPlayBlockReason(card),paidAftershocks:s.paidAftershocks,held:s.held,
+    willPeak:()=>!s.armed&&h.cardWillCausePlayerOrgasm(card,ctx),
+    hover:()=>h.resolveFlavorLines(card.flavors['card.hover'],ctx),
+    renderLine:(bubble,q)=>({...reactionLine(bubble,q.ja),quote:q,...refs.get(q)})};
+  const options=event==='idle'&&(s.intensity??0)>=catalog.ui.idleIntensityBelow?[]:reactionOptions(ctx,request);
+  const {maxHp,maxEp,maxEnergy}=catalog.player;
+  return {catalog:initial?{...catalog,player:{maxHp,maxEp,maxEnergy}}:undefined,options,flags:[...reactionFlags(ctx,request)],
+    blocked:!!card&&(!!request.blocked||player.energy<card.cost),target:ctx.selectedEnemy.definition.name.ja,
+    redirected:enemy!==ctx.selectedEnemy};
+}

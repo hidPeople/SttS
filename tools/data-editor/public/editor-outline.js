@@ -3,9 +3,9 @@ import { groupTitle } from './data-overview.js';
 import { textGroups } from './text-studio.js';
 import { studioTitles } from './presentation-values.js';
 
-import { reactionGroups, reactionTables, reactionSettings } from './reaction-labels.js';
+import { reactionStyles, reactionGroups, reactionTables, reactionSettings } from './reaction-labels.js';
 
-const first=['REACTION_TABLES','REACTION_ROUTES','REACTION_UI','TUTORIAL_TIPS','CARD_SYSTEM_TERMS','CARD_ARTWORK','CARD_DEFINITIONS','RELIC_DEFINITIONS','STATUS_DESCRIPTIONS','ENEMY_DEFINITIONS','ENCOUNTER_RULES','EP_HEART_EFFECT','PORTRAIT_SIGIL_EFFECT',
+const first=['REACTION_TABLES','REACTION_ROUTES','REACTION_UI','REACTION_SHAPES','TUTORIAL_TIPS','CARD_SYSTEM_TERMS','CARD_ARTWORK','CARD_DEFINITIONS','RELIC_DEFINITIONS','STATUS_DESCRIPTIONS','ENEMY_DEFINITIONS','ENCOUNTER_RULES','EP_HEART_EFFECT','PORTRAIT_SIGIL_EFFECT',
     'CONVERSATIONS','CONVERSATION_EVENTS','EVENT_BATTLES','CHARACTER_PORTRAITS','PORTRAIT_FACTORS','ENEMY_SPRITES',
     'EFFECT_SPRITES','UI_SPRITES','SE_FILES','SE_MIX','BGM_TRACKS','VOICE_TRACKS','BASE_VOICE_PROFILES'];
 const titles={
@@ -34,6 +34,7 @@ export function orderedDeclarations(items) {
 }
 export function entryTitle(group,key,fallback,refs) {
     if(group==='REACTION_TABLES')return reactionTables[key]??key;
+    if(group==='REACTION_SHAPES')return reactionStyles[key]??key;
     if(group==='REACTION_UI')return reactionSettings[key]??key;
     if(group==='REACTION_ROUTES')return '判定 '+(Number(key)+1);
     if(group==='SILENT_REACTION'||group==='NO_SPEECH')return ({bubble:'吹き出しの枠',quotes:'反応の候補',gagged:'口が塞がっている時'})[key]??key;

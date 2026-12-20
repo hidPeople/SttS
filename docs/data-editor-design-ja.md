@@ -4,6 +4,12 @@
 
 ## 戦闘の吹き出し
 
+reactions.ts の REACTION_SHAPES はデザインごとに thought と speech の差分を持つ。空のオブジェクトは既存の描画式を使う。reactionShape.ts で共通の寸法と制約を求め、reactionArt.ts は改行の確定後に寸法と装飾を反映する。reaction-shape-editor.js は描画に使った座標から制御点を生成し、変更した種類のソースだけを置換する。ドラッグ中はローカルでプレビューする。
+
+portraitTouch.ts でタッチ判定の候補と半径を共有し、口より上の不透明部分は画像と口の高さごとに右端だけをキャッシュする。吹き出し開始・立ち絵切替時に reactionPlacement で表示位置と等倍以下の倍率を決定する。配置見本にも同じ計算を使う。
+
+「条件から抽選」は reaction-preview.mjs で下書きの解析結果をプログラム単位で再利用する。入力ごとに戦闘者を作り直し、本体の使用可否・自動対象・フレーバー・快感値予測を通して reactionOptions の全候補を取得する。原文オブジェクトと表の行・候補番号またはカードの行位置を対応付けるため、同文でも編集先を区別できる。位置確認は portrait-preview.js の配置と最大拡大時の cardHoverPose を使う。立ち絵と背景の合成は選択時に済ませ、タッチの時間には登場時間も含める。
+
 reaction-editor.js は reactions.ts の表示設定・経路・条件表を編集中のモデルから読み、同じノードへ変更を書き戻す。経路と表を相互参照し、構造変更には型から生成したフォームを使う。reactionLayout.ts の台詞・思考判定と reactionArt.ts の描画を本体と共有し、素材とフォントは初回に読み込む。見本の表示や再生だけでは下書きを変更しない。カード個別の card.hover は既存のフレーバー表を使い、行ごとの bubble と conditions も表示する。枠候補は ReactionBubble 型を正とし、翻訳のないキーはそのまま表示する。
 
 本体は BattleScene が通常のカード使用判定、対象、快感値予測、タッチのログを渡す。models/reactions.ts が表示候補を選び、ui/battleReactions.ts が切り替えと表示寿命を管理する。抽選は戦闘乱数から独立させる。ui/reactionArt.ts は本体が必要になった時だけ素材と文字を合成する。セーブには直近のエナジー消費が余韻によるものかを voiceTurn に保持し、表示中の吹き出しそのものは保存しない。

@@ -333,3 +333,34 @@ main>aside,.workspace,.code-pane,.rule-inputs,.rule-output,.cv-edit,.cv-view,.fr
 .rx .rule-inputs>.cv-strip:first-child{position:sticky;top:-6px;padding:5px 0;z-index:2;background:#162230}
 .rx .rule-inputs>.cv-strip{margin-bottom:8px}
 .rx .rule-output>small{display:block;line-height:1.5}
+.rx [hidden]{display:none!important}
+.rx-settings .rx-screen{max-height:none;aspect-ratio:16/9;cursor:pointer}
+.rx-portrait select{flex:2;min-width:160px}
+.rx-portrait input[type=search]{flex:1;min-width:120px}
+.rx-portrait label,.rx-numbers label{display:flex;align-items:center;gap:5px;font-size:12px}
+.rx-simulation .rx-screen{max-height:23vh}
+.rx-simulation .rx-chips{display:flex;flex-wrap:wrap;gap:4px}
+.rx-chips button{padding:5px 8px}
+.rx-simulation .rx-chips button.primary{box-shadow:inset 0 0 0 1px #f7e5cb}
+.rx-numbers{display:flex;gap:7px 12px;flex-wrap:wrap;margin:8px 0}
+.rx-numbers input[type=number]{width:70px}
+.rx-summary{margin-bottom:12px;font-size:13px;line-height:1.7}
+.rx-summary strong{color:#f4c28b;font-size:16px}
+.rx-results[aria-busy]{opacity:.65}
+.rx-result{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;margin:6px 0}
+.rx-result button:first-child{text-align:left;white-space:normal;line-height:1.6;overflow-wrap:anywhere}
+.rx-result small{display:block}
+.rx-shape .rx-board{display:block;width:100%;height:auto;touch-action:none;margin-top:10px;border-radius:10px;background:radial-gradient(ellipse at 54% 60%,#594159,#202937 85%)}
+.rx-shape .rx-help{min-height:2.8em;font-size:13px;line-height:1.45;color:#9af6e7;margin:8px 0;font-variant-numeric:tabular-nums}
+.rx-shape .rx-lines{white-space:pre-wrap;text-align:center;line-height:1.5;font-size:14px;background:#162230;border-radius:8px;margin:8px 0;padding:8px}
+.rx-shape .rx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:6px;margin:9px 0}
+.rx-shape .rx-grid label{display:grid;font-size:12px;gap:3px;min-width:0}
+.rx-shape .rx-grid input{width:100%}
+.rx-shape .limit{color:#ff947e}
+.rx-shape input[type=color]{width:52px;height:30px;padding:1px}
+.rx-shape textarea{resize:vertical}
+@media(min-width:981px){.rule-panel.rx-shape{grid-template-columns:minmax(310px,1fr) minmax(0,1.4fr)}}
+@media(min-width:981px){
+    .rule-panel.rx-settings{grid-template-columns:minmax(280px,2fr) minmax(0,3fr)}
+    .rule-panel.rx-simulation{grid-template-columns:minmax(0,1.2fr) minmax(320px,1fr)}
+}

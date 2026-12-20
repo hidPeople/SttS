@@ -1,5 +1,7 @@
 import { draftBadge } from './draft-badge.js';
-import { literal } from './sprite-values.js';
+import { shapeEditor } from './reaction-shape-editor.js';
+import { simulation } from './reaction-simulation.js';
+import { literal,portraitValues } from './sprite-values.js';
 import { child, lineText } from './conversation-fields.js';
 import { reactionGroups, reactionStyles, reactionTables, reactionSettings, reactionWhen } from './reaction-labels.js';
 
@@ -18,14 +20,79 @@ const items=(n,key)=>child(n,key)?.items??[];
 const tableGroup='REACTION_TABLES',routeGroup='REACTION_ROUTES',settings='REACTION_UI';
 let assets;
 async function loadArt(){
-    const [art,layout,images]=await Promise.all([
+    const [art,layout,images,geometry]=await Promise.all([
         import('/shared/reactionArt.js'),import('/models/reactionLayout'),
         Promise.all(['crayon-coverage.webp','menu-paper.webp'].map(async name=>{
             const image=new Image();image.src='/asset?name='+name;await image.decode();return image;
         })),
+        import('/models/reactionShape'),
         new FontFace('KeiJi','url("/reaction-font.ttf")').load().then(face=>document.fonts.add(face)),
     ]);
-    return {...art,...layout,images};
+    return {...art,...layout,...geometry,images};
+}
+
+
+// Capture a still of the placement preview; no portrait scaling or decoding per frame.
+async function placementPreview(o,host,selected,ready,alive){
+    const [actors,config,ui,{drawPortraitGame},{frameSetting},{cardHoverPose},{bindPresentation},touch,{touchCircles,touchRight}]=await Promise.all([
+        o.readModel('characterPortraits'),o.api('portrait-preview'),o.readModel('ui'),
+        import('./portrait-preview.js'),import('../../../src/models/backgroundFrame.mjs'),
+        import('/shared/cardHover.js'),import('/data/ui'),o.readModel('portraitTouch'),import('/shared/portraitTouch.js'),
+    ]);
+    if(!alive())return;
+    const available=new Set(o.catalog.assets.filter(f=>/^character\/.*\.png$/i.test(f)).map(f=>f.slice(10,-4)));
+    const ids=o.catalog.refs.characterSprites.map(item=>item.key).filter(id=>available.has(id)).sort();
+    if(!ids.length)throw Error('立ち絵がありません。');
+    const select=el('select'),search=el('input'),status=el('small'),faint=el('input'),label=el('label');
+    search.type='search';search.placeholder='立ち絵を絞り込み';select.setAttribute('aria-label','確認する立ち絵');
+    faint.type='checkbox';label.append(faint,' 失神位置');
+    host.append(search,select,label,status);
+    let portrait=[selected,'Succubus_normal_idle_1'].find(id=>ids.includes(id))??ids[0],revision=0;
+    function filter(){
+        const q=search.value.trim().toLowerCase();
+        select.replaceChildren(...ids.filter(id=>id===portrait||id.toLowerCase().includes(q)).map(id=>new Option(id,id)));
+        select.value=portrait;
+    }
+    async function image(path){
+        const img=new Image();img.src='/asset?name='+encodeURIComponent(path);await img.decode();return img;
+    }
+    const name='background/'+config.backgrounds.fallback;
+    const background=image(name).catch(()=>null);
+    const frame=frameSetting(config.framing,name,'');
+    const hover=literal(ui.declarations.find(d=>d.name==='CARD_HOVER').node);
+    bindPresentation('CARD_HOVER',hover);
+    const pose=cardHoverPose(config.width/2,1,2,config.hand.height);
+    const top=pose.y-config.hand.height*pose.scale/2;
+    async function refresh(){
+        const ticket=++revision;
+        status.textContent='読み込み中…';
+        try{
+            const placement=portraitValues(portrait,actors);
+            const [actor,bg]=await Promise.all([image(placement.source),background]);
+            if(ticket!==revision||!alive())return;
+            const screen=el('canvas');screen.width=config.width;screen.height=config.height;
+            const ctx=screen.getContext('2d');
+            const rect=drawPortraitGame(ctx,actor,placement,config,{background:bg,framing:frame,fainted:faint.checked,anchor:false});
+            const w=config.hand.width*pose.scale;
+            ctx.fillStyle='#273548';ctx.fillRect(pose.x-w/2,top,w,config.hand.height*pose.scale);
+            ctx.strokeStyle='#bc995a';ctx.strokeRect(pose.x-w/2,top,w,config.hand.height*pose.scale);
+            ctx.fillStyle='#eee';ctx.font='18px sans-serif';ctx.textAlign='center';
+            ctx.fillText('手札（最大拡大）',pose.x,top+30);
+            status.textContent=bg?'':'背景の読み込みに失敗しました';
+            const world=p=>({x:rect.x+p.x*rect.width,y:rect.y+p.y*rect.height});
+            const radii=literal(touch.declarations.find(d=>d.name==='PORTRAIT_TOUCH').node).radii;
+            const circles=touchCircles(placement,world);
+            const boundary=touchRight(circles,radii,placement,world,actor);
+            ready({screen,top,portrait,right:config.log.x+config.log.width,boundary,circles,radii});
+        }catch(error){if(ticket===revision)status.textContent='立ち絵を表示できません。'+error.message;}
+    }
+    search.oninput=filter;select.onchange=()=>{portrait=select.value;refresh();};faint.onchange=refresh;
+    filter();await refresh();
+}
+export function previewTiming(painter,touchMs){
+    const end=Math.max(0,touchMs??(painter.duration+500));
+    const total=end+painter.exitMs;
+    return {end,total,at:t=>({elapsed:Math.min(t,painter.duration,end),exit:Math.max(0,t-end)})};
 }
 
 export function reactionCards(data){
@@ -47,11 +114,17 @@ export function reactionEditor(form,o){
     const panel=el('div','','rule-panel rx'),edit=el('div','','rule-inputs'),view=el('div','','rule-output');
     panel.append(edit,view);form.append(panel);
     const sections=el('div','','cv-strip');
+    const simulate=!!o.position?.simulate;
+    let disposeSimulation,selectedLine,placement;
+    sections.append(button('条件から抽選',()=>goGroup(tableGroup,null,{simulate:true}),simulate));
     for(const [name,label] of Object.entries(reactionGroups)){
-        sections.append(button(label,()=>goGroup(name),group===name));
+        sections.append(button(label,()=>goGroup(name),!simulate&&group===name));
     }
     edit.append(sections);
     sections.querySelector('.primary')?.scrollIntoView({block:'nearest',inline:'nearest'});
+    const shapes=root('REACTION_SHAPES');
+    const design=literal(shapes);
+    if(group==='REACTION_SHAPES')return shapeEditor(panel,edit,view,o,shapes,literal(ui),assets??=loadArt());
     const pending=new Map();
     const get=n=>pending.get(n)??n?.value;
     let current,field,theme,art,layers,frame,disposed=false,lang='ja',sample,context=false;
@@ -60,11 +133,40 @@ export function reactionEditor(form,o){
     const apply=button('この枠に変更',()=>{if(field&&theme!==get(field))o.save(field,theme,palette,'bubble');});
     apply.disabled=true;
     range.type='range';range.min=0;range.step=1;range.value=0;
-    const replay=button('▶ 登場・退場',()=>play()),layout=button('配置',()=>{context=!context;layout.classList.toggle('primary',context);play(false);});
+    const portraits=el('div','','cv-line rx-portrait');
+    const guides=el('input'),guideLabel=el('label');guides.type='checkbox';
+    guides.onchange=()=>play(false);guideLabel.append(guides,' タッチ境界');portraits.append(guideLabel);
+    let loadingPlacement=false;
+    function setLayout(enabled){
+        context=enabled;
+        layout.classList.toggle('primary',enabled);
+        portraits.hidden=!enabled;
+        if(enabled&&!placement&&!loadingPlacement){
+            loadingPlacement=true;
+            view.insertBefore(portraits,stage);
+            placementPreview(o,portraits,o.position?.portrait,data=>{
+                placement=data;cardTop=data.top;
+                if(context)play(false);
+                if(group===settings&&panel.location)o.rememberPreview();
+            },()=>!disposed).catch(error=>{
+                loadingPlacement=false;
+                portraits.textContent='配置を取得できません。'+error.message;
+            });
+        }
+        play(false);
+    }
+    const replay=button('▶ 登場・退場',()=>play()),layout=button('配置',()=>setLayout(!context));
     const language=button('English',()=>{lang=lang==='ja'?'en':'ja';language.textContent=lang==='ja'?'English':'日本語';play(false);});
-    tools.append(replay,button('静止画',()=>play(false)),layout,language,stamp);
+    const adjust=button('この文で形状調整',()=>{
+        if(!art)return;
+        const style=theme??get(field)??'cloud';
+        const line=art.reactionLine(style,sampleLine()??'');
+        goGroup('REACTION_SHAPES',style,{style,mode:line.speech?'speech':'thought',sample:line.text});
+    });
+    tools.append(replay,button('静止画',()=>play(false)),layout,language,adjust,stamp);
     view.append(title,stage,tools,range,info,el('h4','枠を試す'),palette,apply);
     function sampleLine(){
+        if(simulate)return selectedLine?.quote?.[lang]??selectedLine?.text;
         if(current)return get(lineText(current)[lang]);
         if(sample==='speech')return lang==='ja'?'「ちょっと待って……」':'"Wait a moment..."';
         return sample??(lang==='ja'?'（ちょっと待って……）':'(Wait a moment...)');
@@ -73,33 +175,47 @@ export function reactionEditor(form,o){
     function play(animate=true){
         cancelAnimationFrame(frame);
         if(!art||disposed)return;
+        if(simulate&&!selectedLine){stage.hidden=true;range.hidden=true;tools.hidden=true;info.hidden=true;title.hidden=true;return;}
+        stage.hidden=range.hidden=tools.hidden=info.hidden=title.hidden=false;
         const style=theme??get(field)??'cloud';
         const line=art.reactionLine(style,sampleLine()??'');
         const speech=line.speech;
         const lead=Math.max(0,setting('thoughtLeadMs'));
-        const left=setting('left')-90,width=Math.max(1,580-left),bottom=cardTop-setting('cardGap');
-        const w=context?620:Math.min(1280,Math.max(320,width)),h=context?480:240;
-        stage.width=Math.ceil(w*2);stage.height=h*2;
-        const ctx=stage.getContext('2d');ctx.scale(2,2);
-        const painter=art.reactionPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers);
-        const end=painter.duration+500,total=end+painter.exitMs;
+        const {x:left,width,scale:fit}=art.reactionPlacement(setting('left'),placement?.right??580,context?placement?.boundary??0:0);
+        const bottom=cardTop-setting('cardGap');
+        const w=context?(placement?.screen.width??1280):Math.min(1280,Math.max(320,width)),h=context?(placement?.screen.height??720):240;
+        const ratio=context?1.5:2;
+        stage.width=Math.ceil(w*ratio);stage.height=h*ratio;
+        const ctx=stage.getContext('2d');ctx.scale(ratio,ratio);
+        const painter=art.reactionPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers,design?.[style]?.[speech?'speech':'thought']);
+        const touch=group===settings;
+        const {end,total,at}=previewTiming(painter,touch?setting('touchMs'):undefined);
         range.max=total;
         title.textContent=(speech?'台詞':'思考')+'  ·  '+reactionStyles[style];
-        info.textContent=(context?'配置見本  ·  ログと最大拡大時の手札は目安。 ':'')+'本体の出現 '+lead+' ms  /  退場 '+painter.exitMs+' ms';
-        function draw(t){
-            ctx.clearRect(0,0,w,h);
-            if(context){
-                ctx.fillStyle='#37516a';ctx.fillRect(300,150,280,348);
-                ctx.fillStyle='#203141';ctx.fillRect(0,cardTop,w,480-cardTop);
-                ctx.fillStyle='#bcd2de';ctx.font='14px sans-serif';ctx.fillText('ログ',530,173);ctx.fillText('手札',280,cardTop+26);
-            }
-            ctx.save();
-            if(context)ctx.translate(left,bottom-240);
-            ctx.beginPath();ctx.rect(0,0,width,240);ctx.clip();
-            if(t>painter.wait&&t<total)painter.draw(Math.min(t,painter.duration),Math.max(0,t-end));
-            ctx.restore();
-            stamp.textContent=Math.round(t)+' ms';
+        info.textContent=(context?'開始 X '+Math.round(left)+' / 表示倍率 '+Math.round(fit*100)+'% · ログと手札は目安。 ':'')+'本体の出現 '+lead+' ms  /  '+(touch?'タッチから退場開始 '+end+' ms  /  ':'')+'退場 '+painter.exitMs+' ms';
+        let last;
+        function draw(t,still=false){
+            const {elapsed,exit}=at(t);
+            stamp.textContent=still?'静止画':Math.round(t)+' / '+Math.round(total)+' ms';
             range.value=t;
+            if(last===elapsed&&!exit&&!still)return;
+            last=still||exit?undefined:elapsed;
+            ctx.clearRect(0,0,w,h);
+            if(context&&placement)ctx.drawImage(placement.screen,0,0,w,h);
+            ctx.save();
+            if(context){
+                if(guides.checked&&placement){
+                    ctx.strokeStyle='#5bf1da';ctx.lineWidth=2;
+                    for(const p of placement.circles){ctx.beginPath();ctx.arc(p.x,p.y,placement.radii[p.target],0,Math.PI*2);ctx.stroke();}
+                    ctx.setLineDash([7,6]);ctx.beginPath();ctx.moveTo(placement.boundary,0);ctx.lineTo(placement.boundary,h);ctx.stroke();
+                    ctx.strokeStyle='#ffc66f';ctx.strokeRect(left,bottom-240*fit,width*fit,240*fit);ctx.setLineDash([]);
+                }
+                ctx.translate(left,bottom-240*fit);ctx.scale(fit,fit);
+            }
+            ctx.beginPath();ctx.rect(0,0,width,240);ctx.clip();
+            if(still)painter.draw(painter.duration);
+            else if(elapsed>painter.wait&&t<total)painter.draw(elapsed,exit);
+            ctx.restore();
         }
         range.oninput=()=>{cancelAnimationFrame(frame);draw(Number(range.value));};
         const start=performance.now();
@@ -109,7 +225,7 @@ export function reactionEditor(form,o){
             draw(Math.min(total,t));
             if(t<total)frame=requestAnimationFrame(step);
         }
-        if(animate)step(start);else draw(painter.duration);
+        if(animate)step(start);else draw(Math.min(end,painter.duration),true);
         for(const b of palette.children)b.classList.toggle('primary',b.dataset.style===style);
         apply.disabled=!field||!theme||theme===get(field);
         apply.textContent=apply.disabled?'設定中の枠':'「'+reactionStyles[theme]+'」に変更';
@@ -134,17 +250,28 @@ export function reactionEditor(form,o){
     }
     const strip=el('div','','cv-strip');
     edit.append(strip);
-    if(group===settings){
-        context=true;layout.classList.add('primary');
+    if(simulate){
+        panel.classList.add('rx-simulation');
+        strip.remove();palette.previousElementSibling.remove();palette.remove();apply.remove();
+        disposeSimulation=simulation(panel,edit,view,o,(r,animate=false)=>{
+            selectedLine=r;theme=r?.bubble;play(animate);
+        });
+    } else if(group===settings){
+        panel.classList.add('rx-settings');
+        setLayout(true);layout.remove();
+        replay.textContent='▶ タッチを再生';
+        stage.title='クリックでタッチを再生';stage.onclick=()=>play();
         const touch=['head','body','repeated'];
         function select(key){
             for(const b of strip.children)b.classList.toggle('primary',b.dataset.key===key);
             field=unwrap(child(ui,key));theme=undefined;play(false);
+            if(panel.location)o.rememberPreview();
         }
         for(const key of touch){
             const b=button(reactionSettings[key],()=>select(key));b.dataset.key=key;strip.append(b);
         }
-        select(touch.includes(entry)?entry:'head');
+        select(touch.includes(o.position?.touch)?o.position.touch:touch.includes(entry)?entry:'head');
+        panel.location=()=>({touch:strip.querySelector('.primary')?.dataset.key,portrait:placement?.portrait});
         edit.append(el('small','上のボタンでタッチ箇所を切り替え、右の見本から枠を変更できます。本文は配置確認用です。'));
         for(const [name,keys] of [['位置と登場',['thoughtLeadMs','left','cardGap','fontSize']],['立ち絵タッチ',['touchMs','touchHeartFrom']],['放置',['idleMs','idleIntensityBelow']]]){
             const section=el('section');section.append(el('strong',name));
@@ -308,28 +435,21 @@ export function reactionEditor(form,o){
     (assets??=loadArt()).then(module=>{
         if(disposed)return;
         art=module;layers=art.reactionLayers();
-        for(const [id,name] of Object.entries(reactionStyles)){
+        if(!simulate)for(const [id,name] of Object.entries(reactionStyles)){
             const b=button('',()=>{theme=id;play(false);});
             b.dataset.style=id;
             const icon=el('canvas');icon.width=410;icon.height=240;
             const ctx=icon.getContext('2d');
-            const mini=art.reactionPainter(ctx,art.images,id,false,'……',20,0,317,layers);
+            const mini=art.reactionPainter(ctx,art.images,id,false,'……',20,0,317,layers,design?.[id]?.thought);
             mini.draw(mini.duration);
             b.append(icon,el('span',name));palette.append(b);
         }
         play(false);
     }).catch(error=>{assets=undefined;info.textContent='描画素材の読み込みに失敗しました。'+error.message;});
-    if(group===settings)o.readModel('ui').then(async data=>{
-        const config=literal(data.declarations.find(d=>d.name==='CARD_HOVER').node);
-        const [{cardHoverPose},{bindPresentation}]=await Promise.all([import('/shared/cardHover.js'),import('/data/ui')]);
-        if(disposed)return;
-        bindPresentation('CARD_HOVER',config);
-        const pose=cardHoverPose(0,1,2,232);cardTop=pose.y-232*pose.scale/2;play(false);
-    }).catch(()=>{info.textContent='手札の配置には標準値を使用します。';});
     return {
         position:()=>panel.location?.(),
         preview(n,value){if(Number.isFinite(value)||typeof value==='string'){pending.set(n,value);play(false);}},
         update(n){pending.delete(n);if(n===field)theme=undefined;refresh();play(false);},
-        dispose(){disposed=true;cancelAnimationFrame(frame);},
+        dispose(){disposed=true;disposeSimulation?.();cancelAnimationFrame(frame);},
     };
 }

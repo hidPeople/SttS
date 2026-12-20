@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { REACTION_UI as ui } from '../data/reactions';
+import { reactionPlacement } from '../models/reactionShape';
+import { REACTION_SHAPES, REACTION_UI as ui } from '../data/reactions';
 import { cardHoverPose } from '../models/cardHover';
 import { renderScale } from '../models/renderResolution';
 import type { CardInstance } from '../models/types';
@@ -26,9 +27,12 @@ export class BattleReactions {
   private target?: object;
   private suppressPortrait = false;
   private upTime = 0;
+  private portraitId?: string;
+  private placement?: ReturnType<typeof reactionPlacement>;
 
-  constructor(scene: Phaser.Scene, cardHeight: number, logRight: number,
-    private choose: (trigger: Trigger, previous?: string) => Reaction) {
+  constructor(scene: Phaser.Scene, cardHeight: number, private logRight: number,
+    private choose: (trigger: Trigger, previous?: string) => Reaction,
+    private touchEdge?: () => number, private portrait?: () => string|undefined) {
     const x = ui.left - 90;
     const pose = cardHoverPose(0, 1, 2, cardHeight);
     const bottom = pose.y - cardHeight * pose.scale / 2 - ui.cardGap;
@@ -36,9 +40,12 @@ export class BattleReactions {
     this.materials = ['shared-crayon-coverage', 'shared-menu-paper'].map(key => scene.textures.get(key).getSourceImage() as HTMLImageElement);
     this.texture = scene.textures.createCanvas('battle-reaction-' + serial++, Math.ceil(this.width * renderScale), 240 * renderScale)!;
     this.texture.context.scale(renderScale, renderScale);
-    this.image = ignorePortraitHoverOcclusion(scene.add.image(x, bottom - 240, this.texture.key)
-      .setOrigin(0).setScale(1 / renderScale).setDepth(46).setVisible(false),
-      (px, py) => this.trigger !== 'idle' || !this.art?.contains(px - x, py - bottom + 240));
+    this.image = ignorePortraitHoverOcclusion(scene.add.image(x, bottom, this.texture.key)
+      .setOrigin(0,1).setScale(1 / renderScale).setDepth(46).setVisible(false),
+      (px, py) => {
+        const p=this.placement;
+        return this.trigger !== 'idle'||!p?.scale||!this.art?.contains((px-p.x)/p.scale,(py-bottom)/p.scale+240);
+      });
     // Only the idle bubble consumes input. No pixel readback during pointer movement.
     this.image.setInteractive({}, (_area: unknown, px: number, py: number) =>
       this.trigger === 'idle' && !!this.art?.contains(px / renderScale, py / renderScale));
@@ -59,12 +66,20 @@ export class BattleReactions {
     this.show('touch', line);
   }
 
+  private align() {
+    this.portraitId=this.portrait?.();
+    const p=this.placement=reactionPlacement(ui.left,this.logRight,this.touchEdge?.()??0);
+    this.image.x=p.x;
+    this.image.setOrigin(0,1).setScale(p.scale/renderScale);
+  }
+
   private show(trigger: Trigger | 'touch', line: Reaction) {
+    this.align();
     this.trigger = trigger;
     this.lastText = line.text;
     this.timer = this.elapsed = this.exit = 0;
     this.art = reactionPainter(this.texture.context, this.materials, line.bubble, line.speech,
-      line.text, ui.fontSize, Math.max(0, ui.thoughtLeadMs), this.width - 95, this.layer);
+      line.text, ui.fontSize, Math.max(0, ui.thoughtLeadMs), this.width - 95, this.layer,REACTION_SHAPES[line.bubble][line.speech?'speech':'thought']);
     this.image.setVisible(false);
   }
 
@@ -98,6 +113,7 @@ export class BattleReactions {
     }
     const art = this.art;
     if (!art) return;
+    if(this.portrait?.()!==this.portraitId)this.align();
     const next = this.trigger ? Math.min(art.duration, this.elapsed + delta) : this.elapsed;
     if (!this.trigger) this.exit += delta;
     if (!this.trigger && (this.exit >= art.exitMs || next <= art.wait)) {
@@ -110,7 +126,7 @@ export class BattleReactions {
       ctx.clearRect(0, 0, this.width, 240);
       art.draw(next, this.exit);
       this.texture.refresh();
-      this.image.setVisible(true);
+      this.image.setVisible(!!this.placement?.scale);
     }
     this.elapsed = next;
   }

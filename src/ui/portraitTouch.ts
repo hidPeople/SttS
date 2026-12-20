@@ -4,7 +4,7 @@ import { characterPortraitAssets } from '../models/portraitAssets';
 import { portraitLocalPoint } from '../models/epHeartMotion';
 import {
   resolvePortraitTouch,
-  type PortraitTouchCandidate,
+  touchCircles, touchRight,
   type PortraitTouchCircleTarget,
   type PortraitTouchHit,
 } from '../models/portraitTouch';
@@ -27,20 +27,8 @@ export function portraitTouchTargetAt(
     const local = portraitLocalPoint(point, body);
     return matrix.transformPoint(local.x, local.y);
   };
-  const candidates: PortraitTouchCandidate[] = [];
-  if (placement.sigilPoint) candidates.push({ target: 'sigil', ...worldPoint(placement.sigilPoint) });
-  const mouth = points.M && worldPoint(points.M);
-  if (mouth) candidates.push({ target: 'M', ...mouth });
-  for (const target of ['C', 'V', 'A'] as const) {
-    if (points[target]) candidates.push({ target, ...worldPoint(points[target]!) });
-  }
-  if (points.B1 || points.B2) {
-    if (points.B1) candidates.push({ target: 'B', bOrigin: 'B1', ...worldPoint(points.B1) });
-    if (points.B2) candidates.push({ target: 'B', bOrigin: 'B2', ...worldPoint(points.B2) });
-  } else if (points.B) {
-    candidates.push({ target: 'B', ...worldPoint(points.B) });
-  }
-
+  const candidates=touchCircles(placement,worldPoint);
+  const mouth=candidates.find(p=>p.target==='M');
   const inMouthRadius = mouth && (screenX - mouth.x) ** 2 + (screenY - mouth.y) ** 2 <= Math.max(0, radii.M) ** 2;
   const headEligible = Boolean(mouth && screenY < mouth.y && !inMouthRadius && portraitContainsOpaquePixel(body, screenX, screenY));
   const hit = resolvePortraitTouch({ x: screenX, y: screenY }, candidates, radii, headEligible);
@@ -70,4 +58,17 @@ export function bindPortraitTouch(
   };
   body.on('pointerup', onPointerUp);
   body.once('destroy', () => body.off('pointerup', onPointerUp));
+}
+
+export function portraitTouchRight(body: Phaser.GameObjects.Sprite, id:string|undefined,
+  radii:Readonly<Record<PortraitTouchCircleTarget,number>>) {
+  const placement=id&&characterPortraitAssets[id];
+  if(!placement||!body.visible||!placement.epPoints)return 0;
+  const matrix=body.getWorldTransformMatrix();
+  const world=(point:{x:number;y:number})=>{
+    const local=portraitLocalPoint(point,body);
+    return matrix.transformPoint(local.x,local.y);
+  };
+  const image=body.frame.source.image as HTMLImageElement;
+  return touchRight(touchCircles(placement,world),radii,placement,world,image,body.flipX);
 }

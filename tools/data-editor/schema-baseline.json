@@ -460,6 +460,7 @@
   },
   "src/data/reactions.ts": {
     "const REACTION_UI": "{ thoughtLeadMs: number; touchMs: number; idleMs: number; idleIntensityBelow: number; fontSize: number; left: number; cardGap: number; touchHeartFrom: number; head: ReactionBubble; body: ReactionBubble; repeated: ReactionBubble; }",
+    "const REACTION_SHAPES": "ReactionShapes",
     "const SILENT_REACTION": "ReactionRule",
     "const NO_SPEECH": "ReactionRule",
     "const REACTION_ROUTES": "ReactionRoute[]",

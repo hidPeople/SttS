@@ -16,20 +16,21 @@ const methods = [
   'isArousalStatus','epDamageMultiplierForArousal','highestStatusInGroup'
 ];
 const factories=new Map(),colors=new WeakMap();
-function scene(root,bindings){
+export function scene(root,bindings,extra=[]){
+  const key=JSON.stringify([root,extra,Object.keys(bindings)]);
   const file=path.join(root,'src/scenes/BattleScene.ts'),stamp=fs.statSync(file).mtimeMs;
-  if(factories.get(file)?.stamp!==stamp){
+  if(factories.get(key)?.stamp!==stamp){
     const tree=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true);
     const cls=tree.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
-    const code=methods.map(name=>{
+    const code=[...new Set([...methods,...extra])].map(name=>{
       const method=cls.members.find(m=>m.name?.getText(tree)===name);
       if(!method)throw Error('行動予告の生成処理を確認してください。'+name);
       return method.getText(tree);
     }).join('\n');
     const js=ts.transpileModule('class Preview { '+code+' }',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
-    factories.set(file,{stamp,create:new Function(...Object.keys(bindings),js+';return new Preview();')});
+    factories.set(key,{stamp,create:new Function(...Object.keys(bindings),js+';return new Preview();')});
   }
-  return factories.get(file).create(...Object.values(bindings));
+  return factories.get(key).create(...Object.values(bindings));
 }
 
 export function enemyPreview(program,root,{data,scenario={},focus,lang='ja'}){

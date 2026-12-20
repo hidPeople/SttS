@@ -1,6 +1,6 @@
 export const reactionStyles = { cloud:'白墨のわた雲', wing:'小悪魔の羽', milk:'いちごミルク', heart:'とろけるハート', honey:'蜜のゲージ', memo:'ちぎり紙のメモ', pant:'息も絶え絶え', dizzy:'立ちくらみ', pulse:'最後の鼓動' };
 export const reactionGroups = {
-    REACTION_TABLES:'場面別の反応', REACTION_ROUTES:'カードの判定順', REACTION_UI:'位置・時間・タッチ',
+    REACTION_TABLES:'場面別の反応', REACTION_ROUTES:'カードの判定順', REACTION_UI:'位置・時間・タッチ', REACTION_SHAPES:'形状・しっぽ',
     SILENT_REACTION:'失神時', NO_SPEECH:'発話できない時の代替',
 };
 export const reactionTables = {
@@ -14,7 +14,8 @@ export const reactionSettings = {
     idleMs:'放置と再抽選の間隔（ms）', idleIntensityBelow:'放置する声の指標（未満）', touchMs:'タッチの表示時間（ms）',
     touchHeartFrom:'繰り返しに切り替える回数', head:'頭', body:'刺激部位・淫紋', repeated:'繰り返し',
 };
-const flags={
+export const flags={
+    Invasion:'侵襲',Desire:'欲求',Infestation:'寄生合計',BoundOrConnected:'拘束・接続中',attack:'攻撃',lust:'欲情',caress:'愛撫',noMotion:'不動',skill:'スキル',
     Aroused:'興奮状態',Gagged:'口が塞がっている',Battered:'満身創痍',Breathless:'息も絶え絶え',
     DesperateToCum:'快楽渇望',Frustrated:'快楽焦燥',MultipleOrgasmsTorture:'連続アクメ拷問',
     sexToy:'性玩具',male:'男性型',softBody:'軟体',willPeak:'自身が絶頂予定',held:'我慢値あり',

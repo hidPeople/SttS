@@ -1,6 +1,7 @@
 import {illustrationPrompts} from './illustration-prompts.mjs';
 import {draftPages,changedStarts} from './draft-pages.mjs';
 import {relatedIndex} from './related-pages.mjs';
+import {reactionPreview} from './reaction-preview.mjs';
 import {enemyPreview} from './enemy-preview.mjs';
 import { frameCatalog, saveFrame } from './background-frames.mjs';
 import { bgmFiles, validateBgm, validateIntentLoops } from './bgm-validation.mjs';
@@ -322,6 +323,11 @@ const server = http.createServer(async (req, res) => {
                 const { source } = await body(req);
                 return json(res, additionTree(source));
             }
+            if (url.pathname === '/api/reaction-preview') {
+                const input=await body(req);
+                ensureProgram();
+                return json(res,reactionPreview(currentProgram,root,input));
+            }
             if (url.pathname === '/api/enemy-preview') {
                 const input=await body(req);
                 if(input.initial)ensureProgram();
@@ -487,6 +493,7 @@ const server = http.createServer(async (req, res) => {
         const sharedModules = {
             '/shared/reactionArt.js':'src/ui/reactionArt.ts',
             '/shared/fonts':'src/ui/fonts.ts',
+            '/models/reactionShape':'src/models/reactionShape.ts',
             '/models/reactionLayout':'src/models/reactionLayout.ts',
             '/shared/crayonMaterial.js':'src/ui/crayonMaterial.ts',
             '/shared/battlePresentation.js': 'src/models/battlePresentation.ts',
@@ -609,7 +616,7 @@ const server = http.createServer(async (req, res) => {
         allowed['/conversation-audio.js'] = ['conversation-audio.js','text/javascript'];
         allowed['/voice-review.js'] = ['voice-review.js', 'text/javascript'];
         allowed['/voice-segments.js'] = ['voice-segments.js', 'text/javascript'];
-        for (const name of ['reaction-editor.js','reaction-labels.js']) allowed['/'+name]=[name,'text/javascript'];
+        for (const name of ['reaction-editor.js','reaction-labels.js','reaction-simulation.js','reaction-shape-editor.js']) allowed['/'+name]=[name,'text/javascript'];
         allowed['/text-studio.js'] = ['text-studio.js', 'text/javascript'];
         allowed['/inspection.js'] = ['inspection.js','text/javascript'];
         allowed['/inspection-stage.js'] = ['inspection-stage.js','text/javascript'];

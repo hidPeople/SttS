@@ -1,5 +1,6 @@
 import type { ReactionBubble } from '../models/types';
 import { reactionLayout } from '../models/reactionLayout';
+import { reactionGeometry, type ReactionShape, type BubbleGeometry } from '../models/reactionShape';
 import { GAME_FONT } from './fonts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -40,33 +41,41 @@ export function reactionLayers() {
 
 // Prepare the static layers only once, on the first frame that actually needs the body.
 export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: ReactionBubble, speech: boolean,
-    text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>) {
+    text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>, settings: ReactionShape = {}) {
     const i = styles[bubble];
     c.font = 'bold ' + size + 'px ' + GAME_FONT;
     const padding = i === 3 ? 130 : 116;
     const { rows, font, width: lineWidth } = reactionLayout(text, size, Math.min(208, Math.max(100, width - padding)), ch => c.measureText(ch).width);
-    const scale = Math.min(1, width / (lineWidth + padding));
+    const g = reactionGeometry(i,speech,rows.length,font,lineWidth,settings);
     const h = rows.length * font * .66;
-    const y = 240 - (h + (i === 3 ? 91 : i === 1 || i === 8 ? 70 : 63)) * scale;
+    const project = (dw:number,dh:number) => {
+        const scale = Math.min(1, width / (lineWidth + padding + Math.max(0,dw)*2));
+        const y = 240 - (h + Math.max(0,dh) + (i === 3 ? 91 : i === 1 || i === 8 ? 70 : 63)) * scale;
+        return {scale,y,x:90+(g.half+dw-g.width)*scale};
+    };
+    const {scale,x,y}=project(g.width,g.height);
     let half = 0;
+    const geometry={...g,speech,rows,font,scale,x,y,project};
     const contains = (px: number, py: number) => {
-        if (!speech && ((px - 35) ** 2 + (py - y - 15) ** 2 < 90 || (px - 64) ** 2 + (py - y - 5) ** 2 < 150)) return true;
-        return half > 0 && Math.abs(px - 90 - half * scale) <= (half + 5) * scale && Math.abs(py - y) <= (h + 30) * scale;
+        if (!speech && g.dots.some(d => ((px-d.x)/(d.radius+3))**2+((py-y-d.y)/(d.radius*d.aspect+3))**2<=1)) return true;
+        if(g.tail && half && px>=geometry.x-(g.w+g.length)*scale && px<=geometry.x-g.w*scale &&
+            py>=y+Math.min(g.upper,g.tip)*scale && py<=y+Math.max(g.lower,g.tip)*scale)return true;
+        return half > 0 && Math.abs(px - 90 - half * scale) <= (half + 5) * scale && Math.abs(py - y) <= (h + 30 + g.height) * scale;
     };
     if (i >= 6) {
         let layers: ReturnType<typeof weary> | undefined;
-        return { contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + 1190, draw(ms: number, exit = 0) {
-            if (ms > lead) layers ??= weary(i - 6, rows, font, lineWidth, speech, images, layer);
+        return { geometry, contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + g.duration, draw(ms: number, exit = 0) {
+            if (ms > lead) layers ??= weary(i - 6, rows, font, g, speech, images, layer);
             half = layers?.half ?? 0;
-            tiredFrame(c, layers, i - 6, ms, speech, lead, 90 + (layers?.half ?? 0) * scale, y, scale, exit);
+            tiredFrame(c, layers, i - 6, ms, speech, lead, 90 + (layers?.half ?? 0) * scale, y, scale, exit,g);
         }};
     }
-    const duration = [330, 335, 395, 550, 330, 450][i];
+    const duration = g.duration;
     let layers: ReturnType<typeof body> | undefined;
-    return { contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + duration + (i >= 2 && i <= 4 ? 390 : 0), draw(ms: number, exit = 0) {
-        if (ms > lead) layers ??= body(i, rows, font, lineWidth, speech, images, layer);
+    return { geometry, contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + duration + (i >= 2 && i <= 4 ? 390 : 0), draw(ms: number, exit = 0) {
+        if (ms > lead) layers ??= body(i, rows, font, g, speech, images, layer);
         half = layers?.half ?? 0;
-        frame(c, layers, i, ms, speech, lead, 90 + (layers?.half ?? 0) * scale, y, scale, duration, exit);
+        frame(c, layers, i, ms, speech, lead, 90 + (layers?.half ?? 0) * scale, y, scale, duration, exit,g);
     }};
 }
 
@@ -112,7 +121,7 @@ function heart(c: Ctx, x: number, y: number, r: number, color: Paint) {
     paint(c, new Path2D('M0 9C-17 -1 -8 -14 0 -6C8 -15 18 -3 0 9Z'), color);
     c.restore();
 }
-function oval(a: number, b: number, cloud = 0, seed = 17) {
+function oval(a: number, b: number, cloud = 0, seed = 17, swell = 12) {
     const rand = random(seed), p = new Path2D(), n = cloud || 100;
     const knots: [
         number,
@@ -126,7 +135,7 @@ function oval(a: number, b: number, cloud = 0, seed = 17) {
     p.moveTo(...knots[0]);
     for (let j = 0; j < n; j++) {
         const a1 = knots[j], a2 = knots[(j + 1) % n];
-        const dx = a2[0] - a1[0], dy = a2[1] - a1[1], k = .49 + rand() * .35;
+        const dx = a2[0] - a1[0], dy = a2[1] - a1[1], k = (.49 + rand() * .35) * swell / 12;
         if (cloud)
             p.quadraticCurveTo((a1[0] + a2[0]) / 2 + dy * k, (a1[1] + a2[1]) / 2 - dx * k, ...a2);
         else
@@ -174,10 +183,43 @@ function wax(images: CanvasImageSource[], c: Ctx, a: number, b: number, ink: str
     }
     c.drawImage(g.canvas, -a, -b, a * 2, b * 2);
 }
-function roundedSpeech(w: number, h: number, rx: number, ry: number, length: number, lift: number) {
+// Modified tails have the same monotone x(t) on both cubic sides. At equal t
+// the upper controls stay strictly above the lower ones until the common tip.
+function shapedTail(p:Path2D,g:BubbleGeometry,reverse:boolean){
+    const {w,length,upper,lower,tip,curve}=g;
+    const x=-w-length*.53,mid=(upper+lower)*.5;
+    const y=(mid+tip)*.5+curve;
+    const a=upper+(mid-upper)*.48,b=lower-(lower-mid)*.48;
+    if(reverse){
+        p.bezierCurveTo(-w,b,x,y+3,-w-length,tip);
+        p.bezierCurveTo(x,y-3,-w,a,-w,upper);
+    }else{
+        p.bezierCurveTo(-w,a,x,y-3,-w-length,tip);
+        p.bezierCurveTo(x,y+3,-w,b,-w,lower);
+    }
+}
+function outline(g:BubbleGeometry,i:number) {
+    const {w,h,length,tip:lift,upper,lower,curve,tail}=g;
+    if(g.outline==='cloud')return oval(w,h,g.lobes,i===1?142:17,g.swell);
+    if(g.outline==='puff')return puff(w,h,g.swell);
+    if(g.outline==='heart'){
+        const p=new Path2D();
+        p.moveTo(0,-h+19);
+        p.bezierCurveTo(-w*.32,-h-17,-w,-h-4,-w,upper);
+        if(tail&&!g.originalTail)shapedTail(p,g,false);
+        else if(tail){
+            p.bezierCurveTo(-w,upper+7,-w-length*19/32,lift-1+curve,-w-length,lift);
+            p.bezierCurveTo(-w-length*20/32,lift+7+curve,-w+2,lower-5,-w+5,lower);
+        }else p.lineTo(-w+5,lower);
+        p.bezierCurveTo(-w*.76,h*.69,-w*.32,h*.5,0,h);
+        p.bezierCurveTo(w*.32,h*.5,w,h*.74,w,-7);
+        p.bezierCurveTo(w,-h-4,w*.32,-h-17,0,-h+19);
+        p.closePath();return p;
+    }
+    const rx=w*g.cornerX/100,ry=h*g.cornerY/100;
     const p = new Path2D();
     const x = w - rx, y = h - ry, k = .552285;
-    const upper = -9, lower = 14;
+    if(!tail){p.roundRect(-w,-h,2*w,2*h,{x:rx,y:ry});return p;}
     p.moveTo(-w, upper);
     const ty = Math.min(-y, upper), by = Math.max(y, lower);
     if (ty < upper)
@@ -194,8 +236,11 @@ function roundedSpeech(w: number, h: number, rx: number, ry: number, length: num
     p.bezierCurveTo(-x - k * rx, h, -w, by + k * (h - by), -w, by);
     if (by > lower)
         p.lineTo(-w, lower);
-    p.bezierCurveTo(-w - 1, lower - 4, -w - length * .49, lower + 2, -w - length, lift);
-    p.bezierCurveTo(-w - length * .56, lift - 2, -w, upper + 8, -w, upper);
+    if(!g.originalTail)shapedTail(p,g,true);
+    else {
+        p.bezierCurveTo(-w - 1, lower - 4, -w - length * .49, lower + 2, -w - length, lift);
+        p.bezierCurveTo(-w - length * .56, lift - 2, -w, upper + 8, -w, upper);
+    }
     p.closePath();
     return p;
 }
@@ -236,19 +281,19 @@ function puff(w: number, h: number, swell: number) {
     p.closePath();
     return p;
 }
-function body(i: number, rows: string[], fs: number, width: number, speech: boolean, images: CanvasImageSource[], layer: ReturnType<typeof reactionLayers>) {
+function body(i: number, rows: string[], fs: number, g: BubbleGeometry, speech: boolean, images: CanvasImageSource[], layer: ReturnType<typeof reactionLayers>) {
     const c = layer(0);
-    const a = Math.max(77, width * .5 + 33), b = Math.max(44, fs * (rows.length * .66) + 23);
+    const {a,b}=g;
     let ink = '#3c293d', half = a, angle = 0, textY = 0, margin = 16, top = b + 31, bottom = b + 31;
     const drops: number[][] = [];
     c.save();
     if (i === 0) {
         half = a + 10;
-        const p = speech ? roundedSpeech(a + 5, b + 2, a + 5, b + 2, 37, 20) : oval(a - 1, b, rows.length === 1 ? 11 : 14);
+        const p = outline(g,i);
         c.translate(2, 4);
         paint(c, p, '#bb718a', '#392337', 3);
         c.translate(-2, -4);
-        paint(c, p, '#fff9eb', '#432638', 3.4);
+        paint(c, p, g.input.fill??'#fff9eb', g.input.edge??'#432638', 3.4);
         paper(images, c, p, a + 22, b + 28, .23);
         c.save();
         c.scale(.955, .918);
@@ -261,7 +306,7 @@ function body(i: number, rows: string[], fs: number, width: number, speech: bool
         half = a + 14;
         ink = '#fff1f4';
         margin = 38;
-        const p = speech ? roundedSpeech(a + 5, b + 4, b * .88, b * .76, 33, 11) : oval(a + 5, b + 4, 12, 142);
+        const p = outline(g,i);
         for (const sign of [-1, 1]) {
             c.save();
             c.scale(sign, 1);
@@ -276,7 +321,7 @@ function body(i: number, rows: string[], fs: number, width: number, speech: bool
         paint(c, new Path2D('M-6 0Q20 -23 42 -20Q28 -8 31 2Q14 -2 16 13Q6 8 -4 21Z'), '#642c55', '#ff92bd', 2.3);
         pen(c, 'M-2 2Q10 -7 29 -14Q15 -9 15 4', '#cf6e9e', 1.4);
         c.restore();
-        paint(c, p, '#42213f', '#23192b', 7);
+        paint(c, p, g.input.fill??'#42213f', g.input.edge??'#23192b', 7);
         paint(c, p, null, '#ff9ac3', 3);
         paper(images, c, p, a + 24, b + 28, .28);
         heart(c, a * .36, b + 4, 11, '#ff7fb3');
@@ -285,8 +330,8 @@ function body(i: number, rows: string[], fs: number, width: number, speech: bool
     else if (i === 2) {
         half = a + 5;
         ink = '#65213f';
-        const p = speech ? roundedSpeech(half, b, b * .9, b * .87, 33, 18) : puff(half, b, 15);
-        paint(c, p, '#fff4e7', '#461c36', 6);
+        const p = outline(g,i);
+        paint(c, p, g.input.fill??'#fff4e7', g.input.edge??'#461c36', 6);
         c.save();
         c.clip(p);
         c.translate(0, -b);
@@ -297,7 +342,7 @@ function body(i: number, rows: string[], fs: number, width: number, speech: bool
         paint(c, new Path2D('M-215 -12Q-132 -21 -96 -12T-26 -8Q22 -14 58 -8T215 -15V25H-215Z'), '#ff87b3');
         c.restore();
         paper(images, c, p, half, b, .08);
-        paint(c, p, null, '#461c36', 2.7);
+        paint(c, p, null, g.input.edge??'#461c36', 2.7);
         const jewelX = half - b * .38;
         gem(c, jewelX, -b + 5, 19);
         star(c, jewelX + 18, -b - 9, 7, '#ffecf0');
@@ -314,18 +359,8 @@ function body(i: number, rows: string[], fs: number, width: number, speech: bool
         const h = b + (speech ? 22 : 6), w = half;
         bottom = h + 37;
         top = h + 12;
-        const p = speech ? new Path2D() : puff(w - 7, h, 16);
-        if (speech) {
-            p.moveTo(0, -h + 19);
-            p.bezierCurveTo(-w * .32, -h - 17, -w, -h - 4, -w, -7);
-            p.bezierCurveTo(-w, 0, -w - 19, 8, -w - 32, 9);
-            p.bezierCurveTo(-w - 20, 16, -w + 2, 11, -w + 5, 16);
-            p.bezierCurveTo(-w * .76, h * .69, -w * .32, h * .5, 0, h);
-            p.bezierCurveTo(w * .32, h * .5, w, h * .74, w, -7);
-            p.bezierCurveTo(w, -h - 4, w * .32, -h - 17, 0, -h + 19);
-            p.closePath();
-        }
-        paint(c, p, blend(c, -h, h, '#ff4d99', '#ffccde', '#ffa8c9', '#f92778'), '#3d142e', 7);
+        const p = outline(g,i);
+        paint(c, p, g.input.fill??blend(c, -h, h, '#ff4d99', '#ffccde', '#ffa8c9', '#f92778'), g.input.edge??'#3d142e', 7);
         paint(c, p, null, '#ff76a5', 2.4);
         c.save();
         c.scale(.946, .91);
@@ -352,9 +387,9 @@ function body(i: number, rows: string[], fs: number, width: number, speech: bool
         ink = '#fff4fa';
         half = a + 8;
         margin = 22;
-        const swell = 13;
-        const p = speech ? roundedSpeech(half, b, 24, 24, 34, 16) : puff(half, b, swell);
-        paint(c, p, blend(c, -b, b, '#190f22', '#50243b', '#231423'), '#130e19', 9);
+        const swell = g.swell;
+        const p = outline(g,i);
+        paint(c, p, g.input.fill??blend(c, -b, b, '#190f22', '#50243b', '#231423'), g.input.edge??'#130e19', 9);
         c.save();
         c.clip(p);
         c.save();
@@ -399,7 +434,8 @@ function body(i: number, rows: string[], fs: number, width: number, speech: bool
         angle = -.048;
         half = a;
         c.rotate(angle);
-        const p = new Path2D(), h = b - 3;
+        const p = g.outline==='paper'?new Path2D():outline(g,i), h = b - 3;
+        if(g.outline==='paper'){
         p.moveTo(-a, -h);
         for (let x = -a; x < a; x += 7)
             p.lineTo(x, -h + rng() * 2);
@@ -411,7 +447,8 @@ function body(i: number, rows: string[], fs: number, width: number, speech: bool
         for (let y = h; y > -h; y -= 6)
             p.lineTo(-a + rng() * 4, y);
         p.closePath();
-        paint(c, p, '#ffeed0', '#775655', 1.5);
+        }
+        paint(c, p, g.input.fill??'#ffeed0', g.input.edge??'#775655', 1.5);
         paper(images, c, p, a, b, .4);
         c.save();
         c.translate(a - 19, h - 16);
@@ -431,9 +468,9 @@ function body(i: number, rows: string[], fs: number, width: number, speech: bool
     }
     c.restore();
     const text = layer(1);
-    text.translate(0, textY);
+    text.translate(g.textX, textY+g.textY);
     text.rotate(angle);
-    textShape(text, rows, fs, ink);
+    textShape(text, rows, fs, g.input.ink??ink);
     return { skin: c.canvas, text: text.canvas, half, drops, margin, top, bottom };
 }
 function blend(c: Ctx, y1: number, y2: number, ...colors: string[]) {
@@ -537,19 +574,19 @@ function spiral(c: Ctx, x: number, y: number, r: number, sign: number) {
     paint(c, p, null, '#241b3c', 5);
     paint(c, p, null, '#f0dbff', 2);
 }
-function weary(i: number, rows: string[], fs: number, width: number, speech: boolean, images: CanvasImageSource[], layer: ReturnType<typeof reactionLayers>) {
+function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech: boolean, images: CanvasImageSource[], layer: ReturnType<typeof reactionLayers>) {
     const c = layer(0), text = layer(1), accent = layer(2);
-    const w = Math.max(78, width / 2 + 39), h = rows.length * .66 * fs + 27;
+    const {w,h}=g;
     const rand = random(337 + i);
     let ink, tilt = 0;
     if (i === 0) {
         ink = '#36405b';
-        const p = speech ? roundedSpeech(w, h, w, h, 34, 13) : puff(w, h, 11);
+        const p = outline(g,i);
         c.save();
         c.translate(1, 4);
         paint(c, p, '#87a6ba', '#30364a', 3.5);
         c.restore();
-        paint(c, p, blend(c, -h, h, '#fffdf0', '#f6f6eb', '#d9e9eb'), '#3f4b64', 3.2);
+        paint(c, p, g.input.fill??blend(c, -h, h, '#fffdf0', '#f6f6eb', '#d9e9eb'), g.input.edge??'#3f4b64', 3.2);
         paper(images, c, p, w + 35, h + 18, .17);
         c.save();
         c.scale(.953, .9);
@@ -605,14 +642,14 @@ function weary(i: number, rows: string[], fs: number, width: number, speech: boo
     }
     else if (i === 2) {
         ink = '#fff6fe';
-        const p = speech ? roundedSpeech(w, h, w * .78, h, 31, 18) : puff(w, h, 14);
+        const p = outline(g,i);
         for (const [x, y, col] of [[-7, 4, '#8ae2eb80'], [8, -4, '#f490d6a3']] as const) {
             c.save();
             c.translate(x, y);
             paint(c, p, null, col, 2);
             c.restore();
         }
-        paint(c, p, blend(c, -h, h, '#5e537f', '#332745', '#262638'), '#1c1328', 6);
+        paint(c, p, g.input.fill??blend(c, -h, h, '#5e537f', '#332745', '#262638'), g.input.edge??'#1c1328', 6);
         paint(c, p, null, '#d5bfee', 2.2);
         paper(images, c, p, w + 35, h + 20, .12);
         for (let j = 0; j < 45; j++) {
@@ -627,8 +664,8 @@ function weary(i: number, rows: string[], fs: number, width: number, speech: boo
     }
     else {
         ink = '#ffefe3';
-        const p = speech ? roundedSpeech(w, h, 21, 17, 31, 12) : puff(w, h, 10);
-        paint(c, p, blend(c, -h, h, '#693039', '#321c2a', '#21121e'), '#1f101d', 9);
+        const p = outline(g,i);
+        paint(c, p, g.input.fill??blend(c, -h, h, '#693039', '#321c2a', '#21121e'), g.input.edge??'#1f101d', 9);
         c.save();
         c.clip(p);
         for (let j = 0; j < 88; j++) {
@@ -656,7 +693,8 @@ function weary(i: number, rows: string[], fs: number, width: number, speech: boo
         pen(accent, 'M-13 -4Q-13 -7 -10 -7', '#ffdfbd', 2.3);
         accent.restore();
     }
-    textShape(text, rows, fs, ink);
+    text.translate(g.textX,g.textY);
+    textShape(text, rows, fs, g.input.ink??ink);
     return { skin: c.canvas, text: text.canvas, accent: accent.canvas, half: w, margin: 36, tilt, h };
 }
 // Freeze the entrance pose on release. Only the closing transform moves, even mid-bounce.
@@ -674,19 +712,21 @@ function dotRemaining(exit: number, index: number, hasBody: boolean) {
     return 1 - smooth((exit - (hasBody ? 100 : 0) - (index ? 0 : 45)) / 90);
 }
 
-function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: number, speech: boolean, enter: number, x: number, y: number, scale: number, dur: number, exit: number) {
-    const gap = Math.max(1, enter / 2), t = clamp((ms - enter) / dur);
+function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: number, speech: boolean, enter: number, x: number, y: number, scale: number, dur: number, exit: number, g: BubbleGeometry) {
+    const gap = Math.max(1, enter / Math.max(1,g.dots.length)), t = clamp((ms - enter) / dur);
     c.save();
     c.shadowColor = 'rgba(21,11,31,.45)';
     c.shadowBlur = 6;
     c.shadowOffsetY = 4;
     if (!speech)
-        for (let k = 0; k < 2; k++) {
-            const u = clamp((ms - gap * k) / (gap * 1.7)), v = ease(u);
+        for (const [k,d] of g.dots.entries()) {
+            const u = clamp((ms - enter*d.delay/100) / (gap * 1.7)), v = ease(u);
             const remaining = dotRemaining(exit, k, !!art);
-            const xx = 35 + k * 29, yy = y + 15 - 10 * k;
-            const r = (k ? 10.5 : 6.4) * (v + .25 * Math.sin(u * TAU) * u);
+            const xx = d.x, yy = y + d.y;
+            c.save();c.translate(0,yy);c.scale(1,d.aspect);c.translate(0,-yy);
+            const r = d.radius * (v + .25 * Math.sin(u * TAU) * u);
             dot(c, i, xx - 9 * (1 - v), yy + (i >= 2 ? 14 : 6) * (1 - v), r * remaining, smooth(u * 2) * remaining);
+            c.restore();
         }
     if (t > 0 && art && exit < 145) {
         const [sx, sy, angle, dy] = motion(i, t);
@@ -710,9 +750,9 @@ function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: 
     }
     c.restore();
 }
-function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number, ms: number, speech: boolean, enter: number, x: number, y: number, scale: number, exit: number) {
-    const gap = Math.max(1, enter / 2);
-    const t = clamp((ms - enter) / 1190), q = 1 - t;
+function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number, ms: number, speech: boolean, enter: number, x: number, y: number, scale: number, exit: number, g: BubbleGeometry) {
+    const gap = Math.max(1, enter / Math.max(1,g.dots.length));
+    const t = clamp((ms - enter) / g.duration), q = 1 - t;
     const bell = (at: number, spread: number) => Math.exp(-(((t - at) / spread) ** 2)) * smooth(q * 6);
     const gasp = bell(.21, .096) + .67 * bell(.64, .107);
     const beat = bell(.19, .033) + .55 * bell(.32, .032) + .69 * bell(.79, .044) + .26 * bell(.89, .028);
@@ -724,16 +764,16 @@ function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number
     c.shadowBlur = 5;
     c.shadowOffsetY = 4;
     if (!speech)
-        for (let j = 0; j < 2; j++) {
-            const a = clamp((ms - gap * j) / (gap * 1.8)), rise = ease(a);
+        for (const [j,d] of g.dots.entries()) {
+            const a = clamp((ms - enter*d.delay/100) / (gap * 1.8)), rise = ease(a);
             if (!a)
                 continue;
             c.save();
             const remaining = dotRemaining(exit, j, !!art);
             c.globalAlpha = remaining * smooth(a * 1.7);
-            c.translate(35 + j * 29 - 7 * (1 - rise) + (i === 2 ? dizzy * 5 : 0), y + 15 - 10 * j + 10 * (1 - rise) + (i === 1 ? 8 * j : 0));
-            c.scale(remaining, remaining);
-            const r = (j ? 10.5 : 6.3) * rise;
+            c.translate(d.x - 7 * (1 - rise) + (i === 2 ? dizzy * 5 : 0), y + d.y + 10 * (1 - rise) + (i === 1 ? 8 * j : 0));
+            c.scale(remaining, remaining*d.aspect);
+            const r = d.radius * rise;
             if (i === 1)
                 c.rotate(.27);
             paint(c, oval(r, r * (i === 1 ? .75 : 1), 0, 17), bodyFills[i], tiredEdges[i], 1.9);

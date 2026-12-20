@@ -1,6 +1,8 @@
 import type { ReactionBubble, ReactionRoute, ReactionRule, ReactionTable } from '../models/types';
 import { text as l } from '../models/localization';
 
+import type { ReactionShapes } from '../models/reactionShape';
+
 export const REACTION_UI = {
   thoughtLeadMs: 190, // 思考の小丸 → 中丸 → 本体。台詞も同じ時間待つ。
   touchMs: 3000,
@@ -13,6 +15,19 @@ export const REACTION_UI = {
   head: 'cloud' as ReactionBubble,
   body: 'milk' as ReactionBubble,
   repeated: 'heart' as ReactionBubble,
+};
+
+// Empty overrides retain the original artwork and text-dependent proportions.
+export const REACTION_SHAPES: ReactionShapes = {
+  cloud: { thought: { swell: 8 }, speech: { upper: -10, lower: 15 } },
+  wing: { thought: { swell: 9, height: -3 }, speech: { height: -6 } },
+  milk: { thought: {}, speech: { upper: -10, lower: 15 } },
+  heart: { thought: { height: -8, textX: 0, textY: 3 }, speech: { height: -8, width: -12 } },
+  honey: { thought: { height: -6 }, speech: { height: -4 } },
+  memo: { thought: {}, speech: {} },
+  pant: { thought: { height: -6, swell: 9 }, speech: { upper: -10 } },
+  dizzy: { thought: { height: -5 }, speech: { height: -3 } },
+  pulse: { thought: { height: -3 }, speech: {} },
 };
 
 export const SILENT_REACTION: ReactionRule = { bubble: 'dizzy', quotes: [l('(...)', '（…………。）')] };

@@ -233,7 +233,14 @@ async function saveSource(source, ensureAt, target = model) {
     session.remember(result);
     if (result.refs) {catalog.refs = result.refs;for (const key of session.models.keys()) if (key !== target.file) session.models.delete(key);}
     catalog.files.find(f => f.file === target.file).dirty = result.source !== result.base;
-    if (file === target.file) {model = result;focused = null;codeNeedsRefresh = true;render();}
+    if (file === target.file) {
+        const position=declaration==='REACTION_SHAPES'?activeStudio?.position?.():undefined;
+        model = result;focused = null;codeNeedsRefresh = true;
+        if(position){
+            const previous=restoringPage;
+            try{restoringPage={position};render();}finally{restoringPage=previous;}
+        }else render();
+    }
     else renderTabs();
     notice(target.file + ' の下書きを保存しました。本体への反映は適用ボタンから実行できます。');
 }
@@ -333,7 +340,8 @@ async function goToDefinition(destination) {
         rawForms.add('CONVERSATIONS:page');
     fullFile = false; focused = null; $('search').value = ''; render();
     if (temporaryForm) rawForms.delete('CARD_DEFINITIONS:index');
-    const field = (destination.hover && $('form').querySelector('.flavor-event[data-event="card.hover"]')) ||
+    const field = (destination.hover && $('form').querySelector('.flavor-event[data-event="card.hover"] .flavor-line[data-line="'+destination.line+'"]')) ||
+        (destination.hover && $('form').querySelector('.flavor-event[data-event="card.hover"]')) ||
         [...$('form').querySelectorAll('.field')].find(e => Number(e.dataset.start) === destination.start) || $('form');
     if(destination.hover) for(let parent=field.parentElement;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;
     field.scrollIntoView({ block: 'center' }); field.classList.add('definition-highlight');
@@ -793,6 +801,7 @@ function flavorTable(n, context, depth) {
         const list = element('div', undefined, 'flavor-lines');
         array.items.forEach((line, index) => {
             const row = element('div', undefined, 'flavor-line');
+            if (hover) row.dataset.line = line.start;
             const obj = object(line), fields = obj?.entries ?? [];
             const kind = fields.find(e => e.key === 'kind'), text = fields.find(e => e.key === 'text');
             const variants = fields.find(e => e.key === 'lines');
@@ -1167,8 +1176,12 @@ function renderContent() {
         document.querySelector('.workspace').scrollTop=0;
         toolbar.append(navigationButton('TypeScript',()=>main.classList.toggle('cv-code'),'mode-control'));
         const options={model,node:n,group:declaration,entry,catalog,api,chooseAddition,position:restoringPage?.position,changed:()=>recordPage(),changeEntry,
-            goCard:(id,name)=>navigate(()=>goToDefinition({file:'src/data/cards.ts',declaration:'CARD_DEFINITIONS',entry:id,name,hover:true})),
-            goGroup:(name,key=null)=>navigate(()=>{declaration=name;entry=key;rememberExpanded(file,name,true);focused=null;fullFile=false;render();$('declarations').querySelector('.active')?.scrollIntoView({block:'nearest'});}),
+            rememberPreview:()=>recordPage(true),
+            goCard:(id,name,line)=>navigate(()=>goToDefinition({file:'src/data/cards.ts',declaration:'CARD_DEFINITIONS',entry:id,name,hover:true,line})),
+            goGroup:(name,key=null,position)=>navigate(()=>{declaration=name;entry=key;rememberExpanded(file,name,true);focused=null;fullFile=false;
+                const previous=restoringPage;
+                try{restoringPage={position};render();}finally{restoringPage=previous;}
+                $('declarations').querySelector('.active')?.scrollIntoView({block:'nearest'});}),
             selectEntry:key=>navigate(()=>{entry=key;rememberExpanded(file,declaration,true);focused=null;fullFile=false;render();$('declarations').querySelector('.active')?.scrollIntoView({block:'nearest'});}),
             readModel:stem=>session.read('src/data/'+stem+'.ts',name=>api('file?file='+encodeURIComponent(name))),
             write:(node,source)=>guard(()=>replace(node,source(),target)),

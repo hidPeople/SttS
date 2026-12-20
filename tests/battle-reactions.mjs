@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import fs from 'node:fs';
 import ts from 'typescript';
+import {shapeHandles,projectedAxis,shapeSource} from '../tools/data-editor/public/reaction-shape-editor.js';
 
 const server = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true },
   server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
 try {
-  for (const file of ['models/Combatants','models/types','models/reactions','models/reactionLayout','models/conditions',
+  for (const file of ['models/Combatants','models/types','models/reactions','models/reactionLayout','models/reactionShape','models/portraitTouch','models/conditions',
     'data/reactions','data/cards','data/enemies','data/player']) Object.assign(m, await server.ssrLoadModule('/src/' + file + '.ts'));
 } finally { await server.close(); }
 
@@ -28,7 +29,7 @@ test('Fever Drive uses Aroused for availability, rejection and hover flags',()=>
   ctx.player.addStatus('Aftershocks',2);
   assert.equal(playable(),false);
   assert.ok(m.reactionFlags(ctx,{event:'card',blocked:'condition'}) instanceof Set);
-  assert.equal(options(ctx,{blocked:'condition'})[0].text,'あたしそんなことしないよ！');
+  assert.equal(options(ctx,{blocked:'condition'})[0].text,'あたしそんなこと しないよ！');
   ctx.player.ep=ctx.player.effectiveMaxEp*0.8;
   assert.equal(playable(),true);
   assert.ok(m.reactionFlags(ctx,{event:'card'}).has('Aroused'));
@@ -111,7 +112,62 @@ function fakeCanvas() {
   return ctx;
 }
 const painter=standalone('reactionArt',{document:{createElement:()=>({getContext:fakeCanvas})},
-  Path2D:class {constructor(){return fakeCanvas()}},GAME_FONT:'sans-serif',reactionLayout:m.reactionLayout});
+  Path2D:class {constructor(){return fakeCanvas()}},GAME_FONT:'sans-serif',reactionLayout:m.reactionLayout,reactionGeometry:m.reactionGeometry});
+
+test('shape controls keep original line breaks, live hit areas and finite geometry in all styles',()=>{
+  const layers=painter.reactionLayers();
+  assert.equal(Object.keys(m.REACTION_SHAPES).length,9);
+  for(const [id,forms] of Object.entries(m.REACTION_SHAPES))for(const speech of [true,false]){
+    for(const text of ['……？','ああああああ ううううううううう','長い文章の例です。 半角スペースで改行を 調整している例です。']){
+      const make=shape=>painter.reactionPainter(fakeCanvas(),[{},{}],id,speech,text,20,190,317,layers,shape);
+      const baseline=make().geometry;
+      const edits=[forms[speech?'speech':'thought'],{width:200,height:-100,textX:-3,textY:4,curve:55,upper:33,lower:-5},
+        {outline:'cloud',lobes:8},
+        {outline:'heart',length:100,tip:-80,dots:[{x:51,y:-19,radius:6}]},
+        {outline:'round',cornerX:0,cornerY:100,length:45,tip:100,dots:[]}];
+      for(const shape of edits){
+        const art=make(shape),g=art.geometry;
+        assert.deepEqual(g.rows,baseline.rows);
+        assert.ok(g.upper<g.lower&&g.length+g.w<235);
+        const handles=shapeHandles(g);
+        assert.ok(handles.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)));
+        assert.equal(handles.some(p=>p.label==='先端'),g.tail);
+        assert.equal(projectedAxis(g,'width',g.width),handles[0].x);
+        assert.equal(projectedAxis(g,'height',g.height),handles[1].y);
+        for(const [key,[min,max]] of Object.entries(g.ranges))assert.ok(min<=g[key]&&g[key]<=max,key);
+        if(!speech&&shape.dots?.length)assert.ok(art.contains(51,g.y-19));
+        art.draw(100);art.draw(art.duration);art.draw(art.duration,80);
+      }
+    }
+  }
+});
+
+test('touch guard uses the outermost radius, both B points, the sigil and the head',()=>{
+  const placement={epPoints:{M:{x:.4,y:.3},B:{x:1,y:0},B1:{x:.2,y:.3},B2:{x:.8,y:.4}},sigilPoint:{x:.85,y:.65}};
+  const world=p=>({x:p.x*300,y:p.y*500});
+  const circles=m.touchCircles(placement,world);
+  assert.deepEqual(circles.map(c=>c.bOrigin??c.target),['sigil','M','B1','B2']);
+  const edge=m.touchRight(circles,{B:34,sigil:17,M:17},placement,world);
+  assert.equal(edge,274);
+  const fit=m.reactionPlacement(258,580,edge);
+  assert.ok(fit.x>edge&&fit.x+fit.width*fit.scale<=580);
+  assert.equal(m.reactionPlacement(258,580,0).scale,1);
+  const document=globalThis.document;
+  try {
+    let scans=0;
+    globalThis.document={createElement:()=>({getContext:()=>({drawImage(){},getImageData(){scans++;return {data:[0,0,0,0,0,0,0,255]};}})})};
+    const image={width:2,height:2};
+    for(let k=0;k<2;k++)assert.equal(m.touchRight(circles,{B:34,sigil:17,M:17},placement,world,image),300);
+    assert.equal(scans,1);
+  }finally{globalThis.document=document;}
+});
+
+test('saving a variant leaves the other source and comments untouched',()=>{
+  const source='{ cloud: { thought: {}, /* keep */ speech: {} } }';
+  const entry=(key,start)=>({key,node:{start:10+start,end:12+start}});
+  const root={source,start:10,entries:[{key:'cloud',node:{entries:[entry('thought',source.indexOf('{}')),entry('speech',source.lastIndexOf('{}'))]}}]};
+  assert.equal(shapeSource(root,{'cloud/thought':{width:-4}}),source.replace('{}','{ width: -4 }'));
+});
 test('all nine bubbles shrink monotonically from the current pose on release',()=>{
   const layers=painter.reactionLayers();
   for(const bubble of new Set(Object.values(m.REACTION_TABLES).flat().map(r=>r.bubble))) {
@@ -138,7 +194,7 @@ test('all nine bubbles shrink monotonically from the current pose on release',()
   }
 });
 test('hover waits, idle changes by timer or click, touch stays once, then card overrides',()=>{
-  const {BattleReactions}=standalone('battleReactions',{...painter,ui:m.REACTION_UI,renderScale:1.5,
+  const {BattleReactions}=standalone('battleReactions',{...painter,ui:m.REACTION_UI,REACTION_SHAPES:m.REACTION_SHAPES,reactionPlacement:m.reactionPlacement,renderScale:1.5,
     cardHoverPose:()=>({y:512,scale:1.5}),ignorePortraitHoverOcclusion:x=>x,onPrimaryClick:(x,f)=>x.click=f});
   let draws=0;
   const image={setOrigin(){return this},setScale(){return this},setDepth(){return this},
