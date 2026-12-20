@@ -20,10 +20,11 @@ test('unsaved rule previews agree with game descriptions for both languages and 
         const {relicTipDescription}=await model('tipTerms');
         const {localizeGameText}=await model('gameText');
         const program=programFor(root);
-        const {declarations,source}=analyze(program,root,'src/data/reactions.ts');
+        const {declarations,source,schemas}=analyze(program,root,'src/data/reactions.ts');
         const groupNode=group=>declarations.find(d=>d.name===group).node;
         for(const row of groupNode('REACTION_UI').entries)assert.ok(reactionSettings[row.key]);
         const ui=groupNode('REACTION_UI'),shapes=groupNode('REACTION_SHAPES'),defaults=literal(ui);
+        for(const {key,node} of ui.entries)if(node.kind==='number')assert.equal(schemas[node.schema].kind,'number',key);
         const draft=(patches,values)=>{
             const edit=shapeDraft(source,shapes,patches,ui,{...defaults,...values});
             return edit?source.slice(0,edit.start)+edit.value+source.slice(edit.end):source;

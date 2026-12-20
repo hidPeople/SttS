@@ -172,7 +172,15 @@ export function analyze(program, root, relative, outlineOnly = false) {
                 if (ts.isPropertyAssignment(p)) {
                     const keyType = ts.isComputedPropertyName(p.name) ? checker.getTypeAtLocation(p.name.expression) : null;
                     const key = keyType?.isLiteral() ? String(keyType.value) : p.name.text ?? p.name.getText(file);
-                    return { key, keyStart: p.name.getStart(file), keySource: p.name.getText(file), node: node(p.initializer), start: p.getFullStart(), end: p.end };
+                    // A numeric initializer alone has literal type 0, 20, etc.
+                    // Only widen it if the enclosing property really accepts number.
+                    const init=p.initializer;
+                    let numericType;
+                    if(ts.isNumericLiteral(init)||ts.isPrefixUnaryExpression(init)&&ts.isNumericLiteral(init.operand)){
+                        const prop=checker.getTypeOfPropertyOfType(expected??typeFor(n),key);
+                        if(prop?.flags & ts.TypeFlags.Number)numericType=checker.getContextualType(init)??prop;
+                    }
+                    return { key, keyStart: p.name.getStart(file), keySource: p.name.getText(file), node: node(init,numericType), start: p.getFullStart(), end: p.end };
                 }
                 if (ts.isSpreadAssignment(p))
                     return { key: null, keySource: '...', node: node(p.expression), start: p.getFullStart(), end: p.end };

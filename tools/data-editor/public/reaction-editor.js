@@ -1,5 +1,5 @@
 import { draftBadge } from './draft-badge.js';
-import { shapeEditor } from './reaction-shape-editor.js';
+import { shapeEditor, sharedControl, followMode } from './reaction-shape-editor.js';
 import { simulation } from './reaction-simulation.js';
 import { literal,portraitValues } from './sprite-values.js';
 import { child, lineText } from './conversation-fields.js';
@@ -152,6 +152,7 @@ export function reactionEditor(form,o){
     const pending=new Map();
     const get=n=>pending.get(n)??n?.value;
     let current,field,theme,art,layers,frame,disposed=false,lang='ja',sample,context=false;
+    const followControls=new Map(),followNotice=el('small','','rx-follow-notice');
     const title=el('strong','動作確認'), tools=el('div','','cv-line'), stage=el('canvas','','rx-screen'),
         range=el('input'),stamp=el('small'),palette=el('div','','rx-palette'),info=el('small','素材を読み込んでいます');
     const apply=button('この枠に変更',()=>{if(field&&theme!==get(field))o.save(field,theme,palette,'bubble');});
@@ -185,7 +186,8 @@ export function reactionEditor(form,o){
         if(!art)return;
         const style=theme??get(field)??'cloud';
         const line=art.reactionLine(style,sampleLine()??'');
-        goGroup('REACTION_SHAPES',style,{style,mode:line.speech?'speech':'thought',sample:line.text});
+        goGroup('REACTION_SHAPES',style,{style,mode:line.speech?'speech':'thought',sample:line.text,
+            together:context,portrait:placement?.portrait,fainted:placement?.fainted,borders:guides.checked});
     });
     tools.append(replay,button('静止画',()=>play(false)),layout,language,adjust,stamp);
     view.append(title,stage,tools,range,info,el('h4','枠を試す'),palette,apply);
@@ -214,6 +216,13 @@ export function reactionEditor(form,o){
         const ctx=stage.getContext('2d');ctx.scale(ratio,ratio);
         const painter=art.reactionPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers,design?.[style]?.[speech?'speech':'thought'],frameView);
         const touch=group===settings;
+        if(touch){
+            for(const [key,control] of followControls)control.box.classList.toggle('is-preview',followMode(key)===(speech?'speech':'thought'));
+            const override=design?.[style]?.[speech?'speech':'thought']?.follow;
+            followNotice.textContent=!(speech?painter.geometry.tail:painter.geometry.dots.length)?'この枠にはしっぽがありません。「枠を試す」で別の枠を選べます。':
+                override!=null?'この枠は固有値 '+override+'% を優先しています。「この文で形状調整」で解除できます。':
+                '見本に'+(speech?'台詞':'思考')+'の共通値を使用中。スライダー操作で見本も切り替わります。';
+        }
         const {end,total,at}=previewTiming(painter,touch?setting('touchMs'):undefined);
         range.max=total;
         title.textContent=(speech?'台詞':'思考')+'  ·  '+reactionStyles[style];
@@ -287,23 +296,43 @@ export function reactionEditor(form,o){
             const b=button(reactionSettings[key],()=>select(key));b.dataset.key=key;strip.append(b);
         }
         select(touch.includes(o.position?.touch)?o.position.touch:touch.includes(entry)?entry:'head');
-        panel.location=()=>({touch:strip.querySelector('.primary')?.dataset.key,portrait:placement?.portrait});
+        panel.location=()=>({touch:strip.querySelector('.primary')?.dataset.key,portrait:placement?.portrait,
+            fainted:placement?.fainted,mode:sample??'thought',borders:guides.checked});
+        guides.checked=!!o.position?.borders;
+        const mode=button('',()=>showMode(sample==='speech'?'thought':'speech'));
+        function showMode(next){
+            if(!next)return;
+            const changed=(sample??'thought')!==next;
+            sample=next==='speech'?'speech':undefined;
+            mode.textContent=sample?'思考で確認':'台詞で確認';
+            if(changed){play(false);o.rememberPreview();}
+        }
+        showMode(followMode(entry)??o.position?.mode??'thought');
+        tools.append(mode);
         edit.append(el('small','タッチ箇所を切り替え、右の見本で枠を変更できます。間隔は輪郭からの最小値です。追尾は0%で元の位置、100%でM方向。「形状・しっぽ」の固有値を優先します。'));
-        for(const [name,keys] of [['位置と登場',['thoughtLeadMs','left','touchGap','cardGap','fontSize']],['自動追尾の共通値（0～100%）',['thoughtFollow','speechFollow']],['立ち絵タッチ',['touchMs','touchHeartFrom']],['放置',['idleMs','idleIntensityBelow']]]){
+        for(const [name,keys] of [['自動追尾の共通値（0～100%）',['thoughtFollow','speechFollow']],['位置と登場',['touchGap','thoughtLeadMs','left','cardGap','fontSize']],['立ち絵タッチ',['touchMs','touchHeartFrom']],['放置',['idleMs','idleIntensityBelow']]]){
             const section=el('section');section.append(el('strong',name));
             for(const k of keys){
-                const control=el('div','','rx-setting');
-                control.append(el('span',reactionSettings[k]),o.detail(child(ui,k),k));
+                const node=child(ui,k);
+                let control;
+                if(followMode(k)||k==='touchGap'){
+                    const widget=sharedControl(k,get(node),showMode,value=>{
+                        pending.set(node,value);
+                        cancelAnimationFrame(frame);
+                        frame=requestAnimationFrame(()=>play(false));
+                    },(value,box)=>o.save(node,value,box,k));
+                    control=widget.box;
+                    if(followMode(k))followControls.set(k,widget);
+                }else{
+                    control=el('div','','rx-setting');
+                    control.append(el('span',reactionSettings[k]),o.detail(node,k));
+                }
                 section.append(control);
                 if(entry===k)requestAnimationFrame(()=>control.scrollIntoView({block:'nearest'}));
             }
+            if(keys.includes('thoughtFollow'))section.append(followNotice);
             edit.append(section);
         }
-        const mode=button('台詞で確認',()=>{
-            sample=sample?undefined:'speech';
-            mode.textContent=sample?'思考で確認':'台詞で確認';play(false);
-        });
-        tools.append(mode);
     } else if(group===routeGroup){
         const custom=el('details'),cards=el('div');
         custom.append(el('summary','② カード固有の候補を確認'),cards);
@@ -465,7 +494,7 @@ export function reactionEditor(form,o){
     return {
         position:()=>panel.location?.(),
         preview(n,value){if(Number.isFinite(value)||typeof value==='string'){pending.set(n,value);play(false);}},
-        update(n){pending.delete(n);if(n===field)theme=undefined;refresh();play(false);},
+        update(n){if(pending.get(n)===n.value)pending.delete(n);if(n===field)theme=undefined;refresh();play(false);},
         dispose(){disposed=true;disposeSimulation?.();cancelAnimationFrame(frame);},
     };
 }

@@ -16,6 +16,56 @@ const names={width:'左右の余白',height:'上下の余白',textX:'文字 X',t
     x:'中心 X',y:'中心 Y',radius:'半径',aspect:'縦倍率',delay:'出始め %',duration:'登場時間 ms'};
 const baseKeys=['width','height','textX','textY','duration'];
 const sharedKeys={touchGap:'最小間隔',thoughtFollow:'思考の追尾',speechFollow:'台詞の追尾'};
+export const followMode=key=>key==='thoughtFollow'?'thought':key==='speechFollow'?'speech':undefined;
+
+// Same scale in both editors. Preview each movement locally and commit only
+// on release or confirmation. Never turn a shared edit into a style override.
+export function sharedControl(key,initial,activate,preview,commit){
+    const mode=followMode(key),name=sharedKeys[key],unit=mode?'%':'px';
+    const {min,max,step}=numericPolicy(key,{declaration:'REACTION_UI'});
+    const box=el('div','','rx-shared-control'),row=el('div','','rx-shared-row');
+    const label=el('label',name),slider=el('input'),num=el('input'),quick=el('div','','rx-quick');
+    let value=initial;
+    slider.type='range';num.type='number';label.htmlFor=num.id='rx-shared-'+key;
+    for(const input of [slider,num]){
+        input.min=min;input.step=step;
+        if(max!=null)input.max=max;
+        input.setAttribute('aria-label','共通 '+name+'（'+unit+'）');
+        input.onfocus=()=>activate(mode);
+        input.oninput=()=>{
+            if(!Number.isFinite(input.valueAsNumber))return;
+            change(clamp(input.valueAsNumber,[min,max??Infinity]));
+        };
+        input.onchange=()=>{
+            num.value=value;
+            commit?.(value,box);
+        };
+    }
+    num.onblur=()=>num.value=value;
+    row.append(label,slider,num,el('span',unit));box.append(row);
+    if(mode){
+        for(const n of [0,25,50,75,100]){
+            const b=button(n===0?'0% 元の位置':n===100?'100% M方向':n+'%',()=>{
+                change(n);commit?.(n,box);
+            });
+            b.dataset.value=n;quick.append(b);
+        }
+        box.append(quick);
+    }
+    function change(v){
+        activate(mode);sync(v);preview(v);
+    }
+    function sync(v,dirty=false){
+        value=v;
+        if(!mode)slider.max=Math.max(80,v,initial,Number(slider.max));
+        slider.value=v;
+        if(document.activeElement!==num)num.value=v;
+        label.textContent=(dirty?'● ':'')+name;
+        for(const b of quick.children)b.classList.toggle('primary',Number(b.dataset.value)===v);
+    }
+    sync(value);
+    return {box,sync};
+}
 const outlines={round:'楕円・角丸',cloud:'雲',heart:'ハート',puff:'わた雲',paper:'ちぎり紙'};
 const clamp=(v,[lo,hi])=>Math.max(lo,Math.min(hi,v));
 const dotRanges=d=>({x:[13+d.radius,86-d.radius],y:[-42,42],radius:[2,Math.min(15,d.x-13,86-d.x)],aspect:[.5,1.5],delay:[0,95]});
@@ -135,36 +185,19 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
     });
     heading.append(el('strong','全デザインの共通値'),undoShared);
     shared.append(heading);
-    for(const [key,name] of Object.entries(sharedKeys)){
-        const row=el('div','','rx-shared-row'),label=el('label',name),slider=el('input'),num=el('input');
-        const {min,max,step}=numericPolicy(key,{declaration:'REACTION_UI'});
-        const unit=key==='touchGap'?'px':'%';
-        slider.type='range';num.type='number';
-        label.htmlFor=num.id='rx-shared-'+key;
-        for(const input of [slider,num]){
-            input.min=min;input.step=step;
-            if(max!=null)input.max=max;
-            input.setAttribute('aria-label','共通 '+name+'（'+unit+'）');
-            input.oninput=()=>{
-                if(!Number.isFinite(input.valueAsNumber))return;
-                ui[key]=clamp(input.valueAsNumber,[min,max??Infinity]);
-                syncShared();dirty();
-                cancelAnimationFrame(raf);
-                raf=requestAnimationFrame(()=>draw());
-            };
-        }
-        num.onblur=()=>num.value=ui[key];
-        row.append(label,slider,num,el('span',unit));shared.append(row);
-        sharedControls.set(key,{label,slider,num});
+    for(const key of Object.keys(sharedKeys)){
+        const control=sharedControl(key,ui[key],next=>{
+            if(next&&mode!==next){mode=next;refresh();o.rememberPreview();}
+        },value=>{
+            ui[key]=value;syncShared();dirty();
+            cancelAnimationFrame(raf);
+            raf=requestAnimationFrame(()=>draw());
+        });
+        shared.append(control.box);sharedControls.set(key,control);
     }
     shared.append(sharedInfo);
     function syncShared(){
-        for(const [key,{slider,num,label}] of sharedControls){
-            if(key==='touchGap')slider.max=Math.max(80,ui[key],original(key),Number(slider.max));
-            slider.value=ui[key];
-            if(document.activeElement!==num)num.value=ui[key];
-            label.textContent=(ui[key]!==original(key)?'● ':'')+sharedKeys[key];
-        }
+        for(const [key,control] of sharedControls)control.sync(ui[key],ui[key]!==original(key));
         syncFollow?.();
     }
     syncShared();
@@ -214,6 +247,7 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
         sharedInfo.textContent=!hasTail?'この形状に追尾するしっぽはありません。':
             current().follow!=null?'この'+(mode==='speech'?'台詞':'思考')+'は固有値 '+current().follow+'% を優先中です。':
             '現在は'+(mode==='speech'?'台詞':'思考')+'の共通値を使用します。';
+        for(const [key,control] of sharedControls)control.box.classList.toggle('is-preview',followMode(key)===mode);
         apply.disabled=!count;apply.textContent=count?'下書きへ反映（'+count+'件）':'下書きへ反映';
         undo.disabled=!patches[id()];
         for(const b of nav.children)b.textContent=(Object.keys(patches).some(k=>k.startsWith(b.dataset.style+'/'))?'● ':'')+reactionStyles[b.dataset.style];
