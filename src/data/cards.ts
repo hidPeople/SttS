@@ -1142,14 +1142,14 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
           conditions: [condition('flavorValue', 'eq', { valueKey: 'playerCummed', value: true }), condition('flavorValue', 'eq', { valueKey: 'enemyCummed', value: true }), condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'male' }), condition('playerState', 'has', { playerState: 'Gagged' })],
           lines: [
             { kind: 'quote', text: l('"(Ah...♡ ...Hah, come on! Why did I end up cumming with you...!?)"', '「（あっ……♡ ……はぁっ、もう！なんであたしまで一緒にイってるのよぉ……！）」') },
-            { kind: 'quote', text: l('"(Hah... To cum from my tits…  Don\'t you dare tease me, okay?)"', '「（はぁ……胸でイっちゃうなんて……絶対からかわないでよ？）」') },
+            { kind: 'quote', text: l('"(Hah... To cum from my tits...  Don\'t you dare tease me, okay?)"', '「（はぁ……胸でイっちゃうなんて……絶対からかわないでよ？）」') },
           ],
         },
         {
           conditions: [condition('flavorValue', 'eq', { valueKey: 'playerCummed', value: true }), condition('flavorValue', 'eq', { valueKey: 'enemyCummed', value: true }), condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'male' })],
           lines: [
             { kind: 'quote', text: l('"Ah...♡ ...Hah, come on! Why did I end up cumming with you...!?"', '「あっ……♡ ……はぁっ、もう！なんであたしまで一緒にイってるのよぉ……！」') },
-            { kind: 'quote', text: l('"Hah... To cum from my tits…  Don\'t you dare tease me, okay?"', '「はぁ……胸でイっちゃうなんて……絶対からかわないでよ？」') },
+            { kind: 'quote', text: l('"Hah... To cum from my tits...  Don\'t you dare tease me, okay?"', '「はぁ……胸でイっちゃうなんて……絶対からかわないでよ？」') },
           ],
         },
       ],
@@ -2204,7 +2204,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     ],
     flavors: {
       [FLAVOR_EVENTS.Card.Hover]: [
-        { kind: 'quote', bubble: 'pant', text: l('(I’m not even sleepy…)', '（別に眠くないんだけど…）') },
+        { kind: 'quote', bubble: 'pant', text: l('(I’m not even sleepy...)', '（別に眠くないんだけど…）') },
       ],
       [FLAVOR_EVENTS.Card.Play]: [
         {
@@ -2597,7 +2597,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     cost: 1,
     targetOccupancy: { parts: ['V', 'A'], kinds: ['insert'], requireFreePart: true },
     connection: { parts: ['V', 'A'], fallbackPart: 'V' },
-    conditions: [condition('status', 'has', { target: 'player', status: 'TurnedOn' })],
+    conditions: [condition('playerState', 'has', { playerState: 'Aroused' })],
     effects: [
       effect('epDamage', 'selectedEnemy', 15, { attackAttribute: 'love' }),
       effect('epDamage', 'player', 4, { attackAttribute: 'love', epDamageParts: ['V'] }),
@@ -3088,9 +3088,9 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     })],
     flavors: {
       [FLAVOR_EVENTS.Card.Hover]: [
-        { kind: 'quote', bubble: 'honey', text: l('"More…♡♡ More, more…♡♡♡"', '「もっと……♡♡ もっともっと……♡♡♡」') },
-        { kind: 'quote', bubble: 'honey', text: l('"I can keep going…♡♡ I have to finish this…♡"', '「まだやれるもん…♡♡ イかせないとっ♡」') },
-        { kind: 'quote', bubble: 'honey', text: l('(My head feels so foggy…)', '（頭がぼうっとして……）') },
+        { kind: 'quote', bubble: 'honey', text: l('"More...♡♡ More, more...♡♡♡"', '「もっと……♡♡ もっともっと……♡♡♡」') },
+        { kind: 'quote', bubble: 'honey', text: l('"I can keep going...♡♡ I have to finish this...♡"', '「まだやれるもん…♡♡ イかせないとっ♡」') },
+        { kind: 'quote', bubble: 'honey', text: l('(My head feels so foggy...)', '（頭がぼうっとして……）') },
       ],
       [FLAVOR_EVENTS.Card.Play]: [
         {
@@ -3213,7 +3213,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
   }),
 // ===================================================================
   countPrimes: defineCard({
-    name: l('Count the Primes…', '素数を数えて…'),
+    name: l('Count the Primes...', '素数を数えて…'),
 // ===================================================================
     rarity: 'uncommon',
     categories: ['utility', 'noMotion'],
@@ -3227,7 +3227,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
       [FLAVOR_EVENTS.Card.Play]: [
         {
           lines: [
-            { kind: 'quote', text: l('"(2, 3, 5, 7… Stay calm…!)"', '「（2、3、5、7……落ち着け、あたし……！）」') },
+            { kind: 'quote', text: l('"(2, 3, 5, 7... Stay calm...!)"', '「（2、3、5、7……落ち着け、あたし……！）」') },
           ],
         },
       ],

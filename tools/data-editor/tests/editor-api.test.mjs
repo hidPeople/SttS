@@ -24,6 +24,8 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     });
     await fs.cp(path.join(repo, 'src'), path.join(root, 'src'), { recursive: true });
     await fs.copyFile(path.join(repo, 'tsconfig.json'), path.join(root, 'tsconfig.json'));
+    await fs.mkdir(path.join(root,'assets/font'),{recursive:true});
+    await fs.writeFile(path.join(root,'assets/font/Kei_Ji-P.ttf'),'test font');
     await fs.mkdir(path.join(root,'assets/ui'),{recursive:true});
     for(const name of ['crayon-strokes.json','end-turn-brush.json','crayon-coverage.webp','menu-paper.webp'])
         await fs.copyFile(path.join(repo,'assets/ui',name),path.join(root,'assets/ui',name));
@@ -81,6 +83,9 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     for(const name of ['shared/crayonMaterial.js','assets/ui/crayon-strokes.json','assets/ui/end-turn-brush.json','assets/ui/crayon-coverage.webp','assets/ui/menu-paper.webp','models/renderResolution'])
         await checkModule(url+'/'+name);
     await checkModule(url + '/app.js');
+    for (const file of ['reaction-editor.js','reaction-labels.js','shared/reactionArt.js','models/reactionLayout','shared/fonts','shared/cardHover.js','data/ui'])
+        await checkModule(url+'/'+file);
+    assert.equal(await (await fetch(url+'/reaction-font.ttf')).text(),'test font');
     await checkModule(url + '/shared/portraitTouch.js');
     await checkModule(url + '/rule-editor.js');
     await checkModule(url + '/visual-settings.js');

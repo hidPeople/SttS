@@ -5,7 +5,7 @@
 
 会話ページで効果音を指定された場合だけ、02の登録効果音IDを配列で記載します。例は `se: ['footsteps', 'walk'], seDurationMs: 3000` です。複数音は同時に鳴ります。時間指定がなければ seDurationMs を省略します。文字送りでは止まらず、スキップ中は開始しません。
 
-このガイドはCONVERSATIONSの固定ページ列を作るためのものです。人物・日英規約は01-authoring-knowledge.md、既存会話IDは02-current-reference.mdを参照します。フレーバー生成ガイドを読む必要はありません。
+このガイドはCONVERSATIONSの固定ページ列を作るためのものです。人物・日英規約は01-authoring-knowledge.md、既存会話IDは `src/data/conversations.ts` の `CONVERSATIONS`を参照します。フレーバー生成ガイドを読む必要はありません。
 
 ## AIが決める項目
 
@@ -161,7 +161,7 @@ defeatConversations: [
 
 これは `src/data/eventBattles.ts` に入る別ブロックであり、会話ページには入れません。条件省略は常に一致するので末尾へ置きます。既存の他分岐を保持する依頼なら、提供された既存ブロックへ統合するか、新規挿入位置だけを示します。
 
-呼出し先にはintroConversationId、battleStartConversationId、beforeDrawEvents、victoryConversationIdもあります。通常戦闘の敵別敗北はCONVERSATION_EVENTSの同じ会話IDにdefeatEnemyIdを設定します。特殊敗北は代わりにdefeatWhenを指定し、敵の組み合わせ・状態・カード自傷を条件にできます。通常敗北の完了時に残す状態は会話本文から推測せず、指定がある場合に限りイベント情報のdefeatStatusesに設定します。部位感度は各部位のLv1とstacks=1を使い、実効LvのIDは直接指定しません。通常付与ではdefeatMarkを省略します。敗北刻印を指定された場合だけ、各部位のLv1または欲情Lv1（Horny）にstacks=1とdefeatMark=trueを設定します。付与に伴う地の文は本編末尾に加えず、同じイベント情報のdefeatFlavorに日英で指定します。本編を閉じてから別枠で表示され、回想には入りません。詳細は02・03の該当契約を確認します。
+呼出し先にはintroConversationId、battleStartConversationId、beforeDrawEvents、victoryConversationIdもあります。通常戦闘の敵別敗北はCONVERSATION_EVENTSの同じ会話IDにdefeatEnemyIdを設定します。特殊敗北は代わりにdefeatWhenを指定し、敵の組み合わせ・状態・カード自傷を条件にできます。通常敗北の完了時に残す状態は会話本文から推測せず、指定がある場合に限りイベント情報のdefeatStatusesに設定します。部位感度は各部位のLv1とstacks=1を使い、実効LvのIDは直接指定しません。通常付与ではdefeatMarkを省略します。敗北刻印を指定された場合だけ、各部位のLv1または欲情Lv1（Horny）にstacks=1とdefeatMark=trueを設定します。付与に伴う地の文は本編末尾に加えず、同じイベント情報のdefeatFlavorに日英で指定します。本編を閉じてから別枠で表示され、回想には入りません。詳細は02・03が示す実ファイルを確認します。
 
 一覧登録まで依頼された場合は、CONVERSATION_EVENTSへ次を追加できます。
 
@@ -181,91 +181,12 @@ afterDefeatExhaustion: { title: l('Too Exhausted', '力尽きて'), category: 'p
 
 ## 詳細仕様の扱い
 
-ページ型の任意項目、共通演出設定、操作、一覧、素材設定の詳しい仕様は02・03へ保存しています。通常生成では、このガイドの固定フォーマットを優先します。詳細資料に別の設定例があっても、それを理由に固定2欄を変更したり、任意項目を増やしたりしません。
+ページ型の任意項目、共通演出設定、操作、一覧、素材設定の詳しい仕様は02・03の索引から実ファイルを確認します。通常生成では、このガイドの固定フォーマットを優先します。詳細資料に別の設定例があっても、それを理由に固定2欄を変更したり、任意項目を増やしたりしません。
 
 <!-- official-example:start -->
 
-## 現行の正式記載例 prologueAfterBattle
+## 現行の記載例
 
-`src/data/conversations.ts` の `CONVERSATIONS.prologueAfterBattle` を、会話IDと全ページを含め原文のまま収録しています。日英本文・話者・順序・各設定値を変更していません。既存の正式文章とページ構成を参照するための例で、新しい本文や続きを追加する指示ではありません。
-
-原文には空文字以外の固定2欄、追加の設定項目があります。転載部分は修正せず保持しますが、新規生成では各ページの `portrait: '', background: ''` を優先します。原文の値や追加項目を新規ページへ自動転用しません。
-
-```ts
-  prologueAfterBattle: [
-    { speaker: 'quote', text: l(
-      '"...Haah♡ ...Haah♡ ............Haa...h♡"', 
-      '「……はぁっ♡ ……はぁっ♡ …………っはあ…っ♡」'), portrait: 'Succubus_prologue_Aftershocksgte3_1', background: 'background/Prison_cell.png' },
-    { speaker: 'narration', text: l(
-      'While being forced to cum again and again, \nthe succubus lost herself in draining the three men of their essence. \nBefore she knew it, she had fully recovered.', 
-      '何度もイかされながら、\nサキュバスは夢中で3人の男達から精気を吸いつくし、\n気が付くと完全に復活していた。'), portrait: 'Succubus_prologue_Aftershocksgte3_1', background: 'background/Prison_cell.png' },
-    { speaker: 'quote', text: l(
-      '"This is the first time I\'ve absorbed this much... Could this be... the Lewd God\'s power?"', 
-      '「あたし…こんなに吸ったの初めて……もしかしてこれって……淫神さまの力なの？」'), portrait: 'Succubus_prologue_Aftershocksgte3_hover_novel_1', background: 'background/Prison_cell.png' },
-    { speaker: 'user', text: l(
-      '<<--I have temporarily granted you a portion of my power-->>', 
-      '≪――貴様に一時的に我が力を与えた――≫'), portrait: 'Succubus_prologue_Aftershocksgte3_hover_novel_1', background: 'background/Prison_cell.png', backgroundDim: 0.6 },
-    { speaker: 'quote', text: l(
-      '"Wah! Straight into my head again!? ...That feels so weird~"', 
-      '「わわっ、また頭の中に直接っ！？ ……変な感じ～」'), portrait: 'Succubus_prologue_hover_1', background: 'background/Prison_cell.png' },
-    { speaker: 'quote', text: l(
-      '"Hey~ God~ Please! Won\'t you help me get out of here...?"', 
-      '「ねぇ～神さま～、お願いっ！ ここから出るの、手伝ってくれたりとか……しない？」'), portrait: 'Succubus_prologue_Hunger_hover_1', background: 'background/Prison_cell.png' },
-    { speaker: 'user', text: l(
-      '<<--Any further aid requires a demon\'s contract. Accept the curse into your body...-->>', 
-      '≪――これ以上は悪魔の契約が必要だ。その身に呪いを受け入れ…――≫'), portrait: 'Succubus_prologue_idle_1', background: 'background/Prison_cell.png', backgroundDim: 0.6 },
-    { speaker: 'quote', text: l(
-      '"Hmm, I don\'t really get it, but please! It\'ll make me stronger, right?"', 
-      '「う～ん、よくわかんないけどお願い！強くなれるんでしょっ？」'), portrait: 'Succubus_prologue_hover_2', background: 'background/Prison_cell.png' },
-    { speaker: 'user', text: l(
-      '<<--............Confirmed. I shall inscribe the Contract\'s Lewd Crest-->>', 
-      '≪――…………確認した。契約の淫紋を刻印する――≫'), portrait: 'Succubus_prologue_hover_2', background: 'background/Prison_cell.png', backgroundDim: 0.6 },
-    { speaker: 'quote', text: l(
-      '"...Nn♡ Something\'s... deep in my belly... feels weird..."', 
-      '「…んっ♡ なんか……お腹の奥がっ……へん…」'), portrait: '', background: 'event/prologue_inmon1.png' },
-    { speaker: 'narration', text: l(
-      'Ignoring the succubus\'s will, her body suddenly reaches climax, convulsing and twitching violently.', 
-      'サキュバスの意志を無視して、唐突に身体が絶頂を迎え、びくびくと痙攣する。'), portrait: '', background: 'event/prologue_inmon1a.png',
-      backgroundTransition: { type: 'flash', duration: 1000, shakeStartMs: 440, shakeDurationMs: 625, showText: false } },
-    { speaker: 'narration', text: l(
-      'At the same time, her lower abdomen begins to glow faintly.', 
-      '同時に下腹部が淡く輝き始めた。'), portrait: '', background: 'event/prologue_inmon1a.png' },
-    { speaker: 'quote', text: l(
-      '"——What is this♡ I\'m cumming......~~~~♡♡♡"', 
-      '「――なにっこれ♡、あたし、イって……～～～～っ♡♡♡」'), portrait: '', background: 'event/prologue_inmon2.png',
-      backgroundTransition: { type: 'radial', duration: 1000, originX: 0.37, originY: 0.8, feather: 0.16, showText: false, shakeStartMs: 610, shakeDurationMs: 723, shakePattern: 'tremble' } },
-    { speaker: 'quote', text: l(
-      '"...♡ ...Haah♡ ............Haah♡"', 
-      '「……っ♡ ……はぁっ♡ …………はぁっ♡」'), portrait: '', background: 'event/prologue_inmon3.png',
-      backgroundTransition: { type: 'flash', duration: 1800, shakeStartMs: 792, shakeDurationMs: 1125, showText: false } },
-    { speaker: 'user', text: l(
-      '<<--It seems your body could not withstand the inscription of the crest-->>', 
-      '≪――淫紋の刻印に身体が耐えられなかったようだ――≫'), portrait: '', background: 'event/prologue_inmon3.png', backgroundDim: 0.6 },
-    { speaker: 'quote', text: l(
-      '"♡ You never told me about this! ...And what\'s with these clothes!?"', 
-      '「っ♡ こんなの、聞いてないよっ！……それにこの服、これは何！？」'), portrait: '', background: 'event/prologue_inmon4.png' },
-    { speaker: 'narration', text: l(
-      'The moment her body climaxed on its own, a deep ache spread from her womb, heat flooding her entire body.', 
-      '身体が勝手に絶頂をむかえると、子宮が疼き火照りが全身に広がっていった。'), portrait: '', background: 'event/prologue_inmon4.png' },
-    { speaker: 'narration', text: l(
-      'Apparently, with her powers as a succubus heightened, she had gained the ability to manifest the clothing she desired.', 
-      '――話によると、どうやらサキュバスとしての力が高まったことにより、自身が望んだ衣装を再現できるようになったらしい。'), portrait: '', background: 'event/prologue_inmon4.png' },
-    { speaker: 'user', text: l(
-      '<<--The curse will strengthen with every climax. Be warned-->>', 
-      '≪――絶頂を重ねる毎に呪いは強化される。注意せよ――≫'), portrait: '', background: 'event/prologue_inmon4.png', backgroundDim: 0.6 },
-    { speaker: 'quote', text: l(
-      '".........Nn? ...??"', 
-      '「…………ん？ ……？？」'), portrait: '', background: 'event/prologue_inmon5.png' },
-    { speaker: 'user', text: l(
-      '<<--I shall directly control your actions from now on-->>', 
-      '≪――汝の行動は私が直々に制御しよう――≫'), portrait: '', background: 'event/prologue_inmon5.png', backgroundDim: 0.6 },
-    { speaker: 'quote', text: l(
-      '".........Nnah? ...Does that mean I\'m being controlled?"', 
-      '「…………んあ？ ……それって操られてるって言うんじゃ」'), portrait: '', background: 'event/prologue_inmon5.png' },
-    { speaker: 'quote', text: l(
-      '"......"', 
-      '「……」'), portrait: '', background: 'event/prologue_inmon5.png', backgroundDim: 0.8 },
-  ],
-```
+[src/data/conversations.ts](../../src/data/conversations.ts) の `CONVERSATIONS.prologueAfterBattle` を開き、日英の本文・条件・並び順を確認してください。新規作成時の表記は共通設定とこのガイドに従います。
 
 <!-- official-example:end -->

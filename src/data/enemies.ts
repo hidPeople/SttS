@@ -608,13 +608,13 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
             {
               conditions: [condition('playerState', 'has', { playerState: 'Gagged' })],
               lines: [
-                { kind: 'quote', text: l('"(Ugh… I\'m covered in slime…)"', '「（うぇえ……体がスライムまみれ……）」') },
+                { kind: 'quote', text: l('"(Ugh... I\'m covered in slime...)"', '「（うぇえ……体がスライムまみれ……）」') },
               ],
             },
             {
               lines: [
                 { kind: 'narration', text: l('{enemy} leaps at {player}, scattering mucus.', '{enemy}が粘液を撒き散らしながら{player}へ飛びついてくる。') },
-                { kind: 'quote', text: l("\"Ugh… I'm covered in slime…\"", '「うぇえ……体がスライムまみれ……」') },
+                { kind: 'quote', text: l("\"Ugh... I'm covered in slime...\"", '「うぇえ……体がスライムまみれ……」') },
               ],
             },
           ],
@@ -630,13 +630,13 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
             {
               conditions: [condition('playerState', 'has', { playerState: 'Gagged' })],
               lines: [
-                { kind: 'quote', text: l('"(Eek… it’s still moving)"', '「（ひぃ……まだ動いてる……）」') },
+                { kind: 'quote', text: l('"(Eek... it’s still moving)"', '「（ひぃ……まだ動いてる……）」') },
               ],
             },
             {
               lines: [
                 { kind: 'narration', text: l('{enemy} pours writhing mucus over {player}.', '{enemy}が蠢く粘液を{player}へ浴びせてくる。') },
-                { kind: 'quote', text: l("\"Eek… it’s still moving\"", '「ひぃ……まだ動いてる……」') },
+                { kind: 'quote', text: l("\"Eek... it’s still moving\"", '「ひぃ……まだ動いてる……」') },
               ],
             },
           ],
@@ -916,12 +916,12 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
             {
               conditions: [condition('playerState', 'has', { playerState: 'Gagged' })],
               lines: [
-                { kind: 'quote', text: l('"(Ugh… I\'m covered in slime…)"', '「（うぇえ……体がスライムまみれ……）」') },
+                { kind: 'quote', text: l('"(Ugh... I\'m covered in slime...)"', '「（うぇえ……体がスライムまみれ……）」') },
               ],
             },
             {
               lines: [
-                { kind: 'quote', text: l("\"Ugh… I'm covered in slime…\"", '「うぇえ……体がスライムまみれ……」') },
+                { kind: 'quote', text: l("\"Ugh... I'm covered in slime...\"", '「うぇえ……体がスライムまみれ……」') },
                 { kind: 'narration', text: l('{enemy} leaps at {player}, scattering aphrodisiac mucus.', '{enemy}が媚毒の粘液を撒き散らしながら{player}へ飛びついてくる。') },
               ],
             },

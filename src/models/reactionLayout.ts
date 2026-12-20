@@ -1,3 +1,13 @@
+import type { ReactionBubble } from './types';
+
+export type Reaction = { text: string; speech: boolean; bubble: ReactionBubble };
+export function reactionLine(bubble: ReactionBubble, line: string): Reaction {
+  // The log may also put quotation marks around a thought.
+  const value = line.trim().replace(/^(?:「([\s\S]*)」|"([\s\S]*)")$/, '$1$2').trim();
+  const thought = /^(?:（[\s\S]*）|\([\s\S]*\))$/.test(value);
+  return { bubble, speech: !thought, text: thought ? value.slice(1, -1).trim() : value };
+}
+
 // Penalize awkward breaks, especially inside a word or a run of punctuation.
 function penalty(a: string, b: string) {
   if (/^[、。！？!?…♡」）)っゃゅょー.,]/u.test(b) || /[「（(]/u.test(a)) return 500;

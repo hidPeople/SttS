@@ -105,7 +105,17 @@ export async function textStudio(o) {
             const title=terms?pair(child(node,'name'),'用語名'):()=>key;
             const body=pair(terms?child(node,'description'):node,terms?'Tips本文':'表示文',terms||group==='CARD_EFFECT_TEXT');
             if(!list.childElementCount)list.append(o.detail(node,key));
-            paint=()=>paper.replaceChildren(el('strong',title()),el('p',body()||'（直接編集できる文章がありません）'));
+            let conditions;
+            if(terms&&key==='Aroused'){
+                o.api('definition-preview',{group,entry:key,initial:true}).then(result=>{
+                    conditions=result;paint();
+                }).catch(()=>{paper.title='興奮状態の条件を取得できませんでした';});
+            }
+            paint=()=>{
+                const bullets=conditions?.[lang]?.split('\n').filter(s=>/^(・|• )/.test(s)).join('\n');
+                const text=body()?.replace('{stateConditions}',()=>bullets||'{stateConditions}');
+                paper.replaceChildren(el('strong',title()),el('p',text||'（直接編集できる文章がありません）'));
+            };
             paint();
         }
     }

@@ -479,7 +479,15 @@ const server = http.createServer(async (req, res) => {
             res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});
             res.end(url.pathname==='/models/renderResolution'?'export const renderScale=1':'export default '+JSON.stringify('/asset?name='+path.basename(url.pathname)));return;
         }
+        if (url.pathname === '/reaction-font.ttf') {
+            res.writeHead(200, { 'Content-Type': 'font/ttf' });
+            res.end(await fs.readFile(path.join(root, 'assets/font/Kei_Ji-P.ttf')));
+            return;
+        }
         const sharedModules = {
+            '/shared/reactionArt.js':'src/ui/reactionArt.ts',
+            '/shared/fonts':'src/ui/fonts.ts',
+            '/models/reactionLayout':'src/models/reactionLayout.ts',
             '/shared/crayonMaterial.js':'src/ui/crayonMaterial.ts',
             '/shared/battlePresentation.js': 'src/models/battlePresentation.ts',
             '/shared/encounter.js': 'src/models/encounter.ts',
@@ -601,6 +609,7 @@ const server = http.createServer(async (req, res) => {
         allowed['/conversation-audio.js'] = ['conversation-audio.js','text/javascript'];
         allowed['/voice-review.js'] = ['voice-review.js', 'text/javascript'];
         allowed['/voice-segments.js'] = ['voice-segments.js', 'text/javascript'];
+        for (const name of ['reaction-editor.js','reaction-labels.js']) allowed['/'+name]=[name,'text/javascript'];
         allowed['/text-studio.js'] = ['text-studio.js', 'text/javascript'];
         allowed['/inspection.js'] = ['inspection.js','text/javascript'];
         allowed['/inspection-stage.js'] = ['inspection-stage.js','text/javascript'];

@@ -8,8 +8,8 @@ import ts from 'typescript';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
 const guideFiles = ['01-authoring-knowledge.md', '04-flavor-guide.md', '05-conversation-guide.md'];
-const knowledge = guideFiles.map(file => read(`docs/ai-authoring/${file}`)).join('\n');
-const reference = read('docs/ai-authoring/02-current-reference.md');
+import {execFileSync} from 'node:child_process';
+execFileSync(process.execPath, ['tools/docs/generate-authoring-reference.mjs','--check'],{cwd:root});
 const sf = ts.createSourceFile('types.ts', read('src/models/types.ts'), ts.ScriptTarget.Latest, true);
 const contracts = new Map(sf.statements.filter(s => s.name).map(s => [s.name.getText(sf), s]));
 const kinds = contracts.get('ConditionKind').type.types.map(t => t.literal.text);
@@ -21,20 +21,10 @@ for (const st of sf.statements) if (ts.isVariableStatement(st)) for (const d of 
     for (const event of group.initializer.properties) events.push(`${group.name.getText(sf)}.${event.name.getText(sf)}`);
   }
 }
-const missing = [
-  ...events.filter(e => !knowledge.includes(`| ${e} |`)),
-  ...kinds.filter(k => !knowledge.includes(`| \`${k}\` |`)),
-  ...statuses.filter(s => !reference.includes(`| \`${s}\` |`)),
-];
-if (missing.length) throw new Error(`Missing documented contracts: ${missing.join(', ')}`);
-
 const snippets = guideFiles.flatMap(file => {
   const content = read(`docs/ai-authoring/${file}`);
-  const officialStart = content.indexOf('<!-- official-example:start -->');
-  const officialEnd = content.indexOf('<!-- official-example:end -->');
   return [...content.matchAll(/```ts\n([\s\S]*?)```/g)].map(m => ({
     code: m[1].trimStart(),
-    official: officialStart >= 0 && m.index > officialStart && m.index < officialEnd,
   }));
 });
 const prelude = `import { text as l } from '../models/localization';
@@ -44,8 +34,7 @@ import type { ConversationPage, ConversationEventMetadata } from './conversation
 import type { EventBattleDefinition } from './eventBattles';\n`;
 const virtual = new Map();
 let checkedPages = 0;
-let officialExamples = 0;
-for (const [index, { code, official }] of snippets.entries()) {
+for (const [index, { code }] of snippets.entries()) {
   let wrapped;
   if (code.startsWith('import ')) wrapped = code;
   else if (code.startsWith('l(')) wrapped = prelude + code;
@@ -73,9 +62,7 @@ for (const [index, { code, official }] of snippets.entries()) {
     }
     ts.forEachChild(node, checkPage);
   }
-  // Exact official copies keep their original field values; still type-check them.
-  if (official) officialExamples++;
-  else checkPage(parsed);
+  checkPage(parsed);
   virtual.set(path.join(root, 'src/data', `__authoring_example_${index + 1}.ts`), wrapped);
 }
 const configFile = ts.readConfigFile(path.join(root, 'tsconfig.json'), ts.sys.readFile);
@@ -100,5 +87,5 @@ if (diagnostics.length) {
   }));
   process.exitCode = 1;
 } else {
-  console.log(`OK: ${events.length} events, ${kinds.length} conditions, ${statuses.length} statuses, ${snippets.length} typed examples (${officialExamples} official copies), ${checkedPages} pages with fixed empty fields`);
+  console.log(`OK: ${events.length} events, ${kinds.length} conditions, ${statuses.length} statuses, ${snippets.length} typed examples, ${checkedPages} pages with fixed empty fields`);
 }

@@ -22,6 +22,18 @@ function setup(id, enemyId='grunt') {
 function options(ctx, opts = {}) {
   return m.reactionOptions(ctx, {event:'card', display:t=>t.ja, ...opts});
 }
+test('Fever Drive uses Aroused for availability, rejection and hover flags',()=>{
+  const ctx=setup('feverPiston');
+  const playable=()=>m.evaluateConditions(ctx.card.conditions,ctx);
+  ctx.player.addStatus('Aftershocks',2);
+  assert.equal(playable(),false);
+  assert.ok(m.reactionFlags(ctx,{event:'card',blocked:'condition'}) instanceof Set);
+  assert.equal(options(ctx,{blocked:'condition'})[0].text,'あたしそんなことしないよ！');
+  ctx.player.ep=ctx.player.effectiveMaxEp*0.8;
+  assert.equal(playable(),true);
+  assert.ok(m.reactionFlags(ctx,{event:'card'}).has('Aroused'));
+});
+
 test('quoted thoughts from touch logs and speech with an aside', () => {
   assert.deepEqual(m.reactionLine('cloud','「（……ん…？）」'), {bubble:'cloud',speech:false,text:'……ん…？'});
   assert.equal(m.reactionLine('milk','「むぐぅ…(できないよぉ)」').speech, true);
@@ -72,6 +84,7 @@ test('all routes have data, bilingual quotes respect line count and minimum size
   for (const row of Object.values(m.REACTION_TABLES).flat()) {
     styles.add(row.bubble);
     for (const t of [...row.quotes,...row.gagged??[]]) {
+      assert.doesNotMatch(t.en,/…/u);
       const [ja,en]=[t.ja,t.en].map(s=>m.reactionLine(row.bubble,s));
       assert.equal(ja.speech,en.speech,ja.text);
       for (const line of [ja,en]) {

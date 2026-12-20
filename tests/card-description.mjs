@@ -14,6 +14,19 @@ const l = (en, ja = en) => ({ en, ja });
 const text = (rows) => rows.flat().map(s => s.text).join('');
 const make = (options) => defineCard({ name: l('Test'), rarity: 'common', categories: ['utility'], cost: 0, ...options });
 
+test('Fever Drive links its actual Aroused condition and lists the qualifying alternatives', () => {
+  assert.equal(cards.feverPiston.conditions[0].playerState, 'Aroused');
+  for(const lang of ['ja','en']) {
+    const parts = lines(cards.feverPiston,lang).flat();
+    assert.equal(parts.find(s => s.term === 'Aroused')?.text, lang === 'ja' ? '興奮状態' : 'Aroused');
+    const tip = cardTermDescription('Aroused',false,lang);
+    assert.match(tip,/80%/);
+    assert.doesNotMatch(tip,/Aftershocks|絶頂余韻|\{stateConditions\}/);
+    for (const id of ['Horny','InHeat','Frustrated','DesperateToCum','TurnedOn','Aphrodisiac'])
+      assert.ok(tip.includes(STATUS_DESCRIPTIONS[id].name[lang]), id);
+  }
+});
+
 test('Count the Primes links the hold rules and Motionless keyword in both languages', () => {
   for (const lang of ['ja','en']) {
     const parts = lines(cards.countPrimes, lang).flat();

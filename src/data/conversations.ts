@@ -71,7 +71,7 @@ export interface ConversationEventMetadata {
 export const CONVERSATIONS: Record<string, ConversationPage[]> = {
   inheritanceStart: [
     { speaker: 'quote', text: l(
-      '"Ugh… That was awful… I can’t let them catch me again!"',
+      '"Ugh... That was awful... I can’t let them catch me again!"',
       '「ううぅ……酷い目にあった……。もう捕まらないようにしないと！」') },
   ],
   prologueBeforeBattle: [

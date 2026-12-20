@@ -102,6 +102,14 @@ export function renderer(program,root,group,entry,node) {
 }
 
 export function definitionPreview(program,root,{group,entry,node,count=0}) {
+  if(group==='CARD_SYSTEM_TERMS'){
+    const {load,sources}=renderer(program,root);
+    if(!Object.hasOwn(sources.cardText.CARD_SYSTEM_TERMS,entry))throw Error('用語を選択してください。');
+    const {cardTermDescription}=load('cardDescription');
+    const data={};
+    for(const lang of ['ja','en'])data[lang]=cardTermDescription(entry,false,lang);
+    return data;
+  }
   if(!['CARD_DEFINITIONS','RELIC_DEFINITIONS','STATUS_DESCRIPTIONS'].includes(group))throw Error('対象の定義を選択してください。');
   const {cards,statuses,relics,load,tipCatalog}=renderer(program,root,group,entry,node);
   const cardView=load('cardDescription');
@@ -109,7 +117,13 @@ export function definitionPreview(program,root,{group,entry,node,count=0}) {
     if(!Object.hasOwn(cards,entry))throw Error('カードを選択してください。');
     const card={...cards[entry],id:entry};
     if(!card.effects || card.effects.some(e=>!e || typeof e.amount!=='number'))throw Error('プレビューで解釈できない効果の式があります。リテラル値・四則演算・effect()が対応対象です。');
-    return {ja:cardView.cardDescriptionLines(card,'ja'),en:cardView.cardDescriptionLines(card,'en'),issues:cardView.cardTextIssues(card)};
+    const result={ja:cardView.cardDescriptionLines(card,'ja'),en:cardView.cardDescriptionLines(card,'en'),issues:cardView.cardTextIssues(card)};
+    for(const lang of ['ja','en']){
+      for(const segment of result[lang].flat()){
+        if(segment.term==='Aroused')segment.tip=cardView.cardTermDescription(segment.term,false,lang);
+      }
+    }
+    return result;
   }
   const status=group==='STATUS_DESCRIPTIONS',registry=status?statuses:relics;
   if(!Object.hasOwn(registry,entry))throw Error('対象データを選択してください。');

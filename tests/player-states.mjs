@@ -71,12 +71,15 @@ test('Breathless combines continuous-orgasm states with high Aftershocks', () =>
   player.statuses.clear(); player.addStatus('OrgasmsHell'); assert.equal(state('Breathless'), true);
 });
 
-test('Aroused accepts EP, arousal statuses, and only Aftershocks 1 through 9', () => {
+test('Aroused accepts 80% EP or any qualifying status, never Aftershocks alone', () => {
   const { player, state } = setup();
-  player.ep = player.effectiveMaxEp * 0.75; assert.equal(state('Aroused'), true);
-  player.ep = 0; player.addStatus('Aftershocks', 1); assert.equal(state('Aroused'), true);
+  player.ep = player.effectiveMaxEp * 0.79; assert.equal(state('Aroused'), false);
+  player.ep = player.effectiveMaxEp * 0.80; assert.equal(state('Aroused'), true);
+  player.ep = 0; player.addStatus('Aftershocks', 1); assert.equal(state('Aroused'), false);
   player.addStatus('Aftershocks', 9); assert.equal(state('Aroused'), false);
-  player.statuses.clear(); player.addStatus('DesperateToCum'); assert.equal(state('Aroused'), true);
+  for (const id of ['Horny','InHeat','Frustrated','DesperateToCum','TurnedOn','Aphrodisiac']) {
+    player.statuses.clear(); player.addStatus(id); assert.equal(state('Aroused'), true, id);
+  }
 });
 
 test('Gagged accepts enemy insertion or intrusion at M and supports notHas', () => {

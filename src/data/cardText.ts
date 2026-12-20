@@ -16,6 +16,7 @@ export const CARD_SYSTEM_TERMS = {
   charmActions: { name: l('Charm actions', '誘惑時の行動'), description: l('Actions vary by enemy. Many try to arouse you through penetration or intrusion, or hold you in place.', '敵によって異なる。挿入や侵入で快感を与えたり、こちらの体を拘束したりする敵が多い。') },
   bindingActions: { name: l('Binding actions', '拘束時の行動'), description: l('Actions vary by enemy. Many use powerful moves while holding you in place.', '敵によって異なる。強力な行動をとる敵が多い。') },
   multipleOrgasmStates: { name: l('Multiple-orgasm state', '連続絶頂系'), description: l('Any of the following statuses:\n{groupStatuses}', '次のいずれかの状態。\n{groupStatuses}') },
+  Aroused: { name: l('Aroused', '興奮状態'), description: l('Any of the following applies:\n{stateConditions}', '次のいずれかを満たしている状態。\n{stateConditions}') },
   insertion: { name: l('Insertion', '挿入中'), description: l('An enemy has one of the following statuses:\n{groupStatuses}', '敵に次のいずれかが付与されている状態。\n{groupStatuses}') },
   intrusion: { name: l('Intrusion', '侵入中'), description: l('An enemy has one of the following statuses:\n{groupStatuses}', '敵に次のいずれかが付与されている状態。\n{groupStatuses}') },
   mucosalContact: { name: l('Mucosal contact', '粘膜接触'), description: l('1. While the enemy has any of these statuses:\n{contactStatuses}.\n\n2. When a card deals damage or gives Pleasure to an enemy and also stimulates your {contactParts}.', '① 敵に次のいずれかが付与されている間。\n{contactStatuses}\n\n② カードで敵にダメージか快感値を与え、その反動で自身の{contactParts}のいずれかに快感値を受けるとき。') },

@@ -96,7 +96,7 @@ export function ruleEditor(host,{model,node,group,entry,catalog,api,write,save,d
             for(const line of result[lang]){
                 const p=el('div');for(const s of line){
                     const t=el(s.bold?'b':'span',s.text);if(s.color)t.style.color=s.color;
-                    if(s.term)t.className='rule-term';p.append(t);
+                    if(s.term)t.className='rule-term';if(s.tip)t.title=s.tip;p.append(t);
                 }output.append(p);
             }
         }else{

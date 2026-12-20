@@ -186,10 +186,11 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
 
-関連する型: [BattleLogKind](reference-types.md#battlelogkind) / [LocalizedText](reference-types.md#localizedtext) / [ConditionDefinition](reference-types.md#conditiondefinition)
+関連する型: [ReactionBubble](reference-types.md#reactionbubble) / [BattleLogKind](reference-types.md#battlelogkind) / [LocalizedText](reference-types.md#localizedtext) / [ConditionDefinition](reference-types.md#conditiondefinition)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
+| <code>bubble</code> | 任意 | <code>ReactionBubble</code> | card.hover の枠。引用符は台詞、丸括弧は思考。 |
 | <code>kind</code> | 必須 | <code>BattleLogKind</code> |  |
 | <code>text</code> | 必須 | <code>LocalizedText</code> | LocalizedText（l(en, ja)） |
 | <code>conditions</code> | 任意 | <code>ConditionDefinition[]</code> | ConditionDefinition[]（AND）。個々の抽選候補を絞るAND条件。省略時は候補に残す。 |
@@ -221,6 +222,51 @@
 関連する型: [BattleFlavorEvent](reference-types.md#battleflavorevent) / [BattleFlavorEntry](reference-types.md#battleflavorentry)
 
 <code>Partial&lt;Record&lt;BattleFlavorEvent, BattleFlavorEntry[]&gt;&gt;</code>
+
+## ReactionBubble
+
+定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](editor.md)
+
+<code>'cloud' &#124; 'wing' &#124; 'milk' &#124; 'heart' &#124; 'honey' &#124; 'memo' &#124; 'pant' &#124; 'dizzy' &#124; 'pulse'</code>
+
+## ReactionFlag
+
+定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](editor.md)
+
+関連する型: [PlayerState](reference-types.md#playerstate) / [EnemyTrait](reference-types.md#enemytrait) / [CardCategory](reference-types.md#cardcategory)
+
+<code>PlayerState &#124; EnemyTrait &#124; CardCategory &#124; 'DesperateToCum' &#124; 'Frustrated' &#124; 'MultipleOrgasmsTorture' &#124; 'held' &#124; 'willPeak' &#124; 'enemyHp' &#124; 'enemyEp' &#124; 'selfEp' &#124; 'hold' &#124; 'escape' &#124; 'charm' &#124; 'energy' &#124; 'paidAftershocks' &#124; 'cravingLock' &#124; 'boundLock' &#124; 'mouthLock' &#124; 'connectionLock' &#124; 'arousalLock'</code>
+
+## ReactionTable
+
+定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](editor.md)
+
+<code>'idle' &#124; 'portrait' &#124; 'blocked' &#124; 'exhaustion' &#124; 'craving' &#124; 'remedy' &#124; 'escape' &#124; 'focus' &#124; 'damage' &#124; 'enemyEp' &#124; 'bothEp' &#124; 'selfEp' &#124; 'hold' &#124; 'utility' &#124; 'physiology' &#124; 'charm'</code>
+
+## ReactionRule
+
+定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](editor.md)
+
+関連する型: [ReactionFlag](reference-types.md#reactionflag) / [ConditionDefinition](reference-types.md#conditiondefinition) / [ReactionBubble](reference-types.md#reactionbubble) / [LocalizedText](reference-types.md#localizedtext)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>when</code> | 任意 | <code>ReactionFlag[]</code> |  |
+| <code>conditions</code> | 任意 | <code>ConditionDefinition[]</code> | ConditionDefinition[]（AND） |
+| <code>bubble</code> | 必須 | <code>ReactionBubble</code> |  |
+| <code>quotes</code> | 必須 | <code>LocalizedText[]</code> |  |
+| <code>gagged</code> | 任意 | <code>LocalizedText[]</code> |  |
+
+## ReactionRoute
+
+定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](editor.md)
+
+関連する型: [ReactionFlag](reference-types.md#reactionflag) / [ReactionTable](reference-types.md#reactiontable)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>when</code> | 必須 | <code>ReactionFlag[]</code> |  |
+| <code>tables</code> | 必須 | <code>ReactionTable[]</code> |  |
 
 ## ConditionDefinition
 

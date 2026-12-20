@@ -12,13 +12,14 @@ const chapters = {
   cardCategories: 'cards', cards: 'cards', cardText: 'cards', cardTacticsUi: 'cards', cardAppearance: 'assets', characterPortraits: 'assets',
   conversationAppearance: 'presentation', conversations: 'events', conversationTransitions: 'events',
   effectBuilders: 'effects', enemies: 'combatants', enemySprites: 'assets', eventBattles: 'events', epPresentation: 'presentation',
-  ruleTipText: 'combatants', intentPools: 'combatants', flavorCatalog: 'effects', player: 'combatants', playerStates: 'effects', portraitFactors: 'assets', portraitTouch: 'presentation', rarities: 'combatants',
+  ruleTipText: 'combatants', intentPools: 'combatants', flavorCatalog: 'effects', reactions: 'editor', player: 'combatants', playerStates: 'effects', portraitFactors: 'assets', portraitTouch: 'presentation', rarities: 'combatants',
   relics: 'combatants', sprites: 'assets', statuses: 'combatants', tutorialTips: 'events', ui: 'presentation',
 };
 const printer = ts.createPrinter({ removeComments: true });
 const typeText = (node, sf) => printer.printNode(ts.EmitHint.Unspecified, node, sf);
 const runtimeOnly = new Set(['BattleEventContext', 'PlayerEpDamageRecord', 'CardDefinition', 'RelicDefinition', 'CardInstance', 'EnemyIntent', 'CharacterPortraitDefinition']);
 const chapterForType = name => {
+  if (/^Reaction/.test(name)) return 'editor';
   if (/^(Bgm|Voice|Sound)/.test(name)) return 'audio';
   if (/Portrait|Sprite|CardArtwork|CardRarityFinish/.test(name)) return 'assets';
   if (/ConversationTheme|ConversationDesign|Crayon|CardTextRender|CardTextResolution|BattleBackground|BattleEntrance|EpHeartEffect/.test(name)) return 'presentation';

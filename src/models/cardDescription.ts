@@ -1,6 +1,7 @@
 import { valueColors, valueExplanation, type ValueEffect, type ValueKind } from './effectValue';
 import { damageDetails, type DamageTrace } from './damageTrace';
 import { triggerTipLines } from './triggerTips';
+import { PLAYER_STATE_CONDITIONS } from '../data/playerStates';
 import { TIP_STATUS_GROUPS } from '../data/ruleTipText';
 import { STATUS_DESCRIPTIONS, TIP_CATALOG } from '../data/statuses';
 import { CARD_DEFINITIONS } from '../data/cards';
@@ -55,6 +56,23 @@ export function cardTermDescription(term: CardTerm, carryBlock = false, language
   if (!isCardSystemTerm(term)) return statusTipDescription(term as StatusEffect, language, text => localizeGameText(text, language, undefined, consumptionBonus), owner, undefined, undefined, eventBattleId);
   const definition = CARD_SYSTEM_TERMS[term];
   let description = term === 'block' && carryBlock ? CARD_BLOCK_CARRY_DESCRIPTION : definition.description;
+  if (term === 'Aroused') {
+    const ja = language === 'ja';
+    const explain = (c: ConditionDefinition) => {
+      if (c.kind === 'status' && c.operator === 'has') {
+        const names = (c.statuses ?? (c.status ? [c.status] : [])).map(id => localizeGameText(STATUS_DESCRIPTIONS[id].name, language));
+        return ja ? names.join('、') + (names.length > 1 ? 'のいずれか' : '') + 'が付与されている' : names.join(' or ');
+      }
+      if (c.kind === 'epPercent') {
+        const op = localizeGameText(CARD_CONDITION_OPERATORS[c.operator], language);
+        return ja ? `快感値が最大EPの${c.value}%${op}` : `EP ${op} ${c.value}% of max EP`;
+      }
+      return conditionText(c, language).map(s => s.text).join('');
+    };
+    const stateConditions = PLAYER_STATE_CONDITIONS[term].anyOf.map(row =>
+      (ja ? '・' : '• ') + row.map(explain).join(ja ? '、かつ' : ' and ')).join('\n');
+    description = localizeGameText(description, language, { stateConditions });
+  }
   const group = TIP_STATUS_GROUPS.find(group => group.term === term);
   if (group) {
     const bullet = language === 'ja' ? '・' : '• ';
@@ -323,6 +341,9 @@ export function cardDescriptionLines(card: CardDefinition, language: Language = 
   }
   const conditionLines = card.conditions.map(condition => {
     if(condition.kind === 'cardsPlayedThisTurn' && condition.operator === 'eq' && condition.value === 0) return fill(CARD_TEXT_PHRASES.turnStart, {});
+    if (condition.kind === 'playerState' && condition.operator === 'has' && condition.playerState === 'Aroused') {
+      return fill(CARD_TEXT_PHRASES.groupedConnectionRequired, { parts: term(condition.playerState) });
+    }
     return fill(CARD_TEXT_PHRASES.condition, { value: conditionText(condition, language) });
   });
   const groups: Record<CardTextSection, CardTextSegment[][]> = {

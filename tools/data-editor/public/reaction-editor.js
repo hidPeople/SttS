@@ -1,0 +1,335 @@
+import { draftBadge } from './draft-badge.js';
+import { literal } from './sprite-values.js';
+import { child, lineText } from './conversation-fields.js';
+import { reactionGroups, reactionStyles, reactionTables, reactionSettings, reactionWhen } from './reaction-labels.js';
+
+function el(tag,text='',cls=''){
+    const node=document.createElement(tag);
+    node.className=cls;node.textContent=text;
+    return node;
+}
+function button(label,fn,active=false){
+    const b=el('button',label,active?'primary':'');
+    b.type='button';b.onclick=fn;
+    return b;
+}
+const unwrap=n=>n?.kind==='wrap'?unwrap(n.inner):n;
+const items=(n,key)=>child(n,key)?.items??[];
+const tableGroup='REACTION_TABLES',routeGroup='REACTION_ROUTES',settings='REACTION_UI';
+let assets;
+async function loadArt(){
+    const [art,layout,images]=await Promise.all([
+        import('/shared/reactionArt.js'),import('/models/reactionLayout'),
+        Promise.all(['crayon-coverage.webp','menu-paper.webp'].map(async name=>{
+            const image=new Image();image.src='/asset?name='+name;await image.decode();return image;
+        })),
+        new FontFace('KeiJi','url("/reaction-font.ttf")').load().then(face=>document.fonts.add(face)),
+    ]);
+    return {...art,...layout,images};
+}
+
+export function reactionCards(data){
+    const definitions=unwrap(data.declarations.find(d=>d.name==='CARD_DEFINITIONS')?.node);
+    const cards=[];
+    for(const {key:id,node} of (definitions?.args?.[0]??definitions)?.entries??[]){
+        const def=unwrap(node.args?.[0]??node);
+        const pool=items(child(def,'flavors'),'card.hover').flatMap(row=>child(row,'lines')?.items??[row])
+            .filter(line=>child(line,'kind')?.value==='quote');
+        if(pool.length)cards.push({id,name:lineText(child(def,'name')).ja?.value??id,pool});
+    }
+    return cards;
+}
+
+export function reactionEditor(form,o){
+    const {model,group,entry,goGroup}=o;
+    const root=name=>unwrap(model.declarations.find(d=>d.name===name)?.node);
+    const tables=root(tableGroup), routes=root(routeGroup).items, ui=root(settings);
+    const panel=el('div','','rule-panel rx'),edit=el('div','','rule-inputs'),view=el('div','','rule-output');
+    panel.append(edit,view);form.append(panel);
+    const sections=el('div','','cv-strip');
+    for(const [name,label] of Object.entries(reactionGroups)){
+        sections.append(button(label,()=>goGroup(name),group===name));
+    }
+    edit.append(sections);
+    sections.querySelector('.primary')?.scrollIntoView({block:'nearest',inline:'nearest'});
+    const pending=new Map();
+    const get=n=>pending.get(n)??n?.value;
+    let current,field,theme,art,layers,frame,disposed=false,lang='ja',sample,context=false;
+    const title=el('strong','動作確認'), tools=el('div','','cv-line'), stage=el('canvas','','rx-screen'),
+        range=el('input'),stamp=el('small'),palette=el('div','','rx-palette'),info=el('small','素材を読み込んでいます');
+    const apply=button('この枠に変更',()=>{if(field&&theme!==get(field))o.save(field,theme,palette,'bubble');});
+    apply.disabled=true;
+    range.type='range';range.min=0;range.step=1;range.value=0;
+    const replay=button('▶ 登場・退場',()=>play()),layout=button('配置',()=>{context=!context;layout.classList.toggle('primary',context);play(false);});
+    const language=button('English',()=>{lang=lang==='ja'?'en':'ja';language.textContent=lang==='ja'?'English':'日本語';play(false);});
+    tools.append(replay,button('静止画',()=>play(false)),layout,language,stamp);
+    view.append(title,stage,tools,range,info,el('h4','枠を試す'),palette,apply);
+    function sampleLine(){
+        if(current)return get(lineText(current)[lang]);
+        if(sample==='speech')return lang==='ja'?'「ちょっと待って……」':'"Wait a moment..."';
+        return sample??(lang==='ja'?'（ちょっと待って……）':'(Wait a moment...)');
+    }
+    const setting=key=>get(unwrap(child(ui,key)));
+    function play(animate=true){
+        cancelAnimationFrame(frame);
+        if(!art||disposed)return;
+        const style=theme??get(field)??'cloud';
+        const line=art.reactionLine(style,sampleLine()??'');
+        const speech=line.speech;
+        const lead=Math.max(0,setting('thoughtLeadMs'));
+        const left=setting('left')-90,width=Math.max(1,580-left),bottom=cardTop-setting('cardGap');
+        const w=context?620:Math.min(1280,Math.max(320,width)),h=context?480:240;
+        stage.width=Math.ceil(w*2);stage.height=h*2;
+        const ctx=stage.getContext('2d');ctx.scale(2,2);
+        const painter=art.reactionPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers);
+        const end=painter.duration+500,total=end+painter.exitMs;
+        range.max=total;
+        title.textContent=(speech?'台詞':'思考')+'  ·  '+reactionStyles[style];
+        info.textContent=(context?'配置見本  ·  ログと最大拡大時の手札は目安。 ':'')+'本体の出現 '+lead+' ms  /  退場 '+painter.exitMs+' ms';
+        function draw(t){
+            ctx.clearRect(0,0,w,h);
+            if(context){
+                ctx.fillStyle='#37516a';ctx.fillRect(300,150,280,348);
+                ctx.fillStyle='#203141';ctx.fillRect(0,cardTop,w,480-cardTop);
+                ctx.fillStyle='#bcd2de';ctx.font='14px sans-serif';ctx.fillText('ログ',530,173);ctx.fillText('手札',280,cardTop+26);
+            }
+            ctx.save();
+            if(context)ctx.translate(left,bottom-240);
+            ctx.beginPath();ctx.rect(0,0,width,240);ctx.clip();
+            if(t>painter.wait&&t<total)painter.draw(Math.min(t,painter.duration),Math.max(0,t-end));
+            ctx.restore();
+            stamp.textContent=Math.round(t)+' ms';
+            range.value=t;
+        }
+        range.oninput=()=>{cancelAnimationFrame(frame);draw(Number(range.value));};
+        const start=performance.now();
+        function step(now){
+            if(disposed)return;
+            const t=Math.max(0,now-start);
+            draw(Math.min(total,t));
+            if(t<total)frame=requestAnimationFrame(step);
+        }
+        if(animate)step(start);else draw(painter.duration);
+        for(const b of palette.children)b.classList.toggle('primary',b.dataset.style===style);
+        apply.disabled=!field||!theme||theme===get(field);
+        apply.textContent=apply.disabled?'設定中の枠':'「'+reactionStyles[theme]+'」に変更';
+    }
+
+    let cardTop=394,refresh=()=>{};
+    const rowsFor=key=>items(tables,key);
+    const routeLabel=(row,i)=>(i+1)+' · '+reactionWhen(row);
+    const routeLinks=row=>{
+        const flow=el('div','','cv-line');
+        items(row,'tables').forEach(({value},i)=>{
+            if(i)flow.append(el('span','→'));
+            flow.append(button(reactionTables[value]??value,()=>goGroup(tableGroup,value)));
+        });
+        return flow;
+    };
+    function details(node,key,label){
+        const fold=el('details');
+        fold.append(el('summary',label));
+        fold.ontoggle=()=>{if(fold.open&&fold.children.length===1)fold.append(o.detail(node,key));};
+        return fold;
+    }
+    const strip=el('div','','cv-strip');
+    edit.append(strip);
+    if(group===settings){
+        context=true;layout.classList.add('primary');
+        const touch=['head','body','repeated'];
+        function select(key){
+            for(const b of strip.children)b.classList.toggle('primary',b.dataset.key===key);
+            field=unwrap(child(ui,key));theme=undefined;play(false);
+        }
+        for(const key of touch){
+            const b=button(reactionSettings[key],()=>select(key));b.dataset.key=key;strip.append(b);
+        }
+        select(touch.includes(entry)?entry:'head');
+        edit.append(el('small','上のボタンでタッチ箇所を切り替え、右の見本から枠を変更できます。本文は配置確認用です。'));
+        for(const [name,keys] of [['位置と登場',['thoughtLeadMs','left','cardGap','fontSize']],['立ち絵タッチ',['touchMs','touchHeartFrom']],['放置',['idleMs','idleIntensityBelow']]]){
+            const section=el('section');section.append(el('strong',name));
+            for(const k of keys){
+                const control=el('div','','rx-setting');
+                control.append(el('span',reactionSettings[k]),o.detail(child(ui,k),k));
+                section.append(control);
+                if(entry===k)requestAnimationFrame(()=>control.scrollIntoView({block:'nearest'}));
+            }
+            edit.append(section);
+        }
+        const mode=button('台詞で確認',()=>{
+            sample=sample?undefined:'speech';
+            mode.textContent=sample?'思考で確認':'台詞で確認';play(false);
+        });
+        tools.append(mode);
+    } else if(group===routeGroup){
+        const custom=el('details'),cards=el('div');
+        custom.append(el('summary','② カード固有の候補を確認'),cards);
+        custom.ontoggle=async()=>{
+            if(!custom.open||cards.childElementCount)return;
+            cards.append(el('small','カードを読み込んでいます…'));
+            try{
+                const data=await o.readModel('cards');
+                if(disposed)return;
+                cards.replaceChildren(el('small','本文を押すと試し表示します。変更は各カードのフレーバーで行います。'));
+                for(const {id,name,pool} of reactionCards(data)){
+                    const links=el('div','','rx-choices');
+                    cards.append(button(name+' を編集 ↗',()=>o.goCard(id,name)),links);
+                    for(const line of pool){
+                        const quote=child(line,'text');
+                        links.append(button(lineText(quote).ja?.value??'台詞',()=>{
+                            current=quote;theme=child(line,'bubble')?.value??'cloud';play(false);
+                        }));
+                    }
+                }
+            }catch(error){cards.textContent=error.message;}
+        };
+        edit.append(button('① 使用不可の反応へ',()=>goGroup(tableGroup,'blocked')),custom,
+            el('p','③ 使用可能で固有の反応がない時、最初に一致する行の表を左から調べます。'));
+        const list=el('div');edit.append(list);
+        const blocks=routes.map((row,i)=>{
+            const block=el('section'),key=String(i);
+            const b=button(routeLabel(row,i),()=>goGroup(group,key),entry===key);
+            const flow=routeLinks(row);
+            block.append(draftBadge(b,row),flow);
+            if(entry===key){
+                block.append(el('small','右は先頭の表の候補例。各表を押すと条件と本文を確認できます。'),o.detail(row,key));
+                requestAnimationFrame(()=>block.scrollIntoView({block:'nearest'}));
+            }
+            list.append(block);
+            return {b,flow};
+        });
+        refresh=()=>{
+            routes.forEach((row,i)=>{
+                const {b,flow}=blocks[i];
+                b.textContent=routeLabel(row,i);
+                flow.replaceChildren(...routeLinks(row).childNodes);
+            });
+            const first=rowsFor(items(routes[Number(entry)],'tables')[0]?.value)[0];
+            current=items(first,'quotes')[0];sample=current?undefined:'（……）';
+            theme=get(child(first,'bubble'));
+        };
+        refresh();apply.hidden=true;
+        edit.append(details(root(group),group,'経路の追加・優先順の変更'));
+    } else {
+        const isTable=group===tableGroup;
+        const key=isTable?(entry??tables.entries[0]?.key):group;
+        const rows=isTable?rowsFor(key):[root(group)];
+        if(isTable){
+            for(const {key:id,node} of tables.entries){
+                const b=button(reactionTables[id]??id,()=>goGroup(group,id),id===key);
+                b.title=id;strip.append(draftBadge(b,node));
+            }
+            strip.querySelector('.primary')?.scrollIntoView({block:'nearest',inline:'nearest'});
+            const links=el('div','','cv-line');
+            routes.forEach((route,i)=>{
+                if(items(route,'tables').some(n=>n.value===key))
+                    links.append(button('判定 '+routeLabel(route,i),()=>goGroup(routeGroup,String(i))));
+            });
+            edit.append(links,el('small',key==='idle'?'全行の候補から抽選':key==='portrait'?'先頭で一致した条件と同じ行をまとめて抽選':'上から最初に条件を満たす行を採用。行の中の候補から抽選します。'));
+        }else edit.append(el('p',group==='SILENT_REACTION'?'失神中はほかの反応に優先します。':'口が塞がっていて使える候補がない場合に表示します。'));
+        const search=el('input'),list=el('div','','rx-list'),body=el('div'),choices=el('div','','rx-choices');
+        search.type='search';search.placeholder='条件・枠名・日英の本文を検索';
+        search.value=o.position?.query??'';
+        if(isTable)edit.append(search,list);
+        edit.append(body);
+        let index=Math.min(o.position?.row??0,Math.max(0,rows.length-1)),slot=o.position?.slot??0;
+        const quotes=row=>['quotes','gagged'].flatMap(kind=>items(row,kind).map(n=>({n,kind})));
+        const text=n=>get(lineText(n).ja)??'';
+        const poolLabel=kind=>kind==='gagged'||items(rows[index],'when').some(n=>n.value==='Gagged')?'口が塞がっている時':'通常';
+        function rowList(){
+            const query=search.value.toLowerCase().trim(),top=list.scrollTop;
+            list.replaceChildren();
+            rows.forEach((row,i)=>{
+                const pool=quotes(row),label=reactionStyles[get(child(row,'bubble'))];
+                const match=n=>[text(n),get(lineText(n).en)].join(' ').toLowerCase().includes(query);
+                const found=pool.findIndex(({n})=>match(n));
+                if(found<0&&![reactionWhen(row),label].join(' ').toLowerCase().includes(query))return;
+                const b=button('',()=>select(i,Math.max(0,found)),i===index);
+                b.append(el('strong',(i+1)+'  '+reactionWhen(row)),el('small',label+' · '+pool.length+'件'),el('span',text(pool[Math.max(0,found)]?.n)||'候補なし'));
+                list.append(draftBadge(b,row));
+            });
+            list.scrollTop=top;
+            if(!list.children.length)list.append(el('small','一致する条件や本文がありません'));
+        }
+        search.oninput=rowList;
+        const editor=el('div');
+        function select(i,j,record=true){
+            index=i;slot=j;
+            const row=rows[i],pool=quotes(row);
+            field=child(row,'bubble');theme=undefined;
+            const selected=pool[j]??pool[0];current=selected?.n;
+            if(!current)sample='（……）';
+            rowList();choices.replaceChildren();editor.replaceChildren();
+            body.replaceChildren(el('h4',(i+1)+' · '+reactionWhen(row)),choices,editor);
+            if(isTable&&!child(row,'gagged')&&!items(row,'when').some(n=>n.value==='Gagged'))
+                body.append(el('small','口が塞がっている時は思考のみ。候補がなければ代替の反応を使います。'));
+            for(const [choice,{n,kind}] of pool.entries()){
+                const b=button(poolLabel(kind)+'   '+text(n),()=>select(i,choice),current===n);
+                choices.append(draftBadge(b,n));
+            }
+            if(current){
+                for(const [code,label] of [['ja','日本語'],['en','English']]){
+                    const node=lineText(current)[code];
+                    if(node?.kind!=='string')continue;
+                    const box=el('label',label,'cv-field'),input=el('textarea');
+                    input.value=get(node);input.lang=code;input.rows=2;
+                    input.onfocus=()=>{lang=code;language.textContent=lang==='ja'?'English':'日本語';play(false);};
+                    input.oninput=()=>{pending.set(node,input.value);play(false);};
+                    input.onchange=()=>o.save(node,input.value,box,code);
+                    box.append(input);editor.append(box);
+                }
+            }
+            body.append(el('small','「台詞」 / （思考）  ·  英語は "..." / (...)  ·  枠の変更はこの行の全候補に適用'),
+                details(row,String(i),'条件・候補の追加と削除'));
+            if(isTable)body.append(details(child(tables,key),key,'判定行の追加・削除と並べ替え'));
+            choices.querySelector('.primary')?.scrollIntoView({block:'nearest'});
+            play(false);
+            if(record)o.changed();
+        }
+        refresh=()=>{
+            rowList();
+            const heading=body.querySelector('h4');
+            if(heading)heading.textContent=(index+1)+' · '+reactionWhen(rows[index]);
+            for(const input of editor.querySelectorAll('textarea')){
+                if(input!==document.activeElement)input.value=get(lineText(current)[input.lang])??'';
+            }
+            quotes(rows[index]).forEach(({n,kind},j)=>{
+                const b=choices.children[j];
+                if(b)b.textContent=poolLabel(kind)+'   '+text(n);
+            });
+        };
+        if(rows.length){
+            select(index,slot,false);
+            list.querySelector('.primary')?.scrollIntoView({block:'nearest'});
+        }else if(isTable)edit.append(o.detail(child(tables,key),key));
+        panel.location=()=>({row:index,slot,query:search.value});
+    }
+
+    (assets??=loadArt()).then(module=>{
+        if(disposed)return;
+        art=module;layers=art.reactionLayers();
+        for(const [id,name] of Object.entries(reactionStyles)){
+            const b=button('',()=>{theme=id;play(false);});
+            b.dataset.style=id;
+            const icon=el('canvas');icon.width=410;icon.height=240;
+            const ctx=icon.getContext('2d');
+            const mini=art.reactionPainter(ctx,art.images,id,false,'……',20,0,317,layers);
+            mini.draw(mini.duration);
+            b.append(icon,el('span',name));palette.append(b);
+        }
+        play(false);
+    }).catch(error=>{assets=undefined;info.textContent='描画素材の読み込みに失敗しました。'+error.message;});
+    if(group===settings)o.readModel('ui').then(async data=>{
+        const config=literal(data.declarations.find(d=>d.name==='CARD_HOVER').node);
+        const [{cardHoverPose},{bindPresentation}]=await Promise.all([import('/shared/cardHover.js'),import('/data/ui')]);
+        if(disposed)return;
+        bindPresentation('CARD_HOVER',config);
+        const pose=cardHoverPose(0,1,2,232);cardTop=pose.y-232*pose.scale/2;play(false);
+    }).catch(()=>{info.textContent='手札の配置には標準値を使用します。';});
+    return {
+        position:()=>panel.location?.(),
+        preview(n,value){if(Number.isFinite(value)||typeof value==='string'){pending.set(n,value);play(false);}},
+        update(n){pending.delete(n);if(n===field)theme=undefined;refresh();play(false);},
+        dispose(){disposed=true;cancelAnimationFrame(frame);},
+    };
+}

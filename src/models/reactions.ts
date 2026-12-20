@@ -2,16 +2,11 @@ import { REACTION_ROUTES, REACTION_TABLES, SILENT_REACTION, NO_SPEECH } from '..
 import { evaluateConditions, playerStateValues } from './conditions';
 import { connectedTargets, targetOccupancyFailure } from './comboRules';
 import { FLAVOR_EVENTS, type BattleEventContext, type BattleFlavorLine, type CardCategoryRestriction,
-  type ReactionFlag, type ReactionBubble, type ReactionTable, type ReactionRule } from './types';
+  type ReactionFlag, type ReactionTable, type ReactionRule } from './types';
 import { localize, type LocalizedText } from './localization';
 
-export type Reaction = { text: string; speech: boolean; bubble: ReactionBubble };
-export function reactionLine(bubble: ReactionBubble, line: string): Reaction {
-  // The log may also put quotation marks around a thought.
-  const value = line.trim().replace(/^(?:「([\s\S]*)」|"([\s\S]*)")$/, '$1$2').trim();
-  const thought = /^(?:（[\s\S]*）|\([\s\S]*\))$/.test(value);
-  return { bubble, speech: !thought, text: thought ? value.slice(1, -1).trim() : value };
-}
+import { reactionLine, type Reaction } from './reactionLayout';
+export { reactionLine, type Reaction };
 
 export interface ReactionInput {
   event: 'idle' | 'portrait' | 'card';

@@ -4,7 +4,7 @@
 
 ## 戦闘の吹き出し
 
-reactions.ts の表示設定・経路・条件表は型から生成したフォームで編集する。カード個別の card.hover は既存のフレーバー表を使い、行ごとの bubble と conditions も表示する。枠候補は ReactionBubble 型を正とし、翻訳のないキーはそのまま表示する。
+reaction-editor.js は reactions.ts の表示設定・経路・条件表を編集中のモデルから読み、同じノードへ変更を書き戻す。経路と表を相互参照し、構造変更には型から生成したフォームを使う。reactionLayout.ts の台詞・思考判定と reactionArt.ts の描画を本体と共有し、素材とフォントは初回に読み込む。見本の表示や再生だけでは下書きを変更しない。カード個別の card.hover は既存のフレーバー表を使い、行ごとの bubble と conditions も表示する。枠候補は ReactionBubble 型を正とし、翻訳のないキーはそのまま表示する。
 
 本体は BattleScene が通常のカード使用判定、対象、快感値予測、タッチのログを渡す。models/reactions.ts が表示候補を選び、ui/battleReactions.ts が切り替えと表示寿命を管理する。抽選は戦闘乱数から独立させる。ui/reactionArt.ts は本体が必要になった時だけ素材と文字を合成する。セーブには直近のエナジー消費が余韻によるものかを voiceTurn に保持し、表示中の吹き出しそのものは保存しない。
 

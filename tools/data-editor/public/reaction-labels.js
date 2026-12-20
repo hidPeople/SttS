@@ -1,0 +1,27 @@
+export const reactionStyles = { cloud:'白墨のわた雲', wing:'小悪魔の羽', milk:'いちごミルク', heart:'とろけるハート', honey:'蜜のゲージ', memo:'ちぎり紙のメモ', pant:'息も絶え絶え', dizzy:'立ちくらみ', pulse:'最後の鼓動' };
+export const reactionGroups = {
+    REACTION_TABLES:'場面別の反応', REACTION_ROUTES:'カードの判定順', REACTION_UI:'位置・時間・タッチ',
+    SILENT_REACTION:'失神時', NO_SPEECH:'発話できない時の代替',
+};
+export const reactionTables = {
+    idle:'放置', portrait:'立ち絵ホバー', blocked:'使用不可', exhaustion:'疲弊時の共通反応', craving:'快楽渇望',
+    remedy:'対処・自身に快感値',escape:'脱出',focus:'対処・その他',damage:'敵にダメージ',
+    enemyEp:'敵に快感値',bothEp:'双方に快感値',selfEp:'自身に快感値',hold:'我慢',utility:'補助',
+    physiology:'生理',charm:'誘惑',
+};
+export const reactionSettings = {
+    thoughtLeadMs:'本体が出るまで（ms）', fontSize:'文字サイズ（px）', left:'左端（px）', cardGap:'手札との間隔（px）',
+    idleMs:'放置と再抽選の間隔（ms）', idleIntensityBelow:'放置する声の指標（未満）', touchMs:'タッチの表示時間（ms）',
+    touchHeartFrom:'繰り返しに切り替える回数', head:'頭', body:'刺激部位・淫紋', repeated:'繰り返し',
+};
+const flags={
+    Aroused:'興奮状態',Gagged:'口が塞がっている',Battered:'満身創痍',Breathless:'息も絶え絶え',
+    DesperateToCum:'快楽渇望',Frustrated:'快楽焦燥',MultipleOrgasmsTorture:'連続アクメ拷問',
+    sexToy:'性玩具',male:'男性型',softBody:'軟体',willPeak:'自身が絶頂予定',held:'我慢値あり',
+    enemyHp:'敵にダメージ',selfEp:'自身に快感値',enemyEp:'敵に快感値',remedy:'対処',utility:'補助',
+    physiology:'生理',hold:'我慢を付与',escape:'脱出中を付与',charm:'誘惑を付与',energy:'エナジー不足',
+    paidAftershocks:'余韻で消費',cravingLock:'快楽渇望で不可',boundLock:'拘束で不可',mouthLock:'口が使えない',
+    connectionLock:'部位・拘束条件が不一致',arousalLock:'興奮条件が不一致',
+};
+export const reactionWhen = row => (row?.entries?.find(e=>e.key==='when')?.node.items??[])
+    .map(n=>flags[n.value]??n.value).join(' ＋ ') || '指定なし';

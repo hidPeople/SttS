@@ -3,11 +3,13 @@ import { groupTitle } from './data-overview.js';
 import { textGroups } from './text-studio.js';
 import { studioTitles } from './presentation-values.js';
 
-const first=['TUTORIAL_TIPS','CARD_SYSTEM_TERMS','CARD_ARTWORK','CARD_DEFINITIONS','RELIC_DEFINITIONS','STATUS_DESCRIPTIONS','ENEMY_DEFINITIONS','ENCOUNTER_RULES','EP_HEART_EFFECT','PORTRAIT_SIGIL_EFFECT',
+import { reactionGroups, reactionTables, reactionSettings } from './reaction-labels.js';
+
+const first=['REACTION_TABLES','REACTION_ROUTES','REACTION_UI','TUTORIAL_TIPS','CARD_SYSTEM_TERMS','CARD_ARTWORK','CARD_DEFINITIONS','RELIC_DEFINITIONS','STATUS_DESCRIPTIONS','ENEMY_DEFINITIONS','ENCOUNTER_RULES','EP_HEART_EFFECT','PORTRAIT_SIGIL_EFFECT',
     'CONVERSATIONS','CONVERSATION_EVENTS','EVENT_BATTLES','CHARACTER_PORTRAITS','PORTRAIT_FACTORS','ENEMY_SPRITES',
     'EFFECT_SPRITES','UI_SPRITES','SE_FILES','SE_MIX','BGM_TRACKS','VOICE_TRACKS','BASE_VOICE_PROFILES'];
 const titles={
-    ...studioTitles,...inspectionTitles,
+    ...studioTitles,...inspectionTitles,...reactionGroups,
     CHARACTER_IMAGE_DIRECTORY:'立ち絵フォルダ',CHARACTER_IMAGE_EXTENSION:'立ち絵の拡張子',GRUNT_DEFINITION:'下級兵の共通定義',
     BODY_PART_NAME_BY_PART:'感度別名称の参照表',BODY_PART_DEFAULT_NAME_BY_PART:'標準名称の参照表',TIP_CATALOG:'Tipsの参照表',
     EP_DAMAGE_PARTS:'快感値の部位',FLAVOR_EVENTS:'台詞の発生タイミング',EFFECT_TIMINGS:'効果の発動タイミング',
@@ -31,6 +33,10 @@ export function orderedDeclarations(items) {
     return [...items].sort((a,b)=>rank(a)-rank(b));
 }
 export function entryTitle(group,key,fallback,refs) {
+    if(group==='REACTION_TABLES')return reactionTables[key]??key;
+    if(group==='REACTION_UI')return reactionSettings[key]??key;
+    if(group==='REACTION_ROUTES')return '判定 '+(Number(key)+1);
+    if(group==='SILENT_REACTION'||group==='NO_SPEECH')return ({bubble:'吹き出しの枠',quotes:'反応の候補',gagged:'口が塞がっている時'})[key]??key;
     if(Object.hasOwn(pageNames[group]??{},key))return pageNames[group][key];
     if(Object.hasOwn(inspectionTitles,group)&&Object.hasOwn(fieldNames,key))return fieldNames[key];
     if(group==='CONVERSATION_TRANSITIONS')return ({shakeFrames:'滑らかな上下振動',trembleFrames:'沈み込みと上端の震え',bounceFrames:'2回バウンド',jaggedHeight:'ギザギザの高低差',jaggedTeeth:'ギザギザの山の数',wakeDarkAt:'目覚めの暗転位置',wakeFeather:'目覚めの境界幅'})[key]??fallback;

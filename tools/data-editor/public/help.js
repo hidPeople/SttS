@@ -4,6 +4,7 @@ labels.epPresentation = 'EPハート・立ち絵淫紋演出';
 labels.voices = '戦闘ボイスの割り当て';
 labels.baseVoice = 'ベースボイスの指標式';
 export const help = {
+    Aroused: '興奮状態のTips。{stateConditions} はプレイヤー状態条件の Aroused から生成します。',
     REACTION_UI: '思考の丸と台詞の待ち時間、表示位置、タッチ回数ごとの枠を調整します。',
     REACTION_ROUTES: '使用可能なカードの専用反応がないとき、上から最初に一致する経路を使います。最後の空条件は共通反応です。',
     REACTION_TABLES: '各表の上から条件が合う行を探し、候補を抽選します。放置は全行、立ち絵ホバーは同じ優先度の行をまとめます。',

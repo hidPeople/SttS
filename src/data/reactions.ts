@@ -15,8 +15,8 @@ export const REACTION_UI = {
   repeated: 'heart' as ReactionBubble,
 };
 
-export const SILENT_REACTION: ReactionRule = { bubble: 'dizzy', quotes: [l('(…….)', '（…………。）')] };
-export const NO_SPEECH: ReactionRule = { bubble: 'pant', quotes: [l('(…)', '（……。）')] };
+export const SILENT_REACTION: ReactionRule = { bubble: 'dizzy', quotes: [l('(...)', '（…………。）')] };
+export const NO_SPEECH: ReactionRule = { bubble: 'pant', quotes: [l('(...)', '（……。）')] };
 
 // 最初に一致する経路を使用。その中の表を左から順に調べる。
 export const REACTION_ROUTES: ReactionRoute[] = [
@@ -41,7 +41,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
     {
       bubble: 'memo',
       quotes: [
-        l('(What’s this…? Hold Ctrl to speed things up…?)', '（なになに…？Ctrlキーで演出速度UP……？）'),
+        l('(What’s this...? Hold Ctrl to speed things up...?)', '（なになに…？Ctrlキーで 演出速度UP……？）'),
         l('(My god can do all sorts of things! Even turn back time, maybe?)', '（淫神様って色々できるんだって！時間も操れちゃったりして？）'),
         l('(Even if I lose, my god will rescue me again! That’s a relief.)', '（もし負けちゃっても、淫神様がまた助けてくれるらしい！ちょっと安心。）'),
       ],
@@ -49,18 +49,18 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
     {
       bubble: 'cloud',
       quotes: [
-        l('(Sometimes I feel a touch… What is that?)', '（たまに触られてる感じするんだけど、あれってなんだろ？）'),
+        l('(Sometimes I feel a touch... What is that?)', '（たまに触られてる感じするんだけど、あれってなんだろ？）'),
         l('(I feel like I could do anything right now!)', '（あたし、今なら何でもできそう！）'),
-        l('(Power’s welling up… Wait till everyone hears about this!)', '（力が湧いてくる……ここを出たらみんなに自慢しなきゃっ！）'),
-        l('"Hey, my god… Are you there?"', '「ねぇ、淫神様……いる？」'),
-        l('"What should I do next?"', '「次はなにをすればいいの？」'),
+        l('(Power’s welling up... Wait till everyone hears about this!)', '（力が湧いてくる……ここを出たらみんなに　自慢しなきゃっ！）'),
+        l('"Hey, my god... Are you there?"', '「ねぇ、淫神様……いる？」'),
+        l('"What should I do next?"', '「次はなにを すればいいの？」'),
         l('"Where does that pink smoke come from?"', '「そのピンクの煙って どこから出してるの？」'),
       ],
     },
     {
       bubble: 'milk',
       quotes: [
-        l('(If only I could stop that constant ache in my womb…)', '（ずっと子宮が疼くのだけ何とかならないかな……）'),
+        l('(If only I could stop that constant ache in my womb...)', '（ずっと子宮が疼くのだけ何とかならないかな……）'),
       ],
     },
   ],
@@ -69,7 +69,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       when: ['Battered'],
       bubble: 'pulse',
       quotes: [
-        l('(…)', '（……。）'),
+        l('(...)', '（……。）'),
       ],
     },
     {
@@ -77,7 +77,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       bubble: 'heart',
       quotes: [
         l('"My god♡♡"', '「淫神さまぁ♡♡」'),
-        l('"Hey♡♡… I want to come♡"', '「ねぇ♡♡…イきたい♡」'),
+        l('"Hey♡♡... I want to come♡"', '「ねぇ♡♡…イきたい♡」'),
         l('"Hurry, let me come!♡♡"', '「早くイかせてよお！♡♡」'),
         l('(I want to come♡ So badly♡♡)', '（イきたい♡イきたいイきたい♡♡）'),
         l('(Ruin me♡♡)', '（めちゃくちゃにして♡♡）'),
@@ -88,42 +88,42 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       bubble: 'heart',
       quotes: [
         l('"My god♡"', '「淫神さまぁ♡」'),
-        l('"…Nnh♡"', '「……んっ♡」'),
-        l('"That mark… It’s too much♡"', '「淫紋…やばいよぉ♡」'),
-        l('(Oh no… I feel so strange…♡♡)', '（ダメ…変な気分……♡♡）'),
-        l('(You got me into this, take responsibility♡♡)', '（こんなにした責任取ってよぉ♡♡）'),
+        l('"...Nnh♡"', '「……んっ♡」'),
+        l('"That mark... It’s too much♡"', '「淫紋…やばいよぉ♡」'),
+        l('(Oh no... I feel so strange...♡♡)', '（ダメ…変な気分……♡♡）'),
+        l('(You got me into this, take responsibility♡♡)', '（こんなにした 責任取ってよぉ♡♡）'),
       ],
     },
     {
       when: ['Breathless'],
       bubble: 'dizzy',
       quotes: [
-        l('(Hah… Hah…)', '（はぁ…、はぁ…。）'),
+        l('(Hah... Hah...)', '（はぁ…、はぁ…。）'),
       ],
     },
     {
       when: ['Breathless'],
       bubble: 'honey',
       quotes: [
-        l('(Hah…♡ Hah…♡)', '（はぁ…♡ はぁ…♡）'),
+        l('(Hah...♡ Hah...♡)', '（はぁ…♡ はぁ…♡）'),
       ],
     },
     {
       when: ['Gagged'],
       bubble: 'pant',
       quotes: [
-        l('"Mmph…"', '「うぐぅ…」'),
-        l('(Nnngh…)', '（んんっ……）'),
+        l('"Mmph..."', '「うぐぅ…」'),
+        l('(Nnngh...)', '（んんっ……）'),
       ],
     },
     {
       bubble: 'cloud',
       quotes: [
-        l('"Are you… looking at me?"', '「もしかして……こっち見てる？」'),
-        l('"Hehe…"', '「えへへ…」'),
-        l('"What’s going to happen next…?"', '「これからどうなっちゃうんだろ…」'),
+        l('"Are you... looking at me?"', '「もしかして……こっち見てる？」'),
+        l('"Hehe..."', '「えへへ…」'),
+        l('"What’s going to happen next...?"', '「これからどう なっちゃうんだろ…」'),
         l('(Hm?)', '（んっ？）'),
-        l('(Something up…?)', '（なんか……？）'),
+        l('(Something up...?)', '（なんか……？）'),
       ],
     },
   ],
@@ -132,11 +132,11 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       when: ['energy', 'paidAftershocks'],
       bubble: 'honey',
       quotes: [
-        l('"I can’t move… I’m at my limit♡"', '「もう動けない……限界っ♡」'),
-        l('"Too many times… I can’t breathe…"', '「イきすぎて息が……無理ぃ」'),
+        l('"I can’t move... I’m at my limit♡"', '「もう動けない……限界っ♡」'),
+        l('"Too many times... I can’t breathe..."', '「イきすぎて息が……無理ぃ」'),
       ],
       gagged: [
-        l('(It hurts… I can’t move anymore…)', '（苦しいっ…もう動けない……）'),
+        l('(It hurts... I can’t move anymore...)', '（苦しいっ…もう動けない……）'),
       ],
     },
     {
@@ -144,11 +144,11 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       bubble: 'dizzy',
       quotes: [
         l('"I can’t move anymore!"', '「もう動けないよっ！」'),
-        l('(I’m a little tired…)', '（ちょっと疲れちゃった…）'),
+        l('(I’m a little tired...)', '（ちょっと疲れちゃった…）'),
       ],
       gagged: [
         l('(I can’t move!)', '（もうっ動けないっ）'),
-        l('(I can’t breathe… Wait a second…)', '（息が苦しくて…ちょっと待って…）'),
+        l('(I can’t breathe... Wait a second...)', '（息が苦しくて…ちょっと待って…）'),
       ],
     },
     {
@@ -167,19 +167,19 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       when: ['boundLock'],
       bubble: 'honey',
       quotes: [
-        l('"Help… I can’t move…"', '「助けて……動けないよ……」'),
+        l('"Help... I can’t move..."', '「助けて……動けないよ……」'),
         l('"Do something about this!"', '「これ！何とかしてっ！」'),
       ],
       gagged: [
-        l('(Help… I can’t move…)', '（助けて……動けないよ……）'),
-        l('(I can’t move! Or breathe…)', '（動けないっ！息ももう……）'),
+        l('(Help... I can’t move...)', '（助けて……動けないよ……）'),
+        l('(I can’t move! Or breathe...)', '（動けないっ！息ももう……）'),
       ],
     },
     {
       when: ['mouthLock'],
       bubble: 'dizzy',
       quotes: [
-        l('(I can’t! My mouth’s blocked…)', '（無理！口が塞がってて……）'),
+        l('(I can’t! My mouth’s blocked...)', '（無理！口が塞がってて……）'),
       ],
     },
     {
@@ -194,13 +194,13 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       when: ['arousalLock'],
       bubble: 'pant',
       quotes: [
-        l('(I wouldn’t do that!)', '（あたしそんなことしないよ！）'),
+        l('(I wouldn’t do that!)', '（あたしそんなこと しないよ！）'),
       ],
     },
     {
       bubble: 'pant',
       quotes: [
-        l('(…)', '（……。）'),
+        l('(...)', '（……。）'),
       ],
     },
   ],
@@ -223,28 +223,28 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       bubble: 'honey',
       quotes: [
         l('"I already came! I did♡♡"', '「もうイった！イったってば♡♡」'),
-        l('"Please♡ It hurts right after♡♡"', '「お願い♡イったばっかりは辛いの♡♡」'),
+        l('"Please♡ It hurts right after♡♡"', '「お願い♡ イった ばっかりは辛いの♡♡」'),
         l('"Enough♡! I can’t take any more!"', '「もう無理♡！これ以上は無理です！」'),
-        l('"No, please…♡♡"', '「ダメ、許してぇ…♡♡」'),
-        l('(I don’t want to come again…♡)', '（もうイきたくないよぉ……♡）'),
+        l('"No, please...♡♡"', '「ダメ、許してぇ…♡♡」'),
+        l('(I don’t want to come again...♡)', '（もうイきたく ないよぉ……♡）'),
       ],
       gagged: [
-        l('(No more♡! I can’t…!)', '（もう無理♡！これ以上は……！）'),
-        l('(I don’t want to come again…♡)', '（もうイきたくないよぉ……♡）'),
+        l('(No more♡! I can’t...!)', '（もう無理♡！これ以上は……！）'),
+        l('(I don’t want to come again...♡)', '（もうイきたく ないよぉ……♡）'),
       ],
     },
     {
       when: ['Battered'],
       bubble: 'pulse',
       quotes: [
-        l('"Stop… It’s too much…"', '「やめてっ……きつい…」'),
-        l('(Like this? In my condition…?)', '（こんな状態でそんなの……）'),
-        l('(Wait… I’m hurting…)', '（ちょっと…あたし今辛くて…）'),
+        l('"Stop... It’s too much..."', '「やめてっ……きつい…」'),
+        l('(Like this? In my condition...?)', '（こんな状態でそんなの……）'),
+        l('(Wait... I’m hurting...)', '（ちょっと…あたし今辛くて…）'),
       ],
       gagged: [
-        l('"Mmph… (I can’t)"', '「むぐぅ…(できないよぉ)」'),
-        l('(Like this? In my condition…?)', '（こんな状態でそんなの……）'),
-        l('(My breath… I can’t… Not now…)', '（息が…今は……無理ぃ）'),
+        l('"Mmph... (I can’t)"', '「むぐぅ…(できないよぉ)」'),
+        l('(Like this? In my condition...?)', '（こんな状態でそんなの……）'),
+        l('(My breath... I can’t... Not now...)', '（息が…今は……無理ぃ）'),
       ],
     },
   ],
@@ -257,7 +257,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
         l('"I want to come♡ So badly♡♡"', '「イきたい♡イきたいイきたい♡♡」'),
       ],
       gagged: [
-        l('(Hurry…♡ Let me do it…♡♡)', '（早くぅ…♡ 早くやらせて……♡♡）'),
+        l('(Hurry...♡ Let me do it...♡♡)', '（早くぅ…♡ 早くやらせて……♡♡）'),
         l('(I want to come♡ So badly♡♡)', '（イきたい♡イきたいイきたい♡♡）'),
       ],
     },
@@ -271,7 +271,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
         l('"I want to come♡ So badly♡♡"', '「イきたい♡イきたいイきたい♡♡」'),
       ],
       gagged: [
-        l('(Hurry…♡ Let me do it…♡♡)', '（早くぅ…♡ 早くやらせて……♡♡）'),
+        l('(Hurry...♡ Let me do it...♡♡)', '（早くぅ…♡ 早くやらせて……♡♡）'),
         l('(I want to come♡ So badly♡♡)', '（イきたい♡イきたいイきたい♡♡）'),
       ],
     },
@@ -283,26 +283,26 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
         l('"Okay?♡ I’m doing it!"', '「いいよね？♡ やっちゃうよ！」'),
       ],
       gagged: [
-        l('(Will that… make the feeling go away…?)', '（これしたら……気持ちいの終わっちゃうのかな…）'),
-        l('(This might feel good too…)', '（これも気持ちよさそう……）'),
+        l('(Will that... make the feeling go away...?)', '（これしたら……気持ちいの 終わっちゃうのかな…）'),
+        l('(This might feel good too...)', '（これも気持ちよさそう……）'),
       ],
     },
     {
       when: ['Aroused'],
       bubble: 'milk',
       quotes: [
-        l('"Do I… have to?"', '「やらなきゃ…ダメ？」'),
+        l('"Do I... have to?"', '「やらなきゃ…ダメ？」'),
         l('"I’m fine, really!♡"', '「別に！大丈夫だけどねっ？♡」'),
       ],
       gagged: [
-        l('(It hurts… I have to do something…)', '（苦しい……何とかしなくちゃ…）'),
+        l('(It hurts... I have to do something...)', '（苦しい……何とかしなくちゃ…）'),
       ],
     },
     {
       bubble: 'pant',
       quotes: [
-        l('"Focus! I have to do something…"', '「集中して！なんとかしないと……」'),
-        l('(Hang on… First, this…)', '（耐えるのよ…まずはこれを……）'),
+        l('"Focus! I have to do something..."', '「集中して！なんとかしないと……」'),
+        l('(Hang on... First, this...)', '（耐えるのよ…まずはこれを……）'),
       ],
     },
   ],
@@ -313,19 +313,19 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       quotes: [
         l('"Focus! I came too much to get away♡♡"', '「集中しなきゃ！イきすぎて逃げられない♡♡」'),
         l('"No more♡! I have to escape!"', '「もう無理♡！逃げないと！」'),
-        l('(Get away♡! I can’t take more…!)', '（逃げなきゃ♡！これ以上は……！）'),
-        l('(I have to escape… I don’t want to come again!♡)', '（逃げないと…もうイきたくない！♡）'),
+        l('(Get away♡! I can’t take more...!)', '（逃げなきゃ♡！これ以上は……！）'),
+        l('(I have to escape... I don’t want to come again!♡)', '（逃げないと…もうイきたくない！♡）'),
       ],
     },
     {
       when: ['DesperateToCum'],
       bubble: 'heart',
       quotes: [
-        l('"No♡♡ I want to come again!"', '「いやだ♡♡ まだイかせてもらうのぉ！」'),
+        l('"No♡♡ I want to come again!"', '「いやだ♡♡ まだ イかせてもらうのぉ！」'),
         l('"I want to come♡ So badly♡♡"', '「イきたい♡イきたいイきたい♡♡」'),
       ],
       gagged: [
-        l('(No…♡ I want to feel even better♡♡)', '（やだぁ…♡ もっと気持ちよくなるのぉ♡♡）'),
+        l('(No...♡ I want to feel even better♡♡)', '（やだぁ…♡ もっと 気持ちよくなるのぉ♡♡）'),
         l('(I want to come♡ So badly♡♡)', '（イきたい♡イきたいイきたい♡♡）'),
       ],
     },
@@ -333,31 +333,31 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       when: ['Frustrated'],
       bubble: 'heart',
       quotes: [
-        l('"I want more♡ Just like this…"', '「もっと感じたい♡ このままもっと…」'),
-        l('"Okay♡ You want me to run, right?♡♡"', '「は～い♡ 早く逃げろって言うんでしょ？♡♡」'),
+        l('"I want more♡ Just like this..."', '「もっと感じたい♡ このままもっと…」'),
+        l('"Okay♡ You want me to run, right?♡♡"', '「は～い♡早く逃げろって 言うんでしょ？♡♡」'),
       ],
       gagged: [
-        l('(If I escape… it’ll stop feeling good…)', '（逃げたら……気持ちいの終わっちゃう…）'),
+        l('(If I escape... it’ll stop feeling good...)', '（今逃げたら…………　気持ちいの終わっちゃう…）'),
       ],
     },
     {
       when: ['Aroused'],
       bubble: 'milk',
       quotes: [
-        l('"Do I have to…?♡"', '「やらなきゃ…ダメ？♡」'),
+        l('"Do I have to...?♡"', '「やらなきゃ…ダメ？♡」'),
         l('"I’m fine, really!♡"', '「別に！大丈夫だけどねっ？♡」'),
-        l('"Let me come just once first♡"', '「ちょっとだけイってからにしようよ～♡」'),
+        l('"Let me come just once first♡"', '「ちょっとだけ イってからにしようよ～♡」'),
       ],
       gagged: [
-        l('(It hurts…♡ But maybe this is fine…)', '（苦しいけど……♡ このままでもいいかも……）'),
+        l('(It hurts...♡ But maybe this is fine...)', '（苦しいけど……♡ このままでもいいかも……）'),
         l('(Wait a little longer♡♡)', '（もうちょっと待ってよぉ♡♡）'),
       ],
     },
     {
       bubble: 'pant',
       quotes: [
-        l('"Focus! I have to escape…"', '「集中して！逃げないと……」'),
-        l('(Hang on… Get out of here…)', '（耐えるのよ…ここから逃げなきゃ……）'),
+        l('"Focus! I have to escape..."', '「集中して！逃げないと……」'),
+        l('(Hang on... Get out of here...)', '（耐えるのよ…ここから逃げなきゃ……）'),
       ],
     },
   ],
@@ -365,8 +365,8 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
     {
       bubble: 'pant',
       quotes: [
-        l('"Focus! I have to do something…"', '「集中して！なんとかしないと……」'),
-        l('(Hang on… First, this…)', '（耐えるのよ…まずはこれを……）'),
+        l('"Focus! I have to do something..."', '「集中して！なんとかしないと……」'),
+        l('(Hang on... First, this...)', '（耐えるのよ…まずはこれを……）'),
       ],
     },
   ],
@@ -375,7 +375,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       when: ['sexToy', 'Aroused'],
       bubble: 'milk',
       quotes: [
-        l('"Can’t I try it first?♡"', '「ちょっと使ってからじゃだめ？♡」'),
+        l('"Can’t I try it first?♡"', '「ちょっと使ってから じゃだめ？♡」'),
         l('"Aww, break it?♡"', '「え～壊しちゃうの～？♡」'),
         l('(I kind of wanted to try it♡ Just kidding!)', '（ちょっと使ってみたかったな♡ なんてねっ）'),
       ],
@@ -386,18 +386,18 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       quotes: [
         l('"Looks pretty hard, doesn’t it?"', '「ちょっと硬そうじゃない？」'),
         l('"Hit it!? Seriously!?"', '「殴るの！？マジ！？」'),
-        l('"Getting caught in there would hurt…"', '「挟まれたら痛そう…」'),
+        l('"Getting caught in there would hurt..."', '「挟まれたら痛そう…」'),
         l('(Bare hands? Are you crazy!?)', '（これを素手で？正気か！？）'),
-        l('(If I can find the switch…)', '（スイッチを見つければ…）'),
+        l('(If I can find the switch...)', '（スイッチを見つければ…）'),
       ],
     },
     {
       when: ['softBody', 'Aroused'],
       bubble: 'milk',
       quotes: [
-        l('"Is this a little naughty…?"', '「ちょっとエッチかも……？」'),
+        l('"Is this a little naughty...?"', '「ちょっとエッチかも……？」'),
         l('"What happens if it gets mad?♡"', '「怒ったらどうなるんだろ？♡」'),
-        l('(I have to beat it… right?♡)', '（倒さなきゃ…いけないよね？♡）'),
+        l('(I have to beat it... right?♡)', '（倒さなきゃ…いけないよね？♡）'),
       ],
     },
     {
@@ -406,9 +406,9 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       quotes: [
         l('"Gross! Let’s finish it fast!"', '「きもいっ！早くやっつけちゃお！」'),
         l('"Don’t we have a weapon!?"', '「なんか武器ないの！？」'),
-        l('"I’d rather not touch it…"', '「あんまり触りたくないけどぉ」'),
+        l('"I’d rather not touch it..."', '「あんまり触りたく ないけどぉ」'),
         l('(Will that even work!?)', '（こいつに効くの！？）'),
-        l('(I’ll show it who’s the higher-ranked monster!)', '（魔物ランクの違い見せてやるんだから！）'),
+        l('(I’ll show it who’s the higher-ranked monster!)', '（魔物ランクの違い 見せてやるんだから！）'),
       ],
     },
     {
@@ -417,7 +417,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       quotes: [
         l('"What a waste! He looks tasty♡"', '「勿体ないよ？おいしそうだよ？♡」'),
         l('"Waiting for a naughty punishment?♡"', '「エッチなお仕置き待ちってこと？♡」'),
-        l('(He might teach me a lesson…♡♡)', '（こんなこと…わからせられちゃう……♡♡）'),
+        l('(He might teach me a lesson...♡♡)', '（こんなこと…わからせ られちゃう……♡♡）'),
       ],
     },
     {
@@ -426,7 +426,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       quotes: [
         l('"He looks pretty strong!"', '「ちょっと強そうだよ？」'),
         l('"All right! Let’s do it!"', '「よ～し！やるぞ！」'),
-        l('(He’s stronger… But I have to try!)', '（力じゃ勝てないけど……やるしかない！）'),
+        l('(He’s stronger... But I have to try!)', '（力じゃ勝てないけど……やるしかない！）'),
         l('(Will this work?)', '（これ効くかなぁ？）'),
         l('(I’ll do it!)', '（やってやるっ！）'),
       ],
@@ -455,7 +455,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       quotes: [
         l('"Gross! I don’t want to touch it!"', '「きもいよ！触りたくないぃ！」'),
         l('"Eww, filthy!"', '「うぇ～、ばっちぃ！」'),
-        l('"I’d rather not touch it…"', '「あんまり触りたくないけどぉ」'),
+        l('"I’d rather not touch it..."', '「あんまり触りたく ないけどぉ」'),
         l('(That can’t possibly work!)', '（絶対意味ないって！）'),
         l('(Can it even come?)', '（そもそもイくとかあるの？）'),
       ],
@@ -467,14 +467,14 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
         l('"Leave it to me♡"', '「任せて♡」'),
         l('"This is my specialty!"', '「あたしの得意分野っ！」'),
         l('(Watch me, my god!)', '（淫神さま、見ててね）'),
-        l('(I’ll make him come in no time!)', '（すぐイかせちゃうんだから！）'),
+        l('(I’ll make him come in no time!)', '（すぐイかせちゃう んだから！）'),
       ],
     },
     {
       bubble: 'wing',
       quotes: [
         l('"I’ll try!"', '「やってみるね！」'),
-        l('(Is there any point…?)', '（意味あるのかな…？）'),
+        l('(Is there any point...?)', '（意味あるのかな…？）'),
       ],
     },
   ],
@@ -483,13 +483,13 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       when: ['sexToy', 'Aroused'],
       bubble: 'milk',
       quotes: [
-        l('"Now… with this…♡♡"', '「今から……これに……っ♡♡」'),
-        l('"Only because you ordered me to!♡"', '「命令されて仕方なくだからねっ？♡」'),
-        l('(This… looks good…♡♡)', '（これ…気持ちよさそう……♡♡）'),
+        l('"Now... with this...♡♡"', '「今から……これに……っ♡♡」'),
+        l('"Only because you ordered me to!♡"', '「命令されて仕方なく だからねっ？♡」'),
+        l('(This... looks good...♡♡)', '（これ…気持ちよさそう……♡♡）'),
       ],
       gagged: [
-        l('(This… looks good…♡♡)', '（これ…気持ちよさそう……♡♡）'),
-        l('(It hurts… but I want to feel good…♡)', '（苦しいのに……気持ちよくなりたい…♡）'),
+        l('(This... looks good...♡♡)', '（これ…気持ちよさそう……♡♡）'),
+        l('(It hurts... but I want to feel good...♡)', '（苦しいのに……気持ちよくなりたい…♡）'),
       ],
     },
     {
@@ -497,8 +497,8 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       bubble: 'heart',
       quotes: [
         l('"Not now♡♡ That’s too dangerous!"', '「今はダメ♡♡ 絶対ヤバイって！」'),
-        l('"That’ll…♡ make me come right away…♡♡"', '「こんなの……♡ すぐイっちゃうっ……♡♡」'),
-        l('"My god♡! You want to tease me…"', '「淫神さまっ♡！私をいじめたいんだ……」'),
+        l('"That’ll...♡ make me come right away...♡♡"', '「こんなの……♡ すぐイっちゃうっ……♡♡」'),
+        l('"My god♡! You want to tease me..."', '「淫神さまっ♡！私をいじめたいんだ……」'),
         l('(No, no, no! I have to resist!♡)', '（ダメダメダメ！ 抵抗しなくちゃっ！♡）'),
       ],
     },
@@ -515,22 +515,22 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       bubble: 'milk',
       quotes: [
         l('"Ugh!♡ You want me to do it, right!?"', '「くっ！♡ やらせたいんでしょっ！？」'),
-        l('"Gross… but that’s an order…♡"', '「気持ち悪いけど……命令だから……♡」'),
-        l('(This… might be nice…♡♡)', '（これ…ちょっとよさそうかも……♡♡）'),
+        l('"Gross... but that’s an order...♡"', '「気持ち悪いけど……命令だから……♡」'),
+        l('(This... might be nice...♡♡)', '（これ…ちょっと よさそうかも……♡♡）'),
       ],
       gagged: [
-        l('(Will this… make me feel good…?♡♡)', '（これ…気持ちよくしてくれるのかな……♡♡）'),
-        l('(It hurts… but I want to feel good…♡)', '（苦しいのに……気持ちよくなりたい…♡）'),
+        l('(Will this... make me feel good...?♡♡)', '（これ…気持ちよくしてくれるのかな……♡♡）'),
+        l('(It hurts... but I want to feel good...♡)', '（苦しいのに……気持ちよくなりたい…♡）'),
       ],
     },
     {
       when: ['softBody', 'willPeak'],
       bubble: 'heart',
       quotes: [
-        l('"Not with that weird thing…♡"', '「こんな変なのでイきたくないよぉ…♡」'),
-        l('"No… If it gets hold of me…♡"', '「ダメ…これに身体好きにされたらもう…♡」'),
+        l('"Not with that weird thing...♡"', '「こんな変なので イきたくないよぉ…♡」'),
+        l('"No... If it gets hold of me...♡"', '「ダメ…これに身体 好きにされたらもう…♡」'),
         l('(My god, why??♡)', '（淫神さまぁ、なんでぇ？？♡）'),
-        l('(That’ll make me come…)', '（そんなことしたらイかされちゃうよぉ）'),
+        l('(That’ll make me come...)', '（そんなことしたら イかされちゃうよぉ）'),
       ],
     },
     {
@@ -539,9 +539,9 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       quotes: [
         l('"I can’t get that close to it!"', '「これに密着するとかダメだって！」'),
         l('"No way! I hate it!"', '「あり得ない！嫌だぁ！」'),
-        l('"Disgusting… Ugh…"', '「気持ち悪いぃ……ぅええ」'),
+        l('"Disgusting... Ugh..."', '「気持ち悪いぃ……ぅええ」'),
         l('(No, no, no! I have to resist!♡)', '（ダメダメダメ！ 抵抗しなくちゃっ！♡）'),
-        l('(I’m scared… Please stop…)', '（怖いよ…淫神さまやめてぇ…）'),
+        l('(I’m scared... Please stop...)', '（怖いよ…淫神さまやめてぇ…）'),
       ],
     },
     {
@@ -552,17 +552,17 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
         l('"This one!!♡ Let me do it♡♡"', '「これがいいっ！！♡ やらせてっ♡♡」'),
       ],
       gagged: [
-        l('(Now I want it…♡♡)', '（欲しくなっちゃった…♡♡）'),
-        l('(It hurts… but I want to feel good…♡)', '（苦しいのに……気持ちよくなりたい…♡）'),
+        l('(Now I want it...♡♡)', '（欲しくなっちゃった…♡♡）'),
+        l('(It hurts... but I want to feel good...♡)', '（苦しいのに……気持ちよくなりたい…♡）'),
       ],
     },
     {
       when: ['willPeak'],
       bubble: 'wing',
       quotes: [
-        l('"Wait, I’m close too…"', '「ちょっと待って、あたしもイきそうなんだけど…」'),
-        l('(I can’t come first…)', '（先にイかない様に我慢しなきゃ…）'),
-        l('(I’m starting to enjoy this too…)', '（あたしも気持ち良くなっちゃいそう…）'),
+        l('"Wait, I’m close too..."', '「ちょっと待って、あたしも イきそうなんだけど…」'),
+        l('(I can’t come first...)', '（先にイかない様に 我慢しなきゃ…）'),
+        l('(I’m starting to enjoy this too...)', '（あたしも気持ち良く なっちゃいそう…）'),
         l('(Focus♡ Make him come fast♡)', '（集中っ♡ 早くイかせないとっ♡）'),
       ],
     },
@@ -578,7 +578,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       bubble: 'wing',
       quotes: [
         l('"I’ll try!"', '「やってみるね！」'),
-        l('(Is there any point…?)', '（意味あるのかな…？）'),
+        l('(Is there any point...?)', '（意味あるのかな…？）'),
       ],
     },
   ],
@@ -587,12 +587,12 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       when: ['Frustrated'],
       bubble: 'heart',
       quotes: [
-        l('"Please…♡"', '「お願い…♡」'),
+        l('"Please...♡"', '「お願い…♡」'),
         l('"It’s okay, right?♡ Just a little!"', '「いいよね？♡ ちょっとだけ！」'),
       ],
       gagged: [
-        l('(No air… My head’s buzzing…)', '（酸欠で…頭がパチパチ…）'),
-        l('(Please…♡)', '（お願い…♡ ）'),
+        l('(No air... My head’s buzzing...)', '（酸欠で…頭がパチパチ…）'),
+        l('(Please...♡)', '（お願い…♡ ）'),
         l('(I’ll do it myself, okay?)', '（勝手にやっちゃうよ？）'),
       ],
     },
@@ -600,23 +600,23 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       when: ['Aroused'],
       bubble: 'milk',
       quotes: [
-        l('"Here? Now? Do I have to…?"', '「今ここで？やらなきゃ…ダメ？」'),
+        l('"Here? Now? Do I have to...?"', '「今ここで？やらなきゃ…ダメ？」'),
         l('"Fine! Why not?♡"', '「別に！いいけどっ？♡」'),
       ],
       gagged: [
-        l('(Here… really?)', '（ここで……やるの？）'),
-        l('(It hurts… but I want to feel good…♡)', '（苦しいのに……気持ちよくなりたい…♡）'),
+        l('(Here... really?)', '（ここで……やるの？）'),
+        l('(It hurts... but I want to feel good...♡)', '（苦しいのに……気持ちよくなりたい…♡）'),
       ],
     },
     {
       bubble: 'cloud',
       quotes: [
         l('"Right here!? No!"', '「いまここで！？嫌だっ！」'),
-        l('"I can’t do that here!"', '「流石にこんなところで出来ないよ！」'),
+        l('"I can’t do that here!"', '「流石にこんなところで 出来ないよ！」'),
       ],
       gagged: [
         l('(I can’t do that here!)', '（こんなところで出来ないよ！）'),
-        l('"Mmph! (I can barely breathe!)"', '「むぐぅ！(苦しくてそれどころじゃないっ！)」'),
+        l('"Mmph! (I can barely breathe!)"', '「むぐぅ！(苦しくて それどころじゃないっ！)」'),
       ],
     },
   ],
@@ -626,29 +626,29 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       bubble: 'honey',
       quotes: [
         l('"Hold back even more?♡♡"', '「これ以上我慢なんてっ♡♡」'),
-        l('"Still not allowed to come!?"', '「まだイっちゃダメなのっ！？」'),
-        l('"I can’t…♡ Please let me come…♡♡"', '「無理ぃ……♡ イかせてください……♡♡」'),
-        l('(I need to catch my breath…)', '（呼吸を…何とか整えないとヤバい…）'),
-        l('(I can’t…♡ I can’t hold back…♡♡)', '（無理……♡ 我慢無理……♡♡）'),
+        l('"Still not allowed to come!?"', '「まだイっちゃ ダメなのっ！？」'),
+        l('"I can’t...♡ Please let me come...♡♡"', '「無理ぃ……♡ イかせてください……♡♡」'),
+        l('(I need to catch my breath...)', '（呼吸を…何とか 整えないとヤバい…）'),
+        l('(I can’t...♡ I can’t hold back...♡♡)', '（無理……♡ 我慢無理……♡♡）'),
       ],
     },
     {
       when: ['Aroused'],
       bubble: 'heart',
       quotes: [
-        l('"I don’t want to wait!! I want to come…"', '「我慢嫌だ！！イきたいのに……」'),
-        l('"Would anyone notice if I did…?"', '「こっそりイってもバレないかな…」'),
-        l('"I’ll try…♡ I might not manage…"', '「頑張るけど……♡ 無理かも……」'),
-        l('(I can’t…♡ I can’t hold back…♡♡)', '（無理……♡ 我慢無理……♡♡）'),
+        l('"I don’t want to wait!! I want to come..."', '「我慢嫌だ！！イきたいのに……」'),
+        l('"Would anyone notice if I did...?"', '「こっそりイってもバレないかな…」'),
+        l('"I’ll try...♡ I might not manage..."', '「頑張るけど……♡ 無理かも……」'),
+        l('(I can’t...♡ I can’t hold back...♡♡)', '（無理……♡ 我慢無理……♡♡）'),
         l('(Maybe it’ll feel even better if I wait♡)', '（我慢したらもっと気持ちいいかも♡ ）'),
       ],
     },
     {
       bubble: 'cloud',
       quotes: [
-        l('"I have to distract myself…"', '「何とか気をそらさなきゃ…」'),
-        l('"Hold back… This is nothing!"', '「我慢……こんなの何ともないっ！」'),
-        l('(Hold on… Hold on…)', '（我慢……我慢よ……）'),
+        l('"I have to distract myself..."', '「何とか気を そらさなきゃ…」'),
+        l('"Hold back... This is nothing!"', '「我慢……こんなの何ともないっ！」'),
+        l('(Hold on... Hold on...)', '（我慢……我慢よ……）'),
       ],
     },
   ],
@@ -657,7 +657,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       bubble: 'cloud',
       quotes: [
         l('"I see, I see."', '「ふむふむ」'),
-        l('"Um…?"', '「えっと……？」'),
+        l('"Um...?"', '「えっと……？」'),
         l('"Genius!"', '「天才じゃん！」'),
         l('(What should I do?)', '（どうすればいいの？）'),
         l('(I don’t get it, but okay!)', '（よくわかんないけど分かった！）'),
@@ -668,7 +668,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
     {
       bubble: 'dizzy',
       quotes: [
-        l('(Hah… Hah…)', '（はぁ…、はぁ…。）'),
+        l('(Hah... Hah...)', '（はぁ…、はぁ…。）'),
       ],
     },
   ],
@@ -678,11 +678,11 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       bubble: 'pulse',
       quotes: [
         l('"No!! No charming, I’ll break♡♡!!"', '「無理！！誘惑だめ、壊゛れるっ♡♡！！」'),
-        l('"No more♡! I can’t take another one♡♡!!"', '「もう無理♡！これ以上イがざれるの無理っ♡♡！！」'),
+        l('"No more♡! I can’t take another one♡♡!!"', '「もう無理♡！これ以上 イがざれるの無理っ♡♡！！」'),
         l('"Please stop♡ It hurts so much♡♡"', '「もう許しでぇ♡ イがざれるの辛いぃ♡♡」'),
       ],
       gagged: [
-        l('(I can’t♡! Don’t make me come again♡♡!!)', '（もう無理♡！これ以上イかされたくない♡♡！！）'),
+        l('(I can’t♡! Don’t make me come again♡♡!!)', '（もう無理♡！これ以上 イかされたくない♡♡！！）'),
         l('(Please stop♡ I can’t breathe♡♡)', '（もう許してぇ♡ 息が、苦しいっ♡♡）'),
       ],
     },
@@ -693,26 +693,26 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
         l('"I already came! He made me♡♡"', '「もうイった！イかされたってば♡♡」'),
         l('"Please♡ It still hurts♡♡"', '「お願い♡イかされたばっかで辛いの♡♡」'),
         l('"No more♡! I can’t take any more!"', '「もう無理♡！これ以上は無理じゃん！」'),
-        l('"No, please…♡♡"', '「ダメ、許してぇ…♡♡」'),
-        l('(I don’t want that again…♡)', '（もうイかされたくないよぉ……♡）'),
+        l('"No, please...♡♡"', '「ダメ、許してぇ…♡♡」'),
+        l('(I don’t want that again...♡)', '（もうイかされたくないよぉ……♡）'),
       ],
       gagged: [
-        l('(I can’t♡! Don’t provoke him…!)', '（もう無理♡！これ以上煽るなんて……！）'),
-        l('(I don’t want that again…♡)', '（もうイかされたくないよぉ……♡）'),
+        l('(I can’t♡! Don’t provoke him...!)', '（もう無理♡！これ以上 煽るなんて……！）'),
+        l('(I don’t want that again...♡)', '（もうイかされたくないよぉ……♡）'),
       ],
     },
     {
       when: ['Battered'],
       bubble: 'pulse',
       quotes: [
-        l('"Stop… I’m scared…"', '「やめてっ……怖い…」'),
-        l('(If I provoke him like this…)', '（こんな状態で煽ったら……）'),
-        l('(If he attacks now…)', '（ちょっと…あたし今襲われたら…）'),
+        l('"Stop... I’m scared..."', '「やめてっ……怖い…」'),
+        l('(If I provoke him like this...)', '（こんな状態で煽ったら……）'),
+        l('(If he attacks now...)', '（ちょっと…あたし今襲われたら…）'),
       ],
       gagged: [
-        l('"Mmph… (I can’t)"', '「むぐぅ…(できないよぉ)」'),
-        l('(Like this? In my condition…?)', '（こんな状態でそんなの……）'),
-        l('(My breath… I can’t… Not now…)', '（息が…今は……無理ぃ）'),
+        l('"Mmph... (I can’t)"', '「むぐぅ…(できないよぉ)」'),
+        l('(Like this? In my condition...?)', '（こんな状態でそんなの……）'),
+        l('(My breath... I can’t... Not now...)', '（息が…今は……無理ぃ）'),
       ],
     },
     {
@@ -723,7 +723,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
         l('"I want to come♡ So badly♡♡"', '「イきたい♡イきたいイきたい♡♡」'),
       ],
       gagged: [
-        l('(Hurry…♡ Let me do it…♡♡)', '（早くぅ…♡ 早くやらせて……♡♡）'),
+        l('(Hurry...♡ Let me do it...♡♡)', '（早くぅ…♡ 早くやらせて……♡♡）'),
         l('(I want to come♡ So badly♡♡)', '（イきたい♡イきたいイきたい♡♡）'),
       ],
     },
@@ -731,8 +731,8 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       when: ['sexToy'],
       bubble: 'pant',
       quotes: [
-        l('"I don’t think it has eyes or ears…"', '「多分目も耳も無いと思うけど……」'),
-        l('"Charming a machine is weird…"', '「道具に誘惑とか変だよぉ」'),
+        l('"I don’t think it has eyes or ears..."', '「多分、目も耳も 無いと思うけど……」'),
+        l('"Charming a machine is weird..."', '「道具に誘惑とか変だよぉ」'),
         l('(Does my god have a plan?)', '（淫神さま、何か考えがあるのかな？）'),
       ],
     },
@@ -740,54 +740,54 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       when: ['softBody', 'Aroused'],
       bubble: 'milk',
       quotes: [
-        l('"Ugh!♡ You want me to, right!?"', '「くっ！♡ やらせたいんでしょっ！？」'),
-        l('"It’s gross… but I have to…♡"', '「気持ち悪いけど……しかたなく……♡」'),
-        l('(What will it do to me…?♡♡)', '（こいつ…何してくるのかな……♡♡）'),
-        l('(Oh no… It’ll ruin me…♡♡)', '（やばいよ……めちゃくちゃにされちゃうんだ……♡♡）'),
+        l('"Ugh!♡ You want me to, right!?"', '「くっ！♡ やらせ たいんでしょっ！？」'),
+        l('"It’s gross... but I have to...♡"', '「気持ち悪いけど……しかたなく……♡」'),
+        l('(What will it do to me...?♡♡)', '（こいつ…何してくるのかな……♡♡）'),
+        l('(Oh no... It’ll ruin me...♡♡)', '（やばいよ……滅茶苦茶に　されちゃうんだ……♡♡）'),
       ],
       gagged: [
-        l('(Will this… make me feel good…?♡♡)', '（これ…気持ちよくしてくれるのかな……♡♡）'),
-        l('(It hurts… but I want to feel good…♡)', '（苦しいのに……気持ちよくなりたい…♡）'),
+        l('(Will this... make me feel good...?♡♡)', '（これ…気持ちよくしてくれるのかな……♡♡）'),
+        l('(It hurts... but I want to feel good...♡)', '（苦しいのに……気持ちよくなりたい…♡）'),
       ],
     },
     {
       when: ['softBody'],
       bubble: 'pant',
       quotes: [
-        l('"Don’t let it do whatever it wants!"', '「これに好き勝手させるとかダメだって！」'),
+        l('"Don’t let it do whatever it wants!"', '「これに好き勝手　させるとかダメだって！」'),
         l('"No way! I hate it!"', '「あり得ない！嫌だぁ！」'),
-        l('"Disgusting… Ugh…"', '「気持ち悪いぃ……ぅええ」'),
+        l('"Disgusting... Ugh..."', '「気持ち悪いぃ……ぅええ」'),
         l('(No, no, no! I have to resist!♡)', '（ダメダメダメ！ 抵抗しなくちゃっ！♡）'),
-        l('(No… Please stop…)', '（嫌だよ…淫神さまやめてぇ…）'),
+        l('(No... Please stop...)', '（嫌だよ…淫神さまやめてぇ…）'),
       ],
     },
     {
       when: ['male', 'Aroused'],
       bubble: 'milk',
       quotes: [
-        l('"He’ll make me feel good…♡"', '「気持ちよくしてもらえる……♡」'),
+        l('"He’ll make me feel good...♡"', '「気持ちよくしてもらえる……♡」'),
         l('"Let’s hurry♡♡"', '「早くやろうよ～♡♡」'),
         l('"Let me do it♡♡"', '「やらせてっ♡♡」'),
       ],
       gagged: [
-        l('(Now I want it…♡♡)', '（欲しくなっちゃった…♡♡）'),
-        l('(It hurts… but I want to feel good…♡)', '（苦しいのに……気持ちよくなりたい…♡）'),
+        l('(Now I want it...♡♡)', '（欲しくなっちゃった…♡♡）'),
+        l('(It hurts... but I want to feel good...♡)', '（苦しいのに……気持ちよくなりたい…♡）'),
       ],
     },
     {
       when: ['male'],
       bubble: 'wing',
       quotes: [
-        l('"Watch! My charm will win him over♡"', '「見てて！あたしの魅力でイチコロなんだから♡」'),
+        l('"Watch! My charm will win him over♡"', '「見てて！あたしの魅力で イチコロなんだから♡」'),
         l('"No man can resist a succubus♡"', '「サキュバスに逆らえるオスはいないのよ♡」'),
-        l('(I can captivate him too!)', '（あたしだって夢中にさせられるんだ！）'),
+        l('(I can captivate him too!)', '（あたしだって夢中に させられるんだ！）'),
       ],
     },
     {
       bubble: 'wing',
       quotes: [
         l('"I’ll try!"', '「やってみるね！」'),
-        l('(Is there any point…?)', '（意味あるのかな…？）'),
+        l('(Is there any point...?)', '（意味あるのかな…？）'),
       ],
     },
   ],

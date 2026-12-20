@@ -316,3 +316,20 @@ main>aside,.workspace,.code-pane,.rule-inputs,.rule-output,.cv-edit,.cv-view,.fr
     .rule-panel{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));overflow:hidden}
     .rule-panel .rule-inputs,.rule-panel .rule-output{min-height:0;overflow:auto;max-height:none}
 }
+.rx .rx-screen{display:block;width:100%;max-height:38vh;object-fit:contain;border-radius:12px;background:radial-gradient(ellipse at 64% 62%,#554052,#202937 80%)}
+.rx .rule-output input[type=range],.rx input[type=search]{width:100%}
+.rx h4{margin:12px 0 6px}
+.rx .rx-palette{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:8px}
+.rx .rx-palette button{padding:4px;font-size:12px}
+.rx .rx-palette canvas{display:block;width:100%;height:58px;object-fit:contain}
+.rx .rx-list,.rx .rx-choices{display:grid;gap:4px;max-height:23vh;overflow:auto;margin:7px 0;scrollbar-width:thin}
+.rx .rx-list button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 7px}
+.rx .rx-list span{grid-column:1/-1;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.rx .rx-list button,.rx .rx-choices button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.rx button.primary small{color:inherit}
+.rx .rx-setting{margin-top:10px;font-size:13px}
+.rx .rx-setting>span{color:#c2d5e4}
+.rx .cv-field{display:block}
+.rx .rule-inputs>.cv-strip:first-child{position:sticky;top:-6px;padding:5px 0;z-index:2;background:#162230}
+.rx .rule-inputs>.cv-strip{margin-bottom:8px}
+.rx .rule-output>small{display:block;line-height:1.5}

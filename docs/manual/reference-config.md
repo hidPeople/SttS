@@ -42,6 +42,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
     PortraitHeadTouch: 'battle.portraitHeadTouch',
   },
   Card: {
+    Hover: 'card.hover',
     Play: 'card.play',
     Resolved: 'card.resolved', // カード本体・派生効果・絶頂・除去処理の完了後。flavorValueのplayerCummed / enemyCummedは今回の実績（真偽値）。
     PurgeFailed: 'card.purgeFailed',
@@ -435,6 +436,9 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>multipleOrgasmStates</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
 | <code>multipleOrgasmStates.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>multipleOrgasmStates.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>Aroused</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
+| <code>Aroused.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>Aroused.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>insertion</code> | 必須 | <code>{ name: LocalizedText; description: LocalizedText; }</code> |  |
 | <code>insertion.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
 | <code>insertion.description</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
@@ -1018,6 +1022,71 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 値の詳細: [Rarity](reference-types.md#rarity)
 
+## reactions.ts
+
+[src/data/reactions.ts](../../src/data/reactions.ts) ／ [意味・単位・手順](editor.md)
+
+### REACTION_UI
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>thoughtLeadMs</code> | 必須 | <code>number</code> | 思考の小丸 → 中丸 → 本体。台詞も同じ時間待つ。 |
+| <code>touchMs</code> | 必須 | <code>number</code> |  |
+| <code>idleMs</code> | 必須 | <code>number</code> |  |
+| <code>idleIntensityBelow</code> | 必須 | <code>number</code> |  |
+| <code>fontSize</code> | 必須 | <code>number</code> |  |
+| <code>left</code> | 必須 | <code>number</code> | 吹き出し本体左端。ログ右端と最大拡大カード上端は自動計算。 |
+| <code>cardGap</code> | 必須 | <code>number</code> |  |
+| <code>touchHeartFrom</code> | 必須 | <code>number</code> |  |
+| <code>head</code> | 必須 | <code>ReactionBubble</code> |  |
+| <code>body</code> | 必須 | <code>ReactionBubble</code> |  |
+| <code>repeated</code> | 必須 | <code>ReactionBubble</code> |  |
+
+### SILENT_REACTION
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>when</code> | 任意 | <code>ReactionFlag[] &#124; undefined</code> |  |
+| <code>conditions</code> | 任意 | <code>ConditionDefinition[] &#124; undefined</code> |  |
+| <code>bubble</code> | 必須 | <code>ReactionBubble</code> |  |
+| <code>quotes</code> | 必須 | <code>LocalizedText[]</code> |  |
+| <code>gagged</code> | 任意 | <code>LocalizedText[] &#124; undefined</code> |  |
+
+### NO_SPEECH
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>when</code> | 任意 | <code>ReactionFlag[] &#124; undefined</code> |  |
+| <code>conditions</code> | 任意 | <code>ConditionDefinition[] &#124; undefined</code> |  |
+| <code>bubble</code> | 必須 | <code>ReactionBubble</code> |  |
+| <code>quotes</code> | 必須 | <code>LocalizedText[]</code> |  |
+| <code>gagged</code> | 任意 | <code>LocalizedText[] &#124; undefined</code> |  |
+
+### REACTION_ROUTES
+
+型: <code>ReactionRoute[]</code>
+
+### REACTION_TABLES
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>utility</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>physiology</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>remedy</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>enemyEp</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>selfEp</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>hold</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>escape</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>charm</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>idle</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>portrait</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>blocked</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>exhaustion</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>craving</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>focus</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>damage</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>bothEp</code> | 必須 | <code>ReactionRule[]</code> |  |
+
 ## relics.ts
 
 [src/data/relics.ts](../../src/data/relics.ts) ／ [意味・単位・手順](combatants.md)
@@ -1340,6 +1409,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>hpHeal</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>slice</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>sigil</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>honey</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>timeAbility</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>rewindClock</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>titleNeon</code> | 任意 | <code>Mix &#124; undefined</code> |  |
@@ -1401,7 +1471,6 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>suction</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>spray</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>acidFoam</code> | 任意 | <code>Mix &#124; undefined</code> |  |
-| <code>honey</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>deepSoak</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>moltenFilm</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>slurp</code> | 任意 | <code>Mix &#124; undefined</code> |  |

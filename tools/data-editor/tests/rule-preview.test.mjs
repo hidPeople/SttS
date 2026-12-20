@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {createServer} from 'vite';
 import {programFor,analyze} from '../schema.mjs';
+import {reactionCards} from '../public/reaction-editor.js';
+import {reactionStyles,reactionSettings,reactionTables,reactionWhen} from '../public/reaction-labels.js';
 import {definitionPreview} from '../card-text-preview.mjs';
 import {ruleSnapshot,ruleSeed,addRuleList} from '../public/rule-editor.js';
 import {child,moveFrame} from '../public/conversation-fields.js';
@@ -12,13 +14,27 @@ test('unsaved rule previews agree with game descriptions for both languages and 
     const server=await createServer({root,configFile:false,appType:'custom',server:{middlewareMode:true,hmr:false,watch:null},optimizeDeps:{noDiscovery:true}});
     try{
         const model=name=>server.ssrLoadModule('/src/models/'+name+'.ts');
-        const {cardDescriptionLines,statusTipDescription}=await model('cardDescription');
+        const {cardDescriptionLines,statusTipDescription,cardTermDescription}=await model('cardDescription');
         const {relicTipDescription}=await model('tipTerms');
         const {localizeGameText}=await model('gameText');
         const program=programFor(root);
+        const {declarations}=analyze(program,root,'src/data/reactions.ts');
+        const groupNode=group=>declarations.find(d=>d.name===group).node;
+        for(const row of groupNode('REACTION_UI').entries)assert.ok(reactionSettings[row.key]);
+        for(const table of groupNode('REACTION_TABLES').entries){
+            assert.ok(reactionTables[table.key]);
+            for(const row of table.node.items){
+                assert.ok(reactionStyles[child(row,'bubble').value]);
+                assert.doesNotMatch(reactionWhen(row),/[a-z]/i);
+            }
+        }
         for(const [file,group] of [['cards','CARD_DEFINITIONS'],['statuses','STATUS_DESCRIPTIONS'],['relics','RELIC_DEFINITIONS']]){
             const defs=(await server.ssrLoadModule('/src/data/'+file+'.ts'))[group];
             const m=analyze(program,root,'src/data/'+file+'.ts');
+            if(file==='cards'){
+                const candidates=reactionCards(m);
+                for(const id of ['defend','hazyPiston','dozeOff'])assert.ok(candidates.some(c=>c.id===id&&c.pool.length));
+            }
             const entries=m.declarations.find(d=>d.name===group).node.entries.filter(e=>e.key);
             assert.ok(entries.length);
             for(const {key:entry,node} of entries){
@@ -28,6 +44,11 @@ test('unsaved rule previews agree with game descriptions for both languages and 
                     if(file==='cards'){
                         const text=lines=>lines.flat().map(s=>s.text).join('');
                         assert.equal(text(result[lang]),text(cardDescriptionLines(defs[entry],lang)),entry);
+                        if(entry==='feverPiston'){
+                            const tip=cardTermDescription('Aroused',false,lang);
+                            assert.equal(result[lang].flat().find(s=>s.term==='Aroused')?.tip,tip);
+                            assert.equal(definitionPreview(program,root,{group:'CARD_SYSTEM_TERMS',entry:'Aroused'})[lang],tip);
+                        }
                         if(entry==='strike'){
                             const amount=child(node.args[0],'effects').items[0].args[2];
                             assert.match(text(render(new Map([[amount,31]]))[lang]),/31/);

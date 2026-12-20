@@ -327,10 +327,15 @@ async function goToDefinition(destination) {
     }
     declaration = found.name;
     entry = unwrap(found.node).entries?.find(e => e.node.start <= destination.start && e.node.end >= destination.end)?.key ?? null;
+    const temporaryForm=destination.hover && !rawForms.has('CARD_DEFINITIONS:index');
+    if (temporaryForm) rawForms.add('CARD_DEFINITIONS:index');
     if (declaration === 'CONVERSATIONS' && entry && destination.start !== chosen()?.start)
         rawForms.add('CONVERSATIONS:page');
     fullFile = false; focused = null; $('search').value = ''; render();
-    const field = [...$('form').querySelectorAll('.field')].find(e => Number(e.dataset.start) === destination.start) ?? $('form');
+    if (temporaryForm) rawForms.delete('CARD_DEFINITIONS:index');
+    const field = (destination.hover && $('form').querySelector('.flavor-event[data-event="card.hover"]')) ||
+        [...$('form').querySelectorAll('.field')].find(e => Number(e.dataset.start) === destination.start) || $('form');
+    if(destination.hover) for(let parent=field.parentElement;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;
     field.scrollIntoView({ block: 'center' }); field.classList.add('definition-highlight');
     setTimeout(() => field.classList.remove('definition-highlight'), 2000);
     notice(`${destination.file} → ${destination.name} の定義を表示しています。`);
@@ -358,7 +363,8 @@ function definitionFor(n, key) {
     const rule = referenceRule(key);
     return rule ? catalog.refs[rule[0]]?.find(r => (r[rule[1]] ?? r.key) === n.value)?.definition : undefined;
 }
-const reactionStyles = { cloud:'白墨のわた雲', wing:'小悪魔の羽', milk:'いちごミルク', heart:'とろけるハート', honey:'蜜のゲージ', memo:'ちぎり紙のメモ', pant:'息も絶え絶え', dizzy:'立ちくらみ', pulse:'最後の鼓動' };
+import { reactionStyles, reactionWhen } from './reaction-labels.js';
+import { reactionEditor } from './reaction-editor.js';
 function optionLabel(value, key) {
     if ((key === 'bubble' || declaration === 'REACTION_UI') && Object.hasOwn(reactionStyles,value)) return reactionStyles[value] + ' · ' + value;
     if (declaration === 'PORTRAIT_FACTORS' && key === 'type' && groupNames[value])
@@ -822,6 +828,7 @@ function flavorTable(n, context, depth) {
     n.entries.forEach((event, index) => {
         if (!event.key || event.node.kind !== 'array') { table.append(field(event.node, event.key ?? '展開参照', context, undefined, depth + 1)); return; }
         const group = element('div', undefined, 'flavor-event');
+        group.dataset.event=event.key;
         const eventCell = element('div', undefined, 'event-cell');
         eventCell.append(element('strong', '要因（イベント）'));
         const select = element('select'); select.setAttribute('aria-label', 'フレーバーの要因');
@@ -1044,7 +1051,8 @@ function renderList() {
         const n = unwrap(d.node);
         const entries = n.entries?.filter(e => e.key).map(e => ({ key: e.key, node: e.node })) ?? n.items?.map((node, i) => ({ key: String(i), node })) ?? [];
         const title=outlineTitle(d.name);
-        const labelFor=e=>entryTitle(d.name,e.key,displayName(d.name,e.key,e.node,model),catalog.refs);
+        const labelFor=e=>d.name==='REACTION_ROUTES'?entryTitle(d.name,e.key,'',catalog.refs)+' · '+reactionWhen(e.node)
+            :entryTitle(d.name,e.key,displayName(d.name,e.key,e.node,model),catalog.refs);
         const expanded=readExpanded(file,d.name);
         {
             const head=element('div',undefined,'outline-row');
@@ -1142,7 +1150,8 @@ function renderContent() {
     const sounds=declaration==='SE_FILES',priority=declaration==='PORTRAIT_FACTORS'&&entry===null&&!!child(n,'priority')?.items;
     const enemy=declaration==='ENEMY_DEFINITIONS'&&entry!==null;
     const rule=entry!==null&&['CARD_DEFINITIONS','STATUS_DESCRIPTIONS','RELIC_DEFINITIONS'].includes(declaration)&&object(n)?.entries;
-    const visual=(declaration==='CARD_TACTICS_UI'&&n?.callee==='l')||Object.hasOwn(inspectionTitles,declaration)||Object.hasOwn(textGroups,declaration)||['PORTRAIT_TOUCH','CONVERSATION_TRANSITIONS','HAND_BACKGROUND'].includes(declaration)||(Object.hasOwn(studioTitles,declaration)
+    const reactions=file==='src/data/reactions.ts';
+    const visual=reactions||(declaration==='CARD_TACTICS_UI'&&n?.callee==='l')||Object.hasOwn(inspectionTitles,declaration)||Object.hasOwn(textGroups,declaration)||['PORTRAIT_TOUCH','CONVERSATION_TRANSITIONS','HAND_BACKGROUND'].includes(declaration)||(Object.hasOwn(studioTitles,declaration)
         && !(declaration==='EP_HEART_EFFECT'&&['imageSources','depth'].includes(entry))
         && !(declaration==='PORTRAIT_SIGIL_EFFECT'&&['requiredRelic','source'].includes(entry))
         && !(declaration==='CARD_TACTICS_UI'&&entry&&!['returnFromDiscard','shadeAlpha','revealDuration','revealStagger','transformOutDuration','transformInDuration','inspectScale','slotScale','inspectGroupGap','takeColor','discardColor','selectedColor','selectedAlpha','queuedColor'].includes(entry))
@@ -1158,13 +1167,15 @@ function renderContent() {
         document.querySelector('.workspace').scrollTop=0;
         toolbar.append(navigationButton('TypeScript',()=>main.classList.toggle('cv-code'),'mode-control'));
         const options={model,node:n,group:declaration,entry,catalog,api,chooseAddition,position:restoringPage?.position,changed:()=>recordPage(),changeEntry,
+            goCard:(id,name)=>navigate(()=>goToDefinition({file:'src/data/cards.ts',declaration:'CARD_DEFINITIONS',entry:id,name,hover:true})),
+            goGroup:(name,key=null)=>navigate(()=>{declaration=name;entry=key;rememberExpanded(file,name,true);focused=null;fullFile=false;render();$('declarations').querySelector('.active')?.scrollIntoView({block:'nearest'});}),
             selectEntry:key=>navigate(()=>{entry=key;rememberExpanded(file,declaration,true);focused=null;fullFile=false;render();$('declarations').querySelector('.active')?.scrollIntoView({block:'nearest'});}),
             readModel:stem=>session.read('src/data/'+stem+'.ts',name=>api('file?file='+encodeURIComponent(name))),
             write:(node,source)=>guard(()=>replace(node,source(),target)),
             save:(node,value,wrap,key)=>queueLiteral(()=>saveLiteral(node,value,wrap,key,{declaration},target),wrap,node,target,value),
             detail:(part,key)=>field(part,key,{},undefined,0),
             artwork:()=>navigate(()=>goToDefinition({file:'src/data/cardAppearance.ts',declaration:'CARD_ARTWORK',entry,name:entry}))};
-        activeStudio=enemy?enemyEditor(form,options):rule?ruleEditor(form,options):visualEditor(form,options);
+        activeStudio=reactions?reactionEditor(form,options):enemy?enemyEditor(form,options):rule?ruleEditor(form,options):visualEditor(form,options);
     } else if(custom && script) {
         document.querySelector('.workspace').scrollTop=0;
         main.classList.add('cv-mode');
@@ -1670,8 +1681,8 @@ function currentPage(){
     if(!$('background-frames').hidden)return {special:'background',position:frameTab?.location()};
     if(!$('voice-review').hidden)return {special:'voice',position:voiceTab?.location()};
     if(!file)return;
-    const position=entry==null?undefined:declaration==='CONVERSATIONS'?conversationPosition(entry):
-        declaration==='ENEMY_DEFINITIONS'?enemyPosition(entry):declaration==='CARD_ARTWORK'?artworkPosition(entry):undefined;
+    const position=activeStudio?.position?.()??(entry==null?undefined:declaration==='CONVERSATIONS'?conversationPosition(entry):
+        declaration==='ENEMY_DEFINITIONS'?enemyPosition(entry):declaration==='CARD_ARTWORK'?artworkPosition(entry):undefined);
     return {file,declaration,entry,fullFile,position};
 }
 function changeEntry(key,select){

@@ -330,9 +330,9 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { appliedLabel: 'hidden' },
     name: l('Keeping It Together', 'ヤセ我慢'),
 // ===================================================================
-    tipFlavor: l('Barely holding back the ache spreading from deep within the sigil…', '淫紋の奥から広がる疼きになんとか耐えている……'),
+    tipFlavor: l('Barely holding back the ache spreading from deep within the sigil...', '淫紋の奥から広がる疼きになんとか耐えている……'),
     tipFlavorByBattle: [
-      { battleId: 'prologue', text: l('Barely holding back the ache spreading from deep within her body…', '身体の奥から広がる疼きになんとか耐えている……') },
+      { battleId: 'prologue', text: l('Barely holding back the ache spreading from deep within her body...', '身体の奥から広がる疼きになんとか耐えている……') },
     ],
     remain: 0,
     consumeEachTurn: 0,
@@ -350,7 +350,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
     name: l('Horny', 'ムラムラ'),
 // ===================================================================
-    tipFlavor: l('The ache deep inside makes it hard to concentrate…', '身体の奥が疼いて集中できない……'),
+    tipFlavor: l('The ache deep inside makes it hard to concentrate...', '身体の奥が疼いて集中できない……'),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -393,7 +393,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
     name: l('In Heat', '火照り'),
 // ===================================================================
-    tipFlavor: l('The ache has spread through her whole body, and she can barely stand it…', '全身に広がった疼きを持て余している……'),
+    tipFlavor: l('The ache has spread through her whole body, and she can barely stand it...', '全身に広がった疼きを持て余している……'),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -436,7 +436,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
     name: l('Frustrated', '快楽焦燥'),
 // ===================================================================
-    tipFlavor: l('She aches for pleasure…', '快感が欲しくてたまらない……'),
+    tipFlavor: l('She aches for pleasure...', '快感が欲しくてたまらない……'),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],
@@ -485,7 +485,7 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     visuals: { applied: { effect: 'love', count: 'groupRank', owners: ['player'] } },
     name: l('Desperate to Cum', '快楽渇望'),
 // ===================================================================
-    tipFlavor: l('All reason is gone. All she can think about is climaxing…', '理性が飛ばされ絶頂の事以外考えられない……'),
+    tipFlavor: l('All reason is gone. All she can think about is climaxing...', '理性が飛ばされ絶頂の事以外考えられない……'),
     remain: 1,
     consumeEachTurn: 0,
     allowedOwners: ['player'],

@@ -139,7 +139,7 @@ export const TUTORIAL_TIPS: TutorialTipDefinition[] = [
       },
       {
         text: l(
-          'By the way, a mysterious power prevents {player} from losing consciousness without permission. Poor thing…',
+          'By the way, a mysterious power prevents {player} from losing consciousness without permission. Poor thing...',
           'ちなみに{player}ちゃんは謎の力で勝手に気を失うことは出来ない。可哀想だね…'
         ),
         position: { anchor: 'card', cardId: 'faint', x: 5, y: -5 },
