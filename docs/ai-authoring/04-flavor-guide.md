@@ -292,7 +292,7 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 | 特定段階以上 | 対象段階以上の状態IDを列挙 | groupRankは直接条件に指定できない |
 | 発情状態という単独ID | `TurnedOn` | 4段階系列とは別。`Aroused`とも別 |
 | 媚薬状態 | `Aphrodisiac` | player/enemy両対応だが付与制限あり |
-| 広い興奮状態 | `playerState: 'Aroused'` | EP75%以上、4段階系列のどれか、Aftershocks1〜9のOR。TurnedOn単独は定義に含まれない |
+| 広い興奮状態 | `playerState: 'Aroused'` | EP80%以上、4段階系列のどれか、TurnedOn、媚薬状態のOR。 |
 | 息も絶え絶え | `playerState: 'Breathless'` | MultipleOrgasms/OrgasmsHell/MultipleOrgasmsTortureのどれか、またはAftershocks10以上 |
 | 口が塞がっている | `playerState: 'Gagged'` | 生存敵のInsertM・IntrudedM、またはM部位自身への快感値付与カードの効果処理中 |
 | Mへの挿入だけ | `bodyPartStatus`、parts:['M']、bodyPartStatusKinds:['insert'] | target省略なら生存敵全体。IntrudedMは含まない |
