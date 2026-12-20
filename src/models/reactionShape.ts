@@ -7,6 +7,7 @@ export interface ReactionShape {
   cornerX?: number; cornerY?: number; lobes?: number; swell?: number;
   length?: number; tip?: number; upper?: number; lower?: number; curve?: number;
   dots?: ThoughtDot[];
+  follow?: number;
   fill?: string; edge?: string; ink?: string;
   duration?: number;
 }
@@ -59,15 +60,91 @@ export function reactionGeometry(i:number, speech:boolean, rows:number, font:num
   const lobes=Math.round(limit('lobes',input.lobes,8,22,i===0&&rows>1?14:12-(i===0?1:0)));
   const swell=limit('swell',input.swell,3,outline==='cloud'?Math.min(18,lobes+4):22,[12,12,15,16,13,12,11,9,14,10][i]);
   const duration=limit('duration',input.duration,100,2500,[330,335,395,550,330,450][i]??1190);
-  return {a,b,w,h,half,width,height,outline,tail,originalTail,upper,lower,length,tip:lift,curve,cornerX,cornerY,lobes,swell,
+  const strokeWidth=[2,3.5,3,3.5,4.5,1,2,0,8,4.5][i];
+  return {style:i,strokeWidth,speech,a,b,w,h,half,width,height,outline,tail,originalTail,upper,lower,length,tip:lift,curve,cornerX,cornerY,lobes,swell,
     textX:cx,textY:cy,duration,ranges,dots:thoughtDots(i,input.dots),input};
 }
 export type BubbleGeometry = ReturnType<typeof reactionGeometry>;
 
-// Keep the full canvas, including entrance overshoot and shadows, outside touch regions.
-export function reactionPlacement(left:number,right:number,boundary:number) {
+type Point = {x:number; y:number};
+export type ReactionTarget = {boundary:number; mouth?:Point};
+export type ReactionView = ReactionTarget & {
+  left:number; right:number; bottom:number; touchGap:number; thoughtFollow:number; speechFollow:number;
+};
+type Layout = BubbleGeometry & Point & {scale:number; font:number};
+
+// The texture includes transparent room for the entrance animation. Position
+// the resting outline, keeping the original text layout and bottom anchor.
+export function reactionPlacement(left:number,right:number,boundary:number,gap=4,inset=0,end=Infinity) {
   const start=left-90;
   const width=Math.max(1,right-start);
-  const x=Math.max(start,Math.ceil(boundary)+4);
-  return {x,width,scale:Math.max(0,Math.min(1,(right-x)/width))};
+  const edge=Math.max(start+inset,boundary+Math.max(0,gap));
+  const span=Math.max(1,Math.min(width,end)-inset);
+  const scale=bounded((right-edge)/span,0,1,1);
+  return {x:edge-inset*scale,width,scale,edge};
+}
+
+// The entrance renderer limits wide designs at the right-hand edge, even at rest.
+export function reactionStretch(half:number,margin:number,x:number,s:number){
+  return (400-x)/((half+margin)*s);
+}
+
+// Aim in the final screen coordinate system, including both stages of scaling.
+// Each dot follows the same ray by its own distance from the body. Preserve
+// horizontal reach for ordinary angles, shortening it only at steep angles.
+export function placeReaction(g:Layout,view:ReactionView) {
+  const {left,right,boundary,mouth,bottom,touchGap}=view;
+  const weight=bounded(g.input.follow??(g.speech?view.speechFollow:view.thoughtFollow),0,100,0)/100;
+  const amount=mouth&&(g.tail||!g.speech&&g.dots.length)?weight:0;
+  const s=g.scale,angle=g.style===5?-.048:0;
+  const margin=g.style===1?38:g.style===4?22:16;
+  const stretch=g.style>=6?1:Math.min(1,reactionStretch(g.half,margin,g.x,s));
+  const sx=s*stretch, cx=g.x-(1-stretch)*(g.speech?g.half+26:g.half*(g.style===4?1:.62))*s;
+  const cos=Math.cos(angle),sin=Math.sin(angle);
+  const axis=(g.upper+g.lower)/2;
+  const root=g.tail?{x:cx-(cos*g.w+sin*axis)*sx,y:g.y+(cos*axis-sin*g.w)*s}:{x:90,y:g.y};
+  const stroke=g.strokeWidth*sx;
+  const pad=(g.outline==='cloud'||g.outline==='puff'?g.swell:g.outline==='paper'?g.h*.05:0)*sx;
+  const far=cx+g.w*sx+Math.max(pad+stroke,(g.style===1?29:10)*sx);
+  const original={length:g.length,tip:g.tip,dots:g.dots};
+  function position() {
+    let inset=cx-g.w*sx-pad-stroke;
+    if(g.tail)inset=Math.min(inset,cx-((g.w+g.length)*cos+g.tip*sin)*sx-stroke);
+    if(!g.speech)for(const d of g.dots)inset=Math.min(inset,d.x-d.radius-1.5);
+    return reactionPlacement(left,right,boundary,touchGap,Math.max(0,inset),far);
+  }
+  let pose=position();
+  if(amount&&mouth){
+    // Shortening changes the left edge and thus the fitted scale. Resolve this
+    // small feedback only on placement changes, never during the animation.
+    for(let i=0;i<12&&pose.scale>0;i++){
+      const dx=(mouth.x-pose.x)/pose.scale-root.x;
+      const dy=(mouth.y-bottom)/pose.scale+240-root.y;
+      if(dx>=0)break;
+      if(g.tail){
+        const slope=(dy*cos-dx/stretch*sin)/Math.max(.001,-dx/stretch*cos-dy*sin);
+        const length=Math.min(original.length,Math.min(94,(g.y-8)/s,(232-g.y)/s)/Math.max(.001,Math.abs(slope)));
+        g.length=original.length+(length-original.length)*amount;
+        g.tip=original.tip+(axis+length*slope-original.tip)*amount;
+        g.originalTail=false;
+      }else{
+        const slope=dy/-dx;
+        const farthest=Math.max(...original.dots.map(d=>90-d.x));
+        const room=Math.max(0,(dy<0?g.y:240-g.y)-26);
+        const ratio=Math.min(1,room/Math.max(.001,farthest*Math.abs(slope)));
+        g.dots=original.dots.map(d=>{
+          const reach=(90-d.x)*ratio;
+          return {...d,x:d.x+(90-reach-d.x)*amount,y:d.y+(reach*slope-d.y)*amount};
+        });
+      }
+      const prev=pose;
+      pose=position();
+      if(Math.abs(prev.x-pose.x)+Math.abs(prev.scale-pose.scale)*240<.001)break;
+    }
+  }
+  const y=bottom-240*pose.scale;
+  const screen=(x:number,dy:number)=>({x:pose.x+x*pose.scale,y:y+dy*pose.scale});
+  const tip=g.tail?screen(cx-((g.w+g.length)*cos+g.tip*sin)*sx,g.y+(g.tip*cos-(g.w+g.length)*sin)*s):undefined;
+  return {...pose,y,root:screen(root.x,root.y),tip,font:g.font*s*pose.scale,follow:amount*100,
+    clip:pose.scale>0?Math.max(0,(boundary-pose.x)/pose.scale):0};
 }

@@ -60,15 +60,17 @@ export function bindPortraitTouch(
   body.once('destroy', () => body.off('pointerup', onPointerUp));
 }
 
-export function portraitTouchRight(body: Phaser.GameObjects.Sprite, id:string|undefined,
+export function portraitReactionTarget(body: Phaser.GameObjects.Sprite, id:string|undefined,
   radii:Readonly<Record<PortraitTouchCircleTarget,number>>) {
   const placement=id&&characterPortraitAssets[id];
-  if(!placement||!body.visible||!placement.epPoints)return 0;
+  if(!placement||!body.visible||!placement.epPoints)return {boundary:0};
   const matrix=body.getWorldTransformMatrix();
   const world=(point:{x:number;y:number})=>{
     const local=portraitLocalPoint(point,body);
     return matrix.transformPoint(local.x,local.y);
   };
   const image=body.frame.source.image as HTMLImageElement;
-  return touchRight(touchCircles(placement,world),radii,placement,world,image,body.flipX);
+  const circles=touchCircles(placement,world);
+  return {boundary:touchRight(circles,radii,placement,world,image,body.flipX),
+    mouth:circles.find(point=>point.target==='M')};
 }

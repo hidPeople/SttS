@@ -18,6 +18,10 @@ export function paletteValue(node,key,declaration) {
     }
 }
 export function numericPolicy(key, context = {}) {
+    if (context.declaration === 'REACTION_UI') {
+        if (key === 'touchGap') return { step: 1, min: 0 };
+        if (['thoughtFollow','speechFollow'].includes(key)) return { step: 1, min: 0, max: 100 };
+    }
     if (context.declaration === 'ENEMY_INTENT_TEXT') return { step: 1, min: 1 };
     if (context.declaration==='ENCOUNTER_RULES') {
         if (key==='threatPower') return {step:0.1,min:0,max:8};

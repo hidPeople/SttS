@@ -1,6 +1,6 @@
 import type { ReactionBubble } from '../models/types';
 import { reactionLayout } from '../models/reactionLayout';
-import { reactionGeometry, type ReactionShape, type BubbleGeometry } from '../models/reactionShape';
+import { reactionGeometry, reactionStretch, placeReaction, type ReactionView, type ReactionShape, type BubbleGeometry } from '../models/reactionShape';
 import { GAME_FONT } from './fonts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -41,7 +41,7 @@ export function reactionLayers() {
 
 // Prepare the static layers only once, on the first frame that actually needs the body.
 export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: ReactionBubble, speech: boolean,
-    text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>, settings: ReactionShape = {}) {
+    text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>, settings: ReactionShape = {}, view?:ReactionView) {
     const i = styles[bubble];
     c.font = 'bold ' + size + 'px ' + GAME_FONT;
     const padding = i === 3 ? 130 : 116;
@@ -55,27 +55,44 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
     };
     const {scale,x,y}=project(g.width,g.height);
     let half = 0;
-    const geometry={...g,speech,rows,font,scale,x,y,project};
+    const geometry=Object.assign(g,{rows,font,scale,x,y,project});
+    const placement=view?placeReaction(geometry,view):undefined;
+    // Only the entrance overshoot / shadows can cross the resting guard.
+    function guard(){
+        if(!placement?.clip)return;
+        c.save();c.beginPath();c.rect(placement.clip,0,width+95,240);c.clip();
+    }
     const contains = (px: number, py: number) => {
+        if (placement && px<placement.clip) return false;
         if (!speech && g.dots.some(d => ((px-d.x)/(d.radius+3))**2+((py-y-d.y)/(d.radius*d.aspect+3))**2<=1)) return true;
-        if(g.tail && half && px>=geometry.x-(g.w+g.length)*scale && px<=geometry.x-g.w*scale &&
+        if(placement?.tip&&half){
+            const {tip,root,x:ox,y:oy,scale:k}=placement;
+            const dx=px*k+ox,dy=py*k+oy;
+            if(dx>=tip.x-2&&dx<=root.x+2&&dy>=Math.min(tip.y,y*k+oy+g.upper*scale*k)-2&&
+                dy<=Math.max(tip.y,y*k+oy+g.lower*scale*k)+2)return true;
+        }
+        if(!placement && g.tail && half && px>=geometry.x-(g.w+g.length)*scale && px<=geometry.x-g.w*scale &&
             py>=y+Math.min(g.upper,g.tip)*scale && py<=y+Math.max(g.lower,g.tip)*scale)return true;
         return half > 0 && Math.abs(px - 90 - half * scale) <= (half + 5) * scale && Math.abs(py - y) <= (h + 30 + g.height) * scale;
     };
     if (i >= 6) {
         let layers: ReturnType<typeof weary> | undefined;
-        return { geometry, contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + g.duration, draw(ms: number, exit = 0) {
+        return { geometry, placement, contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + g.duration, draw(ms: number, exit = 0) {
             if (ms > lead) layers ??= weary(i - 6, rows, font, g, speech, images, layer);
             half = layers?.half ?? 0;
-            tiredFrame(c, layers, i - 6, ms, speech, lead, 90 + (layers?.half ?? 0) * scale, y, scale, exit,g);
+            guard();
+            tiredFrame(c, layers, i - 6, ms, speech, lead, 90 + (layers?.half ?? 0) * scale, y, scale, exit,g,placement?.clip);
+            if(placement?.clip)c.restore();
         }};
     }
     const duration = g.duration;
     let layers: ReturnType<typeof body> | undefined;
-    return { geometry, contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + duration + (i >= 2 && i <= 4 ? 390 : 0), draw(ms: number, exit = 0) {
+    return { geometry, placement, contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + duration + (i >= 2 && i <= 4 ? 390 : 0), draw(ms: number, exit = 0) {
         if (ms > lead) layers ??= body(i, rows, font, g, speech, images, layer);
         half = layers?.half ?? 0;
-        frame(c, layers, i, ms, speech, lead, 90 + (layers?.half ?? 0) * scale, y, scale, duration, exit,g);
+        guard();
+        frame(c, layers, i, ms, speech, lead, 90 + (layers?.half ?? 0) * scale, y, scale, duration, exit,g,placement?.clip);
+        if(placement?.clip)c.restore();
     }};
 }
 
@@ -712,7 +729,18 @@ function dotRemaining(exit: number, index: number, hasBody: boolean) {
     return 1 - smooth((exit - (hasBody ? 100 : 0) - (index ? 0 : 45)) / 90);
 }
 
-function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: number, speech: boolean, enter: number, x: number, y: number, scale: number, dur: number, exit: number, g: BubbleGeometry) {
+// Keep a bouncing tip intact when it overshoots to the left. The safety clip
+// then only needs to absorb shadow pixels and decorative ghost images.
+function guardTip(g:BubbleGeometry,boundary:number,x:number,sx:number,sy:number,angle:number) {
+    if (!boundary || !g.tail) return x;
+    const a=g.style===5?-.048:0;
+    const tx=-(g.w+g.length)*Math.cos(a)-g.tip*Math.sin(a);
+    const ty=-(g.w+g.length)*Math.sin(a)+g.tip*Math.cos(a);
+    const edge=tx*sx*Math.cos(angle)-ty*sy*Math.sin(angle);
+    return Math.max(x,boundary-edge+g.strokeWidth*sx);
+}
+
+function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: number, speech: boolean, enter: number, x: number, y: number, scale: number, dur: number, exit: number, g: BubbleGeometry, boundary=0) {
     const gap = Math.max(1, enter / Math.max(1,g.dots.length)), t = clamp((ms - enter) / dur);
     c.save();
     c.shadowColor = 'rgba(21,11,31,.45)';
@@ -725,18 +753,18 @@ function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: 
             const xx = d.x, yy = y + d.y;
             c.save();c.translate(0,yy);c.scale(1,d.aspect);c.translate(0,-yy);
             const r = d.radius * (v + .25 * Math.sin(u * TAU) * u);
-            dot(c, i, xx - 9 * (1 - v), yy + (i >= 2 ? 14 : 6) * (1 - v), r * remaining, smooth(u * 2) * remaining);
+            dot(c, i, Math.max(boundary+r+1,xx - 9 * (1 - v)), yy + (i >= 2 ? 14 : 6) * (1 - v), r * remaining, smooth(u * 2) * remaining);
             c.restore();
         }
     if (t > 0 && art && exit < 145) {
         const [sx, sy, angle, dy] = motion(i, t);
         const growth = .43 + .57 * ease(t * 1.82);
         const horizontal = i === 4 ? ease(t * 1.6) : growth;
-        const stretch = Math.min(sx * horizontal, (400 - x) / ((art.half + art.margin) * scale));
+        const stretch = Math.min(sx * horizontal, reactionStretch(art.half,art.margin,x,scale));
         const lean = (1 - Math.min(stretch, 1)) * (speech ? art.half + 26 : art.half * (i === 4 ? 1 : .62)) * scale;
         c.save();
         const opacity = closeBody(c, y, exit);
-        c.translate(x - lean, y + dy);
+        c.translate(guardTip(g,boundary,x-lean,scale*stretch,scale*sy*growth,angle), y + dy);
         c.rotate(angle);
         c.scale(scale * stretch, scale * sy * growth);
         c.globalAlpha = opacity * smooth(t * 4.7);
@@ -750,7 +778,7 @@ function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: 
     }
     c.restore();
 }
-function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number, ms: number, speech: boolean, enter: number, x: number, y: number, scale: number, exit: number, g: BubbleGeometry) {
+function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number, ms: number, speech: boolean, enter: number, x: number, y: number, scale: number, exit: number, g: BubbleGeometry, boundary=0) {
     const gap = Math.max(1, enter / Math.max(1,g.dots.length));
     const t = clamp((ms - enter) / g.duration), q = 1 - t;
     const bell = (at: number, spread: number) => Math.exp(-(((t - at) / spread) ** 2)) * smooth(q * 6);
@@ -771,7 +799,7 @@ function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number
             c.save();
             const remaining = dotRemaining(exit, j, !!art);
             c.globalAlpha = remaining * smooth(a * 1.7);
-            c.translate(d.x - 7 * (1 - rise) + (i === 2 ? dizzy * 5 : 0), y + d.y + 10 * (1 - rise) + (i === 1 ? 8 * j : 0));
+            c.translate(Math.max(boundary+d.radius*rise+1,d.x - 7 * (1 - rise) + (i === 2 ? dizzy * 5 : 0)), y + d.y + 10 * (1 - rise) + (i === 1 ? 8 * j : 0));
             c.scale(remaining, remaining*d.aspect);
             const r = d.radius * rise;
             if (i === 1)
@@ -813,7 +841,8 @@ function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number
         const grow = .61 + .39 * appear;
         c.save();
         const opacity = closeBody(c, y, exit);
-        c.translate(x + dx - (1 - grow) * (art.half + 20) * scale, y + dy);
+        const cx=x+dx-(1-grow)*(art.half+20)*scale;
+        c.translate(guardTip(g,boundary,cx,scale*sx*grow,scale*sy*(.5+.5*appear),tilt), y + dy);
         c.rotate(tilt);
         c.scale(scale * sx * grow, scale * sy * (.5 + .5 * appear));
         const alpha = opacity * smooth(t / inTime * 1.58);

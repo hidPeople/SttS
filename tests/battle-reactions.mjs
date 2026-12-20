@@ -112,7 +112,7 @@ function fakeCanvas() {
   return ctx;
 }
 const painter=standalone('reactionArt',{document:{createElement:()=>({getContext:fakeCanvas})},
-  Path2D:class {constructor(){return fakeCanvas()}},GAME_FONT:'sans-serif',reactionLayout:m.reactionLayout,reactionGeometry:m.reactionGeometry});
+  Path2D:class {constructor(){return fakeCanvas()}},GAME_FONT:'sans-serif',reactionLayout:m.reactionLayout,reactionGeometry:m.reactionGeometry,placeReaction:m.placeReaction,reactionStretch:m.reactionStretch});
 
 test('shape controls keep original line breaks, live hit areas and finite geometry in all styles',()=>{
   const layers=painter.reactionLayers();
@@ -162,11 +162,61 @@ test('touch guard uses the outermost radius, both B points, the sigil and the he
   }finally{globalThis.document=document;}
 });
 
+test('gap is measured at the first visible mark and does not shrink a short line unnecessarily',()=>{
+  const view={...m.REACTION_UI,right:580,bottom:370,boundary:285,touchGap:6};
+  for(const speech of [false,true]){
+    const art=painter.reactionPainter(fakeCanvas(),[{},{}],'milk',speech,'短文',20,190,317,painter.reactionLayers(),{},view);
+    const {placement:p,geometry:g}=art;
+    assert.equal(p.edge,291);
+    assert.equal(p.scale,1);
+    assert.equal(p.font,20);
+    assert.ok(p.x<285);
+    const edge=speech?p.tip.x-3:p.x+g.dots[0].x-g.dots[0].radius-1.5;
+    assert.equal(edge,p.edge);
+    art.draw(art.duration);
+  }
+});
+
+test('M tracking follows the displayed ray after scaling and respects separate defaults and overrides',()=>{
+  const layers=painter.reactionLayers();
+  const view={...m.REACTION_UI,right:580,bottom:370,boundary:300,touchGap:8,mouth:{x:140,y:130},speechFollow:100,thoughtFollow:100};
+  for(const [id,forms] of Object.entries(m.REACTION_SHAPES))for(const speech of [false,true]){
+    const shape={...forms[speech?'speech':'thought']};delete shape.follow;
+    // User overrides are legitimate. Check common defaults with the override removed.
+    const make=(input,v=view)=>painter.reactionPainter(fakeCanvas(),[{},{}],id,speech,'あいうえお かきくけこ さしすせそ たちつてと なにぬねの',20,190,317,layers,input,v);
+    const base=make({...shape,follow:0}), mid=make({...shape,follow:50}), full=make(shape);
+    const {geometry:g,placement:p}=full;
+    assert.deepEqual(g.rows,base.geometry.rows);
+    assert.equal(base.placement.follow,0);
+    assert.equal(make(shape,{...view,mouth:undefined}).placement.follow,0);
+    assert.equal(make(shape,{...view,speechFollow:0}).placement.follow,speech?0:100);
+    if(speech&&!g.tail){assert.equal(p.follow,0);continue;}
+    const check=point=>{
+      const dx=view.mouth.x-p.root.x,dy=view.mouth.y-p.root.y;
+      const error=Math.abs(dx*(point.y-p.root.y)-dy*(point.x-p.root.x))/Math.hypot(dx,dy);
+      assert.ok(point.x<p.root.x&&error<0.02,id+' '+error);
+    };
+    if(speech){
+      check(p.tip);
+      assert.ok(g.tip<mid.geometry.tip&&mid.geometry.tip<base.geometry.tip);
+      full.draw(full.duration);
+      assert.ok(full.contains((p.tip.x-p.x)/p.scale,(p.tip.y-p.y)/p.scale));
+    }else{
+      g.dots.forEach((d,i)=>{
+        check({x:p.x+d.x*p.scale,y:p.y+(g.y+d.y)*p.scale});
+        assert.ok(d.y<mid.geometry.dots[i].y&&mid.geometry.dots[i].y<base.geometry.dots[i].y);
+      });
+    }
+    full.draw(full.duration);
+  }
+});
+
 test('saving a variant leaves the other source and comments untouched',()=>{
   const source='{ cloud: { thought: {}, /* keep */ speech: {} } }';
   const entry=(key,start)=>({key,node:{start:10+start,end:12+start}});
   const root={source,start:10,entries:[{key:'cloud',node:{entries:[entry('thought',source.indexOf('{}')),entry('speech',source.lastIndexOf('{}'))]}}]};
   assert.equal(shapeSource(root,{'cloud/thought':{width:-4}}),source.replace('{}','{ width: -4 }'));
+  assert.equal(shapeSource(root,{'cloud/thought':{follow:0}}),source.replace('{}','{ follow: 0 }'));
 });
 test('all nine bubbles shrink monotonically from the current pose on release',()=>{
   const layers=painter.reactionLayers();

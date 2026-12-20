@@ -359,6 +359,12 @@ main>aside,.workspace,.code-pane,.rule-inputs,.rule-output,.cv-edit,.cv-view,.fr
 .rx-shape .limit{color:#ff947e}
 .rx-shape input[type=color]{width:52px;height:30px;padding:1px}
 .rx-shape textarea{resize:vertical}
+.rx-shape .rx-combined{display:block;width:min(100%,65vh);height:auto;margin:6px auto;border-radius:8px}
+.rx-with-portrait .rx-board{width:min(100%,48vh);margin:4px auto}
+.rx-with-portrait .rule-output>small{text-align:center}
+.rx-shape .rx-follow input[type=range]{flex:1;min-width:72px}
+.rx-shape .rx-follow input[type=number]{width:68px}
+.rx-shape .rx-follow label{white-space:nowrap}
 @media(min-width:981px){.rule-panel.rx-shape{grid-template-columns:minmax(310px,1fr) minmax(0,1.4fr)}}
 @media(min-width:981px){
     .rule-panel.rx-settings{grid-template-columns:minmax(280px,2fr) minmax(0,3fr)}

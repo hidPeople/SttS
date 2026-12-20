@@ -1037,10 +1037,45 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>fontSize</code> | 必須 | <code>number</code> |  |
 | <code>left</code> | 必須 | <code>number</code> | 吹き出し本体左端。ログ右端と最大拡大カード上端は自動計算。 |
 | <code>cardGap</code> | 必須 | <code>number</code> |  |
+| <code>touchGap</code> | 必須 | <code>number</code> | タッチ範囲の右端から、丸・しっぽを含む輪郭までの最小間隔（px） |
+| <code>thoughtFollow</code> | 必須 | <code>number</code> | M方向への自動追尾（%）。各形状の follow があれば優先 |
+| <code>speechFollow</code> | 必須 | <code>number</code> |  |
 | <code>touchHeartFrom</code> | 必須 | <code>number</code> |  |
 | <code>head</code> | 必須 | <code>ReactionBubble</code> |  |
 | <code>body</code> | 必須 | <code>ReactionBubble</code> |  |
 | <code>repeated</code> | 必須 | <code>ReactionBubble</code> |  |
+
+### REACTION_SHAPES
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>cloud</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>cloud.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>cloud.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>wing</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>wing.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>wing.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>milk</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>milk.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>milk.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>heart</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>heart.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>heart.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>honey</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>honey.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>honey.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>memo</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>memo.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>memo.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>pant</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>pant.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>pant.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>dizzy</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>dizzy.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>dizzy.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>pulse</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>pulse.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>pulse.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
 
 ### SILENT_REACTION
 

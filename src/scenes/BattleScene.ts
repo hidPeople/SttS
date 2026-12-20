@@ -45,7 +45,7 @@ import { handSmokePipeline } from '../ui/handSmokePipeline';
 import { createHandBackground, preloadHandBackground } from '../ui/handBackground';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from '../ui/layout';
 import { bindPortraitHover, ignorePortraitHoverOcclusion } from '../ui/portraitHover';
-import { bindPortraitTouch, portraitTouchRight } from '../ui/portraitTouch';
+import { bindPortraitTouch, portraitReactionTarget } from '../ui/portraitTouch';
 import type { PortraitTouchBOrigin, PortraitTouchHit } from '../models/portraitTouch';
 import { PORTRAIT_TOUCH } from '../data/portraitTouch';
 import { BATTLE_EFFECT_FONT, GAME_FONT } from '../ui/fonts';
@@ -790,7 +790,7 @@ export class BattleScene extends Phaser.Scene {
         hover: () => this.resolveFlavorLines(definition?.flavors?.[FLAVOR_EVENTS.Card.Hover], ctx),
         display: text => this.localizeDisplayText(text, ctx),
       });
-    }, () => portraitTouchRight(this.playerBody,this.currentPortraitId,PORTRAIT_TOUCH.radii),
+    }, () => portraitReactionTarget(this.playerBody,this.currentPortraitId,PORTRAIT_TOUCH.radii),
        () => this.currentPortraitId);
     this.createSettingsButton();
     this.createEndTurnButton();

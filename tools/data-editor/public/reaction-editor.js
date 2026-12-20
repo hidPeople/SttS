@@ -83,11 +83,35 @@ async function placementPreview(o,host,selected,ready,alive){
             const radii=literal(touch.declarations.find(d=>d.name==='PORTRAIT_TOUCH').node).radii;
             const circles=touchCircles(placement,world);
             const boundary=touchRight(circles,radii,placement,world,actor);
-            ready({screen,top,portrait,right:config.log.x+config.log.width,boundary,circles,radii});
+            ready({screen,top,portrait,mouth:circles.find(p=>p.target==='M'),right:config.log.x+config.log.width,boundary,circles,radii});
         }catch(error){if(ticket===revision)status.textContent='立ち絵を表示できません。'+error.message;}
     }
     search.oninput=filter;select.onchange=()=>{portrait=select.value;refresh();};faint.onchange=refresh;
     filter();await refresh();
+}
+// One screen transform for placement, candidate previews and shape editing.
+function drawPlacement(ctx,placement,painter,showGuides){
+    const {screen,boundary,circles,radii,mouth}=placement;
+    const {edge,x,y,width,scale,root}=painter.placement;
+    ctx.drawImage(screen,0,0,screen.width,screen.height);
+    if(showGuides){
+        ctx.save();
+        ctx.strokeStyle='#5bf1da';ctx.lineWidth=1.6;
+        for(const p of circles){ctx.beginPath();ctx.arc(p.x,p.y,radii[p.target],0,Math.PI*2);ctx.stroke();}
+        ctx.setLineDash([7,6]);ctx.beginPath();ctx.moveTo(boundary,0);ctx.lineTo(boundary,screen.height);ctx.stroke();
+        if(mouth){
+            ctx.strokeStyle='#ff96c8';ctx.beginPath();ctx.moveTo(mouth.x,mouth.y);ctx.lineTo(root.x,root.y);ctx.stroke();
+        }
+        ctx.strokeStyle='#ffc66f';ctx.strokeRect(edge,y,x+width*scale-edge,240*scale);
+        ctx.restore();
+    }
+    ctx.translate(x,y);ctx.scale(scale,scale);
+}
+function metrics(placement,painter){
+    const p=painter.placement;
+    if(!p.scale)return '表示スペースがありません。間隔を小さくしてください。';
+    return '間隔 '+(p.edge-placement.boundary).toFixed(1)+' px　表示倍率 '+Math.round(p.scale*100)+'%　文字 '+p.font.toFixed(1)+' px　'+
+        (placement.mouth?'自動追尾 '+Math.round(p.follow)+'%':'M未設定');
 }
 export function previewTiming(painter,touchMs){
     const end=Math.max(0,touchMs??(painter.duration+500));
@@ -124,7 +148,7 @@ export function reactionEditor(form,o){
     sections.querySelector('.primary')?.scrollIntoView({block:'nearest',inline:'nearest'});
     const shapes=root('REACTION_SHAPES');
     const design=literal(shapes);
-    if(group==='REACTION_SHAPES')return shapeEditor(panel,edit,view,o,shapes,literal(ui),assets??=loadArt());
+    if(group==='REACTION_SHAPES')return shapeEditor(panel,edit,view,o,shapes,literal(ui),assets??=loadArt(),{placementPreview,drawPlacement,metrics});
     const pending=new Map();
     const get=n=>pending.get(n)??n?.value;
     let current,field,theme,art,layers,frame,disposed=false,lang='ja',sample,context=false;
@@ -181,18 +205,19 @@ export function reactionEditor(form,o){
         const line=art.reactionLine(style,sampleLine()??'');
         const speech=line.speech;
         const lead=Math.max(0,setting('thoughtLeadMs'));
-        const {x:left,width,scale:fit}=art.reactionPlacement(setting('left'),placement?.right??580,context?placement?.boundary??0:0);
-        const bottom=cardTop-setting('cardGap');
+        const left=setting('left'),right=placement?.right??580,width=Math.max(1,right-left+90);
+        const frameView=context&&placement?{left,right,bottom:cardTop-setting('cardGap'),boundary:placement.boundary,mouth:placement.mouth,
+            touchGap:setting('touchGap'),thoughtFollow:setting('thoughtFollow'),speechFollow:setting('speechFollow')}:undefined;
         const w=context?(placement?.screen.width??1280):Math.min(1280,Math.max(320,width)),h=context?(placement?.screen.height??720):240;
         const ratio=context?1.5:2;
         stage.width=Math.ceil(w*ratio);stage.height=h*ratio;
         const ctx=stage.getContext('2d');ctx.scale(ratio,ratio);
-        const painter=art.reactionPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers,design?.[style]?.[speech?'speech':'thought']);
+        const painter=art.reactionPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers,design?.[style]?.[speech?'speech':'thought'],frameView);
         const touch=group===settings;
         const {end,total,at}=previewTiming(painter,touch?setting('touchMs'):undefined);
         range.max=total;
         title.textContent=(speech?'台詞':'思考')+'  ·  '+reactionStyles[style];
-        info.textContent=(context?'開始 X '+Math.round(left)+' / 表示倍率 '+Math.round(fit*100)+'% · ログと手札は目安。 ':'')+'本体の出現 '+lead+' ms  /  '+(touch?'タッチから退場開始 '+end+' ms  /  ':'')+'退場 '+painter.exitMs+' ms';
+        info.textContent=(frameView?metrics(placement,painter)+' · ログと手札は目安。 ':'')+'本体の出現 '+lead+' ms  /  '+(touch?'タッチから退場開始 '+end+' ms  /  ':'')+'退場 '+painter.exitMs+' ms';
         let last;
         function draw(t,still=false){
             const {elapsed,exit}=at(t);
@@ -201,17 +226,8 @@ export function reactionEditor(form,o){
             if(last===elapsed&&!exit&&!still)return;
             last=still||exit?undefined:elapsed;
             ctx.clearRect(0,0,w,h);
-            if(context&&placement)ctx.drawImage(placement.screen,0,0,w,h);
             ctx.save();
-            if(context){
-                if(guides.checked&&placement){
-                    ctx.strokeStyle='#5bf1da';ctx.lineWidth=2;
-                    for(const p of placement.circles){ctx.beginPath();ctx.arc(p.x,p.y,placement.radii[p.target],0,Math.PI*2);ctx.stroke();}
-                    ctx.setLineDash([7,6]);ctx.beginPath();ctx.moveTo(placement.boundary,0);ctx.lineTo(placement.boundary,h);ctx.stroke();
-                    ctx.strokeStyle='#ffc66f';ctx.strokeRect(left,bottom-240*fit,width*fit,240*fit);ctx.setLineDash([]);
-                }
-                ctx.translate(left,bottom-240*fit);ctx.scale(fit,fit);
-            }
+            if(frameView)drawPlacement(ctx,placement,painter,guides.checked);
             ctx.beginPath();ctx.rect(0,0,width,240);ctx.clip();
             if(still)painter.draw(painter.duration);
             else if(elapsed>painter.wait&&t<total)painter.draw(elapsed,exit);
@@ -272,8 +288,8 @@ export function reactionEditor(form,o){
         }
         select(touch.includes(o.position?.touch)?o.position.touch:touch.includes(entry)?entry:'head');
         panel.location=()=>({touch:strip.querySelector('.primary')?.dataset.key,portrait:placement?.portrait});
-        edit.append(el('small','上のボタンでタッチ箇所を切り替え、右の見本から枠を変更できます。本文は配置確認用です。'));
-        for(const [name,keys] of [['位置と登場',['thoughtLeadMs','left','cardGap','fontSize']],['立ち絵タッチ',['touchMs','touchHeartFrom']],['放置',['idleMs','idleIntensityBelow']]]){
+        edit.append(el('small','タッチ箇所を切り替え、右の見本で枠を変更できます。間隔は輪郭からの最小値です。追尾は0%で元の位置、100%でM方向。「形状・しっぽ」の固有値を優先します。'));
+        for(const [name,keys] of [['位置と登場',['thoughtLeadMs','left','touchGap','cardGap','fontSize']],['自動追尾の共通値（0～100%）',['thoughtFollow','speechFollow']],['立ち絵タッチ',['touchMs','touchHeartFrom']],['放置',['idleMs','idleIntensityBelow']]]){
             const section=el('section');section.append(el('strong',name));
             for(const k of keys){
                 const control=el('div','','rx-setting');

@@ -11,6 +11,9 @@ export const REACTION_UI = {
   fontSize: 20,
   left: 258, // 吹き出し本体左端。ログ右端と最大拡大カード上端は自動計算。
   cardGap: 16,
+  touchGap: 4, // タッチ範囲の右端から、丸・しっぽを含む輪郭までの最小間隔（px）
+  thoughtFollow: 0, // M方向への自動追尾（%）。各形状の follow があれば優先
+  speechFollow: 0,
   touchHeartFrom: 3,
   head: 'cloud' as ReactionBubble,
   body: 'milk' as ReactionBubble,
