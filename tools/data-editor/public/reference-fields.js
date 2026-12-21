@@ -41,6 +41,7 @@ export function referenceKey(key, parent, declaration) {
 export function referenceFieldRule(key, declaration) {
   if (['ENEMY_AFTERSHOCKS_OVERLOAD', 'CONVERSATION_EVENTS'].includes(declaration) && key === 'effect') return ['statuses', 'key'];
   if (declaration === 'CONVERSATIONS' && (key === 'se' || key === 'sound')) return ['soundEffects', 'key'];
+  if (['FAINTED_BASE_VOICE', 'VICTORY_DEFAULT_VOICE'].includes(declaration)) return ['voices','key'];
   if (declaration === 'TITLE_VOICES' && ['base','touchB','touchBTurnedOn','sigilTurnedOn'].includes(key)) return ['voices','key'];
   if (declaration === 'VOICE_COOLDOWN' && ['strongReleaseFile','files'].includes(key)) return ['voices','key'];
   if (declaration === 'PORTRAIT_FACTORS' && key === 'statuses') return ['statuses', 'key'];

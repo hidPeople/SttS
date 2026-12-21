@@ -1,3 +1,4 @@
+import {bindVisualRange} from './visual-range.js';
 import {timePatch} from './timeline.js';
 import {draftBadge} from './draft-badge.js';
 import { createConversationAudio } from './conversation-audio.js';
@@ -147,6 +148,10 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
                 else if(!groupNode)set(group,{[key]:field.valueAsNumber});
                 else change(groupNode,{[key]:field.valueAsNumber});
             };
+            if(!range&&group!=='showWhen'&&key!=='seDurationMs'){
+                const bounds=key==='anchorX'?{min:-1280,max:1280}:key==='anchorY'?{min:-720,max:720}:{};
+                bindVisualRange(field,wrap,key,{title:label,group:'CONVERSATIONS',...bounds});
+            }
             return wrap;
         }
         const section=name=>{const area=el('div',null,'cv-section');area.append(el('h3',name));edit.append(area);return area;};

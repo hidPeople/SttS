@@ -5,7 +5,7 @@ export function isColorField(key, declaration) {
         || declaration === 'CARD_RARITY_FINISH' && ['base', 'shadow', 'highlight'].includes(key)
         || declaration === 'CARD_FRAME' && key === 'background';
 }
-// A top-level const such as the term ink is inferred as a one-value enum.
+// Hex values get a palette even when their type is restricted.
 export function paletteValue(node,key,declaration) {
     if(node.kind==='string') {
         if(/^#[\da-f]{6}$/i.test(node.value))return node.value;
@@ -17,6 +17,17 @@ export function paletteValue(node,key,declaration) {
             ? '#'+node.value.toString(16).padStart(6,'0') : '#000000';
     }
 }
+// A union such as number | false | true or SoundId | Layer[] is
+// represented by one schema per literal. Keep all alternatives of this kind.
+export function scalarVariant(variants, node) {
+    if (!['string', 'number', 'boolean'].includes(node?.kind)) return;
+    const choices = variants.filter(v => v.kind === 'enum' && v.values.some(x => typeof x === node.kind));
+    if (!choices.length) return;
+    const selected = choices.find(v => v.values.includes(node.value)) ?? choices[0];
+    const values = [...new Set(choices.flatMap(v => v.values).filter(x => typeof x === node.kind))];
+    return { ...selected, values };
+}
+
 export function numericPolicy(key, context = {}) {
     if (context.declaration === 'REACTION_UI') {
         if (key === 'touchGap') return { step: 1, min: 0 };

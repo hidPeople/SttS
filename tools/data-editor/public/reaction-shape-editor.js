@@ -1,3 +1,4 @@
+import {bindVisualRange,syncVisualRange} from './visual-range.js';
 import {reactionStyles} from './reaction-labels.js';
 import {literal} from './sprite-values.js';
 import {child} from './conversation-fields.js';
@@ -279,6 +280,7 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
             const [lo,hi]=limits(key,dot);input.min=lo;input.max=hi;
             const val=read(key,dot);
             if(document.activeElement!==input)input.value=+val.toFixed(2);
+            syncVisualRange(input);
             hint.textContent=lo+' ～ '+hi;
             hint.classList.toggle('limit',val===lo||val===hi);
         }
@@ -300,6 +302,7 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
                 };
                 input.onblur=()=>{input.value=+read(key,dot).toFixed(2);};
                 label.append(input,hint);grid.append(label);fields.set(input,{key,dot,hint});
+                bindVisualRange(input,label,key,{title:names[key],dynamic:true});
             }
             return box;
         }

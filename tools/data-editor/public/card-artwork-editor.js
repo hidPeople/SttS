@@ -1,5 +1,6 @@
 import {draftBadge} from './draft-badge.js';
 import { literal } from './sprite-values.js';
+import { bindVisualRange, syncVisualRange } from './visual-range.js';
 import { bindStepButton } from './step-button.js';
 import { artworkNumberKeys, artworkStep, stepArtworkValue, validateArtworkValues, flipArtworkValues, dragArtworkValues } from './card-artwork-edit.js';
 import { drawCardFrame, drawCardArtwork } from '/shared/cardArtworkCanvas.js';
@@ -90,6 +91,11 @@ export function createCardArtworkEditor({ position,changedPage=()=>{},cardId, no
       bindStepButton(button, () => step(dir)); row.append(button);
     }
     field.append(row); controls.append(field); inputs.set(key, input);
+    if (key !== 'scale' && key !== 'rotation') bindVisualRange(input,field,key,{
+      group:'CARD_ARTWORK',title:captions[key],automatic:()=>defaults[key],
+      dynamic:key.startsWith('focus'), min:key.startsWith('focus') ? 0 : undefined,
+      get max(){ return key==='focusX' ? image?.naturalWidth : key==='focusY' ? image?.naturalHeight : undefined; }
+    });
   }
   const flipLabel = el('label', '左右反転'), flip = el('input'); flip.type = 'checkbox'; flip.disabled = readOnly;
   flip.setAttribute('aria-label', 'カード画像の左右反転');
@@ -147,6 +153,7 @@ export function createCardArtworkEditor({ position,changedPage=()=>{},cardId, no
     defaults = { focusX: auto?.focusX, focusY: auto?.focusY, scale: auto?.scale, offsetX: 0, offsetY: 0, rotation: 0, edgeFade: frame.imageEdgeFade };
     for (const [key, input] of inputs) {
       const value = defaults[key];
+      syncVisualRange(input);
       input.placeholder = value === undefined ? '自動' : '自動 ' + Number(value.toFixed(5));
       input.title = value === undefined ? '画像の読み込み後に自動値が決まります。' : '空欄で自動（' + value + '）に戻ります。';
       for (const button of input.parentElement.parentElement.querySelectorAll('button')) button.disabled = readOnly || (value === undefined && values[key] === undefined);

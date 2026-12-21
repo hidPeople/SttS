@@ -1,3 +1,4 @@
+import {bindVisualRange,syncVisualRange} from './visual-range.js';
 export function createSpriteChecker(defaults) {
     const el = (tag, text, cls) => { const node = document.createElement(tag); if (text) node.textContent = text; if (cls) node.className = cls; return node; };
     const panel = el('section', '', 'preview sprite-checker');
@@ -10,6 +11,7 @@ export function createSpriteChecker(defaults) {
     for (const [key, label] of Object.entries({frameWidth:'1コマの幅 (px)',frameHeight:'1コマの高さ (px)',frameCount:'フレーム数',frameRate:'再生速度 (fps)',zoom:'表示倍率'})) {
         const wrap = el('label', label), input = el('input'); input.type = 'number'; input.step = ['frameRate','zoom'].includes(key) ? '0.1' : '1'; input.value = initial[key]; input.setAttribute('aria-label', `checker ${key}`);
         input.oninput = () => { frame = 0; elapsed = 0; draw(); }; inputs[key] = input; wrap.append(input); controls.append(wrap);
+        bindVisualRange(input,wrap,key,{title:label,min:Number(input.step)});
     }
     panel.append(controls);
     const actions = el('div', '', 'controls'), info = el('p', '画像を選択してください。', 'hint'); info.setAttribute('role','status');
@@ -20,7 +22,7 @@ export function createSpriteChecker(defaults) {
     button('前のコマ', '再生を停止し、1コマ戻します。', () => step(-1));
     button('次のコマ', '再生を停止し、1コマ進めます。', () => step(1));
     button('先頭へ', '1コマ目へ戻します。', () => { frame = 0; elapsed = 0; draw(); });
-    button('設定を初期値に戻す', '本体の既存スプライトから取得した初期サイズ・コマ数・速度へ戻します。', () => { for (const [key,value] of Object.entries(initial)) inputs[key].value = value; frame = 0; elapsed = 0; draw(); });
+    button('設定を初期値に戻す', '本体の既存スプライトから取得した初期サイズ・コマ数・速度へ戻します。', () => { for (const [key,value] of Object.entries(initial)) { inputs[key].value = value; syncVisualRange(inputs[key]); } frame = 0; elapsed = 0; draw(); });
     panel.append(actions, info);
     function settings() {
         const values = Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,Number(input.value)]));

@@ -1,4 +1,5 @@
 import {dragTime,snappedStart} from './timeline.js';
+import { bindVisualRange, syncVisualRange } from './visual-range.js';
 import { paletteValue } from './field-policy.js';
 import {child,lineText,patchFields} from './conversation-fields.js';
 import {literal} from './sprite-values.js';
@@ -67,7 +68,7 @@ function inputField(o,container,node,key,title,changed,assetNames){
             const policy=numericPolicy(key,{declaration:o.group});
             if(o.group==='ENEMY_INTENT_TEXT')input.min=policy.min;
             if(o.group==='ENCOUNTER_RULES'){input.min=policy.min;input.max=policy.max;}
-            input.step=policy.integer?1:Math.min(policy.step||1,10**-(String(value).split('.')[1]?.length??0));
+            input.step=policy.integer?1:Math.min(Number(policy.step)||1,10**-(String(value).split('.')[1]?.length??0));
         }
         input.value=value;
     }
@@ -80,7 +81,8 @@ function inputField(o,container,node,key,title,changed,assetNames){
         if(color)output.textContent=input.value;
         if(current!==last){changed(current);o.update();last=current;}return true;
     };
-    input.oninput=update;
+    input.oninput=event=>{if(!event)syncVisualRange(input);return update();};
+    if(numeric&&!color&&o.group!=='ENCOUNTER_RULES')bindVisualRange(input,wrap,key,{title,group:o.group});
     input.onchange=()=>{
         if(!update()){input.value=node.value;update();return;}
         o.save(node,read(),wrap,key);

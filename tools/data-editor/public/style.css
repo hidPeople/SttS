@@ -318,4 +318,9 @@ body>header .actions{margin-left:0}
 #draft-dialog h2{display:flex;align-items:center;justify-content:space-between}
 #draft-items{display:grid;gap:6px}
 #draft-items button{text-align:left;overflow-wrap:anywhere}
+input[type=range].visual-range{display:block;min-width:0;width:100%;height:18px;padding:0;margin:2px 0;border:0;cursor:pointer;accent-color:var(--accent)}
+.controls>input[type=range].visual-range{flex:1 1 108px;min-width:70px}
+.controls>label:has(>.visual-range){min-width:0}
+.card-artwork-editor .controls input[type=range].visual-range{min-width:0;width:100%;max-width:172px}
+input[type=range].visual-range:disabled{cursor:default;opacity:.5}
 @media(max-width:760px){.branch-divider{display:none}#portrait-branches:not([hidden]){grid-template-columns:1fr}.branch-options,.branch-results{height:40dvh;min-height:200px;padding:10px}}

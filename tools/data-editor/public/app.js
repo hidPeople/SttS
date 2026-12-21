@@ -36,7 +36,8 @@ import { installPageSearch } from './page-search.js';
 import { createSpriteChecker } from './sprite-checker.js';
 import { updateSpriteSource } from './sprite-edit.js';
 import { createPortraitAnchorEditor, beginPortraitAnchorDrag, previousPortraitAnchors, portraitDetailRect, zoomPortraitDetail, pointInImage, snapshotPlacement, updatePortraitSource } from './portrait-anchors.js';
-import { numericPolicy, numericWarnings, duplicateIdentifierStarts, updateLiteralModel, paletteValue } from './field-policy.js';
+import { bindVisualRange, syncVisualRange, visualField } from './visual-range.js';
+import { scalarVariant, numericPolicy, numericWarnings, duplicateIdentifierStarts, updateLiteralModel, paletteValue } from './field-policy.js';
 import { EditorSession } from './editor-session.js';
 import { createPortraitBranches, groupNames } from './portrait-branches.js';
 import { createVoiceReview } from './voice-review.js';
@@ -188,7 +189,7 @@ function resolveSchema(id, n) {
     if (s.kind === 'union') {
         const variants = s.variants.map(id => ({ id, ...model.schemas[id] }));
         const byShape = variants.find(s => s.kind === n?.kind && (s.kind !== 'object' || n.entries?.every(e => !e.key || s.index || s.properties?.some(p => p.name === e.key))));
-        s = byShape ?? variants.find(s => s.kind === n?.kind) ?? variants[0] ?? s;
+        s = byShape ?? scalarVariant(variants, n) ?? variants.find(s => s.kind === n?.kind) ?? variants[0] ?? s;
     }
     return s;
 }
@@ -362,10 +363,17 @@ function warning(n, key, context) {
     return notes;
 }
 function referenceRule(key) {
+    if (declaration === 'VOICE_RESTRICTIONS') return ['voices','key'];
     if (declaration === 'CARD_ARTWORK' && catalog.refs.cardArtwork?.some(r => r.key === key)) return ['cardArtwork', 'key'];
     return declaration === 'CHARACTER_PORTRAITS' && key === entry ? ['characterSprites', 'key'] : referenceFieldRule(key, declaration);
 }
-function refs(key) { if (declaration === 'BATTLE_BACKGROUNDS') return (catalog.imageFiles ?? []).filter(f => /^background\/[^/]+\.(png|jpe?g|webp)$/i.test(f)).map(f => f.slice('background/'.length)); const rule = referenceRule(key); return rule ? (catalog.refs[rule[0]] ?? []).map(r => r[rule[1]] ?? r.key) : []; }
+function refs(key) {
+    if (declaration === 'SMOG_LAYERS' && key === 'file')
+        return (catalog.imageFiles ?? []).filter(f => /^overlay\//i.test(f));
+    if (declaration === 'BATTLE_BACKGROUNDS') return (catalog.imageFiles ?? []).filter(f => /^background\/[^/]+\.(png|jpe?g|webp)$/i.test(f)).map(f => f.slice('background/'.length));
+    const rule = referenceRule(key);
+    return rule ? (catalog.refs[rule[0]] ?? []).map(r => r[rule[1]] ?? r.key) : [];
+}
 function definitionFor(n, key) {
     if (n.definition) return n.definition;
     const rule = referenceRule(key);
@@ -384,8 +392,9 @@ function optionLabel(value, key) {
     const translated = { relic: 'レリック', status: '状態異常', enemyTrait: '敵の性質', bodyPartStatus: '部位の状態', activeCardSelfEpPart: '使用中のカードで自身が快感を受ける部位', playerState: 'プレイヤー状態', Breathless: '息も絶え絶え', Aroused: '興奮状態', Gagged: '口がふさがれている', BoundOrConnected: '拘束・挿入・侵入のいずれか', insert: '挿入', intruded: '侵入', male: '男性', softBody: '軟体', sexToy: '性玩具', has: '有', notHas: '無', eq: '一致', notEq: '不一致', gt: '超', gte: '以上', lt: '未満', lte: '以下', quote: '台詞', narration: '描写', system: 'システム', player: 'プレイヤー', self: '実行主体', selectedEnemy: 'カード解決対象敵', triggerEnemy: '発火元の敵', allEnemies: '敵全体' };
     if (['kind', 'operator', 'target', 'enemyTrait', 'enemyTraits', 'bodyPartStatusKinds', 'playerState'].includes(key) && translated[value])
         return `${translated[value]} (${value})`;
-    if (refs(key).length) {
-        const found = Object.values(catalog.refs).flat().find(r => r.key === value || r.id === value);
+    const rule = referenceRule(key);
+    if (rule) {
+        const found = catalog.refs[rule[0]]?.find(r => (r[rule[1]] ?? r.key) === value);
         if (found?.label && found.label !== value)
             return `${found.label} / ${value}`;
     }
@@ -649,8 +658,10 @@ function field(n, key, context = {}, property, depth = 0) {
         const controls = element('div', undefined, 'controls');
         const voiceRequirement = declaration === 'BASE_VOICE_PROFILES' && key === 'requires';
         const palette = paletteValue(n,key,declaration);
-        const options = palette ? [] : voiceRequirement && schema(n)?.kind === 'union'
-            ? schema(n).variants.flatMap(id => model.schemas[id]?.values ?? [])
+        // A playerState reference can also occur in an inferred "as const"
+        // condition. Its catalog, like the other playerState fields, is editable.
+        const reference = declaration === 'PLAYER_STATE_CONDITIONS' && key === 'playerState';
+        const options = palette ? [] : reference ? refs(key)
             : s.kind === 'enum' ? s.values : refs(key);
         if (voiceRequirement && property && n.kind === 'string')
             controls.append(button('複数条件に切替', () => replace(n, `[${n.source}]`), 'small'));
@@ -664,6 +675,10 @@ function field(n, key, context = {}, property, depth = 0) {
         if (key === 'durationTurns' && n.value === 'stacks') {
             input = element('span', '付与スタック数を加算');
             controls.prepend(input);
+        } else if (options.length === 1 && options[0] === n.value) {
+            const hint = schema(n).kind === 'union' ? '' : s.kind === 'enum' ? '（固定）' : '（登録候補は1件）';
+            input = element('span', optionLabel(n.value, key) + hint, 'hint');
+            controls.append(input);
         } else if (options.length) {
             const select = element('select');
             select.setAttribute('aria-label', key);
@@ -748,6 +763,8 @@ function field(n, key, context = {}, property, depth = 0) {
             controls.prepend(picker);
         }
         if (failedLiterals.has(n)) input.value = failedLiterals.get(n).value;
+        if (!palette && input.type === 'number' && visualField(declaration,key))
+            bindVisualRange(input,controls,key,{group:declaration});
         if (notes.length)
             input.classList.add('warn');
         wrap.append(controls);
@@ -755,6 +772,19 @@ function field(n, key, context = {}, property, depth = 0) {
             wrap.append(element('div', note, 'warning'));
     }
     // Explicit union switch supports number/string values and conditional flavor entries in both directions.
+    if (declaration === 'VOICE_RESTRICTIONS' && schema(n).kind === 'union') {
+        const list = n.kind === 'array';
+        wrap.append(button(list ? 'この状態を必須とする用途だけ許可' : '許可する音源の一覧に切替', async () => {
+            if (list && n.items.length && !confirm('この状態に登録した音源の一覧を置き換えますか？')) return;
+            await replace(n, list ? q('explicit') : '[]');
+        }, 'small'));
+    }
+    if (key === 'tipAction' && schema(n).variants?.some(id=>model.schemas[id].values?.includes(false))) {
+        wrap.append(button(n.value===false ? '効果の説明文を設定' : 'この効果の説明を非表示', async () => {
+            if (n.value!==false && !confirm('現在の説明文を削除して、この効果をTipsから隠しますか？')) return;
+            await replace(n,n.value===false ? "l('', '')" : 'false');
+        }, 'small'));
+    }
     if (key === 'value' && schema(n).kind === 'union' && schema(n).variants.length > 1) {
         const section = element('details');
         section.append(element('summary', '比較値を数値／真偽値に変更'));
@@ -1330,7 +1360,10 @@ function renderSpriteContent(n) {
         Object.assign(values, patch);
         portraitAdjustments.set(adjustmentId, snapshotPlacement(values));
         anchorEditor?.sync();
-        for (const [key, input] of Object.entries(placementInputs)) input.value = values[key];
+        for (const [key, input] of Object.entries(placementInputs)) {
+            input.value = values[key];
+            syncVisualRange(input);
+        }
         if (sizeSlider) {
             sizeSlider.max = Math.max(2000, values.displayHeight || 0);
             sizeSlider.value = values.displayHeight;
@@ -1515,6 +1548,7 @@ function renderSpriteContent(n) {
             } else values[key] = Number(input.value);
         };
         label.append(input);
+        if (!portrait || key !== 'displayHeight') bindVisualRange(input,label,key);
         controls.append(label);
     }
     if (portrait) {
@@ -1546,6 +1580,7 @@ function renderSpriteContent(n) {
         input.setAttribute('aria-label', `preview ${key}`);
         input.oninput = () => values.opaqueBounds[key] = Number(input.value);
         label.append(input);
+        bindVisualRange(input,label,key);
         controls.append(label);
     }
     let playing = !portrait, last = performance.now(), elapsed = 0;

@@ -147,6 +147,12 @@ export function analyze(program, root, relative, outlineOnly = false) {
         return id;
     }
     const typeFor = n => checker.getContextualType(n) ?? checker.getTypeAtLocation(n);
+    function literalPrimitive(n) {
+        if (ts.isNumericLiteral(n) || ts.isPrefixUnaryExpression(n) && ts.isNumericLiteral(n.operand)) return ts.TypeFlags.Number;
+        if (ts.isStringLiteralLike(n)) return ts.TypeFlags.String;
+        if (n.kind === ts.SyntaxKind.TrueKeyword || n.kind === ts.SyntaxKind.FalseKeyword) return ts.TypeFlags.Boolean;
+        return 0;
+    }
     function node(n, expected) {
         if (outlineOnly) return searchNode(n, file, checker);
         const result = { start: n.getStart(file), end: n.end, source: n.getText(file), schema: schema(expected ?? typeFor(n), n) };
@@ -172,15 +178,14 @@ export function analyze(program, root, relative, outlineOnly = false) {
                 if (ts.isPropertyAssignment(p)) {
                     const keyType = ts.isComputedPropertyName(p.name) ? checker.getTypeAtLocation(p.name.expression) : null;
                     const key = keyType?.isLiteral() ? String(keyType.value) : p.name.text ?? p.name.getText(file);
-                    // A numeric initializer alone has literal type 0, 20, etc.
-                    // Only widen it if the enclosing property really accepts number.
-                    const init=p.initializer;
-                    let numericType;
-                    if(ts.isNumericLiteral(init)||ts.isPrefixUnaryExpression(init)&&ts.isNumericLiteral(init.operand)){
-                        const prop=checker.getTypeOfPropertyOfType(expected??typeFor(n),key);
-                        if(prop?.flags & ts.TypeFlags.Number)numericType=checker.getContextualType(init)??prop;
-                    }
-                    return { key, keyStart: p.name.getStart(file), keySource: p.name.getText(file), node: node(init,numericType), start: p.getFullStart(), end: p.end };
+                    // Inferred mutable properties accept the primitive, even though
+                    // the initializer alone has a single literal type. Respect typed
+                    // discriminators, contextual unions, tuples and const assertions.
+                    const init = p.initializer;
+                    const primitive = literalPrimitive(init);
+                    const prop = primitive && checker.getTypeOfPropertyOfType(expected ?? typeFor(n), key);
+                    const scalarType = prop?.flags & primitive ? checker.getContextualType(init) ?? prop : undefined;
+                    return { key, keyStart: p.name.getStart(file), keySource: p.name.getText(file), node: node(init, scalarType), start: p.getFullStart(), end: p.end };
                 }
                 if (ts.isSpreadAssignment(p))
                     return { key: null, keySource: '...', node: node(p.expression), start: p.getFullStart(), end: p.end };
@@ -249,7 +254,10 @@ export function analyze(program, root, relative, outlineOnly = false) {
         if (ts.isVariableStatement(st))
             for (const d of st.declarationList.declarations)
                 if (d.initializer) {
-                    declarations.push({ name: d.name.getText(file), node: node(editableInitializer(d.initializer), outlineOnly ? undefined : checker.getTypeAtLocation(d.name)), exported: !!st.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) });
+                    let contract = outlineOnly ? undefined : checker.getTypeAtLocation(d.name);
+                    if (contract && !d.type && literalPrimitive(d.initializer))
+                        contract = checker.getBaseTypeOfLiteralType(contract);
+                    declarations.push({ name: d.name.getText(file), node: node(editableInitializer(d.initializer), contract), exported: !!st.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) });
                     if (ts.isArrowFunction(d.initializer) && !ts.isBlock(d.initializer.body)) declarations.push({ name: `${d.name.getText(file)} / 生成テンプレート 1`, node: node(d.initializer.body), template: true });
                 }
         // Generated data stays generated: expose its literal templates in the original lexical scope.

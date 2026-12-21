@@ -1,3 +1,4 @@
+import {bindVisualRange} from './visual-range.js';
 import {snappedStart,timePatch} from './timeline.js';
 import { inspectionTitles } from './inspection-values.js';
 import {textGroups,textStudio} from './text-studio.js';
@@ -36,6 +37,7 @@ export function visualEditor(host,o) {
             if(!input.validity.valid||!Number.isFinite(input.valueAsNumber)){input.value=n.value;obj[key]=n.value;update();return;}
             save(n,obj[key],wrap,key);
         };
+        bindVisualRange(input,wrap,key,{title,group});
         return wrap;
     }
     const context={...o,root,config,edit,view,handlers,cleanup,update,number,alive:()=>!dead};

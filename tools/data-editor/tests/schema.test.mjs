@@ -110,9 +110,11 @@ test('property snippets merge and preserve unrelated fields', () => {
   assert.throws(() => mergeProperties('{}', 'categories: ['));
 });
 
-test('numeric form fields use the property type, not a dropdown containing the initializer alone',()=>{
+test('scalar forms preserve free properties, top-level literals and restricted choices',()=>{
   const file='src/data/ui.ts';
-  const source=`export const free={pct:0,point:{x:-1.5},gap:4};
+  const source=`export const free={pct:0,point:{x:-1.5},gap:4,label:'test',enabled:true};
+    export const text='free', flag=false, amount=7;
+    export const literal:'only'='only';
     export const limited:{single:0,levels:0|25|100}={single:0,levels:25};
     export const fixed={amount:3} as const;`;
   const model=analyze(programFor(root,{[file]:source}),root,file);
@@ -125,9 +127,35 @@ test('numeric form fields use the property type, not a dropdown containing the i
     return model.schemas[n.schema];
   };
   for(const path of [['pct'],['point','x'],['gap']])assert.equal(type('free',...path).kind,'number');
+  assert.equal(type('free','label').kind,'string');
+  assert.deepEqual(type('free','enabled').values,[false,true]);
+  assert.equal(type('text').kind,'string');
+  assert.equal(type('amount').kind,'number');
+  assert.deepEqual(type('flag').values,[false,true]);
+  assert.deepEqual(type('literal').values,['only']);
   assert.deepEqual(type('limited','single').values,[0]);
   assert.deepEqual([...type('limited','levels').values].sort((a,b)=>a-b),[0,25,100]);
   assert.deepEqual(type('fixed','amount').values,[3]);
+});
+
+test('real editor settings remain editable across data tabs',()=>{
+  for (const [file,group,key,kind] of [
+    ['bgm','AUDIO_SETTINGS','pauseOnBlur','boolean'],
+    ['conversationTransitions','CONVERSATION_TRANSITIONS','showText','boolean'],
+    ['voices','TITLE_VOICES','base','string'],
+    ['voices','VOICE_COOLDOWN','strongReleaseFile','string'],
+    ['epPresentation','PORTRAIT_SIGIL_EFFECT','requiredRelic','string'],
+    ['reactions','REACTION_UI','thoughtFollow','number'],
+    ['reactions','REACTION_UI','speechFollow','number'],
+    ['statuses','MARKED_SENSITIVITY_MULTIPLIER',null,'number'],
+  ]) {
+    const model=analyze(program,root,'src/data/'+file+'.ts');
+    const top=model.declarations.find(d=>d.name===group).node;
+    const node=key?top.entries.find(e=>e.key===key).node:top;
+    const schema=model.schemas[node.schema];
+    if(kind==='boolean')assert.deepEqual(schema.values,[false,true],group);
+    else assert.equal(schema.kind,kind,group);
+  }
 });
 
 test('inferred scalar arrays stay editable while explicitly restricted choices stay enums', () => {

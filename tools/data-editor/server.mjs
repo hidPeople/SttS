@@ -587,6 +587,7 @@ const server = http.createServer(async (req, res) => {
             return;
         }
         const allowed = { '/source-format.js': ['source-format.js', 'text/javascript'], '/diagnostic-navigation.js': ['diagnostic-navigation.js', 'text/javascript'], '/portrait-preview.js': ['portrait-preview.js', 'text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/reference-fields.js': ['reference-fields.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/help.js': ['help.js', 'text/javascript'], '/field-policy.js': ['field-policy.js', 'text/javascript'], '/sprite-checker.js': ['sprite-checker.js', 'text/javascript'], '/sprite-edit.js': ['sprite-edit.js', 'text/javascript'], '/sprite-values.js': ['sprite-values.js', 'text/javascript'] };
+        allowed['/visual-range.js'] = ['visual-range.js','text/javascript'];
         allowed['/enemy-tables.js'] = ['enemy-tables.js','text/javascript'];
         allowed['/enemy-editor.js'] = ['enemy-editor.js','text/javascript'];
         allowed['/enemy-stage.js'] = ['enemy-stage.js','text/javascript'];

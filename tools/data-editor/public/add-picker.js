@@ -128,7 +128,9 @@ export function chooseAddition(title,choices,commit,env,local=false){
                 const palette=paletteValue(n,key,declaration);
                 const options=palette?[]:schema.values??(n.kind==='boolean'?[true,false]:n.kind==='string'?refs(key):[]);
                 let input;
-                if(options.length){
+                if(options.length===1 && options[0]===n.value){
+                    input=el('span',optionLabel(n.value,key)+(schema.kind==='enum'?'（固定）':'（登録候補は1件）'));
+                }else if(options.length){
                     input=el('select');
                     const index=options.indexOf(n.value);
                     if(index<0)input.append(new Option(n.value||'選択してください',''));

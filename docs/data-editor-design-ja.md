@@ -2,6 +2,12 @@
 
 [文書一覧](README.md) / [利用手順・復旧](manual/editor.md) / [入力契約](manual/reference-types.md)
 
+## 選択肢の判定と数値プレビュー
+
+`schema.mjs` は初期化式だけで型を決めず、オブジェクトのプロパティ型・配列の要素型を調べます。型指定のない単純な定数もプリミティブとして編集します。明示されたリテラル型や `as const` の制限は保持します。`field-policy.js` の `scalarVariant` は配列・オブジェクト等と混在する候補から現在の値と同じ種類のリテラルを集めます。詳細フォームと追加ダイアログはこの解決処理を共用します。
+
+`public/visual-range.js` は数値欄を正として、既存の入力刻み・範囲と `numericPolicy` からつまみの範囲を決めます。専用プレビューは `bindVisualRange`、汎用フォームは `visualField` で対象を選びます。ドラッグ中は元の欄の input、確定時は change に渡し、既存の保存単位を維持します。グラフや画像の操作で直接値を書き換える場合は `syncVisualRange` で同期します。表示用の範囲は本体の入力制約に追加しません。
+
 ## 戦闘の吹き出し
 
 reactions.ts の REACTION_SHAPES はデザインごとに thought と speech の差分を持つ。空のオブジェクトは既存の描画式を使う。reactionShape.ts で共通の寸法と制約を求め、reactionArt.ts は改行の確定後に寸法と装飾を反映する。reaction-shape-editor.js は描画に使った座標から制御点を生成し、変更した種類のソースだけを置換する。ドラッグ中はローカルでプレビューする。
