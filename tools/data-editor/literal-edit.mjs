@@ -56,7 +56,8 @@ export function editLiteral(source, { start, end, original, replacement }) {
     if (typeof replacement !== 'string') throw Error('置換値が不正です。');
     const file = ts.createSourceFile('data.ts', source, ts.ScriptTarget.Latest, true);
     if (file.parseDiagnostics.length) throw Error('構文エラーを修正してから入力してください。');
-    const kind = n => ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) ? 'string' : ts.isNumericLiteral(n) || ts.isPrefixUnaryExpression(n) && ts.isNumericLiteral(n.operand) ? 'number' : null;
+    const kind = n => n.kind === ts.SyntaxKind.TrueKeyword || n.kind === ts.SyntaxKind.FalseKeyword ? 'boolean'
+        : ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) ? 'string' : ts.isNumericLiteral(n) || ts.isPrefixUnaryExpression(n) && ts.isNumericLiteral(n.operand) ? 'number' : null;
     let target;
     function visit(n) { if (n.getStart(file) === start && n.end === end && kind(n)) target = n; else if (n.pos <= start && n.end >= end) ts.forEachChild(n, visit); }
     visit(file);

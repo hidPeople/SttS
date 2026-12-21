@@ -111,7 +111,8 @@ function patchActiveModel(file, edits, sourceHash, targetModel = activeModel) {
     for (const edit of edits) {
         const value = ts.createSourceFile('v.ts', `const v = ${edit.replacement}`, ts.ScriptTarget.Latest, true).statements[0].declarationList.declarations[0].initializer;
         updateLiteralModel(targetModel, { start: edit.start, end: edit.end }, edit.replacement,
-            ts.isStringLiteralLike(value) ? value.text : Number(edit.replacement), sourceHash);
+            ts.isStringLiteralLike(value) ? value.text :
+            value.kind === ts.SyntaxKind.TrueKeyword ? true : value.kind === ts.SyntaxKind.FalseKeyword ? false : Number(edit.replacement), sourceHash);
     }
     targetModel.diagnostics = [];
     targetModel.issues = inspectModel(targetModel);
@@ -493,6 +494,7 @@ const server = http.createServer(async (req, res) => {
         const sharedModules = {
             '/shared/reactionArt.js':'src/ui/reactionArt.ts',
             '/shared/fonts':'src/ui/fonts.ts',
+            '/models/enemyLayout':'src/models/enemyLayout.ts',
             '/models/reactionShape':'src/models/reactionShape.ts',
             '/models/reactionLayout':'src/models/reactionLayout.ts',
             '/shared/crayonMaterial.js':'src/ui/crayonMaterial.ts',

@@ -69,8 +69,7 @@ export function portraitReactionTarget(body: Phaser.GameObjects.Sprite, id:strin
     const local=portraitLocalPoint(point,body);
     return matrix.transformPoint(local.x,local.y);
   };
-  const image=body.frame.source.image as HTMLImageElement;
   const circles=touchCircles(placement,world);
-  return {boundary:touchRight(circles,radii,placement,world,image,body.flipX),
+  return {boundary:touchRight(circles,radii),
     mouth:circles.find(point=>point.target==='M')};
 }

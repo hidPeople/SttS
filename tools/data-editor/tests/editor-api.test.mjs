@@ -1,3 +1,6 @@
+import {applyEditorDrafts} from '../public/editor-session.js';
+import {shapeDraft} from '../public/reaction-shape-editor.js';
+import {literal} from '../public/sprite-values.js';
 import {enemyTables} from '../public/enemy-tables.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -83,7 +86,7 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     for(const name of ['shared/crayonMaterial.js','assets/ui/crayon-strokes.json','assets/ui/end-turn-brush.json','assets/ui/crayon-coverage.webp','assets/ui/menu-paper.webp','models/renderResolution'])
         await checkModule(url+'/'+name);
     await checkModule(url + '/app.js');
-    for (const file of ['reaction-editor.js','reaction-shape-editor.js','models/reactionShape','reaction-simulation.js','reaction-labels.js','shared/reactionArt.js','models/reactionLayout','shared/fonts','shared/cardHover.js','data/ui'])
+    for (const file of ['reaction-editor.js','reaction-shape-editor.js','models/reactionShape','models/enemyLayout','reaction-simulation.js','reaction-labels.js','shared/reactionArt.js','models/reactionLayout','shared/fonts','shared/cardHover.js','data/ui'])
         await checkModule(url+'/'+file);
     assert.equal(await (await fetch(url+'/reaction-font.ttf')).text(),'test font');
     await checkModule(url + '/shared/portraitTouch.js');
@@ -157,9 +160,9 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     const tip=await api('definition-preview',{group:'STATUS_DESCRIPTIONS',entry:'Starvation',initial:true});
     assert.match(tip.variants[0].ja,/飢餓/);
     const enemies=await api('file?file=src/data/enemies.ts');
-    const rx=await api('reaction-preview',{initial:true,scenario:{card:'strike',target:'grunt'}});
-    assert.ok(rx.catalog.cards.length);
-    assert.equal(rx.options[0].entry,'damage');
+    const rxPreview=await api('reaction-preview',{initial:true,scenario:{card:'strike',target:'grunt'}});
+    assert.ok(rxPreview.catalog.cards.length);
+    assert.equal(rxPreview.options[0].entry,'damage');
     const forecast=await api('enemy-preview',{initial:true,data:enemyTables(enemies,'grunt').snapshot(),scenario:{enemy:{Charm:1}}});
     assert.equal(forecast.active,'e');
     assert.ok(forecast.forecast.length);
@@ -298,7 +301,35 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     const edited=await api('analyze',{file:soundFile,source:editSound(sounds,'sampleAdded',['test'],.45),previousHash:sounds.sourceHash});
     assert.ok(edited.refs.soundEffects.some(s=>s.key==='sampleAdded'));
     assert.deepEqual(edited.diagnostics??[],[]);
-    const result = await api('apply', { build: false });
+    // Apply directly from the shape preview, without "下書きへ反映".
+    const rxFile='src/data/reactions.ts';
+    const rx=await api('file?file='+rxFile);
+    const group=(data,name)=>data.declarations.find(d=>d.name===name).node;
+    const ui=group(rx,'REACTION_UI'), shapes=group(rx,'REACTION_SHAPES');
+    const overrides={
+        'milk/thought':{width:8,height:-4,dots:[{x:30,y:10,radius:6.4},{x:60,y:8,radius:10}]},
+        'wing/speech':{height:3,length:46},
+    };
+    const values={...literal(ui),touchGap:-13,enemyLimit:!literal(ui).enemyLimit};
+    const studio={pendingDraft:()=>shapeDraft(rx.source,shapes,overrides,ui,values)};
+    const result=await applyEditorDrafts(studio,async(edit,value)=>{
+        const source=rx.source.slice(0,edit.start)+value+rx.source.slice(edit.end);
+        const draft=await api('analyze',{file:rxFile,source,previousHash:rx.sourceHash,ensureAt:edit.start});
+        const shapeGroup=group(draft,'REACTION_SHAPES');
+        const milk=shapeGroup.entries.find(e=>e.key==='milk').node;
+        assert.ok(draft.marks.includes(milk.start));
+        for(const {key,node} of milk.entries)assert.equal(draft.marks.includes(node.start),key==='thought');
+        assert.ok(draft.marks.includes(group(draft,'REACTION_UI').entries.find(e=>e.key==='touchGap').node.start));
+    },api,false);
+    const reopened=await api('file?file='+rxFile);
+    assert.deepEqual(reopened.marks,[]);
+    const saved=literal(group(reopened,'REACTION_SHAPES'));
+    assert.deepEqual(saved.milk.thought,overrides['milk/thought']);
+    assert.deepEqual(saved.wing.speech,overrides['wing/speech']);
+    assert.deepEqual(saved.cloud,literal(shapes).cloud);
+    assert.deepEqual(literal(group(reopened,'REACTION_UI')),values);
+    assert.equal(await fs.readFile(path.join(root,rxFile),'utf8'),reopened.source);
+    assert.equal(await fs.readFile(path.join(result.backup,rxFile),'utf8'),rx.source);
     assert.deepEqual(await api('draft-pages'),[]);
     assert.equal(result.ok, true); // Fixture has no build script: this proves no build was attempted.
     assert.equal(await fs.readFile(path.join(root, file), 'utf8'), model.source);

@@ -9,7 +9,7 @@ const server = await createServer({ resolve: { preserveSymlinks: true }, optimiz
   server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
 try {
-  for (const file of ['models/Combatants','models/types','models/reactions','models/reactionLayout','models/reactionShape','models/portraitTouch','models/conditions',
+  for (const file of ['models/Combatants','models/types','models/reactions','models/reactionLayout','models/reactionShape','models/portraitTouch','models/enemyLayout','models/conditions',
     'data/reactions','data/cards','data/enemies','data/player']) Object.assign(m, await server.ssrLoadModule('/src/' + file + '.ts'));
 } finally { await server.close(); }
 
@@ -142,24 +142,78 @@ test('shape controls keep original line breaks, live hit areas and finite geomet
   }
 });
 
-test('touch guard uses the outermost radius, both B points, the sigil and the head',()=>{
+test('thought ornaments do not push the first two bodies away from the middle dot',()=>{
+  const layers=painter.reactionLayers();
+  const dots=[{x:45,y:15,radius:6.4},{x:66,y:5,radius:10.5}];
+  for(const id of Object.keys(m.REACTION_SHAPES))for(const speech of [false,true]){
+    const ctx=fakeCanvas();
+    let bodyX;
+    ctx.translate=x=>{bodyX=x;};
+    const align=!speech&&(id==='cloud'||id==='wing');
+    const make=shape=>painter.reactionPainter(ctx,[{},{}],id,speech,'短文',20,190,317,layers,shape);
+    const art=make({dots}), g=art.geometry;
+    const expected=90+(align?g.w-5:g.half)*g.scale;
+    assert.equal(g.x,expected,id);
+    assert.deepEqual(g.dots.map(d=>d.x),[45,66]);
+    if(!align)continue;
+    art.draw(art.duration);
+    assert.equal(bodyX,g.x);
+    assert.equal(shapeHandles(g).find(p=>p.label==='丸 2 の中心').x,66);
+    const closest=make({dots:[dots[0],{...dots[1],x:100}]}).geometry;
+    assert.equal(closest.x,g.x);
+    assert.ok(closest.dots[1].x+closest.dots[1].radius>=closest.x-closest.w);
+    const bare=make({dots:[]}).geometry;
+    assert.equal(bare.x,90+bare.half*bare.scale);
+  }
+});
+
+test('touch guard uses the outermost configured circle, not the head silhouette',()=>{
   const placement={epPoints:{M:{x:.4,y:.3},B:{x:1,y:0},B1:{x:.2,y:.3},B2:{x:.8,y:.4}},sigilPoint:{x:.85,y:.65}};
   const world=p=>({x:p.x*300,y:p.y*500});
   const circles=m.touchCircles(placement,world);
   assert.deepEqual(circles.map(c=>c.bOrigin??c.target),['sigil','M','B1','B2']);
-  const edge=m.touchRight(circles,{B:34,sigil:17,M:17},placement,world);
+  const edge=m.touchRight(circles,{B:34,sigil:17,M:17});
   assert.equal(edge,274);
   const fit=m.reactionPlacement(258,580,edge);
   assert.ok(fit.x>edge&&fit.x+fit.width*fit.scale<=580);
   assert.equal(m.reactionPlacement(258,580,0).scale,1);
-  const document=globalThis.document;
-  try {
-    let scans=0;
-    globalThis.document={createElement:()=>({getContext:()=>({drawImage(){},getImageData(){scans++;return {data:[0,0,0,0,0,0,0,255]};}})})};
-    const image={width:2,height:2};
-    for(let k=0;k<2;k++)assert.equal(m.touchRight(circles,{B:34,sigil:17,M:17},placement,world,image),300);
-    assert.equal(scans,1);
-  }finally{globalThis.document=document;}
+  // Succubus_prologue_Aftershocksgte3_1. The head image extends to x≈356.
+  const points=m.touchCircles({epPoints:{M:{x:.7378,y:.2494},B1:{x:.6899,y:.4194},B2:{x:.5485,y:.4218}}},
+    p=>({x:148.2+(p.x-.5)*1064*670/1714,y:p.y*670}));
+  const boundary=m.touchRight(points,{M:17,B:34});
+  assert.ok(Math.abs(boundary-264.105)<.001);
+  assert.equal(m.resolvePortraitTouch({x:355,y:0},points,{M:17,B:34},true).target,'head');
+  for(const speech of [true,false])for(const gap of [-24,0,9]){
+    const view={...m.REACTION_UI,right:580,bottom:370,left:300,boundary,touchGap:gap};
+    const {placement:p,geometry:g}=painter.reactionPainter(fakeCanvas(),[{},{}],'milk',speech,'短文',20,190,317,painter.reactionLayers(),{},view);
+    const mark=speech?p.tip.x-g.strokeWidth*p.scale:p.x+(g.dots[0].x-g.dots[0].radius-g.dotStroke/2)*p.scale;
+    assert.ok(Math.abs(mark-boundary-gap)<.001);
+    assert.ok(p.x+p.clip*p.scale<=mark+.001);
+  }
+});
+
+test('common lengths, individual overrides and right edge work independently',()=>{
+  const view={...m.REACTION_UI,right:580,bottom:370,boundary:330,touchGap:0,thoughtFollow:0,speechFollow:0};
+  const make=(speech,settings={},shape={},line='あいうえお かきくけこ さしすせそ たちつてと なにぬねの')=>
+    painter.reactionPainter(fakeCanvas(),[{},{}],'milk',speech,line,20,190,317,painter.reactionLayers(),shape,{...view,...settings});
+  const lengths={thoughtLength:120,bodyToMiddle:20,middleToSmall:25,speechLength:44};
+  assert.deepEqual(make(false,lengths).geometry.dots.map(d=>d.x),[36,66]);
+  assert.equal(make(true,lengths).geometry.length,make(true,{speechLength:34}).geometry.length+10);
+  assert.equal(make(true,lengths,{length:29}).geometry.length,29);
+  assert.equal(make(false,lengths,{dots:[{x:50,y:2,radius:4}]}).geometry.dots[0].x,50);
+  const slot=m.enemySlot(3,0), scale=m.enemyDisplayScale(230,m.enemyBottomLift(3));
+  const enemyLeft=m.enemyRestLeft(slot.x,{x:-.005*230*scale,width:114/200*230*scale});
+  assert.ok(Math.abs(enemyLeft-629.68)<1e-6);
+  for(const speech of [true,false]){
+    const normal={enemyLeft,enemyLimit:false},extended={enemyLeft,enemyLimit:true};
+    const before=make(speech,normal),after=make(speech,extended);
+    assert.ok(after.placement.scale>before.placement.scale);
+    assert.deepEqual(before.geometry.rows,after.geometry.rows);
+    assert.equal(before.placement.edge,after.placement.edge);
+    assert.equal(make(speech,{enemyLimit:true}).placement.limit,580);
+    const short=v=>make(speech,{...v,boundary:210},{},'例').placement;
+    for(const k of ['x','y','edge','scale','font'])assert.equal(short(normal)[k],short(extended)[k]);
+  }
 });
 
 test('gap is measured at the first visible mark and does not shrink a short line unnecessarily',()=>{
@@ -171,8 +225,8 @@ test('gap is measured at the first visible mark and does not shrink a short line
     assert.equal(p.scale,1);
     assert.equal(p.font,20);
     assert.ok(p.x<285);
-    const edge=speech?p.tip.x-3:p.x+g.dots[0].x-g.dots[0].radius-1.5;
-    assert.equal(edge,p.edge);
+    const edge=speech?p.tip.x-3:p.x+g.dots[0].x-g.dots[0].radius-g.dotStroke/2;
+    assert.ok(Math.abs(edge-p.edge)<.001);
     art.draw(art.duration);
   }
 });

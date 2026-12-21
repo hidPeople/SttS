@@ -121,6 +121,7 @@ import { Enemy, Player } from '../models/Combatants';
 import { evaluateConditions, playerStateValues } from '../models/conditions';
 import { normalDefeatConversation } from '../models/defeatConversation';
 import { Deck } from '../models/Deck';
+import { enemyBottomLift, enemyDisplayScale, enemyRestLeft, enemySlot } from '../models/enemyLayout';
 import { resolveEnemySpriteKey } from '../models/enemySprites';
 import { localizeGameText as localize } from '../models/gameText';
 import { SETTINGS_STATE, text as l, toggleLanguage, type Language, type LocalizedText } from '../models/localization';
@@ -301,10 +302,6 @@ type EnemyVisualLayout = {
   effectOffsetY: number;
 };
 
-const ENEMY_DENSE_LAYOUT_MIN_COUNT = 2;
-const ENEMY_DENSE_LAYOUT_BOTTOM_LIFT = 22;
-const ENEMY_BASELINE_Y = 395;
-const GIANT_ENEMY_BASELINE_Y = 446;
 
 type EnemyView = {
   defeatMotion?: Promise<void>;
@@ -791,7 +788,13 @@ export class BattleScene extends Phaser.Scene {
         display: text => this.localizeDisplayText(text, ctx),
       });
     }, () => portraitReactionTarget(this.playerBody,this.currentPortraitId,PORTRAIT_TOUCH.radii),
-       () => this.currentPortraitId);
+       () => this.currentPortraitId, () => {
+         let left=Infinity;
+         for (const view of this.enemyViews) {
+           if (!view.enemy.isDefeated) left=Math.min(left,enemyRestLeft(view.baseX,view.hitArea,view.visual?1:.5));
+         }
+         return Number.isFinite(left)?left:undefined;
+       });
     this.createSettingsButton();
     this.createEndTurnButton();
     this.createTutorialTips();
@@ -1450,23 +1453,14 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private enemyPositions(enemies: Enemy[]): { x: number; y: number }[] {
-    if (enemies.length === 1 && enemies[0].definition.isGiant) {
-      return [{ x: 910, y: GIANT_ENEMY_BASELINE_Y }];
-    }
-
-    const count = enemies.length;
-    const startX = 910 - ((count - 1) * 220) / 2;
-    return Array.from({ length: count }, (_, index) => ({
-      x: startX + index * 220,
-      y: ENEMY_BASELINE_Y + (index % 2) * 44,
-    }));
+    return enemies.map((enemy,index) => enemySlot(enemies.length,index,enemy.definition.isGiant));
   }
 
   private createEnemyView(enemy: Enemy, displayName: string, x: number, y: number): EnemyView {
     const displayedIntent = enemy.currentIntent(this.player, this.enemies);
     const visual = this.enemySpriteVisual(enemy, displayedIntent);
     const bottomLift = enemy.definition.isGiant ? 0 : this.enemyDenseLayoutBottomLift(enemy);
-    const visualScale = visual ? Phaser.Math.Clamp((visual.displayHeight - bottomLift) / visual.displayHeight, 0.65, 1) : 1;
+    const visualScale = visual ? enemyDisplayScale(visual.displayHeight,bottomLift) : 1;
     const layout = visual ? this.enemyVisualLayout(enemy, visual, y, visualScale, bottomLift) : undefined;
     const areaY = layout?.areaY ?? y;
     // Separate pointer target, behind the existing tooltip-bearing HUD objects.
@@ -1575,7 +1569,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     const bottomLift = view.enemy.definition.isGiant ? 0 : this.enemyDenseLayoutBottomLift(view.enemy);
-    const scale = Phaser.Math.Clamp((visual.displayHeight - bottomLift) / visual.displayHeight, 0.65, 1);
+    const scale = enemyDisplayScale(visual.displayHeight,bottomLift);
     const layout = this.enemyVisualLayout(view.enemy, visual, view.baselineY, scale, bottomLift);
     // Keep the container's motion origin intact while aligning the new sheet
     // to the same baseline. Existing attack/status tweens can keep running.
@@ -1661,8 +1655,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private enemyDenseLayoutBottomLift(enemy: Enemy): number {
-    return this.enemies.length >= ENEMY_DENSE_LAYOUT_MIN_COUNT && ENEMY_SPRITES[enemy.definition.sprite ?? enemy.definition.id]
-      ? ENEMY_DENSE_LAYOUT_BOTTOM_LIFT
+    return ENEMY_SPRITES[enemy.definition.sprite ?? enemy.definition.id]
+      ? enemyBottomLift(this.enemies.length)
       : 0;
   }
 
@@ -1743,7 +1737,7 @@ export class BattleScene extends Phaser.Scene {
     const scale = view.visual ? 1 : 0.5;
     const { hitArea } = view;
     return new Phaser.Geom.Rectangle(
-      view.baseX + (hitArea.x - hitArea.width / 2) * scale,
+      enemyRestLeft(view.baseX,hitArea,scale),
       view.baseY + (hitArea.y - hitArea.height / 2) * scale,
       hitArea.width * scale,
       hitArea.height * scale,

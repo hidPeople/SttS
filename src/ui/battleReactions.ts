@@ -28,12 +28,14 @@ export class BattleReactions {
   private suppressPortrait = false;
   private upTime = 0;
   private portraitId?: string;
+  private enemyLeft?: number;
   private line?: Reaction;
   private readonly bottom: number;
 
   constructor(scene: Phaser.Scene, cardHeight: number, private logRight: number,
     private choose: (trigger: Trigger, previous?: string) => Reaction,
-    private touchTarget?: () => ReactionTarget, private portrait?: () => string|undefined) {
+    private touchTarget?: () => ReactionTarget, private portrait?: () => string|undefined,
+    private enemyBoundary?: () => number|undefined) {
     const x = ui.left - 90;
     const pose = cardHoverPose(0, 1, 2, cardHeight);
     const bottom = this.bottom = pose.y - cardHeight * pose.scale / 2 - ui.cardGap;
@@ -69,10 +71,11 @@ export class BattleReactions {
 
   private align(line:Reaction) {
     this.portraitId=this.portrait?.();
+    this.enemyLeft=ui.enemyLimit?this.enemyBoundary?.():undefined;
     this.art = reactionPainter(this.texture.context, this.materials, line.bubble, line.speech,
       line.text, ui.fontSize, Math.max(0, ui.thoughtLeadMs), this.width - 95, this.layer,
       REACTION_SHAPES[line.bubble][line.speech?'speech':'thought'],
-      {...ui,right:this.logRight,bottom:this.bottom,...(this.touchTarget?.()??{boundary:0})});
+      {...ui,right:this.logRight,enemyLeft:this.enemyLeft,bottom:this.bottom,...(this.touchTarget?.()??{boundary:0})});
     const p=this.art.placement!;
     this.image.x=p.x;
     this.image.setScale(p.scale/renderScale);
@@ -116,7 +119,7 @@ export class BattleReactions {
       }
     }
     if (!this.art) return;
-    const changed=this.portrait?.()!==this.portraitId;
+    const changed=this.portrait?.()!==this.portraitId || (ui.enemyLimit && this.enemyBoundary?.()!==this.enemyLeft);
     if(changed)this.align(this.line!);
     const art = this.art;
     const next = this.trigger ? Math.min(art.duration, this.elapsed + delta) : this.elapsed;

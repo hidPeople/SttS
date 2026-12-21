@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { EditorSession } from '../public/editor-session.js';
+import { EditorSession, applyEditorDrafts } from '../public/editor-session.js';
 const source=fs.readFileSync('tools/data-editor/public/app.js','utf8');
 const ast=ts.createSourceFile('app.js',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
 const code=names=>names.map(name=>ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name.text===name).getText(ast)).join('\n');
@@ -18,9 +18,33 @@ function fixture(names=['saveSource','saveLiteral','unwrap','load']) {
   updateLiteralModel:(m,n,replacement,value,hash)=>{m.source=replacement;m.sourceHash=hash;n.value=value;},
  });
  context.voiceTab = null;
- vm.runInContext(code([...names,'closeVoiceReview']),context);
+ vm.runInContext(code([...names,'closeVoiceReview','renderAfterWrite']),context);
  return {session,a,b,calls,requests,renders,context};
 }
+test('apply waits for the shape draft, keeps the selection and stops if saving fails',async()=>{
+ for(const build of [false,true]){
+  const f=fixture(['replace','saveSource']);
+  const pos={mode:'thought',style:'wing',portrait:'sample',together:true};
+  const studio={pendingDraft:()=>({start:0,end:3,value:'new'}),position:()=>pos};
+  Object.assign(f.context,{activeStudio:studio,declaration:'REACTION_SHAPES',restoringPage:undefined,codeDirty:false,parsingCode:false,
+    render:()=>assert.equal(f.context.restoringPage.position,pos)});
+  const apply=applyEditorDrafts(studio,f.context.replace,f.context.api,build);
+  assert.equal(f.calls.length,1);
+  assert.equal(f.calls[0][0],'analyze');
+  assert.equal(f.calls[0][1].source,'new');
+  f.requests[0].resolve(model('a','new'));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(f.calls[1],['apply',{build}]);
+  f.requests[1].resolve({ok:true});
+  assert.ok((await apply).ok);
+  await assert.rejects(applyEditorDrafts(studio,async()=>{throw Error('conflict');},f.context.api,build),/conflict/);
+  assert.equal(f.calls.length,2);
+  const clean=applyEditorDrafts({pendingDraft:()=>undefined},assert.fail,f.context.api,build);
+  assert.deepEqual(f.calls[2],['apply',{build}]);
+  f.requests[2].resolve({ok:true});
+  await clean;
+ }
+});
 test('saving a draft while navigating never replaces the destination model or selection',async()=>{
  const f=fixture();const save=vm.runInContext("saveSource('new',1)",f.context);
  f.session.navigate();await vm.runInContext("load('b')",f.context);f.context.entry='second';
@@ -105,13 +129,21 @@ test('navigation proceeds while a guarded save is awaiting its response',async()
  const visits=[];
  const context=vm.createContext({session,entry:null,recordPage(){visits.push(context.entry);},busy:false,codeNeedsRefresh:false,codeDirty:false,preparation:undefined,releasePreparation:undefined,writeLocked:new Set(),literalQueue:Promise.resolve(),failedLiterals:new Map(),
   document:{activeElement:null,body:{classList:{add(){},remove(){}}},querySelectorAll:()=>[locked,nav],querySelector:()=>null},
-  $:()=>({querySelector:()=>null}),confirmCodeNavigation(){},notice(){},dialog(){},cancelledOperation:Symbol(),saving,
+  $:()=>({querySelector:()=>null}),confirmCodeNavigation(){},notice(){},dialog(){},cancelledOperation:Symbol(),saving,activeStudio:null,
  });
- vm.runInContext(code(['updateWriteLock','guard','navigate']),context);
+ vm.runInContext(code(['updateWriteLock','guard','confirmLeavingPreview','navigate']),context);
  const task=vm.runInContext('guard(() => saving.promise)',context);await Promise.resolve();
  assert.equal(locked.inert,true);assert.notEqual(nav.inert,true);
  await vm.runInContext('navigate(() => { navigated = true; entry = "other"; })',context);
  assert.equal(context.navigated,true);assert.equal(context.busy,true);
  saving.resolve();await task;assert.equal(locked.inert,false);assert.equal(context.busy,false);
  assert.deepEqual(visits,['other']);
+ let warnings=0;
+ context.activeStudio={pendingDraft:()=>({value:'local'})};
+ context.confirm=()=>{warnings++;return false;};
+ await vm.runInContext('navigate(() => { entry = "lost"; })',context);
+ assert.equal(context.entry,'other');
+ await vm.runInContext('navigate(() => { entry = "preview"; },true)',context);
+ assert.equal(context.entry,'preview');
+ assert.equal(warnings,1);
 });

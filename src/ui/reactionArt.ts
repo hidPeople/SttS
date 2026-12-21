@@ -1,6 +1,6 @@
 import type { ReactionBubble } from '../models/types';
 import { reactionLayout } from '../models/reactionLayout';
-import { reactionGeometry, reactionStretch, placeReaction, type ReactionView, type ReactionShape, type BubbleGeometry } from '../models/reactionShape';
+import { reactionGeometry, reactionStretch, placeReaction, type ReactionView, type ReactionLengths, type ReactionShape, type BubbleGeometry } from '../models/reactionShape';
 import { GAME_FONT } from './fonts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -41,17 +41,22 @@ export function reactionLayers() {
 
 // Prepare the static layers only once, on the first frame that actually needs the body.
 export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: ReactionBubble, speech: boolean,
-    text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>, settings: ReactionShape = {}, view?:ReactionView) {
+    text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>, settings: ReactionShape = {}, view?:ReactionView, lengths:ReactionLengths = view??{}) {
     const i = styles[bubble];
     c.font = 'bold ' + size + 'px ' + GAME_FONT;
     const padding = i === 3 ? 130 : 116;
     const { rows, font, width: lineWidth } = reactionLayout(text, size, Math.min(208, Math.max(100, width - padding)), ch => c.measureText(ch).width);
-    const g = reactionGeometry(i,speech,rows.length,font,lineWidth,settings);
+    const g = reactionGeometry(i,speech,rows.length,font,lineWidth,settings,lengths);
     const h = rows.length * font * .66;
+    // The first two thought styles reserve extra width for ornaments. Anchor
+    // the body by its outline instead. The rounded lobes sit about 5px farther
+    // inside than the puff outlines at the height of the middle dot.
+    const alignDots = !speech && (i === 0 || i === 1) && g.dots.length > 0;
+    const bodyAnchor = alignDots ? g.w - (g.outline === 'cloud' ? 5 : 0) : g.half;
     const project = (dw:number,dh:number) => {
         const scale = Math.min(1, width / (lineWidth + padding + Math.max(0,dw)*2));
         const y = 240 - (h + Math.max(0,dh) + (i === 3 ? 91 : i === 1 || i === 8 ? 70 : 63)) * scale;
-        return {scale,y,x:90+(g.half+dw-g.width)*scale};
+        return {scale,y,x:90+(bodyAnchor+dw-g.width)*scale};
     };
     const {scale,x,y}=project(g.width,g.height);
     let half = 0;
@@ -73,7 +78,7 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
         }
         if(!placement && g.tail && half && px>=geometry.x-(g.w+g.length)*scale && px<=geometry.x-g.w*scale &&
             py>=y+Math.min(g.upper,g.tip)*scale && py<=y+Math.max(g.lower,g.tip)*scale)return true;
-        return half > 0 && Math.abs(px - 90 - half * scale) <= (half + 5) * scale && Math.abs(py - y) <= (h + 30 + g.height) * scale;
+        return half > 0 && Math.abs(px - x) <= (half + 5) * scale && Math.abs(py - y) <= (h + 30 + g.height) * scale;
     };
     if (i >= 6) {
         let layers: ReturnType<typeof weary> | undefined;
@@ -91,7 +96,7 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
         if (ms > lead) layers ??= body(i, rows, font, g, speech, images, layer);
         half = layers?.half ?? 0;
         guard();
-        frame(c, layers, i, ms, speech, lead, 90 + (layers?.half ?? 0) * scale, y, scale, duration, exit,g,placement?.clip);
+        frame(c, layers, i, ms, speech, lead, x, y, scale, duration, exit,g,placement?.clip);
         if(placement?.clip)c.restore();
     }};
 }
@@ -508,13 +513,13 @@ function gem(c: Ctx, x: number, y: number, r: number) {
 }
 const fills = ['#fff8e9', '#48213e', '#fff3e4', '#ffaccd', '#351c30', '#ffebca'];
 const edges = ['#432638', '#ff9ac1', '#461c36', '#4c1a32', '#ffa0bf', '#845961'];
-function dot(c: Ctx, i: number, x: number, y: number, r: number, alpha: number) {
+function dot(c: Ctx, i: number, x: number, y: number, r: number, alpha: number, stroke: number) {
     if (alpha <= 0 || r < .05)
         return;
     c.save();
     c.globalAlpha = alpha;
     c.translate(x, y);
-    paint(c, oval(r, r, 0, 43), fills[i], edges[i], 1.9);
+    paint(c, oval(r, r, 0, 43), fills[i], edges[i], stroke);
     if (i === 0)
         spot(c, -r * .26, -r * .38, r * .22, '#edb5b4');
     if (i > 0 && r > 8)
@@ -753,7 +758,7 @@ function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: 
             const xx = d.x, yy = y + d.y;
             c.save();c.translate(0,yy);c.scale(1,d.aspect);c.translate(0,-yy);
             const r = d.radius * (v + .25 * Math.sin(u * TAU) * u);
-            dot(c, i, Math.max(boundary+r+1,xx - 9 * (1 - v)), yy + (i >= 2 ? 14 : 6) * (1 - v), r * remaining, smooth(u * 2) * remaining);
+            dot(c, i, Math.max(boundary+r+g.dotStroke/2,xx - 9 * (1 - v)), yy + (i >= 2 ? 14 : 6) * (1 - v), r * remaining, smooth(u * 2) * remaining, g.dotStroke);
             c.restore();
         }
     if (t > 0 && art && exit < 145) {
@@ -799,12 +804,12 @@ function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number
             c.save();
             const remaining = dotRemaining(exit, j, !!art);
             c.globalAlpha = remaining * smooth(a * 1.7);
-            c.translate(Math.max(boundary+d.radius*rise+1,d.x - 7 * (1 - rise) + (i === 2 ? dizzy * 5 : 0)), y + d.y + 10 * (1 - rise) + (i === 1 ? 8 * j : 0));
+            c.translate(Math.max(boundary+d.radius*rise+g.dotStroke/2,d.x - 7 * (1 - rise) + (i === 2 ? dizzy * 5 : 0)), y + d.y + 10 * (1 - rise) + (i === 1 ? 8 * j : 0));
             c.scale(remaining, remaining*d.aspect);
             const r = d.radius * rise;
             if (i === 1)
                 c.rotate(.27);
-            paint(c, oval(r, r * (i === 1 ? .75 : 1), 0, 17), bodyFills[i], tiredEdges[i], 1.9);
+            paint(c, oval(r, r * (i === 1 ? .75 : 1), 0, 17), bodyFills[i], tiredEdges[i], g.dotStroke);
             if (i === 0)
                 spot(c, -r * .32, -r * .41, r * .24, '#ffffff');
             if (i === 2 && j === 1 && a > .94)

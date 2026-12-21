@@ -117,6 +117,10 @@ test('literal endpoint cannot alter structure or use stale offsets', () => {
     assert.throws(() => editLiteral(source, { start, end, original: "'wrong'", replacement: "'updated'" }));
     for (const replacement of ['process.exit()', "'x'; const injected = 1", '2', "'x', other: 'y'"]) assert.throws(() => editLiteral(source, { start, end, original: "'original'", replacement }));
     const i = source.indexOf('0.5');
+    const flag='const enemyLimit = false;', startFlag=flag.indexOf('false');
+    const toggle=replacement=>editLiteral(flag,{start:startFlag,end:startFlag+5,original:'false',replacement});
+    assert.equal(toggle('true'),flag.replace('false','true'));
+    assert.throws(()=>toggle('1'));
     assert.equal(editLiteral(source, {start:i,end:i+3,original:'0.5',replacement:'-0.25'}), source.replace('0.5','-0.25'));
 });
 

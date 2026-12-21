@@ -38,7 +38,7 @@ import { updateSpriteSource } from './sprite-edit.js';
 import { createPortraitAnchorEditor, beginPortraitAnchorDrag, previousPortraitAnchors, portraitDetailRect, zoomPortraitDetail, pointInImage, snapshotPlacement, updatePortraitSource } from './portrait-anchors.js';
 import { bindVisualRange, syncVisualRange, visualField } from './visual-range.js';
 import { scalarVariant, numericPolicy, numericWarnings, duplicateIdentifierStarts, updateLiteralModel, paletteValue } from './field-policy.js';
-import { EditorSession } from './editor-session.js';
+import { EditorSession, applyEditorDrafts } from './editor-session.js';
 import { createPortraitBranches, groupNames } from './portrait-branches.js';
 import { createVoiceReview } from './voice-review.js';
 const $ = id => document.getElementById(id);
@@ -86,9 +86,13 @@ function updateWriteLock() {
         control.inert = true;writeLocked.add(control);
     }
 }
-async function navigate(action) {
+function confirmLeavingPreview() {
+    if (activeStudio?.pendingDraft?.() && !confirm('「形状・しっぽ」に未保存の調整があります。破棄して移動しますか？\n残す場合はキャンセルし、「下書きへ反映」または上部の適用ボタンを押してください。')) throw cancelledOperation;
+}
+async function navigate(action, keepsPreview = false) {
     if (preparation) await preparation;
     try {
+        if (!keepsPreview) confirmLeavingPreview();
         confirmCodeNavigation();
         const menuFocus = document.activeElement?.closest('#declarations');
         const revision = session.navigate();
@@ -105,8 +109,8 @@ async function navigate(action) {
         if (error !== cancelledOperation) {notice(error.message, true);dialog('表示を切り替えられませんでした', error.message);}
     } finally {updateWriteLock();}
 }
-const navigationButton = (text, action, className) => {
-    const control = element('button', text, className);control.dataset.navigation = 'true';control.onclick = () => navigate(action);return control;
+const navigationButton = (text, action, className, keepsPreview = false) => {
+    const control = element('button', text, className);control.dataset.navigation = 'true';control.onclick = () => navigate(action, keepsPreview);return control;
 };
 let selectionGlowPreview;
 const SPRITE_CHECKER = '@sprite-checker';
@@ -229,18 +233,20 @@ function defaultSource(id, depth = 0, builders = true) {
 function objectText(n, entries) { return objectSource(n, entries); }
 function rawEntries(n) { return n.entries.map(e => ({ ...e, raw: model.source.slice(e.start, e.end) })); }
 function arrayText(items, n) { return arraySource(items, n, model.source); }
+function renderAfterWrite() {
+    const position=declaration==='REACTION_SHAPES'?activeStudio?.position?.():undefined;
+    if(!position)return render();
+    const previous=restoringPage;
+    try{restoringPage={position};render();}finally{restoringPage=previous;}
+}
 async function saveSource(source, ensureAt, target = model) {
     const result = await api('analyze', { file: target.file, source, previousHash: target.sourceHash, ensureAt });
     session.remember(result);
     if (result.refs) {catalog.refs = result.refs;for (const key of session.models.keys()) if (key !== target.file) session.models.delete(key);}
     catalog.files.find(f => f.file === target.file).dirty = result.source !== result.base;
     if (file === target.file) {
-        const position=declaration==='REACTION_SHAPES'?activeStudio?.position?.():undefined;
         model = result;focused = null;codeNeedsRefresh = true;
-        if(position){
-            const previous=restoringPage;
-            try{restoringPage={position};render();}finally{restoringPage=previous;}
-        }else render();
+        renderAfterWrite();
     }
     else renderTabs();
     notice(target.file + ' の下書きを保存しました。本体への反映は適用ボタンから実行できます。');
@@ -1107,7 +1113,7 @@ function renderList() {
                     }
                 }
                 declaration=d.name;entry=null;fullFile=false;focused=null;render();
-            },'group '+(declaration===d.name&&entry===null?'active':''));
+            },'group '+(declaration===d.name&&entry===null?'active':''),entries.length&&declaration===d.name&&entry===null&&!fullFile&&!focused);
             if(entries.length)group.setAttribute('aria-expanded',String(expanded));
             if(title!==d.name)group.append(element('small',d.name,'entry-id'));
             head.append(group);list.append(head);
@@ -1204,7 +1210,7 @@ function renderContent() {
     if(custom && (rule||enemy||visual)){
         main.classList.add('cv-mode');
         document.querySelector('.workspace').scrollTop=0;
-        toolbar.append(navigationButton('TypeScript',()=>main.classList.toggle('cv-code'),'mode-control'));
+        toolbar.append(navigationButton('TypeScript',()=>main.classList.toggle('cv-code'),'mode-control',true));
         const options={model,node:n,group:declaration,entry,catalog,api,chooseAddition,position:restoringPage?.position,changed:()=>recordPage(),changeEntry,
             rememberPreview:()=>recordPage(true),
             goCard:(id,name,line)=>navigate(()=>goToDefinition({file:'src/data/cards.ts',declaration:'CARD_DEFINITIONS',entry:id,name,hover:true,line})),
@@ -1224,7 +1230,7 @@ function renderContent() {
         main.classList.add('cv-mode');
         $('heading').textContent=displayName(declaration,entry,n,model);
         $('filemode').hidden=true;
-        toolbar.append(navigationButton('TypeScript',()=>main.classList.toggle('cv-code'),'mode-control'));
+        toolbar.append(navigationButton('TypeScript',()=>main.classList.toggle('cv-code'),'mode-control',true));
         releaseConversation=conversationEditor(form,{
             list:n,eventId:entry,model,catalog,api,position:restoringPage?.position,changed:()=>recordPage(),
             readModel:stem=>session.read('src/data/'+stem+'.ts',name=>api('file?file='+encodeURIComponent(name))),
@@ -1719,9 +1725,9 @@ $('source').oninput = () => {
 };
 $('parse').onclick = () => guard(parseCode);
 $('discard-code').dataset.navigation = 'true';
-$('discard-code').onclick = () => navigate(discardCodeInput);
+$('discard-code').onclick = () => navigate(discardCodeInput,true);
 $('source-refresh').dataset.navigation = 'true';
-$('source-refresh').onclick = () => navigate(() => { confirmCodeNavigation(); setCode(chosen(), true); });
+$('source-refresh').onclick = () => navigate(() => { confirmCodeNavigation(); setCode(chosen(), true); },true);
 let restoringPage;
 function currentPage(){
     if(!$('prompts').hidden)return {special:'prompts',position:promptTab?.position()};
@@ -1780,7 +1786,7 @@ async function openPage(page){
     }
 }
 const recordPage=connectNavigation({
-    read:currentPage,confirm:confirmCodeNavigation,
+    read:currentPage,confirm:()=>{confirmLeavingPreview();confirmCodeNavigation();},
     async open(page){
         if(preparation)await preparation;
         session.navigate();
@@ -1821,13 +1827,13 @@ $('declarations').addEventListener('keydown', event => {
     next.click();
 });
 $('filemode').dataset.navigation = 'true';
-$('filemode').onclick = () => navigate(async () => { confirmCodeNavigation(); fullFile = !fullFile; $('filemode').textContent = fullFile ? '選択項目を編集' : 'ファイル全体を編集'; setCode(); });
-$('refresh').onclick = () => guard(async () => { confirmCodeNavigation();const targetFile = file;catalog = await api('refresh', {});session.models.clear();const result = await api('file?file=' + encodeURIComponent(targetFile));session.remember(result);if (file === targetFile) {model = result;focused = null;render();}else renderTabs();notice('最新の定義・参照先・画像を取得しました。下書きは保持しています。'); });
+$('filemode').onclick = () => navigate(async () => { confirmCodeNavigation(); fullFile = !fullFile; $('filemode').textContent = fullFile ? '選択項目を編集' : 'ファイル全体を編集'; setCode(); },true);
+$('refresh').onclick = () => guard(async () => { confirmLeavingPreview();confirmCodeNavigation();const targetFile = file;catalog = await api('refresh', {});session.models.clear();const result = await api('file?file=' + encodeURIComponent(targetFile));session.remember(result);if (file === targetFile) {model = result;focused = null;render();}else renderTabs();notice('最新の定義・参照先・画像を取得しました。下書きは保持しています。'); });
 $('validate').onclick = () => guard(async () => { requireCodeSynced(); notice('本体の型定義で確認しています…'); const r = await api('validate', {}); dialog(r.diagnostics.length ? '型チェック結果' : '型チェック成功', r.diagnostics.map(d => `${d.file}:${d.line} TS${d.code}\n${d.message}`).join('\n\n') || 'TypeScriptエラーはありません。', r.diagnostics); });
 const applyDrafts = build => guard(async () => { const invalid = [...document.querySelectorAll('#form input[type=number]')].find(input => input.value === '' || input.validity.badInput || !Number.isFinite(Number(input.value))); if (invalid) throw Error(`${invalid.getAttribute('aria-label')} の数値入力を確認してください。本体は変更していません。`); requireCodeSynced(); notice(build ? '入力を確認し、バックアップ・適用・ビルドを実行します…' : 'バックアップを保存し、ビルド・全体整合チェックを省略して適用します…'); $('apply').disabled = true; try {
-    const r = await api('apply', { build });
+    const r = await applyEditorDrafts(activeStudio, replace, api, build);
     if (r.ok) { for (const tab of catalog.files) { tab.dirty = false;tab.conflict = false; } model.base = model.source;model.marks=[];refreshDraftBadges([]);for (const cached of session.models.values()) {cached.base = cached.source;cached.marks=[];} }
-    render();
+    renderAfterWrite();
     notice(r.ok ? '本体ソースへの適用が完了しました。' : '適用に失敗しました。入力内容とログから修正できます。', !r.ok);
     dialog(r.ok ? build ? '適用・ビルド成功' : '適用成功（ビルド未実行）' : r.validationFailed ? '入力を確認してください：本体は変更していません' : r.restored ? 'ビルド失敗：本体ソースを復元しました' : '適用失敗：復元結果を確認してください', `${r.log}\n\n${r.backup ? 'バックアップ: ' + r.backup : ''}${r.conflicts?.length ? '\n外部変更を保護したファイル: ' + r.conflicts.join(', ') : ''}\n${r.ok ? '' : '入力した設定は下書きとして保持しています。'}`, r.diagnostics ?? []);
 }
@@ -1852,7 +1858,7 @@ $('discard').onclick = () => guard(async () => {
 }, true);
 $('close-dialog').onclick = () => $('dialog').close();
 $('copy-log').onclick = () => guard(async () => { await navigator.clipboard.writeText($('dialog-log').textContent); notice('コピーしました。'); }, true);
-window.addEventListener('beforeunload', event => { if (codeDirty || busy || pendingLiterals || failedLiterals.size) {
+window.addEventListener('beforeunload', event => { if (codeDirty || busy || pendingLiterals || failedLiterals.size || activeStudio?.pendingDraft?.()) {
     event.preventDefault();
     event.returnValue = '';
 } });

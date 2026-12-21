@@ -1,7 +1,7 @@
 import { draftBadge } from './draft-badge.js';
-import { shapeEditor, sharedControl, followMode } from './reaction-shape-editor.js';
+import { shapeEditor, sharedControl, followMode, lengthKeys, lengthHint } from './reaction-shape-editor.js';
 import { simulation } from './reaction-simulation.js';
-import { literal,portraitValues } from './sprite-values.js';
+import { literal,portraitValues,spriteValues } from './sprite-values.js';
 import { child, lineText } from './conversation-fields.js';
 import { reactionGroups, reactionStyles, reactionTables, reactionSettings, reactionWhen } from './reaction-labels.js';
 
@@ -34,10 +34,10 @@ async function loadArt(){
 
 // Capture a still of the placement preview; no portrait scaling or decoding per frame.
 async function placementPreview(o,host,selected,ready,alive){
-    const [actors,config,ui,{drawPortraitGame},{frameSetting},{cardHoverPose},{bindPresentation},touch,{touchCircles,touchRight}]=await Promise.all([
+    const [actors,config,ui,{drawPortraitGame},{frameSetting},{cardHoverPose},{bindPresentation},touch,{touchCircles,touchRight},sprites,formation]=await Promise.all([
         o.readModel('characterPortraits'),o.api('portrait-preview'),o.readModel('ui'),
         import('./portrait-preview.js'),import('../../../src/models/backgroundFrame.mjs'),
-        import('/shared/cardHover.js'),import('/data/ui'),o.readModel('portraitTouch'),import('/shared/portraitTouch.js'),
+        import('/shared/cardHover.js'),import('/data/ui'),o.readModel('portraitTouch'),import('/shared/portraitTouch.js'),o.readModel('enemySprites'),import('/models/enemyLayout'),
     ]);
     if(!alive())return;
     const available=new Set(o.catalog.assets.filter(f=>/^character\/.*\.png$/i.test(f)).map(f=>f.slice(10,-4)));
@@ -46,7 +46,16 @@ async function placementPreview(o,host,selected,ready,alive){
     const select=el('select'),search=el('input'),status=el('small'),faint=el('input'),label=el('label');
     search.type='search';search.placeholder='立ち絵を絞り込み';select.setAttribute('aria-label','確認する立ち絵');
     faint.type='checkbox';faint.checked=!!o.position?.fainted;label.append(faint,' 失神位置');
-    host.append(search,select,label,status);
+    const enemy=el('select'),count=el('select');
+    enemy.setAttribute('aria-label','右端の見本に使う敵');count.setAttribute('aria-label','見本の敵数');
+    const sheet=sprites.declarations.find(d=>d.name==='ENEMY_SPRITES')?.node;
+    const names={grunt:'下級兵',gruntCharm:'下級兵（誘惑）',slime:'スライム',aphrodisiacSlime:'媚毒スライム',slimeColony:'スライム群生体',ForcedOrgasmMachine:'鬼イカせマシン'};
+    for(const {key} of sheet?.entries??[])enemy.append(new Option(names[key]??key,key));
+    enemy.value=o.position?.enemySample??'grunt';
+    for(const n of [1,2,3])count.append(new Option(n+'体',String(n)));
+    let groupCount=String(o.position?.enemyCount??3);
+    count.value=groupCount;
+    host.append(search,select,label,el('small','右端の見本'),enemy,count,status);
     let portrait=[selected,'Succubus_normal_idle_1'].find(id=>ids.includes(id))??ids[0],revision=0;
     function filter(){
         const q=search.value.trim().toLowerCase();
@@ -58,6 +67,16 @@ async function placementPreview(o,host,selected,ready,alive){
     }
     const name='background/'+config.backgrounds.fallback;
     const background=image(name).catch(()=>null);
+    let cachedFile,cachedActor,enemyFile,enemySheet;
+    function enemySample(){
+        const data=spriteValues(child(sheet,enemy.value),sprites);
+        if(!data.source||!data.opaqueBounds)return;
+        if(enemyFile!==data.source){
+            enemyFile=data.source;
+            enemySheet=image(data.source).catch(()=>null);
+        }
+        return {data,bitmap:enemySheet};
+    }
     const frame=frameSetting(config.framing,name,'');
     const hover=literal(ui.declarations.find(d=>d.name==='CARD_HOVER').node);
     bindPresentation('CARD_HOVER',hover);
@@ -65,34 +84,54 @@ async function placementPreview(o,host,selected,ready,alive){
     const top=pose.y-config.hand.height*pose.scale/2;
     async function refresh(){
         const ticket=++revision;
+        const giant=enemy.value==='slimeColony';
+        count.disabled=giant;
+        count.value=giant?'1':groupCount;
+        const n=Number(count.value);
         status.textContent='読み込み中…';
         try{
             const placement=portraitValues(portrait,actors);
-            const [actor,bg]=await Promise.all([image(placement.source),background]);
+            if(cachedFile!==placement.source){cachedFile=placement.source;cachedActor=image(cachedFile);}
+            const sample=enemySample();
+            const [actor,bg,bitmap]=await Promise.all([cachedActor,background,sample?.bitmap]);
             if(ticket!==revision||!alive())return;
             const screen=el('canvas');screen.width=config.width;screen.height=config.height;
             const ctx=screen.getContext('2d');
             const rect=drawPortraitGame(ctx,actor,placement,config,{background:bg,framing:frame,fainted:faint.checked,anchor:false});
+            let enemyLeft;
+            if(sample){
+                const v=sample.data,b=v.opaqueBounds;
+                const lift=formation.enemyBottomLift(n),scale=formation.enemyDisplayScale(v.displayHeight,lift);
+                const width=v.displayWidth*scale,height=v.displayHeight*scale;
+                const hit={x:((b.left+b.right+1)/(2*v.frameWidth)-.5)*width,width:Math.max(40,(b.right+1-b.left)*width/v.frameWidth)};
+                for(let i=0;i<n;i++){
+                    const {x,y}=formation.enemySlot(n,i,giant);
+                    if(i===0)enemyLeft=formation.enemyRestLeft(x,hit);
+                    if(bitmap)ctx.drawImage(bitmap,0,0,v.frameWidth,v.frameHeight,x-width/2,y-lift-(b.bottom+1)*height/v.frameHeight,width,height);
+                }
+            }
             const w=config.hand.width*pose.scale;
             ctx.fillStyle='#273548';ctx.fillRect(pose.x-w/2,top,w,config.hand.height*pose.scale);
             ctx.strokeStyle='#bc995a';ctx.strokeRect(pose.x-w/2,top,w,config.hand.height*pose.scale);
             ctx.fillStyle='#eee';ctx.font='18px sans-serif';ctx.textAlign='center';
             ctx.fillText('手札（最大拡大）',pose.x,top+30);
-            status.textContent=bg?'':'背景の読み込みに失敗しました';
+            status.textContent=[!bg&&'背景の読み込みに失敗しました',!bitmap&&'敵の見本を表示できません'].filter(Boolean).join(' ／ ');
             const world=p=>({x:rect.x+p.x*rect.width,y:rect.y+p.y*rect.height});
             const radii=literal(touch.declarations.find(d=>d.name==='PORTRAIT_TOUCH').node).radii;
             const circles=touchCircles(placement,world);
-            const boundary=touchRight(circles,radii,placement,world,actor);
-            ready({screen,top,portrait,fainted:faint.checked,mouth:circles.find(p=>p.target==='M'),right:config.log.x+config.log.width,boundary,circles,radii});
+            const boundary=touchRight(circles,radii);
+            ready({screen,top,portrait,enemyLeft,enemySample:enemy.value,enemyCount:Number(groupCount),fainted:faint.checked,mouth:circles.find(p=>p.target==='M'),right:config.log.x+config.log.width,boundary,circles,radii});
         }catch(error){if(ticket===revision)status.textContent='立ち絵を表示できません。'+error.message;}
     }
     search.oninput=filter;select.onchange=()=>{portrait=select.value;refresh();};faint.onchange=refresh;
+    enemy.onchange=refresh;
+    count.onchange=()=>{groupCount=count.value;refresh();};
     filter();await refresh();
 }
 // One screen transform for placement, candidate previews and shape editing.
 function drawPlacement(ctx,placement,painter,showGuides){
     const {screen,boundary,circles,radii,mouth}=placement;
-    const {edge,x,y,width,scale,root}=painter.placement;
+    const {edge,x,y,scale,root}=painter.placement;
     ctx.drawImage(screen,0,0,screen.width,screen.height);
     if(showGuides){
         ctx.save();
@@ -102,7 +141,10 @@ function drawPlacement(ctx,placement,painter,showGuides){
         if(mouth){
             ctx.strokeStyle='#ff96c8';ctx.beginPath();ctx.moveTo(mouth.x,mouth.y);ctx.lineTo(root.x,root.y);ctx.stroke();
         }
-        ctx.strokeStyle='#ffc66f';ctx.strokeRect(edge,y,x+width*scale-edge,240*scale);
+        ctx.strokeStyle='#ffc66f';
+        const limit=painter.placement.limit;
+        ctx.beginPath();ctx.moveTo(limit,0);ctx.lineTo(limit,screen.height);ctx.stroke();
+        ctx.strokeRect(edge,y,limit-edge,240*scale);
         ctx.restore();
     }
     ctx.translate(x,y);ctx.scale(scale,scale);
@@ -110,7 +152,10 @@ function drawPlacement(ctx,placement,painter,showGuides){
 function metrics(placement,painter){
     const p=painter.placement;
     if(!p.scale)return '表示スペースがありません。間隔を小さくしてください。';
-    return '間隔 '+(p.edge-placement.boundary).toFixed(1)+' px　表示倍率 '+Math.round(p.scale*100)+'%　文字 '+p.font.toFixed(1)+' px　'+
+    const g=painter.geometry;
+    const lengths=g.tail?'しっぽ '+g.length.toFixed(1)+' px'+(g.input.length!=null?'（個別）':''):
+        !g.speech&&g.dots.length===2?'本体→中丸 '+(90-g.dots[1].x).toFixed(1)+' px　中丸→小丸 '+(g.dots[1].x-g.dots[0].x).toFixed(1)+' px'+(g.input.dots?'（個別）':''):'';
+    return (lengths?'調整後の横幅（縮小前） '+lengths+'　／　':'')+'右端上限 '+p.limit.toFixed(1)+' px　間隔 '+(p.edge-placement.boundary).toFixed(1)+' px　表示倍率 '+Math.round(p.scale*100)+'%　文字 '+p.font.toFixed(1)+' px　'+
         (placement.mouth?'自動追尾 '+Math.round(p.follow)+'%':'M未設定');
 }
 export function previewTiming(painter,touchMs){
@@ -187,7 +232,7 @@ export function reactionEditor(form,o){
         const style=theme??get(field)??'cloud';
         const line=art.reactionLine(style,sampleLine()??'');
         goGroup('REACTION_SHAPES',style,{style,mode:line.speech?'speech':'thought',sample:line.text,
-            together:context,portrait:placement?.portrait,fainted:placement?.fainted,borders:guides.checked});
+            together:context,portrait:placement?.portrait,enemySample:placement?.enemySample,enemyCount:placement?.enemyCount,fainted:placement?.fainted,borders:guides.checked});
     });
     tools.append(replay,button('静止画',()=>play(false)),layout,language,adjust,stamp);
     view.append(title,stage,tools,range,info,el('h4','枠を試す'),palette,apply);
@@ -208,13 +253,15 @@ export function reactionEditor(form,o){
         const speech=line.speech;
         const lead=Math.max(0,setting('thoughtLeadMs'));
         const left=setting('left'),right=placement?.right??580,width=Math.max(1,right-left+90);
-        const frameView=context&&placement?{left,right,bottom:cardTop-setting('cardGap'),boundary:placement.boundary,mouth:placement.mouth,
+        const lengths=Object.fromEntries(lengthKeys.map(k=>[k,setting(k)]));
+        const frameView=context&&placement?{left,right,enemyLimit:setting('enemyLimit'),enemyLeft:placement.enemyLeft,
+            bottom:cardTop-setting('cardGap'),boundary:placement.boundary,mouth:placement.mouth,
             touchGap:setting('touchGap'),thoughtFollow:setting('thoughtFollow'),speechFollow:setting('speechFollow')}:undefined;
         const w=context?(placement?.screen.width??1280):Math.min(1280,Math.max(320,width)),h=context?(placement?.screen.height??720):240;
         const ratio=context?1.5:2;
         stage.width=Math.ceil(w*ratio);stage.height=h*ratio;
         const ctx=stage.getContext('2d');ctx.scale(ratio,ratio);
-        const painter=art.reactionPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers,design?.[style]?.[speech?'speech':'thought'],frameView);
+        const painter=art.reactionPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers,design?.[style]?.[speech?'speech':'thought'],frameView,lengths);
         const touch=group===settings;
         if(touch){
             for(const [key,control] of followControls)control.box.classList.toggle('is-preview',followMode(key)===(speech?'speech':'thought'));
@@ -296,7 +343,7 @@ export function reactionEditor(form,o){
             const b=button(reactionSettings[key],()=>select(key));b.dataset.key=key;strip.append(b);
         }
         select(touch.includes(o.position?.touch)?o.position.touch:touch.includes(entry)?entry:'head');
-        panel.location=()=>({touch:strip.querySelector('.primary')?.dataset.key,portrait:placement?.portrait,
+        panel.location=()=>({touch:strip.querySelector('.primary')?.dataset.key,portrait:placement?.portrait,enemySample:placement?.enemySample,enemyCount:placement?.enemyCount,
             fainted:placement?.fainted,mode:sample??'thought',borders:guides.checked});
         guides.checked=!!o.position?.borders;
         const mode=button('',()=>showMode(sample==='speech'?'thought':'speech'));
@@ -309,18 +356,19 @@ export function reactionEditor(form,o){
         }
         showMode(followMode(entry)??o.position?.mode??'thought');
         tools.append(mode);
-        edit.append(el('small','タッチ箇所を切り替え、右の見本で枠を変更できます。間隔は輪郭からの最小値です。追尾は0%で元の位置、100%でM方向。「形状・しっぽ」の固有値を優先します。'));
-        for(const [name,keys] of [['自動追尾の共通値（0～100%）',['thoughtFollow','speechFollow']],['位置と登場',['touchGap','thoughtLeadMs','left','cardGap','fontSize']],['立ち絵タッチ',['touchMs','touchHeartFrom']],['放置',['idleMs','idleIntensityBelow']]]){
+        edit.append(el('small','タッチ箇所を切り替え、右の見本で枠を変更できます。間隔は部位の円の右端が基準です。0で接し、負の値で重なります。追尾は0%で元の位置、100%でM方向。「形状・しっぽ」の固有値を優先します。'));
+        for(const [name,keys] of [['自動追尾の共通値（0～100%）',['thoughtFollow','speechFollow']],['長さの共通値',lengthKeys],['位置と登場',['touchGap','enemyLimit','thoughtLeadMs','left','cardGap','fontSize']],['立ち絵タッチ',['touchMs','touchHeartFrom']],['放置',['idleMs','idleIntensityBelow']]]){
             const section=el('section');section.append(el('strong',name));
             for(const k of keys){
                 const node=child(ui,k);
                 let control;
-                if(followMode(k)||k==='touchGap'){
+                if(followMode(k)||k==='touchGap'||k==='enemyLimit'){
                     const widget=sharedControl(k,get(node),showMode,value=>{
                         pending.set(node,value);
                         cancelAnimationFrame(frame);
                         frame=requestAnimationFrame(()=>play(false));
                     },(value,box)=>o.save(node,value,box,k));
+                    draftBadge(widget.label,node);
                     control=widget.box;
                     if(followMode(k))followControls.set(k,widget);
                 }else{
@@ -331,6 +379,7 @@ export function reactionEditor(form,o){
                 if(entry===k)requestAnimationFrame(()=>control.scrollIntoView({block:'nearest'}));
             }
             if(keys.includes('thoughtFollow'))section.append(followNotice);
+            if(keys===lengthKeys)section.append(el('small',lengthHint));
             edit.append(section);
         }
     } else if(group===routeGroup){

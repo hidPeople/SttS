@@ -1,3 +1,11 @@
+// Already inside the editor write lock. Wait for the preview revision to be
+// persisted, and never apply an older draft if that save fails.
+export async function applyEditorDrafts(studio, replace, api, build) {
+    const edit = studio?.pendingDraft?.();
+    if (edit) await replace(edit, edit.value);
+    return api('apply', { build });
+}
+
 /** Read navigation and completed writes share models, never a mutable "active file" request. */
 export class EditorSession {
     models = new Map();

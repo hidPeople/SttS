@@ -9,11 +9,16 @@ export const REACTION_UI = {
   idleMs: 15000,
   idleIntensityBelow: 22,
   fontSize: 20,
-  left: 258, // 吹き出し本体左端。ログ右端と最大拡大カード上端は自動計算。
+  left: 258, // 部位未設定時の本体左端。改行幅の基準にも使用。
   cardGap: 16,
-  touchGap: 4, // タッチ範囲の右端から、丸・しっぽを含む輪郭までの最小間隔（px）
-  thoughtFollow: 0, // M方向への自動追尾（%）。各形状の follow があれば優先
-  speechFollow: 0,
+  touchGap: 4, // 部位の円の右端から、丸・しっぽを含む輪郭までの間隔（px）。負で重ねる。
+  enemyLimit: true, // 右端をログ右端から、最も左の生存敵のスプライト左端に変更。
+  thoughtFollow: 100, // M方向への自動追尾（%）。各形状の follow があれば優先
+  speechFollow: 100,
+  thoughtLength: 100, // 思考の2区間全体の長さ（%）
+  bodyToMiddle: 24, // 本体基準から中丸の中心まで（px）
+  middleToSmall: 21, // 中丸と小丸の中心間（px）
+  speechLength: 34, // 台詞の基準長（px）。各デザインの元の長さに対して34からの差分を加算。
   touchHeartFrom: 3,
   head: 'cloud' as ReactionBubble,
   body: 'milk' as ReactionBubble,

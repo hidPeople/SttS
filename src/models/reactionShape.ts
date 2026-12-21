@@ -16,8 +16,13 @@ export const bounded = (v:number|undefined, min:number, max:number, fallback:num
   Math.max(min,Math.min(max,Number.isFinite(v) ? v! : fallback));
 
 // Coordinates are local to the 240px reaction strip. The dots precede the body at x=90.
-export function thoughtDots(i:number, dots?:ThoughtDot[]) {
-  const source:ThoughtDot[]=dots??[{x:35,y:15,radius:i>=6?6.3:6.4},{x:64,y:5,radius:10.5}];
+export type ReactionLengths = { thoughtLength?:number; bodyToMiddle?:number; middleToSmall?:number; speechLength?:number };
+export function thoughtDots(i:number, dots?:ThoughtDot[], lengths:ReactionLengths={}) {
+  const ratio=bounded(lengths.thoughtLength,50,150,100)/100;
+  // Reserve the left animation margin and keep the two automatic dots distinct.
+  const middle=bounded(90-bounded(lengths.bodyToMiddle,15,55,26)*ratio,38,75.5,64);
+  const small=Math.min(middle-18,middle-bounded(lengths.middleToSmall,12,55,29)*ratio);
+  const source:ThoughtDot[]=dots??[{x:small,y:15,radius:i>=6?6.3:6.4},{x:middle,y:5,radius:10.5}];
   return source.slice(0,5).map((d,k)=>{
     const radius=bounded(d.radius,2,15,6);
     return {radius,x:bounded(d.x,radius+13,86-radius,35),y:bounded(d.y,-42,42,0),
@@ -27,7 +32,7 @@ export function thoughtDots(i:number, dots?:ThoughtDot[]) {
 
 // Shared by the painter, hit testing and the editor. Distances are deltas from
 // a text-sized frame. No value here feeds back into the line breaker.
-export function reactionGeometry(i:number, speech:boolean, rows:number, font:number, lineWidth:number, input:ReactionShape={}) {
+export function reactionGeometry(i:number, speech:boolean, rows:number, font:number, lineWidth:number, input:ReactionShape={}, lengths:ReactionLengths={}) {
   const tired=i>=6;
   const baseW=tired?Math.max(78,lineWidth/2+39):Math.max(77,lineWidth/2+33);
   const baseH=tired?rows*.66*font+27:Math.max(44,font*rows*.66+23);
@@ -50,7 +55,7 @@ export function reactionGeometry(i:number, speech:boolean, rows:number, font:num
   const cx=limit('textX',input.textX,Math.max(-20,lineWidth/2+8-a),Math.min(20,a-lineWidth/2-8),0);
   const upper=limit('upper',input.upper,-Math.min(29,h-7),-3,heart?-7:-9);
   const lower=limit('lower',input.lower,3,Math.min(29,h-7),heart?16:14);
-  const length=limit('length',input.length,12,Math.min(60,226-w),len);
+  const length=limit('length',input.length,12,Math.min(60,226-w),len+bounded(lengths.speechLength,12,60,34)-34);
   const lift=limit('tip',input.tip,-Math.min(39,h-3),Math.min(39,h-3),tip);
   const originalTail=length===len&&lift===tip&&upper===(heart?-7:-9)&&lower===(heart?16:14)&&!input.curve;
   const curve=limit('curve',input.curve,-Math.min(8,(lower-upper)/3),Math.min(8,(lower-upper)/3),0);
@@ -60,28 +65,30 @@ export function reactionGeometry(i:number, speech:boolean, rows:number, font:num
   const lobes=Math.round(limit('lobes',input.lobes,8,22,i===0&&rows>1?14:12-(i===0?1:0)));
   const swell=limit('swell',input.swell,3,outline==='cloud'?Math.min(18,lobes+4):22,[12,12,15,16,13,12,11,9,14,10][i]);
   const duration=limit('duration',input.duration,100,2500,[330,335,395,550,330,450][i]??1190);
+  const dotStroke=1.9;
   const strokeWidth=[2,3.5,3,3.5,4.5,1,2,0,8,4.5][i];
-  return {style:i,strokeWidth,speech,a,b,w,h,half,width,height,outline,tail,originalTail,upper,lower,length,tip:lift,curve,cornerX,cornerY,lobes,swell,
-    textX:cx,textY:cy,duration,ranges,dots:thoughtDots(i,input.dots),input};
+  return {style:i,strokeWidth,dotStroke,speech,a,b,w,h,half,width,height,outline,tail,originalTail,upper,lower,length,tip:lift,curve,cornerX,cornerY,lobes,swell,
+    textX:cx,textY:cy,duration,ranges,dots:thoughtDots(i,input.dots,lengths),input};
 }
 export type BubbleGeometry = ReturnType<typeof reactionGeometry>;
 
 type Point = {x:number; y:number};
 export type ReactionTarget = {boundary:number; mouth?:Point};
-export type ReactionView = ReactionTarget & {
+export type ReactionView = ReactionTarget & ReactionLengths & {
+  enemyLimit?:boolean; enemyLeft?:number;
   left:number; right:number; bottom:number; touchGap:number; thoughtFollow:number; speechFollow:number;
 };
 type Layout = BubbleGeometry & Point & {scale:number; font:number};
 
 // The texture includes transparent room for the entrance animation. Position
 // the resting outline, keeping the original text layout and bottom anchor.
-export function reactionPlacement(left:number,right:number,boundary:number,gap=4,inset=0,end=Infinity) {
+export function reactionPlacement(left:number,right:number,boundary:number,gap=4,inset=0,end=Infinity,limit=right) {
   const start=left-90;
   const width=Math.max(1,right-start);
-  const edge=Math.max(start+inset,boundary+Math.max(0,gap));
+  const edge=boundary>0?Math.max(0,boundary+gap):start+inset;
   const span=Math.max(1,Math.min(width,end)-inset);
-  const scale=bounded((right-edge)/span,0,1,1);
-  return {x:edge-inset*scale,width,scale,edge};
+  const scale=bounded((limit-edge)/span,0,1,1);
+  return {x:edge-inset*scale,width,scale,edge,limit};
 }
 
 // The entrance renderer limits wide designs at the right-hand edge, even at rest.
@@ -94,6 +101,8 @@ export function reactionStretch(half:number,margin:number,x:number,s:number){
 // horizontal reach for ordinary angles, shortening it only at steep angles.
 export function placeReaction(g:Layout,view:ReactionView) {
   const {left,right,boundary,mouth,bottom,touchGap}=view;
+  // Keep line breaking and the unscaled silhouette tied to the log layout.
+  const limit=view.enemyLimit && view.enemyLeft!=null ? view.enemyLeft : right;
   const weight=bounded(g.input.follow??(g.speech?view.speechFollow:view.thoughtFollow),0,100,0)/100;
   const amount=mouth&&(g.tail||!g.speech&&g.dots.length)?weight:0;
   const s=g.scale,angle=g.style===5?-.048:0;
@@ -110,8 +119,8 @@ export function placeReaction(g:Layout,view:ReactionView) {
   function position() {
     let inset=cx-g.w*sx-pad-stroke;
     if(g.tail)inset=Math.min(inset,cx-((g.w+g.length)*cos+g.tip*sin)*sx-stroke);
-    if(!g.speech)for(const d of g.dots)inset=Math.min(inset,d.x-d.radius-1.5);
-    return reactionPlacement(left,right,boundary,touchGap,Math.max(0,inset),far);
+    if(!g.speech)for(const d of g.dots)inset=Math.min(inset,d.x-d.radius-g.dotStroke/2);
+    return reactionPlacement(left,right,boundary,touchGap,Math.max(0,inset),far,limit);
   }
   let pose=position();
   if(amount&&mouth){
@@ -146,5 +155,5 @@ export function placeReaction(g:Layout,view:ReactionView) {
   const screen=(x:number,dy:number)=>({x:pose.x+x*pose.scale,y:y+dy*pose.scale});
   const tip=g.tail?screen(cx-((g.w+g.length)*cos+g.tip*sin)*sx,g.y+(g.tip*cos-(g.w+g.length)*sin)*s):undefined;
   return {...pose,y,root:screen(root.x,root.y),tip,font:g.font*s*pose.scale,follow:amount*100,
-    clip:pose.scale>0?Math.max(0,(boundary-pose.x)/pose.scale):0};
+    clip:pose.scale>0?Math.max(0,(Math.min(boundary,pose.edge)-pose.x)/pose.scale):0};
 }

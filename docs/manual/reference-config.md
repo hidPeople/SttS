@@ -1035,11 +1035,16 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>idleMs</code> | 必須 | <code>number</code> |  |
 | <code>idleIntensityBelow</code> | 必須 | <code>number</code> |  |
 | <code>fontSize</code> | 必須 | <code>number</code> |  |
-| <code>left</code> | 必須 | <code>number</code> | 吹き出し本体左端。ログ右端と最大拡大カード上端は自動計算。 |
+| <code>left</code> | 必須 | <code>number</code> | 部位未設定時の本体左端。改行幅の基準にも使用。 |
 | <code>cardGap</code> | 必須 | <code>number</code> |  |
-| <code>touchGap</code> | 必須 | <code>number</code> | タッチ範囲の右端から、丸・しっぽを含む輪郭までの最小間隔（px） |
+| <code>touchGap</code> | 必須 | <code>number</code> | 部位の円の右端から、丸・しっぽを含む輪郭までの間隔（px）。負で重ねる。 |
+| <code>enemyLimit</code> | 必須 | <code>boolean</code> | 右端をログ右端から、最も左の生存敵のスプライト左端に変更。 |
 | <code>thoughtFollow</code> | 必須 | <code>number</code> | M方向への自動追尾（%）。各形状の follow があれば優先 |
 | <code>speechFollow</code> | 必須 | <code>number</code> |  |
+| <code>thoughtLength</code> | 必須 | <code>number</code> | 思考の2区間全体の長さ（%） |
+| <code>bodyToMiddle</code> | 必須 | <code>number</code> | 本体基準から中丸の中心まで（px） |
+| <code>middleToSmall</code> | 必須 | <code>number</code> | 中丸と小丸の中心間（px） |
+| <code>speechLength</code> | 必須 | <code>number</code> | 台詞の基準長（px）。各デザインの元の長さに対して34からの差分を加算。 |
 | <code>touchHeartFrom</code> | 必須 | <code>number</code> |  |
 | <code>head</code> | 必須 | <code>ReactionBubble</code> |  |
 | <code>body</code> | 必須 | <code>ReactionBubble</code> |  |

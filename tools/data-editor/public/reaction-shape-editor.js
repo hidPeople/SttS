@@ -3,6 +3,7 @@ import {reactionStyles} from './reaction-labels.js';
 import {literal} from './sprite-values.js';
 import {child} from './conversation-fields.js';
 import {sourceValue} from './source-format.js';
+import {draftBadge} from './draft-badge.js';
 import {numericPolicy} from './field-policy.js';
 
 function el(tag,text='',cls=''){
@@ -16,16 +17,35 @@ const names={width:'左右の余白',height:'上下の余白',textX:'文字 X',t
     lobes:'山の数',swell:'膨らみ',upper:'付け根・上',lower:'付け根・下',length:'長さ',tip:'先端 Y',curve:'しなり',
     x:'中心 X',y:'中心 Y',radius:'半径',aspect:'縦倍率',delay:'出始め %',duration:'登場時間 ms'};
 const baseKeys=['width','height','textX','textY','duration'];
-const sharedKeys={touchGap:'最小間隔',thoughtFollow:'思考の追尾',speechFollow:'台詞の追尾'};
-export const followMode=key=>key==='thoughtFollow'?'thought':key==='speechFollow'?'speech':undefined;
+export const lengthKeys=['thoughtLength','bodyToMiddle','middleToSmall','speechLength'];
+const sharedKeys={thoughtFollow:'思考の追尾',speechFollow:'台詞の追尾',
+    thoughtLength:'思考全体',bodyToMiddle:'本体 → 中丸',middleToSmall:'中丸 → 小丸',speechLength:'台詞の基準長',
+    touchGap:'部位との間隔',enemyLimit:'右位置上限'};
+export const followMode=key=>key==='speechFollow'||key==='speechLength'?'speech':
+    key==='thoughtFollow'||lengthKeys.includes(key)?'thought':undefined;
+export const lengthHint='思考は丸の中心までの横幅に全体の倍率を掛けます。重なりや端の見切れを防ぐため、自動配置の間隔には限度があります。台詞は34pxで元の形。個別に決めた丸の配置・しっぽの長さが優先されます。';
 
 // Same scale in both editors. Preview each movement locally and commit only
 // on release or confirmation. Never turn a shared edit into a style override.
 export function sharedControl(key,initial,activate,preview,commit){
-    const mode=followMode(key),name=sharedKeys[key],unit=mode?'%':'px';
+    const mode=followMode(key),name=sharedKeys[key],unit=key.endsWith('Follow')||key==='thoughtLength'?'%':'px';
     const {min,max,step}=numericPolicy(key,{declaration:'REACTION_UI'});
     const box=el('div','','rx-shared-control'),row=el('div','','rx-shared-row');
     const label=el('label',name),slider=el('input'),num=el('input'),quick=el('div','','rx-quick');
+    if(key==='enemyLimit'){
+        const choices=el('div','','cv-line');
+        const buttons=['ログ右端','敵スプライト左端'].map((caption,i)=>button(caption,()=>{
+            if(value===!!i)return;
+            syncLimit(!!i);preview(value);commit?.(value,box);
+        }));
+        let value;
+        function syncLimit(v){
+            value=v;
+            buttons.forEach((b,i)=>{b.classList.toggle('primary',v===!!i);b.setAttribute('aria-pressed',String(v===!!i));});
+        }
+        choices.append(label,...buttons);box.append(choices);syncLimit(initial);
+        return {box,label,sync:syncLimit};
+    }
     let value=initial;
     slider.type='range';num.type='number';label.htmlFor=num.id='rx-shared-'+key;
     for(const input of [slider,num]){
@@ -44,7 +64,7 @@ export function sharedControl(key,initial,activate,preview,commit){
     }
     num.onblur=()=>num.value=value;
     row.append(label,slider,num,el('span',unit));box.append(row);
-    if(mode){
+    if(key.endsWith('Follow')){
         for(const n of [0,25,50,75,100]){
             const b=button(n===0?'0% 元の位置':n===100?'100% M方向':n+'%',()=>{
                 change(n);commit?.(n,box);
@@ -56,16 +76,15 @@ export function sharedControl(key,initial,activate,preview,commit){
     function change(v){
         activate(mode);sync(v);preview(v);
     }
-    function sync(v,dirty=false){
+    function sync(v){
         value=v;
-        if(!mode)slider.max=Math.max(80,v,initial,Number(slider.max));
+        if(max==null)slider.max=Math.max(80,v,initial,Number(slider.max));
         slider.value=v;
         if(document.activeElement!==num)num.value=v;
-        label.textContent=(dirty?'● ':'')+name;
         for(const b of quick.children)b.classList.toggle('primary',Number(b.dataset.value)===v);
     }
     sync(value);
-    return {box,sync};
+    return {box,label,sync};
 }
 const outlines={round:'楕円・角丸',cloud:'雲',heart:'ハート',puff:'わた雲',paper:'ちぎり紙'};
 const clamp=(v,[lo,hi])=>Math.max(lo,Math.min(hi,v));
@@ -159,8 +178,9 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
     const current=()=>patches[id()]??source[style][mode];
     const nav=el('div','','cv-line'),variants=el('div','','cv-line'),form=el('div'),buttons=el('div','','cv-line');
     const samples=el('div','','cv-line'),text=el('textarea'),canvas=el('canvas','','rx-board'),status=el('div','','rx-help'),range=el('small'),rows=el('div','', 'rx-lines');
+    const pendingDraft=()=>shapeDraft(o.model.source,root,patches,uiNode,ui);
     const apply=button('下書きへ反映',()=>{
-        const draft=shapeDraft(o.model.source,root,patches,uiNode,ui);
+        const draft=pendingDraft();
         if(draft)o.write(draft,()=>draft.value);
     });
     const undo=button('この種類の変更を取り消す',()=>{delete patches[id()];refresh();});
@@ -182,23 +202,26 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
     const original=key=>child(uiNode,key).value;
     const undoShared=button('共通値だけ戻す',()=>{
         for(const key of sharedControls.keys())ui[key]=original(key);
-        syncShared();draw();dirty();
+        syncShared();draw();sync();
     });
     heading.append(el('strong','全デザインの共通値'),undoShared);
     shared.append(heading);
     for(const key of Object.keys(sharedKeys)){
+        if(key==='thoughtLength')shared.append(el('strong','長さの共通値'),el('small',lengthHint));
+        if(key==='touchGap')shared.append(el('strong','位置と上限'));
         const control=sharedControl(key,ui[key],next=>{
             if(next&&mode!==next){mode=next;refresh();o.rememberPreview();}
         },value=>{
             ui[key]=value;syncShared();dirty();
             cancelAnimationFrame(raf);
-            raf=requestAnimationFrame(()=>draw());
+            raf=requestAnimationFrame(()=>{draw();sync();});
         });
+        draftBadge(control.label,child(uiNode,key));
         shared.append(control.box);sharedControls.set(key,control);
     }
     shared.append(sharedInfo);
     function syncShared(){
-        for(const [key,control] of sharedControls)control.sync(ui[key],ui[key]!==original(key));
+        for(const [key,control] of sharedControls)control.sync(ui[key]);
         syncFollow?.();
     }
     syncShared();
@@ -231,37 +254,39 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
     edit.append(nav,variants,shared,form);
     view.append(el('strong','形を調整'),samples,text,portraits,screen,details,canvas,status,range,rows,buttons,
         el('small','付け根の上下は中心線を越えず、しっぽの上下の曲線が途中で交差しないようにします。その他の赤い端点は、描画領域や文字の余白を考慮した編集上の制限です。'),
-        el('small','このページで試した変更をまとめて下書きに反映します。別のページに移ると未反映の調整は破棄されます。'));
+        el('small','上部の適用ボタンでも、調整中の全デザインと共通値をまとめて保存します。本体に適用せずにページを移るときは、先に「下書きへ反映」を押してください。'));
     status.textContent='描画素材を読み込んでいます…';
     canvas.width=880;canvas.height=480;
     const ctx=canvas.getContext('2d');
     const location=()=>({style,mode,sample:text.value,together:together.checked,borders:borders.checked,
-        portrait:placement?.portrait??pos.portrait,fainted:placement?.fainted??pos.fainted});
+        portrait:placement?.portrait??pos.portrait,enemySample:placement?.enemySample??pos.enemySample,enemyCount:placement?.enemyCount??pos.enemyCount,fainted:placement?.fainted??pos.fainted});
     setCombined();
     function dirty(){
         if(JSON.stringify(patches[id()])===JSON.stringify(source[style][mode]))delete patches[id()];
+        const reset=form.querySelector('[data-reset-length]');
+        if(reset)reset.disabled=current()[reset.dataset.resetLength]==null;
         const changed=Object.keys(sharedKeys).filter(key=>ui[key]!==original(key)).length;
         undoShared.disabled=!changed;
         const count=Object.keys(patches).length+changed;
-        sharedMark.textContent=changed?'（共通値 ●）':'';
+        sharedMark.textContent=changed?'（共通値 未保存）':'';
         const hasTail=mode==='speech'?g?.tail:g?.dots.length;
         sharedInfo.textContent=!hasTail?'この形状に追尾するしっぽはありません。':
             current().follow!=null?'この'+(mode==='speech'?'台詞':'思考')+'は固有値 '+current().follow+'% を優先中です。':
-            '現在は'+(mode==='speech'?'台詞':'思考')+'の共通値を使用します。';
+            '自動追尾は'+(mode==='speech'?'台詞':'思考')+'の共通値を使用します。';
         for(const [key,control] of sharedControls)control.box.classList.toggle('is-preview',followMode(key)===mode);
-        apply.disabled=!count;apply.textContent=count?'下書きへ反映（'+count+'件）':'下書きへ反映';
+        apply.disabled=!count;apply.textContent=count?'下書きへ反映（未保存 '+count+'件）':'下書きへ反映';
         undo.disabled=!patches[id()];
-        for(const b of nav.children)b.textContent=(Object.keys(patches).some(k=>k.startsWith(b.dataset.style+'/'))?'● ':'')+reactionStyles[b.dataset.style];
-        for(const b of variants.children)b.textContent=(patches[style+'/'+b.dataset.mode]?'● ':'')+(b.dataset.mode==='speech'?'台詞':'思考');
     }
     function refresh(){
         if(!art||disposed)return;
         hover=drag=null;nav.replaceChildren();variants.replaceChildren();
         for(const [key,name] of Object.entries(reactionStyles)){
-            const b=button(name,()=>{style=key;refresh();o.rememberPreview();},key===style);b.dataset.style=key;nav.append(b);
+            const b=button(name,()=>{style=key;refresh();o.rememberPreview();},key===style);
+            nav.append(draftBadge(b,child(root,key)));
         }
         for(const key of ['thought','speech']){
-            const b=button('',()=>{mode=key;refresh();o.rememberPreview();},mode===key);b.dataset.mode=key;variants.append(b);
+            const b=button(key==='speech'?'台詞':'思考',()=>{mode=key;refresh();o.rememberPreview();},mode===key);
+            variants.append(draftBadge(b,child(child(root,style),key)));
         }
         draw();controls();dirty();
     }
@@ -362,6 +387,12 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
                     .append(button('この丸を削除',()=>{write({dots:g.dots.filter((_,j)=>j!==i)});refresh();}));
             });
         }
+        const ownLength=g.speech?'length':'dots';
+        const resetLength=button(g.speech?'しっぽの長さを共通値に戻す':'丸の配置を共通値に戻す',()=>{
+            const v={...current()};delete v[ownLength];patches[id()]=v;refresh();
+        });
+        resetLength.dataset.resetLength=ownLength;
+        if(!g.speech||g.tail)form.append(resetLength);
         const colors=section('色の上書き',[]);
         for(const [key,name] of [['fill','背景'],['edge','縁'],['ink','文字']]){
             const label=el('label',name,'cv-line'),input=el('input');
@@ -406,13 +437,13 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
         const scene=together.checked&&placement;
         const right=scene?.right??580;
         const make=(c,cache,frame)=>art.reactionPainter(c,art.images,style,speech,text.value||'…',ui.fontSize,ui.thoughtLeadMs,
-            Math.max(1,right-ui.left-5),cache,current(),frame);
+            Math.max(1,right-ui.left-5),cache,current(),frame,ui);
         const painter=make(ctx,layers);
         let live,game;
         if(scene){
             game=screen.getContext('2d');
             game.setTransform(1.5,0,0,1.5,0,0);
-            live=make(game,sceneLayers??=art.reactionLayers(),{...ui,right,bottom:scene.top-ui.cardGap,boundary:scene.boundary,mouth:scene.mouth});
+            live=make(game,sceneLayers??=art.reactionLayers(),{...ui,right,enemyLeft:scene.enemyLeft,bottom:scene.top-ui.cardGap,boundary:scene.boundary,mouth:scene.mouth});
             details.textContent=metrics(scene,live)+'　／　下の制御点で追尾前の形を調整';
         }
         g=painter.geometry;points=shapeHandles(g);
@@ -483,5 +514,5 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
         if(disposed)return;
         art=module;layers=art.reactionLayers();refresh();
     }).catch(e=>{status.textContent='形状を読み込めません。'+e.message;});
-    return {position:location,update:refresh,dispose(){disposed=true;cancelAnimationFrame(raf);}};
+    return {position:location,update:refresh,pendingDraft,dispose(){disposed=true;cancelAnimationFrame(raf);}};
 }

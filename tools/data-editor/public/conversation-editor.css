@@ -353,6 +353,7 @@ main>aside,.workspace,.code-pane,.rule-inputs,.rule-output,.cv-edit,.cv-view,.fr
 .rx-shape .rx-board{display:block;width:100%;height:auto;touch-action:none;margin-top:10px;border-radius:10px;background:radial-gradient(ellipse at 54% 60%,#594159,#202937 85%)}
 .rx-shape .rx-help{min-height:2.8em;font-size:13px;line-height:1.45;color:#9af6e7;margin:8px 0;font-variant-numeric:tabular-nums}
 .rx-shape .rx-lines{white-space:pre-wrap;text-align:center;line-height:1.5;font-size:14px;background:#162230;border-radius:8px;margin:8px 0;padding:8px}
+.rx-shape button[data-draft-badge].is-draft::before,.rx-shared-control label[data-draft-badge].is-draft::before{content:"● ";color:#ffcf76;background:none;padding:0;font-size:11px}
 .rx-shape .rx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:6px;margin:9px 0}
 .rx-shape .rx-grid label{display:grid;font-size:12px;gap:3px;min-width:0}
 .rx-shape .rx-grid input{width:100%}

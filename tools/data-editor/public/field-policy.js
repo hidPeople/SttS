@@ -30,7 +30,11 @@ export function scalarVariant(variants, node) {
 
 export function numericPolicy(key, context = {}) {
     if (context.declaration === 'REACTION_UI') {
-        if (key === 'touchGap') return { step: 1, min: 0 };
+        if (key === 'touchGap') return { step: 1, min: -80 };
+        if (key === 'thoughtLength') return {step:1,min:50,max:150};
+        if (key === 'bodyToMiddle') return {step:1,min:15,max:55};
+        if (key === 'middleToSmall') return {step:1,min:12,max:55};
+        if (key === 'speechLength') return {step:1,min:12,max:60};
         if (['thoughtFollow','speechFollow'].includes(key)) return { step: 1, min: 0, max: 100 };
     }
     if (context.declaration === 'ENEMY_INTENT_TEXT') return { step: 1, min: 1 };

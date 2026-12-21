@@ -10,8 +10,9 @@ export const reactionTables = {
     physiology:'生理',charm:'誘惑',
 };
 export const reactionSettings = {
-    touchGap:'タッチ範囲との最小間隔（px）', thoughtFollow:'思考の自動追尾（%）', speechFollow:'台詞の自動追尾（%）',
-    thoughtLeadMs:'本体が出るまで（ms）', fontSize:'文字サイズ（px）', left:'左端（px）', cardGap:'手札との間隔（px）',
+    touchGap:'タッチ範囲との間隔（px）', enemyLimit:'右位置上限',
+    thoughtLength:'思考の全体長（%）', bodyToMiddle:'本体から中丸（px）', middleToSmall:'中丸から小丸（px）', speechLength:'台詞の基準長（px）', thoughtFollow:'思考の自動追尾（%）', speechFollow:'台詞の自動追尾（%）',
+    thoughtLeadMs:'本体が出るまで（ms）', fontSize:'文字サイズ（px）', left:'部位未設定時の左端（px）', cardGap:'手札との間隔（px）',
     idleMs:'放置と再抽選の間隔（ms）', idleIntensityBelow:'放置する声の指標（未満）', touchMs:'タッチの表示時間（ms）',
     touchHeartFrom:'繰り返しに切り替える回数', head:'頭', body:'刺激部位・淫紋', repeated:'繰り返し',
 };

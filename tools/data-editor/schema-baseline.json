@@ -459,7 +459,7 @@
     "const STATUS_REMOVAL_SOUNDS": "Partial<Record<StatusEffect, SoundCue>>"
   },
   "src/data/reactions.ts": {
-    "const REACTION_UI": "{ thoughtLeadMs: number; touchMs: number; idleMs: number; idleIntensityBelow: number; fontSize: number; left: number; cardGap: number; touchGap: number; thoughtFollow: number; speechFollow: number; touchHeartFrom: number; head: ReactionBubble; body: ReactionBubble; repeated: ReactionBubble; }",
+    "const REACTION_UI": "{ thoughtLeadMs: number; touchMs: number; idleMs: number; idleIntensityBelow: number; fontSize: number; left: number; cardGap: number; touchGap: number; enemyLimit: boolean; thoughtFollow: number; speechFollow: number; thoughtLength: number; bodyToMiddle: number; middleToSmall: number; speechLength: number; touchHeartFrom: number; head: ReactionBubble; body: ReactionBubble; repeated: ReactionBubble; }",
     "const REACTION_SHAPES": "ReactionShapes",
     "const SILENT_REACTION": "ReactionRule",
     "const NO_SPEECH": "ReactionRule",
