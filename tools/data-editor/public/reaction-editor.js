@@ -22,13 +22,17 @@ let assets;
 async function loadArt(){
     const [art,layout,images,geometry]=await Promise.all([
         import('/shared/reactionArt.js'),import('/models/reactionLayout'),
-        Promise.all(['crayon-coverage.webp','menu-paper.webp'].map(async name=>{
-            const image=new Image();image.src='/asset?name='+name;await image.decode();return image;
-        })),
+        loadPaper(),
         import('/models/reactionShape'),
         new FontFace('KeiJi','url("/reaction-font.ttf")').load().then(face=>document.fonts.add(face)),
     ]);
     return {...art,...layout,...geometry,images};
+}
+async function loadPaper(){
+    const image=new Image();
+    image.src='/asset?name=menu-paper.webp';
+    await image.decode();
+    return [image];
 }
 
 

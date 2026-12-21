@@ -88,6 +88,7 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     for(const name of ['shared/crayonMaterial.js','assets/ui/crayon-strokes.json','assets/ui/end-turn-brush.json','assets/ui/crayon-coverage.webp','assets/ui/menu-paper.webp','models/renderResolution'])
         await checkModule(url+'/'+name);
     await checkModule(url + '/app.js');
+    await checkModule(url + '/shared/reactionDecor');
     for (const file of ['reaction-editor.js','reaction-shape-editor.js','models/reactionShape','models/enemyLayout','reaction-simulation.js','reaction-labels.js','shared/reactionArt.js','models/reactionLayout','shared/fonts','shared/cardHover.js','data/ui'])
         await checkModule(url+'/'+file);
     assert.equal(await (await fetch(url+'/reaction-font.ttf')).text(),'test font');

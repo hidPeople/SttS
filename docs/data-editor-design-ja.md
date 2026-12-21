@@ -10,6 +10,8 @@
 
 ## 戦闘の吹き出し
 
+形状編集の制御点付き見本と立ち絵合成、抽選結果のプレビューは戦闘と同じ `reactionPainter` を呼ぶ。`reactionDecor.ts` はマットな紙目を共用し、枠を準備するときに輪郭から光の線・雫の付け根・ハートの位置を求める。装飾の配置は本体では登場ごとに変え、追尾による再配置やツールの調整では同じシードを使う。最後の鼓動のハートは本体と同じ拍の強さで動く。
+
 reactions.ts の REACTION_SHAPES はデザインごとに thought と speech の差分を持つ。空のオブジェクトは既存の描画式を使う。reactionShape.ts で共通の寸法と制約を求め、reactionArt.ts は改行の確定後に寸法と装飾を反映する。reaction-shape-editor.js は描画に使った座標から制御点を生成し、変更した種類のソースだけを置換する。ドラッグ中はローカルでプレビューする。
 
 吹き出しの透明度は `REACTION_UI.thoughtTransparency` と `speechTransparency` を共通値とし、`REACTION_SHAPES` の各種類・モードに `transparency` があれば0を含めて優先する。`reactionAlpha` が透明度0～100%を描画用の不透明度に変換する。文字は独立して `thoughtTextTransparency` と `speechTextTransparency`、形状別の `textTransparency` で指定する。本体・ツール共通の reactionPainter で枠が半透明のときだけ作業用キャンバスを再利用してしっぽ・装飾を合成し、文字は別に重ねる。立ち絵と編集ガイドは影響を受けない。ハートの台詞は自動追尾の有無によらず、しっぽの下辺と本体の接続点で両曲線の接線を揃える。

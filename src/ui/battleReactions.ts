@@ -30,6 +30,7 @@ export class BattleReactions {
   private portraitId?: string;
   private enemyLeft?: number;
   private line?: Reaction;
+  private decorSeed = 0;
   private readonly bottom: number;
 
   constructor(scene: Phaser.Scene, cardHeight: number, private logRight: number,
@@ -40,7 +41,7 @@ export class BattleReactions {
     const pose = cardHoverPose(0, 1, 2, cardHeight);
     const bottom = this.bottom = pose.y - cardHeight * pose.scale / 2 - ui.cardGap;
     this.width = logRight - x;
-    this.materials = ['shared-crayon-coverage', 'shared-menu-paper'].map(key => scene.textures.get(key).getSourceImage() as HTMLImageElement);
+    this.materials = [scene.textures.get('shared-menu-paper').getSourceImage() as HTMLImageElement];
     this.texture = scene.textures.createCanvas('battle-reaction-' + serial++, Math.ceil(this.width * renderScale), 240 * renderScale)!;
     this.texture.context.scale(renderScale, renderScale);
     this.image = ignorePortraitHoverOcclusion(scene.add.image(x, bottom, this.texture.key)
@@ -76,7 +77,8 @@ export class BattleReactions {
     this.art = reactionPainter(this.texture.context, this.materials, line.bubble, line.speech,
       line.text, ui.fontSize, Math.max(0, ui.thoughtLeadMs), this.width - 95, this.layer,
       shape,
-      {...ui,right:this.logRight,enemyLeft:this.enemyLeft,bottom:this.bottom,...(this.touchTarget?.()??{boundary:0})});
+      {...ui,right:this.logRight,enemyLeft:this.enemyLeft,bottom:this.bottom,...(this.touchTarget?.()??{boundary:0})},
+      ui, this.decorSeed);
     this.image.alpha=this.art.geometry.bodyAlpha || this.art.geometry.textAlpha ? 1 : 0;
     const p=this.art.placement!;
     this.image.x=p.x;
@@ -84,6 +86,8 @@ export class BattleReactions {
   }
 
   private show(trigger: Trigger | 'touch', line: Reaction) {
+    // Keep the ornaments in place if the portrait or the enemy layout changes mid-line.
+    this.decorSeed++;
     this.line=line;
     this.align(line);
     this.trigger = trigger;

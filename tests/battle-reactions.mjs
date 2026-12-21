@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import fs from 'node:fs';
 import ts from 'typescript';
-import {shapeHandles,projectedAxis,shapeSource} from '../tools/data-editor/public/reaction-shape-editor.js';
+import {shapeHandles,projectedAxis,shapeSource,shapePreview} from '../tools/data-editor/public/reaction-shape-editor.js';
 
 const server = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true },
   server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
@@ -100,19 +100,55 @@ test('all routes have data, bilingual quotes respect line count and minimum size
 
 // Test drawing commands and lifecycle without a browser, pixel reads or screenshots.
 function standalone(file, dependencies) {
-  const src=fs.readFileSync('src/ui/'+file+'.ts','utf8').replace(/^import .*$/gm,'');
+  if(file==='reactionArt')dependencies={...dependencies,...standalone('reactionDecor',dependencies)};
+  const src=fs.readFileSync('src/ui/'+file+'.ts','utf8').replace(/^import [^;]+;/gm,'');
   const js=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   return new Function('exports',...Object.keys(dependencies),js+';return exports')({},...Object.values(dependencies));
 }
 function fakeCanvas() {
   const command=(...args)=>{ for(const x of args) if(typeof x==='number')assert.ok(Number.isFinite(x)); };
-  const ctx = new Proxy({ canvas:{}, measureText:()=>({width:20}),
+  const ctx = new Proxy({ canvas:{}, measureText:()=>({width:20}),isPointInPath:(_p,x,y)=>(x/95)**2+(y/45)**2<1,
     createLinearGradient:()=>({addColorStop:command}),createRadialGradient:()=>({addColorStop:command})
   },{get:(o,k)=>o[k]??command});
   return ctx;
 }
 const painter=standalone('reactionArt',{document:{createElement:()=>({getContext:fakeCanvas})},
   Path2D:class {constructor(){return fakeCanvas()}},GAME_FONT:'sans-serif',reactionLayout:m.reactionLayout,reactionGeometry:m.reactionGeometry,placeReaction:m.placeReaction,reactionStretch:m.reactionStretch});
+
+test('the shape editor uses the game painter for both the guide and portrait, including edits',()=>{
+  const art={...painter,images:[]}, ui=m.REACTION_UI;
+  const view={...ui,right:580,bottom:440,boundary:285,mouth:{x:150,y:150}};
+  for(const [style,settings] of Object.entries(m.REACTION_SHAPES))for(const mode of ['speech','thought']){
+    const shape={...settings[mode],width:5};
+    for(const frame of [undefined,view]){
+      const a=shapePreview(art,fakeCanvas(),art.reactionLayers(),style,mode,'短文',ui,shape,580,frame);
+      assert.equal(a.geometry.width,5);
+      assert.equal(a.geometry.speech,mode==='speech');
+      assert.equal(!!a.placement,!!frame);
+      for(const t of [1,300,650,980,a.duration])a.draw(t);
+    }
+  }
+});
+
+test('ornaments vary between appearances, stay stable on redraw and point inward horizontally',()=>{
+  const decor=standalone('reactionDecor',{document:{createElement:()=>({getContext:fakeCanvas})},
+    Path2D:class {
+      moveTo(x,y){this.tip=[x,y]}
+      bezierCurveTo(){} quadraticCurveTo(){} closePath(){}
+    }});
+  const points=seed=>decor.charms({},95,45,seed,18);
+  assert.notDeepEqual(points(1),points(2));
+  for(let seed=0;seed<64;seed++){
+    const items=points(seed);
+    assert.deepEqual(items,points(seed));
+    assert.ok(items.length>=2 && items.length<=3);
+    for(const d of items){
+      const [x,y]=d.p.tip;
+      const tip=x*Math.cos(d.angle)-y*Math.sin(d.angle);
+      assert.ok(d.x*d.mirror*tip<=0);
+    }
+  }
+});
 
 test('drawing a translucent frame keeps text independent, including fatigue designs',()=>{
   for(const style of Object.keys(m.REACTION_SHAPES))for(const speech of [false,true]){

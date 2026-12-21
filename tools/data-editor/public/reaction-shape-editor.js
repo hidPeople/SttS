@@ -173,6 +173,11 @@ function sizeAt(g,key,offset){
     return best;
 }
 
+export function shapePreview(art,ctx,layers,style,mode,text,ui,shape,right,frame){
+    return art.reactionPainter(ctx,art.images,style,mode==='speech',text||'…',ui.fontSize,ui.thoughtLeadMs,
+        Math.max(1,right-ui.left-5),layers,shape,frame,ui);
+}
+
 export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPreview,drawPlacement,metrics}){
     panel.classList.add('rx-shape');
     const ui=literal(uiNode);
@@ -446,8 +451,7 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
         const speech=mode==='speech';
         const scene=together.checked&&placement;
         const right=scene?.right??580;
-        const make=(c,cache,frame)=>art.previewPainter(c,art.images,style,speech,text.value||'…',ui.fontSize,ui.thoughtLeadMs,
-            Math.max(1,right-ui.left-5),cache,current(),frame,ui);
+        const make=(c,cache,frame)=>shapePreview(art,c,cache,style,mode,text.value,ui,current(),right,frame);
         const painter=make(ctx,layers);
         let live,game;
         if(scene){

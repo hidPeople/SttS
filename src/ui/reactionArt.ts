@@ -2,13 +2,10 @@ import type { ReactionBubble } from '../models/types';
 import { reactionLayout } from '../models/reactionLayout';
 import { reactionGeometry, reactionStretch, placeReaction, type ReactionView, type ReactionAppearance, type ReactionShape, type BubbleGeometry } from '../models/reactionShape';
 import { GAME_FONT } from './fonts';
-
-type Ctx = CanvasRenderingContext2D;
-type Paint = string | CanvasGradient;
-const TAU = Math.PI * 2;
-const clamp = (t: number) => Math.min(1, Math.max(0, t));
-const ease = (t: number) => 1 - (1 - clamp(t)) ** 3;
-const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t));
+import {
+    type Ctx, TAU, clamp, smooth, ease, surface, paint, pen, spot, heart, random,
+    matte, onRim, charms, drawHearts, liquidSkin, memoFibres, dryTear, brokenHeart,
+} from './reactionDecor';
 
 function textShape(c: Ctx, rows: string[], fs: number, ink: string) {
     c.fillStyle = ink;
@@ -44,7 +41,7 @@ export function reactionLayers() {
 const skinBuffers = new WeakMap<ReturnType<typeof reactionLayers>,Ctx>();
 // Prepare the static layers only once, on the first frame that actually needs the body.
 export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: ReactionBubble, speech: boolean,
-    text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>, settings: ReactionShape = {}, view?:ReactionView, lengths:ReactionAppearance = view??{}) {
+    text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>, settings: ReactionShape = {}, view?:ReactionView, lengths:ReactionAppearance = view??{}, seed = 42) {
     const i = styles[bubble];
     c.font = 'bold ' + size + 'px ' + GAME_FONT;
     const padding = i === 3 ? 130 : 116;
@@ -108,62 +105,20 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
     if (i >= 6) {
         let layers: ReturnType<typeof weary> | undefined;
         return { geometry, placement, contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + g.duration, draw(ms: number, exit = 0) {
-            if (ms > lead) layers ??= weary(i - 6, rows, font, g, speech, images, layer);
+            if (ms > lead) layers ??= weary(i - 6, rows, font, g, speech, layer);
             half = layers?.half ?? 0;
             compose((ctx,skin,text)=>tiredFrame(ctx, layers, i - 6, ms, speech, lead, 90 + (layers?.half ?? 0) * scale, y, scale, exit,g,skin,text,placement?.clip));
         }};
     }
     const duration = g.duration;
     let layers: ReturnType<typeof body> | undefined;
-    return { geometry, placement, contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + duration + (i >= 2 && i <= 4 ? 390 : 0), draw(ms: number, exit = 0) {
-        if (ms > lead) layers ??= body(i, rows, font, g, speech, images, layer);
+    return { geometry, placement, contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + (i >= 2 && i <= 4 ? Math.max(1930, duration + 390) : duration), draw(ms: number, exit = 0) {
+        if (ms > lead) layers ??= body(i, rows, font, g, images, layer, seed);
         half = layers?.half ?? 0;
         compose((ctx,skin,text)=>frame(ctx, layers, i, ms, speech, lead, x, y, scale, duration, exit,g,skin,text,placement?.clip));
     }};
 }
 
-function surface(w: number, h: number) {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    return c.getContext('2d')!;
-}
-function random(n: number) {
-    return () => ((n = Math.imul(1664525, n) + 1013904223 >>> 0) / 4294967296);
-}
-function paint(c: Ctx, p: Path2D, fill: Paint | null, ink?: Paint | null, lw = 2) {
-    if (fill) {
-        c.fillStyle = fill;
-        c.fill(p);
-    }
-    if (ink) {
-        c.strokeStyle = ink;
-        c.lineWidth = lw;
-        c.stroke(p);
-    }
-}
-function pen(c: Ctx, path: string, ink: Paint | null, width = 2) { paint(c, new Path2D(path), null, ink, width); }
-function spot(c: Ctx, x: number, y: number, r: number, color: Paint) {
-    c.beginPath();
-    c.arc(x, y, r, 0, TAU);
-    c.fillStyle = color;
-    c.fill();
-}
-function star(c: Ctx, x: number, y: number, r: number, color: Paint) {
-    c.save();
-    c.translate(x, y);
-    c.scale(r / 10, r / 10);
-    paint(c, new Path2D('M0 -12Q1 -1 9 0Q1 1 0 12Q-1 1 -9 0Q-1 -1 0 -12Z'), color);
-    c.restore();
-}
-function heart(c: Ctx, x: number, y: number, r: number, color: Paint) {
-    c.save();
-    c.translate(x, y);
-    c.rotate(.23);
-    c.scale(r / 10, r / 10);
-    paint(c, new Path2D('M0 9C-17 -1 -8 -14 0 -6C8 -15 18 -3 0 9Z'), color);
-    c.restore();
-}
 function oval(a: number, b: number, cloud = 0, seed = 17, swell = 12) {
     const rand = random(seed), p = new Path2D(), n = cloud || 100;
     const knots: [
@@ -191,40 +146,14 @@ function paper(images: CanvasImageSource[], c: Ctx, p: Path2D, a: number, b: num
     c.save();
     c.clip(p);
     c.globalAlpha = strength;
-    if (images[1])
-        c.drawImage(images[1], 22, 119, 575, 310, -a, -b, 2 * a, 2 * b);
+    if (images[0])
+        c.drawImage(images[0], 22, 119, 575, 310, -a, -b, 2 * a, 2 * b);
     const rand = random(88);
     for (let j = 0; j < a * b * .12; j++) {
         c.fillStyle = j % 2 ? '#fff7e7a0' : '#25132470';
         c.fillRect(rand() * 2 * a - a, rand() * 2 * b - b, rand() * 2 + .4, rand() * .65 + .3);
     }
     c.restore();
-}
-function wax(images: CanvasImageSource[], c: Ctx, a: number, b: number, ink: string, seed: number) {
-    const g = surface(Math.ceil(a * 4), Math.ceil(b * 4)), rng = random(seed);
-    g.scale(2, 2);
-    const n = Math.max(3, Math.ceil(b / 7)), h = 2 * b / (1 + (n - 1) * .45);
-    for (let j = 0; j < n; j++) {
-        const y = (2 * b - h) * j / (n - 1), l = rng() * 13, r = rng() * 14;
-        if (images[0]) {
-            const count = Math.ceil(2 * a / (h * 3.2)), w = (2 * a - l - r) / (1 + .76 * (count - 1));
-            for (let col = 0; col < count; col++)
-                g.drawImage(images[0], 672, 28 * (3 + Math.floor(rng() * 3)), 96, 28, l + col * w * .76, y, w, h);
-        }
-        else {
-            g.fillStyle = ink;
-            g.fillRect(l, y, 2 * a - l - r, h);
-        }
-    }
-    g.globalCompositeOperation = 'source-in';
-    g.fillStyle = ink;
-    g.fillRect(0, 0, a * 2, b * 2);
-    if (images[1]) {
-        g.globalCompositeOperation = 'source-atop';
-        g.globalAlpha = .33;
-        g.drawImage(images[1], 40, 84, 550, 240, 0, 0, a * 2, b * 2);
-    }
-    c.drawImage(g.canvas, -a, -b, a * 2, b * 2);
 }
 // The round body meets both sides vertically. The heart's lower lobe
 // leaves the join diagonally, so extend its tangent back into the tail.
@@ -295,22 +224,6 @@ function outline(g:BubbleGeometry,i:number) {
 function upperLeft(w: number, h: number, swell: number) {
     return [[-w * .66, -h + 5], [-w * .56, -h - swell], [-w * .32, -h - swell], [-w * .21, -h + 2]];
 }
-function highlight(c: Ctx, w: number, h: number, swell: number) {
-    const [a, b, d, e] = upperLeft(w, h, swell);
-    const p = new Path2D();
-    for (let j = 0; j <= 28; j++) {
-        const t = .12 + .68 * j / 28, u = 1 - t;
-        const point = (k: number) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * d[k] + t * t * t * e[k];
-        const tangent = (k: number) => u * u * (b[k] - a[k]) + 2 * t * u * (d[k] - b[k]) + t * t * (e[k] - d[k]);
-        const dx = tangent(0), dy = tangent(1), offset = 6 / Math.hypot(dx, dy);
-        const x = point(0) - offset * dy, y = point(1) + offset * dx;
-        if (j === 0)
-            p.moveTo(x, y);
-        else
-            p.lineTo(x, y);
-    }
-    paint(c, p, null, '#ff9cbd95', 2);
-}
 function puff(w: number, h: number, swell: number) {
     const p = new Path2D();
     const [join, ...lobe] = upperLeft(w, h, swell);
@@ -329,11 +242,11 @@ function puff(w: number, h: number, swell: number) {
     p.closePath();
     return p;
 }
-function body(i: number, rows: string[], fs: number, g: BubbleGeometry, speech: boolean, images: CanvasImageSource[], layer: ReturnType<typeof reactionLayers>) {
+function body(i: number, rows: string[], fs: number, g: BubbleGeometry, images: CanvasImageSource[], layer: ReturnType<typeof reactionLayers>, seed: number) {
     const c = layer(0);
     const {a,b}=g;
-    let ink = '#3c293d', half = a, angle = 0, textY = 0, margin = 16, top = b + 31, bottom = b + 31;
-    const drops: number[][] = [];
+    let ink = '#3c293d', half = a, angle = 0, textY = 0, margin = 16;
+    let pour: ReturnType<typeof liquidSkin> | undefined;
     c.save();
     if (i === 0) {
         half = a + 10;
@@ -369,113 +282,17 @@ function body(i: number, rows: string[], fs: number, g: BubbleGeometry, speech: 
         paint(c, new Path2D('M-6 0Q20 -23 42 -20Q28 -8 31 2Q14 -2 16 13Q6 8 -4 21Z'), '#642c55', '#ff92bd', 2.3);
         pen(c, 'M-2 2Q10 -7 29 -14Q15 -9 15 4', '#cf6e9e', 1.4);
         c.restore();
-        paint(c, p, g.input.fill??'#42213f', g.input.edge??'#23192b', 7);
-        paint(c, p, null, '#ff9ac3', 3);
-        paper(images, c, p, a + 24, b + 28, .28);
-        heart(c, a * .36, b + 4, 11, '#ff7fb3');
-        star(c, a * .36 + 13, b - 4, 4, '#ffd3e4');
+        paint(c, p, g.input.fill??'#48263f', g.input.edge??'#23192b', 7);
+        paint(c, p, null, '#d88ba4', 3);
+        matte(c,p);
+        drawHearts(c,charms(p,g.w,g.h,seed,13,false),'#e27a98','#331a34');
     }
-    else if (i === 2) {
-        half = a + 5;
-        ink = '#65213f';
-        const p = outline(g,i);
-        paint(c, p, g.input.fill??'#fff4e7', g.input.edge??'#461c36', 6);
-        c.save();
-        c.clip(p);
-        c.translate(0, -b);
-        const syrup = new Path2D('M-215 -28H215V11 Q114 7 84 12 T39 11 Q26 7 21 13 C15 20 10 19 10 12 Q8 8 -13 10 Q-34 11 -39 17 C-43 25 -52 23 -51 15 Q-52 5 -70 10 T-215 8Z');
-        paint(c, syrup, blend(c, 0, 22, '#ff8ab7', '#fa377c'), '#b73468', 1.5);
-        pen(c, 'M-74 5 Q-49 2 -37 5M-28 5L-20 5M21 5Q43 3 53 5', '#ffe6f1', 2.4);
-        c.translate(0, 2 * b);
-        paint(c, new Path2D('M-215 -12Q-132 -21 -96 -12T-26 -8Q22 -14 58 -8T215 -15V25H-215Z'), '#ff87b3');
-        c.restore();
-        paper(images, c, p, half, b, .08);
-        paint(c, p, null, g.input.edge??'#461c36', 2.7);
-        const jewelX = half - b * .38;
-        gem(c, jewelX, -b + 5, 19);
-        star(c, jewelX + 18, -b - 9, 7, '#ffecf0');
-        if (speech)
-            drops.push([-a * .4, b - 1, 23, 8, 75], [-a * .4 + 19, b - 1, 10, 5, 0], [a * .48, b - 2, 15, 6, 138]);
-        else
-            drops.push([-half * .24, b + 8, 23, 8, 75], [half * .22, b + 9, 11, 5, 0], [half * .65, b + 2, 15, 6, 138]);
-        bottom = b + 39;
-    }
-    else if (i === 3) {
-        half = a + 24;
-        ink = '#631738';
-        textY = -4;
-        const h = b + (speech ? 22 : 6), w = half;
-        bottom = h + 37;
-        top = h + 12;
-        const p = outline(g,i);
-        paint(c, p, g.input.fill??blend(c, -h, h, '#ff4d99', '#ffccde', '#ffa8c9', '#f92778'), g.input.edge??'#3d142e', 7);
-        paint(c, p, null, '#ff76a5', 2.4);
-        c.save();
-        c.scale(.946, .91);
-        paint(c, p, null, '#ffedf6a6', 1.7);
-        c.restore();
-        c.save();
-        c.translate(-w * .55, -h + 11);
-        c.rotate(-.21);
-        pen(c, 'M-25 7Q-11 -1 7 1M16 2L20 3', '#fff4f9', 4.5);
-        c.restore();
-        star(c, w * .81, -h * .73, 11, '#fff7f6');
-        star(c, w * .81 + 12, -h * .73 - 10, 4, '#fff5ee');
-        heart(c, -w * .87, h * .55, 10, '#ff7caa');
-        if (speech)
-            drops.push([0, h - 6, 31, 9, 30], [w * .61, h * .56, 13, 5, 158]);
-        else {
-            gem(c, 0, -h - 7, 18);
-            drops.push([-w * .21, h + 8, 25, 9, 30], [w * .21, h + 10, 13, 5, 158]);
-            top = h + 32;
-            bottom = h + 43;
-        }
-    }
-    else if (i === 4) {
-        ink = '#fff4fa';
-        half = a + 8;
-        margin = 22;
-        const swell = g.swell;
-        const p = outline(g,i);
-        paint(c, p, g.input.fill??blend(c, -b, b, '#190f22', '#50243b', '#231423'), g.input.edge??'#130e19', 9);
-        c.save();
-        c.clip(p);
-        c.save();
-        if (speech) {
-            c.beginPath();
-            c.rect(-half + 8, -b, 2 * half, b * 2);
-            c.clip();
-        }
-        for (let j = speech ? 0 : -3; j <= (speech ? 24 : 27); j++) {
-            const x = -half + j * half / 12;
-            c.fillStyle = '#ff89b80d';
-            c.fillRect(x, -135, 4 + ((j + 9) * 7) % 9, 270);
-        }
-        c.restore();
-        c.translate(0, b);
-        const wave = new Path2D('M-215 -15Q-152 -24 -107 -14T-13 -11Q19 -9 49 -15T137 -13T215 -19V26H-215Z');
-        paint(c, wave, blend(c, -16, 1, '#ff9fc7', '#ff3989', '#e41763'), '#ffbbd4', 2);
-        c.clip(wave);
-        for (let j = -200; j < 205; j += 10)
-            pen(c, 'M' + j + ' 0l13 -22', '#90144473', 4);
-        c.restore();
-        paint(c, p, null, '#ffa0bf', 1.6);
-        c.save();
-        c.clip(p);
-        if (speech) {
-            c.translate(-half, -b);
-            pen(c, 'M8 21 Q11 7 24 7H48 M56 7H62', '#ff9cbd95', 2);
-        }
-        else
-            highlight(c, half, b, swell);
-        c.restore();
-        gem(c, half - 6, 0, 22);
-        star(c, half + 7, -16, 6, '#fff3fc');
-        if (speech)
-            drops.push([-.7 * a, b + 1, 14, 7, 141], [-a * .12, b + 1, 25, 8, 0], [-a * .12 + 18, b + 1, 12, 5, 22], [.6 * a, b + 1, 18, 6, 85]);
-        else
-            drops.push([-.65 * half, b + 2, 14, 7, 141], [-half * .23, b + 8, 25, 8, 0], [half * .23, b + 9, 12, 5, 22], [.64 * half, b + 3, 18, 6, 85]);
-        bottom = b + 40;
+    else if (i >= 2 && i <= 4) {
+        half = g.half;
+        margin = i === 4 ? 22 : 16;
+        ink = i === 2 ? '#65213f' : i === 3 ? '#631738' : '#fff4f1';
+        textY = i === 3 ? -4 : i === 4 ? -6 : 0;
+        pour = liquidSkin(c,outline(g,i),g,i === 2 ? 'milk' : i === 3 ? 'heart' : 'honey',seed);
     }
     else {
         const rng = random(92);
@@ -496,22 +313,28 @@ function body(i: number, rows: string[], fs: number, g: BubbleGeometry, speech: 
             p.lineTo(-a + rng() * 4, y);
         p.closePath();
         }
-        paint(c, p, g.input.fill??'#ffeed0', g.input.edge??'#775655', 1.5);
-        paper(images, c, p, a, b, .4);
+        paint(c, p, g.input.fill??'#eed6b3', g.input.edge??'#775655', 1.75);
+        memoFibres(c,p,a,h);
+        if (g.outline==='paper') {
+            c.save();
+            c.translate(a - 19, h - 16);
+            paint(c, new Path2D('M0 16Q5 9 0 0L18 0Z'), '#d2ae91', '#9c7164', 1.2);
+            c.restore();
+        }
         c.save();
-        c.translate(a - 19, h - 16);
-        paint(c, new Path2D('M0 16Q5 9 0 0L18 0Z'), '#d2ae91', '#9c7164', 1.2);
-        c.restore();
-        c.save();
-        c.translate(-a * .53, -h + 1);
-        c.rotate(-.17);
-        c.globalAlpha = .9;
-        wax(images, c, 30, 9, '#c36a83', 200);
-        c.restore();
+        c.clip(p);
         for (let j = 0; j < rows.length; j++) {
             const y = (j - (rows.length - 1) / 2) * fs * 1.32 + fs * .59;
-            pen(c, 'M' + (-a + 15) + ' ' + y + 'l' + (2 * a - 30) + ' 0', '#b5948b9c', 1);
+            pen(c, 'M' + (-a + 14) + ' ' + y + 'l' + (2 * a - 28) + ' 0', '#b5948b90', 1);
         }
+        c.restore();
+        c.save();
+        c.translate(-a * .45, -h + 2);
+        c.rotate(-.17);
+        c.fillStyle = 'rgba(187,75,111,.16)';
+        for (let j = 0; j < 70; j++)
+            c.fillRect(-29+rng()*4,-8+rng()*15,50+rng()*8,1+rng()*2);
+        c.restore();
         ink = '#452e3f';
     }
     c.restore();
@@ -519,23 +342,7 @@ function body(i: number, rows: string[], fs: number, g: BubbleGeometry, speech: 
     text.translate(g.textX, textY+g.textY);
     text.rotate(angle);
     textShape(text, rows, fs, g.input.ink??ink);
-    return { skin: c.canvas, text: text.canvas, half, drops, margin, top, bottom };
-}
-function blend(c: Ctx, y1: number, y2: number, ...colors: string[]) {
-    const g = c.createLinearGradient(0, y1, 0, y2);
-    colors.forEach((color, k) => g.addColorStop(k / (colors.length - 1), color));
-    return g;
-}
-function gem(c: Ctx, x: number, y: number, r: number) {
-    c.save();
-    c.translate(x, y);
-    c.scale(r / 10, r / 10);
-    heart(c, 0, 0, 12.3, '#41152c');
-    heart(c, 0, 0, 10.8, '#ffb4d0');
-    heart(c, 0, 0, 9, blend(c, -8, 8, '#ff89be', '#ff347e', '#a70554'));
-    pen(c, 'M-5 -3Q-4 -6 -2 -5', '#fff2f7', 1.35);
-    spot(c, 3, 2, 1, '#ff9aba');
-    c.restore();
+    return { skin: c.canvas, text: text.canvas, half, pour, margin };
 }
 const fills = ['#fff8e9', '#48213e', '#fff3e4', '#ffaccd', '#351c30', '#ffebca'];
 const edges = ['#432638', '#ff9ac1', '#461c36', '#4c1a32', '#ffa0bf', '#845961'];
@@ -552,20 +359,6 @@ function dot(c: Ctx, i: number, x: number, y: number, r: number, alpha: number, 
         heart(c, 0, 0, r * .62, i === 3 ? '#b21158' : '#ff79ab');
     if (i >= 2)
         spot(c, -r * .4, -r * .5, r * .15, '#fff4f8');
-    c.restore();
-}
-function bead(c: Ctx, [x, y, len, r, lag]: number[], time: number) {
-    const t = clamp((time - lag) / 365);
-    if (!t)
-        return;
-    const stretch = ease(t) + .27 * Math.sin(t * TAU * 1.6) * Math.sin(t * Math.PI);
-    c.save();
-    c.translate(x, y);
-    c.scale(r / 8 * (1 - .08 * Math.sin(t * TAU)), len / 24 * stretch);
-    const p = new Path2D('M-12 -3Q-3 -2 -5 9C-5 12 -8 14 -7 18C-6 26 6 26 7 18C8 13 4 12 4 7Q3 -2 12 -3');
-    paint(c, p, blend(c, -3, 24, '#fc8bb5', '#ff4b98', '#e41666', '#ff86b6'), '#46162f', 1.95);
-    pen(c, 'M-3 14Q-5 19 -2 20', '#ffd6e5', 2);
-    spot(c, 2, 21, 1, '#fff1ef');
     c.restore();
 }
 function motion(i: number, t: number) {
@@ -586,29 +379,6 @@ function motion(i: number, t: number) {
 }
 const bodyFills = ['#edf2ef', '#efdcb6', '#39304e', '#351924'];
 const tiredEdges = ['#4e5d73', '#64403b', '#d2baf6', '#ff8876'];
-function drop(c: Ctx, x: number, y: number, size: number, turn: number) {
-    c.save();
-    c.translate(x, y);
-    c.rotate(turn);
-    c.scale(size, size);
-    paint(c, new Path2D('M0 -16C-2 -9 -10 -1 -8 5C-6 14 7 13 8 5C9 -2 2 -10 0 -16Z'), blend(c, -15, 11, '#def8ff', '#84d3ec', '#5694ca'), '#37435c', 2.2);
-    pen(c, 'M-3 0Q-6 5 -2 7', '#fafffd', 2.4);
-    c.restore();
-}
-function sagging(w: number, h: number) {
-    const p = new Path2D();
-    p.moveTo(-w, -8);
-    p.bezierCurveTo(-w * 1.07, -h - 19, -w * .56, -h - 4, -w * .28, -h + 1);
-    p.bezierCurveTo(w * .12, -h + 13, w * .46, -h - 13, w * .74, -h + 5);
-    p.bezierCurveTo(w * 1.08, -h + 17, w * 1.01, h * .41, w * .91, h * .85);
-    p.bezierCurveTo(w * .8, h + 31, w * .56, h + 9, w * .38, h + 4);
-    p.bezierCurveTo(w * .09, h - 5, -w * .35, h + 13, -w * .73, h - 3);
-    p.bezierCurveTo(-w * .94, h - 10, -w * .97, 18, -w, 12);
-    p.quadraticCurveTo(-w - 8, 6, -w - 32, 9);
-    p.quadraticCurveTo(-w - 4, -5, -w, -8);
-    p.closePath();
-    return p;
-}
 function spiral(c: Ctx, x: number, y: number, r: number, sign: number) {
     const p = new Path2D();
     for (let j = 0; j <= 70; j++) {
@@ -622,11 +392,12 @@ function spiral(c: Ctx, x: number, y: number, r: number, sign: number) {
     paint(c, p, null, '#241b3c', 5);
     paint(c, p, null, '#f0dbff', 2);
 }
-function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech: boolean, images: CanvasImageSource[], layer: ReturnType<typeof reactionLayers>) {
+function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech: boolean, layer: ReturnType<typeof reactionLayers>) {
     const c = layer(0), text = layer(1), accent = layer(2);
     const {w,h}=g;
     const rand = random(337 + i);
     let ink, tilt = 0;
+    let crack: ReturnType<typeof brokenHeart> | undefined;
     if (i === 0) {
         ink = '#36405b';
         const p = outline(g,i);
@@ -634,58 +405,20 @@ function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech:
         c.translate(1, 4);
         paint(c, p, '#87a6ba', '#30364a', 3.5);
         c.restore();
-        paint(c, p, g.input.fill??blend(c, -h, h, '#fffdf0', '#f6f6eb', '#d9e9eb'), g.input.edge??'#3f4b64', 3.2);
-        paper(images, c, p, w + 35, h + 18, .17);
+        paint(c, p, g.input.fill??'#e2e9e3', g.input.edge??'#3f4b64', 3.2);
+        matte(c,p);
         c.save();
         c.scale(.953, .9);
         c.setLineDash([12, 4, 23, 3, 4, 3]);
         paint(c, p, null, '#7e98ad', 1.25);
         c.restore();
         const x = w * (speech ? .77 : .86), y = -h * (speech ? .72 : .82);
-        drop(accent, x, y, 1.15, .26);
-        drop(accent, x + 18, y + 10, .62, .57);
+        dryTear(accent, x, y, 1.15, .26);
+        dryTear(accent, x + 18, y + 10, .62, .57);
         accent.save();
         accent.translate(w + 3, 9);
         pen(accent, 'M0 2 Q13 10 22 3 M4 11 Q11 16 17 14', '#35425c', 5);
         pen(accent, 'M0 2 Q13 10 22 3 M4 11 Q11 16 17 14', '#d4f4fb', 2.1);
-        accent.restore();
-    }
-    else if (i === 1) {
-        ink = '#56403e';
-        tilt = .064;
-        const p = speech ? sagging(w, h) : puff(w, h, 9);
-        c.save();
-        c.translate(1, 5);
-        paint(c, p, '#ae7261', '#3a2631', 3);
-        c.restore();
-        paint(c, p, blend(c, -h - 7, h, '#ae9b91', '#ffedc6', '#f9e3b9', '#ebbe8c'), '#563436', 3);
-        paper(images, c, p, w + 35, h + 20, .29);
-        c.save();
-        c.clip(p);
-        for (let j = 0; j < 43; j++) {
-            const x = -w + rand() * w * 2;
-            c.strokeStyle = '#64445538';
-            c.lineWidth = .6 + rand() * 1.6;
-            c.beginPath();
-            c.moveTo(x, -h - 13);
-            c.lineTo(x - 2, -h + rand() * 15);
-            c.stroke();
-        }
-        c.restore();
-        accent.save();
-        accent.translate(-.63 * w, -h - 9);
-        for (const [x, len] of [[-8, 19], [0, 29], [7, 17], [14, 10]]) {
-            const path = 'M' + x + ' 0q-3 5 -2 ' + len;
-            pen(accent, path, '#ffe7be', 5);
-            pen(accent, path, '#665776', 3);
-        }
-        accent.restore();
-        accent.save();
-        accent.translate(w * .8, h * .59);
-        const wing = new Path2D('M-5 -6Q24 -16 33 18Q24 13 21 25Q11 20 10 34Q-2 24 -5 -6Z');
-        paint(accent, wing, '#62415b', '#402637', 6);
-        paint(accent, wing, null, '#f0b3ab', 2);
-        pen(accent, 'M-2 -4Q16 2 18 16 M-1 -3Q5 9 7 19', '#bd7f90', 1.6);
         accent.restore();
     }
     else if (i === 2) {
@@ -697,23 +430,20 @@ function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech:
             paint(c, p, null, col, 2);
             c.restore();
         }
-        paint(c, p, g.input.fill??blend(c, -h, h, '#5e537f', '#332745', '#262638'), g.input.edge??'#1c1328', 6);
+        paint(c, p, g.input.fill??'#3e334b', g.input.edge??'#1c1328', 6);
         paint(c, p, null, '#d5bfee', 2.2);
-        paper(images, c, p, w + 35, h + 20, .12);
+        matte(c,p);
         for (let j = 0; j < 45; j++) {
             const x = rand() * w * 1.45 - w * .72, y = (h - 7 - rand() * 9) * (j % 2 ? 1 : -1);
             spot(c, x, y, rand() * 1.5, '#e6dbff60');
         }
-        spiral(accent, w * .69, -h + 3, 19, 1);
-        star(accent, w * .69 - 27, -h - 8, 6, '#ffdf96');
-        star(accent, w * .69 + 24, -h + 2, 4, '#fff3ae');
-        spiral(accent, -w * .72, h - 1, 12, -1);
-        star(accent, -w * .72 + 18, h + 8, 4, '#ffeab1');
+        spiral(accent, ...onRim(p,w,h,-.82), 19, 1);
+        spiral(accent, ...onRim(p,w,h,2.3), 12, -1);
     }
     else {
         ink = '#ffefe3';
         const p = outline(g,i);
-        paint(c, p, g.input.fill??blend(c, -h, h, '#693039', '#321c2a', '#21121e'), g.input.edge??'#1f101d', 9);
+        paint(c, p, g.input.fill??'#421f2c', g.input.edge??'#1f101d', 9);
         c.save();
         c.clip(p);
         for (let j = 0; j < 88; j++) {
@@ -721,7 +451,8 @@ function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech:
             pen(c, 'M' + x + ' ' + y + 'l6 -' + (rand() * 12 + 2), '#fd4f4540', rand() * 3 + 1);
         }
         c.restore();
-        paint(c, p, null, '#ff8876', 2.6);
+        matte(c,p);
+        paint(c, p, null, '#d26f68', 2.6);
         c.save();
         c.translate(-w * .57, -h);
         pen(c, 'M0 -4l9 14 -2 4 12 10 -6 -11 1 -5 -9 -13Z M8 10l-6 4 -6 -1', '#170e1b', 2.3);
@@ -732,18 +463,11 @@ function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech:
         pen(accent, pulse, '#250f1a', 6);
         pen(accent, pulse, '#ff665e', 2.5);
         accent.restore();
-        accent.save();
-        accent.translate(w - 5, -h + 10);
-        accent.rotate(-.17);
-        const icon = new Path2D('M-1 -7C-12 -22 -29 -3 -3 15L-8 4L-2 0L-6 -5Z M2 -7C15 -22 29 -3 1 16L-3 6L3 1L-1 -5Z');
-        paint(accent, icon, '#fa564e', '#1c101a', 6);
-        paint(accent, icon, null, '#ffbc98', 1.6);
-        pen(accent, 'M-13 -4Q-13 -7 -10 -7', '#ffdfbd', 2.3);
-        accent.restore();
+        crack = brokenHeart(p,w,h);
     }
     text.translate(g.textX,g.textY);
     textShape(text, rows, fs, g.input.ink??ink);
-    return { skin: c.canvas, text: text.canvas, accent: accent.canvas, half: w, margin: 36, tilt, h };
+    return { skin: c.canvas, text: text.canvas, accent: accent.canvas, half: w, margin: 36, tilt, h, crack };
 }
 // Freeze the entrance pose on release. Only the closing transform moves, even mid-bounce.
 function closeBody(c: Ctx, y: number, exit: number) {
@@ -801,8 +525,7 @@ function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: 
         c.globalAlpha = opacity * smooth(t * 4.7);
         if(skin)c.drawImage(art.skin, -235, -135, 470, 270);
         c.shadowColor = 'transparent';
-        if(skin)for (const drop of art.drops)
-            bead(c, drop, ms - enter - dur * .41);
+        if(skin)art.pour?.(c, ms - enter);
         c.globalAlpha *= textAlpha * smooth((t - (i === 4 ? .24 : .12)) * 2.65);
         if(textAlpha)c.drawImage(art.text, -235, -135, 470, 270);
         c.restore();
@@ -892,6 +615,7 @@ function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number
         }
         c.globalAlpha = alpha * smooth((t - .07) / .16);
         if(skin)draw(art.accent, i === 2 ? -5 * dizzy : 0, i === 0 ? -5 * gasp : i === 1 ? 4 * bell(.71, .13) : 0);
+        if(skin)art.crack?.(c,beat,t);
         c.shadowColor = 'transparent';
         if (textAlpha && i === 2) {
             c.globalAlpha = textAlpha * alpha * .32 * Math.abs(dizzy);
