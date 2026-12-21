@@ -1041,6 +1041,8 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>enemyLimit</code> | 必須 | <code>boolean</code> | 右端をログ右端から、最も左の生存敵のスプライト左端に変更。 |
 | <code>thoughtFollow</code> | 必須 | <code>number</code> | M方向への自動追尾（%）。各形状の follow があれば優先 |
 | <code>speechFollow</code> | 必須 | <code>number</code> |  |
+| <code>thoughtTransparency</code> | 必須 | <code>number</code> | 思考全体の透明度（%）。0で不透明、100で非表示。形状ごとの transparency を優先 |
+| <code>speechTransparency</code> | 必須 | <code>number</code> | 台詞全体の透明度（%） |
 | <code>thoughtLength</code> | 必須 | <code>number</code> | 思考の2区間全体の長さ（%） |
 | <code>bodyToMiddle</code> | 必須 | <code>number</code> | 本体基準から中丸の中心まで（px） |
 | <code>middleToSmall</code> | 必須 | <code>number</code> | 中丸と小丸の中心間（px） |

@@ -114,6 +114,54 @@ function fakeCanvas() {
 const painter=standalone('reactionArt',{document:{createElement:()=>({getContext:fakeCanvas})},
   Path2D:class {constructor(){return fakeCanvas()}},GAME_FONT:'sans-serif',reactionLayout:m.reactionLayout,reactionGeometry:m.reactionGeometry,placeReaction:m.placeReaction,reactionStretch:m.reactionStretch});
 
+test('bubble transparency inherits independently and accepts explicit zero for any style',()=>{
+  const common={thoughtTransparency:20,speechTransparency:65};
+  for(const forms of Object.values(m.REACTION_SHAPES))for(const speech of [true,false]){
+    const shape=forms[speech?'speech':'thought'];
+    assert.equal(m.reactionAlpha(speech,shape,common),speech ? .35 : .8);
+    assert.equal(m.reactionAlpha(speech,{...shape,transparency:0},common),1);
+    assert.equal(m.reactionAlpha(speech,{...shape,transparency:100},common),0);
+    assert.equal(m.reactionAlpha(speech,{...shape,transparency:52},common),.48);
+  }
+  assert.equal(m.reactionAlpha(false),1);
+  assert.equal(m.reactionAlpha(true,{transparency:125}),0);
+});
+
+test('heart tail joins the lower lobe tangentially without crossing its top edge',()=>{
+  const curves=[];
+  const art=standalone('reactionArt',{document:{createElement:()=>({getContext:fakeCanvas})},
+    Path2D:class {constructor(){const p=fakeCanvas();p.bezierCurveTo=(...args)=>curves.push(args);return p;}},
+    GAME_FONT:'sans-serif',reactionLayout:m.reactionLayout,reactionGeometry:m.reactionGeometry,
+    placeReaction:m.placeReaction,reactionStretch:m.reactionStretch});
+  const layers=art.reactionLayers();
+  function atX(x0,y0,[x1,y1,x2,y2,x3,y3],x){
+    const cubic=(a,b,c,d,t,u=1-t)=>a*u**3+3*b*t*u**2+3*c*t**2*u+d*t**3;
+    let lo=0,hi=1;
+    for(let k=0;k<28;k++){
+      const t=(lo+hi)/2;
+      if((cubic(x0,x1,x2,x3,t)<x)===(x0<x3))lo=t;else hi=t;
+    }
+    return cubic(y0,y1,y2,y3,(lo+hi)/2);
+  }
+  for(const tip of [-39,-12,0,9,39])for(const length of [12,32,60])for(const curve of [-8,0,8]){
+    for(const mouth of [undefined,{x:200,y:30},{x:240,y:490}]){
+      const view={left:258,right:580,bottom:400,touchGap:0,boundary:290,speechFollow:100,mouth};
+      const a=art.reactionPainter(fakeCanvas(),[{},{}],'heart',true,'例',20,190,317,layers,
+        {...m.REACTION_SHAPES.heart.speech,tip,length,curve},view);
+      curves.length=0;a.draw(a.duration);
+      const {w,upper,lower}=a.geometry;
+      const [,top,bottom,lobe]=curves;
+      const dx=-w-bottom[2],dy=lower-bottom[3];
+      assert.ok(dx>0&&dy>0);
+      assert.ok(Math.abs(dx*(lobe[1]-lower)-dy*(lobe[0]+w))<1e-6);
+      for(let k=1;k<40;k++){
+        const x=-w-a.geometry.length*k/40;
+        assert.ok(atX(-w,upper,top,x)<atX(top[4],top[5],bottom,x));
+      }
+    }
+  }
+});
+
 test('shape controls keep original line breaks, live hit areas and finite geometry in all styles',()=>{
   const layers=painter.reactionLayers();
   assert.equal(Object.keys(m.REACTION_SHAPES).length,9);
@@ -135,7 +183,7 @@ test('shape controls keep original line breaks, live hit areas and finite geomet
         assert.equal(projectedAxis(g,'width',g.width),handles[0].x);
         assert.equal(projectedAxis(g,'height',g.height),handles[1].y);
         for(const [key,[min,max]] of Object.entries(g.ranges))assert.ok(min<=g[key]&&g[key]<=max,key);
-        if(!speech&&shape.dots?.length)assert.ok(art.contains(51,g.y-19));
+        if(!speech)for(const d of shape.dots??[])assert.ok(art.contains(d.x,g.y+d.y));
         art.draw(100);art.draw(art.duration);art.draw(art.duration,80);
       }
     }
@@ -298,7 +346,8 @@ test('all nine bubbles shrink monotonically from the current pose on release',()
   }
 });
 test('hover waits, idle changes by timer or click, touch stays once, then card overrides',()=>{
-  const {BattleReactions}=standalone('battleReactions',{...painter,ui:m.REACTION_UI,REACTION_SHAPES:m.REACTION_SHAPES,reactionPlacement:m.reactionPlacement,renderScale:1.5,
+  const ui={...m.REACTION_UI,speechTransparency:35,thoughtTransparency:100};
+  const {BattleReactions}=standalone('battleReactions',{...painter,reactionAlpha:m.reactionAlpha,ui,REACTION_SHAPES:m.REACTION_SHAPES,reactionPlacement:m.reactionPlacement,renderScale:1.5,
     cardHoverPose:()=>({y:512,scale:1.5}),ignorePortraitHoverOcclusion:x=>x,onPrimaryClick:(x,f)=>x.click=f});
   let draws=0;
   const image={setOrigin(){return this},setScale(){return this},setDepth(){return this},
@@ -323,4 +372,9 @@ test('hover waits, idle changes by timer or click, touch stays once, then card o
   tick(100,card);tick(80,card);assert.equal(draws,0);
   tick(11,card);assert.equal(draws,1);assert.equal(picks.at(-1),card);
   tick(1000,card);tick(5000,card);assert.equal(draws,2);
+  assert.equal(image.alpha,.65);
+  r.touch({...line,speech:false});tick(500);
+  assert.equal(image.alpha,0);assert.equal(image.visible,false);assert.equal(draws,2);
+  r.touch(line);tick(500);
+  assert.equal(image.alpha,.65);assert.equal(image.visible,true);
 });

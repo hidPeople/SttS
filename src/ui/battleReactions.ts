@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { ReactionTarget } from '../models/reactionShape';
+import { reactionAlpha, type ReactionTarget } from '../models/reactionShape';
 import { REACTION_SHAPES, REACTION_UI as ui } from '../data/reactions';
 import { cardHoverPose } from '../models/cardHover';
 import { renderScale } from '../models/renderResolution';
@@ -72,9 +72,11 @@ export class BattleReactions {
   private align(line:Reaction) {
     this.portraitId=this.portrait?.();
     this.enemyLeft=ui.enemyLimit?this.enemyBoundary?.():undefined;
+    const shape=REACTION_SHAPES[line.bubble][line.speech?'speech':'thought'];
+    this.image.alpha=reactionAlpha(line.speech,shape,ui);
     this.art = reactionPainter(this.texture.context, this.materials, line.bubble, line.speech,
       line.text, ui.fontSize, Math.max(0, ui.thoughtLeadMs), this.width - 95, this.layer,
-      REACTION_SHAPES[line.bubble][line.speech?'speech':'thought'],
+      shape,
       {...ui,right:this.logRight,enemyLeft:this.enemyLeft,bottom:this.bottom,...(this.touchTarget?.()??{boundary:0})});
     const p=this.art.placement!;
     this.image.x=p.x;
@@ -127,7 +129,7 @@ export class BattleReactions {
     if (!this.trigger && (this.exit >= art.exitMs || next <= art.wait)) {
       this.art = undefined;
       this.image.setVisible(false);
-    } else if (next <= art.wait) {
+    } else if (next <= art.wait || this.image.alpha===0) {
       this.image.setVisible(false);
     } else if (changed || next !== this.elapsed || this.exit > 0) {
       const ctx = this.texture.context;

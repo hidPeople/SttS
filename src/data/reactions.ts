@@ -15,6 +15,8 @@ export const REACTION_UI = {
   enemyLimit: true, // 右端をログ右端から、最も左の生存敵のスプライト左端に変更。
   thoughtFollow: 100, // M方向への自動追尾（%）。各形状の follow があれば優先
   speechFollow: 100,
+  thoughtTransparency: 0, // 思考全体の透明度（%）。0で不透明、100で非表示。形状ごとの transparency を優先
+  speechTransparency: 0, // 台詞全体の透明度（%）
   thoughtLength: 100, // 思考の2区間全体の長さ（%）
   bodyToMiddle: 28, // 本体基準から中丸の中心まで（px）
   middleToSmall: 22, // 中丸と小丸の中心間（px）

@@ -147,6 +147,8 @@ test('real editor settings remain editable across data tabs',()=>{
     ['epPresentation','PORTRAIT_SIGIL_EFFECT','requiredRelic','string'],
     ['reactions','REACTION_UI','thoughtFollow','number'],
     ['reactions','REACTION_UI','speechFollow','number'],
+    ['reactions','REACTION_UI','thoughtTransparency','number'],
+    ['reactions','REACTION_UI','speechTransparency','number'],
     ['statuses','MARKED_SENSITIVITY_MULTIPLIER',null,'number'],
   ]) {
     const model=analyze(program,root,'src/data/'+file+'.ts');

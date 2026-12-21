@@ -30,8 +30,8 @@ test('unsaved rule previews agree with game descriptions for both languages and 
             return edit?source.slice(0,edit.start)+edit.value+source.slice(edit.end):source;
         };
         const values={touchGap:-12,thoughtFollow:79,speechFollow:35,enemyLimit:!defaults.enemyLimit,
-            thoughtLength:110,bodyToMiddle:22,middleToSmall:27,speechLength:39};
-        const patches={'cloud/thought':{...literal(shapes).cloud.thought,follow:0},'wing/speech':{length:38}};
+            speechTransparency:31,thoughtTransparency:12,thoughtLength:110,bodyToMiddle:22,middleToSmall:27,speechLength:39};
+        const patches={'cloud/thought':{...literal(shapes).cloud.thought,follow:0,transparency:0},'wing/speech':{length:38,transparency:55}};
         const expected=Object.entries(values).reduce((s,[key,v])=>s.replace(key+': '+defaults[key],key+': '+v),source);
         assert.equal(shapeDraft(source,shapes,{},ui,defaults),undefined);
         assert.equal(draft({},values),expected);

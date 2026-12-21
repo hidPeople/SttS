@@ -205,8 +205,8 @@ function wax(images: CanvasImageSource[], c: Ctx, a: number, b: number, ink: str
     }
     c.drawImage(g.canvas, -a, -b, a * 2, b * 2);
 }
-// Modified tails have the same monotone x(t) on both cubic sides. At equal t
-// the upper controls stay strictly above the lower ones until the common tip.
+// The round body meets both sides vertically. The heart's lower lobe
+// leaves the join diagonally, so extend its tangent back into the tail.
 function shapedTail(p:Path2D,g:BubbleGeometry,reverse:boolean){
     const {w,length,upper,lower,tip,curve}=g;
     const x=-w-length*.53,mid=(upper+lower)*.5;
@@ -216,8 +216,14 @@ function shapedTail(p:Path2D,g:BubbleGeometry,reverse:boolean){
         p.bezierCurveTo(-w,b,x,y+3,-w-length,tip);
         p.bezierCurveTo(x,y-3,-w,a,-w,upper);
     }else{
+        const dx=w*.24,dy=Math.max(1,g.h*.69-lower);
+        const gap=lower-upper;
+        // Shorten the handle for steep downward tips so it stays inside the tail.
+        const reach=Math.min(9,length*.28,(lower-b)*dx/dy,
+            length*gap/(gap+4*Math.max(0,tip-mid+2*curve)));
         p.bezierCurveTo(-w,a,x,y-3,-w-length,tip);
-        p.bezierCurveTo(x,y+3,-w,b,-w,lower);
+        p.bezierCurveTo(x,y+3,-w-reach,lower-reach*dy/dx,-w,lower);
+        p.bezierCurveTo(-w+dx,lower+dy,-w*.32,g.h*.5,0,g.h);
     }
 }
 function outline(g:BubbleGeometry,i:number) {
@@ -228,12 +234,11 @@ function outline(g:BubbleGeometry,i:number) {
         const p=new Path2D();
         p.moveTo(0,-h+19);
         p.bezierCurveTo(-w*.32,-h-17,-w,-h-4,-w,upper);
-        if(tail&&!g.originalTail)shapedTail(p,g,false);
-        else if(tail){
-            p.bezierCurveTo(-w,upper+7,-w-length*19/32,lift-1+curve,-w-length,lift);
-            p.bezierCurveTo(-w-length*20/32,lift+7+curve,-w+2,lower-5,-w+5,lower);
-        }else p.lineTo(-w+5,lower);
-        p.bezierCurveTo(-w*.76,h*.69,-w*.32,h*.5,0,h);
+        if(tail)shapedTail(p,g,false);
+        else {
+            p.lineTo(-w+5,lower);
+            p.bezierCurveTo(-w*.76,h*.69,-w*.32,h*.5,0,h);
+        }
         p.bezierCurveTo(w*.32,h*.5,w,h*.74,w,-7);
         p.bezierCurveTo(w,-h-4,w*.32,-h-17,0,-h+19);
         p.closePath();return p;

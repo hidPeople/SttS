@@ -135,22 +135,22 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
       '生命の危機にあっても、サキュバスの肉体は大量の愛液を分泌し、脳に快感を伝えてくる。'), portrait: '', background: '' },
     { speaker: 'narration', text: l(
       'A hunter\'s body, built to feed through intercourse at any time\n—now that she is the prey, it only torments her.', 
-      '捕食者の肉体は、いつでもおいしく性交 ―食事― が出来るように作られている。\nしかし今や彼女は獲物となり、それは彼女を苦しめるだけだ。'), portrait: '', background: '' },
+      '捕食者の肉体は、いつでもおいしく性交 ―食事― が出来るように作られているのだ。\nしかし今や彼女は獲物となり、逃れられない快感は彼女を苦しめるだけだった。'), portrait: '', background: '' },
     { speaker: 'narration', text: l(
       'Pushed far past her limits and forced to cum again and again, \nthe succubus\'s life was on the verge of fading.', 
-      '限界を超えた状態で何度もイかされ続け、サキュバスの命は今にも失われようとしていた。'), portrait: '', background: '' },
+      'すでに限界を超えた状態で何度もイかされ続けており、\n身も心も限界だった。'), portrait: '', background: '' },
     { speaker: 'quote', text: l(
       '"...Uu... ah..."', 
       '「……ぅ……ぁ…」'), portrait: '', background: '' },
     { speaker: 'user', text: l(
       '<<--Do you want power?-->>', 
-      '≪――力が欲しいか？――≫'), portrait: '', background: '', backgroundDim: 0.6, smog: true, se: ['tvNoise'] },
+      '≪――力が欲しいか？――≫'), portrait: '', background: '', backgroundDim: 0.6, smog: true, se: ['tvNoise'], smogSettings: { delayMs: 0 } },
     { speaker: 'narration', text: l(
       'A low voice suddenly rings straight into her fading mind.\nShock jolts her thinning thoughts, and, grasping at any straw, the succubus races to make sense of the words.',
-      '消えかけた意識へ、突然、低い声が直接響く。\n驚きで薄れかけた思考が跳ね、サキュバスは藁にも縋る思いで、その意味を必死に探った。'), portrait: '', background: '', backgroundDim: 0.6, smog: true },
+      '消えかけた意識へ、突然、低い声が直接響く。\n薄れかけた思考が跳ね、サキュバスは藁にも縋る思いで、その意味を必死に探った。'), portrait: '', background: '', backgroundDim: 0.6, smog: true },
     { speaker: 'narration', text: l(
       'At that moment, a fairy tale she heard long ago crosses the succubus\'s mind.\n--"With a low voice resounding, saving the succubus from crisis..."--',
-      'そのとき、サキュバスの脳裏を、昔聞いたおとぎ話がよぎる。\n――その者低き声を響かせ淫魔の危機を救うべし――'), portrait: '', background: '', backgroundDim: 0.6, smog: true },
+      'ふと、サキュバスの脳裏を、昔聞いたおとぎ話がよぎる。\n――その者怪しき霧をまといて淫魔の危機を救うべし――'), portrait: '', background: '', backgroundDim: 0.6, smog: true },
     { speaker: 'quote', text: l(
       '"!?"', 
       '「！？」'), portrait: '', background: '' },

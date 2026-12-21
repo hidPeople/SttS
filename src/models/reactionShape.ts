@@ -8,6 +8,7 @@ export interface ReactionShape {
   length?: number; tip?: number; upper?: number; lower?: number; curve?: number;
   dots?: ThoughtDot[];
   follow?: number;
+  transparency?: number;
   fill?: string; edge?: string; ink?: string;
   duration?: number;
 }
@@ -17,6 +18,11 @@ export const bounded = (v:number|undefined, min:number, max:number, fallback:num
 
 // Coordinates are local to the 240px reaction strip. The dots precede the body at x=90.
 export type ReactionLengths = { thoughtLength?:number; bodyToMiddle?:number; middleToSmall?:number; speechLength?:number };
+export type ReactionAppearance = ReactionLengths & { thoughtTransparency?:number; speechTransparency?:number };
+export function reactionAlpha(speech:boolean, shape:ReactionShape={}, defaults:ReactionAppearance={}) {
+  const shared=speech?defaults.speechTransparency:defaults.thoughtTransparency;
+  return (100-bounded(shape.transparency,0,100,bounded(shared,0,100,0)))/100;
+}
 export function thoughtDots(i:number, dots?:ThoughtDot[], lengths:ReactionLengths={}) {
   const ratio=bounded(lengths.thoughtLength,50,150,100)/100;
   // Reserve the left animation margin and keep the two automatic dots distinct.
@@ -74,7 +80,7 @@ export type BubbleGeometry = ReturnType<typeof reactionGeometry>;
 
 type Point = {x:number; y:number};
 export type ReactionTarget = {boundary:number; mouth?:Point};
-export type ReactionView = ReactionTarget & ReactionLengths & {
+export type ReactionView = ReactionTarget & ReactionAppearance & {
   enemyLimit?:boolean; enemyLeft?:number;
   left:number; right:number; bottom:number; touchGap:number; thoughtFollow:number; speechFollow:number;
 };
