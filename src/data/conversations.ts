@@ -144,7 +144,7 @@ export const CONVERSATIONS: Record<string, ConversationPage[]> = {
       '「……ぅ……ぁ…」'), portrait: '', background: '' },
     { speaker: 'user', text: l(
       '<<--Do you want power?-->>', 
-      '≪――力が欲しいか？――≫'), portrait: '', background: '', backgroundDim: 0.6, smog: true, se: ['tvNoise'], smogSettings: { delayMs: 0 } },
+      '≪――力が欲しいか？――≫'), portrait: '', background: '', backgroundDim: 0.6, smog: true, se: [{ sound: 'tvNoise', delayMs: 800 }], smogSettings: { delayMs: 800 }, backgroundTransition: { type: 'faint', duration: 1400, textDelayMs: 800, delayMs: 0 } },
     { speaker: 'narration', text: l(
       'A low voice suddenly rings straight into her fading mind.\nShock jolts her thinning thoughts, and, grasping at any straw, the succubus races to make sense of the words.',
       '消えかけた意識へ、突然、低い声が直接響く。\n薄れかけた思考が跳ね、サキュバスは藁にも縋る思いで、その意味を必死に探った。'), portrait: '', background: '', backgroundDim: 0.6, smog: true },
