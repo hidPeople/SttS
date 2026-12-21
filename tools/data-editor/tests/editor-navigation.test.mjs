@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { EditorSession, applyEditorDrafts } from '../public/editor-session.js';
+import { EditorSession, applyEditorDrafts, previewDraft, hasPreviewChanges, samePreviewValue, savePreviewDraft } from '../public/editor-session.js';
 const source=fs.readFileSync('tools/data-editor/public/app.js','utf8');
 const ast=ts.createSourceFile('app.js',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
 const code=names=>names.map(name=>ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name.text===name).getText(ast)).join('\n');
@@ -21,6 +21,47 @@ function fixture(names=['saveSource','saveLiteral','unwrap','load']) {
  vm.runInContext(code([...names,'closeVoiceReview','renderAfterWrite']),context);
  return {session,a,b,calls,requests,renders,context};
 }
+test('preview edits are local, only saving and applying serialize, retained batches run once',async()=>{
+ const button={textContent:'下書きへ反映'};
+ const log=[];
+ let count=0;
+ const p=previewDraft('画像',()=>count,()=>{log.push('serialize');return {value:42};});
+ const update=p.bind(button);
+ assert.ok(button.disabled);
+ for(count=1;count<=100;count++)update();
+ assert.equal(button.textContent,'下書きへ反映（未保存 100件）');
+ assert.ok(hasPreviewChanges(p));assert.deepEqual(log,[]);
+ const save=async(edit,v)=>{assert.equal(edit.value,v);log.push('saved');};
+ await savePreviewDraft(p,save);
+ const retained=previewDraft('立ち絵',()=>2,()=>({value:2}),async edit=>log.push('batch '+edit.value));
+ await applyEditorDrafts(p,save,async()=>log.push('apply'),false,[retained]);
+ assert.deepEqual(log,['serialize','saved','serialize','saved','batch 2','apply']);
+ p.retained=true;log.length=0;
+ await applyEditorDrafts(p,save,async()=>log.push('apply'),true,[retained]);
+ assert.deepEqual(log,['batch 2','apply']);
+ count=0;update();assert.ok(button.disabled);assert.equal(button.textContent,'下書きへ反映');
+ const invalid=previewDraft('立ち絵',()=>1,()=>{throw Error('invalid');});
+ await assert.rejects(applyEditorDrafts(null,save,assert.fail,false,[invalid]),/invalid/);
+ assert.ok(samePreviewValue({b:1,a:[{x:0}]},{a:[{x:0}],b:1}));
+ assert.ok(!samePreviewValue({a:1},{a:NaN}));
+ assert.ok(!samePreviewValue(['A','B'],['B','A']));
+});
+test('a structural edit cannot silently reset a pending preview or change selection on cancellation',async()=>{
+ const f=fixture(['replace','saveSource','confirmLeavingPreview']);
+ const cancelledOperation=Symbol();
+ const preview=previewDraft('画像',()=>1,assert.fail);
+ f.session.preview=preview;
+ Object.assign(f.context,{hasPreviewChanges,cancelledOperation,confirm:()=>false,codeDirty:false,parsingCode:false});
+ await assert.rejects(f.context.replace({start:0,end:3},'new',f.a,{select:'second'}),e=>e===cancelledOperation);
+ assert.equal(f.context.entry,'first');
+ assert.equal(f.calls.length,0);
+ f.context.confirm=()=>true;
+ const write=f.context.replace({start:0,end:3},'new',f.a,{select:'second'});
+ assert.equal(f.context.entry,'first');
+ f.requests[0].resolve(model('a','new'));
+ await write;
+ assert.equal(f.context.entry,'second');
+});
 test('apply waits for the shape draft, keeps the selection and stops if saving fails',async()=>{
  for(const build of [false,true]){
   const f=fixture(['replace','saveSource']);
@@ -129,7 +170,7 @@ test('navigation proceeds while a guarded save is awaiting its response',async()
  const visits=[];
  const context=vm.createContext({session,entry:null,recordPage(){visits.push(context.entry);},busy:false,codeNeedsRefresh:false,codeDirty:false,preparation:undefined,releasePreparation:undefined,writeLocked:new Set(),literalQueue:Promise.resolve(),failedLiterals:new Map(),
   document:{activeElement:null,body:{classList:{add(){},remove(){}}},querySelectorAll:()=>[locked,nav],querySelector:()=>null},
-  $:()=>({querySelector:()=>null}),confirmCodeNavigation(){},notice(){},dialog(){},cancelledOperation:Symbol(),saving,activeStudio:null,
+  $:()=>({querySelector:()=>null}),confirmCodeNavigation(){},notice(){},dialog(){},cancelledOperation:Symbol(),saving,hasPreviewChanges,
  });
  vm.runInContext(code(['updateWriteLock','guard','confirmLeavingPreview','navigate']),context);
  const task=vm.runInContext('guard(() => saving.promise)',context);await Promise.resolve();
@@ -139,7 +180,7 @@ test('navigation proceeds while a guarded save is awaiting its response',async()
  saving.resolve();await task;assert.equal(locked.inert,false);assert.equal(context.busy,false);
  assert.deepEqual(visits,['other']);
  let warnings=0;
- context.activeStudio={pendingDraft:()=>({value:'local'})};
+ session.preview=previewDraft('カード画像',()=>1,()=>{throw Error('navigation must not serialize');});
  context.confirm=()=>{warnings++;return false;};
  await vm.runInContext('navigate(() => { entry = "lost"; })',context);
  assert.equal(context.entry,'other');

@@ -1,4 +1,6 @@
-import {applyEditorDrafts} from '../public/editor-session.js';
+import {portraitDraftSource,snapshotPlacement} from '../public/portrait-anchors.js';
+import {portraitValues} from '../public/sprite-values.js';
+import {applyEditorDrafts,previewDraft} from '../public/editor-session.js';
 import {shapeDraft} from '../public/reaction-shape-editor.js';
 import {literal} from '../public/sprite-values.js';
 import {enemyTables} from '../public/enemy-tables.js';
@@ -312,6 +314,21 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     };
     const values={...literal(ui),touchGap:-13,enemyLimit:!literal(ui).enemyLimit};
     const studio={pendingDraft:()=>shapeDraft(rx.source,shapes,overrides,ui,values)};
+    const cast=group(model,'CHARACTER_PORTRAITS').entries.filter(e=>e.node.kind==='object'&&e.key!==id).slice(0,2);
+    assert.equal(cast.length,2);
+    const adjusted=new Map(cast.map(({key,node},i)=>[key,{
+        ...snapshotPlacement(portraitValues(key,model)),originalSource:node.source,
+        offsetX:i===0?-31:22,epPoints:{M:{x:.12,y:.31}},
+    }]));
+    const stale=new Map(adjusted);stale.set(cast[0].key,{originalSource:'old'});
+    assert.throws(()=>portraitDraftSource(model,stale),/変更/);
+    const batch=previewDraft('立ち絵',()=>adjusted.size,()=>adjusted,async changes=>{
+        const source=portraitDraftSource(model,changes);
+        model=await api('analyze',{file,source,previousHash:model.sourceHash});
+        assert.equal(portraitValues(cast[0].key,model).offsetX,-31);
+        assert.equal(portraitValues(cast[1].key,model).offsetX,22);
+        assert.deepEqual(portraitValues(cast[1].key,model).epPoints,{M:{x:.12,y:.31}});
+    });
     const result=await applyEditorDrafts(studio,async(edit,value)=>{
         const source=rx.source.slice(0,edit.start)+value+rx.source.slice(edit.end);
         const draft=await api('analyze',{file:rxFile,source,previousHash:rx.sourceHash,ensureAt:edit.start});
@@ -320,7 +337,7 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
         assert.ok(draft.marks.includes(milk.start));
         for(const {key,node} of milk.entries)assert.equal(draft.marks.includes(node.start),key==='thought');
         assert.ok(draft.marks.includes(group(draft,'REACTION_UI').entries.find(e=>e.key==='touchGap').node.start));
-    },api,false);
+    },api,false,[batch]);
     const reopened=await api('file?file='+rxFile);
     assert.deepEqual(reopened.marks,[]);
     const saved=literal(group(reopened,'REACTION_SHAPES'));

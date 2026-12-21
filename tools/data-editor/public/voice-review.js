@@ -79,7 +79,7 @@ export function createVoiceReview(panel, api, token, onFileChange=()=>{}) {
     panel.innerHTML = `
     <aside class="voice-sidebar" aria-label="ボイス音源"><input data-id="filter" type="search" placeholder="音源を検索" aria-label="音源を検索"><div data-id="files"></div></aside>
     <div class="voice-content"><div class="voice-heading"><strong data-id="title"></strong>
-      <button data-id="save" class="primary" disabled>この音源の設定を保存</button><button data-id="discard" disabled>下書きを破棄</button><span data-id="status" role="status"></span></div>
+      <button data-id="save" class="primary" disabled>この音源の設定を保存</button><button data-id="discard" disabled>未保存の変更を破棄</button><small data-id="pending"></small><span data-id="status" role="status"></span></div>
     <fieldset data-id="work" disabled>
       <div class="voice-monitor" data-id="monitor">
       <div class="voice-controls voice-focus" data-id="focusBar" hidden>
@@ -161,10 +161,15 @@ export function createVoiceReview(panel, api, token, onFileChange=()=>{}) {
         el.save.disabled = !data?.dirty || data.saving;
         const pending = drafts.get(name);
         el.discard.disabled = !pending?.dirty || pending.saving;
+        let count=0;
         for (const item of el.files.children) {
             item.classList.toggle('active', item.value === name);
-            item.classList.toggle('dirty', Boolean(drafts.get(item.value)?.dirty));
+            const dirty=Boolean(drafts.get(item.value)?.dirty);
+            if(dirty)count++;
+            item.classList.toggle('dirty',dirty);
         }
+        const label=count?'未保存 '+count+'件':'';
+        if(el.pending.textContent!==label)el.pending.textContent=label;
     };
     function hasChanges(draft) {
         return JSON.stringify(draft.baseTempo) !== JSON.stringify(draft.savedTempo)
@@ -905,7 +910,7 @@ export function createVoiceReview(panel, api, token, onFileChange=()=>{}) {
         draft.baseTempo = draft.savedTempo;
         Object.assign(draft, copyRanges(draft.savedRanges));
         draft.manual = [...draft.savedManual]; draft.removed = structuredClone(draft.savedRemoved);
-        stop(); endDrag(); renderRows(true); changed(); message('下書きを破棄し、保存値に戻しました。');
+        stop(); endDrag(); renderRows(true); changed(); message('未保存の変更を破棄し、保存値に戻しました。');
     };
     el.save.onclick = async () => {
         const draft = data, enabled = [...draft.enabled], stopOnly = [...draft.stopOnly], ranges = copyRanges(draft);

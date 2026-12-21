@@ -35,10 +35,10 @@ import { textGroups } from './text-studio.js';
 import { installPageSearch } from './page-search.js';
 import { createSpriteChecker } from './sprite-checker.js';
 import { updateSpriteSource } from './sprite-edit.js';
-import { createPortraitAnchorEditor, beginPortraitAnchorDrag, previousPortraitAnchors, portraitDetailRect, zoomPortraitDetail, pointInImage, snapshotPlacement, updatePortraitSource } from './portrait-anchors.js';
+import { createPortraitAnchorEditor, beginPortraitAnchorDrag, previousPortraitAnchors, portraitDetailRect, zoomPortraitDetail, pointInImage, snapshotPlacement, portraitDraftSource } from './portrait-anchors.js';
 import { bindVisualRange, syncVisualRange, visualField } from './visual-range.js';
 import { scalarVariant, numericPolicy, numericWarnings, duplicateIdentifierStarts, updateLiteralModel, paletteValue } from './field-policy.js';
-import { EditorSession, applyEditorDrafts } from './editor-session.js';
+import { EditorSession, applyEditorDrafts, previewDraft, hasPreviewChanges, savePreviewDraft, samePreviewValue } from './editor-session.js';
 import { createPortraitBranches, groupNames } from './portrait-branches.js';
 import { createVoiceReview } from './voice-review.js';
 const $ = id => document.getElementById(id);
@@ -50,6 +50,7 @@ let branchTab;
 let promptTab,voiceTab, frameTab, releaseConversation, activeStudio;
 const rawForms = new Set();
 function closeConversation(){
+    session.preview=undefined;
     activeStudio?.dispose();activeStudio=undefined;
     releaseConversation?.();releaseConversation=undefined;
     document.querySelector('main').classList.remove('cv-mode','cv-code');
@@ -68,8 +69,6 @@ function preservePortraitMenuScroll(action) {
         }
     }
 }
-// Keep unfinished placement edits per portrait, including aliases, for this page session.
-const portraitAdjustments = new Map();
 let codeScope, codeNeedsRefresh = false;
 let codeBaseline = '';
 const cancelledOperation = Symbol('cancelledOperation');
@@ -87,7 +86,8 @@ function updateWriteLock() {
     }
 }
 function confirmLeavingPreview() {
-    if (activeStudio?.pendingDraft?.() && !confirm('「形状・しっぽ」に未保存の調整があります。破棄して移動しますか？\n残す場合はキャンセルし、「下書きへ反映」または上部の適用ボタンを押してください。')) throw cancelledOperation;
+    const preview=session.preview;
+    if (!preview?.retained && hasPreviewChanges(preview) && !confirm('「'+preview.label+'」に未保存の調整があります。破棄して移動しますか？\n残す場合はキャンセルし、画面内の下書きボタンまたは上部の適用ボタンを押してください。')) throw cancelledOperation;
 }
 async function navigate(action, keepsPreview = false) {
     if (preparation) await preparation;
@@ -108,6 +108,15 @@ async function navigate(action, keepsPreview = false) {
     } catch (error) {
         if (error !== cancelledOperation) {notice(error.message, true);dialog('表示を切り替えられませんでした', error.message);}
     } finally {updateWriteLock();}
+}
+// Both the inline button and the header use the same validation and write path.
+function registerPreview(preview, button) {
+    session.preview=preview;
+    button.onclick=()=>guard(async()=>{
+        requireCodeSynced();
+        await savePreviewDraft(preview,replacePreview);
+    });
+    return preview.bind(button);
 }
 const navigationButton = (text, action, className, keepsPreview = false) => {
     const control = element('button', text, className);control.dataset.navigation = 'true';control.onclick = () => navigate(action, keepsPreview);return control;
@@ -239,9 +248,10 @@ function renderAfterWrite() {
     const previous=restoringPage;
     try{restoringPage={position};render();}finally{restoringPage=previous;}
 }
-async function saveSource(source, ensureAt, target = model) {
+async function saveSource(source, ensureAt, target = model, saved) {
     const result = await api('analyze', { file: target.file, source, previousHash: target.sourceHash, ensureAt });
     session.remember(result);
+    saved?.();
     if (result.refs) {catalog.refs = result.refs;for (const key of session.models.keys()) if (key !== target.file) session.models.delete(key);}
     catalog.files.find(f => f.file === target.file).dirty = result.source !== result.base;
     if (file === target.file) {
@@ -251,9 +261,20 @@ async function saveSource(source, ensureAt, target = model) {
     else renderTabs();
     notice(target.file + ' の下書きを保存しました。本体への反映は適用ボタンから実行できます。');
 }
-async function replace(n, source, target = model) {
+const replacePreview = (n,source)=>replace(n,source,model,{preservePreview:true});
+async function replace(n, source, target = model, options = {}) {
     if (codeDirty && !parsingCode) throw Error('入力中のTypeScriptを先にフォームへ反映してください。');
-    await saveSource(target.source.slice(0, n.start) + source + target.source.slice(n.end), parsingCode ? undefined : n.ensureOwner ?? n.start, target);
+    if (session.preview && target===model && !options.preservePreview) confirmLeavingPreview();
+    const revision=session.revision;
+    const removedPortrait=options.select===null && declaration==='CHARACTER_PORTRAITS' ? entry : undefined;
+    await saveSource(target.source.slice(0, n.start) + source + target.source.slice(n.end), parsingCode ? undefined : n.ensureOwner ?? n.start, target,()=>{
+        if(removedPortrait){
+            portraitAdjustments.delete(removedPortrait);
+            portraitComparisons.delete(removedPortrait);
+            updatePortraitPending();
+        }
+        if(options.select!==undefined && session.current(revision))entry=options.select;
+    });
 }
 async function saveLiteral(n, value, wrap, key, context, target) {
     const replacement = /^0x[\da-f]{6}$/i.test(n.source) && Number.isInteger(value) && value>=0 && value<=0xffffff
@@ -290,7 +311,7 @@ async function saveLiteral(n, value, wrap, key, context, target) {
     codeNeedsRefresh = true;
     updateCodeState();
     renderTabs();
-    if (isSpriteTab()) renderSprite(chosen());
+    if (isSpriteTab() && !hasPreviewChanges(session.preview)) renderSprite(chosen());
     activeStudio?.update(n);
     if(!activeStudio)resultPreview($('sprite'),declaration,model,entry);
     notice('下書きを保存しました。全体検証は「入力内容整合チェック」または「ビルドして適用」で行います。');
@@ -460,6 +481,7 @@ function setCode(n = chosen(), force = false) {
 async function parseCode() {
     if (!codeDirty)
         return;
+    confirmLeavingPreview();
     let source = $('source').value;
     const storageKey = codeStorageKey(), target = model;
     parsingCode = true;parsingCodeScope = storageKey;
@@ -1053,6 +1075,28 @@ async function openPortraitBranches(position) {
     await branchTab.refresh();
 }
 const portraitFile = 'src/data/characterPortraits.ts';
+const portraitAdjustments = new Map();
+// Alias previews are useful for comparison but have no writable placement.
+const portraitComparisons = new Map();
+const portraitPending = element('small', '', 'hint');
+$('draft-list').after(portraitPending);
+function updatePortraitPending(){
+    const count=portraitAdjustments.size;
+    portraitPending.hidden=!count;
+    portraitPending.textContent=count?'立ち絵 未保存 '+count+'件':'';
+    portraitPending.title='上部の適用でまとめて保存します。\n'+[...portraitAdjustments.keys()].join('\n');
+}
+updatePortraitPending();
+async function savePortraitBatch(changes) {
+    const target=await session.read(portraitFile,name=>api('file?file='+encodeURIComponent(name)));
+    const source=portraitDraftSource(target,changes);
+    await saveSource(source,undefined,target,()=>{
+        for(const [id,value] of changes)if(portraitAdjustments.get(id)===value)portraitAdjustments.delete(id);
+        updatePortraitPending();
+    });
+}
+session.retained.add(previewDraft('キャラクター立ち絵',()=>portraitAdjustments.size,
+    ()=>new Map(portraitAdjustments),savePortraitBatch));
 function markPlacementAdded() {
     session.models.delete(portraitFile);
     catalog.files.find(f => f.file === portraitFile).dirty = true;
@@ -1138,7 +1182,7 @@ function renderList() {
                 }
                 if (d.name === 'CONVERSATIONS') source = "[{ speaker: 'quote', text: l('', '') }]";
                 if (d.name === 'CARD_ARTWORK') source = '{ normal: {} }';
-                source = source.replace(/(["']?id["']?\s*:\s*)(?:'[^']*'|"[^"]*")/, (_, prefix) => prefix + q(key)); entry = key; await replace(n, objectText(n, [...rawEntries(n), definitionEntry(d.name, key, source)])); }, 'add'));
+                source = source.replace(/(["']?id["']?\s*:\s*)(?:'[^']*'|"[^"]*")/, (_, prefix) => prefix + q(key)); await replace(n, objectText(n, [...rawEntries(n), definitionEntry(d.name, key, source)]), model, {select:key}); }, 'add'));
             if (entry !== null) {
                 const index = n.entries.findIndex(e => e.key === entry), current = n.entries[index];
                 if (current) {
@@ -1147,14 +1191,14 @@ function renderList() {
                         const target = entry, key = await askKey(n, entry.replace(/_\d+$/, '_2'));
                         if (key === null) return;
                         const entries = rawEntries(n); entries.splice(index + 1, 0, { key, keySource: propertyKey(key), node: { source: q(target) } });
-                        entry = key; await replace(n, objectText(n, entries));
+                        await replace(n, objectText(n, entries), model, {select:key});
                     }));
                     list.append(button('選択データを複製', async () => { if (codeDirty)
                         throw Error('TypeScript入力を先にフォームへ反映してください。'); const key = await askKey(n, `${entry}Copy`); if (key === null)
-                        return; const source = current.node.source.replace(/(["']?id["']?\s*:\s*)(?:'[^']*'|"[^"]*")/, (_, prefix) => prefix + q(key)); entry = key; const entries = rawEntries(n); entries.splice(index + 1, 0, definitionEntry(d.name, key, source)); await replace(n, objectText(n, entries)); }));
+                        return; const source = current.node.source.replace(/(["']?id["']?\s*:\s*)(?:'[^']*'|"[^"]*")/, (_, prefix) => prefix + q(key)); const entries = rawEntries(n); entries.splice(index + 1, 0, definitionEntry(d.name, key, source)); await replace(n, objectText(n, entries), model, {select:key}); }));
                     list.append(button('選択データを削除', async () => { if (codeDirty)
-                        throw Error('TypeScript入力を先にフォームへ反映してください。'); if (!confirm(`${entry} を下書きから削除しますか？参照が残る場合はビルド時に確認します。`))
-                        return; entry = null; await replace(n, objectText(n, rawEntries(n).filter((_, i) => i !== index))); }, 'danger'));
+                        throw Error('TypeScript入力を先にフォームへ反映してください。'); if (!confirm(`${entry} を下書きから削除しますか？${declaration==='CHARACTER_PORTRAITS' && portraitAdjustments.has(entry)?'この立ち絵の未保存の調整も破棄されます。':''}参照が残る場合はビルド時に確認します。`))
+                        return; await replace(n, objectText(n, rawEntries(n).filter((_, i) => i !== index)), model, {select:null}); }, 'danger'));
                 }
             }
         }
@@ -1211,7 +1255,7 @@ function renderContent() {
         main.classList.add('cv-mode');
         document.querySelector('.workspace').scrollTop=0;
         toolbar.append(navigationButton('TypeScript',()=>main.classList.toggle('cv-code'),'mode-control',true));
-        const options={model,node:n,group:declaration,entry,catalog,api,chooseAddition,position:restoringPage?.position,changed:()=>recordPage(),changeEntry,
+        const options={model,node:n,group:declaration,entry,catalog,api,chooseAddition,registerPreview,position:restoringPage?.position,changed:()=>recordPage(),changeEntry,
             rememberPreview:()=>recordPage(true),
             goCard:(id,name,line)=>navigate(()=>goToDefinition({file:'src/data/cards.ts',declaration:'CARD_DEFINITIONS',entry:id,name,hover:true,line})),
             goGroup:(name,key=null,position)=>navigate(()=>{declaration=name;entry=key;rememberExpanded(file,name,true);focused=null;fullFile=false;
@@ -1239,12 +1283,13 @@ function renderContent() {
             structural:(node,source)=>guard(()=>replace(node,source(),target))
         });
     } else if(custom && sounds) {
-        releaseConversation=soundEditor(form,model,catalog,entry,(source,id)=>guard(async()=>{
-            if(codeDirty)throw Error('TypeScript入力を先に反映してください。');
-            const updated=source();
-            await saveSource(updated,undefined,target);
-            if(file===target.file&&declaration==='SE_FILES'){entry=id;render();}
-        }),()=>$('refresh').click(),changeEntry);
+        releaseConversation=soundEditor(form,model,catalog,entry,{
+            registerPreview,navigate,changeEntry,refresh:()=>$('refresh').click(),
+            async save({value,id}){
+                await saveSource(value,undefined,target);
+                if(file===target.file&&declaration==='SE_FILES'&&entry!==id){entry=id;render();}
+            },
+        });
     } else if(custom && priority) {
         priorityEditor(form,model,n,catalog.refs,groupNames,(node,source)=>guard(()=>replace(node,source(),target)));
     } else if(custom && index) {
@@ -1322,17 +1367,16 @@ function renderSpriteContent(n) {
                 artworkResume = { nodeId: entry, edits };
                 try {
                     if (source === n.source) render();
-                    else await replace(n, source);
+                    else await replacePreview(n, source);
                     notice(entry + ' / ' + slot + ' の画像配置だけを元に戻しました。');
                 } finally { artworkResume = undefined; }
             }),
             goToSource: id => navigate(() => goToDefinition({ file: 'src/data/cardAppearance.ts', declaration: 'CARD_ARTWORK', entry: id, name: id })),
             report: error => dialog('カード画像プレビュー', error.message),
-            save: changes => guard(async () => {
+            registerPreview, prepare: changes => {
                 if (chosen() !== n || n.source !== sourceAtOpen) throw Error('フォームが変更されています。「下書きから再読込」してから調整してください。');
-                const source = updateCardArtworkSource(n, changes);
-                if (source !== n.source) await replace(n, source);
-            }),
+                return {...n,value:updateCardArtworkSource(n,changes)};
+            },
         }));
     }
     const spriteTab = isSpriteTab();
@@ -1356,7 +1400,9 @@ function renderSpriteContent(n) {
     if (!portrait) portraitDetailRequested = false;
     const alias = portrait && n.kind === 'string';
     const adjustmentId = entry;
-    if (portrait) Object.assign(values, portraitAdjustments.get(adjustmentId));
+    const retained=portrait && (alias ? portraitComparisons : portraitAdjustments).get(adjustmentId);
+    if(retained)Object.assign(values,snapshotPlacement(retained));
+    let syncDraft=alias ? ()=>portraitComparisons.set(adjustmentId,snapshotPlacement(values)) : undefined;
     const placementInputs = {};
     let anchorEditor, fullImageRect;
     let detailMode = false, detailView = {zoom: 1, x: 0, y: 0}, zoomInfo;
@@ -1364,7 +1410,7 @@ function renderSpriteContent(n) {
     let sizeSlider, restorePlacementButton, detailRestoreActions;
     const syncPlacement = patch => {
         Object.assign(values, patch);
-        portraitAdjustments.set(adjustmentId, snapshotPlacement(values));
+        syncDraft?.();
         anchorEditor?.sync();
         for (const [key, input] of Object.entries(placementInputs)) {
             input.value = values[key];
@@ -1534,7 +1580,7 @@ function renderSpriteContent(n) {
     }
     assets.value = values.source;
     if (portrait) { assets.disabled = true; assets.title = '画像は項目のファイル名で決まります。別画像を使う場合は左の項目名を変更してください。'; }
-    assets.onchange = () => { values.source = assets.value; image.src = `/asset?name=${encodeURIComponent(values.source)}`; };
+    assets.onchange = () => { values.source = assets.value; syncDraft?.(); image.src = `/asset?name=${encodeURIComponent(values.source)}`; };
     controls.append(assets);
     panel.append(controls);
     for (const key of [...positiveKeys, ...(portrait ? ['offsetX', 'offsetY'] : values.opaqueBounds ? ['bodyOffsetY'] : [])]) {
@@ -1549,9 +1595,9 @@ function renderSpriteContent(n) {
         input.oninput = () => {
             if (portrait) {
                 values[key] = input.value === '' ? NaN : Number(input.value);
-                portraitAdjustments.set(adjustmentId, snapshotPlacement(values));
                 if (sizeSlider && values.displayHeight > 0) { sizeSlider.max = Math.max(2000, values.displayHeight);sizeSlider.value = values.displayHeight; }
-            } else values[key] = Number(input.value);
+            } else values[key] = input.valueAsNumber;
+            syncDraft?.();
         };
         label.append(input);
         if (!portrait || key !== 'displayHeight') bindVisualRange(input,label,key);
@@ -1584,7 +1630,7 @@ function renderSpriteContent(n) {
         input.type = 'number';
         input.value = values.opaqueBounds[key];
         input.setAttribute('aria-label', `preview ${key}`);
-        input.oninput = () => values.opaqueBounds[key] = Number(input.value);
+        input.oninput = () => { values.opaqueBounds[key] = input.valueAsNumber; syncDraft?.(); };
         label.append(input);
         bindVisualRange(input,label,key);
         controls.append(label);
@@ -1594,18 +1640,37 @@ function renderSpriteContent(n) {
     panel.append(info);
     const action = element('div', undefined, 'controls');
     if (!portrait) action.append(button('再生 / 停止', () => { playing = !playing; }), button('次のコマ', () => { playing = false; spriteFrame++; }));
-    if (!alias) action.append(button('プレビュー値を下書きへ反映', async () => {
+    if (!alias) {
+        const submit=element('button','プレビュー値を下書きへ反映','primary');
+        const label=portrait?'キャラクター立ち絵':values.opaqueBounds?'敵スプライト':'演出素材';
+        if(portrait){
+            const original=snapshotPlacement(originalValues);
+            const local=previewDraft(label,()=>Number(portraitAdjustments.has(adjustmentId)),
+                ()=>new Map([[adjustmentId,portraitAdjustments.get(adjustmentId)]]),savePortraitBatch);
+            local.retained=true;
+            const syncButton=registerPreview(local,submit);
+            syncDraft=()=>{
+                const snapshot=snapshotPlacement(values);
+                const wasPending=portraitAdjustments.has(adjustmentId);
+                if(samePreviewValue(snapshot,original))portraitAdjustments.delete(adjustmentId);
+                else portraitAdjustments.set(adjustmentId,{...snapshot,originalSource:n.source});
+                if(wasPending!==portraitAdjustments.has(adjustmentId))updatePortraitPending();
+                syncButton();
+            };
+        }else syncDraft=registerPreview(previewDraft(label,()=>Number(!samePreviewValue(originalValues,values)),prepareSprite),submit);
+        action.append(submit);
+    }
+    function prepareSprite() {
         for (const key of positiveKeys)
             if (!(values[key] > 0 && Number.isFinite(values[key])))
                 throw Error(`${key} は正の数値を入力してください。`);
-        for (const key of portrait ? [] : ['frameWidth', 'frameHeight', 'frameCount']) if (!Number.isInteger(values[key])) throw Error(`${key} は整数を入力してください。`);
-        if (portrait && ['offsetX', 'offsetY'].some(key => !Number.isFinite(values[key] ?? 0))) throw Error('位置補正には有限の数値を入力してください。');
+        for (const key of ['frameWidth', 'frameHeight', 'frameCount']) if (!Number.isInteger(values[key])) throw Error(`${key} は整数を入力してください。`);
         if (!Number.isFinite(values.bodyOffsetY ?? 0) || Object.values(values.opaqueBounds ?? {}).some(v => !Number.isFinite(v))) throw Error('位置・不透明範囲には有限の数値を入力してください。');
         if (values.opaqueBounds && (values.opaqueBounds.left > values.opaqueBounds.right || values.opaqueBounds.top > values.opaqueBounds.bottom))
             throw Error('不透明領域の左右または上下が逆転しています。');
-        const source = portrait ? updatePortraitSource(n, originalValues, values) : updateSpriteSource(n, originalValues, values);
-        if (source !== n.source) await replace(n, source);
-    }, 'primary'));
+        const source = updateSpriteSource(n, originalValues, values);
+        return {...n,value:source};
+    }
     panel.append(action);
     box.append(panel);
     if (portraitDetailRequested) openDetailMode?.();
@@ -1831,7 +1896,7 @@ $('filemode').onclick = () => navigate(async () => { confirmCodeNavigation(); fu
 $('refresh').onclick = () => guard(async () => { confirmLeavingPreview();confirmCodeNavigation();const targetFile = file;catalog = await api('refresh', {});session.models.clear();const result = await api('file?file=' + encodeURIComponent(targetFile));session.remember(result);if (file === targetFile) {model = result;focused = null;render();}else renderTabs();notice('最新の定義・参照先・画像を取得しました。下書きは保持しています。'); });
 $('validate').onclick = () => guard(async () => { requireCodeSynced(); notice('本体の型定義で確認しています…'); const r = await api('validate', {}); dialog(r.diagnostics.length ? '型チェック結果' : '型チェック成功', r.diagnostics.map(d => `${d.file}:${d.line} TS${d.code}\n${d.message}`).join('\n\n') || 'TypeScriptエラーはありません。', r.diagnostics); });
 const applyDrafts = build => guard(async () => { const invalid = [...document.querySelectorAll('#form input[type=number]')].find(input => input.value === '' || input.validity.badInput || !Number.isFinite(Number(input.value))); if (invalid) throw Error(`${invalid.getAttribute('aria-label')} の数値入力を確認してください。本体は変更していません。`); requireCodeSynced(); notice(build ? '入力を確認し、バックアップ・適用・ビルドを実行します…' : 'バックアップを保存し、ビルド・全体整合チェックを省略して適用します…'); $('apply').disabled = true; try {
-    const r = await applyEditorDrafts(activeStudio, replace, api, build);
+    const r = await applyEditorDrafts(session.preview, replacePreview, api, build, session.retained);
     if (r.ok) { for (const tab of catalog.files) { tab.dirty = false;tab.conflict = false; } model.base = model.source;model.marks=[];refreshDraftBadges([]);for (const cached of session.models.values()) {cached.base = cached.source;cached.marks=[];} }
     renderAfterWrite();
     notice(r.ok ? '本体ソースへの適用が完了しました。' : '適用に失敗しました。入力内容とログから修正できます。', !r.ok);
@@ -1850,15 +1915,17 @@ $('build').onclick = () => guard(async () => {
 });
 $('discard').onclick = () => guard(async () => {
     const targetFile = file;
-    if (!confirm(targetFile + ' のツール内の下書きを破棄し、現在の本体ソースを読み込みますか？')) return;
+    const pending = targetFile===portraitFile ? portraitAdjustments.size : hasPreviewChanges(session.preview);
+    if (!confirm(targetFile + ' のツール内の下書き'+(pending?'と未保存の調整':'')+'を破棄し、現在の本体ソースを読み込みますか？')) return;
     catalog = await api('discard', { file: targetFile });session.models.delete(targetFile);
+    if(targetFile===portraitFile){portraitAdjustments.clear();portraitComparisons.clear();updatePortraitPending();}
     for (const k of Object.keys(localStorage)) if (k.startsWith('stts-code:' + targetFile + ':')) localStorage.removeItem(k);
     for (const [node, failure] of failedLiterals) if (failure.file === targetFile) failedLiterals.delete(node);
     if (file === targetFile) await load(targetFile, { preserveSelection: true });else renderTabs();
 }, true);
 $('close-dialog').onclick = () => $('dialog').close();
 $('copy-log').onclick = () => guard(async () => { await navigator.clipboard.writeText($('dialog-log').textContent); notice('コピーしました。'); }, true);
-window.addEventListener('beforeunload', event => { if (codeDirty || busy || pendingLiterals || failedLiterals.size || activeStudio?.pendingDraft?.()) {
+window.addEventListener('beforeunload', event => { if (codeDirty || busy || pendingLiterals || failedLiterals.size || hasPreviewChanges(session.preview) || [...session.retained].some(hasPreviewChanges)) {
     event.preventDefault();
     event.returnValue = '';
 } });

@@ -3,6 +3,7 @@ import {reactionStyles} from './reaction-labels.js';
 import {literal} from './sprite-values.js';
 import {child} from './conversation-fields.js';
 import {sourceValue} from './source-format.js';
+import {previewDraft} from './editor-session.js';
 import {draftBadge} from './draft-badge.js';
 import {numericPolicy} from './field-policy.js';
 
@@ -178,11 +179,8 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
     const current=()=>patches[id()]??source[style][mode];
     const nav=el('div','','cv-line'),variants=el('div','','cv-line'),form=el('div'),buttons=el('div','','cv-line');
     const samples=el('div','','cv-line'),text=el('textarea'),canvas=el('canvas','','rx-board'),status=el('div','','rx-help'),range=el('small'),rows=el('div','', 'rx-lines');
-    const pendingDraft=()=>shapeDraft(o.model.source,root,patches,uiNode,ui);
-    const apply=button('下書きへ反映',()=>{
-        const draft=pendingDraft();
-        if(draft)o.write(draft,()=>draft.value);
-    });
+    const apply=button('下書きへ反映');
+    const changedShared=()=>Object.keys(sharedKeys).filter(key=>ui[key]!==original(key)).length;
     const undo=button('この種類の変更を取り消す',()=>{delete patches[id()];refresh();});
     const reset=button('この種類を初期形状に戻す',()=>{patches[id()]={};refresh();});
     text.rows=2;text.value=pos.sample??examples[1];text.setAttribute('aria-label','確認する本文');
@@ -200,6 +198,9 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
     const sharedControls=new Map();
     let syncFollow;
     const original=key=>child(uiNode,key).value;
+    const syncDraft=o.registerPreview(previewDraft('形状・しっぽ',
+        ()=>Object.keys(patches).length+changedShared(),
+        ()=>shapeDraft(o.model.source,root,patches,uiNode,ui)),apply);
     const undoShared=button('共通値だけ戻す',()=>{
         for(const key of sharedControls.keys())ui[key]=original(key);
         syncShared();draw();sync();
@@ -265,16 +266,15 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
         if(JSON.stringify(patches[id()])===JSON.stringify(source[style][mode]))delete patches[id()];
         const reset=form.querySelector('[data-reset-length]');
         if(reset)reset.disabled=current()[reset.dataset.resetLength]==null;
-        const changed=Object.keys(sharedKeys).filter(key=>ui[key]!==original(key)).length;
+        const changed=changedShared();
         undoShared.disabled=!changed;
-        const count=Object.keys(patches).length+changed;
+        syncDraft();
         sharedMark.textContent=changed?'（共通値 未保存）':'';
         const hasTail=mode==='speech'?g?.tail:g?.dots.length;
         sharedInfo.textContent=!hasTail?'この形状に追尾するしっぽはありません。':
             current().follow!=null?'この'+(mode==='speech'?'台詞':'思考')+'は固有値 '+current().follow+'% を優先中です。':
             '自動追尾は'+(mode==='speech'?'台詞':'思考')+'の共通値を使用します。';
         for(const [key,control] of sharedControls)control.box.classList.toggle('is-preview',followMode(key)===mode);
-        apply.disabled=!count;apply.textContent=count?'下書きへ反映（未保存 '+count+'件）':'下書きへ反映';
         undo.disabled=!patches[id()];
     }
     function refresh(){
@@ -514,5 +514,5 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
         if(disposed)return;
         art=module;layers=art.reactionLayers();refresh();
     }).catch(e=>{status.textContent='形状を読み込めません。'+e.message;});
-    return {position:location,update:refresh,pendingDraft,dispose(){disposed=true;cancelAnimationFrame(raf);}};
+    return {position:location,update:refresh,dispose(){disposed=true;cancelAnimationFrame(raf);}};
 }

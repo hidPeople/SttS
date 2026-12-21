@@ -40,7 +40,7 @@ export function createBackgroundFrames(root, api, changed=()=>{}) {
             const own = current(e);
             e.button.hidden = !(e.label + ' ' + e.file).toLowerCase().includes(query);
             e.button.classList.toggle('chosen', e === selected);
-            e.badge.textContent = (drafts.has(e.key) ? '● ' : '') +
+            e.badge.textContent = (drafts.has(e.key) ? '未保存 · ' : '') +
                 (!own ? '共通' : own.mode === 'crop' ? '切取 ' + own.position + '%' : '変形');
         }
         for (const section of items.children) section.hidden = !section.querySelector('button:not([hidden])');
@@ -104,7 +104,7 @@ export function createBackgroundFrames(root, api, changed=()=>{}) {
     function change(setting) {
         if (JSON.stringify(setting) === JSON.stringify(saved(selected))) drafts.delete(selected.key);
         else drafts.set(selected.key, setting);
-        ui('message').textContent = drafts.size ? '● 未保存の設定が ' + drafts.size + ' 件あります。保存は選択中の1件のみです。' : '保存値と一致しています。';
+        ui('message').textContent = drafts.size ? '未保存の設定が ' + drafts.size + ' 件あります。保存は選択中の1件のみです。' : '保存値と一致しています。';
         render();
     }
     for (const b of modes) b.onclick = () => {

@@ -16,8 +16,8 @@ export const REACTION_UI = {
   thoughtFollow: 100, // M方向への自動追尾（%）。各形状の follow があれば優先
   speechFollow: 100,
   thoughtLength: 100, // 思考の2区間全体の長さ（%）
-  bodyToMiddle: 24, // 本体基準から中丸の中心まで（px）
-  middleToSmall: 21, // 中丸と小丸の中心間（px）
+  bodyToMiddle: 28, // 本体基準から中丸の中心まで（px）
+  middleToSmall: 22, // 中丸と小丸の中心間（px）
   speechLength: 34, // 台詞の基準長（px）。各デザインの元の長さに対して34からの差分を加算。
   touchHeartFrom: 3,
   head: 'cloud' as ReactionBubble,
@@ -27,10 +27,10 @@ export const REACTION_UI = {
 
 // Empty overrides retain the original artwork and text-dependent proportions.
 export const REACTION_SHAPES: ReactionShapes = {
-  cloud: { thought: { swell: 8 }, speech: { upper: -10, lower: 15 } },
-  wing: { thought: { swell: 9, height: -3 }, speech: { height: -6 } },
+  cloud: { thought: { swell: 8, dots: [{ radius: 6.4, x: 44.4, y: 15, aspect: 1, delay: 0 }, { radius: 10.5, x: 66.5, y: 5, aspect: 1, delay: 50 }] }, speech: { upper: -10, lower: 15 } },
+  wing: { thought: { swell: 9, height: -3, dots: [{ radius: 6.4, x: 42.4, y: 15, aspect: 1, delay: 0 }, { radius: 10.5, x: 65.5, y: 5, aspect: 1, delay: 50 }] }, speech: { height: -6 } },
   milk: { thought: {}, speech: { upper: -10, lower: 15 } },
-  heart: { thought: { height: -8, textX: 0, textY: 3 }, speech: { height: -8, width: -12 } },
+  heart: { thought: { height: -8, textX: 0, textY: 3, dots: [{ radius: 6.4, x: 47.4, y: 15, aspect: 1, delay: 0 }, { radius: 10.5, x: 70.5, y: 5, aspect: 1, delay: 50 }] }, speech: { height: -8, width: -12 } },
   honey: { thought: { height: -6 }, speech: { height: -4 } },
   memo: { thought: {}, speech: {} },
   pant: { thought: { height: -6, swell: 9 }, speech: { upper: -10 } },

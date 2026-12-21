@@ -24,6 +24,27 @@ export function previousPortraitAnchors(id, model, adjustments = new Map()) {
   };
   return {id: previous, values: snapshotPortraitAnchors(read(previous))};
 }
+// Each retained preview is tied to the source it was based on. Check the
+// whole batch before writing so a stale or invalid portrait cannot be skipped.
+export function portraitDraftSource(model, changes) {
+  const entries=model.declarations.find(d=>d.name==='CHARACTER_PORTRAITS').node.entries;
+  const nodes=new Map(entries.map(e=>[e.key,e.node]));
+  const edits=[];
+  for(const [id,values] of changes) {
+    const node=nodes.get(id);
+    if(!node || node.kind!=='object' || node.source!==values.originalSource)
+      throw Error(id+' の定義が変更されたため保存を中止しました。立ち絵の調整を確認してください。');
+    if(!Number.isFinite(values.displayHeight)||values.displayHeight<=0||
+       !Number.isFinite(values.offsetX??0)||!Number.isFinite(values.offsetY??0))
+      throw Error(id+' の表示高さと位置補正を確認してください。');
+    const source=updatePortraitSource(node,portraitValues(id,model),values);
+    edits.push({node,source});
+  }
+  let source=model.source;
+  for(const e of edits.sort((a,b)=>b.node.start-a.node.start))
+    source=source.slice(0,e.node.start)+e.source+source.slice(e.node.end);
+  return source;
+}
 export function validatePortraitPoints(values) {
   for (const [key, point] of [...Object.entries(values.epPoints ?? {}), ['sigilPoint', values.sigilPoint]]) {
     if (point === undefined) continue;

@@ -1,3 +1,4 @@
+import {previewDraft,samePreviewValue} from './editor-session.js';
 import {draftBadge} from './draft-badge.js';
 import { literal } from './sprite-values.js';
 import { bindVisualRange, syncVisualRange } from './visual-range.js';
@@ -11,11 +12,11 @@ const el = (tag, text) => { const node = document.createElement(tag); if (text !
 const css = n => '#' + n.toString(16).padStart(6, '0');
 const selectedSlots = new Map();
 export const artworkPosition=id=>selectedSlots.get(id)??'normal';
-export function createCardArtworkEditor({ position,changedPage=()=>{},cardId, node, catalog, api, save, discard, pending, refresh, report, goToSource }) {
+export function createCardArtworkEditor({ position,changedPage=()=>{},cardId, node, catalog, api, registerPreview, prepare, discard, pending, refresh, report, goToSource }) {
   const readOnly = node.kind === 'string';
   const panel = el('div'); panel.className = 'preview card-artwork-editor';
   panel.append(el('h3', 'カード画像の配置'));
-  const hint = el('p', readOnly ? '参照元の画像・配置を表示します。配置を変える場合は下の参照元リンクから編集してください。' : '左のつまみでサイズ、下のつまみで回転、画像のドラッグで位置を調整できます。数値欄の空欄は自動値。プレビュー値を下書きへ反映してから「本体へ適用・ビルド」で保存します。'); hint.className = 'hint'; panel.append(hint);
+  const hint = el('p', readOnly ? '参照元の画像・配置を表示します。配置を変える場合は下の参照元リンクから編集してください。' : '左のつまみでサイズ、下のつまみで回転、画像のドラッグで位置を調整できます。数値欄の空欄は自動値。上部の適用ボタンでも、このカードの全区分の調整をまとめて保存します。'); hint.className = 'hint'; panel.append(hint);
   // History is recorded before the preview request completes.
   if(position)selectedSlots.set(cardId,position);
   let selected = 'normal';
@@ -59,7 +60,15 @@ export function createCardArtworkEditor({ position,changedPage=()=>{},cardId, no
   const modeHint = el('p'); modeHint.className = 'hint'; panel.append(modeHint);
   let defaults = {};
   let config, values = {}, image, imageVersion = 0, overlays = true, drag;
-  function changed() { edits.set(selected, { ...values }); showSlots(); draw(); }
+  // Snapshot once per slot selection. Dragging only compares the edited fields.
+  let initial = {};
+  function changed() {
+    const wasPending=edits.has(selected);
+    if(samePreviewValue(initial,values))edits.delete(selected);
+    else edits.set(selected,{...values});
+    if(wasPending!==edits.has(selected)){syncDraft?.();showSlots();}
+    draw();
+  }
   function sync() { mode.value = values.edgeMode ?? 'shrink'; for (const [key, input] of inputs) input.value = values[key] ?? ''; flip.checked = !!values.flipX; }
   for (const key of artworkNumberKeys) {
     const label = el('label', captions[key]), input = el('input'); input.type = 'number'; input.step = String(artworkStep(key)); input.placeholder = '自動'; input.setAttribute('aria-label', `card artwork ${key}`);
@@ -107,7 +116,11 @@ export function createCardArtworkEditor({ position,changedPage=()=>{},cardId, no
   show.onchange = () => { overlays = show.checked; draw(); }; showLabel.prepend(show); panel.append(showLabel);
   const actions = el('div'); actions.className = 'controls';
   const apply = el('button', 'プレビュー値を下書きへ反映'); apply.className = 'primary'; apply.title = '変更した戦闘区分の配置だけを下書きへ保存します。本体ソースはまだ変更しません。';
-  apply.onclick = () => { try { for (const input of inputs.values()) if (input.validity.badInput) throw Error('数値欄を確認してください。'); for (const v of edits.values()) validateArtworkValues(v); save(edits); } catch (error) { report(error); } };
+  const syncDraft = !readOnly ? registerPreview(previewDraft('カード画像の配置',()=>edits.size,()=>{
+    for(const input of inputs.values())if(input.validity.badInput)throw Error('数値欄を確認してください。');
+    for(const v of edits.values())validateArtworkValues(v);
+    return prepare(edits);
+  }),apply) : undefined;
   const reset = el('button', 'この画像の下書きを破棄');
   reset.disabled = true;
   reset.title = '選択中の戦闘区分・部位だけ、本体へ適用済みの配置に戻します。ほかの画像の調整は保持します。';
@@ -118,7 +131,9 @@ export function createCardArtworkEditor({ position,changedPage=()=>{},cardId, no
     remaining.delete(slot);
     discard(slot, config.originalSlots, remaining);
   };
-  const reload = el('button', '下書きから再読込'); reload.title = 'フォームで変更した値を読み直します。このカードの全区分の未反映のプレビュー調整を破棄します。保存済みの下書きは残ります。'; reload.onclick = refresh;
+  const reload = el('button', '下書きから再読込'); reload.title = 'フォームで変更した値を読み直します。このカードの全区分の未反映のプレビュー調整を破棄します。保存済みの下書きは残ります。'; reload.onclick = () => {
+    if(!edits.size||confirm('このカードの未保存の調整を破棄して下書きから再読込しますか？'))refresh();
+  };
   if (!readOnly) actions.append(apply);
   actions.append(reload); if (!readOnly) actions.append(reset); panel.append(actions);
   function choose() {
@@ -128,7 +143,7 @@ export function createCardArtworkEditor({ position,changedPage=()=>{},cardId, no
     const fallback = candidates.find(candidate => (catalog.imageFiles ?? []).includes('card/' + candidate.file));
     // An alias preview shows the same normal fallback as the game, without editing the alias.
     if (readOnly && fallback) slot = fallback;
-    const initial = readOnly ? config?.artworkSettings[slot.slot] ?? {} : literal(node.entries.find(e => e.key === selected)?.node) ?? {};
+    initial = readOnly ? config?.artworkSettings[slot.slot] ?? {} : literal(node.entries?.find(e=>e.key===selected)?.node)??{};
     values = { ...(edits.get(selected) ?? initial) }; sync(); image = undefined;
     const file = slot.file, version = ++imageVersion;
     if (!(catalog.imageFiles ?? []).includes('card/' + file)) {

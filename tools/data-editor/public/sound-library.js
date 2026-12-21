@@ -1,3 +1,5 @@
+import {previewDraft,samePreviewValue} from './editor-session.js';
+import {draftBadge} from './draft-badge.js';
 import { literal } from './sprite-values.js';
 import { patchFields } from './conversation-fields.js';
 
@@ -101,7 +103,7 @@ export function editSound(model,id,files,gain) {
     return source;
 }
 
-export function soundEditor(host,model,catalog,entry,save,refresh,changeEntry=(_,select)=>select()) {
+export function soundEditor(host,model,catalog,entry,{save,refresh,changeEntry,navigate,registerPreview}) {
     const table=soundTable(model), all=(catalog.seFiles??[]).map(x=>x.slice(0,-4));
     const registered=new Set(Object.values(table).flatMap(s=>s.files));
     const node=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
@@ -126,6 +128,23 @@ export function soundEditor(host,model,catalog,entry,save,refresh,changeEntry=(_
             stop=playClips([{buffer,gain:level}]);
         }catch{if(key===ticket)note.textContent=file+' を再生できません。';}
     }
+    const submit=btn('下書きに反映');
+    submit.className='primary';
+    const syncDraft=registerPreview(previewDraft('効果音の登録・編集',()=>Number(
+        id.value!==active || gain.valueAsNumber!==(table[active]?.mix.gain??1) ||
+        !samePreviewValue(selected,table[active]?.files??[])
+    ),()=>{
+        if(!active && Object.hasOwn(table,id.value))throw Error('既に登録済みのIDです。');
+        if(selected.some(name=>!all.includes(name)))throw Error('素材が見つかりません。再読込してください。');
+        return {id:id.value,value:editSound(model,id.value,selected,gain.valueAsNumber)};
+    },save),submit);
+    id.oninput=gain.oninput=syncDraft;
+    const definition=name=>model.declarations.find(d=>d.name===name)?.node.entries??[];
+    const savedNodes=new Map();
+    for(const e of [...definition('SE_FILES'),...definition('SE_MIX')]){
+        if(!savedNodes.has(e.key))savedNodes.set(e.key,[]);
+        savedNodes.get(e.key).push(e.node);
+    }
     function pick(key='',file) {
         silence(); active=key;
         id.disabled=!!key;id.value=key;gain.value=table[key]?.mix.gain??1;
@@ -135,18 +154,13 @@ export function soundEditor(host,model,catalog,entry,save,refresh,changeEntry=(_
     function draw() {
         const title=line(),tools=line();
         title.append(node('strong',active?'登録内容を編集':'新しい効果音を登録'),id,'音量倍率',gain);
-        const submit=btn('下書きに反映',()=>{
-            if(!active && Object.hasOwn(table,id.value)) {note.textContent='既に登録済みのIDです。';return;}
-            if(selected.some(name=>!all.includes(name))){note.textContent='素材が見つかりません。再読込してください。';return;}
-            save(()=>editSound(model,id.value,selected,gain.valueAsNumber),id.value);
-        });
-        submit.className='primary';
+        syncDraft();
         tools.append(btn('▶ 試聴',()=>{if(selected.length)listen(selected[Math.floor(Math.random()*selected.length)],gain.valueAsNumber);}),btn('停止',silence),submit,note);
         editor.replaceChildren(title,node('small','候補が複数あるときは再生ごとに1件を等確率で選択します。音量は1で原音。'),tools);
         for(const [i,f] of selected.entries()){
             const row=line(),field=node('select');field.dataset.media='se-file';field.addEventListener('media-open',silence);
             for(const x of new Set([f,...all]))field.append(new Option(x+(all.includes(x)?'':'（ファイルなし）'),x));
-            field.onchange=()=>{selected[i]=field.value;};
+            field.onchange=()=>{selected[i]=field.value;syncDraft();};
             row.append('候補 '+(i+1),field,btn('▶',()=>listen(selected[i],gain.valueAsNumber)),btn('外す',()=>{selected.splice(i,1);draw();}));
             editor.append(row);
         }
@@ -161,13 +175,13 @@ export function soundEditor(host,model,catalog,entry,save,refresh,changeEntry=(_
             const row=line();
             if(key&&active===key)row.classList.add('current');
             row.append(btn('▶',()=>{if(files.length)listen(files[Math.floor(Math.random()*files.length)],mix.gain??1);}),
-                btn(key||files[0],()=>key?changeEntry(key,()=>pick(key)):pick(key,files[0])),node('small',key?'×'+(mix.gain??1)+'   '+files.join(' / '):registered.has(files[0])?'登録済み':'未登録'));
+                draftBadge(btn(key||files[0],()=>key?changeEntry(key,()=>pick(key)):navigate(()=>pick(key,files[0]))),...savedNodes.get(key)??[]),node('small',key?'×'+(mix.gain??1)+'   '+files.join(' / '):registered.has(files[0])?'登録済み':'未登録'));
             if(!key)row.append(btn('＋ 候補に追加',()=>{if(!selected.includes(files[0]))selected.push(files[0]);draw();}));
             list.append(row);
         }
         if(!list.childElementCount)list.append(node('p','該当する音源がありません。'));
     }
-    head.append(filter,search,btn('＋ 新規登録',()=>{pick();filter.selectedIndex=1;search.value='';rows();}),btn('素材を再読込',refresh));
+    head.append(filter,search,btn('＋ 新規登録',()=>navigate(()=>{pick();filter.selectedIndex=1;search.value='';rows();})),btn('素材を再読込',refresh));
     search.oninput=filter.onchange=rows;
     host.append(editor,node('p','assets/se に MP3 を置いて素材を再読込。素材名で新規登録、＋ で編集中の候補に追加できます。'),head,list);
     pick(entry||'');

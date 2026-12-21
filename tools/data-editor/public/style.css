@@ -125,7 +125,7 @@ main.checker-mode{grid-template-columns:215px minmax(0,1fr)}.checker-mode .code-
 .voice-sidebar {height:calc(100vh - 177px);min-height:300px;position:sticky;top:0}
 .voice-sidebar .entry {width:100%;margin-left:0}
 .voice-sidebar .entry[hidden] {display:none}
-.voice-sidebar .dirty::after {content:" ●";color:var(--accent)}
+.voice-sidebar .dirty::before {content:"未保存 ";color:var(--accent)}
 .voice-content {min-width:0;padding:16px clamp(12px,2vw,28px) 36px}
 #voice-review fieldset {border:0;padding:0;margin:0;min-width:0}
 .voice-heading,.voice-controls,.voice-scale {display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
@@ -257,7 +257,7 @@ main.checker-mode{grid-template-columns:215px minmax(0,1fr)}.checker-mode .code-
 
 .artwork-slots{position:relative;display:flex;gap:6px;max-width:100%;overflow-x:auto;padding:2px 0 7px;scrollbar-width:thin}
 .artwork-slots button{flex:none;white-space:nowrap}
-.artwork-slots .pending::after{content:" •";color:#ffb969}
+.artwork-slots .pending::after{content:" 未保存";color:#ffb969}
 
 .page-search{position:relative;flex:1 1 200px;max-width:440px;margin:0 16px 0 auto;min-width:150px}
 body>header{flex-wrap:wrap;row-gap:8px;column-gap:12px}
