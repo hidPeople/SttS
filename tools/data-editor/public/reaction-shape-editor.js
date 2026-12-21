@@ -19,14 +19,15 @@ const names={width:'左右の余白',height:'上下の余白',textX:'文字 X',t
     x:'中心 X',y:'中心 Y',radius:'半径',aspect:'縦倍率',delay:'出始め %',duration:'登場時間 ms'};
 const baseKeys=['width','height','textX','textY','duration'];
 export const lengthKeys=['thoughtLength','bodyToMiddle','middleToSmall','speechLength'];
-export const transparencyKeys=['thoughtTransparency','speechTransparency'];
-export const transparencyHint='文字・本体・しっぽ・装飾をまとめて透かします。0%で不透明、100%で非表示です。';
+export const transparencyKeys=['thoughtTransparency','speechTransparency','thoughtTextTransparency','speechTextTransparency'];
+export const transparencyHint='枠は本体・しっぽ・装飾をまとめて透かし、文字は別に設定します。0%で不透明、100%で非表示です。';
 const sharedKeys={thoughtFollow:'思考の追尾',speechFollow:'台詞の追尾',
-    thoughtTransparency:'思考の透明度',speechTransparency:'台詞の透明度',
+    thoughtTransparency:'思考の枠',speechTransparency:'台詞の枠',
+    thoughtTextTransparency:'思考の文字',speechTextTransparency:'台詞の文字',
     thoughtLength:'思考全体',bodyToMiddle:'本体 → 中丸',middleToSmall:'中丸 → 小丸',speechLength:'台詞の基準長',
     touchGap:'部位との間隔',enemyLimit:'右位置上限'};
-export const followMode=key=>key==='speechFollow'||key==='speechTransparency'||key==='speechLength'?'speech':
-    key==='thoughtFollow'||key==='thoughtTransparency'||lengthKeys.includes(key)?'thought':undefined;
+export const followMode=key=>key==='speechFollow'||key==='speechTransparency'||key==='speechTextTransparency'||key==='speechLength'?'speech':
+    key==='thoughtFollow'||key==='thoughtTransparency'||key==='thoughtTextTransparency'||lengthKeys.includes(key)?'thought':undefined;
 export const lengthHint='思考は丸の中心までの横幅に全体の倍率を掛けます。重なりや端の見切れを防ぐため、自動配置の間隔には限度があります。台詞は34pxで元の形。個別に決めた丸の配置・しっぽの長さが優先されます。';
 
 // Same scale in both editors. Preview each movement locally and commit only
@@ -345,7 +346,8 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
         form.append(family);
         for(const [key,title,sharedKey,hint] of [
             ['follow','自動追尾',g.speech?'speechFollow':'thoughtFollow','0%で元の位置、100%でM方向。'],
-            ['transparency','透明度',g.speech?'speechTransparency':'thoughtTransparency',transparencyHint],
+            ['transparency','枠の透明度',g.speech?'speechTransparency':'thoughtTransparency','本体・しっぽ・装飾のみ透かします。'],
+            ['textTransparency','文字の透明度',g.speech?'speechTextTransparency':'thoughtTextTransparency','0%で文字は不透明、100%で非表示です。'],
         ]){
             if(key==='follow'&&!g.tail&&g.speech)continue;
             const box=el('section'),line=el('div','','cv-line'),label=el('label'),own=el('input'),slider=el('input'),num=el('input');
@@ -358,7 +360,7 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
             own.type='checkbox';own.checked=current()[key]!=null;
             label.append(own,' 固有値');
             slider.type='range';num.type='number';num.setAttribute('aria-label',title+'（%）');
-            slider.setAttribute('aria-label',key==='follow'?'自動追尾の重み':'吹き出しの透明度');
+            slider.setAttribute('aria-label',key==='follow'?'自動追尾の重み':title);
             for(const control of [slider,num]){
                 control.min=0;control.max=100;control.step=1;
                 if(own.checked)control.value=clamp(current()[key],[0,100]);

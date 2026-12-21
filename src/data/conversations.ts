@@ -46,7 +46,7 @@ export interface ConversationPage {
   heartbeat?: ConversationHeartbeat; // 背景の鼓動。拡大・ぼかし・周辺光を他の演出と合成。
   pageMotion?: ConversationMotion; // 呼吸やランダムな振動。ページ送りで終了。
   pageFlash?: ConversationTint; // 戦闘と同じ乗算色の点滅。
-  backgroundTransition?: ConversationBackgroundTransition; // 省略時は背景画像が変わるとクロスフェード。指定時は同じ画像でも実行。初回・空欄は対象外。
+  backgroundTransition?: ConversationBackgroundTransition; // 省略時は背景画像が変わるとクロスフェード。同じ画像でも指定可。戦闘会話の先頭・背景なしでは戦闘画面を使用。
 }
 
 export interface DefeatStatusApplication extends StatusApplication {

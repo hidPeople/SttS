@@ -33,6 +33,10 @@ test('transition automatic, explicit, no background and first-page rules match p
     const page={background:'event/cg.png',backgroundTransition:{type:'flash',duration:800}};
     assert.equal(transitionFor(undefined,page).type,'cut');
     assert.equal(transitionFor({},page).type,'cut');
+    const battlePage={background:'',backgroundTransition:{type:'faint',textDelayMs:1400}};
+    assert.deepEqual(transitionFor({},battlePage,true),battlePage.backgroundTransition);
+    assert.deepEqual(transitionFor(undefined,battlePage),{type:'cut',textDelayMs:1400});
+    assert.equal(transitionFor({}, {background:''},true).type,'cut');
     assert.equal(transitionFor(page,page).type,'flash');
     assert.equal(transitionFor(page,{background:page.background}).type,'cut');
     assert.equal(transitionFor(page,{background:'event/new.png'}).type,'crossfade');

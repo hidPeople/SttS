@@ -75,7 +75,7 @@ export class TutorialTips {
   }
 
   /** Pause the caller until dismissal; wait for settings/other modals to close before opening. */
-  showEvent(event: TutorialTipEvent, enemyIndex: number): Promise<void> {
+  showEvent(event: TutorialTipEvent, enemyIndex?: number): Promise<void> {
     const match = this.runtime.eventMatch(event, this.host.snapshot(), enemyIndex);
     if (!match) return Promise.resolve();
     return new Promise(resolve => { this.pendingEvent = { match, resolve }; this.check(); });

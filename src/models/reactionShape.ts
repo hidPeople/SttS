@@ -9,6 +9,7 @@ export interface ReactionShape {
   dots?: ThoughtDot[];
   follow?: number;
   transparency?: number;
+  textTransparency?: number;
   fill?: string; edge?: string; ink?: string;
   duration?: number;
 }
@@ -18,10 +19,10 @@ export const bounded = (v:number|undefined, min:number, max:number, fallback:num
 
 // Coordinates are local to the 240px reaction strip. The dots precede the body at x=90.
 export type ReactionLengths = { thoughtLength?:number; bodyToMiddle?:number; middleToSmall?:number; speechLength?:number };
-export type ReactionAppearance = ReactionLengths & { thoughtTransparency?:number; speechTransparency?:number };
-export function reactionAlpha(speech:boolean, shape:ReactionShape={}, defaults:ReactionAppearance={}) {
-  const shared=speech?defaults.speechTransparency:defaults.thoughtTransparency;
-  return (100-bounded(shape.transparency,0,100,bounded(shared,0,100,0)))/100;
+export type ReactionAppearance = ReactionLengths & { thoughtTransparency?:number; speechTransparency?:number; thoughtTextTransparency?:number; speechTextTransparency?:number };
+export function reactionAlpha(speech:boolean, shape:ReactionShape={}, defaults:ReactionAppearance={}, text=false) {
+  const shared=text ? (speech?defaults.speechTextTransparency:defaults.thoughtTextTransparency) : speech?defaults.speechTransparency:defaults.thoughtTransparency;
+  return (100-bounded(text?shape.textTransparency:shape.transparency,0,100,bounded(shared,0,100,0)))/100;
 }
 export function thoughtDots(i:number, dots?:ThoughtDot[], lengths:ReactionLengths={}) {
   const ratio=bounded(lengths.thoughtLength,50,150,100)/100;
@@ -38,7 +39,7 @@ export function thoughtDots(i:number, dots?:ThoughtDot[], lengths:ReactionLength
 
 // Shared by the painter, hit testing and the editor. Distances are deltas from
 // a text-sized frame. No value here feeds back into the line breaker.
-export function reactionGeometry(i:number, speech:boolean, rows:number, font:number, lineWidth:number, input:ReactionShape={}, lengths:ReactionLengths={}) {
+export function reactionGeometry(i:number, speech:boolean, rows:number, font:number, lineWidth:number, input:ReactionShape={}, lengths:ReactionAppearance={}) {
   const tired=i>=6;
   const baseW=tired?Math.max(78,lineWidth/2+39):Math.max(77,lineWidth/2+33);
   const baseH=tired?rows*.66*font+27:Math.max(44,font*rows*.66+23);
@@ -73,7 +74,7 @@ export function reactionGeometry(i:number, speech:boolean, rows:number, font:num
   const duration=limit('duration',input.duration,100,2500,[330,335,395,550,330,450][i]??1190);
   const dotStroke=1.9;
   const strokeWidth=[2,3.5,3,3.5,4.5,1,2,0,8,4.5][i];
-  return {style:i,strokeWidth,dotStroke,speech,a,b,w,h,half,width,height,outline,tail,originalTail,upper,lower,length,tip:lift,curve,cornerX,cornerY,lobes,swell,
+  return {bodyAlpha:reactionAlpha(speech,input,lengths),textAlpha:reactionAlpha(speech,input,lengths,true),style:i,strokeWidth,dotStroke,speech,a,b,w,h,half,width,height,outline,tail,originalTail,upper,lower,length,tip:lift,curve,cornerX,cornerY,lobes,swell,
     textX:cx,textY:cy,duration,ranges,dots:thoughtDots(i,input.dots,lengths),input};
 }
 export type BubbleGeometry = ReturnType<typeof reactionGeometry>;

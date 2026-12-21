@@ -49,8 +49,12 @@ export function editPages(list, index, action, source) {
     return {next,source:arraySource(items,list,source)};
 }
 
-export function transitionFor(before, page) {
-    if (!before?.background || !page.background) return {type:'cut'};
+export function transitionFor(before, page, battle=false) {
+    if (battle && page.backgroundTransition) return page.backgroundTransition;
+    if (!before?.background || !page.background) {
+        const textDelayMs=page.backgroundTransition?.textDelayMs;
+        return textDelayMs==null?{type:'cut'}:{type:'cut',textDelayMs};
+    }
     return page.backgroundTransition ?? {type:before.background === page.background ? 'cut' : 'crossfade'};
 }
 export const transitions = { cut:'即時切り替え', crossfade:'クロスフェード', flash:'白フラッシュ', radial:'中心から広がる', pageTurn:'ページめくり', fade:'暗転', blink:'まばたき', jaggedPan:'ギザギザの上昇パン', wake:'目覚め', faint:'意識消失（ぼかし暗転）', rewind:'時戻し（時計）' };

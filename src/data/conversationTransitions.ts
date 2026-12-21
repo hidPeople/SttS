@@ -7,6 +7,7 @@ export interface ConversationBackgroundTransition {
   shakePattern?: 'smooth' | 'horizontal' | 'tremble' | 'bounce'; // 上下振動の軌道。省略時は従来の滑らかな振動。
   shakeStartMs?: number; // 切り替え開始から振動開始まで。省略時0。
   shakeDurationMs?: number; // 振動の長さ。省略または0なら振動なし。
+  textDelayMs?: number; // ページ開始から本文を表示するまで。指定時はshowTextより優先。
   showText?: boolean; // 切り替え中も次ページのテキストを表示する。省略時true。
   originX?: number; // radialの中心X。0=左端、1=右端。
   originY?: number; // radialの中心Y。0=上端、1=下端。

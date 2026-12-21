@@ -23,6 +23,23 @@ test('drain event is never polled and is shown once per tutorial with the trigge
  assert.equal(match.enemyIndex,2);assert.equal(match.page.position.anchor,'enemy');
  r.markShown(match.definition.id);assert.equal(r.eventMatch('enemyOrgasmDrain',snapshot,1),undefined);
 });
+test('portrait taps share one saved five-step sequence across the first two prologue turns',()=>{
+ const r=new TutorialTipRuntime(TUTORIAL_TIPS);
+ assert.equal(r.eventMatch('portraitTouch',{...snapshot,battleId:'normal'}),undefined);
+ assert.equal(r.eventMatch('portraitTouch',{...snapshot,turn:3}),undefined);
+ const tap=(runtime,turn,i)=>{
+   const match=runtime.eventMatch('portraitTouch',{...snapshot,turn});
+   assert.equal(match.definition.id,'prologueTouch'+i);
+   assert.equal(match.page.text.ja.split('\n').length,2);
+   runtime.markShown(match.definition.id);
+ };
+ tap(r,1,1);tap(r,1,2);
+ const restored=new TutorialTipRuntime(TUTORIAL_TIPS);
+ restored.restore(r.snapshot());
+ tap(restored,2,3);tap(restored,2,4);tap(restored,2,5);
+ assert.equal(restored.eventMatch('portraitTouch',snapshot),undefined);
+});
+
 const source=ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),ts.ScriptTarget.Latest,true);
 const scene=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
 const methods=['waitForBattleUi','runEnemyOrgasmHooks','hpDrainEffect','tutorialBarHighlights'].map(name=>scene.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');

@@ -1272,6 +1272,10 @@ export class BattleScene extends Phaser.Scene {
 
   private async touchPlayerPortrait(hit: PortraitTouchHit): Promise<void> {
     if (!this.canTouchPlayerPortrait()) return;
+    if (this.tutorialTips?.hasEvent('portraitTouch')) {
+      await this.tutorialTips.showEvent('portraitTouch');
+      return;
+    }
     this.portraitTouchBusy = true;
     const previous = hit.target === 'sigil' ? this.dormantSigilTouchCount + this.arousedSigilTouchCount : this.bodyTouchCount;
     this.touchBubble = hit.target === 'head' ? REACTION_UI.head

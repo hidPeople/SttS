@@ -28,32 +28,7 @@ async function loadArt(){
         import('/models/reactionShape'),
         new FontFace('KeiJi','url("/reaction-font.ttf")').load().then(face=>document.fonts.add(face)),
     ]);
-    // Match Phaser's image alpha. Composite the completed bubble once, leaving
-    // the portrait and the editing guides untouched. Reuse the buffer on drag.
-    const buffers=new WeakMap();
-    function previewPainter(ctx,images,style,speech,text,size,lead,width,layers,shape,view,defaults=view){
-        const alpha=geometry.reactionAlpha(speech,shape,defaults);
-        const make=c=>art.reactionPainter(c,images,style,speech,text,size,lead,width,layers,shape,view,defaults);
-        if(alpha===1)return make(ctx);
-        let buffer=buffers.get(layers);
-        if(!buffer){
-            buffer=el('canvas').getContext('2d');
-            buffers.set(layers,buffer);
-        }
-        const w=Math.ceil(width+95);
-        if(buffer.canvas.width!==w*2||buffer.canvas.height!==480){
-            buffer.canvas.width=w*2;buffer.canvas.height=480;buffer.scale(2,2);
-        }
-        const painter=make(buffer);
-        return {...painter,draw(ms,exit){
-            if(!alpha)return;
-            buffer.clearRect(0,0,w,240);
-            painter.draw(ms,exit);
-            ctx.save();ctx.globalAlpha*=alpha;
-            ctx.drawImage(buffer.canvas,0,0,w,240);ctx.restore();
-        }};
-    }
-    return {...art,...layout,...geometry,images,previewPainter};
+    return {...art,...layout,...geometry,images};
 }
 
 
@@ -287,7 +262,7 @@ export function reactionEditor(form,o){
         stage.width=Math.ceil(w*ratio);stage.height=h*ratio;
         const ctx=stage.getContext('2d');ctx.scale(ratio,ratio);
         const shape=design?.[style]?.[speech?'speech':'thought'];
-        const painter=art.previewPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers,shape,frameView,defaults);
+        const painter=art.reactionPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers,shape,frameView,defaults);
         const touch=group===settings;
         if(touch){
             for(const [key,control] of followControls)control.box.classList.toggle('is-preview',followMode(key)===(speech?'speech':'thought'));
@@ -298,7 +273,7 @@ export function reactionEditor(form,o){
         }
         const {end,total,at}=previewTiming(painter,touch?setting('touchMs'):undefined);
         range.max=total;
-        title.textContent=(speech?'台詞':'思考')+'  ·  '+reactionStyles[style]+'  ·  透明度 '+Math.round(100-100*art.reactionAlpha(speech,shape,defaults))+'%'+(shape?.transparency!=null?'（固有値）':'');
+        title.textContent=(speech?'台詞':'思考')+'  ·  '+reactionStyles[style]+'  ·  枠 '+Math.round(100-100*painter.geometry.bodyAlpha)+'%'+(shape?.transparency!=null?'（固有値）':'')+' / 文字 '+Math.round(100-100*painter.geometry.textAlpha)+'%'+(shape?.textTransparency!=null?'（固有値）':'');
         info.textContent=(frameView?metrics(placement,painter)+' · ログと手札は目安。 ':'')+'本体の出現 '+lead+' ms  /  '+(touch?'タッチから退場開始 '+end+' ms  /  ':'')+'退場 '+painter.exitMs+' ms';
         let last;
         function draw(t,still=false){

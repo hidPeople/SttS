@@ -114,6 +114,17 @@ function fakeCanvas() {
 const painter=standalone('reactionArt',{document:{createElement:()=>({getContext:fakeCanvas})},
   Path2D:class {constructor(){return fakeCanvas()}},GAME_FONT:'sans-serif',reactionLayout:m.reactionLayout,reactionGeometry:m.reactionGeometry,placeReaction:m.placeReaction,reactionStretch:m.reactionStretch});
 
+test('drawing a translucent frame keeps text independent, including fatigue designs',()=>{
+  for(const style of Object.keys(m.REACTION_SHAPES))for(const speech of [false,true]){
+    for(const [transparency,textTransparency,expected] of [[80,0,[.2,1]],[100,25,[.75]],[60,100,[.4]]]){
+      const c=fakeCanvas(), layers=[];
+      c.drawImage=()=>layers.push(c.globalAlpha);
+      const art=painter.reactionPainter(c,[],style,speech,'例',20,160,380,painter.reactionLayers(),{transparency,textTransparency});
+      art.draw(art.duration);
+      assert.deepEqual(layers.filter(x=>x>Number.EPSILON),expected,style);
+    }
+  }
+});
 test('bubble transparency inherits independently and accepts explicit zero for any style',()=>{
   const common={thoughtTransparency:20,speechTransparency:65};
   for(const forms of Object.values(m.REACTION_SHAPES))for(const speech of [true,false]){
@@ -122,6 +133,10 @@ test('bubble transparency inherits independently and accepts explicit zero for a
     assert.equal(m.reactionAlpha(speech,{...shape,transparency:0},common),1);
     assert.equal(m.reactionAlpha(speech,{...shape,transparency:100},common),0);
     assert.equal(m.reactionAlpha(speech,{...shape,transparency:52},common),.48);
+    assert.equal(m.reactionAlpha(speech,shape,common,true),1);
+    const settings={...common,speechTextTransparency:70,thoughtTextTransparency:40};
+    assert.equal(m.reactionAlpha(speech,shape,settings,true),speech ? .3 :.6);
+    assert.equal(m.reactionAlpha(speech,{...shape,textTransparency:0},settings,true),1);
   }
   assert.equal(m.reactionAlpha(false),1);
   assert.equal(m.reactionAlpha(true,{transparency:125}),0);
@@ -346,7 +361,7 @@ test('all nine bubbles shrink monotonically from the current pose on release',()
   }
 });
 test('hover waits, idle changes by timer or click, touch stays once, then card overrides',()=>{
-  const ui={...m.REACTION_UI,speechTransparency:35,thoughtTransparency:100};
+  const ui={...m.REACTION_UI,speechTransparency:35,thoughtTransparency:100,thoughtTextTransparency:100};
   const {BattleReactions}=standalone('battleReactions',{...painter,reactionAlpha:m.reactionAlpha,ui,REACTION_SHAPES:m.REACTION_SHAPES,reactionPlacement:m.reactionPlacement,renderScale:1.5,
     cardHoverPose:()=>({y:512,scale:1.5}),ignorePortraitHoverOcclusion:x=>x,onPrimaryClick:(x,f)=>x.click=f});
   let draws=0;
@@ -372,9 +387,9 @@ test('hover waits, idle changes by timer or click, touch stays once, then card o
   tick(100,card);tick(80,card);assert.equal(draws,0);
   tick(11,card);assert.equal(draws,1);assert.equal(picks.at(-1),card);
   tick(1000,card);tick(5000,card);assert.equal(draws,2);
-  assert.equal(image.alpha,.65);
+  assert.equal(image.alpha,1);assert.equal(r.art.geometry.bodyAlpha,.65);assert.equal(r.art.geometry.textAlpha,1);
   r.touch({...line,speech:false});tick(500);
   assert.equal(image.alpha,0);assert.equal(image.visible,false);assert.equal(draws,2);
   r.touch(line);tick(500);
-  assert.equal(image.alpha,.65);assert.equal(image.visible,true);
+  assert.equal(image.alpha,1);assert.equal(r.art.geometry.bodyAlpha,.65);assert.equal(r.art.geometry.textAlpha,1);assert.equal(image.visible,true);
 });

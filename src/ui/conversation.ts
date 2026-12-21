@@ -25,7 +25,7 @@ import { preloadConversationGraphite } from './conversationGraphite';
 import { NovelPlayback, type NovelPlaybackMode } from '../models/novelPlayback';
 import { setSceneFastForward } from './gameSpeed';
 import { backgroundTransitionSettings } from '../models/conversationTransition';
-import { transitionConversationBackground } from './conversationBackgroundTransition';
+import { captureConversationBattle, transitionConversationBackground } from './conversationBackgroundTransition';
 import { USER_SETTINGS } from '../models/userSettings';
 import { selectConversationPages, type ConversationContext } from '../models/conversationPages';
 
@@ -89,6 +89,10 @@ export class ConversationWindow {
   private musicPageIndex = -1;
   private previousMusic: BgmSelection;
   private ready = false;
+  private opened = false;
+  private textWait = 0;
+  private showDuring = true;
+  private releaseBattleFrame?: () => void;
   private done = false;
   private restorePortrait?: () => void;
   private tween?: Phaser.Tweens.Tween;
@@ -185,6 +189,10 @@ export class ConversationWindow {
     this.stopPageEffects?.();
     this.stopPageEffects = undefined;
     this.backgroundTransition?.skipMotion();
+    if (this.textWait) {
+      this.textWait = 0;
+      this.syncPageWindow();
+    }
     this.dimTween?.stop();
     this.dimTarget = 0;
     this.backgroundShade.setAlpha(0);
@@ -195,6 +203,10 @@ export class ConversationWindow {
   private updatePlayback(_time:number, delta:number): void {
     if (this.done) return;
     this.syncSkip();
+    if (this.textWait > 0) {
+      this.textWait = Math.max(0, this.textWait - delta);
+      if (!this.textWait) this.syncPageWindow();
+    }
     if (!this.skipping) {
       this.voice?.update(delta);
       if(this.delayedSe.length){
@@ -253,17 +265,28 @@ export class ConversationWindow {
     this.log = undefined;
   }
 
+  private syncPageWindow(): void {
+    if (this.done) return;
+    this.window.setVisible(!this.hidden && !this.textWait && (!this.backgroundTransition || this.showDuring));
+    if (this.opened && !this.ready && !this.backgroundTransition && !this.textWait) {
+      const page = this.pages[this.index];
+      if (page) this.playback.page(this.pageEntry(page).text);
+      this.ready = true;
+    }
+  }
+
   private open(): void {
     this.startPagePresentation();
     this.surface.setOpeningProgress(0);
-    this.window.setVisible(true);
+    this.syncPageWindow();
     const opening = { fraction: 0 };
     this.tween = this.scene.tweens.add({
       targets: opening, fraction: 1, duration: CONVERSATION_WINDOW.openDuration, ease: 'Linear',
       onUpdate: () => this.surface.setOpeningProgress(opening.fraction),
       onComplete: () => {
         this.surface.setOpeningProgress(1);
-        this.ready = true;
+        this.opened = true;
+        this.syncPageWindow();
         this.epilogue?.opened();
         if (!this.pages.length) this.close();
       },
@@ -303,7 +326,6 @@ export class ConversationWindow {
       this.stopPageEffects=undefined;
     }
     const previous=this.background;
-    this.refreshBackground(page);
     if(!entering && this.stopPageEffects) return;
     this.portrait?.destroy(true);
     this.portrait = ConversationWindow.makePortrait(this.scene, page.portrait);
@@ -314,6 +336,7 @@ export class ConversationWindow {
       this.restorePortrait?.();
       this.restorePortrait = undefined;
     }
+    this.refreshBackground(page);
     if(entering && !this.skipping && (page.heartbeat || page.pageMotion || page.pageFlash)){
       // The first page is prepared behind the opening fade. Start its clock with the SE.
       this.startPageEffects=()=>{
@@ -358,7 +381,7 @@ export class ConversationWindow {
     const file = page.background || undefined;
     const exchanging = file !== this.backgroundFile;
     if (!exchanging && (this.skipping || !page.backgroundTransition)) return;
-    const previous = this.background;
+    let previous = this.background;
     this.backgroundFile = file;
     this.background = undefined;
     if (file && this.scene.textures.exists(conversationBackgroundTextureKey(file))) {
@@ -371,20 +394,43 @@ export class ConversationWindow {
       ? { ...page.backgroundTransition, shakeDurationMs: 0, delayMs: 0 }
       : page.backgroundTransition ?? { type: 'crossfade' };
     const options = backgroundTransitionSettings(config);
-    if (previous && this.background && options.totalDuration > 0) {
+    this.textWait = this.skipping ? 0 : options.textDelayMs ?? 0;
+    this.showDuring = options.textDelayMs != null || options.showText;
+    if (this.textWait) this.ready = false;
+    let next = this.background;
+    if (this.originalPortrait && page.backgroundTransition && options.totalDuration > 0 && (!previous || !next)) {
+      const frame = captureConversationBattle(this.scene, this.root);
+      if (frame) {
+        if (!previous) {
+          previous = frame.image();
+          this.scenery.add(previous);
+        }
+        const temporary = next ? undefined : frame.image();
+        if (temporary) {
+          this.scenery.addAt(temporary, 0);
+          next = temporary;
+        }
+        this.matte.setVisible(true);
+        this.releaseBattleFrame = () => {
+          temporary?.destroy();
+          frame.release();
+          this.matte.setVisible(!!this.background);
+          this.releaseBattleFrame = undefined;
+        };
+      }
+    }
+    if (previous && next && options.totalDuration > 0) {
       this.ready = false;
-      this.window.setVisible(options.showText && !this.hidden);
-      this.backgroundTransition = transitionConversationBackground(this.scene, this.scenery, previous, this.background, config, () => {
+      this.backgroundTransition = transitionConversationBackground(this.scene, this.scenery, previous, next, config, () => {
         this.backgroundTransition = undefined;
-        if (this.done) return;
-        this.window.setVisible(!this.hidden);
-        this.playback.page(this.pageEntry(this.pages[this.index]).text);
-        this.ready = true;
+        this.releaseBattleFrame?.();
+        this.syncPageWindow();
       }, cue => {
         if (this.syncedAudio && this.playback.mode !== 'skip' && !this.controls.skipping)
           playSyncedSe(TURN_REWIND_SE, cue, this.syncedAudio.signal);
       }, exchanging);
     } else previous?.destroy();
+    this.syncPageWindow();
   }
 
   private startPagePresentation(): void {
@@ -456,6 +502,7 @@ export class ConversationWindow {
     this.stopPageEffects?.();
     this.voice?.dispose();
     this.backgroundTransition?.cancel();
+    this.releaseBattleFrame?.();
     this.backgroundTransition = undefined;
     this.setPlaybackMode('off');
     this.scene.events.off('update', this.updatePlayback, this);

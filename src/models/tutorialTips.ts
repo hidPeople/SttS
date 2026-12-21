@@ -10,6 +10,10 @@ export interface TutorialTipSnapshot {
 }
 export interface TutorialTipMatch { definition: TutorialTipDefinition; page: TutorialTipPage; enemyIndex?: number }
 
+function matchesTurn(tip:TutorialTipDefinition, turn:number) {
+  return (tip.turn===undefined || tip.turn===turn) && (tip.untilTurn===undefined || turn<=tip.untilTurn);
+}
+
 /** Per-battle one-shot selection and scene-time inactivity clock (including Ctrl speed), independent of rendering. */
 export class TutorialTipRuntime {
   private shown = new Set<string>();
@@ -28,7 +32,7 @@ export class TutorialTipRuntime {
     for (const definition of this.definitions) {
       if (definition.event) continue;
       if (this.shown.has(definition.id) || definition.battleId !== snapshot.battleId) continue;
-      if (definition.turn !== undefined && definition.turn !== snapshot.turn) continue;
+      if (!matchesTurn(definition,snapshot.turn)) continue;
       if (this.elapsed < (definition.delayMs ?? 0)) continue;
       const page = definition.pages[0];
       if (!page) continue;
@@ -40,9 +44,9 @@ export class TutorialTipRuntime {
     }
   }
 
-  eventMatch(event: TutorialTipEvent, snapshot: TutorialTipSnapshot, enemyIndex: number): TutorialTipMatch | undefined {
+  eventMatch(event: TutorialTipEvent, snapshot: TutorialTipSnapshot, enemyIndex?: number): TutorialTipMatch | undefined {
     const definition = this.definitions.find(tip => tip.event === event && !this.shown.has(tip.id)
-      && tip.battleId === snapshot.battleId && (tip.turn === undefined || tip.turn === snapshot.turn));
+      && tip.battleId === snapshot.battleId && matchesTurn(tip,snapshot.turn));
     const page = definition?.pages[0];
     return definition && page ? { definition, page, enemyIndex } : undefined;
   }

@@ -123,7 +123,9 @@ Badend1の先頭と7ページ目は`minBattleTurn: 3`です。2ターン目以�
 | rewind | 針を重ね、上から反時計回りに次の画像に切り替える | duration、rewindSound。履歴やゲーム状態は変更しない |
 | wake | 前の画像を暗くし、真っ暗なところで交換して下から上に明転する | 共通wakeDarkAt（暗転完了の時間比0.01～0.99）、wakeFeather（境界幅px） |
 
-delayMs はページ表示から切り替えまでの待ち時間（ms、省略時0）。cut でも指定できます。durationは背景の切り替え時間（ms）で、0は即時交換です。showText=falseで切り替え中の本文を隠します。省略時は共通showTextを使います。**画像が同じページでも指定演出は実行します**。最初のページや、背景画像がない箇所の遷移には適用しません。
+delayMs はページ表示から切り替えまでの待ち時間（ms、省略時0）。cut でも指定できます。durationは背景の切り替え時間（ms）で、0は即時交換です。showText=falseで切り替え中の本文を隠します。省略時は共通showTextを使います。**画像が同じページでも指定演出は実行します**。戦闘会話で backgroundTransition を指定すると、背景のない側には敵や立ち絵を含む戦闘画面を使用します。先頭ページも対象です。通常のノベルでは前後の背景画像が必要です。
+
+textDelayMs を指定すると showText に優先し、ページ開始から指定時間後（0以上のms）に本文を表示します。delayMs は加算しません。演出と本文待ちが両方終わると次へ進めます。例として `backgroundTransition: { type: 'faint', duration: 1800, textDelayMs: 900 }` は意識消失の途中で本文を表示します。
 
 ~~~ts
 background: 'event/example.png',
@@ -133,7 +135,7 @@ backgroundTransition: {
 },
 ~~~
 
-時戻しは切り替えの開始に合わせて発動音と時計音（4音目まで）を鳴らします。標準の1950msでは等速で、duration を変更すると音の再生速度も連動します。背景が揃わない場合や長さ0では鳴りません。映像だけ使う場合は `backgroundTransition: { type: 'rewind', rewindSound: false }` とします。戦闘の巻き戻し操作にあるBGMの加工は行いません。
+時戻しは切り替えの開始に合わせて発動音と時計音（4音目まで）を鳴らします。標準の1950msでは等速で、duration を変更すると音の再生速度も連動します。戦闘画面で補えず背景が揃わない場合や長さ0では鳴りません。映像だけ使う場合は `backgroundTransition: { type: 'rewind', rewindSound: false }` とします。戦闘の巻き戻し操作にあるBGMの加工は行いません。
 
 ### ページ内の演出
 
@@ -180,9 +182,10 @@ backgroundTransition: { type: 'flash', duration: 800, shakeStartMs: 352, shakeDu
 | battleId | 必須 | normal=通常戦闘全体、それ以外はEVENT_BATTLESキー |
 | pages | 必須 | 1ページ以上。各ページはtextとposition必須 |
 | turn | 任意 | 指定ターンのみ。省略は全ターン |
+| untilTurn | 任意 | 指定ターンを含め、そこまでに限定 |
 | delayMs | 任意 | そのターンで操作可能になってからのゲーム内待機時間。省略は待機なし |
 | enemyState | 任意 | inserted / orgasmAftershocks。該当する生存敵をアンカー・強調対象にする |
-| event | 任意 | enemyOrgasmDrain。敵絶頂に伴う吸収演出完了後に表示 |
+| event | 任意 | enemyOrgasmDrain は敵絶頂に伴う吸収演出完了後。portraitTouch は立ち絵の通常タッチを置き換え、未表示の定義を上から1件ずつ表示。プロローグでは第2ターンまでの最初の5回が対象 |
 
 通常はプレイヤーが操作可能になった時点で条件を判定します。event指定はイベント完了箇所で判定し、通常のdelayMs・enemyStateによる待機／絞り込みを併用しません（battleId・turn・未表示IDで選びます）。配列の上にある候補ほど優先です。delayMsはCtrl早送り対象で、設定・Tips中は進みません。
 

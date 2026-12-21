@@ -91,6 +91,8 @@ exampleWarning: [
 
 背景の演出指定がある場合は切り替え先ページの `backgroundTransition` に書きます。下からギザギザの境界を走らせる場合は `type: 'jaggedPan'`、暗転後に下から明るくする場合は `type: 'wake'` を使います。上下に切り取り余白のある画像なら、振動だけを `{ type: 'cut', shakeDurationMs: 700, shakePattern: 'bounce' }` のように指定できます。振動開始は `shakeStartMs`、長さは `shakeDurationMs` で、切り替え時間 `duration` とは独立です。振動の形は通常の上下動（smooth、省略可）、沈んで上端で震える動き（tremble）、2回跳ねる動き（bounce）から選びます。
 
+戦闘会話は背景画像を指定しなくても、切り替えを明示すれば敵や立ち絵を含む戦闘画面全体に適用できます。本文を切り替え完了後に出すなら `showText: false`、ページ開始から指定した時間後なら `textDelayMs` を `backgroundTransition` に設定します。時刻を指定した場合は `showText` を省略してください。切り替え開始の待ち時間は本文時刻に加算されません。
+
 ## 最終ページを暗くする
 
 暗めにする指定なら該当ページへ `backgroundDim: 0.6`、完全に黒くする指定なら1を入れます。数値が明示されていれば従います。暗転のためだけの空ページは増やしません。

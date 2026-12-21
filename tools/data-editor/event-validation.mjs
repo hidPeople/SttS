@@ -28,7 +28,7 @@ export function validateEventModels(root, conversations, battles, sprites, statu
       }
       if (p.backgroundTransition) {
         const config = fields(p.backgroundTransition);
-        for (const [key, max] of [['originX', 1], ['originY', 1], ['feather', 0.9], ['duration', Infinity], ['delayMs', Infinity], ['shakeStartMs', Infinity], ['shakeDurationMs', Infinity]]) {
+        for (const [key, max] of [['originX', 1], ['originY', 1], ['feather', 0.9], ['duration', Infinity], ['delayMs', Infinity], ['textDelayMs', Infinity], ['shakeStartMs', Infinity], ['shakeDurationMs', Infinity]]) {
           const value = config[key];
           if (value?.kind === 'number' && (value.value < 0 || value.value > max)) add(conversations, value, `backgroundTransition.${key}は0以上${max === Infinity ? '' : max + '以下'}で指定してください。`);
         }

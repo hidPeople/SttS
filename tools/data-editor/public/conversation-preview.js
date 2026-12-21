@@ -235,7 +235,7 @@ export function createPreview(host, state, style, eventId, context, before, page
             ctx.save();ctx.globalAlpha=.8*fx.power;paintPulse(ctx,W,H,page.heartbeat.vignette??'dark');ctx.restore();
         }
         fog.forEach((layer,i)=>drawSmokeLayer(ctx,smokeImages[i],layer,position,entering,leaving));
-        if (show.checked && (options.showText || position>=options.totalDuration)) {
+        if (show.checked && position>=(options.textDelayMs??(options.showText?0:options.totalDuration))) {
             ctx.fillStyle='rgba(27,36,51,.92)';ctx.fillRect(60,514,1160,178);
             ctx.fillStyle=({quote:'#ffe2ec',user:'#dcecff'})[page.speaker]??'#f2eee7';
             drawText(page.text[state.lang]);
@@ -268,7 +268,7 @@ export function createPreview(host, state, style, eventId, context, before, page
     function update(replay=false) {
         if(!ready || dead) return;
         const oldTotal=total, end=position===oldTotal, wasRunning=running;
-        options=backgroundTransitionSettings(transitionFor(before,page),style);
+        options=backgroundTransitionSettings(transitionFor(before,page,battle),style);
         const room=info=>info && info.r.height<info.img.naturalHeight-.001;
         const horizontal=page.backgroundTransition?.shakePattern==='horizontal';
         const transitionEnd=room(next)||horizontal?options.totalDuration:(options.delayMs??0)+options.duration;
@@ -290,7 +290,7 @@ export function createPreview(host, state, style, eventId, context, before, page
         const smokeTimes=fog.map(l=>entering?[l.delay,Math.max(l.fadeMs,l.shrinkMs+l.expandMs)]:leaving?[l.exitDelay,l.exitFadeMs]:[0,0]);
         const cues=voices?.cues??[];
         const voiceEnd=Math.max(0,...cues.map((c,i)=>Math.min(c.at+c.duration,cues[i+1]?.at??Infinity)));
-        total=Math.max(voices?.base?Math.max(5000,voiceEnd+1200):voiceEnd,transitionEnd,clockEnd,...extras.map(([,at,ms])=>at+ms),hasDim()?(page.backgroundDimDelayMs??0)+dimMs:0,...smokeTimes.map(([a,b])=>a+b),...clips.map(c=>(c.delayMs??0)+clipTime(c)));
+        total=Math.max(voices?.base?Math.max(5000,voiceEnd+1200):voiceEnd,transitionEnd,options.textDelayMs!=null?options.textDelayMs+350:0,clockEnd,...extras.map(([,at,ms])=>at+ms),hasDim()?(page.backgroundDimDelayMs??0)+dimMs:0,...smokeTimes.map(([a,b])=>a+b),...clips.map(c=>(c.delayMs??0)+clipTime(c)));
         get('[data-mode]').textContent=transitions[options.type];
         scrub.max=total;
         play.disabled=pause.disabled=scrub.disabled=!total;
@@ -306,6 +306,7 @@ export function createPreview(host, state, style, eventId, context, before, page
             rows.push({row,bar,label,start:Math.round(start),end:Math.round(start+duration),key,derived});
         }
         track(transitions[options.type],options.delayMs??0,options.duration,'backgroundTransition');
+        if(options.textDelayMs!=null)track('本文表示',options.textDelayMs,total-options.textDelayMs,'backgroundTransition.textDelayMs');
         if(options.type==='flash'){
             style.flashFrames.forEach((f,i)=>{
                 if(f.alpha===0&&style.flashFrames[i+1]?.alpha>0)
@@ -338,7 +339,7 @@ export function createPreview(host, state, style, eventId, context, before, page
         if(voices?.warning)messages.push(voices.warning);
         if(voices?.invalid)messages.push('音源または区間が見つかりません。再選択してください。');
         if(smokeImages.some(x=>!x))messages.push('煙の画像が読み込めません。');
-        if(battle)messages.push('戦闘背景 '+battle.file);
+        if(battle)messages.push('戦闘背景 '+battle.file+'（本編では敵・立ち絵を含む戦闘画面全体に適用）');
         if(before?.background && page.background)messages.push(before.background.split('/').at(-1)+' → '+page.background.split('/').at(-1));
         if(!battle && (!before?.background || !page.background)) messages.push('前後の背景が揃うページで切り替えを再生できます。');
         if(options.shakeDurationMs && !horizontal && !room(next))messages.push('切り替え先に上下の余白がありません。背景・スチルの切り取り設定を確認してください。');
@@ -369,7 +370,7 @@ export function createPreview(host, state, style, eventId, context, before, page
         if(!page.background || !before?.background)battle=await context.battle?.();
         if(dead)return;
         const old=before?.background || battle?.file, current=page.background || battle?.file;
-        const withClock=before?.background && page.background && page.backgroundTransition?.type==='rewind' && page.backgroundTransition.rewindSound!==false;
+        const withClock=old && current && page.backgroundTransition?.type==='rewind' && page.backgroundTransition.rewindSound!==false;
         const modelSE=context.sounds && (page.se?.length || page.heartbeat || withClock) ? await context.sounds() : undefined;
         const [config,oldImg,newImg,actor,model,images,tracks,effects,voicePlan]=await Promise.all([context.config,image(old),image(current),
             image(id && 'character/'+id+'.png'),id && context.portraits(),

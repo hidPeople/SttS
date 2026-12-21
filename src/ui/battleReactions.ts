@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { reactionAlpha, type ReactionTarget } from '../models/reactionShape';
+import type { ReactionTarget } from '../models/reactionShape';
 import { REACTION_SHAPES, REACTION_UI as ui } from '../data/reactions';
 import { cardHoverPose } from '../models/cardHover';
 import { renderScale } from '../models/renderResolution';
@@ -73,11 +73,11 @@ export class BattleReactions {
     this.portraitId=this.portrait?.();
     this.enemyLeft=ui.enemyLimit?this.enemyBoundary?.():undefined;
     const shape=REACTION_SHAPES[line.bubble][line.speech?'speech':'thought'];
-    this.image.alpha=reactionAlpha(line.speech,shape,ui);
     this.art = reactionPainter(this.texture.context, this.materials, line.bubble, line.speech,
       line.text, ui.fontSize, Math.max(0, ui.thoughtLeadMs), this.width - 95, this.layer,
       shape,
       {...ui,right:this.logRight,enemyLeft:this.enemyLeft,bottom:this.bottom,...(this.touchTarget?.()??{boundary:0})});
+    this.image.alpha=this.art.geometry.bodyAlpha || this.art.geometry.textAlpha ? 1 : 0;
     const p=this.art.placement!;
     this.image.x=p.x;
     this.image.setScale(p.scale/renderScale);

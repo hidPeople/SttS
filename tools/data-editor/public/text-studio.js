@@ -84,7 +84,7 @@ export async function textStudio(o) {
             const def=literal(node),pages=child(node,'pages')?.items??[],nav=el('div','','cv-strip');
             const detail=el('details');detail.append(el('summary','表示条件を編集'));
             for(const item of node.entries)if(item.key!=='pages')detail.append(o.detail(item.node,item.key));
-            list.append(el('p',[def.id,def.battleId,def.turn?'ターン '+def.turn:'',def.event||def.enemyState,def.delayMs?def.delayMs+' ms':''].filter(Boolean).join(' · ')),detail,nav);
+            list.append(el('p',[def.id,def.battleId,def.turn?'ターン '+def.turn:'',def.untilTurn?def.untilTurn+'ターン目まで':'',def.event==='portraitTouch'?'立ち絵タッチ':def.event||def.enemyState,def.delayMs?def.delayMs+' ms':''].filter(Boolean).join(' · ')),detail,nav);
             function pageAt(i){
                 while(nav.nextSibling)nav.nextSibling.remove();
                 [...nav.children].forEach((b,j)=>b.classList.toggle('primary',i===j));

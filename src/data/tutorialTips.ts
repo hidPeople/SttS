@@ -2,7 +2,7 @@ import type { LocalizedText } from '../models/localization';
 import { text as l } from '../models/localization';
 import type { StatusEffect } from '../models/types';
 
-export type TutorialTipEvent = 'enemyOrgasmDrain'; // 敵絶頂によるHPドレインの演出完了後。
+export type TutorialTipEvent = 'enemyOrgasmDrain' | 'portraitTouch'; // 敵絶頂のHPドレイン完了後／通常の立ち絵タッチの代わりに表示。
 export type TutorialEnemyState = 'inserted' | 'orgasmAftershocks';
 export interface TutorialTipPage {
   text: LocalizedText;
@@ -23,7 +23,8 @@ export interface TutorialTipPage {
 export interface TutorialTipDefinition {
   id: string; // 1戦につき1回。配列の上から優先して表示。
   battleId: string; // normalで通常戦闘全体。イベント戦闘はeventBattles.tsのID（例：prologue）。
-  turn?: number; // 省略時は全ターン。
+  turn?: number; // 指定したターンのみ。
+  untilTurn?: number; // このターンまで（当該ターンを含む）。
   delayMs?: number; // そのターンで操作可能になってからのゲーム内時間。Ctrl早送り対象。メニュー・Tips中は数えない。
   event?: TutorialTipEvent; // 指定イベントの完了時に表示。通常の操作可能待ちは行わない。
   enemyState?: TutorialEnemyState; // 生存敵のうち、この状態の敵が初めている操作可能時点。
@@ -157,6 +158,41 @@ export const TUTORIAL_TIPS: TutorialTipDefinition[] = [
       highlightEnemy: true,
       highlightPlayerBars: ['hp'],
       highlightEnemyBars: ['hp', 'ep'],
+    }],
+  },
+  {
+    id: 'prologueTouch1', battleId: 'prologue', event: 'portraitTouch', untilTurn: 2,
+    pages: [{
+      text: l('Should I intervene...?\nLet me watch a little longer.', '手を出すべきか……\nもう少し様子を見よう。'),
+      position: { anchor: 'screen', x: 365, y: 280 },
+    }],
+  },
+  {
+    id: 'prologueTouch2', battleId: 'prologue', event: 'portraitTouch', untilTurn: 2,
+    pages: [{
+      text: l('Let me wait and see.\nI have yet to choose this succubus.', '様子を見よう。\nまだこの淫魔に決めたわけではない。'),
+      position: { anchor: 'screen', x: 365, y: 280 },
+    }],
+  },
+  {
+    id: 'prologueTouch3', battleId: 'prologue', event: 'portraitTouch', untilTurn: 2,
+    pages: [{
+      text: l('Obey me, right hand!!\n(Or left hand, if I’m left-handed!!)', 'いうことを聞け！俺の右手！！\n(左利きの場合は左手！！)'),
+      position: { anchor: 'screen', x: 365, y: 280 },
+    }],
+  },
+  {
+    id: 'prologueTouch4', battleId: 'prologue', event: 'portraitTouch', untilTurn: 2,
+    pages: [{
+      text: l('Have I really grown\nthis fond of her...?', '私はそんなにも\nこの娘が気に入っているのか……'),
+      position: { anchor: 'screen', x: 365, y: 280 },
+    }],
+  },
+  {
+    id: 'prologueTouch5', battleId: 'prologue', event: 'portraitTouch', untilTurn: 2,
+    pages: [{
+      text: l('Very well.\nShe shall be my vessel.', 'よかろう。\n依り代はこの娘で決まりだ。'),
+      position: { anchor: 'screen', x: 365, y: 280 },
     }],
   },
 ];

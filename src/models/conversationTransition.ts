@@ -9,6 +9,7 @@ export function backgroundTransitionSettings(config: ConversationBackgroundTrans
     type: config.type, duration, shakeStartMs, shakeDurationMs,
     ...(delayMs ? {delayMs} : {}),
     totalDuration: Math.max(delayMs + duration, shakeDurationMs ? shakeStartMs + shakeDurationMs : 0),
+    ...(config.textDelayMs == null ? {} : { textDelayMs: Math.max(0, config.textDelayMs) }),
     showText: config.showText ?? style.showText,
     originX: Math.max(0, Math.min(1, config.originX ?? style.originX)),
     originY: Math.max(0, Math.min(1, config.originY ?? style.originY)),

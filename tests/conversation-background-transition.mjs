@@ -39,6 +39,25 @@ class Node {
   setMask(mask){this.mask=mask;return this;} clearMask(){this.mask=undefined;return this;}
   destroy(){this.active=false;}
 }
+test('battle frame captures visible objects below the conversation in depth order at HD and FHD',()=>{
+  const {captureConversationBattle}=load('src/ui/conversationBackgroundTransition.ts',{
+    phaser:{},'./layout':{SCREEN_WIDTH:1280,SCREEN_HEIGHT:720},'../data/conversationTransitions':data,
+    './conversationCrop':crop,'../models/conversationTransition':logic});
+  for(const zoom of [1,1.5]){
+    const root={depth:5500}, drawn=[], camera={zoom};
+    const object=(depth,visible=true)=>({x:depth,y:42,depth,setPosition(){},willRender:c=>visible&&c===camera});
+    const tex={key:'screen',camera:{setZoom(z){assert.equal(z,zoom);return this;},centerOn(x,y){assert.deepEqual([x,y],[640,360])}},
+      beginDraw(){},batchDraw(o,x,y){drawn.push([o.depth,x,y]);},endDraw(){this.complete=true;}};
+    const scene={game:{canvas:{width:1280*zoom,height:720*zoom}},cameras:{main:camera},
+      children:{list:[object(6000),root,object(300),object(1),object(52,false)],depthSort(){this.list.sort((a,b)=>a.depth-b.depth);}},
+      textures:{addDynamicTexture(_,w,h){assert.deepEqual([w,h],[1280*zoom,720*zoom]);return tex;},remove(key){assert.equal(key,tex.key);tex.removed=true;}},
+      add:{image:(x,y,key)=>({setDisplaySize:(w,h)=>[x,y,key,w,h]})}};
+    const frame=captureConversationBattle(scene,root);
+    assert.equal(tex.complete,true);assert.deepEqual(drawn,[[1,1,42],[300,300,42]]);
+    assert.deepEqual(frame.image(),[640,360,'screen',1280,720]);
+    frame.release();assert.equal(tex.removed,true);
+  }
+});
 function harness(type, webgl=true, shared, onRewind) {
   const nodes=[],textures=new Set(),tweens=[];let completions=0;
   const scene={sys:{game:{renderer:{type:webgl?2:1}}},textures:{exists:()=>false,createCanvas(key){textures.add(key);return {context:{createRadialGradient(){return {addColorStop(){}};},beginPath(){},arc(){},fill(){}},refresh(){}};},remove(key){textures.delete(key);}},make:{graphics(){const n=new Node();nodes.push(n);return n;},image(){const n=new Node();nodes.push(n);return n;}},add:{graphics(){const n=new Node();nodes.push(n);return n;}},tweens:{add(config){const tween={...config,remove(){this.removed=true;}};tweens.push(tween);return tween;}}};

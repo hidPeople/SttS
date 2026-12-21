@@ -35,9 +35,9 @@ export function numericPolicy(key, context = {}) {
         if (key === 'bodyToMiddle') return {step:1,min:15,max:55};
         if (key === 'middleToSmall') return {step:1,min:12,max:55};
         if (key === 'speechLength') return {step:1,min:12,max:60};
-        if (['thoughtFollow','speechFollow','thoughtTransparency','speechTransparency'].includes(key)) return { step: 1, min: 0, max: 100 };
+        if (['thoughtFollow','speechFollow','thoughtTransparency','speechTransparency','thoughtTextTransparency','speechTextTransparency'].includes(key)) return { step: 1, min: 0, max: 100 };
     }
-    if (context.declaration === 'REACTION_SHAPES' && ['follow','transparency'].includes(key)) return { step: 1, min: 0, max: 100 };
+    if (context.declaration === 'REACTION_SHAPES' && ['follow','transparency','textTransparency'].includes(key)) return { step: 1, min: 0, max: 100 };
     if (context.declaration === 'ENEMY_INTENT_TEXT') return { step: 1, min: 1 };
     if (context.declaration==='ENCOUNTER_RULES') {
         if (key==='threatPower') return {step:0.1,min:0,max:8};
@@ -207,7 +207,7 @@ export function numericPolicy(key, context = {}) {
     if (key === 'count' && context.hpDrainProgress) return { step: 1, min: 1, integer: true };
     if (key === 'removeAboveHpRatio') return { step: 0.01, min: 0, max: 1 };
     if (['openDuration', 'closeDuration', 'turnStartEnergy', 'receivedEpDamage'].includes(key)) return { step: 1, min: 0 };
-    if (['initialHp', 'turn'].includes(key)) return { step: 1, min: 1, integer: true };
+    if (['initialHp', 'turn', 'untilTurn'].includes(key)) return { step: 1, min: 1, integer: true };
     if (key === 'tintRatio') return { step: 0.01, min: 0.05, max: 0.9 };
     if (key === 'damageFlashCount') return { step: 1, min: 1, integer: true };
     if (key === 'damageCycleDuration') return { step: 1, min: 0, exclusiveMin: true };

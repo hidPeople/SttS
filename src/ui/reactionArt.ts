@@ -1,6 +1,6 @@
 import type { ReactionBubble } from '../models/types';
 import { reactionLayout } from '../models/reactionLayout';
-import { reactionGeometry, reactionStretch, placeReaction, type ReactionView, type ReactionLengths, type ReactionShape, type BubbleGeometry } from '../models/reactionShape';
+import { reactionGeometry, reactionStretch, placeReaction, type ReactionView, type ReactionAppearance, type ReactionShape, type BubbleGeometry } from '../models/reactionShape';
 import { GAME_FONT } from './fonts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -39,9 +39,12 @@ export function reactionLayers() {
     };
 }
 
+// Only a partially transparent body needs a staging canvas. Composite the
+// decorations together and draw the text once, with its own entrance/exit alpha.
+const skinBuffers = new WeakMap<ReturnType<typeof reactionLayers>,Ctx>();
 // Prepare the static layers only once, on the first frame that actually needs the body.
 export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: ReactionBubble, speech: boolean,
-    text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>, settings: ReactionShape = {}, view?:ReactionView, lengths:ReactionLengths = view??{}) {
+    text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>, settings: ReactionShape = {}, view?:ReactionView, lengths:ReactionAppearance = view??{}) {
     const i = styles[bubble];
     c.font = 'bold ' + size + 'px ' + GAME_FONT;
     const padding = i === 3 ? 130 : 116;
@@ -67,7 +70,29 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
         if(!placement?.clip)return;
         c.save();c.beginPath();c.rect(placement.clip,0,width+95,240);c.clip();
     }
+    function compose(draw:(ctx:Ctx,body:boolean,text:number)=>void){
+        guard();
+        if(g.bodyAlpha===1)draw(c,true,g.textAlpha);
+        else {
+            if(g.bodyAlpha>0){
+                const w=Math.ceil(width+95);
+                let ctx=skinBuffers.get(layer);
+                if(!ctx || ctx.canvas.width!==2*w){
+                    ctx=surface(2*w,480);
+                    ctx.scale(2,2);
+                    skinBuffers.set(layer,ctx);
+                }
+                ctx.clearRect(0,0,w,240);
+                draw(ctx,true,0);
+                c.save();c.globalAlpha=g.bodyAlpha;
+                c.drawImage(ctx.canvas,0,0,w,240);c.restore();
+            }
+            if(g.textAlpha)draw(c,false,g.textAlpha);
+        }
+        if(placement?.clip)c.restore();
+    }
     const contains = (px: number, py: number) => {
+        if (!g.bodyAlpha&&!g.textAlpha) return false;
         if (placement && px<placement.clip) return false;
         if (!speech && g.dots.some(d => ((px-d.x)/(d.radius+3))**2+((py-y-d.y)/(d.radius*d.aspect+3))**2<=1)) return true;
         if(placement?.tip&&half){
@@ -85,9 +110,7 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
         return { geometry, placement, contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + g.duration, draw(ms: number, exit = 0) {
             if (ms > lead) layers ??= weary(i - 6, rows, font, g, speech, images, layer);
             half = layers?.half ?? 0;
-            guard();
-            tiredFrame(c, layers, i - 6, ms, speech, lead, 90 + (layers?.half ?? 0) * scale, y, scale, exit,g,placement?.clip);
-            if(placement?.clip)c.restore();
+            compose((ctx,skin,text)=>tiredFrame(ctx, layers, i - 6, ms, speech, lead, 90 + (layers?.half ?? 0) * scale, y, scale, exit,g,skin,text,placement?.clip));
         }};
     }
     const duration = g.duration;
@@ -95,9 +118,7 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
     return { geometry, placement, contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + duration + (i >= 2 && i <= 4 ? 390 : 0), draw(ms: number, exit = 0) {
         if (ms > lead) layers ??= body(i, rows, font, g, speech, images, layer);
         half = layers?.half ?? 0;
-        guard();
-        frame(c, layers, i, ms, speech, lead, x, y, scale, duration, exit,g,placement?.clip);
-        if(placement?.clip)c.restore();
+        compose((ctx,skin,text)=>frame(ctx, layers, i, ms, speech, lead, x, y, scale, duration, exit,g,skin,text,placement?.clip));
     }};
 }
 
@@ -750,13 +771,13 @@ function guardTip(g:BubbleGeometry,boundary:number,x:number,sx:number,sy:number,
     return Math.max(x,boundary-edge+g.strokeWidth*sx);
 }
 
-function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: number, speech: boolean, enter: number, x: number, y: number, scale: number, dur: number, exit: number, g: BubbleGeometry, boundary=0) {
+function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: number, speech: boolean, enter: number, x: number, y: number, scale: number, dur: number, exit: number, g: BubbleGeometry, skin:boolean, textAlpha:number, boundary=0) {
     const gap = Math.max(1, enter / Math.max(1,g.dots.length)), t = clamp((ms - enter) / dur);
     c.save();
     c.shadowColor = 'rgba(21,11,31,.45)';
     c.shadowBlur = 6;
     c.shadowOffsetY = 4;
-    if (!speech)
+    if (skin && !speech)
         for (const [k,d] of g.dots.entries()) {
             const u = clamp((ms - enter*d.delay/100) / (gap * 1.7)), v = ease(u);
             const remaining = dotRemaining(exit, k, !!art);
@@ -778,17 +799,17 @@ function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: 
         c.rotate(angle);
         c.scale(scale * stretch, scale * sy * growth);
         c.globalAlpha = opacity * smooth(t * 4.7);
-        c.drawImage(art.skin, -235, -135, 470, 270);
+        if(skin)c.drawImage(art.skin, -235, -135, 470, 270);
         c.shadowColor = 'transparent';
-        for (const drop of art.drops)
+        if(skin)for (const drop of art.drops)
             bead(c, drop, ms - enter - dur * .41);
-        c.globalAlpha *= smooth((t - (i === 4 ? .24 : .12)) * 2.65);
-        c.drawImage(art.text, -235, -135, 470, 270);
+        c.globalAlpha *= textAlpha * smooth((t - (i === 4 ? .24 : .12)) * 2.65);
+        if(textAlpha)c.drawImage(art.text, -235, -135, 470, 270);
         c.restore();
     }
     c.restore();
 }
-function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number, ms: number, speech: boolean, enter: number, x: number, y: number, scale: number, exit: number, g: BubbleGeometry, boundary=0) {
+function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number, ms: number, speech: boolean, enter: number, x: number, y: number, scale: number, exit: number, g: BubbleGeometry, skin:boolean, textAlpha:number, boundary=0) {
     const gap = Math.max(1, enter / Math.max(1,g.dots.length));
     const t = clamp((ms - enter) / g.duration), q = 1 - t;
     const bell = (at: number, spread: number) => Math.exp(-(((t - at) / spread) ** 2)) * smooth(q * 6);
@@ -801,7 +822,7 @@ function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number
     c.shadowColor = '#190c22a3';
     c.shadowBlur = 5;
     c.shadowOffsetY = 4;
-    if (!speech)
+    if (skin && !speech)
         for (const [j,d] of g.dots.entries()) {
             const a = clamp((ms - enter*d.delay/100) / (gap * 1.8)), rise = ease(a);
             if (!a)
@@ -857,12 +878,12 @@ function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number
         c.scale(scale * sx * grow, scale * sy * (.5 + .5 * appear));
         const alpha = opacity * smooth(t / inTime * 1.58);
         const draw = (img: HTMLCanvasElement, ox = 0, oy = 0) => c.drawImage(img, -235 + ox, -135 + oy, 470, 270);
-        if (i === 2) {
+        if (skin && i === 2) {
             c.globalAlpha = .29 * alpha * Math.abs(dizzy);
             draw(art.skin, -18 * dizzy, 7 * dizzy);
         }
         c.globalAlpha = alpha;
-        draw(art.skin);
+        if(skin)draw(art.skin);
         c.shadowColor = 'transparent';
         if (i === 3) {
             c.shadowColor = '#ff443b';
@@ -870,14 +891,14 @@ function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number
             c.shadowOffsetY = 0;
         }
         c.globalAlpha = alpha * smooth((t - .07) / .16);
-        draw(art.accent, i === 2 ? -5 * dizzy : 0, i === 0 ? -5 * gasp : i === 1 ? 4 * bell(.71, .13) : 0);
+        if(skin)draw(art.accent, i === 2 ? -5 * dizzy : 0, i === 0 ? -5 * gasp : i === 1 ? 4 * bell(.71, .13) : 0);
         c.shadowColor = 'transparent';
-        if (i === 2) {
-            c.globalAlpha = alpha * .32 * Math.abs(dizzy);
+        if (textAlpha && i === 2) {
+            c.globalAlpha = textAlpha * alpha * .32 * Math.abs(dizzy);
             draw(art.text, -9 * dizzy, 3 * dizzy);
         }
-        c.globalAlpha = alpha * smooth((t - .08) / .21);
-        draw(art.text, 0, i === 1 ? 2 : 0);
+        c.globalAlpha = textAlpha * alpha * smooth((t - .08) / .21);
+        if(textAlpha)draw(art.text, 0, i === 1 ? 2 : 0);
         c.restore();
     }
     c.restore();

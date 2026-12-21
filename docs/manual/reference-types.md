@@ -1004,6 +1004,7 @@
 | <code>shakePattern</code> | 任意 | <code>'smooth' &#124; 'horizontal' &#124; 'tremble' &#124; 'bounce'</code> | 上下振動の軌道。省略時は従来の滑らかな振動。 |
 | <code>shakeStartMs</code> | 任意 | <code>number</code> | 切り替え開始から振動開始まで。省略時0。 |
 | <code>shakeDurationMs</code> | 任意 | <code>number</code> | 振動の長さ。省略または0なら振動なし。 |
+| <code>textDelayMs</code> | 任意 | <code>number</code> | ページ開始から本文を表示するまで。指定時はshowTextより優先。 |
 | <code>showText</code> | 任意 | <code>boolean</code> | 切り替え中も次ページのテキストを表示する。省略時true。 |
 | <code>originX</code> | 任意 | <code>number</code> | radialの中心X。0=左端、1=右端。 |
 | <code>originY</code> | 任意 | <code>number</code> | radialの中心Y。0=上端、1=下端。 |
@@ -1138,7 +1139,7 @@
 | <code>heartbeat</code> | 任意 | <code>ConversationHeartbeat</code> | 背景の鼓動。拡大・ぼかし・周辺光を他の演出と合成。 |
 | <code>pageMotion</code> | 任意 | <code>ConversationMotion</code> | 呼吸やランダムな振動。ページ送りで終了。 |
 | <code>pageFlash</code> | 任意 | <code>ConversationTint</code> | 戦闘と同じ乗算色の点滅。 |
-| <code>backgroundTransition</code> | 任意 | <code>ConversationBackgroundTransition</code> | 省略時は背景画像が変わるとクロスフェード。指定時は同じ画像でも実行。初回・空欄は対象外。 |
+| <code>backgroundTransition</code> | 任意 | <code>ConversationBackgroundTransition</code> | 省略時は背景画像が変わるとクロスフェード。同じ画像でも指定可。戦闘会話の先頭・背景なしでは戦闘画面を使用。 |
 
 ## DefeatStatusApplication
 
@@ -1476,7 +1477,7 @@
 
 定義: [src/data/tutorialTips.ts](../../src/data/tutorialTips.ts) ／ [使い方](events.md)
 
-<code>'enemyOrgasmDrain'</code>
+<code>'enemyOrgasmDrain' &#124; 'portraitTouch'</code>
 
 ## TutorialEnemyState
 
@@ -1515,7 +1516,8 @@
 | --- | --- | --- | --- |
 | <code>id</code> | 必須 | <code>string</code> | 1戦につき1回。配列の上から優先して表示。 |
 | <code>battleId</code> | 必須 | <code>string</code> | normalで通常戦闘全体。イベント戦闘はeventBattles.tsのID（例：prologue）。 |
-| <code>turn</code> | 任意 | <code>number</code> | 省略時は全ターン。 |
+| <code>turn</code> | 任意 | <code>number</code> | 指定したターンのみ。 |
+| <code>untilTurn</code> | 任意 | <code>number</code> | このターンまで（当該ターンを含む）。 |
 | <code>delayMs</code> | 任意 | <code>number</code> | そのターンで操作可能になってからのゲーム内時間。Ctrl早送り対象。メニュー・Tips中は数えない。 |
 | <code>event</code> | 任意 | <code>TutorialTipEvent</code> | 指定イベントの完了時に表示。通常の操作可能待ちは行わない。 |
 | <code>enemyState</code> | 任意 | <code>TutorialEnemyState</code> | 生存敵のうち、この状態の敵が初めている操作可能時点。 |

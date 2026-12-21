@@ -57,6 +57,11 @@ function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample',
       return ()=>{};
     },
     backgroundTransitionSettings,
+    captureConversationBattle:scene=>{
+      const capture={images:[],released:0};
+      (scene.captures??=[]).push(capture);
+      return {image(){const image=new Node();capture.images.push(image);return image},release(){capture.released++}};
+    },
     transitionConversationBackground: (scene,root,previous,next,config,complete,onRewind) => {
       if(config.type==='rewind'&&config.rewindSound!==false)onRewind({rate:1,offset:0});
       const record={config,skipMotion(){this.skipped=true;},complete:()=>{previous.destroy();complete();},cancel(){this.cancelled=true;}};
@@ -502,6 +507,36 @@ test('background transition locks page advance, hides text, and is not restarted
   h.c.next();assert.equal(h.c.index,2);
   assert.equal(h.scene.backgroundTransitions[1].config.type,'crossfade');
   assert.equal(h.c.window.visible,true);h.c.cancel();
+});
+test('battle transitions capture the arena once, restore it and time text independently',()=>{
+  const h=setup(undefined,true);h.complete();h.complete();
+  const page={...h.c.pages[0],background:''};
+  const timed=ms=>({...page,backgroundTransition:{type:'faint',duration:1000,textDelayMs:ms}});
+  h.c.pages=[h.c.pages[0],page,timed(250),timed(1300),timed(100),page];
+  h.c.next();assert.equal(h.scene.captures,undefined);
+  h.c.next();h.c.refresh();
+  assert.equal(h.scene.captures.length,1);
+  const frame=h.scene.captures[0];
+  assert.equal(frame.images.length,2);
+  assert.equal(h.scene.backgroundTransitions[0].config.type,'faint');
+  h.c.updatePlayback(0,249);assert.equal(h.c.window.visible,false);
+  h.c.updatePlayback(0,1);assert.equal(h.c.window.visible,true);assert.equal(h.c.transitioning,true);
+  h.scene.backgroundTransitions[0].complete();
+  assert.equal(h.c.transitioning,false);assert.equal(h.c.matte.visible,false);
+  assert.equal(frame.released,1);assert.ok(frame.images.every(img=>!img.active));
+  h.c.next();h.c.updatePlayback(0,1000);h.scene.backgroundTransitions[1].complete();
+  assert.equal(h.c.window.visible,false);assert.equal(h.c.transitioning,true);
+  h.c.updatePlayback(0,300);assert.equal(h.c.window.visible,true);assert.equal(h.c.transitioning,false);
+  h.c.next();h.c.cancel();assert.equal(h.scene.captures[2].released,1);
+});
+test('skip reveals delayed text without waiting for the scheduled time',()=>{
+  const h=setup();h.complete();h.complete();
+  const first=h.c.pages[0];
+  h.c.pages=[first,{...first,backgroundTransition:{type:'cut',textDelayMs:4000}},first];
+  h.c.next();assert.equal(h.c.window.visible,false);
+  h.c.controls.skipping=true;h.c.updatePlayback(0,10);
+  assert.equal(h.c.window.visible,true);assert.equal(h.c.transitioning,false);
+  h.c.cancel();
 });
 test('same-background pages play configured transitions once per page and preserve cancellation',()=>{
   const h=setup();h.complete();h.complete();const first=h.c.pages[0];

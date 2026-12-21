@@ -6,6 +6,33 @@ import { backgroundRevealRadius, backgroundTransitionFrame, backgroundTransition
 import { movableCrop } from './conversationCrop';
 
 let maskSequence = 0;
+
+// Capture only the battle, once per explicit transition. The novel window,
+// page dimmer and smog stay live above the resulting image.
+export function captureConversationBattle(scene: Phaser.Scene, root: Phaser.GameObjects.Container) {
+  const { width, height } = scene.game.canvas;
+  const texture = scene.textures.addDynamicTexture('conversation-battle-' + maskSequence++, width, height);
+  if (!texture) return;
+  const camera = scene.cameras.main;
+  texture.camera.setZoom(camera.zoom).centerOn(W/2, H/2);
+  scene.children.depthSort();
+  texture.beginDraw();
+  try {
+    for (const entry of scene.children.list) {
+      if (entry === root) break;
+      if (!entry.willRender(camera) || !('setPosition' in entry)) continue;
+      const obj = entry as Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
+      texture.batchDraw(obj, obj.x, obj.y);
+    }
+  } finally {
+    texture.endDraw();
+  }
+  return {
+    image: () => scene.add.image(W/2,H/2,texture.key).setDisplaySize(W,H),
+    release: () => scene.textures.remove(texture.key),
+  };
+}
+
 /** Only background layers are touched; text/portraits/dimming retain their own ordering. */
 export function transitionConversationBackground(
   scene: Phaser.Scene, root: Phaser.GameObjects.Container,

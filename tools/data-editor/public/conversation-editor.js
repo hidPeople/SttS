@@ -121,7 +121,7 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
             const wrap=labeled(label,field);
             field.value=n?valueOf(n):initial;
             let range,seconds;
-            if(group==='backgroundTransition' && ['duration','delayMs','shakeStartMs','shakeDurationMs'].includes(key)){
+            if(group==='backgroundTransition' && ['duration','delayMs','textDelayMs','shakeStartMs','shakeDurationMs'].includes(key)){
                 range=el('input');range.type='range';range.min=0;range.max=Math.max(2400,+field.value);range.step=1;range.value=field.value;
                 range.setAttribute('aria-label',label+' スライダー');
                 seconds=el('small',(+field.value/1000).toFixed(3)+' 秒');
@@ -198,7 +198,12 @@ export function conversationEditor(host, {list,eventId,model,catalog,api,readMod
             if(t?.type==='rewind')checks.append(check('発動音と時計音を同期',t.rewindSound??true,
                 v=>change(child(node,'backgroundTransition'),{rewindSound:v})));
             checks.append(check('背景を振動',enabled,shake));
-            if(t) checks.append(check('演出中も本文を表示',t.showText??style.showText,v=>change(child(node,'backgroundTransition'),{showText:v})));
+            if(t){
+                const timing=t.textDelayMs!=null?'delay':(t.showText??style.showText)?'during':'after';
+                checks.append(select('本文の表示',[['during','演出中も本文を表示'],['after','演出後に本文を表示'],['delay','秒数を指定']],timing,
+                    v=>change(child(node,'backgroundTransition'),{showText:v==='delay'?undefined:v==='during',textDelayMs:v==='delay'?500:undefined})));
+                if(timing==='delay') checks.append(number('backgroundTransition','textDelayMs','ページ開始から (ms)',500));
+            }
             motion.append(checks);
             if(enabled) {
                 const timing=el('div',null,'cv-line');
