@@ -46,7 +46,7 @@ function blend(c: Ctx, y1: number, y2: number, ...colors: string[]) {
     colors.forEach((color, k) => g.addColorStop(k / (colors.length - 1), color));
     return g;
 }
-function bead(c: Ctx, [x, y, len, r, lag]: number[], time: number) {
+export function bead(c: Ctx, [x, y, len, r, lag]: number[], time: number) {
     const t = clamp((time - lag) / 365);
     if (!t)
         return;
@@ -114,7 +114,7 @@ let probe: Ctx | undefined;
 export function onSurface(p:Path2D,x:number,y:number) {
     return (probe??=surface(1,1)).isPointInPath(p,x,y);
 }
-function edgeDistance(p: Path2D, x: number, dx: number, dy: number) {
+export function edgeDistance(p: Path2D, x: number, dx: number, dy: number) {
     const ctx = probe ??= surface(1,1);
     let a = 0, b = 260;
     for (let j = 0; j < 12; j++) {
@@ -160,8 +160,8 @@ export function dryTear(c: Ctx, x: number, y: number, size: number, turn: number
     c.restore();
 }
 
-export function brokenHeart(p: Path2D, w: number, h: number) {
-    const [x,y] = onRim(p,w,h,-.68);
+export function brokenHeart(p: Path2D, w: number, h: number, angle=-.68) {
+    const [x,y] = onRim(p,w,h,angle);
     const halves = [
         new Path2D('M-1 -7C-12 -22 -29 -3 -3 15L-8 4L-2 0L-6 -5Z'),
         new Path2D('M2 -7C15 -22 29 -3 1 16L-3 6L3 1L-1 -5Z')
@@ -242,11 +242,10 @@ export function drawHearts(c: Ctx, items: ReturnType<typeof charms>, tint: strin
 }
 
 // Only the open shoulders follow the path slope. The lower part hangs straight down.
-function pendant(p: Path2D, x: number, len: number, r: number, lag: number) {
+export function pendant(p: Path2D, x: number, len: number, r: number, lag: number) {
     const y = edgeDistance(p,x,0,1);
     const lip = Array.from({length:17},(_,j)=>edgeDistance(p,x+(j-8)*r*.18,0,1)-y);
-    return (c: Ctx, ms: number, pale: boolean, exposed?:(x:number,y:number)=>boolean) => {
-        if(exposed&&!exposed(x,y))return;
+    return (c: Ctx, ms: number, pale: boolean) => {
         const t = clamp((ms-lag)/365);
         if (!t) return;
         const grow = ease(t)+.27*Math.sin(t*TAU*1.6)*Math.sin(t*Math.PI);
@@ -274,7 +273,7 @@ function pendant(p: Path2D, x: number, len: number, r: number, lag: number) {
     };
 }
 
-function pool(c: Ctx, fill: string, edge: string, width: number, height: (x: number)=>number) {
+export function pool(c: Ctx, fill: string, edge: string, width: number, height: (x: number)=>number) {
     const line = new Path2D();
     line.moveTo(-195,height(-195));
     for (let x=-192; x<=195; x+=3) line.lineTo(x,height(x));
@@ -285,7 +284,7 @@ function pool(c: Ctx, fill: string, edge: string, width: number, height: (x: num
     return line;
 }
 
-function milkStream(p: Path2D, w: number, h: number) {
+export function milkStream(p: Path2D, w: number, h: number, topOnly=false) {
     const scale = Math.min(1,w/110);
     const cap = Math.max(-h,...[-51,-39,10,21].map(x=>-edgeDistance(p,x*scale,0,-1)-4));
     return (c: Ctx, dt: number)=>{
@@ -310,7 +309,7 @@ function milkStream(p: Path2D, w: number, h: number) {
         paint(c,stream,'#df6886','#ba526a',1.5);
         pen(c,'M-74 5Q-49 2 -37 5M-28 5L-20 5M21 5Q43 3 53 5','#ffe6d680',1.6);
         c.restore();
-        pool(c,'#ed9da6','#e48994',1.3,x=>h-11+1.75*Math.sin(x/51+dt*.0024)+1.08*Math.cos(x/27-dt*.0017)+10*(1-u));
+        if(!topOnly)pool(c,'#ed9da6','#e48994',1.3,x=>h-11+1.75*Math.sin(x/51+dt*.0024)+1.08*Math.cos(x/27-dt*.0017)+10*(1-u));
     };
 }
 
@@ -333,7 +332,7 @@ function gaugeTexture(c: Ctx, p: Path2D, w: number, h: number) {
     c.restore();
 }
 
-function gaugeWaves(c: Ctx, w: number, h: number, dt: number, crest: number, bubbles: number[][]) {
+export function gaugeWaves(c: Ctx, w: number, h: number, dt: number, crest: number, bubbles: number[][]) {
     const t = dt*.006;
     const level = h*.79+12*(1-ease(dt/370))-h*.065*crest;
     const wave = (x: number, phase: number)=>level+3*phase+Math.sin(x/20+phase*t)*4+2.1*Math.cos(x/8-t)+5*crest*Math.sin(x/32-t);
@@ -356,7 +355,7 @@ function gaugeWaves(c: Ctx, w: number, h: number, dt: number, crest: number, bub
     }
 }
 
-function splash(c: Ctx, x: number, y: number, dt: number) {
+export function splash(c: Ctx, x: number, y: number, dt: number) {
     for (let j=0; j<4; j++) {
         const q = clamp((dt-170-29*j)/565);
         if (!q || q>=1) continue;
@@ -395,7 +394,7 @@ export function liquidSkin(base: Ctx, p: Path2D, g: import('../models/reactionSh
     const big = gauge ? 1 : 0;
     const drops = pointed ? [pendant(p,w*.61,13,5,158)] :
         (g.vertical?(milk?[-.26,.31]:gauge?[-.31,.08,.48]:[-.21,.24]):palette.drops).map((u,j)=>j===big ? pendant(p,w*u,milk ? 23 : 27,8,20) : pendant(p,w*u,11+j*7%9,4.5+.5*(j%3),68+j*35));
-    return (c: Ctx, dt: number, exposed?:(x:number,y:number)=>boolean)=>{
+    return (c: Ctx, dt: number)=>{
         const crest = gauge ? Math.exp(-(((dt-365)/182)**2)) : 0;
         c.save();
         c.lineJoin = c.lineCap = 'round';
@@ -414,11 +413,10 @@ export function liquidSkin(base: Ctx, p: Path2D, g: import('../models/reactionSh
         c.restore();
         paint(c,p,null,milk ? edge : gauge ? '#e594ac' : '#c64b6e',milk ? 2.7 : gauge ? 2 : 1.7);
         const age = dt-(gauge ? 95 : g.duration*.41);
-        if (pointed&&(!exposed||exposed(0,h))) bead(c,[0,h-6,31,9,30],age);
-        for (const drop of drops) drop(c,age,milk,exposed);
-        const seen=exposed?items.filter(d=>exposed(d.x,d.y)):items;
-        drawHearts(c,seen,palette.hearts,palette.ink,milk,1+crest*.12);
-        if (gauge&&seen.length) splash(c,seen[0].x,seen[0].y,dt);
+        if (pointed) bead(c,[0,h-6,31,9,30],age);
+        for (const drop of drops) drop(c,age,milk);
+        drawHearts(c,items,palette.hearts,palette.ink,milk,1+crest*.12);
+        if (gauge&&items.length) splash(c,items[0].x,items[0].y,dt);
         c.restore();
     };
 }

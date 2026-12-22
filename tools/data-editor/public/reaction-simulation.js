@@ -1,4 +1,4 @@
-import {reactionGroups,reactionStyles,reactionTables,flags} from './reaction-labels.js';
+import {reactionGroups,reactionStyles,reactionTables,flags,cryNames} from './reaction-labels.js';
 
 function node(tag,text='',cls=''){
     const n=document.createElement(tag);n.className=cls;n.textContent=text;return n;
@@ -136,7 +136,7 @@ export function simulation(panel,edit,view,o,show){
         options.forEach((r,i)=>{
             const item=node('div','','rx-result');
             const b=button('',()=>select(i,true));
-            b.append(node('small',sourceName(r)+'　'+reactionStyles[r.bubble]+' / '+(r.speech?'台詞':'思考')),node('span',r.quote?.ja??r.text));
+            b.append(node('small',sourceName(r)+'　'+reactionStyles[r.bubble]+' / '+(r.speech?'台詞':'思考')+(r.cry?' / '+cryNames[r.cry]:'')),node('span',r.quote?.ja??r.text));
             buttons.push(b);
             item.append(b);
             if(r.group)item.append(button('編集 ↗',()=>{

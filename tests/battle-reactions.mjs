@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import fs from 'node:fs';
+import {write} from '../src/ui/reactionComic.mjs';
 import ts from 'typescript';
 import {shapeHandles,projectedAxis,shapeSource,shapePreview} from '../tools/data-editor/public/reaction-shape-editor.js';
 
@@ -101,8 +102,8 @@ test('all routes have data, bilingual quotes respect line count and minimum size
 // Test drawing commands and lifecycle without a browser, pixel reads or screenshots.
 function standalone(file, dependencies) {
   if(file==='reactionArt'){
-    const src=fs.readFileSync('src/ui/reactionComic.mjs','utf8').replace(/export function/g,'function');
-    const comic=new Function('Path2D','DOMMatrix',src+';return {prepareComic,comicOutline,write}')(dependencies.Path2D,
+    const src=['reactionComic','reactionJoin'].map(id=>fs.readFileSync('src/ui/'+id+'.mjs','utf8')).join('\n').replace(/export function/g,'function');
+    const comic=new Function('Path2D','DOMMatrix',src+';return {prepareComic,comicOutline,write,prepareJoin}')(dependencies.Path2D,
       class {
         a=1;b=0;c=0;d=1;e=0;f=0;
         translate(x,y){this.e=x;this.f=y;return this}
@@ -142,7 +143,18 @@ test('all skins keep the same columns, fit the HUD and render linked cries witho
   }
 });
 
-test('classic links mask both interior rims, preserve both texts and attach the tail at the left lobe',()=>{
+test('both widths of inline parentheses open and close vertically without rotating horizontal text',()=>{
+  const c=fakeCanvas(), arcs=[], chars=[];
+  c.bezierCurveTo=(_x,y)=>arcs.push(Math.sign(y));
+  c.fillText=ch=>chars.push(ch);
+  write(c,['あ（い）(う)'],20,'red',true,'sans-serif');
+  assert.deepEqual(arcs,[-1,1,-1,1]);
+  assert.equal(chars.join(''),'あいう');
+  write(c,['あ（い）(う)'],20,'red',false,'sans-serif');
+  assert.equal(chars.at(-1),'あ（い）(う)');
+});
+
+test('classic links share the exterior and never clip ornaments against adjoining rims, preserve both texts and attach the tail at the left lobe',()=>{
   const ui=m.REACTION_UI, view={...ui,speechFollow:0,right:580,bottom:395,boundary:292};
   for(const id of ['cloud','wing','milk','heart','honey','memo','pant','dizzy','pulse']){
     for(const vertical of [false,true])for(const speech of [false,true]){
@@ -158,9 +170,9 @@ test('classic links mask both interior rims, preserve both texts and attach the 
       assert.equal(layers[3],undefined);
       drawn.length=0;
       a.draw(a.duration);
-      assert.equal(masks.length,4,id);
-      for(const index of [0,1,3,4])assert.ok(drawn.includes(layers[index]),id);
-      if(id==='pulse')for(const index of [2,5])assert.ok(drawn.includes(layers[index]));
+      assert.equal(masks.length,0,id);
+      for(const index of [1,4])assert.ok(drawn.includes(layers[index]),id);
+      for(const index of [0,2,3,5])assert.equal(layers[index],undefined,id);
       const g=a.geometry,p=a.placement;
       if(g.tail){
         const handle=shapeHandles(g).find(d=>d.label==='先端');

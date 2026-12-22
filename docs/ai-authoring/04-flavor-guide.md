@@ -2,6 +2,8 @@
 
 このガイドは戦闘ログに表示する短い文章専用です。共通の人物・日英規約は01-authoring-knowledge.mdを参照します。会話ページのspeakerや、ページを順に読む仕組みは使いません。
 
+立ち絵タッチやカードのホバー反応も扱う依頼では、`src/models/types.ts` の `BattleFlavorLine` と `ReactionCry` を参照します。台詞か思考かは本文の括弧で決まります。既存行の文章を調整するときはその行の `cry` を保ち、通常のログに輪郭は追加しません。共通反応の候補は `src/data/reactions.ts` の `REACTION_TABLES` と `src/models/types.ts` の `ReactionQuote` を参照してください。
+
 ## 標準出力
 
 カード・敵行動・状態・効果等の入力オブジェクトへ貼り付ける、`flavors: { ... },` 全体を必ず出します。`lines`やイベント項目だけを単独の成果物にしません。本文は非露骨な範囲で書きます。

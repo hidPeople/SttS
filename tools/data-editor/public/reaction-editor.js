@@ -5,6 +5,26 @@ import { literal,portraitValues,spriteValues } from './sprite-values.js';
 import { child, lineText, patchFields } from './conversation-fields.js';
 import { reactionGroups, reactionStyles, reactionTables, reactionSettings, reactionWhen, cryNames } from './reaction-labels.js';
 
+import { arraySource, sourceValue } from './source-format.js';
+
+// Keep overrides attached to the localized quote, including identical strings in different pools.
+export function reactionFormatSource(row, fields, overrides) {
+    const changes = new Map();
+    for(const key of ['quotes','gagged']){
+        const list=child(row,key);
+        if(!list?.items.some(n=>overrides.has(n)))continue;
+        const items=list.items.map(n=>{
+            if(!overrides.has(n))return n;
+            const cry=overrides.get(n)||undefined;
+            const source=n.kind==='object'?patchFields(n,{cry}):
+                sourceValue({en:lineText(n).en.value,ja:lineText(n).ja.value,cry});
+            return {...n,source};
+        });
+        changes.set(list,arraySource(items,list));
+    }
+    return patchFields(row,fields,changes);
+}
+
 function el(tag,text='',cls=''){
     const node=document.createElement(tag);
     node.className=cls;node.textContent=text;
@@ -240,9 +260,10 @@ export function reactionEditor(form,o){
     function format(){
         const next=rule&&child(rule,'link');
         const sample=simulate?selectedLine:undefined;
-        if(editingFormat)return {vertical:lang==='ja'&&setting('verticalJa'),cry:testCry.value||editingFormat.cry.value||undefined,
+        const override=editingFormat?.overrides.get(current)??child(current,'cry')?.value;
+        if(editingFormat)return {vertical:lang==='ja'&&setting('verticalJa'),cry:testCry.value||(override==='normal'?undefined:override||editingFormat.cry.value||undefined),
             link:testLink.value||editingFormat[lang].value.trim()};
-        return {vertical:lang==='ja'&&setting('verticalJa'),cry:testCry.value||sample?.cry||(rule&&get(child(rule,'cry'))),
+        return {vertical:lang==='ja'&&setting('verticalJa'),cry:testCry.value||(sample?sample.cry:override==='normal'?undefined:override||(rule&&get(child(rule,'cry')))),
             link:testLink.value||sample?.linkQuote?.[lang]||(next&&get(next.kind==='string'?next:lineText(next)[lang]))};
     }
     const language=button('English',()=>{lang=lang==='ja'?'en':'ja';language.textContent=lang==='ja'?'English':'日本語';play(false);});
@@ -501,10 +522,10 @@ export function reactionEditor(form,o){
             cry.add(new Option('通常の台詞・思考',''));
             for(const [code,title] of Object.entries(cryNames))cry.add(new Option(title,code));
             cry.value=child(row,'cry')?.value??'';
-            const controls=editingFormat={cry};
+            const controls=editingFormat={cry,overrides:new Map()};
             const commit=button('嬌声・連結を下書きへ反映',()=>{
                 const ja=controls.ja.value.trim(),en=controls.en.value.trim();
-                o.write(row,()=>patchFields(row,{cry:cry.value||undefined,link:ja&&en?{ja,en}:undefined}));
+                o.write(row,()=>reactionFormatSource(row,{cry:cry.value||undefined,link:ja&&en?{ja,en}:undefined},controls.overrides));
             });
             const warn=el('small');
             function update(){
@@ -512,7 +533,7 @@ export function reactionEditor(form,o){
                 commit.disabled=!!ja!==!!en;
                 warn.textContent=commit.disabled?'続きの本文は日英の両方を入力してください。':'両方を空欄にすると連結を解除します。行の全候補に適用されます。';
             }
-            section.append(el('strong','嬌声・連結'),cry);
+            section.append(el('strong','行の既定の輪郭・連結'),cry);
             cry.onchange=()=>{testCry.value='';play(true);};
             for(const code of ['ja','en']){
                 const box=el('label',code==='ja'?'続きの本文（日本語）':'続きの本文（English）','cv-field');
@@ -552,7 +573,21 @@ export function reactionEditor(form,o){
             }
             if(previousRule!==rule){testCry.value='';testLink.value='';}
             body.append(previousRule===rule&&editingFormat?editingFormat.cry.parentNode:formatEditor(row));
-            body.append(el('small','「台詞」 / （思考）  ·  英語は "..." / (...)  ·  枠の変更はこの行の全候補に適用'),
+            if(current && lineText(current).ja){
+                const box=el('label','選択した候補の輪郭','cv-field'),item=el('select');
+                item.add(new Option('行の設定に従う',''));
+                item.add(new Option('通常の台詞・思考','normal'));
+                for(const [code,label] of Object.entries(cryNames))item.add(new Option(label,code));
+                const initial=child(current,'cry')?.value??'';
+                const edits=editingFormat.overrides;
+                item.value=edits.get(current)??initial;
+                item.onchange=()=>{
+                    if(item.value===initial)edits.delete(current);else edits.set(current,item.value);
+                    testCry.value='';play(true);
+                };
+                box.append(item);editor.prepend(box);
+            }
+            body.append(el('small','「台詞」 / （思考）  ·  英語は "..." / (...)  ·  候補ごとの輪郭を優先します'),
                 details(row,String(i),'条件・候補・嬌声（cry）・続きの文（link）・抽選グループ（pool）'));
             if(isTable)body.append(details(child(tables,key),key,'判定行の追加・削除と並べ替え'));
             choices.querySelector('.primary')?.scrollIntoView({block:'nearest'});

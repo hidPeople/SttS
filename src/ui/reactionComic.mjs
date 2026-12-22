@@ -94,7 +94,15 @@ export function write(c,lines,size,ink,vertical, font, heavy=false){
     const chars=Array.from(s)
     chars.forEach((ch,k)=>{
       c.save();c.translate(-row,(k-(chars.length-1)/2)*size*1.035)
-      if('…ー～〜―（）「」'.includes(ch))c.rotate(Math.PI/2)
+      // One upright arch for either width, independent of the fallback font's vertical metrics.
+      if('（）()'.includes(ch)){
+        const y=size*('（('.includes(ch)?1:-1)
+        c.beginPath();c.moveTo(-size*.4,y*.16)
+        c.bezierCurveTo(-size*.18,-y*.18,size*.18,-y*.18,size*.4,y*.16)
+        c.strokeStyle=ink;c.lineWidth=size*(heavy?.135:.105);c.lineCap='round';c.stroke()
+        c.restore();return
+      }
+      if('…ー～〜―「」'.includes(ch))c.rotate(Math.PI/2)
       if('、。'.includes(ch))c.translate(size*.51,-size*.5)
       if('ぁぃぅぇぉっゃゅょッ'.includes(ch))c.translate(size*.08,-size*.075)
       c.fillText(ch,0,size*.04);c.restore()

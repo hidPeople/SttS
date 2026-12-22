@@ -1142,8 +1142,8 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>when</code> | 任意 | <code>ReactionFlag[] &#124; undefined</code> |  |
 | <code>conditions</code> | 任意 | <code>ConditionDefinition[] &#124; undefined</code> |  |
 | <code>bubble</code> | 必須 | <code>ReactionBubble</code> |  |
-| <code>quotes</code> | 必須 | <code>LocalizedText[]</code> |  |
-| <code>gagged</code> | 任意 | <code>LocalizedText[] &#124; undefined</code> |  |
+| <code>quotes</code> | 必須 | <code>ReactionQuote[]</code> |  |
+| <code>gagged</code> | 任意 | <code>ReactionQuote[] &#124; undefined</code> |  |
 
 ### NO_SPEECH
 
@@ -1155,8 +1155,8 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>when</code> | 任意 | <code>ReactionFlag[] &#124; undefined</code> |  |
 | <code>conditions</code> | 任意 | <code>ConditionDefinition[] &#124; undefined</code> |  |
 | <code>bubble</code> | 必須 | <code>ReactionBubble</code> |  |
-| <code>quotes</code> | 必須 | <code>LocalizedText[]</code> |  |
-| <code>gagged</code> | 任意 | <code>LocalizedText[] &#124; undefined</code> |  |
+| <code>quotes</code> | 必須 | <code>ReactionQuote[]</code> |  |
+| <code>gagged</code> | 任意 | <code>ReactionQuote[] &#124; undefined</code> |  |
 
 ### REACTION_ROUTES
 

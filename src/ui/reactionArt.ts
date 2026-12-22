@@ -1,3 +1,4 @@
+import { prepareJoin } from './reactionJoin.mjs';
 import { prepareComic, comicOutline, write } from './reactionComic.mjs';
 import type { ReactionFormat } from '../models/reactionShape';
 import type { ReactionBubble } from '../models/types';
@@ -6,6 +7,7 @@ import { reactionGeometry, reactionStretch, placeReaction, type ReactionView, ty
 import { GAME_FONT } from './fonts';
 import {
     type Ctx, TAU, clamp, smooth, ease, surface, paint, pen, spot, heart, random,
+    pendant, edgeDistance, milkStream, bead, pool, gaugeWaves, splash,
     matte, onRim, onSurface, charms, drawHearts, liquids, liquidSkin, memoFibres, dryTear, brokenHeart,
 } from './reactionDecor';
 
@@ -159,10 +161,11 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
     }
     if(second){
         const delay=445;
+        const outlines:Path2D[]=[];
         const pieces=[rows,second.rows].map((lines,k)=>{
             const left=k===(g.vertical?1:0);
-            const side=left?'left':'right';
             const part={...g,second:undefined,seed:seed+k*182,tail:g.tail&&left,dots:k?[]:g.dots.map(d=>({...d,y:d.y+g.joinY*scale/2}))};
+            outlines.push(classicPath(part,i));
             const cache=(slot:number)=>layer(k*3+slot);
             let ordinary:ReturnType<typeof body>|undefined, tired:ReturnType<typeof weary>|undefined;
             return (ctx:Ctx,ms:number,exit:number,skin:boolean,text:number,panels:Panel[],progress:number)=>{
@@ -170,13 +173,18 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
                 const offset=k?progress-.5:-.5;
                 const px=x+offset*g.joinX*scale,py=y+offset*g.joinY*scale;
                 if(i>=6){
-                    if(ms>start)tired??=weary(i-6,lines,font,part,speech,cache,side);
+                    if(ms>start)tired??=weary(i-6,lines,font,part,speech,cache,outlines[k]);
                     tiredFrame(ctx,tired,i-6,ms,speech,start,px,py,scale,exit,part,skin,text,placement?.clip,panels);
                 }else{
-                    if(ms>start)ordinary??=body(i,lines,font,part,images,cache,part.seed,side);
+                    if(ms>start)ordinary??=body(i,lines,font,part,images,cache,part.seed,outlines[k]);
                     frame(ctx,ordinary,i,ms,speech,start,px,py,scale,g.duration,exit,part,skin,text,placement?.clip,panels);
                 }
             };
+        });
+        const join=prepareJoin(geometry,outlines,images,delay,{
+            surface, matte, paint, pen, spot, random, smooth, clamp, ease, TAU, onSurface,
+            onRim, drawHearts, charms, pendant, edgeDistance, brokenHeart, milkStream, bead, pool, gaugeWaves, splash,
+            dryTear, memoFibres, classicPalette, paper, spiral, horns
         });
         return {geometry,placement,contains,wait:speech||g.cry?lead:0,exitMs:speech||g.cry?145:235,
             duration:lead+delay+(i>=2&&i<=4?Math.max(1930,g.duration+390):g.duration),
@@ -186,7 +194,12 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
                 compose((ctx,skin,text)=>{
                     const panels:Panel[]=[];
                     for(const draw of pieces)draw(ctx,ms,exit,skin,text,panels,progress);
-                    joinedFrame(ctx,panels,g,scale,y,exit,skin,text,progress);
+                    if(!panels.length)return;
+                    ctx.save();
+                    const opacity=closeBody(ctx,y,exit);
+                    if(skin)join(ctx,panels,scale,ms-lead,progress,opacity);
+                    if(text)for(const piece of panels)piece.draw(false,text,opacity);
+                    ctx.restore();
                 });
             }};
     }
@@ -332,15 +345,58 @@ function puff(w: number, h: number, swell: number) {
     p.closePath();
     return p;
 }
-function body(i: number, rows: string[], fs: number, g: BubbleGeometry, images: CanvasImageSource[], layer: ReturnType<typeof reactionLayers>, seed: number, side?: 'left'|'right') {
-    const c = layer(0);
+function horns(c:Ctx,a:number,b:number,side:'left'|'right'|'both'|'wing'|'single'='single') {
+    for (const sign of side==='wing'?[]:side==='single'||side==='both'?[-1,1]:[side==='left'?-1:1]) {
+        c.save();
+        c.scale(sign, 1);
+        c.translate(a * .61, -b * .63);
+        paint(c, new Path2D('M-18 1Q14 -2 22 -35Q32 0 7 19Z'), '#48223f', '#f68db7', 2.7);
+        pen(c, 'M9 -5Q17 -10 20 -19', '#ac567e', 2.7);
+        c.restore();
+    }
+    if(side!=='left'&&side!=='both'){
+        c.save();
+        c.translate(a - 3, -4);
+        c.rotate(-.16);
+        paint(c, new Path2D('M-6 0Q20 -23 42 -20Q28 -8 31 2Q14 -2 16 13Q6 8 -4 21Z'), '#642c55', '#ff92bd', 2.3);
+        pen(c, 'M-2 2Q10 -7 29 -14Q15 -9 15 4', '#cf6e9e', 1.4);
+        c.restore();
+    }
+}
+function classicPath(g:BubbleGeometry,i:number,rng=random(92)){
+    if(i!==5||g.outline!=='paper'||g.cry)return outline(g,i>=6?i-6:i);
+    const p=new Path2D(),a=g.a,h=g.b-3;
+    p.moveTo(-a, -h);
+    for (let x = -a; x < a; x += 7)
+        p.lineTo(x, -h + rng() * 2);
+    for (let y = -h; y < h - 15; y += 5)
+        p.lineTo(a - rng() * 4, y);
+    p.lineTo(a - 19, h);
+    for (let x = a - 19; x > -a; x -= 6)
+        p.lineTo(x, h - rng() * 3);
+    for (let y = h; y > -h; y -= 6)
+        p.lineTo(-a + rng() * 4, y);
+    p.closePath();
+    return p;
+}
+
+function body(i: number, rows: string[], fs: number, g: BubbleGeometry, images: CanvasImageSource[], layer: ReturnType<typeof reactionLayers>, seed: number, linked?:Path2D) {
+    const c = layer(linked?1:0);
     const {a,b}=g;
     let ink = '#3c293d', half = a, angle = 0, textY = 0, margin = 16;
     let pour: ReturnType<typeof liquidSkin> | undefined;
     const paperShape=i===5&&g.outline==='paper'&&!g.cry;
-    const p=paperShape?new Path2D():outline(g,i);
+    const rng = random(92);
+    const h = b - 3;
+    const p = linked ?? classicPath(g,i,rng);
     c.save();
-    if (i === 0) {
+    if(linked){
+        // Linked panels only cache text. Their shared skin is drawn by prepareJoin.
+        ink=['#3c293d','#fff1f4','#65213f','#631738','#fff4f1','#452e3f'][i];
+        half=i===0?a+10:i===1?a+14:i===5?a:g.half;
+        textY=i===3?-4:i===4?-6:0;
+        if(i===5)angle=-.048;
+    } else if (i === 0) {
         half = a + 10;
         c.translate(2, 4);
         paint(c, p, '#bb718a', '#392337', 3);
@@ -358,22 +414,7 @@ function body(i: number, rows: string[], fs: number, g: BubbleGeometry, images: 
         half = a + 14;
         ink = '#fff1f4';
         margin = 38;
-        for (const sign of side ? [side==='left'?-1:1] : [-1, 1]) {
-            c.save();
-            c.scale(sign, 1);
-            c.translate(a * .61, -b * .63);
-            paint(c, new Path2D('M-18 1Q14 -2 22 -35Q32 0 7 19Z'), '#48223f', '#f68db7', 2.7);
-            pen(c, 'M9 -5Q17 -10 20 -19', '#ac567e', 2.7);
-            c.restore();
-        }
-        if(side!=='left'){
-            c.save();
-            c.translate(a - 3, -4);
-            c.rotate(-.16);
-            paint(c, new Path2D('M-6 0Q20 -23 42 -20Q28 -8 31 2Q14 -2 16 13Q6 8 -4 21Z'), '#642c55', '#ff92bd', 2.3);
-            pen(c, 'M-2 2Q10 -7 29 -14Q15 -9 15 4', '#cf6e9e', 1.4);
-            c.restore();
-        }
+        horns(c,a,b);
         paintBody(c,p,g);
         paint(c, p, null, '#d88ba4', 3);
         matte(c,p);
@@ -387,24 +428,9 @@ function body(i: number, rows: string[], fs: number, g: BubbleGeometry, images: 
         pour = liquidSkin(c,p,g,i === 2 ? 'milk' : i === 3 ? 'heart' : 'honey',seed);
     }
     else {
-        const rng = random(92);
         angle = -.048;
         half = a;
         c.rotate(angle);
-        const h = b - 3;
-        if(paperShape){
-        p.moveTo(-a, -h);
-        for (let x = -a; x < a; x += 7)
-            p.lineTo(x, -h + rng() * 2);
-        for (let y = -h; y < h - 15; y += 5)
-            p.lineTo(a - rng() * 4, y);
-        p.lineTo(a - 19, h);
-        for (let x = a - 19; x > -a; x -= 6)
-            p.lineTo(x, h - rng() * 3);
-        for (let y = h; y > -h; y -= 6)
-            p.lineTo(-a + rng() * 4, y);
-        p.closePath();
-        }
         paintBody(c,p,g);
         memoFibres(c,p,a,h);
         if (paperShape) {
@@ -434,7 +460,7 @@ function body(i: number, rows: string[], fs: number, g: BubbleGeometry, images: 
         ink = '#452e3f';
     }
     c.restore();
-    const text = layer(1);
+    const text = linked?c:layer(1);
     text.translate(g.textX, textY+g.textY);
     text.rotate(angle);
     textShape(text, rows, fs, g.input.ink??ink,g);
@@ -488,13 +514,14 @@ function spiral(c: Ctx, x: number, y: number, r: number, sign: number) {
     paint(c, p, null, '#241b3c', 5);
     paint(c, p, null, '#f0dbff', 2);
 }
-function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech: boolean, layer: ReturnType<typeof reactionLayers>, side?: 'left'|'right') {
-    const c = layer(0), text = layer(1), accent = layer(2);
+function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech: boolean, layer: ReturnType<typeof reactionLayers>, linked?:Path2D) {
+    const text = layer(1), c = linked?text:layer(0), accent = linked?text:layer(2);
     const {w,h}=g;
-    const rand = random(337 + i), p = outline(g,i);
+    const rand = random(337 + i), p = linked ?? outline(g,i);
     let ink, tilt = 0;
     let crack: ReturnType<typeof brokenHeart> | undefined;
-    if (i === 0) {
+    if(linked)ink=i===0?'#36405b':i===2?'#fff6fe':'#ffefe3';
+    else if (i === 0) {
         ink = '#36405b';
         c.save();
         c.translate(1, 4);
@@ -551,11 +578,7 @@ function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech:
         pen(c, 'M0 -4l9 14 -2 4 12 10 -6 -11 1 -5 -9 -13Z M8 10l-6 4 -6 -1', '#170e1b', 2.3);
         c.restore();
         accent.save();
-        // Keep the upper pulse above the join of a vertically stacked pair.
-        if(side==='left'&&!g.vertical){
-            accent.translate(-w*.51,h*.72);
-            accent.scale(Math.min(1,w/154),.74);
-        }else accent.translate(0, g.vertical?h*.81:h + (speech ? 0 : 5));
+        accent.translate(0, g.vertical?h*.81:h + (speech ? 0 : 5));
         if(g.vertical)accent.scale(Math.min(1,w/64),.92);
         const pulse = 'M-54 0H-25L-20 -4L-15 3L-9 -14L-3 10L4 -3L10 0H36M43 0H49';
         pen(accent, pulse, '#250f1a', 6);
@@ -595,18 +618,17 @@ function guardTip(g:BubbleGeometry,boundary:number,x:number,sx:number,sy:number,
 
 // Keep each skin's own entrance, beat and liquid animation. For a pair, collect
 // both poses before painting so masks and decorations use exactly the same transform.
-type Exposed = (x:number,y:number)=>boolean;
-type DrawPanel = (skin:boolean,textAlpha:number,opacity:number,exposed?:Exposed)=>void;
-type Panel = {path:Path2D; x:number; y:number; draw:DrawPanel; outside:(peer:Path2D,band:Path2D)=>Exposed};
+type DrawPanel = (skin:boolean,textAlpha:number,opacity:number)=>void;
+type Panel = {path:Path2D; x:number; y:number; draw:DrawPanel; art:{p:Path2D}; m:DOMMatrix2DInit};
 function panel(c:Ctx, linked:Panel[]|undefined, art:{p:Path2D;angle:number},
     x:number,y:number,angle:number,sx:number,sy:number,anchor:number,exit:number,
     skin:boolean,textAlpha:number,draw:DrawPanel) {
-    function render(body:boolean,text:number,opacity:number,exposed?:Exposed) {
+    function render(body:boolean,text:number,opacity:number) {
         c.save();
         c.translate(x,y);
         c.rotate(angle);
         c.scale(sx,sy);
-        draw(body,text,opacity,exposed);
+        draw(body,text,opacity);
         c.restore();
     }
     if(!linked){
@@ -620,67 +642,7 @@ function panel(c:Ctx, linked:Panel[]|undefined, art:{p:Path2D;angle:number},
     const path=new Path2D();
     path.addPath(art.p,{a:cos*sx*u-sin*sy*v,b:sin*sx*u+cos*sy*v,
         c:-cos*sx*v-sin*sy*u,d:cos*sy*u-sin*sx*v,e:x,f:y});
-    // Discard an ornament as a whole if its attachment is hidden by the join.
-    // Clipping just the top of a pendant could leave a free-floating tip.
-    const outside=(peer:Path2D,band:Path2D)=>(px:number,py:number)=>{
-        const X=x+cos*sx*px-sin*sy*py,Y=y+sin*sx*px+cos*sy*py;
-        return !onSurface(peer,X,Y)&&!onSurface(band,X,Y);
-    };
-    linked.push({path,x,y,draw:render,outside});
-}
-
-// A second, separate even-odd clip is important. Combining the two holes into
-// one path would put the seam back wherever the bridge overlaps the other lobe.
-function exclude(c:Ctx,path:Path2D){
-    const mask=new Path2D();
-    mask.rect(-512,-512,2048,2048);
-    mask.addPath(path);
-    c.clip(mask,'evenodd');
-}
-function joinedFrame(c:Ctx,panels:Panel[],g:BubbleGeometry,scale:number,y:number,exit:number,
-    skin:boolean,textAlpha:number,progress:number){
-    const [a,b]=panels;
-    if(!a)return;
-    c.save();
-    const opacity=closeBody(c,y,exit);
-    if(!b){
-        a.draw(skin,textAlpha,opacity);
-    }else{
-        if(skin){
-            const dx=b.x-a.x,dy=b.y-a.y,d=Math.max(.01,Math.hypot(dx,dy));
-            const r=Math.min(16,g.w*.26,g.h*.29)*scale*progress;
-            const neck=new Path2D(), band=new Path2D();
-            neck.moveTo(d*.24,-r);
-            neck.bezierCurveTo(d*.42,-r,d*.58,-r*.68,d*.76,-r);
-            neck.lineTo(d*.76,r);
-            neck.bezierCurveTo(d*.58,r*.68,d*.42,r,d*.24,r);
-            neck.closePath();
-            band.addPath(neck,{a:dx/d,b:dy/d,c:-dy/d,d:dx/d,e:a.x,f:a.y});
-            const palette=classicPalette[g.style];
-            c.save();
-            c.globalAlpha=opacity;
-            c.lineJoin='round';
-            paint(c,band,null,g.input.edge??palette.edge,palette.width*scale);
-            // Fill independently. Heart outlines wind in the opposite direction
-            // to the connector, so a compound nonzero fill could leave a hole.
-            c.fillStyle=g.input.fill??palette.fill;
-            c.fill(band);
-            c.fill(a.path);
-            c.fill(b.path);
-            c.restore();
-            for(const piece of panels){
-                c.save();
-                const peer=piece===a?b.path:a.path;
-                exclude(c,peer);
-                exclude(c,band);
-                piece.draw(true,0,opacity,piece.outside(peer,band));
-                c.restore();
-            }
-        }
-        // The overlap is writable space. Never mask text with the skin cutouts.
-        if(textAlpha)for(const piece of panels)piece.draw(false,textAlpha,opacity);
-    }
-    c.restore();
+    linked.push({path,x,y,draw:render,art,m:{a:cos*sx,b:sin*sx,c:-sin*sy,d:cos*sy,e:x,f:y}});
 }
 
 function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: number, speech: boolean, enter: number, x: number, y: number, scale: number, dur: number, exit: number, g: BubbleGeometry, skin:boolean, textAlpha:number, boundary=0, linked?:Panel[]) {
@@ -707,11 +669,11 @@ function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: 
         const lean = (1 - Math.min(stretch, 1)) * (speech ? art.half + 26 : art.half * (i === 4 ? 1 : .62)) * scale;
         const px=guardTip(g,boundary,x-lean,scale*stretch,scale*sy*growth,angle);
         panel(c,linked,art,px,y+dy,angle,scale*stretch,scale*sy*growth,y,exit,skin,textAlpha,
-          (skin,textAlpha,opacity,exposed)=>{
+          (skin,textAlpha,opacity)=>{
             c.globalAlpha = opacity * smooth(t * 4.7);
             if(skin)c.drawImage(art.skin, -235, -230, 470, 460);
             c.shadowColor = 'transparent';
-            if(skin)art.pour?.(c, ms - enter,exposed);
+            if(skin)art.pour?.(c, ms - enter);
             c.globalAlpha *= textAlpha * smooth((t - (i === 4 ? .24 : .12)) * 2.65);
             if(textAlpha)c.drawImage(art.text, -235, -230, 470, 460);
           });

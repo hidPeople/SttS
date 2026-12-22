@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import fs from 'node:fs';
-import {programFor} from '../schema.mjs';
+import {child} from '../public/conversation-fields.js';
+import {programFor,analyze} from '../schema.mjs';
 import {reactionPreview} from '../reaction-preview.mjs';
-import {previewTiming} from '../public/reaction-editor.js';
+import {previewTiming,reactionFormatSource} from '../public/reaction-editor.js';
 
 const root=fileURLToPath(new URL('../../../',import.meta.url));
 const program=programFor(root);
@@ -14,6 +15,7 @@ test('Gagged male pool and turn energy priority',()=>{
     for(const card of ['blowjob','titjob']){
         const result=run({card,target:'grunt',enemy:{InsertM:1,Charm:1}});
         assert.deepEqual(result.options.map(r=>r.bubble),['wing','pant'],card);
+        assert.deepEqual(result.options.map(r=>r.cry),['loose','sharp']);
         assert.equal(result.options[0].speech,false);
         assert.equal(result.options[1].speech,true);
     }
@@ -21,6 +23,24 @@ test('Gagged male pool and turn energy priority',()=>{
     assert.match(first({}),/休ませて/);
     assert.match(first({enemy:{InsertM:1}}),/動けないっ/);
     assert.match(first({paidAftershocks:true}),/限界/);
+});
+
+test('individual quote overrides preserve other choices and allow opting out of the row default',()=>{
+    const {declarations}=analyze(program,root,'src/data/reactions.ts');
+    const tables=declarations.find(d=>d.name==='REACTION_TABLES').node;
+    const rows=tables.entries.flatMap(e=>e.node.items);
+    const energy=rows.find(r=>child(r,'when')?.items.some(t=>t.value==='peakedThisTurn'));
+    const [first,second]=child(energy,'quotes').items;
+    const source=reactionFormatSource(energy,{cry:'lean'},new Map([[second,'normal']]));
+    assert.ok(source.includes(first.source));
+    assert.ok(source.includes(second.source.replace("'waist'","'normal'")));
+    assert.ok(source.includes("cry: 'lean'"));
+    const original=rows.find(r=>child(r,'quotes').items.some(q=>q.args));
+    const quote=child(original,'quotes').items.find(q=>q.args);
+    const updated=reactionFormatSource(original,{},new Map([[quote,'double']]));
+    assert.ok(updated.includes("cry: 'double'"));
+    assert.ok(updated.includes(quote.args[1].value));
+    assert.deepEqual(run({card:'strike',energy:0,peakedThisTurn:true}).options.map(r=>r.cry),['loose','waist']);
 });
 
 test('all cards resolve to editable candidates with multiple targets, restrictions and damage traces',()=>{

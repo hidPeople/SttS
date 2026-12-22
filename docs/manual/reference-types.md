@@ -251,11 +251,19 @@
 
 <code>'idle' &#124; 'portrait' &#124; 'blocked' &#124; 'exhaustion' &#124; 'craving' &#124; 'remedy' &#124; 'escape' &#124; 'focus' &#124; 'damage' &#124; 'enemyEp' &#124; 'bothEp' &#124; 'selfEp' &#124; 'hold' &#124; 'utility' &#124; 'physiology' &#124; 'charm'</code>
 
+## ReactionQuote
+
+定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](editor.md)
+
+関連する型: [ReactionCry](reference-types.md#reactioncry)
+
+<code>string &#124; { en: string; ja: string; cry?: ReactionCry &#124; 'normal'; }</code>
+
 ## ReactionRule
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](editor.md)
 
-関連する型: [ReactionCry](reference-types.md#reactioncry) / [LocalizedText](reference-types.md#localizedtext) / [ReactionFlag](reference-types.md#reactionflag) / [ConditionDefinition](reference-types.md#conditiondefinition) / [ReactionBubble](reference-types.md#reactionbubble)
+関連する型: [ReactionCry](reference-types.md#reactioncry) / [LocalizedText](reference-types.md#localizedtext) / [ReactionFlag](reference-types.md#reactionflag) / [ConditionDefinition](reference-types.md#conditiondefinition) / [ReactionBubble](reference-types.md#reactionbubble) / [ReactionQuote](reference-types.md#reactionquote)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
@@ -265,8 +273,8 @@
 | <code>when</code> | 任意 | <code>ReactionFlag[]</code> |  |
 | <code>conditions</code> | 任意 | <code>ConditionDefinition[]</code> | ConditionDefinition[]（AND） |
 | <code>bubble</code> | 必須 | <code>ReactionBubble</code> |  |
-| <code>quotes</code> | 必須 | <code>LocalizedText[]</code> |  |
-| <code>gagged</code> | 任意 | <code>LocalizedText[]</code> |  |
+| <code>quotes</code> | 必須 | <code>ReactionQuote[]</code> |  |
+| <code>gagged</code> | 任意 | <code>ReactionQuote[]</code> |  |
 
 ## ReactionRoute
 

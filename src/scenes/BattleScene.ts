@@ -9631,7 +9631,7 @@ export class BattleScene extends Phaser.Scene {
     return this.pushBattleLog(kind, text);
   }
 
-  private pushBattleLog(kind: BattleLogKind, text: LocalizedText, spacing?: number): number {
+  private pushBattleLog(kind: BattleLogKind, text: LocalizedText, spacing?: number, cry?: BattleFlavorLine['cry']): number {
     const entryId = this.nextBattleLogId;
     // A text entry also reveals the pending separator immediately before it.
     if (this.logHistoryMode && this.logScrollOffset > 0 && !spacing) {
@@ -9639,7 +9639,7 @@ export class BattleScene extends Phaser.Scene {
     }
     this.battleLogs.push({ id: entryId, kind, text, spacing });
     if (kind === 'quote' && this.touchBubble) {
-      this.reactions?.touch(reactionLine(this.touchBubble, this.localizeDisplayText(text)));
+      this.reactions?.touch({ ...reactionLine(this.touchBubble, this.localizeDisplayText(text)), cry });
       this.touchBubble = undefined;
     }
     this.nextBattleLogId += 1;
@@ -9680,7 +9680,7 @@ export class BattleScene extends Phaser.Scene {
       const owner = context?.target ?? context?.selectedEnemy ?? context?.actor ?? this.player;
       if (this.orgasmPresentation && !this.orgasmPresentation.first(owner, group[0], context?.status ?? context?.relic?.id ?? context?.sourceName)) continue;
       const line = group[Math.floor(this.battleRandom() * group.length)];
-      this.addBattleLog(line.kind, this.interpolateFlavorText(line.text, context));
+      this.pushBattleLog(line.kind, this.interpolateFlavorText(line.text, context), undefined, line.cry);
     }
     return addedKinds;
   }

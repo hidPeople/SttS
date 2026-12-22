@@ -10,8 +10,13 @@ export function readPage(node) {
 }
 
 // Change only the requested properties; retain neighboring expressions, comments and language order.
-export function patchFields(node, changes) {
-    const entries = node.entries.map(e => ({...e, raw:node.source.slice(e.start-node.start,e.end-node.start)}));
+export function patchFields(node, changes, replacements) {
+    const entries = node.entries.map(e => {
+        const replacement = replacements?.get(e.node);
+        const raw = replacement === undefined ? node.source.slice(e.start-node.start,e.end-node.start)
+            : node.source.slice(e.start-node.start,e.node.start-node.start) + replacement + node.source.slice(e.node.end-node.start,e.end-node.start);
+        return {...e,raw};
+    });
     for (const [key,value] of Object.entries(changes)) {
         const i = entries.findIndex(e=>e.key === key);
         if (value === undefined) {

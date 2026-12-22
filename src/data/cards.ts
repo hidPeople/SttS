@@ -218,8 +218,8 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
         {
           conditions: [condition('relic', 'has', { relicId: 'livingClothes' }), condition('block', 'gt', { target: 'player', value: 0 })],
           lines: [
-            { kind: 'quote', bubble: 'milk', text: l('"These clothes feel weird! I said no!"', '「この服変だよ？だめだって！」'), conditions: [condition('playerState', 'notHas', { playerState: 'Gagged' })] },
-            { kind: 'quote', bubble: 'milk', text: l('(These clothes feel so strange! Nooo!)', '（この服変なのに！だめぇ！）'), conditions: [condition('playerState', 'has', { playerState: 'Gagged' })] },
+            { kind: 'quote', cry: 'sharp', bubble: 'milk', text: l('"These clothes feel weird! I said no!"', '「この服変だよ？だめだって！」'), conditions: [condition('playerState', 'notHas', { playerState: 'Gagged' })] },
+            { kind: 'quote', cry: 'waist', bubble: 'milk', text: l('(These clothes feel so strange! Nooo!)', '（この服変なのに！だめぇ！）'), conditions: [condition('playerState', 'has', { playerState: 'Gagged' })] },
           ],
         },
       ],
@@ -2204,7 +2204,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     ],
     flavors: {
       [FLAVOR_EVENTS.Card.Hover]: [
-        { kind: 'quote', bubble: 'pant', text: l('(I’m not even sleepy...)', '（別に眠くないんだけど…）') },
+        { kind: 'quote', cry: 'loose', bubble: 'pant', text: l('(I’m not even sleepy...)', '（別に眠くないんだけど…）') },
       ],
       [FLAVOR_EVENTS.Card.Play]: [
         {
@@ -3088,9 +3088,9 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     })],
     flavors: {
       [FLAVOR_EVENTS.Card.Hover]: [
-        { kind: 'quote', bubble: 'honey', text: l('"More...♡♡ More, more...♡♡♡"', '「もっと……♡♡ もっともっと……♡♡♡」') },
-        { kind: 'quote', bubble: 'honey', text: l('"I can keep going...♡♡ I have to finish this...♡"', '「まだやれるもん…♡♡ イかせないとっ♡」') },
-        { kind: 'quote', bubble: 'honey', text: l('(My head feels so foggy...)', '（頭がぼうっとして……）') },
+        { kind: 'quote', cry: 'twitch', bubble: 'honey', text: l('"More...♡♡ More, more...♡♡♡"', '「もっと……♡♡ もっともっと……♡♡♡」') },
+        { kind: 'quote', cry: 'twitch', bubble: 'honey', text: l('"I can keep going...♡♡ I have to finish this...♡"', '「まだやれるもん…♡♡ イかせないとっ♡」') },
+        { kind: 'quote', cry: 'waist', bubble: 'honey', text: l('(My head feels so foggy...)', '（頭がぼうっとして……）') },
       ],
       [FLAVOR_EVENTS.Card.Play]: [
         {

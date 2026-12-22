@@ -9,7 +9,7 @@ export const reactionTables = {
     enemyEp:'敵に快感値',bothEp:'双方に快感値',selfEp:'自身に快感値',hold:'我慢',utility:'補助',
     physiology:'生理',charm:'誘惑',
 };
-export const cryNames={sharp:'叫び Lv1 鋭角',twitch:'叫び Lv2 ひきつり',double:'叫び Lv3 二重の角',loose:'ふにゃ Lv1 緩み',lean:'ふにゃ Lv2 片寄り',waist:'ふにゃ Lv3 くびれ'};
+export const cryNames={sharp:'叫び Lv1 鋭角',twitch:'叫び Lv2 ひきつり',double:'叫び Lv3 二重の角',loose:'ふにゃ Lv1 緩み',waist:'ふにゃ Lv2 くびれ',lean:'ふにゃ Lv3 片寄り'};
 export const reactionSettings = {
     verticalJa:'日本語を縦書きにする',
     touchGap:'タッチ範囲との間隔（px）', enemyLimit:'右位置上限',

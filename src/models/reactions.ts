@@ -72,12 +72,13 @@ export function reactionFlags(ctx: BattleEventContext, request: ReactionInput) {
 export function reactionOptions(ctx: BattleEventContext, request: ReactionInput): Reaction[] {
   const display = request.display ?? localize;
   const render = request.renderLine ?? ((bubble, line) => reactionLine(bubble, display(line)));
-  const format = (r: Reaction, rule: Pick<ReactionRule,'cry'|'link'>) => {
-    if (rule.cry) r.cry = rule.cry;
+  const format = (r: Reaction, rule: Pick<ReactionRule,'cry'|'link'>, quote?: ReactionRule['quotes'][number]) => {
+    const cry = (typeof quote === 'object' ? quote.cry : undefined) ?? rule.cry;
+    if (cry && cry !== 'normal') r.cry = cry;
     if (rule.link) r.link = reactionLine(r.bubble, display(rule.link)).text;
     return r;
   };
-  const single = (rule: ReactionRule) => [rule.quotes.length ? format(render(rule.bubble, rule.quotes[0]), rule) : reactionLine(rule.bubble, '（……。）')];
+  const single = (rule: ReactionRule) => [rule.quotes.length ? format(render(rule.bubble, rule.quotes[0]), rule, rule.quotes[0]) : reactionLine(rule.bubble, '（……。）')];
   if (ctx.player.hasStatus('Fainted')) return single(SILENT_REACTION);
   const flags = reactionFlags(ctx, request);
   let peak: boolean | undefined;
@@ -108,7 +109,7 @@ export function reactionOptions(ctx: BattleEventContext, request: ReactionInput)
     return permitted(selected.flatMap(rule => {
       const explicit = rule.gagged || rule.when?.includes('Gagged');
       const lines = muted && rule.gagged ? rule.gagged : rule.quotes;
-      return lines.map(t => format(render(rule.bubble, t), rule)).filter(r => !muted || explicit || !r.speech);
+      return lines.map(t => format(render(rule.bubble, t), rule, t)).filter(r => !muted || explicit || !r.speech);
     }));
   }
   return single(NO_SPEECH);
