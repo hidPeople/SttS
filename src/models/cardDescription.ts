@@ -67,6 +67,10 @@ export function cardTermDescription(term: CardTerm, carryBlock = false, language
         const op = localizeGameText(CARD_CONDITION_OPERATORS[c.operator], language);
         return ja ? `快感値が最大EPの${c.value}%${op}` : `EP ${op} ${c.value}% of max EP`;
       }
+      if (c.kind === 'playerState' && c.playerState && c.operator === 'notHas') {
+        const name = localizeGameText(PLAYER_STATE_CONDITIONS[c.playerState].name, language);
+        return ja ? name + 'ではない' : 'not ' + name;
+      }
       return conditionText(c, language).map(s => s.text).join('');
     };
     const stateConditions = PLAYER_STATE_CONDITIONS[term].anyOf.map(row =>

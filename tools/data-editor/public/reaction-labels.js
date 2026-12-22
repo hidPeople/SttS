@@ -24,7 +24,7 @@ export const flags={
     Invasion:'侵襲',Desire:'欲求',Infestation:'寄生合計',BoundOrConnected:'拘束・接続中',attack:'攻撃',lust:'欲情',caress:'愛撫',noMotion:'不動',skill:'スキル',
     Aroused:'興奮状態',Gagged:'口が塞がっている',Battered:'満身創痍',Breathless:'息も絶え絶え',
     DesperateToCum:'快楽渇望',Frustrated:'快楽焦燥',MultipleOrgasmsTorture:'連続アクメ拷問',
-    sameCardName:'直前と同名のカード',orgasmCrisis:'連続アクメ拷問またはイキ地獄',
+    sameCardName:'直前と同名のカード',selfOnly:'自身だけに快感値',orgasmCrisis:'連続アクメ拷問またはイキ地獄',
     sexToy:'性玩具',male:'男性型',softBody:'軟体',willPeak:'自身が絶頂予定',held:'我慢値あり',
     enemyHp:'敵にダメージ',selfEp:'自身に快感値',enemyEp:'敵に快感値',remedy:'対処',utility:'補助',
     physiology:'生理',hold:'我慢を付与',escape:'脱出中を付与',charm:'誘惑を付与',energy:'エナジー不足',

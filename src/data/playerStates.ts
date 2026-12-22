@@ -48,10 +48,16 @@ export const PLAYER_STATE_CONDITIONS = {
   Aroused: {
     name: l('Aroused', '興奮状態'),
     anyOf: [
-      [{ kind: 'epPercent', operator: 'gte', target: 'player', value: 80 }],
-      [{ kind: 'status', operator: 'has', target: 'player', statuses: ['Horny', 'InHeat', 'Frustrated', 'DesperateToCum', 'TurnedOn', 'Aphrodisiac'] }],
+      [
+        { kind: 'epPercent', operator: 'gte', target: 'player', value: 80 as number } as const,
+        { kind: 'playerState', operator: 'notHas', playerState: 'Breathless' } as const,
+      ],
+      [
+        { kind: 'status', operator: 'has', target: 'player', statuses: ['Horny', 'InHeat', 'Frustrated', 'DesperateToCum', 'TurnedOn', 'Aphrodisiac'] as StatusEffect[] } as const,
+        { kind: 'playerState', operator: 'notHas', playerState: 'Breathless' } as const,
+      ],
     ],
-  } as PlayerStateDefinition,
+  },
   Gagged: {
     name: l('Gagged', '口がふさがれている'),
     anyOf: [

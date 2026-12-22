@@ -186,7 +186,7 @@ export interface StatusApplication {
 }
 
 export interface BattleFlavorLine {
-  bubble?: ReactionBubble; // card.hover の枠。引用符は台詞、丸括弧は思考。
+  bubble?: ReactionBubble; // カードホバー・立ち絵タッチの枠。引用符は台詞、丸括弧は思考。
   cry?: ReactionCry;
   link?: LocalizedText;
   kind: BattleLogKind;
@@ -207,7 +207,7 @@ export type ReactionBubble = 'cloud' | 'wing' | 'milk' | 'heart' | 'honey' | 'me
   | 'splash' | 'avalanche' | 'breach' | 'overload' | 'rupture' | 'bleed' | 'nectar' | 'burst' | 'gasp';
 export type ReactionCry = 'sharp' | 'twitch' | 'double' | 'loose' | 'lean' | 'waist';
 export type ReactionFlag = PlayerState | EnemyTrait | CardCategory | 'DesperateToCum' | 'Frustrated' | 'MultipleOrgasmsTorture'
-  | 'sameCardName' | 'orgasmCrisis'
+  | 'sameCardName' | 'selfOnly' | 'orgasmCrisis'
   | 'held' | 'willPeak' | 'enemyHp' | 'enemyEp' | 'selfEp' | 'hold' | 'escape' | 'charm'
   | 'energy' | 'paidAftershocks' | 'peakedThisTurn' | 'cravingLock' | 'boundLock' | 'mouthLock' | 'connectionLock' | 'arousalLock';
 export type ReactionTable = 'idle' | 'portrait' | 'blocked' | 'exhaustion' | 'craving' | 'remedy' | 'escape' | 'focus'

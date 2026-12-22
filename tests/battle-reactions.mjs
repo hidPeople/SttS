@@ -98,6 +98,24 @@ test('quoted thoughts from touch logs and speech with an aside', () => {
   assert.equal(m.reactionLine('milk','「むぐぅ…(できないよぉ)」').speech, true);
   assert.equal(m.reactionLine('cloud','"(Hmm?)"').speech, false);
 });
+test('portrait crisis pool precedes Breathless, and repeated craving is self-only',()=>{
+  const ctx=setup('rubOneOut');
+  ctx.player.ep=ctx.player.effectiveMaxEp;
+  ctx.player.addStatus('MultipleOrgasmsTorture');
+  const portrait=()=>options(ctx,{event:'portrait'});
+  assert.deepEqual(portrait().map(r=>r.cry),['lean','lean','lean','lean','double','double']);
+  ctx.selectedEnemy.addStatus('InsertM');
+  assert.deepEqual(portrait().map(r=>r.speech),[false,false]);
+  ctx.player.statuses.clear();
+  ctx.player.addStatus('DesperateToCum');
+  const repeated=()=>options(ctx,{previousCardName:m.CARD_DEFINITIONS.rubOne.name});
+  assert.deepEqual(repeated().map(r=>r.cry),['waist','waist']);
+  ctx.selectedEnemy.statuses.clear();
+  assert.deepEqual(repeated().map(r=>r.cry),['sharp','sharp']);
+  ctx.card={...ctx.card,epDamage:2};
+  assert.ok(repeated().every(r=>!r.text.includes('もう一回')));
+});
+
 test('fainting overrides all triggers, idle filters speech and portrait pools both Breathless frames', () => {
   const ctx = setup('strike');
   ctx.selectedEnemy.statuses.set('InsertM',1);

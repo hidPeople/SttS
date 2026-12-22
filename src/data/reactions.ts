@@ -134,6 +134,24 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       ],
     },
     {
+      when: ['MultipleOrgasmsTorture'],
+      bubble: 'pulse',
+      quotes: [
+        { en: '"I’m... at my limit... I’m going to break..."', ja: '「もぉ゛……限界…… 壊れちゃうよ……」', cry: 'lean' },
+        { en: '"Haa♡♡♡ Haa♡♡♡"', ja: '「ふーっ♡♡♡ ふーっ♡♡♡」', cry: 'lean' },
+        { en: '(Nnghhh♡♡)', ja: '（ぅ゛う゛ーーっ♡♡）', cry: 'lean' },
+        { en: '(Any more...♡ and I’m really in trouble!♡)', ja: '（これ以上、…っ♡、ホントにヤバいっ！♡）', cry: 'lean' },
+      ],
+    },
+    {
+      when: ['MultipleOrgasmsTorture'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"I’m losing my mind♡♡"', ja: '「あたまがっ おかしくなるっ♡♡」', cry: 'double' },
+        { en: '"Help me♡♡ My body feels so strange!♡♡"', ja: '「たずげでっ♡♡ もぉ゛身体変なのっ！♡♡」', cry: 'double' },
+      ],
+    },
+    {
       when: ['Breathless'],
       bubble: 'dizzy',
       quotes: [
@@ -300,6 +318,18 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
     },
   ],
   craving: [
+    {
+      when: ['DesperateToCum', 'selfOnly', 'sameCardName'],
+      bubble: 'heart',
+      quotes: [
+        { en: '"One more time! Hurry♡♡"', ja: '「もう一回しよ！早くぅ♡♡」', cry: 'sharp' },
+        { en: '"I want to come♡ More, more♡♡"', ja: '「イきたい♡ もっと♡もっとっ♡♡」', cry: 'sharp' },
+      ],
+      gagged: [
+        { en: '(Hurry...♡ It’s nowhere near enough...♡♡)', ja: '（早くぅ…♡ 全然足りない……♡♡）', cry: 'waist' },
+        { en: '(I want to come♡ More, more♡♡)', ja: '（イきたい♡ もっと♡もっとっ♡♡）', cry: 'waist' },
+      ],
+    },
     {
       when: ['DesperateToCum'],
       bubble: 'heart',

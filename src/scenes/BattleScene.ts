@@ -10,7 +10,7 @@ import { closeMenuPage, openMenuPage } from '../ui/menuPage';
 import { openMenuConfirmation } from '../ui/menuConfirmation';
 import { isNavigationInProgress, startScreen } from '../ui/navigation';
 import { playTurnRewind, retryWithRewind } from '../ui/turnRewind';
-import { PresentationSkip } from '../ui/presentationSkip';
+import { PeakPlayback, PresentationSkip } from '../ui/presentationSkip';
 import { isControlKeyHeld } from '../ui/gameSpeed';
 import { playSe, repeatSe, loopIntentSe, type IntentSoundHistory } from '../platform/soundEffects';
 import { BLOCK_SOUND_GAP_MS, SE_MIX, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, STATUS_REMOVAL_SOUNDS, impactSound, intentAttackSound, intentSound } from '../data/soundEffects';
@@ -113,7 +113,7 @@ import { preloadSprites, ensureSprites, createSpriteAnimations, playSpriteEffect
 import { globalFlavorEntries } from '../data/flavorCatalog';
 import { PLAYER_DEFINITION, PLAYER_PORTRAIT, TURN_START_DRAW_COUNT, TURN_START_EP_RECOVERY } from '../data/player';
 import { RELIC_DEFINITIONS } from '../data/relics';
-import { OrgasmPresentation } from '../models/orgasmPresentation';
+import { chainStatusToApply, fatalChainPeak, OrgasmPresentation } from '../models/orgasmPresentation';
 import { idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, relicTextReplacements, isOrgasmIntervalDue, relicStatusConsumptionBonus } from '../models/relicRules';
 import { relatedTipCards, relicTipDescription, type InlineTip } from '../models/tipTerms';
 import { intentTipDescription, type ChanceRule, type IntentEffectPreview } from '../models/intentTips';
@@ -362,8 +362,9 @@ export class BattleScene extends Phaser.Scene {
   private resumeState?: BattleSceneSaveState;
   private turnHistory!: BattleTurnHistory;
   private rewinding = false;
-  private readonly beginSkip = (voiceWait = false) => new PresentationSkip(this,
-    () => !this.rewinding && !this.conversation && !this.isModalOpen() && !this.logHistoryMode, voiceWait);
+  private peakPlayback?: PeakPlayback;
+  private readonly beginSkip = (voiceWait = false, listen = true) => new PresentationSkip(this,
+    () => !this.rewinding && !this.conversation && !this.isModalOpen() && !this.logHistoryMode, voiceWait, listen);
   private retryRewind = false;
   private rngState = 1;
   private readonly battleRandom = (): number => {
@@ -681,6 +682,7 @@ export class BattleScene extends Phaser.Scene {
     this.orgasmPresentation = undefined;
     this.afterEpReset = undefined;
     this.startOrgasmRelicDamage = undefined;
+    this.peakPlayback = undefined;
     this.blockEffects = new BlockEffects(this);
     this.conversation = undefined;
     this.tutorialTips = undefined;
@@ -1338,6 +1340,7 @@ export class BattleScene extends Phaser.Scene {
       source: 'system', sourceName: localize(l('Touch', 'タッチ')), actor: this.player, target: this.player,
       flavorValues: {
         touchCount: count,
+        prologueTouch: RUN_STATE.eventBattleId === 'prologue',
         touchPartIsM: part === 'M',
         portraitTouchBOrigin: bOrigin,
         prologueTouchDebilitated: this.prologueTouchDebilitated(),
@@ -1358,6 +1361,7 @@ export class BattleScene extends Phaser.Scene {
       source: 'system', sourceName: localize(l('Touch', 'タッチ')), actor: this.player, target: this.player,
       flavorValues: {
         touchCount: count,
+        prologueTouch: RUN_STATE.eventBattleId === 'prologue',
         prologueBeforeTurn3: RUN_STATE.eventBattleId === 'prologue' && this.statusRuntime.turn < 3,
         prologueTouchDebilitated: this.prologueTouchDebilitated(),
       },
@@ -6427,7 +6431,10 @@ export class BattleScene extends Phaser.Scene {
     let burst: OrgasmPresentation | undefined;
     const relicHits: OrgasmRelicHit[] = [];
     let stopContinuousFlash: (() => void) | undefined;
-    const voiceHit = Symbol();
+    let voiceHit = Symbol();
+    const previousPlayback = this.peakPlayback;
+    const playback = new PeakPlayback(this.beginSkip);
+    this.peakPlayback = playback;
     let finishEpVoice: (() => void) | undefined;
     try {
       // Keep released portions inside this hit's flash countdown, relic batch and HP cap.
@@ -6456,15 +6463,21 @@ export class BattleScene extends Phaser.Scene {
         // split the continuous effect/log batch, even when the next hit follows immediately.
         const lastPeak = reachesMax && (holding || afterPeak === 0 || afterPeak <
           maxEp - this.playerOrgasmRecoveryValueAfterReserveEffects(this.nextPlayerEpRecoveryValue()));
-        if (lastPeak && stopContinuousFlash) {
+        const batch = reachesMax && flashCount <= 1 && oneFlashOrgasmsInDamage >= ORGASM_CONTINUOUS_ONE_FLASH_THRESHOLD;
+        const fatal = reachesMax && !holding && (!batch || continuousOrgasmCount < ORGASM_CONTINUOUS_PLAYER_HP_DAMAGE_LIMIT)
+          && fatalChainPeak(this.player, this.playerOrgasmsThisCycle + 1, effect => this.effectAmount(effect, this.player));
+        if (reachesMax && !holding) playback.enter(batch, fatal);
+        // A new voice identity bypasses repeat protection without resetting the combat counters.
+        if (fatal) voiceHit = Symbol();
+        if ((lastPeak || fatal || playback.finished) && stopContinuousFlash) {
           stopContinuousFlash();
           stopContinuousFlash = undefined;
         }
-        if (this.voice) {
+        if (this.voice && !playback.finished) {
           const cause = this.voiceCause(context, hitParts);
           if (reachesMax) {
             // A repeated peak from this hit can keep the current playback and its release callback.
-            const phase = holding ? 'hold' : !orgasmed ? 'first' : lastPeak ? 'last' : 'repeat';
+            const phase = holding ? 'hold' : fatal || !orgasmed ? 'first' : lastPeak ? 'last' : 'repeat';
             finishEpVoice = this.voice.play('peak', cause, voiceHit, phase) ?? finishEpVoice;
           } else if (!orgasmed) {
             finishEpVoice = this.voice.play('ep', cause, voiceHit);
@@ -6478,11 +6491,7 @@ export class BattleScene extends Phaser.Scene {
             if (received) received.amount += damageToMax;
             remaining -= damageToMax;
             await this.recordPlayerEpDamage(damageToMax, hitParts, !holding && this.player.ep >= maxEp, context);
-            const willResolveContinuousOrgasm =
-              this.player.ep >= maxEp
-              && flashCount <= 1
-              && oneFlashOrgasmsInDamage >= ORGASM_CONTINUOUS_ONE_FLASH_THRESHOLD;
-            pendingContinuousStepDuration = willResolveContinuousOrgasm && !lastPeak
+            pendingContinuousStepDuration = batch && !lastPeak && !fatal
               ? this.continuousOrgasmStepDuration(continuousOrgasmSpeed)
               : undefined;
             if (stopContinuousFlash) {
@@ -6512,7 +6521,7 @@ export class BattleScene extends Phaser.Scene {
               countsPerOrigin,
               partCount: hitParts.length,
               destination: () => ({ x: this.playerBars.ribbon.epEntryX, y: this.playerBars.epY }),
-            }, reachesMax && (lastPeak || flashCount > 1) ? voiceHit : undefined);
+            }, reachesMax && !playback.single && (fatal || lastPeak || flashCount > 1) ? voiceHit : undefined);
           } finally { releaseFill(); }
         }
 
@@ -6547,14 +6556,14 @@ export class BattleScene extends Phaser.Scene {
             this.portraitOverlay.add([{ rule, part: hitParts[0] }]);
           }
         }
-        if (flashCount <= 1 && oneFlashOrgasmsInDamage >= ORGASM_CONTINUOUS_ONE_FLASH_THRESHOLD) {
+        if (batch) {
           if (continuousOrgasmCount === 0) {
             this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.ContinuousOrgasms, {
               source: 'system',
               actor: this.player,
             });
           }
-          if (!lastPeak) stopContinuousFlash ??= this.startContinuousPlayerOrgasmBarFlash();
+          if (!lastPeak && !fatal && !playback.finished) stopContinuousFlash ??= this.startContinuousPlayerOrgasmBarFlash();
           continuousOrgasmCount += 1;
           this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerOrgasmRepeatQuote, {
             source: 'system',
@@ -6568,9 +6577,7 @@ export class BattleScene extends Phaser.Scene {
           await this.resolveContinuousPlayerOrgasm(continuousStepDuration, burst, relicHits, lastPeak ? voiceHit : undefined);
           continuousOrgasmSpeed *= ORGASM_CONTINUOUS_SPEED_MULTIPLIER;
           this.playerOrgasmNextFlashCount = 1;
-          if (remaining > 0 || pending?.length) {
-            await this.wait(35);
-          }
+          if (!playback.finished && (remaining > 0 || pending?.length)) await this.wait(35);
           continue;
         }
 
@@ -6614,6 +6621,9 @@ export class BattleScene extends Phaser.Scene {
         }, relicHits);
       }
     } finally {
+      playback.close();
+      this.peakPlayback = previousPlayback;
+      if (playback.finished) this.playerBars.ribbon.skipEpHistory();
       stopContinuousFlash?.();
       finishEpVoice?.();
     }
@@ -6629,17 +6639,18 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private async flashPlayerPeak(count: number, recovery: number, lastHit?: symbol): Promise<void> {
-    const cycles = lastHit ? ORGASM_BASE_FLASH_COUNT : count;
+    const playback = this.peakPlayback;
+    const cycles = playback?.single ? 1 : lastHit || playback?.full ? ORGASM_BASE_FLASH_COUNT : count;
     const duration = cycles * ORGASM_FLASH_CYCLE_DURATION;
     const stopOverflow = this.playerBars.ribbon.startOverflow(duration, lastHit ? 'last' : 'once');
-    const skip = this.beginSkip();
+    const skip = playback?.phase() ?? this.beginSkip();
     try {
       await Promise.all([
         this.playerPortraitFlash.orgasm(cycles, ORGASM_FLASH_CYCLE_DURATION, skip.signal),
         this.flashEpFill(this.playerBars, cycles, undefined, skip),
         this.animatePlayerEpReserveTo(recovery, this.playerEffectiveMaxEp(), duration, skip),
       ]);
-      if (!lastHit || !this.voice || skip.skipped || isControlKeyHeld()) return;
+      if (!lastHit || playback?.single || !this.voice || skip.skipped || isControlKeyHeld()) return;
       skip.skipOnControl();
       for (let n = 1; !skip.skipped; n++) {
         const cycle = extraPeakCycle(n, ORGASM_FLASH_CYCLE_DURATION, this.voice.peakTiming(lastHit), EP_HEART_EFFECT.travelDuration);
@@ -6722,10 +6733,14 @@ export class BattleScene extends Phaser.Scene {
       await this.registerPlayerOrgasmInCycle(0);
       const baseRecoveryEp = this.nextPlayerEpRecoveryValue();
       const recovery = this.playerOrgasmRecoveryValueAfterReserveEffects(baseRecoveryEp);
-      if (lastHit) await this.flashPlayerPeak(ORGASM_BASE_FLASH_COUNT, recovery, lastHit);
-      else await this.animatePlayerEpReserveTo(recovery, this.playerEffectiveMaxEp(), stepDuration);
+      const playback = this.peakPlayback;
+      const fullFlash = lastHit || playback?.full;
+      if (!playback?.finished) {
+        if (fullFlash) await this.flashPlayerPeak(ORGASM_BASE_FLASH_COUNT, recovery, lastHit);
+        else await this.animatePlayerEpReserveTo(recovery, this.playerEffectiveMaxEp(), stepDuration, playback?.phase());
+      }
       await this.resolvePlayerOrgasmEffects(baseRecoveryEp, relicHits, async () => {
-        if (lastHit) this.setEpFillImmediate(this.playerBars, this.player.ep, this.playerEffectiveMaxEp());
+        if (fullFlash || playback?.finished) this.setEpFillImmediate(this.playerBars, this.player.ep, this.playerEffectiveMaxEp());
         else await this.animateEpFillTo(this.playerBars, this.player.ep, this.playerEffectiveMaxEp(), 'player', stepDuration, true);
       }, burst);
     } finally { releasePortrait(); }
@@ -6901,23 +6916,8 @@ export class BattleScene extends Phaser.Scene {
       if (flashCount > 1) playSe('orgasmSigil');
     }
 
-    if (this.playerOrgasmsThisCycle >= 20) {
-      if (!this.player.hasStatus('MultipleOrgasmsTorture')) {
-        await this.applyStatusToCombatantWithTriggers(this.player, 'MultipleOrgasmsTorture', 1);
-      }
-      return;
-    }
-
-    if (this.playerOrgasmsThisCycle >= 10) {
-      if (!this.player.hasStatus('OrgasmsHell') && !this.player.hasStatus('MultipleOrgasmsTorture')) {
-        await this.applyStatusToCombatantWithTriggers(this.player, 'OrgasmsHell', 1);
-      }
-      return;
-    }
-
-    if (this.playerOrgasmsThisCycle >= 5 && !this.player.hasStatus('OrgasmsHell') && !this.player.hasStatus('MultipleOrgasmsTorture')) {
-      await this.applyStatusToCombatantWithTriggers(this.player, 'MultipleOrgasms', 1);
-    }
+    const status = chainStatusToApply(this.player, this.playerOrgasmsThisCycle);
+    if (status) await this.applyStatusToCombatantWithTriggers(this.player, status, 1);
   }
 
   private modifiedPlayerEpDamage(amount: number, parts: EpDamagePart[] = ['M'], trace?: DamageTrace): number {
@@ -8246,6 +8246,11 @@ export class BattleScene extends Phaser.Scene {
     hearts?: EpHeartFlight & { damage: number; originKeys?: readonly string[] },
     peakHit?: symbol,
   ): Promise<void> {
+    const playback = owner === 'player' ? this.peakPlayback : undefined;
+    if (playback?.finished) {
+      this.setEpFillImmediate(bars, ep, maxEp);
+      return Promise.resolve();
+    }
     const burst = this.orgasmPresentation;
     if (burst && hearts) {
       const limit = (hearts.partCount ?? 1) > 1 ? EP_HEART_EFFECT.multiPartMaxCount : EP_HEART_EFFECT.singlePartMaxCount;
@@ -8292,9 +8297,10 @@ export class BattleScene extends Phaser.Scene {
       };
 
       const targetWidth = BAR_WIDTH * Phaser.Math.Clamp(ep / maxEp, 0, 1);
+      const batchSkip = playback?.inBatch ? playback.phase() : undefined;
       if (peakHit && this.voice) {
         const from = bars.epFill.displayWidth;
-        this.tweens.add({
+        const head = this.tweens.add({
           targets: bars.epFill,
           displayWidth: from + (targetWidth - from) * Math.SQRT1_2,
           duration: duration / 2,
@@ -8302,9 +8308,14 @@ export class BattleScene extends Phaser.Scene {
           onUpdate: (tween: Phaser.Tweens.Tween) => bars.ribbon.peakRise(tween.data[0].progress, 'head'),
           onStop: settle,
           onComplete: () => {
-            const untilCore = isControlKeyHeld() ? 0 : this.voice?.peakTiming(peakHit)?.start ?? 0;
+            if (batchSkip?.skipped) {
+              bars.epFill.displayWidth = targetWidth;
+              settle();
+              return;
+            }
+            const untilCore = isControlKeyHeld() || playback?.single ? 0 : this.voice?.peakTiming(peakHit)?.start ?? 0;
             const tail = peakRiseTail(duration / 2, untilCore, EP_HEART_EFFECT.travelDuration);
-            const skip = tail.extra > 0 ? this.beginSkip(true) : undefined;
+            const skip = tail.extra > 0 ? playback?.phase(true) ?? this.beginSkip(true) : batchSkip;
             const tween = this.tweens.add({
               targets: bars.epFill, displayWidth: targetWidth,
               duration: tail.duration, ease: tail.ease,
@@ -8320,23 +8331,27 @@ export class BattleScene extends Phaser.Scene {
             skip?.track(tween);
           },
         });
+        batchSkip?.track(head);
         return;
       }
-      this.tweens.add({
+      const tween = this.tweens.add({
         targets: bars.epFill,
         displayWidth: targetWidth,
         duration,
         ease: 'Sine.easeOut',
         onUpdate: contract ? (tween: Phaser.Tweens.Tween) => bars.ribbon.peakRise(tween.data[0].progress)
           : hit ? (tween: Phaser.Tweens.Tween) => bars.ribbon.damageRise(tween.data[0].progress, hit) : undefined,
-        onComplete: settle,
+        onComplete: () => { bars.epFill.displayWidth = targetWidth; settle(); },
         onStop: settle,
       });
+      batchSkip?.track(tween);
     });
   }
 
   private wait(duration: number, pauseOverflowStarts = false): Promise<void> {
     const resume = pauseOverflowStarts ? this.playerBars?.ribbon.pauseOverflowStarts() : undefined;
+    const playback = this.peakPlayback;
+    if (playback?.inBatch) return playback.phase().wait(duration).finally(() => resume?.());
     return new Promise<void>((resolve) => {
       this.time.delayedCall(duration, resolve);
     }).finally(() => resume?.());
@@ -9665,7 +9680,7 @@ export class BattleScene extends Phaser.Scene {
     return this.pushBattleLog(kind, text);
   }
 
-  private pushBattleLog(kind: BattleLogKind, text: LocalizedText, spacing?: number, cry?: BattleFlavorLine['cry']): number {
+  private pushBattleLog(kind: BattleLogKind, text: LocalizedText, spacing?: number, cry?: BattleFlavorLine['cry'], bubble?: ReactionBubble): number {
     const entryId = this.nextBattleLogId;
     // A text entry also reveals the pending separator immediately before it.
     if (this.logHistoryMode && this.logScrollOffset > 0 && !spacing) {
@@ -9673,7 +9688,7 @@ export class BattleScene extends Phaser.Scene {
     }
     this.battleLogs.push({ id: entryId, kind, text, spacing });
     if (kind === 'quote' && this.touchBubble) {
-      this.reactions?.touch({ ...reactionLine(this.touchBubble, this.localizeDisplayText(text)), cry });
+      this.reactions?.touch({ ...reactionLine(bubble ?? this.touchBubble, this.localizeDisplayText(text)), cry });
       this.touchBubble = undefined;
     }
     this.nextBattleLogId += 1;
@@ -9714,7 +9729,7 @@ export class BattleScene extends Phaser.Scene {
       const owner = context?.target ?? context?.selectedEnemy ?? context?.actor ?? this.player;
       if (this.orgasmPresentation && !this.orgasmPresentation.first(owner, group[0], context?.status ?? context?.relic?.id ?? context?.sourceName)) continue;
       const line = group[Math.floor(this.battleRandom() * group.length)];
-      this.pushBattleLog(line.kind, this.interpolateFlavorText(line.text, context), undefined, line.cry);
+      this.pushBattleLog(line.kind, this.interpolateFlavorText(line.text, context), undefined, line.cry, line.bubble);
     }
     return addedKinds;
   }

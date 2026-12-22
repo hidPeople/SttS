@@ -123,6 +123,39 @@ test('G13: all listed enemy actions and reactions consider another enemy occupyi
  }
  assert.equal(eventCount,16);
 });
+test('touch quotes carry their own frame and contour with prologue and count boundaries',()=>{
+ for(const mouth of [null,'InsertM']){
+  const c=fresh(mouth);
+  c.player.addStatus('MultipleOrgasmsTorture');
+  c.player.addStatus('DesperateToCum');
+  const touch=(name,count,extra={})=>{
+   c.flavorValues={touchCount:count,prologueTouch:false,sigilAroused:false,touchPartIsM:false,...extra};
+   return quotes(resolve(global['battle.portrait'+name+'Touch'],c));
+  };
+  const check=(lines,bubble,cry,n=2)=>{
+   assert.equal(lines.length,n);
+   assert.ok(lines.every(l=>l.bubble===bubble&&l.cry===cry&&l.text.en&&l.text.ja));
+  };
+  check(touch('Head',1),'pulse',mouth?'lean':'waist');
+  assert.ok(touch('Head',1,{prologueTouch:true,prologueBeforeTurn3:true}).every(l=>!l.bubble));
+  for(const count of [1,2]){
+   check(touch('Body',count),mouth?'pulse':'honey',mouth?'lean':'double');
+   assert.ok(touch('Body',count,{prologueTouch:true,prologueTouchDebilitated:false}).every(l=>!l.bubble));
+   check(touch('Sigil',count),'pulse',mouth?'lean':'waist');
+  }
+  check(touch('Sigil',3),'pulse',mouth?'lean':'double');
+  assert.equal(touch('Body',3).length,0);
+  c.player.statuses.clear();c.player.addStatus('DesperateToCum');
+  for (const count of [1,2]) check(touch('Body',count),mouth?'heart':'honey',mouth?'waist':'double',3);
+  assert.equal(touch('Body',3).length,0);
+  check(touch('Head',4),'heart','waist',3);
+  check(touch('Sigil',1),'heart','waist',3);
+  c.player.statuses.clear();c.player.addStatus('Aphrodisiac');
+  check(touch('Sigil',2),'heart','waist',3);
+  check(touch('Sigil',2,{sigilAroused:true}),'heart','waist',3);
+  assert.equal(touch('Body',3).length,0);
+ }
+});
 test('G14: sigil counts and debilitated body/head touch do not override Gagged',()=>{
  for(const event of ['battle.portraitSigilTouch','battle.portraitBodyTouch','battle.portraitHeadTouch'])for(const touchCount of [1,2,3,4,5])for(const debilitated of [false,true])for(const aroused of [false,true])for(const mouthTouch of [false,true]){
   const c=fresh();c.flavorValues={touchCount,prologueTouchDebilitated:debilitated,prologueBeforeTurn3:false,sigilAroused:aroused,touchPartIsM:mouthTouch};safe(resolve(global[event],c));

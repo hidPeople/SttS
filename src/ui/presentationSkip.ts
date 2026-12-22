@@ -8,8 +8,10 @@ export class PresentationSkip {
   readonly signal = this.controller.signal;
   get skipped() { return this.signal.aborted; }
 
-  constructor(private scene: Phaser.Scene, private allowed: () => boolean, voiceWait: boolean) {
-    scene.game.canvas.addEventListener('pointerdown', this.press, true);
+  onClick?: () => void;
+
+  constructor(private scene: Phaser.Scene, private allowed: () => boolean, voiceWait: boolean, listen = true) {
+    if (listen) scene.game.canvas.addEventListener('pointerdown', this.press, true);
     scene.events.once('shutdown', this.close);
     if (voiceWait) this.skipOnControl();
   }
@@ -25,14 +27,15 @@ export class PresentationSkip {
     // Suppress the compatibility mousedown/up pair before Phaser can queue a card.
     event.preventDefault();
     event.stopImmediatePropagation();
-    this.skip();
+    if (this.onClick) this.onClick();
+    else this.skip();
   };
 
   private checkSpeed = () => {
     if (isControlKeyHeld() && this.allowed()) this.skip();
   };
 
-  private skip() {
+  skip() {
     this.close();
     this.controller.abort();
   }
@@ -63,5 +66,48 @@ export class PresentationSkip {
       const skip = () => { timer.remove(false); resolve(); };
       this.signal.addEventListener('abort', skip, { once: true });
     });
+  }
+}
+
+/** Visual choices for one EP hit. Never used to advance the gameplay countdown. */
+export class PeakPlayback {
+  private clicks = 0;
+  private batch = false;
+  private cutFatal = false;
+  get inBatch() { return this.batch; }
+  private fatal = false;
+  private input?: PresentationSkip;
+  private current?: PresentationSkip;
+  finished = false;
+
+  constructor(private begin: (voiceWait?: boolean, listen?: boolean) => PresentationSkip) {}
+
+  enter(batch: boolean, fatal: boolean) {
+    this.batch = batch;
+    this.fatal = fatal;
+    this.cutFatal = false;
+    if (this.input) return;
+    this.input = this.begin();
+    this.input.onClick = () => {
+      this.clicks++;
+      if (this.batch) this.finished = true;
+      this.cutFatal = this.fatal;
+      this.current?.skip();
+    };
+  }
+
+  get full() { return this.fatal && !this.cutFatal; }
+  get single() { return this.fatal ? this.cutFatal : this.clicks >= 2; }
+
+  phase(voiceWait = false) {
+    this.current?.close();
+    const phase = this.current = this.begin(voiceWait, false);
+    if (this.finished) phase.skip();
+    return phase;
+  }
+
+  close() {
+    this.current?.close();
+    this.input?.close();
   }
 }

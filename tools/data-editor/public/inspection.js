@@ -4,6 +4,7 @@ import {el,button} from './presentation-canvas.js';
 import {child,lineText} from './conversation-fields.js';
 import {soundClips,playClips} from './sound-library.js';
 import {createBgmPreview} from './bgm-preview.js';
+import {reactionStyles,cryNames} from './reaction-labels.js';
 
 const filters=new Map(),voiceTrial={};
 const listGroups=new Set(['VOICE_TRACKS','BASE_VOICE_PROFILES','SE_MIX','GLOBAL_FLAVORS','PLAYER_STATE_CONDITIONS','EVENT_BATTLES','ENEMY_TRAIT_REACTIONS',
@@ -233,7 +234,8 @@ function details(o){
         }
         case 'GLOBAL_FLAVORS':{
             const lines=entries(current).flatMap(({node},i)=>entries(child(node,'lines')).map(({node:ln})=>[
-                (i+1)+' · '+(child(node,'conditions')?format(o,child(node,'conditions')):'常時'),child(ln,'kind')?.value,
+                (i+1)+' · '+(child(node,'conditions')?format(o,child(node,'conditions')):'常時'),
+                [child(ln,'kind')?.value,reactionStyles[child(ln,'bubble')?.value],cryNames[child(ln,'cry')?.value]].filter(Boolean).join('\n'),
                 [jp(child(ln,'text')),lineText(child(ln,'text')).en?.value,child(ln,'conditions')&&format(o,child(ln,'conditions'))].filter(Boolean).join('\n')]));
             return [line('候補 '+lines.length+'件 ／ 置換前の原文'),table(['グループ・条件','種類','日本語・英語'],lines)];
         }

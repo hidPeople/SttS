@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import ts from 'typescript';
 import EventEmitter from 'eventemitter3';
 test('battle skip consumes only the active primary click and Ctrl only ends voice waits',async()=>{
- const source=fs.readFileSync('src/ui/presentationSkip.ts','utf8').replace(/^import .*$/gm,'').replace('export class','class');
+ const source=fs.readFileSync('src/ui/presentationSkip.ts','utf8').replace(/^import .*$/gm,'').replaceAll('export class','class');
  const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
  let ctrl=false, allowed=false, finished=0, removed=0;
- const Skip=new Function('isControlKeyHeld',js+';return PresentationSkip;')(()=>ctrl);
+ const [Skip,Playback]=new Function('isControlKeyHeld',js+';return [PresentationSkip,PeakPlayback];')(()=>ctrl);
  const canvas=new EventTarget(),scene={events:new EventEmitter(),game:{canvas,scene:{getScenes:()=>[scene]}},
    time:{delayedCall:()=>({remove(){removed++;}})}};
  const click=button=>canvas.dispatchEvent(Object.assign(new Event('pointerdown',{cancelable:true}),{button}));
@@ -30,6 +30,23 @@ test('battle skip consumes only the active primary click and Ctrl only ends voic
  ctrl=true;scene.events.emit('preupdate');
  assert.equal(tail.skipped,true);assert.equal(finished,2);
  assert.equal(scene.events.listenerCount('preupdate'),0);
+ const hit=new Playback((voice=false,listen=true)=>new Skip(scene,()=>allowed,voice,listen));
+ hit.enter(false,false);
+ assert.equal(hit.phase(true).skipped,true); // Ctrl does not count as a click.
+ ctrl=false;
+ const first=hit.phase();
+ assert.equal(click(0),false);assert.equal(first.skipped,true);assert.equal(hit.single,false);
+ hit.enter(false,false);
+ assert.equal(click(0),false);assert.equal(hit.single,true); // Between two phases.
+ hit.enter(false,true);
+ assert.equal(hit.full,true);assert.equal(hit.single,false);
+ assert.equal(click(0),false);assert.equal(hit.single,true);
+ hit.enter(true,false);
+ const batch=hit.phase();
+ assert.equal(click(0),false);assert.equal(batch.skipped,true);
+ assert.equal(hit.finished,true);assert.equal(hit.phase().skipped,true);
+ hit.close();
+ assert.equal(click(0),true);
  new Skip(scene,()=>true,false);
  scene.events.emit('shutdown');assert.equal(click(0),true);
 });

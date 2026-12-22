@@ -69,7 +69,10 @@ export function reactionFlags(ctx: BattleEventContext, request: ReactionInput) {
     for (const category of card.categories) flags.add(category);
     if (card.hpDamage || card.hpDrain || card.effects.some(e => e.kind === 'blockToHpDamage')) flags.add('enemyHp');
     if (card.epDamage) flags.add('enemyEp');
-    if (card.selfEpDamage || card.selfEpDamagePercent) flags.add('selfEp');
+    if (card.selfEpDamage || card.selfEpDamagePercent) {
+      flags.add('selfEp');
+      if (!card.epDamage) flags.add('selfOnly');
+    }
     if (card.effects.some(e => e.kind === 'epHold')) flags.add('hold');
     if (card.playerStatuses.some(s => s.effect === 'Escaping')) flags.add('escape');
     if (card.enemyStatuses.some(s => s.effect === 'Charm')) flags.add('charm');

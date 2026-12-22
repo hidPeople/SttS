@@ -165,7 +165,9 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 
 複合状態は `src/data/playerStates.ts` の `PLAYER_STATE_CONDITIONS` を参照します。発情ピストンの使用条件は `src/data/cards.ts` の `CARD_DEFINITIONS.feverPiston.conditions` にあります。興奮状態（Aroused）が成立しても、発情状態（TurnedOn）に限定した描写が合うとは限りません。
 
-複合状態は重なり得ます。GaggedかつBreathlessなら「発声の制約＋短さ」を併せて扱います。ArousedかつBreathlessも可能です。優先度を数値欄に書く機能はなく、候補の並び順で表します。
+GaggedかつBreathlessなら「発声の制約＋短さ」を併せて扱います。Breathless中はArousedが成立しません。欲情Lvそのものを指定する条件とは区別してください。優先度は候補の並び順で表します。
+
+立ち絵タッチのquoteでは `bubble` と `cry` で枠と輪郭を個別指定できます。頭・部位タッチのプロローグ判定には `prologueTouch` を使います。部位タッチの専用台詞は2回目までで、3回目からは通常の被快感台詞を使います。
 
 BodyPartStatusの数値比較はスタック合計ではありません。AとVの両方が必要ならparts:['A','V']のhas1個ではなく、parts:['A']とparts:['V']のhasを2条件に分けます。Mが占有されていることと「今の攻撃部位がM」は別です。後者をGaggedで代用できません。
 

@@ -10,6 +10,7 @@ try {
   Object.assign(m, await server.ssrLoadModule('/src/data/voices.ts'));
   Object.assign(m, await server.ssrLoadModule('/src/models/peakTiming.ts'));
   Object.assign(m, await server.ssrLoadModule('/src/ui/gameSpeed.ts'));
+  Object.assign(m, await server.ssrLoadModule('/src/ui/presentationSkip.ts'));
   for (const name of ['data/soundEffects', 'data/flavorCatalog', 'data/epPresentation', 'models/passiveEffects', 'models/damageTrace', 'models/orgasmPresentation', 'models/Deck', 'models/comboRules', 'models/portraitOverlay', 'models/Combatants', 'models/types', 'models/localization', 'models/gameText', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/statusConsumption', 'models/relicRules', 'models/cardDescription', 'data/cards', 'data/relics', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders', 'data/bodyParts']) Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
 } finally { await server.close(); }
 const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, CARD_DEFINITIONS, STATUS_DESCRIPTIONS, EFFECT_TIMINGS, FLAVOR_EVENTS, StatusRuntime, effect: makeEffect } = m;
@@ -1093,6 +1094,74 @@ test('new ordinary orgasm relic damage affects combat every step and presents on
   burst.flush();
   assert.deepEqual(s.hits, [...[1, 2].flatMap(x => [{ amount: 36, x }, { amount: 24, x }]), { amount: 24, x: 0 }]);
   assert.deepEqual(logs, [...s.enemies.flatMap(e => [['hp', e, 36], ['ep', e, 24]]), ['ep', s.player, 24]]);
+});
+
+test('visual shortening never advances the burst, changes its HP cap or restarts its speed', async () => {
+  async function simulate(clicks, hp=100) {
+    const s=fresh(), counts=[], fills=[], phases=[], ordinals=[];
+    s.player.maxEp=10;s.player.hp=hp;
+    s.resolveRegularPlayerOrgasm=Harness.prototype.resolveRegularPlayerOrgasm.bind(s);
+    s.playerBars.ribbon={startOverflow(){},skipEpHistory(){}};
+    s.playerPortraitFlash={orgasm(){}};
+    for(const key of ['addPlayerOrgasmLog','addPlayerOrgasmRepeatQuote','setEpFillImmediate',
+        'animatePlayerEpReserveTo','showBlockResultEffect','showHpDamageBarChip','addHpDamageBattleLog','flashPlayer']) s[key]=()=>{};
+    s.startContinuousPlayerOrgasmBarFlash=()=>()=>{};
+    s.continuousOrgasmStepDuration=speed=>100/speed;
+    s.applyStatusToCombatantWithTriggers=async (target,id)=>{
+      for(const key of m.TURN_START_VOICE_STATUSES) target.statuses.delete(key);
+      target.addStatus(id);
+    };
+    s.runStatusTriggersForTiming=async timing=>{
+      if(timing!==EFFECT_TIMINGS.PlayerOrgasm)return;
+      const id=m.TURN_START_VOICE_STATUSES.find(key=>s.player.hasStatus(key));
+      ordinals.push(s.orgasmPresentation?.ordinal??0);
+      if(!id)return;
+      const trigger=m.statusTriggersForTiming(id,timing)[0];
+      await s.executeEffects(trigger.effects.filter(e=>e.kind==='hpDamage'),s.battleEventContext({
+        source:'status',status:id,statusTrigger:trigger,actor:s.player
+      }));
+    };
+    let input;
+    s.beginSkip=(_,listen=true)=>{
+      const phase={close(){},skipOnControl(){},skip(){this.skipped=true;}};
+      if(listen)input=phase;
+      return phase;
+    };
+    s.voiceCause=()=>({});
+    s.voice={play(event,extra,hit,phase){if(event==='peak')phases.push([phase,hit]);},peakTiming(){},refreshBase(){}};
+    s.flashEpFill=async (_,n)=>counts.push([s.playerOrgasmsThisCycle,n]);
+    s.animateEpFillTo=async (_,ep,max,owner,duration,preserve,hearts)=>{
+      if(!hearts)return;
+      fills.push(duration);
+      if(clicks.includes(fills.length))input.onClick();
+    };
+    await s.applyPlayerEpDamage(240,['V'],context(s),240);
+    assert.equal(s.peakPlayback,undefined);
+    return {counts,fills,phases,logic:[ordinals,s.player.hp,s.player.orgasmCount,s.playerOrgasmNextFlashCount,s.hits.map(x=>x.amount)]};
+  }
+  const normal=await simulate([]), short=await simulate([1,2]), jump=await simulate([10]);
+  assert.deepEqual(short.logic,normal.logic);
+  assert.deepEqual(jump.logic,normal.logic);
+  assert.equal(normal.logic[0].indexOf(1),9);
+  assert.equal(normal.logic[2],24);
+  assert.equal(normal.logic[1],75);
+  assert.ok(short.counts.slice(1).every(([,n])=>n===1));
+  assert.equal(jump.phases.length,10);
+  assert.equal(jump.counts.at(-1)[0],9);
+  // The tenth peak promotes to Hell before its two damage. The next step keeps the multiplier.
+  const fatal=await simulate([1,2],7);
+  assert.equal(fatal.logic[1],0);
+  assert.deepEqual(fatal.counts.at(-2),[10,5]);
+  assert.equal(fatal.phases[9][0],'first');
+  assert.notEqual(fatal.phases[9][1],fatal.phases[8][1]);
+  assert.equal(fatal.phases[10][1],fatal.phases[9][1]);
+  assert.equal(fatal.fills[9],320);
+  assert.equal(fatal.fills[10],normal.fills[10]);
+  const early=await simulate([1,2],1);
+  assert.deepEqual(early.counts.slice(4,6),[[5,5],[6,1]]);
+  const reduced=await simulate([1,2,5],1);
+  assert.deepEqual(reduced.counts[4],[5,1]);
+  assert.equal((await simulate([],26)).phases.filter(([phase])=>phase==='first').length,1);
 });
 
 test('one EP hit crossing the continuous threshold flushes once and also dispatches new recovery relics', async () => {

@@ -971,7 +971,9 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>Battered</code> | 必須 | <code>PlayerStateDefinition</code> |  |
 | <code>Desire</code> | 必須 | <code>PlayerStateDefinition</code> |  |
 | <code>Breathless</code> | 必須 | <code>PlayerStateDefinition</code> |  |
-| <code>Aroused</code> | 必須 | <code>PlayerStateDefinition</code> |  |
+| <code>Aroused</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>Aroused.name</code> | 親を設定時必須 | <code>LocalizedText</code> |  |
+| <code>Aroused.anyOf</code> | 親を設定時必須 | <code>配列（下位項目参照）</code> |  |
 | <code>Gagged</code> | 必須 | <code>PlayerStateDefinition</code> |  |
 | <code>BoundOrConnected</code> | 必須 | <code>PlayerStateDefinition</code> |  |
 

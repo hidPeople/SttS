@@ -101,14 +101,17 @@ export class BattleReactions {
     const pressed = this.upTime !== upTime;
     this.upTime = upTime;
     if (!portrait && this.trigger !== 'touch') this.suppressPortrait = false;
+    this.timer += delta;
     if (!enabled) {
       this.timer = 0;
-      this.trigger = this.art = undefined;
-      this.image.setVisible(false);
-      return;
-    }
-    this.timer += delta;
-    if (card) {
+      if (typeof this.trigger !== 'object' && !this.exit) {
+        this.trigger = this.art = undefined;
+        this.image.setVisible(false);
+        return;
+      }
+      // The card leaves the hand before the usual pointerout can finish.
+      this.trigger = undefined;
+    } else if (card) {
       if (this.trigger !== card || target !== this.target) this.show(card, this.choose(card));
       this.target = target;
       this.suppressPortrait = false;

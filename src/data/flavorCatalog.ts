@@ -5,6 +5,58 @@ import { condition } from './effectBuilders';
 export const GLOBAL_FLAVORS: BattleFlavorSet = {
   [FLAVOR_EVENTS.Battle.PortraitSigilTouch]: [
     {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'sigilAroused', value: false }), condition('flavorValue', 'lte', { valueKey: 'touchCount', value: 2 }), condition('status', 'has', { target: 'player', status: 'MultipleOrgasmsTorture' }), condition('playerState', 'has', { playerState: 'Gagged' })],
+      lines: [
+        { kind: 'quote', bubble: 'pulse', cry: 'lean', text: l('(No, deep inside again!)', '（うそ、また奥がっ！）') },
+        { kind: 'quote', bubble: 'pulse', cry: 'lean', text: l('(...What is this!?)', '（……なんなのぉっ！？）') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'sigilAroused', value: false }), condition('flavorValue', 'lte', { valueKey: 'touchCount', value: 2 }), condition('status', 'has', { target: 'player', status: 'MultipleOrgasmsTorture' })],
+      lines: [
+        { kind: 'quote', bubble: 'pulse', cry: 'waist', text: l('"I’m at my limit...♡ But it aches...♡"', '「限界、なのに……♡ 疼いて……♡」') },
+        { kind: 'quote', bubble: 'pulse', cry: 'waist', text: l('"Ah... Aaaah..."', '「あ゛っ…… ぁぁあぁ…」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'sigilAroused', value: false }), condition('flavorValue', 'eq', { valueKey: 'touchCount', value: 3 }), condition('status', 'has', { target: 'player', status: 'MultipleOrgasmsTorture' }), condition('playerState', 'has', { playerState: 'Gagged' })],
+      lines: [
+        { kind: 'quote', bubble: 'pulse', cry: 'lean', text: l('(I’m already at my limit♡)', '（もぉ゛限界なのにっ♡）') },
+        { kind: 'quote', bubble: 'pulse', cry: 'lean', text: l('(Don’t mess with my body...)', '（身体おがじぐ しないでよぉっ…）') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'sigilAroused', value: false }), condition('flavorValue', 'eq', { valueKey: 'touchCount', value: 3 }), condition('status', 'has', { target: 'player', status: 'MultipleOrgasmsTorture' })],
+      lines: [
+        { kind: 'quote', bubble: 'pulse', cry: 'double', text: l('"I can’t take any more...♡"', '「もぉ゛限界なんですっ……♡」') },
+        { kind: 'quote', bubble: 'pulse', cry: 'double', text: l('"Stop messing with my body...!♡"', '「身体おがじぐ しないでよぉっ…… ！♡」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'gte', { valueKey: 'touchCount', value: 1 }), condition('status', 'has', { target: 'player', status: 'DesperateToCum' })],
+      lines: [
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(I want to come♡ So badly♡♡)', '（イきたい♡イきたいイきたい♡♡）') },
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(I want to come♡)', '（イきたい♡）') },
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(I want to come, I want to come♡♡)', '（イきたいイきたい♡♡）') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'sigilAroused', value: false }), condition('flavorValue', 'gte', { valueKey: 'touchCount', value: 1 }), condition('playerState', 'has', { playerState: 'Aroused' })],
+      lines: [
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(I’m scared of what else this will do to me)', '（これ以上変にされるの怖いよぉ）') },
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(That mark♡ It’s too much♡♡)', '（いんもんっ♡ ヤバすぎるよっ♡♡）') },
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(This is bad♡♡)', '（これダメなやつだ♡♡）') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'sigilAroused', value: true }), condition('flavorValue', 'gte', { valueKey: 'touchCount', value: 1 }), condition('playerState', 'has', { playerState: 'Aroused' })],
+      lines: [
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(This...♡ This feeling...♡♡)', '（このっ…♡ こんなのっ…♡♡）') },
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(My god♡ Take this mark off♡♡)', '（淫神さまっ♡ 淫紋取ってよっ♡♡）') },
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(I...♡♡ can’t think anymore...♡)', '（もう…♡♡ なにも 考えられない……♡）') },
+      ],
+    },
+    {
       conditions: [condition('flavorValue', 'eq', { valueKey: 'sigilAroused', value: false }), condition('flavorValue', 'eq', { valueKey: 'touchCount', value: 1 }), condition('playerState', 'has', { playerState: 'Gagged' })],
       lines: [
         { kind: 'quote', text: l('"Ngh."', '「んっ」') },
@@ -111,6 +163,50 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
   ],
   [FLAVOR_EVENTS.Battle.PortraitBodyTouch]: [
     {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'prologueTouch', value: false }), condition('flavorValue', 'eq', { valueKey: 'touchCount', value: 1 }), condition('status', 'has', { target: 'player', status: 'MultipleOrgasmsTorture' }), condition('playerState', 'has', { playerState: 'Gagged' })],
+      lines: [
+        { kind: 'quote', bubble: 'pulse', cry: 'lean', text: l('"Mmph♡"', '「お゛ごっ♡」') },
+        { kind: 'quote', bubble: 'pulse', cry: 'lean', text: l('(Too many times!? My body moves on its own♡)', '（イキすぎて変っ！？ 身体が勝手にっ♡）') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'prologueTouch', value: false }), condition('flavorValue', 'eq', { valueKey: 'touchCount', value: 1 }), condition('status', 'has', { target: 'player', status: 'MultipleOrgasmsTorture' })],
+      lines: [
+        { kind: 'quote', bubble: 'honey', cry: 'double', text: l('"Ohh♡♡"', '「ぉお゛っ♡♡」') },
+        { kind: 'quote', bubble: 'honey', cry: 'double', text: l('"Aah... Aaaah♡♡"', '「ぁあ゛っ……ぁあ゛あ゛あ♡♡」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'prologueTouch', value: false }), condition('flavorValue', 'eq', { valueKey: 'touchCount', value: 2 }), condition('status', 'has', { target: 'player', status: 'MultipleOrgasmsTorture' }), condition('playerState', 'has', { playerState: 'Gagged' })],
+      lines: [
+        { kind: 'quote', bubble: 'pulse', cry: 'lean', text: l('(I’m...♡ broken...♡)', '（あたしっ…♡ 壊れちゃった…♡）') },
+        { kind: 'quote', bubble: 'pulse', cry: 'lean', text: l('(Aah♡♡ I can’t breathe♡♡)', '（ぁああっ♡♡ 息が出来ないっ♡♡）') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'prologueTouch', value: false }), condition('flavorValue', 'eq', { valueKey: 'touchCount', value: 2 }), condition('status', 'has', { target: 'player', status: 'MultipleOrgasmsTorture' })],
+      lines: [
+        { kind: 'quote', bubble: 'honey', cry: 'double', text: l('"Nnnghh♡♡"', '「んぉお゛お゛お゛っ♡♡」') },
+        { kind: 'quote', bubble: 'honey', cry: 'double', text: l('"I’m already... coming♡♡"', '「もぉ゛っ……イっでるってぇ゛♡♡」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'prologueTouch', value: false }), condition('flavorValue', 'gte', { valueKey: 'touchCount', value: 1 }), condition('flavorValue', 'lte', { valueKey: 'touchCount', value: 2 }), condition('status', 'has', { target: 'player', status: 'DesperateToCum' }), condition('playerState', 'has', { playerState: 'Gagged' })],
+      lines: [
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(There it is♡♡)', '（来たぁああ♡♡）') },
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(So good♡ More♡♡)', '（気持ちぃっ♡ もっとっ♡♡）') },
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(This is amazing♡♡)', '（これすごいっ♡♡）') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'prologueTouch', value: false }), condition('flavorValue', 'gte', { valueKey: 'touchCount', value: 1 }), condition('flavorValue', 'lte', { valueKey: 'touchCount', value: 2 }), condition('status', 'has', { target: 'player', status: 'DesperateToCum' })],
+      lines: [
+        { kind: 'quote', bubble: 'honey', cry: 'double', text: l('"Nnaaaah♡♡"', '「んぁああああっ♡♡」') },
+        { kind: 'quote', bubble: 'honey', cry: 'double', text: l('"Ah♡♡ More♡♡"', '「ぁあっ♡♡ もっとっ♡♡」') },
+        { kind: 'quote', bubble: 'honey', cry: 'double', text: l('"It’s incredible♡♡"', '「すごいのぉっ♡♡」') },
+      ],
+    },
+    {
       conditions: [condition('flavorValue', 'eq', { valueKey: 'touchCount', value: 1 }), condition('flavorValue', 'eq', { valueKey: 'prologueTouchDebilitated', value: true }), condition('playerState', 'has', { playerState: 'Gagged' })],
       lines: [
         { kind: 'quote', text: l('"(...Mm...?)"', '「（……ん…？）」') },
@@ -198,6 +294,28 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
     },
   ],
   [FLAVOR_EVENTS.Battle.PortraitHeadTouch]: [
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'prologueTouch', value: false }), condition('flavorValue', 'gte', { valueKey: 'touchCount', value: 1 }), condition('status', 'has', { target: 'player', status: 'MultipleOrgasmsTorture' }), condition('playerState', 'has', { playerState: 'Gagged' })],
+      lines: [
+        { kind: 'quote', bubble: 'pulse', cry: 'lean', text: l('"Mmph♡"', '「お゛ごっ♡」') },
+        { kind: 'quote', bubble: 'pulse', cry: 'lean', text: l('"Nnghh..."', '「ぅぐう゛っ……」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'prologueTouch', value: false }), condition('flavorValue', 'gte', { valueKey: 'touchCount', value: 1 }), condition('status', 'has', { target: 'player', status: 'MultipleOrgasmsTorture' })],
+      lines: [
+        { kind: 'quote', bubble: 'pulse', cry: 'waist', text: l('"Ohh...♡"', '「ぅお゛……♡」') },
+        { kind: 'quote', bubble: 'pulse', cry: 'waist', text: l('"Ah... Aah..."', '「あ゛っ……ぁあ゛っ…」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'prologueTouch', value: false }), condition('flavorValue', 'gte', { valueKey: 'touchCount', value: 1 }), condition('status', 'has', { target: 'player', status: 'DesperateToCum' })],
+      lines: [
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(I want to come♡ So badly♡♡)', '（イきたい♡イきたいイきたい♡♡）') },
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(I want to come♡)', '（イきたい♡）') },
+        { kind: 'quote', bubble: 'heart', cry: 'waist', text: l('(I want to come, I want to come♡♡)', '（イきたいイきたい♡♡）') },
+      ],
+    },
     {
       conditions: [condition('flavorValue', 'eq', { valueKey: 'prologueBeforeTurn3', value: true })],
       lines: [

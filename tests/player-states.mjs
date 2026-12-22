@@ -82,6 +82,20 @@ test('Aroused accepts 80% EP or any qualifying status, never Aftershocks alone',
   }
 });
 
+test('Breathless vetoes all Aroused alternatives, including high EP and Aphrodisiac', () => {
+  const {player,state}=setup();
+  for(const status of ['Aftershocks','MultipleOrgasms','OrgasmsHell','MultipleOrgasmsTorture']){
+    player.statuses.clear();
+    player.ep=player.effectiveMaxEp;
+    player.addStatus('Aphrodisiac');
+    player.addStatus(status,status==='Aftershocks'?10:1);
+    assert.equal(state('Breathless'),true);
+    assert.equal(state('Aroused'),false);
+    player.statuses.delete(status);
+    assert.equal(state('Aroused'),true);
+  }
+});
+
 test('Gagged accepts enemy insertion or intrusion at M and supports notHas', () => {
   const { enemy, state } = setup();
   assert.equal(state('Gagged'), false);
