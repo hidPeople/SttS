@@ -170,6 +170,11 @@ try {
   assert.equal(renamed.save.sceneState.selectedRelicId,'essenceBarrier');
   assert.deepEqual(JSON.parse(JSON.stringify(normalized.save.sceneState)), JSON.parse(JSON.stringify(capture.sceneState)));
   assert.equal(normalized.save.sceneState.player.epResidue, undefined, 'legacy saves omit EP traces');
+  assert.equal(normalized.save.sceneState.lastPlayedCardId, undefined);
+  for (const id of ['rubOneOut', 'rubOne', 'unknownCard']) {
+    const slot = normalizeSave({...saved, sceneState: {...saved.sceneState, lastPlayedCardId: id}});
+    assert.equal(slot.save.sceneState.lastPlayedCardId, id === 'unknownCard' ? undefined : id);
+  }
   {
     const traces = {
       wet: .3, fade: .5, bands: [{end:1,age:2,from:.18,to:.11}],

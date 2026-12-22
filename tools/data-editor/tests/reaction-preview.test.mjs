@@ -11,6 +11,30 @@ const root=fileURLToPath(new URL('../../../',import.meta.url));
 const program=programFor(root);
 const run=(scenario={},initial=false)=>reactionPreview(program,root,{scenario,initial});
 
+test('blocked reactions keep the original target even if the card preview would redirect',()=>{
+    for(const s of [
+        {card:'cowgirlRiding',other:'grunt',second:{InsertV:1}},
+        {card:'cowgirlRiding',enemy:{InsertM:1}},
+        {card:'blowjob',other:'grunt',second:{IntrudedM:1}},
+        {card:'bite',other:'grunt',second:{InsertV:1}},
+        {card:'hazyPiston',player:{Aftershocks:2}},
+        {card:'thrash'},
+    ]){
+        const result=run({target:'slime',...s});
+        assert.ok(result.blocked && !result.redirected,s.card);
+        assert.match(result.options[0].quote.ja,/ちょっと無理そう/,s.card);
+    }
+});
+
+test('preview identifies temporary cards by base name and suppresses peak while holding',()=>{
+    const s={card:'rubOne',previousCard:'rubOneOut'};
+    assert.match(run(s).options[0].quote.ja,/まだやる/);
+    const near={...s,ep:9,maxEp:10};
+    assert.match(run(near).options[0].quote.ja,/触ったら/);
+    assert.equal(run({...near,armed:true}).options[0].bubble,'milk');
+    assert.equal(run({},true).catalog.ui.headExcited,'heart');
+});
+
 test('Gagged male pool and turn energy priority',()=>{
     for(const card of ['blowjob','titjob']){
         const result=run({card,target:'grunt',enemy:{InsertM:1,Charm:1}});

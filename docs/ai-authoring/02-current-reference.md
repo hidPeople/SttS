@@ -26,7 +26,7 @@
 | レリック | [src/data/relics.ts](../../src/data/relics.ts) | `RELIC_DEFINITIONS` |
 | 共通の台詞と描写 | [src/data/flavorCatalog.ts](../../src/data/flavorCatalog.ts) | `GLOBAL_FLAVORS`、`globalFlavorEntries` |
 | 吹き出しの判定順・候補 | [src/data/reactions.ts](../../src/data/reactions.ts) | `REACTION_ROUTES`、`REACTION_TABLES`、`REACTION_UI`、`SILENT_REACTION`、`NO_SPEECH` |
-| 吹き出しの抽選 | [src/models/reactions.ts](../../src/models/reactions.ts) | `reactionFlags`、`reactionOptions`、`chooseReaction` |
+| 吹き出しの抽選 | [src/models/reactions.ts](../../src/models/reactions.ts) | `reactionFlags`、`reactionOptions`、`chooseReaction`、`headTouchBubble` |
 | 発火箇所と置換値 | [src/scenes/BattleScene.ts](../../src/scenes/BattleScene.ts) | `BattleScene.addFlavorEvent`、`BattleScene.addGlobalFlavorEvent`、`BattleScene.flavorReplacements` |
 
 ## 会話

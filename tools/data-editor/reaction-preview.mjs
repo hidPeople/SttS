@@ -47,7 +47,14 @@ function prepare(program,root){
   const grunt=value(get('GRUNT_DEFINITION'));
   const enemies=Object.fromEntries(get('ENEMY_DEFINITIONS').entries.map(({key,node})=>
     [key,{...(node.source.includes('GRUNT_DEFINITION')?grunt:{}),...value(node),id:key,intents:[]}]));
-  const catalog={cards:labels(cards),enemies:labels(enemies),relics:labels(relics),
+  const cardLabels=labels(cards);
+  const names=new Set(),duplicates=new Set();
+  for(const {label} of cardLabels){
+    if(names.has(label))duplicates.add(label);
+    names.add(label);
+  }
+  for(const item of cardLabels)if(duplicates.has(item.label))item.label+=' · '+item.id;
+  const catalog={cards:cardLabels,enemies:labels(enemies),relics:labels(relics),
     statuses:labels(statuses).map(row=>({...row,owners:statuses[row.id].allowedOwners,group:statuses[row.id].exclusiveGroup})),
     parts:EP_DAMAGE_PARTS,
     player:sources.player.PLAYER_DEFINITION,ui:reactions.REACTION_UI};
@@ -94,13 +101,14 @@ export function reactionPreview(program,root,{scenario:s={},initial=false}={}){
     deck:{drawPile:s.empty?[]:[{}],hand:s.generated?[{generated:true,definition:{id:'generated'}}]:[]},
     exitingCardUids:new Set(),epHold:{armed:s.armed},cardsPlayedThisTurn:ctx.cardsPlayedThisTurn});
   h.indexPlayerRelics();
-  if(card&&enemies.length>1){
+  const blocked=card&&h.cardPlayBlockReason(card);
+  if(card&&!blocked&&enemies.length>1){
     const preview=h.cardEffectDisplay(card);
     if(preview.automaticTargeting&&!preview.previewTargets.has(enemy))
       ctx.selectedEnemy=ctx.triggerEnemy=preview.previewTargets.values().next().value??enemy;
   }
   const {reactionOptions,reactionLine,reactionFlags}=load('reactions');
-  const request={event,blocked:card&&h.cardPlayBlockReason(card),peakedThisTurn:s.peakedThisTurn,paidAftershocks:s.paidAftershocks,held:s.held,
+  const request={event,blocked,previousCardName:cards[s.previousCard]?.name,peakedThisTurn:s.peakedThisTurn,paidAftershocks:s.paidAftershocks,held:s.held,
     willPeak:()=>!s.armed&&h.cardWillCausePlayerOrgasm(card,ctx),
     hover:()=>h.resolveFlavorLines(card.flavors['card.hover'],ctx),
     display:q=>typeof q==='string'?q:q.ja,renderLine:(bubble,q)=>({...reactionLine(bubble,q.ja),quote:q,...refs.get(q)})};

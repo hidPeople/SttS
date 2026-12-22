@@ -243,7 +243,7 @@
 
 関連する型: [PlayerState](reference-types.md#playerstate) / [EnemyTrait](reference-types.md#enemytrait) / [CardCategory](reference-types.md#cardcategory)
 
-<code>PlayerState &#124; EnemyTrait &#124; CardCategory &#124; 'DesperateToCum' &#124; 'Frustrated' &#124; 'MultipleOrgasmsTorture' &#124; 'held' &#124; 'willPeak' &#124; 'enemyHp' &#124; 'enemyEp' &#124; 'selfEp' &#124; 'hold' &#124; 'escape' &#124; 'charm' &#124; 'energy' &#124; 'paidAftershocks' &#124; 'peakedThisTurn' &#124; 'cravingLock' &#124; 'boundLock' &#124; 'mouthLock' &#124; 'connectionLock' &#124; 'arousalLock'</code>
+<code>PlayerState &#124; EnemyTrait &#124; CardCategory &#124; 'DesperateToCum' &#124; 'Frustrated' &#124; 'MultipleOrgasmsTorture' &#124; 'sameCardName' &#124; 'orgasmCrisis' &#124; 'held' &#124; 'willPeak' &#124; 'enemyHp' &#124; 'enemyEp' &#124; 'selfEp' &#124; 'hold' &#124; 'escape' &#124; 'charm' &#124; 'energy' &#124; 'paidAftershocks' &#124; 'peakedThisTurn' &#124; 'cravingLock' &#124; 'boundLock' &#124; 'mouthLock' &#124; 'connectionLock' &#124; 'arousalLock'</code>
 
 ## ReactionTable
 

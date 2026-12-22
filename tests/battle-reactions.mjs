@@ -24,6 +24,63 @@ function setup(id, enemyId='grunt') {
 function options(ctx, opts = {}) {
   return m.reactionOptions(ctx, {event:'card', display:t=>t.ja, ...opts});
 }
+test('head touch uses the player states independently and keeps the ordinary touch otherwise',()=>{
+  const ctx=setup();
+  assert.equal(m.headTouchBubble(ctx),'cloud');
+  ctx.player.addStatus('MultipleOrgasms',1);
+  assert.equal(m.headTouchBubble(ctx),'heart');
+  ctx.player.statuses.clear();
+  ctx.player.ep=ctx.player.effectiveMaxEp;
+  assert.equal(m.headTouchBubble(ctx),'heart');
+});
+
+test('self-only reactions resolve peak before repeated name, including temporary cards, and respect gagging',()=>{
+  const ctx=setup('rubOneOut');
+  const previousCardName=m.CARD_DEFINITIONS.rubOne.name;
+  const repeated=()=>options(ctx,{previousCardName});
+  assert.match(repeated()[0].text,/まだやる/);
+  assert.equal(options(ctx,{previousCardName:m.CARD_DEFINITIONS.strike.name})[0].bubble,'cloud');
+  const peak=()=>options(ctx,{previousCardName,willPeak:()=>true});
+  assert.deepEqual(peak().map(r=>[r.bubble,r.cry]),[['milk','sharp'],['milk','loose']]);
+  ctx.selectedEnemy.statuses.set('InsertM',1);
+  assert.equal(repeated()[0].bubble,'cloud');
+  assert.deepEqual(peak().map(r=>[r.speech,r.cry]),[[false,'loose']]);
+  ctx.player.addStatus('Horny',1);
+  assert.deepEqual(peak().map(r=>[r.bubble,r.cry]),[['heart','waist']]);
+  ctx.selectedEnemy.statuses.clear();
+  assert.deepEqual(peak().map(r=>[r.bubble,r.cry]),[['heart','sharp'],['heart','waist']]);
+  assert.equal(repeated()[0].bubble,'milk');
+});
+
+test('damage, enemy EP, hold and utility select crisis before Breathless and filter speech',()=>{
+  for(const id of ['strike','handjob','countPrimes','adapt']){
+    for(const enemy of ['ForcedOrgasmMachine','slime','grunt']){
+      const ctx=setup(id,enemy);
+      for(const status of ['MultipleOrgasmsTorture','OrgasmsHell','MultipleOrgasms']){
+        ctx.player.statuses.clear();
+        ctx.player.addStatus(status,1);
+        const severe=status!=='MultipleOrgasms';
+        const pool=options(ctx,{held:true});
+        assert.ok(pool.length>=2);
+        assert.ok(pool.every(r=>r.bubble==='honey' && r.cry===(r.speech?(severe?'double':'twitch'):(severe?'lean':'waist'))),id+enemy+status);
+        ctx.selectedEnemy.statuses.set('InsertM',1);
+        assert.deepEqual(options(ctx,{held:true}),pool.filter(r=>!r.speech));
+        ctx.selectedEnemy.statuses.clear();
+      }
+    }
+  }
+});
+
+test('enemy-only EP leaves the fallback intact when the target has none of the three traits',()=>{
+  const ctx=setup('handjob');
+  ctx.selectedEnemy={definition:{traits:[]},statuses:new Map(),hasStatus:()=>false};
+  const original=options(ctx);
+  for(const status of ['MultipleOrgasms','OrgasmsHell','MultipleOrgasmsTorture']){
+    ctx.player.addStatus(status,1);
+    assert.deepEqual(options(ctx),original);
+  }
+});
+
 test('Fever Drive uses Aroused for availability, rejection and hover flags',()=>{
   const ctx=setup('feverPiston');
   const playable=()=>m.evaluateConditions(ctx.card.conditions,ctx);

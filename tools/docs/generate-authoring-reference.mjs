@@ -65,7 +65,7 @@ const references = [
   ['戦闘', 'レリック', 'data/relics', 'RELIC_DEFINITIONS'],
   ['戦闘', '共通の台詞と描写', 'data/flavorCatalog', 'GLOBAL_FLAVORS globalFlavorEntries'],
   ['戦闘', '吹き出しの判定順・候補', 'data/reactions', 'REACTION_ROUTES REACTION_TABLES REACTION_UI SILENT_REACTION NO_SPEECH'],
-  ['戦闘', '吹き出しの抽選', 'models/reactions', 'reactionFlags reactionOptions chooseReaction'],
+  ['戦闘', '吹き出しの抽選', 'models/reactions', 'reactionFlags reactionOptions chooseReaction headTouchBubble'],
   ['戦闘', '発火箇所と置換値', 'scenes/BattleScene', 'BattleScene.addFlavorEvent BattleScene.addGlobalFlavorEvent BattleScene.flavorReplacements'],
   ['会話', 'シナリオとイベントへの接続', 'data/conversations', 'CONVERSATIONS CONVERSATION_EVENTS DEFEAT_CONVERSATIONS'],
   ['会話', 'ページ・条件・区間の入力', 'data/conversations', 'ConversationPage ConversationPageCondition ConversationEventMetadata ConversationVoiceRange ConversationVoiceClip ConversationBaseCut'],

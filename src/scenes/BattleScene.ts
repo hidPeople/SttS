@@ -1,7 +1,7 @@
 import { encounterPool } from '../models/encounter';
 import { relicGrid } from '../models/relicLayout.mjs';
 import { BattleReactions } from '../ui/battleReactions';
-import { chooseReaction, reactionLine } from '../models/reactions';
+import { chooseReaction, headTouchBubble, reactionLine } from '../models/reactions';
 import { REACTION_UI } from '../data/reactions';
 import type { ReactionBubble } from '../models/types';
 import { logical } from '../models/renderResolution';
@@ -561,6 +561,7 @@ export class BattleScene extends Phaser.Scene {
   private hasRenderedHud = false;
   private cardsPlayedThisTurn = 0;
   private lastPortraitCardId?: string;
+  private lastPlayedCardId?: string;
   private playerOrgasmsThisCycle = 0;
   private playerOrgasmNextFlashCount = ORGASM_BASE_FLASH_COUNT;
   private isResolvingCardEffects = false;
@@ -613,6 +614,7 @@ export class BattleScene extends Phaser.Scene {
     this.restoreSavedCombatants();
     this.playerEpReserveValue = Phaser.Math.Clamp(RUN_STATE.playerEpReserveValue, 0, this.playerEffectiveMaxEp());
     this.lastPortraitCardId = undefined;
+    this.lastPlayedCardId = undefined;
     this.portraitHovered = false;
     this.portraitSelection = new PortraitSelection(Object.keys(characterPortraitAssets), PORTRAIT_FACTORS, Math.random, CHARACTER_PORTRAIT_CARD_ALIASES);
     this.currentPortraitId = this.portraitSelection.select(this.playerPortraitContext());
@@ -772,7 +774,9 @@ export class BattleScene extends Phaser.Scene {
       const card = typeof trigger === 'string' ? undefined : trigger;
       const definition = card?.definition;
       const preview = card && this.cardViews.get(card.uid);
-      const selectedEnemy = preview?.automaticTargeting && !preview.previewTargets.has(this.enemy)
+      // A rejected play must report the conflict on the selected enemy, before any automatic redirection.
+      const blocked = definition && this.cardPlayBlockReason(definition, card);
+      const selectedEnemy = !blocked && preview?.automaticTargeting && !preview.previewTargets.has(this.enemy)
         ? preview.previewTargets.values().next().value ?? this.enemy : this.enemy;
       const ctx = this.battleEventContext(definition ? {
         source: 'card', card: definition, sourceId: definition.id, sourceName: localize(definition.name),
@@ -780,7 +784,7 @@ export class BattleScene extends Phaser.Scene {
       } : { source: 'system' });
       return chooseReaction(ctx, {
         event: typeof trigger === 'string' ? trigger : 'card', previous,
-        blocked: definition && this.cardPlayBlockReason(definition, card),
+        blocked, previousCardName: this.lastPlayedCardId ? CARD_DEFINITIONS[this.lastPlayedCardId]?.name : undefined,
         held: heldEpTotal(this.epHold) > 0,
         paidAftershocks: this.voiceTurn.lastEnergyAftershocks,
         peakedThisTurn: this.playerOrgasmsThisCycle > 0,
@@ -924,6 +928,7 @@ export class BattleScene extends Phaser.Scene {
     this.completedTurnEvents = new Map(saved.completedTurnEvents);
     this.overlayStatusesThisTurn = new Set(saved.overlayStatusesThisTurn);
     this.cardsPlayedThisTurn = saved.cardsPlayedThisTurn;
+    this.lastPlayedCardId = saved.lastPlayedCardId;
     this.playerOrgasmsThisCycle = saved.playerOrgasmsThisCycle;
     this.playerEpReserveValue = saved.playerEpReserveValue;
     // Older saves kept counting dormant touches even after the third touch had triggered.
@@ -968,6 +973,7 @@ export class BattleScene extends Phaser.Scene {
       shownTutorialTips: this.tutorialTips?.snapshot() ?? [],
       turn: this.statusRuntime.turn, orgasmHistory: this.statusRuntime.snapshot().orgasmHistory, isPlayerTurn: this.isPlayerTurn, canEndTurn: this.canEndTurn,
       selectedEnemyIndex: this.selectedEnemyIndex, cardsPlayedThisTurn: this.cardsPlayedThisTurn,
+      lastPlayedCardId: this.lastPlayedCardId,
       playerOrgasmsThisCycle: this.playerOrgasmsThisCycle, playerEpReserveValue: this.playerEpReserveValue,
       completedTurnEvents: [...this.completedTurnEvents],
       overlayStatusesThisTurn: [...this.overlayStatusesThisTurn],
@@ -1279,7 +1285,7 @@ export class BattleScene extends Phaser.Scene {
     }
     this.portraitTouchBusy = true;
     const previous = hit.target === 'sigil' ? this.dormantSigilTouchCount + this.arousedSigilTouchCount : this.bodyTouchCount;
-    this.touchBubble = hit.target === 'head' ? REACTION_UI.head
+    this.touchBubble = hit.target === 'head' ? headTouchBubble(this.battleEventContext({ source: 'system' }))
       : previous + 1 >= REACTION_UI.touchHeartFrom ? REACTION_UI.repeated : REACTION_UI.body;
     if (this.player.hasStatus('Fainted')) {
       this.touchBubble = undefined;
@@ -5779,6 +5785,7 @@ export class BattleScene extends Phaser.Scene {
     playSe('use');
     // Track every successful use, including cards with no registered portrait.
     this.lastPortraitCardId = card.definition.id;
+    this.lastPlayedCardId = card.definition.id;
     this.portraitMotion?.cardPlayed(card.definition.id);
     this.portraitSelection?.recordCardUse(this.playerPortraitContext());
     this.prefetchPlayerPortraitEffects(this.cardEffectsInExecutionOrder(card.definition), true);

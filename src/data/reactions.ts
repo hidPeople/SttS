@@ -27,6 +27,7 @@ export const REACTION_UI = {
   speechLength: 34, // 台詞の基準長（px）。各デザインの元の長さに対して34からの差分を加算。
   touchHeartFrom: 3,
   head: 'cloud' as ReactionBubble,
+  headExcited: 'heart' as ReactionBubble, // 頭タッチ時に Breathless または Aroused
   body: 'milk' as ReactionBubble,
   repeated: 'heart' as ReactionBubble,
 };
@@ -422,6 +423,24 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
   ],
   damage: [
     {
+      when: ['sexToy', 'orgasmCrisis'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"I have to break it... before it breaks me!♡♡"', ja: '「早く…壊さなきゃ…… あたしが壊されるっ♡♡」', cry: 'double' },
+        { en: '"At this rate♡♡ I’ll die!♡"', ja: '「このままじゃっ♡♡ 死んじゃうっ♡」', cry: 'double' },
+        { en: '(Oh no...♡ This is way too much♡!)', ja: '（これダメだ……♡ これヤバすぎっ♡！）', cry: 'lean' },
+      ],
+    },
+    {
+      when: ['sexToy', 'Breathless'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"Ngh... Before it makes me come again♡!"', ja: '「っ…これ以上 イかされる前にっ♡！」', cry: 'twitch' },
+        { en: '"I’ve had enough already...!♡"', ja: '「もう満足したからぁ…！♡」', cry: 'twitch' },
+        { en: '(Ugh...! What am I doing...?)', ja: '（もう……！ 何やってるんだあたし…）', cry: 'waist' },
+      ],
+    },
+    {
       when: ['sexToy', 'Aroused'],
       bubble: 'milk',
       quotes: [
@@ -442,6 +461,24 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       ],
     },
     {
+      when: ['softBody', 'orgasmCrisis'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"...I’ve got to beat it... I really can’t take any more♡♡"', ja: '「…やっつけなきゃ…… もう…ほんとに無理♡♡」', cry: 'double' },
+        { en: '"At this rate♡♡ I’ll die!♡"', ja: '「このままじゃっ♡♡ 死んじゃうっ♡」', cry: 'double' },
+        { en: '(Oh no...♡ This is way too much♡!)', ja: '（これダメだ……♡ これヤバすぎっ♡！）', cry: 'lean' },
+      ],
+    },
+    {
+      when: ['softBody', 'Breathless'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"Ngh... Before it makes me come again♡!"', ja: '「っ…これ以上 イかされる前にっ♡！」', cry: 'twitch' },
+        { en: '"No more...!♡"', ja: '「もうやだぁ…！♡」', cry: 'twitch' },
+        { en: '(I can’t lose to that thing♡)', ja: '（こんなのに 負けたくないっ♡）', cry: 'waist' },
+      ],
+    },
+    {
       when: ['softBody', 'Aroused'],
       bubble: 'milk',
       quotes: [
@@ -459,6 +496,25 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
         { en: '"I’d rather not touch it..."', ja: '「あんまり触りたく ないけどぉ」', cry: 'loose' },
         { en: '(Will that even work!?)', ja: '（こいつに効くの！？）', cry: 'loose' },
         l('(I’ll show it who’s the higher-ranked monster!)', '（魔物ランクの違い 見せてやるんだから！）'),
+      ],
+    },
+    {
+      when: ['male', 'orgasmCrisis'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"...I’ve got to fight... I really can’t take any more♡♡"', ja: '「…やらなきゃ…… もう…ほんとに無理♡♡」', cry: 'double' },
+        { en: '"At this rate♡♡ he’ll make me come to death!♡"', ja: '「このままじゃっ♡♡ イき殺されるっ♡」', cry: 'double' },
+        { en: '(No good...♡ I can’t beat him at sex♡!)', ja: '（ダメだ……♡ エッチじゃ勝てないっ♡！）', cry: 'lean' },
+      ],
+    },
+    {
+      when: ['male', 'Breathless'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"Ngh...♡ Enough already♡!"', ja: '「っ……♡ いい加減にっ♡！」', cry: 'twitch' },
+        { en: '"No more...!♡"', ja: '「もうやだぁ…！♡」', cry: 'twitch' },
+        { en: '(I can’t lose to a guy like him♡)', ja: '（こんなのに 負けたくないっ♡）', cry: 'waist' },
+        { en: '(Wait! I haven’t lost yet!)', ja: '（待ってよ！ まだ負けてないっ！）', cry: 'waist' },
       ],
     },
     {
@@ -491,12 +547,46 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
   ],
   enemyEp: [
     {
+      when: ['sexToy', 'orgasmCrisis'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"...This won’t do anything♡♡ My brain’s gone to mush♡"', ja: '「…こんなこと意味ないのにっ♡♡ もうあたまバカになってる♡」', cry: 'double' },
+        { en: '(No... I’ve come so much I’m acting weird♡♡!)', ja: '（いやぁ……イきすぎてあたし変かも♡♡！）', cry: 'lean' },
+      ],
+    },
+    {
+      when: ['sexToy', 'Breathless'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"Ngh... I should be running away♡!"', ja: '「っ…そんなことより 逃げなきゃ♡！」', cry: 'twitch' },
+        { en: '"That won’t work... I’ll just be an easy target!"', ja: '「無理だよっ……ただやられるだけじゃんか！」', cry: 'twitch' },
+        { en: '(No more...!♡ Why is this happening...?)', ja: '（もうやだぁ…！♡ なんでこんな…）', cry: 'waist' },
+      ],
+    },
+    {
       when: ['sexToy'],
       bubble: 'pant',
       quotes: [
         l('"Huh? I don’t get it."', '「え、意味が分からないよ？」'),
         { en: '"Tease it!? That thing!?"', ja: '「責めるの！？これを！？」', cry: 'twitch' },
         l('(Does my god have a plan?)', '（淫神さま、何か考えがあるのかな？）'),
+      ],
+    },
+    {
+      when: ['softBody', 'orgasmCrisis'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"...This won’t do anything♡♡ My brain’s gone to mush♡"', ja: '「…こんなこと意味ないのにっ♡♡ もうあたまバカになってる♡」', cry: 'double' },
+        { en: '(No... I’m so sick of this♡♡!)', ja: '（いやぁ……もうこれやなのぉ♡♡！）', cry: 'lean' },
+      ],
+    },
+    {
+      when: ['softBody', 'Breathless'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"Ngh... I should be running away♡!"', ja: '「っ…そんなことより 逃げなきゃ♡！」', cry: 'twitch' },
+        { en: '"That won’t work... I’ll just be an easy target!"', ja: '「無理だよっ……ただやられるだけじゃんか！」', cry: 'twitch' },
+        { en: '(No more...!♡ Why is this happening...?)', ja: '（もうやだぁ…！♡ なんでこんな…）', cry: 'waist' },
       ],
     },
     {
@@ -508,6 +598,24 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
         { en: '"I’d rather not touch it..."', ja: '「あんまり触りたく ないけどぉ」', cry: 'loose' },
         { en: '(That can’t possibly work!)', ja: '（絶対意味ないって！）', cry: 'waist' },
         l('(Can it even come?)', '（そもそもイくとかあるの？）'),
+      ],
+    },
+    {
+      when: ['male', 'orgasmCrisis'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"...I’ve got to make him come soon... I can’t take any more♡♡"', ja: '「…早くイかせなきゃ…… もう…ほんとに無理♡♡」', cry: 'double' },
+        { en: '(At this rate♡♡ he’ll make me come to death!♡)', ja: '（このままじゃっ♡♡ イき殺されるっ♡）', cry: 'lean' },
+      ],
+    },
+    {
+      when: ['male', 'Breathless'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"Ngh...♡ Enough already♡!"', ja: '「っ……♡ いい加減にっ♡！」', cry: 'twitch' },
+        { en: '"Now!♡ It’s my turn!♡"', ja: '「今度はっ！♡ こっちの番っ！♡」', cry: 'twitch' },
+        { en: '(I can’t lose like this♡)', ja: '（こんなのに 負けたくないっ♡）', cry: 'waist' },
+        { en: '(I haven’t lost yet!)', ja: '（あたしまだ負けてないっ！）', cry: 'waist' },
       ],
     },
     {
@@ -659,6 +767,21 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       ],
     },
     {
+      when: ['Aroused', 'Gagged', 'willPeak'],
+      bubble: 'heart',
+      quotes: [
+        { en: '(This could do it... My hand’s moving on its own...)', ja: '（これイけそう…… 手が勝手に……）', cry: 'waist' },
+      ],
+    },
+    {
+      when: ['Aroused', 'willPeak'],
+      bubble: 'heart',
+      quotes: [
+        { en: '"If I touch myself... I’ll come, you know...?♡"', ja: '「触ったら… イっちゃうよ……？♡」', cry: 'sharp' },
+        { en: '(No♡ I’m already so close...)', ja: '（ダメ♡ もう イきそうなのに……）', cry: 'waist' },
+      ],
+    },
+    {
       when: ['Aroused'],
       bubble: 'milk',
       quotes: [
@@ -668,6 +791,30 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       gagged: [
         l('(Here... really?)', '（ここで……やるの？）'),
         { en: '(It hurts... but I want to feel good...♡)', ja: '（苦しいのに……気持ちよくなりたい…♡）', cry: 'waist' },
+      ],
+    },
+    {
+      when: ['Gagged', 'willPeak'],
+      bubble: 'milk',
+      quotes: [
+        { en: '(I can barely breathe... Coming would make it worse...)', ja: '（苦しいのに…… イったらもっと苦しく……）', cry: 'loose' },
+      ],
+    },
+    {
+      when: ['willPeak'],
+      bubble: 'milk',
+      quotes: [
+        { en: '"I’ll come if I touch myself now!"', ja: '「今触ったら あたしイっちゃう！」', cry: 'sharp' },
+        { en: '(No... Not by my own hand...)', ja: '（やだぁ… 自分でなんて……）', cry: 'loose' },
+      ],
+    },
+    {
+      when: ['sameCardName'],
+      conditions: [{ kind: 'playerState', operator: 'notHas', playerState: 'Gagged' }],
+      bubble: 'milk',
+      quotes: [
+        { en: '"Again...? I don’t want to anymore..."', ja: '「まだやるの……？ もうやだぁ……」', cry: 'sharp' },
+        { en: '(No... Not by myself over and over...)', ja: '（やだよぉ…… 何回もひとりでっ…）', cry: 'loose' },
       ],
     },
     {
@@ -683,6 +830,24 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
     },
   ],
   hold: [
+    {
+      when: ['orgasmCrisis'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"...If I could♡♡ ...I’d be doing it alreadyyy!♡♡"', ja: '「…できたらっ♡♡ …… もう…やっでるよぉ゛っ！♡♡」', cry: 'double' },
+        { en: '"Don’t ask me to do something so haaarrd♡♡"', ja: '「難しいごどっ 言わないでよぉお゛お゛♡♡」', cry: 'double' },
+        { en: '(Even if I can’t♡♡ I have to hold it!♡ Or I’ll come to death♡)', ja: '（無理でも♡♡ 我慢しなきゃ！♡ イき殺されるっ♡）', cry: 'lean' },
+      ],
+    },
+    {
+      when: ['Breathless'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"Making me hold back...♡ when I’m like this is so cruel♡!"', ja: '「こんな身体で……♡ 我慢させるとかヒドいよぉ♡！」', cry: 'twitch' },
+        { en: '"Hahh♡ Hahh♡ Hahh♡"', ja: '「ふーッ♡ ふーッ♡ ふーッ♡ 」', cry: 'twitch' },
+        { en: '(I’m dying♡ I’ve got to hold back...♡)', ja: '（死ぬぅ♡ 我慢しなきゃ…♡）', cry: 'waist' },
+      ],
+    },
     {
       when: ['held'],
       bubble: 'honey',
@@ -715,6 +880,24 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
     },
   ],
   utility: [
+    {
+      when: ['orgasmCrisis'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"I can’t think straight♡♡"', ja: '「あたまはたらかにゃい♡♡」', cry: 'double' },
+        { en: '"What... am I...♡♡ I can’t do that now♡♡"', ja: '「なに…を…♡♡ それどこじゃっ♡♡」', cry: 'double' },
+        { en: '(I don’t...♡♡ understand anymore...♡)', ja: '（もう……♡♡ よくわからない……♡）', cry: 'lean' },
+      ],
+    },
+    {
+      when: ['Breathless'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"I’ve come too much...♡ Give me a second♡!"', ja: '「イきすぎてっ……♡ ちょっと待って♡！」', cry: 'twitch' },
+        { en: '"Will that actually help!?♡"', ja: '「それっ、何とかなるの！？♡」', cry: 'twitch' },
+        { en: '(What am I supposed to do now♡)', ja: '（こんなの もうどうしようもっ♡）', cry: 'waist' },
+      ],
+    },
     {
       bubble: 'cloud',
       quotes: [

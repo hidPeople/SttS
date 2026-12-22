@@ -83,6 +83,9 @@ export function simulation(panel,edit,view,o,show){
         const header=node('div','','cv-line');header.append(node('strong','反応を試す'),reset);inputs.append(header);
         choices(inputs,'event',rows(triggers));
         const cards=section('手札');choices(cards,'card',catalog.cards,true);
+        const previous=section('直前に使ったカード',true);
+        previous.open=!!s.previousCard;
+        s.previousCard??='';choices(previous,'previousCard',[{id:'',label:'なし'},...catalog.cards],true);
         const idle=section('放置条件'),idleFields=node('div','','rx-numbers');
         number(idleFields,'intensity','ベースボイス指標');
         idle.append(idleFields,node('small',catalog.ui.idleMs/1000+'秒放置・指標 '+catalog.ui.idleIntensityBelow+' 未満で表示'));
@@ -107,7 +110,7 @@ export function simulation(panel,edit,view,o,show){
         const relics=section('レリック',true);relics.open=Object.keys(s.relic).length>0;
         statuses(relics,'relic',catalog.relics);
         function sync(){
-            cards.hidden=more.hidden=s.event!=='card';idle.hidden=s.event!=='idle';other.hidden=!s.other;
+            cards.hidden=previous.hidden=more.hidden=s.event!=='card';idle.hidden=s.event!=='idle';other.hidden=!s.other;
             updates.forEach(fn=>fn());
         }
         sync();

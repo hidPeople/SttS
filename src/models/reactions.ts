@@ -1,4 +1,4 @@
-import { REACTION_ROUTES, REACTION_TABLES, SILENT_REACTION, NO_SPEECH } from '../data/reactions';
+import { REACTION_UI, REACTION_ROUTES, REACTION_TABLES, SILENT_REACTION, NO_SPEECH } from '../data/reactions';
 import { evaluateConditions, playerStateValues } from './conditions';
 import { connectedTargets, targetOccupancyFailure } from './comboRules';
 import { FLAVOR_EVENTS, type BattleEventContext, type BattleFlavorLine, type CardCategoryRestriction,
@@ -13,6 +13,7 @@ export interface ReactionInput {
   blocked?: CardCategoryRestriction | 'condition';
   paidAftershocks?: boolean;
   peakedThisTurn?: boolean;
+  previousCardName?: LocalizedText;
   held?: boolean;
   willPeak?: () => boolean;
   hover?: () => BattleFlavorLine[];
@@ -20,6 +21,11 @@ export interface ReactionInput {
   /** Editors can retain the original localized entry even for identical lines. */
   renderLine?: (bubble: Reaction['bubble'], line: LocalizedText) => Reaction;
   previous?: string;
+}
+
+export function headTouchBubble(ctx: BattleEventContext) {
+  const states = playerStateValues(ctx);
+  return states.Breathless || states.Aroused ? REACTION_UI.headExcited : REACTION_UI.head;
 }
 
 function blockedFlags(ctx: BattleEventContext, request: ReactionInput, flags: Set<ReactionFlag>) {
@@ -35,13 +41,13 @@ function blockedFlags(ctx: BattleEventContext, request: ReactionInput, flags: Se
     if (reason.rejectEvent === FLAVOR_EVENTS.Card.RejectBound) flags.add('boundLock');
     return true;
   }
-  const conflict = targetOccupancyFailure(card, ctx.selectedEnemy, ctx.enemies);
-  if (conflict) flags.add((conflict.kind === 'full' ? conflict.parts.includes('M') : conflict.part === 'M') && flags.has('Gagged') ? 'mouthLock' : 'connectionLock');
+  if (targetOccupancyFailure(card, ctx.selectedEnemy, ctx.enemies)) flags.add('connectionLock');
   if (card.connection && !card.connection.fallbackPart && !connectedTargets(card, ctx.enemies).length) flags.add('connectionLock');
   for (const c of [...card.conditions, ...card.availability?.conditions ?? []]) {
     if (evaluateConditions([c], ctx)) continue;
     if (c.playerState === 'Gagged' && flags.has('Gagged')) flags.add('mouthLock');
-    if (c.kind === 'bodyPartStatus' || c.playerState === 'BoundOrConnected' || c.status === 'Bound') flags.add('connectionLock');
+    if (c.kind === 'bodyPartStatus' || c.playerState === 'BoundOrConnected' ||
+        (c.kind === 'status' && [c.status, ...c.statuses ?? []].some(id => id && /^(Bound|(?:Insert|Intruded)[MVA])$/.test(id)))) flags.add('connectionLock');
     if (c.playerState === 'Aroused' || c.status === 'TurnedOn' || c.status === 'Horny') flags.add('arousalLock');
   }
   return true;
@@ -54,9 +60,12 @@ export function reactionFlags(ctx: BattleEventContext, request: ReactionInput) {
   for (const id of ['DesperateToCum', 'Frustrated', 'MultipleOrgasmsTorture'] as const) {
     if (ctx.player.hasStatus(id)) flags.add(id);
   }
+  if (flags.has('MultipleOrgasmsTorture') || ctx.player.hasStatus('OrgasmsHell')) flags.add('orgasmCrisis');
   for (const trait of ctx.selectedEnemy?.definition.traits ?? []) flags.add(trait);
   const card = ctx.card;
   if (card) {
+    // Compare base names in one language, independent of UI language and situational display names.
+    if (request.previousCardName && localize(request.previousCardName, 'ja') === localize(card.name, 'ja')) flags.add('sameCardName');
     for (const category of card.categories) flags.add(category);
     if (card.hpDamage || card.hpDrain || card.effects.some(e => e.kind === 'blockToHpDamage')) flags.add('enemyHp');
     if (card.epDamage) flags.add('enemyEp');

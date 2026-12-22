@@ -1052,6 +1052,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>speechLength</code> | 必須 | <code>number</code> | 台詞の基準長（px）。各デザインの元の長さに対して34からの差分を加算。 |
 | <code>touchHeartFrom</code> | 必須 | <code>number</code> |  |
 | <code>head</code> | 必須 | <code>ReactionBubble</code> |  |
+| <code>headExcited</code> | 必須 | <code>ReactionBubble</code> | 頭タッチ時に Breathless または Aroused |
 | <code>body</code> | 必須 | <code>ReactionBubble</code> |  |
 | <code>repeated</code> | 必須 | <code>ReactionBubble</code> |  |
 

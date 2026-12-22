@@ -70,6 +70,7 @@ export interface BattleSceneSaveState {
   canEndTurn: boolean;
   selectedEnemyIndex: number;
   cardsPlayedThisTurn: number;
+  lastPlayedCardId?: string;
   playerOrgasmsThisCycle: number;
   playerEpReserveValue: number;
   completedTurnEvents: [number, number][];

@@ -95,13 +95,8 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
     const geometry=Object.assign(g,{rows,font,scale,x,y,project});
     const placement=view?placeReaction(geometry,view):undefined;
     if(second&&!speech)for(const d of g.dots)d.y+=(g.vertical?1:-1)*g.joinY*scale/2;
-    // Only the entrance overshoot / shadows can cross the resting guard.
-    function guard(){
-        if(!placement?.clip)return;
-        c.save();c.beginPath();c.rect(placement.clip,0,width+95,stage);c.clip();
-    }
+    // Constrain the outline and hit area, but let ornaments paint into the left margin.
     function compose(draw:(ctx:Ctx,body:boolean,text:number)=>void){
-        guard();
         if(g.bodyAlpha===1)draw(c,true,g.textAlpha);
         else {
             if(g.bodyAlpha>0){
@@ -119,7 +114,6 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
             }
             if(g.textAlpha)draw(c,false,g.textAlpha);
         }
-        if(placement?.clip)c.restore();
     }
     const contains = (px: number, py: number) => {
         if (!g.bodyAlpha&&!g.textAlpha) return false;
@@ -614,8 +608,7 @@ function dotRemaining(exit: number, index: number, hasBody: boolean) {
     return 1 - smooth((exit - (hasBody ? 100 : 0) - (index ? 0 : 45)) / 90);
 }
 
-// Keep a bouncing tip intact when it overshoots to the left. The safety clip
-// then only needs to absorb shadow pixels and decorative ghost images.
+// Keep a bouncing tip intact when it overshoots to the left.
 function guardTip(g:BubbleGeometry,boundary:number,x:number,sx:number,sy:number,angle:number) {
     if (!boundary || !g.tail) return x;
     const a=g.style===5?-.048:0;

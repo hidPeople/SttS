@@ -207,6 +207,7 @@ export type ReactionBubble = 'cloud' | 'wing' | 'milk' | 'heart' | 'honey' | 'me
   | 'splash' | 'avalanche' | 'breach' | 'overload' | 'rupture' | 'bleed' | 'nectar' | 'burst' | 'gasp';
 export type ReactionCry = 'sharp' | 'twitch' | 'double' | 'loose' | 'lean' | 'waist';
 export type ReactionFlag = PlayerState | EnemyTrait | CardCategory | 'DesperateToCum' | 'Frustrated' | 'MultipleOrgasmsTorture'
+  | 'sameCardName' | 'orgasmCrisis'
   | 'held' | 'willPeak' | 'enemyHp' | 'enemyEp' | 'selfEp' | 'hold' | 'escape' | 'charm'
   | 'energy' | 'paidAftershocks' | 'peakedThisTurn' | 'cravingLock' | 'boundLock' | 'mouthLock' | 'connectionLock' | 'arousalLock';
 export type ReactionTable = 'idle' | 'portrait' | 'blocked' | 'exhaustion' | 'craving' | 'remedy' | 'escape' | 'focus'

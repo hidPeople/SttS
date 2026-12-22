@@ -377,7 +377,7 @@ export function reactionEditor(form,o){
         setLayout(true);layout.remove();
         replay.textContent='▶ タッチを再生';
         stage.title='クリックでタッチを再生';stage.onclick=()=>play();
-        const touch=['head','body','repeated'];
+        const touch=['head','headExcited','body','repeated'];
         function select(key){
             for(const b of strip.children)b.classList.toggle('primary',b.dataset.key===key);
             field=unwrap(child(ui,key));theme=undefined;play(false);

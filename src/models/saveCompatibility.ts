@@ -208,6 +208,7 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
         rngState: int(s.rngState, 1, 1, 0xffffffff), turn, orgasmHistory: arr(s.orgasmHistory).map(v => int(v)),
         isPlayerTurn: true, canEndTurn: bool(s.canEndTurn, true), selectedEnemyIndex: int(s.selectedEnemyIndex, 0, 0, enemies.length - 1),
         cardsPlayedThisTurn: int(s.cardsPlayedThisTurn), playerOrgasmsThisCycle: int(s.playerOrgasmsThisCycle),
+        lastPlayedCardId: known(CARD_DEFINITIONS, s.lastPlayedCardId) ? s.lastPlayedCardId : undefined,
         playerEpReserveValue: num(s.playerEpReserveValue), completedTurnEvents: pairs(s.completedTurnEvents),
         overlayStatusesThisTurn: s.overlayStatusesThisTurn === undefined ? [] : ids(s.overlayStatusesThisTurn, STATUS_DESCRIPTIONS) as StatusEffect[],
         touchCounts: { dormantSigil: int(touches.dormantSigil), arousedSigil: int(touches.arousedSigil), body: int(touches.body), head: int(touches.head) },
