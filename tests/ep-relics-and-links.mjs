@@ -1097,7 +1097,7 @@ test('new ordinary orgasm relic damage affects combat every step and presents on
 });
 
 test('visual shortening never advances the burst, changes its HP cap or restarts its speed', async () => {
-  async function simulate(clicks, hp=100) {
+  async function simulate(clicks, hp=100, clickDuringFlash=0) {
     const s=fresh(), counts=[], fills=[], phases=[], ordinals=[];
     s.player.maxEp=10;s.player.hp=hp;
     s.resolveRegularPlayerOrgasm=Harness.prototype.resolveRegularPlayerOrgasm.bind(s);
@@ -1129,7 +1129,10 @@ test('visual shortening never advances the burst, changes its HP cap or restarts
     };
     s.voiceCause=()=>({});
     s.voice={play(event,extra,hit,phase){if(event==='peak')phases.push([phase,hit]);},peakTiming(){},refreshBase(){}};
-    s.flashEpFill=async (_,n)=>counts.push([s.playerOrgasmsThisCycle,n]);
+    s.flashEpFill=async (_,n)=>{
+      counts.push([s.playerOrgasmsThisCycle,n]);
+      if (s.playerOrgasmsThisCycle===clickDuringFlash) input.onClick();
+    };
     s.animateEpFillTo=async (_,ep,max,owner,duration,preserve,hearts)=>{
       if(!hearts)return;
       fills.push(duration);
@@ -1157,6 +1160,13 @@ test('visual shortening never advances the burst, changes its HP cap or restarts
   assert.equal(fatal.phases[10][1],fatal.phases[9][1]);
   assert.equal(fatal.fills[9],320);
   assert.equal(fatal.fills[10],normal.fills[10]);
+  // Even the fatal full-speed exception yields to one click once the batch starts.
+  for (const skipped of [await simulate([10],7), await simulate([1,2],7,10)]) {
+    assert.equal(skipped.phases[9][0],'first');
+    assert.equal(skipped.phases.length,10);
+    assert.ok(skipped.counts.every(([ordinal])=>ordinal<=10));
+    assert.deepEqual(skipped.logic,fatal.logic);
+  }
   const early=await simulate([1,2],1);
   assert.deepEqual(early.counts.slice(4,6),[[5,5],[6,1]]);
   const reduced=await simulate([1,2,5],1);
