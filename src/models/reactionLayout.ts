@@ -1,6 +1,6 @@
-import type { ReactionBubble } from './types';
+import type { ReactionBubble, ReactionCry } from './types';
 
-export type Reaction = { text: string; speech: boolean; bubble: ReactionBubble };
+export type Reaction = { text: string; speech: boolean; bubble: ReactionBubble; cry?: ReactionCry; link?: string };
 export function reactionLine(bubble: ReactionBubble, line: string): Reaction {
   // The log may also put quotation marks around a thought.
   const value = line.trim().replace(/^(?:「([\s\S]*)」|"([\s\S]*)")$/, '$1$2').trim();

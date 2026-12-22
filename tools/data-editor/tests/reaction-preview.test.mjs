@@ -10,6 +10,19 @@ const root=fileURLToPath(new URL('../../../',import.meta.url));
 const program=programFor(root);
 const run=(scenario={},initial=false)=>reactionPreview(program,root,{scenario,initial});
 
+test('Gagged male pool and turn energy priority',()=>{
+    for(const card of ['blowjob','titjob']){
+        const result=run({card,target:'grunt',enemy:{InsertM:1,Charm:1}});
+        assert.deepEqual(result.options.map(r=>r.bubble),['wing','pant'],card);
+        assert.equal(result.options[0].speech,false);
+        assert.equal(result.options[1].speech,true);
+    }
+    const first=extra=>run({card:'strike',energy:0,peakedThisTurn:true,...extra}).options[0].quote.ja;
+    assert.match(first({}),/休ませて/);
+    assert.match(first({enemy:{InsertM:1}}),/動けないっ/);
+    assert.match(first({paidAftershocks:true}),/限界/);
+});
+
 test('all cards resolve to editable candidates with multiple targets, restrictions and damage traces',()=>{
     const {catalog}=run({},true);
     for(const {id:card} of catalog.cards){

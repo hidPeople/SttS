@@ -36,23 +36,23 @@ export class BattleReactions {
   constructor(scene: Phaser.Scene, cardHeight: number, private logRight: number,
     private choose: (trigger: Trigger, previous?: string) => Reaction,
     private touchTarget?: () => ReactionTarget, private portrait?: () => string|undefined,
-    private enemyBoundary?: () => number|undefined) {
+    private enemyBoundary?: () => number|undefined, private japanese:()=>boolean=()=>false) {
     const x = ui.left - 90;
     const pose = cardHoverPose(0, 1, 2, cardHeight);
     const bottom = this.bottom = pose.y - cardHeight * pose.scale / 2 - ui.cardGap;
     this.width = logRight - x;
     this.materials = [scene.textures.get('shared-menu-paper').getSourceImage() as HTMLImageElement];
-    this.texture = scene.textures.createCanvas('battle-reaction-' + serial++, Math.ceil(this.width * renderScale), 240 * renderScale)!;
+    this.texture = scene.textures.createCanvas('battle-reaction-' + serial++, Math.ceil(this.width * renderScale), 420 * renderScale)!;
     this.texture.context.scale(renderScale, renderScale);
     this.image = ignorePortraitHoverOcclusion(scene.add.image(x, bottom, this.texture.key)
       .setOrigin(0,1).setScale(1 / renderScale).setDepth(46).setVisible(false),
       (px, py) => {
         const p=this.art?.placement;
-        return this.trigger !== 'idle'||!p?.scale||!this.art?.contains((px-p.x)/p.scale,(py-bottom)/p.scale+240);
+        return this.trigger !== 'idle'||!p?.scale||!this.art?.contains((px-p.x)/p.scale,(py-bottom)/p.scale+this.art.geometry.stageHeight);
       });
     // Only the idle bubble consumes input. No pixel readback during pointer movement.
     this.image.setInteractive({}, (_area: unknown, px: number, py: number) =>
-      this.trigger === 'idle' && !!this.art?.contains(px / renderScale, py / renderScale));
+      this.trigger === 'idle' && !!this.art?.contains(px / renderScale, py / renderScale - (420-this.art.geometry.stageHeight)));
     onPrimaryClick(this.image, (pointer, _x, _y, event) => {
       if (this.trigger !== 'idle') return;
       event?.stopPropagation();
@@ -67,18 +67,23 @@ export class BattleReactions {
 
   touch(line: Reaction) {
     this.suppressPortrait = true;
-    this.show('touch', line);
+    // Chain only overlapping touches of the same kind. Never chain hover changes.
+    const prior=this.trigger==='touch' && this.timer<ui.touchMs ? this.line : undefined;
+    if(ui.linkTouches && prior && !line.link && prior.bubble===line.bubble &&
+        prior.speech===line.speech && prior.cry===line.cry && this.elapsed>ui.thoughtLeadMs) {
+      this.show('touch',{...line,text:prior.link??prior.text,link:line.text});
+    } else this.show('touch',line);
   }
 
   private align(line:Reaction) {
     this.portraitId=this.portrait?.();
     this.enemyLeft=ui.enemyLimit?this.enemyBoundary?.():undefined;
-    const shape=REACTION_SHAPES[line.bubble][line.speech?'speech':'thought'];
+    const shape=REACTION_SHAPES[line.bubble][line.cry?'cry':line.speech?'speech':'thought'];
     this.art = reactionPainter(this.texture.context, this.materials, line.bubble, line.speech,
       line.text, ui.fontSize, Math.max(0, ui.thoughtLeadMs), this.width - 95, this.layer,
       shape,
       {...ui,right:this.logRight,enemyLeft:this.enemyLeft,bottom:this.bottom,...(this.touchTarget?.()??{boundary:0})},
-      ui, this.decorSeed);
+      ui, this.decorSeed, {vertical:ui.verticalJa&&this.japanese(),cry:line.cry,link:line.link});
     this.image.alpha=this.art.geometry.bodyAlpha || this.art.geometry.textAlpha ? 1 : 0;
     const p=this.art.placement!;
     this.image.x=p.x;
@@ -137,8 +142,10 @@ export class BattleReactions {
       this.image.setVisible(false);
     } else if (changed || next !== this.elapsed || this.exit > 0) {
       const ctx = this.texture.context;
-      ctx.clearRect(0, 0, this.width, 240);
+      ctx.clearRect(0, 0, this.width, 420);
+      ctx.save();ctx.translate(0,420-art.geometry.stageHeight);
       art.draw(next, this.exit);
+      ctx.restore();
       this.texture.refresh();
       this.image.setVisible(!!art.placement?.scale);
     }

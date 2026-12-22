@@ -65,15 +65,15 @@ function bead(c: Ctx, [x, y, len, r, lag]: number[], time: number) {
 let grain: HTMLCanvasElement | undefined;
 function paperGrain() {
     if (grain) return grain;
-    const c = surface(940, 540), r = random(993);
+    const c = surface(940, 920), r = random(993);
     c.scale(2, 2);
     for (let j = 0; j < 10000; j++) {
         c.fillStyle = j % 2 ? '#fff4e325' : '#300d2913';
-        c.fillRect(r()*470, r()*270, .45+r()*2, .26+r()*.69);
+        c.fillRect(r()*470, r()*460, .45+r()*2, .26+r()*.69);
     }
     for (let j = 0; j < 610; j++) {
         c.beginPath();
-        const x = r()*470, y = r()*270;
+        const x = r()*470, y = r()*460;
         c.moveTo(x,y);
         c.lineTo(x+2+9*r(),y-2*r());
         c.strokeStyle = '#fff5df17';
@@ -86,7 +86,7 @@ function paperGrain() {
 export function matte(c: Ctx, p: Path2D) {
     c.save();
     c.clip(p);
-    c.drawImage(paperGrain(), -235, -135, 470, 270);
+    c.drawImage(paperGrain(), -235, -230, 470, 460);
     c.restore();
 }
 
@@ -274,8 +274,8 @@ function pool(c: Ctx, fill: string, edge: string, width: number, height: (x: num
     const line = new Path2D();
     line.moveTo(-195,height(-195));
     for (let x=-192; x<=195; x+=3) line.lineTo(x,height(x));
-    line.lineTo(195,135);
-    line.lineTo(-195,135);
+    line.lineTo(195,230);
+    line.lineTo(-195,230);
     line.closePath();
     paint(c,line,fill,edge,width);
     return line;
@@ -314,7 +314,7 @@ function gaugeTexture(c: Ctx, p: Path2D, w: number, h: number) {
     c.save();
     c.clip(p);
     c.fillStyle = '#ffe6ed0a';
-    for (let j=-20; j<=20; j++) c.fillRect(j*11-2,-135,3+((j+50)*7)%5,270);
+    for (let j=-20; j<=20; j++) c.fillRect(j*11-2,-230,3+((j+50)*7)%5,460);
     c.beginPath();
     for (let j=-34; j<=34; j++) for (let k=-20; k<=20; k++) {
         const x = 6.25*(j+(k&1)*.5), y = 6.25*k;
@@ -390,7 +390,7 @@ export function liquidSkin(base: Ctx, p: Path2D, g: import('../models/reactionSh
     const bubbles = Array.from({length:milk ? 0 : gauge ? 27 : 17},()=>[r()*2-1,r(),r()*2+.9]);
     const big = gauge ? 1 : 0;
     const drops = pointed ? [pendant(p,w*.61,13,5,158)] :
-        palette.drops.map((u,j)=>j===big ? pendant(p,w*u,milk ? 23 : 27,8,20) : pendant(p,w*u,11+j*7%9,4.5+.5*(j%3),68+j*35));
+        (g.vertical?(milk?[-.26,.31]:gauge?[-.31,.08,.48]:[-.21,.24]):palette.drops).map((u,j)=>j===big ? pendant(p,w*u,milk ? 23 : 27,8,20) : pendant(p,w*u,11+j*7%9,4.5+.5*(j%3),68+j*35));
     return (c: Ctx, dt: number)=>{
         const crest = gauge ? Math.exp(-(((dt-365)/182)**2)) : 0;
         c.save();

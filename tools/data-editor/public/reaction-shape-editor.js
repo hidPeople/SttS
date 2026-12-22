@@ -1,5 +1,5 @@
 import {bindVisualRange,syncVisualRange} from './visual-range.js';
-import {reactionStyles} from './reaction-labels.js';
+import {reactionStyles,cryNames} from './reaction-labels.js';
 import {literal} from './sprite-values.js';
 import {child} from './conversation-fields.js';
 import {sourceValue} from './source-format.js';
@@ -138,8 +138,8 @@ export function shapeHandles(g){
     body('左右の余白',w,0,[['width',s,0]]);
     body('上下の余白',0,-h,[['height',0,-s]]);
     body('文字位置',g.textX,g.textY,[['textX',s,0],['textY',0,s]]);
-    if(g.outline==='round')body('角の丸み',w-g.cornerX*w/200,-h+g.cornerY*h/200,[['cornerX',-s*w/200,0],['cornerY',0,s*h/200]]);
-    if(['cloud','puff'].includes(g.outline))body('雲の膨らみ',-.44*w,-h-g.swell,[['swell',0,-s]]);
+    if(!g.cry&&!g.comic&&g.outline==='round')body('角の丸み',w-g.cornerX*w/200,-h+g.cornerY*h/200,[['cornerX',-s*w/200,0],['cornerY',0,s*h/200]]);
+    if(!g.cry&&!g.comic&&['cloud','puff'].includes(g.outline))body('雲の膨らみ',-.44*w,-h-g.swell,[['swell',0,-s]]);
     if(g.tail){
         body('先端',-w-g.length,g.tip,[['length',-s,0],['tip',0,s]]);
         body('付け根・上',-w,g.upper,[['upper',0,s]]);
@@ -173,9 +173,9 @@ function sizeAt(g,key,offset){
     return best;
 }
 
-export function shapePreview(art,ctx,layers,style,mode,text,ui,shape,right,frame){
+export function shapePreview(art,ctx,layers,style,mode,text,ui,shape,right,frame,format={}){
     return art.reactionPainter(ctx,art.images,style,mode==='speech',text||'…',ui.fontSize,ui.thoughtLeadMs,
-        Math.max(1,right-ui.left-5),layers,shape,frame,ui);
+        Math.max(1,right-ui.left-5),layers,shape,frame,ui,42,{vertical:ui.verticalJa,...format,cry:mode==='cry'?(format.cry||'sharp'):undefined});
 }
 
 export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPreview,drawPlacement,metrics}){
@@ -202,6 +202,17 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
     const sharedMark=el('span');
     combine.append(together,' 立ち絵と合わせる',sharedMark);boundaryLabel.append(borders,' タッチ境界');
     portraits.append(boundaryLabel);
+    const vertical=el('input'),join=el('input'),second=el('input'),level=el('select');
+    const dirLabel=el('label'),joinLabel=el('label');
+    join.type=vertical.type='checkbox';
+    vertical.checked=pos.vertical??ui.verticalJa;
+    dirLabel.append(vertical,' 縦書き');joinLabel.append(join,' 連結');
+    second.placeholder='続きの本文';second.value=pos.link||'もうっ！';join.checked=!!pos.link;
+    for(const [key,name] of Object.entries(cryNames))level.add(new Option(name,key));
+    level.value=pos.cry||'sharp';
+    vertical.onchange=join.onchange=level.onchange=()=>{refresh();o.rememberPreview();};
+    second.oninput=()=>draw();
+    samples.append(dirLabel,joinLabel,level,second);
     samples.append(button('▶ 登場・退場',()=>draw(true)),toggle,combine);
     const shared=el('section','','rx-shared'),heading=el('div','','cv-line'),sharedInfo=el('small');
     const sharedControls=new Map();
@@ -269,7 +280,7 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
     status.textContent='描画素材を読み込んでいます…';
     canvas.width=880;canvas.height=480;
     const ctx=canvas.getContext('2d');
-    const location=()=>({style,mode,sample:text.value,together:together.checked,borders:borders.checked,
+    const location=()=>({style,mode,vertical:vertical.checked,link:join.checked?second.value:'',cry:level.value,sample:text.value,together:together.checked,borders:borders.checked,
         portrait:placement?.portrait??pos.portrait,enemySample:placement?.enemySample??pos.enemySample,enemyCount:placement?.enemyCount??pos.enemyCount,fainted:placement?.fainted??pos.fainted});
     setCombined();
     function dirty(){
@@ -294,8 +305,9 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
             const b=button(name,()=>{style=key;refresh();o.rememberPreview();},key===style);
             nav.append(draftBadge(b,child(root,key)));
         }
-        for(const key of ['thought','speech']){
-            const b=button(key==='speech'?'台詞':'思考',()=>{mode=key;refresh();o.rememberPreview();},mode===key);
+        level.hidden=mode!=='cry';second.hidden=!join.checked;
+        for(const key of ['thought','speech','cry']){
+            const b=button(key==='cry'?'嬌声':key==='speech'?'台詞':'思考',()=>{mode=key;refresh();o.rememberPreview();},mode===key);
             variants.append(draftBadge(b,child(child(root,style),key)));
         }
         draw();controls();dirty();
@@ -348,13 +360,13 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
                 patches[id()]=next;refresh();
             },(current().outline??'')===key));
         }
-        form.append(family);
+        if(!g.cry&&!g.comic)form.append(family);
         for(const [key,title,sharedKey,hint] of [
             ['follow','自動追尾',g.speech?'speechFollow':'thoughtFollow','0%で元の位置、100%でM方向。'],
             ['transparency','枠の透明度',g.speech?'speechTransparency':'thoughtTransparency','本体・しっぽ・装飾のみ透かします。'],
             ['textTransparency','文字の透明度',g.speech?'speechTextTransparency':'thoughtTextTransparency','0%で文字は不透明、100%で非表示です。'],
         ]){
-            if(key==='follow'&&!g.tail&&g.speech)continue;
+            if(key==='follow'&&(g.cry||!g.tail&&g.speech))continue;
             const box=el('section'),line=el('div','','cv-line'),label=el('label'),own=el('input'),slider=el('input'),num=el('input');
             const caption=el('strong');
             const syncPercent=()=>{
@@ -388,8 +400,9 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
                 el('small',hint+'数値変更で固有値になり、チェックを外すと共通値に戻ります。「立ち絵と合わせる」で共通値も調整できます。'));
             form.append(box);
         }
-        section('本体・文字（px）',[...baseKeys,...(g.outline==='round'?['cornerX','cornerY']:g.outline==='cloud'?['lobes','swell']:g.outline==='puff'?['swell']:[])]);
-        if(g.tail)section('台詞のしっぽ（px）',['length','tip','upper','lower','curve']);
+        section('本体・文字（px）',[...baseKeys,...(g.cry||g.comic?[]:g.outline==='round'?['cornerX','cornerY']:g.outline==='cloud'?['lobes','swell']:g.outline==='puff'?['swell']:[])]);
+        if(g.cry)form.append(el('small','嬌声はしっぽ無し。輪郭は判定行で指定します。'));
+        else if(g.tail)section('台詞のしっぽ（px）',['length','tip','upper','lower','curve']);
         else if(g.speech)form.append(el('small','ちぎり紙はしっぽなし。楕円・角丸またはハートで付けられます。'));
         else{
             const add=button('＋ 丸を追加',()=>{
@@ -407,7 +420,7 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
             const v={...current()};delete v[ownLength];patches[id()]=v;refresh();
         });
         resetLength.dataset.resetLength=ownLength;
-        if(!g.speech||g.tail)form.append(resetLength);
+        if(!g.cry&&(!g.speech||g.tail))form.append(resetLength);
         const colors=section('色の上書き',[]);
         for(const [key,name] of [['fill','背景'],['edge','縁'],['ink','文字']]){
             const label=el('label',name,'cv-line'),input=el('input');
@@ -451,8 +464,10 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
         const speech=mode==='speech';
         const scene=together.checked&&placement;
         const right=scene?.right??580;
-        const make=(c,cache,frame)=>shapePreview(art,c,cache,style,mode,text.value,ui,current(),right,frame);
+        const make=(c,cache,frame)=>shapePreview(art,c,cache,style,mode,text.value,ui,current(),right,frame,{vertical:vertical.checked,cry:level.value,link:join.checked?second.value:undefined});
         const painter=make(ctx,layers);
+        const height=painter.geometry.stageHeight;
+        if(canvas.height!==height*2){canvas.height=height*2;ctx.setTransform(2,0,0,2,0,0);}
         let live,game;
         if(scene){
             game=screen.getContext('2d');
@@ -461,7 +476,7 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
             details.textContent=metrics(scene,live)+'　／　下の制御点で追尾前の形を調整';
         }
         g=painter.geometry;points=shapeHandles(g);
-        range.textContent=(speech?'台詞':'思考')+' · '+reactionStyles[style]+' / '+outlines[g.outline]+'　余白は元の形からの増減。範囲は本文の長さに応じて変わります。';
+        range.textContent=(g.cry?cryNames[g.cry]:speech?'台詞':'思考')+' · '+reactionStyles[style]+' / '+((g.cry||g.comic)?'漫画枠':outlines[g.outline])+'　余白は元の形からの増減。範囲は本文の長さに応じて変わります。';
         rows.textContent=g.rows.join('\n');
         const start=performance.now(),end=painter.duration+550;
         function tick(now){
@@ -471,11 +486,11 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
                 game.save();
                 game.clearRect(0,0,scene.screen.width,scene.screen.height);
                 drawPlacement(game,scene,live,borders.checked);
-                game.beginPath();game.rect(0,0,live.placement.width,240);game.clip();
+                game.beginPath();game.rect(0,0,live.placement.width,height);game.clip();
                 if(live.placement.scale&&t>live.wait)live.draw(Math.min(t,live.duration),Math.max(0,t-end));
                 game.restore();
             }
-            ctx.clearRect(0,0,440,240);
+            ctx.clearRect(0,0,440,height);
             if(t>painter.wait)painter.draw(Math.min(t,painter.duration),Math.max(0,t-end));
             if(!animate){if(!guides.checked)status.textContent='完成見本';guide();}
             else if(t<end+painter.exitMs)raf=requestAnimationFrame(tick);
@@ -485,7 +500,7 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
     }
     function point(e){
         const r=canvas.getBoundingClientRect();
-        return {x:(e.clientX-r.left)*440/r.width,y:(e.clientY-r.top)*240/r.height};
+        return {x:(e.clientX-r.left)*440/r.width,y:(e.clientY-r.top)*canvas.height/2/r.height};
     }
     function closest(pt){
         let best=9,selected;

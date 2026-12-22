@@ -170,7 +170,7 @@ BodyPartStatusの数値比較はスタック合計ではありません。AとV�
 ## 発火箇所の調べ方
 
 1. `src/models/types.ts` の `FLAVOR_EVENTS` からイベントを選びます。書式は同ファイルの `BattleFlavorSet` と `BattleFlavorVariant` で確認します。
-2. `src/scenes/BattleScene.ts` でそのイベントを検索し、`addFlavorEvent` へ渡す定義と前後の処理を読みます。`addGlobalFlavorEvent` は `src/data/flavorCatalog.ts` の `GLOBAL_FLAVORS` が配置先です。カードホバーだけは `src/models/reactions.ts` の `reactionOptions` と `src/data/reactions.ts` の `REACTION_ROUTES` も確認します。
+2. `src/scenes/BattleScene.ts` でそのイベントを検索し、`addFlavorEvent` へ渡す定義と前後の処理を読みます。`addGlobalFlavorEvent` は `src/data/flavorCatalog.ts` の `GLOBAL_FLAVORS` が配置先です。カードホバーだけは `src/models/reactions.ts` の `reactionOptions` と `src/data/reactions.ts` の `REACTION_ROUTES` も確認します。カードホバーの枠・嬌声・連結の指定は `src/models/types.ts` の `BattleFlavorLine` と `ReactionCry` を参照してください。嬌声でも発話と心の声の括弧は維持し、続きの文も日英で用意します。縦書き専用の改行は追加しません。
 3. 同じイベントに複数の呼び出し元がある場合は、それぞれの `flavorValues` と `flavorReplacements` を確認します。本文置換に使える文字列でも条件比較には使えません。
 
 ## 条件と表示値でできないこと

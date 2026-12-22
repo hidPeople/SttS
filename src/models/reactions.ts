@@ -12,6 +12,7 @@ export interface ReactionInput {
   event: 'idle' | 'portrait' | 'card';
   blocked?: CardCategoryRestriction | 'condition';
   paidAftershocks?: boolean;
+  peakedThisTurn?: boolean;
   held?: boolean;
   willPeak?: () => boolean;
   hover?: () => BattleFlavorLine[];
@@ -48,6 +49,7 @@ function blockedFlags(ctx: BattleEventContext, request: ReactionInput, flags: Se
 
 export function reactionFlags(ctx: BattleEventContext, request: ReactionInput) {
   const flags = new Set<ReactionFlag>();
+  if (request.peakedThisTurn) flags.add('peakedThisTurn');
   for (const [key, level] of Object.entries(playerStateValues(ctx))) if (level > 0) flags.add(key as ReactionFlag);
   for (const id of ['DesperateToCum', 'Frustrated', 'MultipleOrgasmsTorture'] as const) {
     if (ctx.player.hasStatus(id)) flags.add(id);
@@ -70,7 +72,12 @@ export function reactionFlags(ctx: BattleEventContext, request: ReactionInput) {
 export function reactionOptions(ctx: BattleEventContext, request: ReactionInput): Reaction[] {
   const display = request.display ?? localize;
   const render = request.renderLine ?? ((bubble, line) => reactionLine(bubble, display(line)));
-  const single = (rule: ReactionRule) => [rule.quotes.length ? render(rule.bubble, rule.quotes[0]) : reactionLine(rule.bubble, '（……。）')];
+  const format = (r: Reaction, rule: Pick<ReactionRule,'cry'|'link'>) => {
+    if (rule.cry) r.cry = rule.cry;
+    if (rule.link) r.link = reactionLine(r.bubble, display(rule.link)).text;
+    return r;
+  };
+  const single = (rule: ReactionRule) => [rule.quotes.length ? format(render(rule.bubble, rule.quotes[0]), rule) : reactionLine(rule.bubble, '（……。）')];
   if (ctx.player.hasStatus('Fainted')) return single(SILENT_REACTION);
   const flags = reactionFlags(ctx, request);
   let peak: boolean | undefined;
@@ -85,7 +92,7 @@ export function reactionOptions(ctx: BattleEventContext, request: ReactionInput)
     const custom = request.hover?.().filter(line => line.kind === 'quote');
     if (custom?.length) {
       return permitted(custom.flatMap(line => {
-        const reaction = render(line.bubble ?? 'cloud', line.text);
+        const reaction = format(render(line.bubble ?? 'cloud', line.text), line);
         if (!muted || !reaction.speech) return [reaction];
         const group = ctx.card?.flavors?.[FLAVOR_EVENTS.Card.Hover]?.find(entry => 'lines' in entry && entry.lines.includes(line));
         return [line, group].some(entry => entry?.conditions?.some(c => c.playerState === 'Gagged' && c.operator === 'has')) ? [reaction] : [];
@@ -97,11 +104,11 @@ export function reactionOptions(ctx: BattleEventContext, request: ReactionInput)
     const rows = REACTION_TABLES[table].filter(row => matches(row.when) && evaluateConditions(row.conditions, ctx));
     if (!rows.length) continue;
     const selected = table === 'idle' ? rows : table === 'portrait'
-      ? rows.filter(r => r.when?.join() === rows[0].when?.join()) : [rows[0]];
+      ? rows.filter(r => r.when?.join() === rows[0].when?.join()) : rows[0].pool ? rows.filter(r => r.pool === rows[0].pool) : [rows[0]];
     return permitted(selected.flatMap(rule => {
       const explicit = rule.gagged || rule.when?.includes('Gagged');
       const lines = muted && rule.gagged ? rule.gagged : rule.quotes;
-      return lines.map(t => render(rule.bubble, t)).filter(r => !muted || explicit || !r.speech);
+      return lines.map(t => format(render(rule.bubble, t), rule)).filter(r => !muted || explicit || !r.speech);
     }));
   }
   return single(NO_SPEECH);

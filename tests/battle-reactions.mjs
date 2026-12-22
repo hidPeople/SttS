@@ -77,7 +77,7 @@ test('enemy traits, typed damage, priorities, hold, explicit and fallback Gagged
   assert.ok(options(ctx).every(x=>!x.speech));
   const mute=setup('cowgirlRiding');
   mute.selectedEnemy.statuses.set('InsertM',1);
-  assert.equal(options(mute)[0].text,'……。');
+  assert.deepEqual(options(mute).map(r=>r.bubble),['wing','pant']);
 });
 test('all routes have data, bilingual quotes respect line count and minimum size', () => {
   for (const route of m.REACTION_ROUTES) for (const table of route.tables) assert.ok(m.REACTION_TABLES[table].length);
@@ -100,7 +100,16 @@ test('all routes have data, bilingual quotes respect line count and minimum size
 
 // Test drawing commands and lifecycle without a browser, pixel reads or screenshots.
 function standalone(file, dependencies) {
-  if(file==='reactionArt')dependencies={...dependencies,...standalone('reactionDecor',dependencies)};
+  if(file==='reactionArt'){
+    const src=fs.readFileSync('src/ui/reactionComic.mjs','utf8').replace(/export function/g,'function');
+    const comic=new Function('Path2D','DOMMatrix',src+';return {prepareComic,comicOutline,write}')(dependencies.Path2D,
+      class {
+        a=1;b=0;c=0;d=1;e=0;f=0;
+        translate(x,y){this.e=x;this.f=y;return this}
+        rotate(){return this} scale(){return this} inverse(){return this} transformPoint(pt){return pt}
+      });
+    dependencies={...dependencies,...standalone('reactionDecor',dependencies),...comic};
+  }
   const src=fs.readFileSync('src/ui/'+file+'.ts','utf8').replace(/^import [^;]+;/gm,'');
   const js=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   return new Function('exports',...Object.keys(dependencies),js+';return exports')({},...Object.values(dependencies));
@@ -114,6 +123,24 @@ function fakeCanvas() {
 }
 const painter=standalone('reactionArt',{document:{createElement:()=>({getContext:fakeCanvas})},
   Path2D:class {constructor(){return fakeCanvas()}},GAME_FONT:'sans-serif',reactionLayout:m.reactionLayout,reactionGeometry:m.reactionGeometry,placeReaction:m.placeReaction,reactionStretch:m.reactionStretch});
+
+test('all skins keep the same columns, fit the HUD and render linked cries without a tail',()=>{
+  const ui=m.REACTION_UI, view={...ui,right:580,bottom:395,boundary:292};
+  for(const [id,forms] of Object.entries(m.REACTION_SHAPES)){
+    const make=(format,shape=forms.cry)=>painter.reactionPainter(fakeCanvas(),[],id,true,'あいうえお！ あいうえお！ あいうえお！',20,190,317,painter.reactionLayers(),shape,view,ui,7,format);
+    const rows=make({},forms.speech).geometry.rows;
+    for(const cry of ['sharp','twitch','double','loose','lean','waist']){
+      for(const vertical of [false,true]){
+        const a=make({cry,vertical,link:'ああっ！'}),g=a.geometry;
+        assert.deepEqual(g.rows,rows);
+        assert.equal(g.dots.length,0);
+        assert.equal(g.tail,false);
+        assert.ok(a.placement.y+(g.y-(g.h+Math.abs(g.joinY)/2)*g.scale)*a.placement.scale>=87);
+        for(const ms of [200,660,a.duration])a.draw(ms);
+      }
+    }
+  }
+});
 
 test('the shape editor uses the game painter for both the guide and portrait, including edits',()=>{
   const art={...painter,images:[]}, ui=m.REACTION_UI;
@@ -154,6 +181,11 @@ test('drawing a translucent frame keeps text independent, including fatigue desi
   for(const style of Object.keys(m.REACTION_SHAPES))for(const speech of [false,true]){
     for(const [transparency,textTransparency,expected] of [[80,0,[.2,1]],[100,25,[.75]],[60,100,[.4]]]){
       const c=fakeCanvas(), layers=[];
+      const stack=[];c.globalAlpha=1;
+      c.save=()=>stack.push(c.globalAlpha);
+      c.restore=()=>{c.globalAlpha=stack.pop()??1};
+      // The nine procedural skins paint glyphs directly, classic skins use cached text.
+      c.fillText=()=>{if(!layers.includes(c.globalAlpha)&&c.globalAlpha===(100-textTransparency)/100)layers.push(c.globalAlpha)};
       c.drawImage=()=>layers.push(c.globalAlpha);
       const art=painter.reactionPainter(c,[],style,speech,'例',20,160,380,painter.reactionLayers(),{transparency,textTransparency});
       art.draw(art.duration);
@@ -215,7 +247,7 @@ test('heart tail joins the lower lobe tangentially without crossing its top edge
 
 test('shape controls keep original line breaks, live hit areas and finite geometry in all styles',()=>{
   const layers=painter.reactionLayers();
-  assert.equal(Object.keys(m.REACTION_SHAPES).length,9);
+  assert.equal(Object.keys(m.REACTION_SHAPES).length,18);
   for(const [id,forms] of Object.entries(m.REACTION_SHAPES))for(const speech of [true,false]){
     for(const text of ['……？','ああああああ ううううううううう','長い文章の例です。 半角スペースで改行を 調整している例です。']){
       const make=shape=>painter.reactionPainter(fakeCanvas(),[{},{}],id,speech,text,20,190,317,layers,shape);
@@ -428,4 +460,10 @@ test('hover waits, idle changes by timer or click, touch stays once, then card o
   assert.equal(image.alpha,0);assert.equal(image.visible,false);assert.equal(draws,2);
   r.touch(line);tick(500);
   assert.equal(image.alpha,1);assert.equal(r.art.geometry.bodyAlpha,.65);assert.equal(r.art.geometry.textAlpha,1);assert.equal(image.visible,true);
+  r.touch({...line,text:'次'});tick(500);
+  assert.equal(r.line.link,'次');
+  r.touch({...line,text:'最後'});tick(500);
+  assert.equal(r.line.text,'次');
+  assert.equal(r.line.link,'最後');
+  r.touch({...line,bubble:'wing'});assert.equal(r.line.link,undefined);
 });

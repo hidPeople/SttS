@@ -1,0 +1,711 @@
+// Procedural outlines shared by the battle and the editor. Work in local pixels.
+// Only the initial paths are sampled; the animation reuses the same seed and anchors.
+const matte=true
+const paperCache=new Map()
+const TAU=2*Math.PI
+const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-clamp(x))**3,smooth=x=>clamp(x)**2*(3-2*clamp(x))
+const random=n=>()=>((n=Math.imul(1664525,n)+1013904223>>>0)/4294967296)
+const contours=[
+ [[-.12,-1.09,.06],[.74,-.89,.08],[1.05,-.38,.045],[.84,.25,.03],[.75,.83,.08],[-.18,1.1,.05],[-.78,.63,.03],[-1,-.7,.085]],
+ [[.41,-1.13,.25],[.99,-.78,.05],[.92,.56,.18],[.48,.64,.1],[-.2,1.12,.22],[-1.07,.71,.16],[-.91,-.34,.19],[-.99,-.63,.19],[-.68,-.86,.14]],
+ [[-1.04,-.94,.012],[-.69,-.84,.012],[-.56,-1.06,.065],[-.26,-.86,.092],[.83,-1.075,.006],[.83,-.792,.006],[1.105,-.78,.078],[.99,.76,.01],[.76,.75,.01],[.71,1.035,.19],[-.97,1.035,.12],[-.79,.61,.045],[-1.015,.46,.087],[-1,-.16,.092]],
+ [[-.59,-.85],[-.11,-1],[.54,-.95],[.88,-.7],[.86,-.39],[1,.15],[.96,.62],[.46,.94],[-.08,1],[-.58,.83],[-.91,.77],[-.92,.34],[-1,-.26],[-.95,-.52],[-.69,-.66]],
+ [[-.69,-.87],[-.37,-1],[.08,-.98],[.63,-.93],[.76,-.66],[.96,-.16],[1,.19],[.76,.43],[.56,.77],[.01,.98],[-.69,1.02],[-.77,.73],[-.97,.35],[-.93,.06],[-.96,-.39],[-.77,-.62]],
+ [[-.81,-.66],[-.73,-.94],[-.29,-1.05],[.32,-1.01],[.65,-.83],[.68,-.53],[.88,-.23],[.94,.04],[1.07,.28],[.8,.48],[.58,.88],[.26,1.03],[-.36,1.01],[-.64,.76],[-.73,.54],[-1,.29],[-.92,-.02],[-.99,-.31],[-.8,-.49]]
+]
+const samples=new WeakMap()
+export function comicOutline(id,w,h,seed,vertical){
+  const r=random(seed),slope=(r()-.5)*.17,lean=(r()-.5)*.105
+  // Double tips share one long bowed edge. Independent shoulders stay inside disjoint angular sectors.
+  let profile=contours[id]
+  if(id===2){
+    const left=r(),right=r(),wedge=r()
+    profile=[
+      [-.99-r()*.073,-.84-r()*.18,.014],
+      [-.704-.042*r(),-.745-.073*left,.012],
+      [-.53+.17*wedge,-1.008-.115*left,.137+.043*r()],
+      [.72+.19*r(),-.993-.119*right,.012],
+      [.718+.072*right,-.71-.105*r(),.013],
+      [1.01+.088*r(),-.57-.15*r(),.09],
+      [.99,.76,.01],[.76,.75,.01],[.71,1.035,.19],[-.97,1.035,.12],[-.79,.61,.045],[-1.015,.46,.087],[-1,-.16,.092]
+    ]
+    // Keep the notch inside both adjacent tips, with enough angular room for a curved join.
+    const notch=(idx,depth,t)=>{
+      const [x,y]=profile[idx-1],[X,Y]=profile[idx+1]
+      profile[idx]=[(x+(X-x)*t)*depth,(y+(Y-y)*t)*depth,.012]
+    }
+    notch(1,.776+r()*.126,.38+r()*.26)
+    notch(4,.744+r()*.145,.37+r()*.25)
+  }
+  if(id===3&&vertical){
+    // Keep the weight at the bottom of the page even when the type runs vertically.
+    profile=[[-.62,-.849],[-.07,-1],[.49,-.944],[.89,-.693],[.91,-.39],[1,.09],[.918,.46],[.86,.78],[.606,.995],[.21,1.036],[-.245,.938],[-.638,.943],[-.885,.79],[-.947,.493],[-1,.147],[-.924,-.22],[-.92,-.555]]
+  }
+  const pts=profile.map(([u,v,k],j)=>{
+    const variance=id===2?(j<6?.2:.59):id===3&&vertical?.52:1
+    const a=u+v*slope+(r()-.5)*.115*variance,b=v+u*lean+(r()-.5)*.087*variance
+    return vertical?[a*w,b*h,k]:[b*w,-a*h,k]
+  })
+  const path=new Path2D(),n=pts.length,trace=[]
+  // Each sector has positive winding. Keep both control points between its rays.
+  const cross=(x,y,u,v)=>x*v-y*u
+  const thin=pts.some(([x,y],j)=>cross(x,y,...pts[(j+1)%n])<=.018*w*h)
+  if(thin)profile.forEach(([u,v,k],j)=>{pts[j]=vertical?[u*w,v*h,k]:[v*w,-u*h,k]})
+  path.moveTo(pts[0][0],pts[0][1])
+  for(let j=0;j<n;j++){
+    const [x,y,bow]=pts[j], [X,Y]=pts[(j+1)%n]
+    const chord=Math.hypot(X-x,Y-y), sector=cross(x,y,X,Y)
+    let ax,ay,bx,by
+    if(id<3){
+      const d=Math.min(.21,Math.min(w,h)*bow*(1.1+r()*1.6)/chord)
+      const k=id===2&&j===2?.45+.1*r():.32+r()*.36
+      let cx=x+(X-x)*k-(Y-y)*d,cy=y+(Y-y)*k+(X-x)*d
+      for(let n=0;n<10&&(cross(x,y,cx,cy)<.13*sector||cross(cx,cy,X,Y)<.13*sector);n++){
+        cx=(cx+(x+X)*.5)*.5;cy=(cy+(y+Y)*.5)*.5
+      }
+      ax=(x+2*cx)/3;ay=(y+2*cy)/3;bx=(X+2*cx)/3;by=(Y+2*cy)/3
+    }else{
+      const A=pts[(j+n-1)%n],B=pts[(j+2)%n],t=vertical&&id===3&&j>=6&&j<=12?.166+r()*.018:.11+r()*.08
+      ax=x+t*(X-A[0]);ay=y+t*(Y-A[1]);bx=X+t*(x-B[0]);by=Y+t*(y-B[1])
+      for(let n=0;n<10&&(cross(x,y,ax,ay)<.04*sector||cross(ax,ay,bx,by)<.04*sector||cross(bx,by,X,Y)<.04*sector);n++){
+        ax=(ax+(2*x+X)/3)/2;ay=(ay+(2*y+Y)/3)/2
+        bx=(bx+(x+2*X)/3)/2;by=(by+(y+2*Y)/3)/2
+      }
+    }
+    path.bezierCurveTo(ax,ay,bx,by,X,Y)
+    const count=Math.max(6,Math.ceil(chord/1.4))
+    for(let m=0;m<count;m++){
+      const t=m/count,s=1-t
+      trace.push([s*s*s*x+3*s*s*t*ax+3*s*t*t*bx+t*t*t*X,s*s*s*y+3*s*s*t*ay+3*s*t*t*by+t*t*t*Y])
+    }
+  }
+  path.closePath()
+  samples.set(path,trace)
+  return path
+}
+
+export function write(c,lines,size,ink,vertical, font, heavy=false){
+  c.save();c.fillStyle=ink;c.textAlign='center';c.textBaseline='middle'
+  c.font=(heavy?'900 ':'bold ')+size+'px '+font
+  const step=size*1.27
+  lines.forEach((s,i)=>{
+    const row=step*(i-(lines.length-1)/2)
+    if(!vertical){ c.fillText(s,0,row+size*.04);return }
+    const chars=Array.from(s)
+    chars.forEach((ch,k)=>{
+      c.save();c.translate(-row,(k-(chars.length-1)/2)*size*1.035)
+      if('…ー～〜―（）「」'.includes(ch))c.rotate(Math.PI/2)
+      if('、。'.includes(ch))c.translate(size*.51,-size*.5)
+      if('ぁぃぅぇぉっゃゅょッ'.includes(ch))c.translate(size*.08,-size*.075)
+      c.fillText(ch,0,size*.04);c.restore()
+    })
+  })
+  c.restore()
+}
+
+const styles=[
+  ['紅蜜のしぶき',1,'#471027','#c11e54','#fff7f3','#ff90ac','#451026','#ff357a'],
+  ['ハート雪崩',4,'#4b142f','#fb5087','#fff2f2','#ff98c7','#67102e','#fa1768'],
+  ['蜜の決壊',2,'#1e1023','#ff86bb','#41182f','#200f29','#fff4ed','#ff277e'],
+  ['感覚の飽和',5,'#340e31','#ffaadf','#96376e','#411038','#fff3fb','#ff578f'],
+  ['裂ける脈拍',0,'#1b0c16','#ff6053','#591225','#1c0b16','#fff5d9','#ff382d'],
+  ['滲む思考',3,'#563358','#c17fb5','#fff9f0','#dbc1e9','#4b284c','#b762ad'],
+  ['とろける雫',5,'#662138','#ee5383','#fff0d9','#ffc9a0','#661730','#ff6b70'],
+  ['恋の破裂音',2,'#671339','#ff357d','#fffcee','#ffc9d5','#611030','#e91c67'],
+  ['かすれた息',4,'#682e4e','#df86a7','#fff5f7','#ffe5ee','#692546','#d63671'],
+]
+function heartSign(x,angle,bend=0){
+  const tipX=(-7+4*bend)*Math.cos(angle)-20*Math.sin(angle)
+  return x*tipX>0?-1:1
+}
+function flight(x,skew,u){
+  const bend=skew*1.95,base=skew*1.7
+  const mirror=heartSign(x,base,bend)
+  const axis=Math.atan2(7-4*bend,20)
+  const raw=axis+base+.32*Math.sin(4*u)
+  // Retain the mirrored silhouette throughout the flight. Ease a straight-down crossing.
+  const a=Math.abs(raw),amount=a<.06?.03+a*a/.12:a
+  return {mirror,bend,angle:(axis+base<0?-amount:amount)-axis}
+}
+
+export function prepareComic(i,g,rows,secondRows,seedValue,helpers){
+const {surface,paint,pen,spot,spiral,GAME_FONT}=helpers
+const probe=surface(1,1)
+const speech=g.tail,vertical=g.vertical,thought=!g.speech&&!g.cry
+function fitInk(p,rows,size){
+  const extent=Math.max(...rows.map(s=>Array.from(s).length))*(vertical?1.035:1)
+  const measure=rows.length*1.27-.26
+  const hx=(vertical?measure:extent)*.5,hy=(vertical?extent:measure)*.5
+  for(let i=0;i<9;i++){
+    const x=hx*size+4,y=hy*size+4
+    let pass=true
+    for(const t of [-1,-.75,-.5,-.25,0,.25,.5,.75,1]){
+      if(!probe.isPointInPath(p,x*t,-y)||!probe.isPointInPath(p,x*t,y)||!probe.isPointInPath(p,-x,t*y)||!probe.isPointInPath(p,x,t*y)){pass=false;break}
+    }
+    if(pass)break
+    size*=.954
+  }
+  return size
+}
+function border(p,theta){
+  const dx=Math.cos(theta),dy=Math.sin(theta)
+  let a=0,b=320
+  for(let j=0;j<13;j++){
+    const m=(a+b)/2
+    if(probe.isPointInPath(p,m*dx,m*dy))a=m;else b=m
+  }
+  return [a*dx,a*dy]
+}
+function fontFor(lines,across,along,max=25){
+  const count=Math.max(...lines.map(s=>Array.from(s).length))
+  return Math.min(max,along/Math.max(1,count*(vertical?1.035:1)),across/(lines.length*1.27-.24))
+}
+function manga(c,x,y,r,rot,fill,edge='#541330',open=false,bend=0){
+  c.save();c.translate(x,y);c.rotate(rot);c.scale(r/16,r/16)
+  const p=new Path2D()
+  const a=-7+4*bend
+  p.moveTo(a,20)
+  p.bezierCurveTo(a+1,8,-21,-5,-13,-13-3*bend)
+  p.quadraticCurveTo(-7,-19-3*bend,0,-6+bend*2)
+  p.bezierCurveTo(6,-21,21+4*bend,-24,18+2*bend,-12)
+  p.bezierCurveTo(15,-2,1,2,a,20);p.closePath()
+  c.lineJoin='round';paint(c,p,open?null:fill,edge,open?5:4)
+  if(!matte||open)paint(c,p,null,open?fill:'#ffb6cc',open?2.6:1.1)
+  if(matte&&!open){
+    c.save();c.clip(p)
+    for(let j=0;j<7;j++)pen(c,'M'+(-16+j*4)+' 18l13 -17','#56142a42',1.5)
+    pen(c,'M-12 -6q0 -5 4 -4','#ffe7dd85',2.5);c.restore()
+  }else if(!open){
+    pen(c,'M3 -7Q11 -19 14 -15Q9 -14 3 -7M-12 -6Q-13 -10 -10 -10','#fffbf3',2.3)
+    pen(c,'M-6 12Q-4 5 8 -3','#b5104f',1.55)
+  }
+  c.restore()
+}
+
+function tones(c,w,h,col,grain=true){
+  const key=[w,h,col,grain].join('/')
+  if(!paperCache.has(key)){
+    const d=surface(840,820),r=random(993)
+    d.scale(2,2);d.translate(210,205)
+    d.fillStyle=col
+    if(col)for(let j=-34;j<35;j++)for(let k=-34;k<35;k++){
+      const x=6.25*(j+(k&1)*.5),y=6.25*k
+      const edge=Math.sqrt(.45*(x/w)**2+.94*(y/h)**2)
+      const t=smooth((edge-.24)/.77)
+      if(t>.02)spot(d,x,y,.19+t*1.54,col)
+    }
+    if(grain){
+      for(let j=0;j<13540;j++){
+        const x=r()*420-210,y=r()*410-205
+        d.fillStyle=j%2?'#fff4e325':'#300d2913'
+        d.fillRect(x,y,.45+r()*2,.26+r()*.69)
+      }
+      for(let j=0;j<830;j++){
+        const x=r()*420-210,y=r()*410-205
+        pen(d,'M'+x+' '+y+'l'+(2+9*r())+' '+(-2*r()),'#fff5df17',r()*.86+.27)
+      }
+    }
+    if(paperCache.size>6)paperCache.delete(paperCache.keys().next().value)
+    paperCache.set(key,d.canvas)
+  }
+  c.drawImage(paperCache.get(key),-210,-205,420,410)
+}
+// Work in local screen units. Only the top lip follows the contour, not the axis of gravity.
+function farY(p,x,h,sgn=1){
+  let hi=h*1.6+20,lo=0
+  for(let j=0;j<14;j++){
+    const v=(hi+lo)*.5
+    if(probe.isPointInPath(p,x,v*sgn))lo=v
+    else hi=v
+  }
+  return sgn*lo
+}
+function hang(p,w,h,u,len,r,lag){
+  const x=w*u,y=farY(p,x,h),lip=[]
+  for(let j=-8;j<=8;j++)lip.push(farY(p,x+j*r*.18,h)-y-2)
+  return [x,y,len,r,lag,lip]
+}
+function syrup(c,[x,y,len,r,lag,lip],time,m=null,pale=false){
+  const t=clamp((time-lag)/365)
+  if(!t)return
+  const grow=ease(t)+.27*Math.sin(t*TAU*1.6)*Math.sin(t*Math.PI)
+  const z=r/8*(1-.08*Math.sin(t*TAU)),h=len*grow/24
+  const dx=m?-m.c/m.a:0
+  // One open stroke, from the left shoulder to the right. Only the fill follows the rim back.
+  const rim=j=>lip[j]+2-3*h
+  const p=new Path2D(),mouth=new Path2D()
+  function trace(d){
+    d.moveTo(-r*1.44,rim(0))
+    d.quadraticCurveTo(-3*z,rim(5)+h,-5*z+dx*9*h,9*h)
+    d.bezierCurveTo(-5*z+dx*12*h,12*h,-8*z+dx*14*h,14*h,-7*z+dx*18*h,18*h)
+    d.bezierCurveTo(-6*z+dx*26*h,26*h,6*z+dx*26*h,26*h,7*z+dx*18*h,18*h)
+    d.bezierCurveTo(8*z+dx*13*h,13*h,4*z+dx*12*h,12*h,4*z+dx*7*h,7*h)
+    d.quadraticCurveTo(3*z,rim(11)+h,r*1.44,rim(16))
+  }
+  trace(p);trace(mouth)
+  for(let j=15;j>=0;j--)mouth.lineTo((j-8)*r*.18,rim(j))
+  mouth.closePath()
+  c.save();c.translate(x,y);c.globalAlpha*=smooth(t*4)
+  paint(c,mouth,pale?'#e78aa2':'#d75077')
+  paint(c,p,null,'#46162f',Math.min(2,1.95*z))
+  c.clip(mouth);c.transform(1,0,dx,1,0,0);c.scale(z,h)
+  pen(c,'M-3 14Q-5 19 -2 20',matte?'#ffe6db94':'#ffd6e5',2)
+  if(!matte)spot(c,2,21,1,'#fff1ef')
+  c.restore()
+}
+function offsetOn(p,w,h,a){
+  return border(p,Math.atan2(h*Math.sin(a),w*Math.cos(a)))
+}
+
+function charms(p,w,h,seed,maxR=18,aux=true){
+  const r=random(seed*13+84)
+  const place=(a,size,angle,open=false)=>{
+    const [x,y]=offsetOn(p,w,h,a)
+    const k=1+(r()-.42)*4/Math.hypot(x,y)
+    return {x:x*k,y:y*k,size,angle:angle+.42*(r()-.5),open,bend:2*r()-1}
+  }
+  const main=place(-.24-r()*.99,maxR*(.86+.14*r()),.23)
+  const small=place(Math.PI-.3-r()*.95,maxR*(.46+.2*r()),-.62,r()>.45)
+  const used=[main,small]
+  const bias=vertical?(main.y+small.y)/h:(main.x+small.x)/w
+  if(aux&&(Math.abs(bias)>.235||r()<.24)){
+    const lower=bias<0
+    const third=place(lower?.31+.48*r():-Math.PI+.34+.56*r(),maxR*(.38+.13*r()),lower?-.25:.28,r()<.38)
+    if(used.every(d=>Math.hypot(d.x-third.x,d.y-third.y)>(d.size+third.size)*1.48))used.push(third)
+  }
+  return used
+}
+function rimManga(c,baseX,x,y,r,angle,fill,edge,open=false,bend=0){
+  c.save();c.translate(x,y);c.scale(heartSign(baseX+x,angle,bend),1)
+  manga(c,0,0,r,angle,fill,edge,open,bend)
+  c.restore()
+}
+function ridges(p,seed,kind,k,linked,icons){
+  const pts=samples.get(p),n=pts.length,r=random(seed+773)
+  const lengths=[0]
+  pts.forEach(([x,y],j)=>{
+    const [a,b]=pts[(j+1)%n]
+    lengths.push(lengths[j]+Math.hypot(x-a,y-b))
+  })
+  const L=lengths[n],count=Math.round(L/(kind===4?41:kind===7?30:34)),step=L/count
+  const spikes=Array.from({length:count},(_,j)=>{
+    const s=step*(j+.13+.68*r())
+    const idx=lengths.findIndex(a=>a>=s)-1
+    const [x,y]=pts[idx]
+    const linkSide=linked&&(k?-1:1)*(vertical?(-x*1.65+y):(.95*x+y))>58
+    const heart=icons.some(d=>Math.hypot(x-d.x,y-d.y)<d.size*1.26)
+    const block=linkSide||heart||speech&&x<0&&Math.abs(y)<26||kind===4&&y>0&&Math.abs(x)<40
+    return {s:lengths[idx],a:step*(.27+.14*r()),b:step*(.25+.15*r()),rise:block?0:(9+21*r())*(k?.75:1)*(Math.abs(y)>112?.64:1),phase:r()*TAU}
+  })
+  const weights=pts.map(([x,y],j)=>{
+    let best=0,phase=0
+    for(const sp of spikes){
+      const dist=((lengths[j]-sp.s+L*1.5)%L)-L*.5
+      const f=Math.max(0,1-Math.abs(dist)/(dist<0?sp.a:sp.b))
+      const z=f**1.85*sp.rise
+      if(z>best){best=z;phase=sp.phase}
+    }
+    return [x,y,best/Math.hypot(x,y),phase]
+  })
+  return function(t,beat,shake){
+    const path=new Path2D()
+    for(let j=0;j<n;j++){
+      const [x,y,w,phase]=weights[j]
+      const push=kind===4?.13+.98*beat:kind===7?
+        .24+.83*Math.exp(-(((t-143-22*Math.sin(phase))/94)**2))+.31*beat:
+        .22+shake*(.6+.29*Math.sin(t*.038+phase))
+      const s=1+w*push
+      if(j===0)path.moveTo(x*s,y*s);else path.lineTo(x*s,y*s)
+    }
+    path.closePath()
+    return path
+  }
+}
+function pulsePosition(p,w,h){
+  if(!vertical)return [0,h*.83,Math.min(1.12,w/92)]
+  let scale=Math.min(1,w/65)
+  // Place the whole trace, including its tips, under the text in the lower lobe.
+  for(let j=0;j<8;j++,scale*=.93){
+    for(let y=h*.79;y>h*.635;y-=2){
+      let ok=true
+      for(let x=-50;x<=50;x+=5)if(!probe.isPointInPath(p,x*scale,y+4)){ok=false;break}
+      if(ok)return [0,y,scale]
+    }
+  }
+  return [0,h*.675,.52]
+}
+function heartbeatInk(c,loc,beat,outer,line){
+  const [x,y,s]=loc
+  c.save();c.translate(x,y);c.scale(s,s*(1+beat*.22))
+  const wire='M-49 0H-37L-32 -5L-27 5L-22 -17L-17 9L-12 0H-7C-15 -13 -3 -16 2 -8C13 -24 23 -11 3 4Q7 -3 15 0H21L25 -6L30 3L34 0H47'
+  c.shadowColor='#ff443b'
+  c.shadowBlur=18*beat
+  pen(c,wire,outer,7.6)
+  pen(c,wire,line,3.2+.7*beat)
+  if(beat>.01){
+    c.globalAlpha*=beat*.95
+    pen(c,wire,'#ffe5c5',1.64)
+  }
+  c.restore()
+}
+function dryTear(c,x,y,size,turn){
+  c.save();c.translate(x,y);c.rotate(turn);c.scale(size,size)
+  paint(c,new Path2D('M0 -16C-2 -9 -10 -1 -8 5C-6 14 7 13 8 5C9 -2 2 -10 0 -16Z'),'#82b3c3','#37435c',2.2)
+  pen(c,'M-6 7l6 -4m-3 7l7 -5','#42577477',1.5);c.restore()
+}
+
+const fragments=[
+  new Path2D('M-1 -7C-12 -22 -29 -3 -3 15L-8 4L-2 0L-6 -5Z'),
+  new Path2D('M2 -7C15 -22 29 -3 1 16L-3 6L3 1L-1 -5Z')
+]
+function splitHeart(c,beat,t,fill){
+  c.save()
+  c.shadowColor='#ff443b'
+  c.shadowBlur=18*beat
+  c.rotate(.13)
+  for(let j=0;j<2;j++){
+    const side=j?1:-1
+    c.save()
+    c.translate(side*beat*5,side*beat*1.5*Math.sin(94*t))
+    c.rotate(side*beat*.16+beat*.08*Math.sin(87*t))
+    paint(c,fragments[j],fill,'#1c101a',6)
+    paint(c,fragments[j],null,'#ffbc98',1.6)
+    if(!matte&&!j)pen(c,'M-13 -4Q-13 -7 -10 -7','#ffdfbd',2.3)
+    c.restore()
+  }
+  c.restore()
+}
+// Short echo lines follow the contour. Each moves along its own outward normal.
+function breathLines(p,w,h,k){
+  const marks=[]
+  for(const [j,a] of [-2.52,-2.05,-1.19,-.26,.13,.56,1.19,1.75,2.86,-3.05].entries()){
+    if(speech&&(j===8||j===9))continue
+    const path=new Path2D(),[x,y]=offsetOn(p,w,h,a)
+    const span=Math.min(.166,(k?6:8)/(Math.hypot(w*Math.sin(a),h*Math.cos(a))))
+    const [l,u]=offsetOn(p,w,h,a-span),[r,v]=offsetOn(p,w,h,a+span)
+    const length=Math.max(1,Math.hypot(v-u,r-l))
+    const nx=(v-u)/length,ny=(l-r)/length
+    for(let n=-5;n<=5;n++){
+      const [X,Y]=offsetOn(p,w,h,a+span*n/5)
+      if(n===-5)path.moveTo(X,Y)
+      else path.lineTo(X,Y)
+    }
+    marks.push({path,x,y,nx,ny,phase:2.41*j})
+  }
+  return marks
+}
+
+function pendants(p,w,h,kind){
+  const positions={
+    milk:vertical?[-.26,.31]:[-.32,-.158,.46],
+    tip:[0,.51], melt:vertical?[-.21,.24]:[-.24,.13,.45],
+    gauge:vertical?[-.31,.08,.48]:[-.63,-.22,-.061,.49],
+    mist:vertical?[-.19,.37]:[-.45,-.24,.03,.38],
+    breach:vertical?[-.28,.31]:[-.47,-.28,.018,.31,.52],
+    nectar:vertical?[-.185,.206]:[-.45,-.23,.03,.34,.53]
+  }[kind]
+  const big=kind==='gauge'?1:positions.length>3?2:0
+  if(kind==='tip')return [[0,h-6,31,9,30],hang(p,w,h,.61,13,5,158)]
+  return positions.map((u,j)=>hang(p,w,h,u,j===big?(kind==='milk'?23:27):11+(j*7%9),j===big?8:4.5+.5*(j%3),j===big?20:68+j*35))
+}
+
+  const [,def,borderColor,,,,letterColor]=styles[i]
+  const outer=g.input.edge??borderColor,ink=g.input.ink??letterColor
+  const dry=[
+    ['#ffe2df','#d85271','#cc3f64'],['#ffe8e6','#e06289','#d9366a'],
+    ['#3e1e31','#ef91a5','#d44a74'],['#65234f','#f39bc8','#f15a98'],
+    ['#361420','#eb7567','#de4845'],['#f5dfee','#be7da7','#ac5b90'],
+    ['#ffdfcd','#d56d77','#d64d69'],['#ffe5db','#da4866','#cb244f'],
+    ['#ffedef','#cd7b95','#bd4066']
+  ][i]
+  const [basePaper,lip,berry]=dry, paper=g.input.fill??basePaper
+  const raised=i===3||i===4||i===7
+  const id=g.cryIndex<0?def:g.cryIndex, soft=id>=3
+  const seed=seedValue*1871+i*317, rand=random(seed)
+  const link=!!secondRows, slim=i===8
+  const {w:width,h:height}=g
+  const second=[g.joinX,g.joinY]
+  const bx=link?width+Math.abs(second[0])/2:width,by=link?height+Math.abs(second[1])/2:height
+  function unit(k){
+    const phrases=k?secondRows:rows
+    const w=width,h=height
+    const p=comicOutline(id,w,h,seed+91*k,vertical)
+    const x=link?(k-.5)*second[0]:0,y=link?(k-.5)*second[1]:0
+    const at=theta=>border(p,theta)
+    const pts=Array.from({length:80},(_,n)=>{
+      const a=n*TAU/80,[u,v]=at(a)
+      return {u,v,a}
+    })
+    const bottom=pts.slice(10,31).sort((a,b)=>b.v-a.v)[0]
+    const trace=i===4?pulsePosition(p,w,h):null
+    const space=trace?2*(trace[1]-25*trace[2]+6):Infinity
+    const along=Math.min(1.38*Math.max(w,h),vertical?space:Infinity)
+    const across=Math.min(1.23*Math.min(w,h),vertical?Infinity:space)
+    const fn=fitInk(p,phrases,fontFor(phrases,across,along,g.font))
+    const mitre=at(-.79),top=at(-1.73),left=at(-2.58)
+    const splashes=Array.from({length:26},(_,j)=>{
+      const theta=(j+(rand()-.5)*.7)*TAU/26
+      const [x,y]=at(theta)
+      return {theta,x,y,size:2+rand()*5,gap:15+rand()*47,offset:rand()*190,skew:rand()-.5}
+    })
+    const drops=[0,2,6].includes(i)?pendants(p,w,h,i===2?'breach':i===0?'mist':'nectar'):[]
+    const gems=charms(p,w,h,seed+91*k,(i===1||i===7?23:18)*(k?.76:1),!link)
+    const flakes=Array.from({length:66},()=>[rand()*w*2-w,rand()*h*2-h,rand()*2.4+.3])
+    const lowerLeft=offsetOn(p,w,h,2.31)
+    const gaspMarks=i===8?breathLines(p,w,h,k):null
+    const sharp=raised?ridges(p,seed+91*k,i,k,link,i===7?gems:[mitre,lowerLeft].map(([x,y],j)=>({x,y,size:j?14:22}))):null
+    return {p,w,h,x,y,pts,fn,phrases,splashes,mitre,top,left,drops,gems,flakes,bottom,k,trace,sharp,lowerLeft,gaspMarks}
+  }
+  const one=unit(0),two=link?unit(1):null
+  const tail=new Path2D()
+  const tx=-one.w,ty=g.tip
+  tail.moveTo(tx*.56,g.lower+3)
+  tail.quadraticCurveTo(tx+g.curve,g.lower,tx-g.length,ty)
+  tail.quadraticCurveTo(tx-g.curve,g.upper,tx*.56,g.upper-3);tail.closePath()
+  const lag=445
+  const stroke=(c,p,col,w)=>paint(c,p,null,col,w)
+  const sin=Math.sin,cos=Math.cos
+  const bell=(ms,at,b)=>Math.exp(-(((ms-at)/b)**2))
+  function transform(u,ms){
+    const t=ms-u.k*lag
+    const q=clamp(t/g.duration),push=sin(q*Math.PI)*(.7-q)*.23
+    const phase=clamp(t/1190),last=smooth((1-phase)*6)
+    const peak=(when,width)=>bell(phase,when,width)*last
+    const breath=i===8?peak(.21,.096)+.67*peak(.64,.107):0
+    const beat=i===4?peak(.19,.033)+.55*peak(.32,.032)+.69*peak(.79,.044)+.26*peak(.89,.028):
+      bell(t,137,44)+.79*bell(t,294,39)+.46*bell(t,683,58)
+    const shake=i===3?(.08+bell(t,260,148)+.6*bell(t,693,110)):i===4?beat:.08*beat
+    const grow=.08+.92*ease(q*1.52)+.095*sin(q*Math.PI)-.055*sin(q*TAU)
+    const dip=i===6?sin(t*.008)*4:i===5?sin(t*.006)*2:0
+    const sx=grow*(1+push+beat*(i===4?.055:0)+.036*breath)
+    const sy=grow*(1-push+dip*.008+beat*(i===4?.084:0)+.105*breath)
+    const angle=(i===4?-.075:i===1?.055:i===8?.074:-.035)+.04*(1-q)+shake*.046*cos(t*.101)
+    const matrix=new DOMMatrix().translate(u.x+shake*sin(t*.176)*6,u.y+dip+shake*cos(t*.109)*3+(slim?11*(1-ease(phase/.29))-6*breath:(1-q)*(soft?-16:8))).rotate(angle*180/Math.PI).scale(sx,sy)
+    return {...u,t,beat,breath,phase,shake,q,matrix,p:u.sharp?u.sharp(t,beat,shake):u.p}
+  }
+  function bridge(p,A,B){
+    const dx=B.matrix.e-A.matrix.e,dy=B.matrix.f-A.matrix.f
+    const m=new DOMMatrix().translate(A.matrix.e,A.matrix.f).rotate(Math.atan2(dy,dx)*180/Math.PI)
+    const d=Math.hypot(dx,dy),z=Math.min(1,B.q*2.5)
+    const band=new Path2D()
+    const a=22*z,b=11*z
+    band.moveTo(0,-a);band.bezierCurveTo(.43*d,-a,.56*d,-b,d,-b)
+    band.lineTo(d,b);band.bezierCurveTo(.56*d,b,.43*d,a,0,a);band.closePath()
+    p.addPath(band,m)
+  }
+  function base(c,P,t,shake,beat){
+    c.save()
+    const H=by
+    if(i===3||i===5){
+      for(const dir of [-1,1]){
+        c.save();c.translate((4+shake*7)*dir,dir*(-3-shake*2))
+        c.globalAlpha*=matte?.32:.58
+        c.filter='blur('+(i===3?1+6*shake:9)+'px)'
+        paint(c,P,i===5?'#e4bdeb':null,matte?(dir===1?berry:lip):dir===1?(i===3?'#fc418e':'#bd6aa6'):(i===3?'#d76cfe':'#5fede7'),5)
+        c.restore()
+      }
+    }
+    c.shadowColor=i===4&&!matte?'#ec2c35a8':'#19092088'
+    c.shadowBlur=matte?5:i===4?10+22*beat:10;c.shadowOffsetY=matte?4:7
+    stroke(c,P,outer,slim?9:raised?11:13)
+    c.shadowColor='transparent';c.shadowOffsetY=0
+    stroke(c,P,lip,slim?5:raised?6:7.5)
+    const wash=paper
+    c.fillStyle=wash;c.fill(P)
+    c.save();c.clip(P)
+    if(matte||[1,7,8].includes(i)){
+      const screen=i===1?berry+'69':i===7?berry+'47':i===8?berry+'34':null
+      tones(c,bx,H,screen,matte)
+    }
+    if([0,1,2,6].includes(i)){
+      const h=H*(i===2?.59+.2*Math.cos(t*.007):i===6?.68:.83)
+      if(i===2){
+        for(let j=-180;j<190;j+=10){
+          c.fillStyle=matte?'#e89ab511':'#ff86981c';c.fillRect(j,-200,(j+200)%7+2,410)
+        }
+      }
+      const wave=new Path2D()
+      for(let x=-240;x<=240;x+=4){
+        const y=h+sin(x/17+t*.006)*4+cos(x/7-t*.004)*1.3+sin(x/54+t*.004)*6
+        if(x===-240)wave.moveTo(x,y);else wave.lineTo(x,y)
+      }
+      wave.lineTo(240,228);wave.lineTo(-240,228);wave.closePath()
+      paint(c,wave,berry,matte?'#ef9ca8':'#ffd9ea',matte?1.7:2.3)
+      c.save();c.clip(wave)
+      for(let x=-235;x<235;x+=11)pen(c,'M'+x+' 204l53 -175','#74163941',3)
+      c.restore()
+    }
+
+    if(i===5||i===3){
+      for(const [x,y,r] of one.flakes){
+        spot(c,x+12*sin(y+t*.004),y,r,i===3?'#ffdeee68':'#98599a32')
+      }
+    }
+    if(i===4){
+      for(let j=-200;j<210;j+=6){
+        const len=16+sin(j)*9+cos(2*j)*8
+        pen(c,'M'+j+' '+(H+3)+'l9 -'+len,i===4?'#ff58597a':'#ff92bd52',3)
+      }
+    }
+    // A clipped inner edge would cut across a joined balloon. Keep the ink outside the union.
+    c.restore()
+    c.restore()
+  }
+  function outward(c,A,B){
+    const {t,w,h,shake,beat,pts,breath,phase}=A
+    const exterior=(x,y)=>{
+      if(!B)return true
+      const v=A.matrix.transformPoint({x,y}),l=B.matrix.inverse().transformPoint(v)
+      return !probe.isPointInPath(B.p,l.x,l.y)
+    }
+    c.save();c.transform(A.matrix.a,A.matrix.b,A.matrix.c,A.matrix.d,A.matrix.e,A.matrix.f)
+    c.globalAlpha*=smooth(A.q*1.6)
+    const flourish=(where,f)=>{const [x,y]=where;if(exterior(x,y)){c.save();c.translate(x,y);f();c.restore()}}
+    for(const [j,p] of A.splashes.entries()){
+      const {x,y,size,gap,theta:a,offset,skew}=p
+      if(!exterior(x,y))continue
+      const u=clamp((t-offset-65)/(i===1?880:600)),fade=1-smooth((u-.48)*2)
+      if(i===0||i===2||i===6){
+        if(i===6&&j%4)continue
+        const d=gap*(.36+ease(u)*.76),r=size*fade*(i===6?.65:1)
+        if(!u||r<=.07)continue
+        c.save();c.translate(x+d*cos(a),y+d*sin(a)+u*u*42)
+        // Positive local Y is the heavy, round end. Follow the radial burst with a downward bias.
+        c.rotate(Math.atan2(d*sin(a)+u*u*42,d*cos(a))-Math.PI/2+u*skew*.45)
+        c.scale(r/7,r/7*(1.9-u))
+        paint(c,new Path2D('M0 -12C-1 -6 -8 2 -6 6C-2 15 9 9 6 2Q5 0 0 -12Z'),berry,outer,2.1)
+        if(!matte)pen(c,'M-3 1Q-5 6 -2 7','#fff4da',1.8)
+        c.restore()
+      }
+      if([1,7].includes(i)&&j%(i===1?2:3)===0&&u>0&&fade>.02){
+        const d=gap*ease(u)*(i===7?1.33:.86)
+        const X=x+d*cos(a),Y=y+d*sin(a)-u*23
+        const r=(5+size)*fade*(1+.33*sin(u*Math.PI))
+        {
+          const v=flight(X,skew,u)
+          c.save();c.translate(X,Y);c.scale(v.mirror,1)
+          manga(c,0,0,Math.min(21,r),v.angle,berry,outer,j%4===0,v.bend)
+          c.restore()
+        }
+      }
+      if(i===5&&j%2===0){
+        const k=pts[(Math.round(j*80/26)+2)%80]
+        c.save();c.translate(cos(a)*9,sin(a)*9)
+        pen(c,'M'+x+' '+y+'Q'+((k.u+x)/2+2)+' '+((k.v+y)/2-3)+' '+k.u+' '+k.v,'#fffdefad',2)
+        c.restore()
+      }
+    }
+    if([0,2,6].includes(i))for(const [j,d] of A.drops.entries()){
+      if(!exterior(d[0],d[1])||j===3&&i===0)continue
+      syrup(c,d,t-40+Math.sin(t/170+j)*36,A.matrix,i===6)
+    }
+    if([0,1,2,6,7].includes(i)){
+      for(const [j,d] of A.gems.entries()){
+        if(!exterior(d.x,d.y))continue
+        c.save();c.translate(d.x,d.y);c.scale(heartSign(d.x,d.angle,d.bend),1)
+        const size=d.size*(1+.085*beat)
+        if(i===7&&!j){
+          for(const side of [-1,1]){
+            c.save();c.translate(side*(2+beat*6),0);c.rotate(d.angle+side*.12)
+            c.beginPath();c.moveTo(0,-35);c.lineTo(-3,-6);c.lineTo(4,1);c.lineTo(-4,7);c.lineTo(-7,34);c.lineTo(side*55,34);c.lineTo(side*55,-35);c.clip()
+            manga(c,0,0,size,0,berry,outer,false,d.bend);c.restore()
+          }
+        }else manga(c,0,0,size,d.angle,berry,outer,d.open,d.bend)
+
+        c.restore()
+      }
+    }
+    if(i===1){
+      flourish(A.top,()=>{rimManga(c,A.top[0],-9,-6,13,-.47,'#ec7996');rimManga(c,A.top[0],10,-4,10,.28,berry,outer,true)})
+      flourish([A.bottom.u,A.bottom.v],()=>{rimManga(c,A.bottom.u,3,0,19,.06,berry);rimManga(c,A.bottom.u,26,-3,8,.6,'#ff97ba')})
+    }
+    if(i===2){
+      flourish(A.left,()=>{for(let j=0;j<3;j++)pen(c,'M'+(j*7-9)+' 7l4 -15','#ffdfeb',3.5)})
+    }
+    if(i===3){
+      const size=A.k?.76:1
+      flourish(A.mitre,()=>{
+        c.scale(size,size)
+        const pulse=1+shake*.16
+        rimManga(c,A.mitre[0],0,-2,21*pulse,.22+shake*.08,berry,'#370e32',false,.37)
+        rimManga(c,A.mitre[0],19,12-3*beat,8,-.08,matte?'#ffb8d7':'#ffe1fc',outer,true,-.53)
+      })
+      flourish(A.lowerLeft,()=>{
+        c.scale(size,size)
+        rimManga(c,A.lowerLeft[0],-1,-2,13+2*shake,-.68,lip,outer,false,.12)
+      })
+    }
+    if(i===5){
+      flourish(A.mitre,()=>{spiral(c,0,0,14,1)})
+      flourish(border(A.p,2.37),()=>spiral(c,0,0,12,-1))
+    }
+    if(i===4){
+      if(exterior(A.trace[0],A.trace[1]))heartbeatInk(c,A.trace,beat,outer,matte?'#ff7769':'#ff655e')
+      flourish(A.mitre,()=>{
+        const size=A.k?.82:1.14
+        c.scale(size,size)
+        splitHeart(c,beat,phase,matte?'#e45451':'#ff374d')
+      })
+      flourish(A.lowerLeft,()=>{
+        c.shadowColor='#ff443b';c.shadowBlur=18*beat
+        rimManga(c,A.lowerLeft[0],0,0,(A.k?10:14)*(1+.13*beat),-.74,matte?'#d85052':'#fd4a56','#1c101a',false,.37)
+      })
+      flourish(A.left,()=>pen(c,'M-12 -14L-3 1 6 -3 16 10 11 -1 15 -6','#240a1b',3))
+    }
+    if(i===8){
+      for(const mark of A.gaspMarks){
+        if(!exterior(mark.x,mark.y))continue
+        const d=9-3*breath+(1.1+1.6*breath)*sin(t*.053+mark.phase)*smooth((1-phase)*4)
+        c.save()
+        c.translate(mark.nx*d,mark.ny*d)
+        paint(c,mark.path,null,'#712e50aa',3.8)
+        paint(c,mark.path,null,'#fff1ed',1.9)
+        c.restore()
+      }
+      flourish(A.top,()=>{
+        c.translate(0,-5*breath)
+        for(let j=0;j<5;j++)pen(c,'M'+j*6+' 4l4 -12','#d44a6c',2)
+      })
+      flourish(A.mitre,()=>{
+        c.translate(0,-5*breath)
+        manga(c,1,1,13,.15,'#ffdae4',outer,true)
+      })
+      flourish(A.lowerLeft,()=>{
+        const size=A.k?.78:1
+        c.translate(0,-5*breath)
+        c.scale(size,size)
+        const tear=dryTear
+        tear(c,-4,1,1.12,.26)
+        tear(c,-21,10,.62,.57)
+      })
+    }
+    c.restore()
+  }
+  function draw(c,t,skin,alpha){
+    c.save();c.lineCap='round';c.lineJoin='round'
+    const A=transform(one,t),B=two&&t>lag?transform(two,t):null
+    const P=new Path2D();P.addPath(A.p,A.matrix)
+    if(speech)P.addPath(tail,A.matrix)
+    if(B){bridge(P,A,B);P.addPath(B.p,B.matrix)}
+    c.globalAlpha*=smooth(A.q*2)
+    if(skin)base(c,P,t,A.shake,A.beat)
+    for(const u of B?[A,B]:[A]){
+      if(skin)outward(c,u,u===A?B:A)
+      if(!alpha)continue
+      const {a,b,c:cc,d,e,f}=u.matrix
+      c.save();c.transform(a,b,cc,d,e,f)
+      c.translate(g.textX,g.textY)
+      c.globalAlpha*=alpha*smooth((u.q-.17)*2.8)
+      if(i===3||i===5){
+        c.save();c.translate(i===5?-3:6*u.shake,3)
+        c.filter='blur('+(i===5?5:3)+'px)';c.globalAlpha*=.54
+        write(c,u.phrases,u.fn,i===5?'#b25a9e':'#ff539b',vertical,GAME_FONT);c.restore()
+      }
+      if(i===4)c.translate(0,-6)
+      write(c,u.phrases,u.fn,ink,vertical,GAME_FONT,!soft)
+      c.restore()
+    }
+    c.restore()
+  }
+  return {draw,font:one.fn,paper,outer,lip}
+}

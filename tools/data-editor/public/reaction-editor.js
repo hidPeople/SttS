@@ -2,8 +2,8 @@ import { draftBadge } from './draft-badge.js';
 import { shapeEditor, sharedControl, followMode, lengthKeys, lengthHint, transparencyKeys, transparencyHint } from './reaction-shape-editor.js';
 import { simulation } from './reaction-simulation.js';
 import { literal,portraitValues,spriteValues } from './sprite-values.js';
-import { child, lineText } from './conversation-fields.js';
-import { reactionGroups, reactionStyles, reactionTables, reactionSettings, reactionWhen } from './reaction-labels.js';
+import { child, lineText, patchFields } from './conversation-fields.js';
+import { reactionGroups, reactionStyles, reactionTables, reactionSettings, reactionWhen, cryNames } from './reaction-labels.js';
 
 function el(tag,text='',cls=''){
     const node=document.createElement(tag);
@@ -148,7 +148,7 @@ function drawPlacement(ctx,placement,painter,showGuides){
         ctx.strokeStyle='#ffc66f';
         const limit=painter.placement.limit;
         ctx.beginPath();ctx.moveTo(limit,0);ctx.lineTo(limit,screen.height);ctx.stroke();
-        ctx.strokeRect(edge,y,limit-edge,240*scale);
+        ctx.strokeRect(edge,y,limit-edge,painter.geometry.stageHeight*scale);
         ctx.restore();
     }
     ctx.translate(x,y);ctx.scale(scale,scale);
@@ -200,7 +200,8 @@ export function reactionEditor(form,o){
     if(group==='REACTION_SHAPES')return shapeEditor(panel,edit,view,o,shapes,ui,assets??=loadArt(),{placementPreview,drawPlacement,metrics});
     const pending=new Map();
     const get=n=>pending.get(n)??n?.value;
-    let current,field,theme,art,layers,frame,disposed=false,lang='ja',sample,context=false;
+    let editingFormat;
+    let rule,current,field,theme,art,layers,frame,disposed=false,lang='ja',sample,context=false;
     const followControls=new Map(),followNotice=el('small','','rx-follow-notice');
     const title=el('strong','動作確認'), tools=el('div','','cv-line'), stage=el('canvas','','rx-screen'),
         range=el('input'),stamp=el('small'),palette=el('div','','rx-palette'),info=el('small','素材を読み込んでいます');
@@ -230,15 +231,29 @@ export function reactionEditor(form,o){
         play(false);
     }
     const replay=button('▶ 登場・退場',()=>play()),layout=button('配置',()=>setLayout(!context));
+    const testCry=el('select'),testLink=el('input');
+    testCry.add(new Option('設定の形で表示',''));
+    for(const [value,label] of Object.entries(cryNames))testCry.add(new Option(label,value));
+    testCry.title='嬌声を試す（プレビューのみ）';
+    testLink.type='text';testLink.placeholder='連結する文を試す';testLink.title='同じ種類で連結（プレビューのみ）';
+    testCry.onchange=()=>play(true);testLink.oninput=()=>play(false);
+    function format(){
+        const next=rule&&child(rule,'link');
+        const sample=simulate?selectedLine:undefined;
+        if(editingFormat)return {vertical:lang==='ja'&&setting('verticalJa'),cry:testCry.value||editingFormat.cry.value||undefined,
+            link:testLink.value||editingFormat[lang].value.trim()};
+        return {vertical:lang==='ja'&&setting('verticalJa'),cry:testCry.value||sample?.cry||(rule&&get(child(rule,'cry'))),
+            link:testLink.value||sample?.linkQuote?.[lang]||(next&&get(next.kind==='string'?next:lineText(next)[lang]))};
+    }
     const language=button('English',()=>{lang=lang==='ja'?'en':'ja';language.textContent=lang==='ja'?'English':'日本語';play(false);});
     const adjust=button('この文で形状調整',()=>{
         if(!art)return;
         const style=theme??get(field)??'cloud';
         const line=art.reactionLine(style,sampleLine()??'');
-        goGroup('REACTION_SHAPES',style,{style,mode:line.speech?'speech':'thought',sample:line.text,
+        goGroup('REACTION_SHAPES',style,{style,...format(),mode:format().cry?'cry':line.speech?'speech':'thought',sample:line.text,
             together:context,portrait:placement?.portrait,enemySample:placement?.enemySample,enemyCount:placement?.enemyCount,fainted:placement?.fainted,borders:guides.checked});
     });
-    tools.append(replay,button('静止画',()=>play(false)),layout,language,adjust,stamp);
+    tools.append(replay,button('静止画',()=>play(false)),layout,language,adjust,stamp,testCry,testLink);
     view.append(title,stage,tools,range,info,el('h4','枠を試す'),palette,apply);
     function sampleLine(){
         if(simulate)return selectedLine?.quote?.[lang]??selectedLine?.text;
@@ -254,19 +269,19 @@ export function reactionEditor(form,o){
         stage.hidden=range.hidden=tools.hidden=info.hidden=title.hidden=false;
         const style=theme??get(field)??'cloud';
         const line=art.reactionLine(style,sampleLine()??'');
-        const speech=line.speech;
+        const speech=line.speech,options=format();
         const lead=Math.max(0,setting('thoughtLeadMs'));
         const left=setting('left'),right=placement?.right??580,width=Math.max(1,right-left+90);
         const defaults=Object.fromEntries([...lengthKeys,...transparencyKeys].map(k=>[k,setting(k)]));
         const frameView=context&&placement?{left,right,enemyLimit:setting('enemyLimit'),enemyLeft:placement.enemyLeft,
             bottom:cardTop-setting('cardGap'),boundary:placement.boundary,mouth:placement.mouth,
             touchGap:setting('touchGap'),thoughtFollow:setting('thoughtFollow'),speechFollow:setting('speechFollow')}:undefined;
-        const w=context?(placement?.screen.width??1280):Math.min(1280,Math.max(320,width)),h=context?(placement?.screen.height??720):240;
+        const w=context?(placement?.screen.width??1280):Math.min(1280,Math.max(320,width)),h=context?(placement?.screen.height??720):420;
         const ratio=context?1.5:2;
         stage.width=Math.ceil(w*ratio);stage.height=h*ratio;
         const ctx=stage.getContext('2d');ctx.scale(ratio,ratio);
-        const shape=design?.[style]?.[speech?'speech':'thought'];
-        const painter=art.reactionPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers,shape,frameView,defaults);
+        const shape=design?.[style]?.[options.cry?'cry':speech?'speech':'thought'];
+        const painter=art.reactionPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers,shape,frameView,defaults,42,options);
         const touch=group===settings;
         if(touch){
             for(const [key,control] of followControls)control.box.classList.toggle('is-preview',followMode(key)===(speech?'speech':'thought'));
@@ -277,7 +292,7 @@ export function reactionEditor(form,o){
         }
         const {end,total,at}=previewTiming(painter,touch?setting('touchMs'):undefined);
         range.max=total;
-        title.textContent=(speech?'台詞':'思考')+'  ·  '+reactionStyles[style]+'  ·  枠 '+Math.round(100-100*painter.geometry.bodyAlpha)+'%'+(shape?.transparency!=null?'（固有値）':'')+' / 文字 '+Math.round(100-100*painter.geometry.textAlpha)+'%'+(shape?.textTransparency!=null?'（固有値）':'');
+        title.textContent=(options.cry?cryNames[options.cry]:speech?'台詞':'思考')+'  ·  '+reactionStyles[style]+'  ·  枠 '+Math.round(100-100*painter.geometry.bodyAlpha)+'%'+(shape?.transparency!=null?'（固有値）':'')+' / 文字 '+Math.round(100-100*painter.geometry.textAlpha)+'%'+(shape?.textTransparency!=null?'（固有値）':'');
         info.textContent=(frameView?metrics(placement,painter)+' · ログと手札は目安。 ':'')+'本体の出現 '+lead+' ms  /  '+(touch?'タッチから退場開始 '+end+' ms  /  ':'')+'退場 '+painter.exitMs+' ms';
         let last;
         function draw(t,still=false){
@@ -289,7 +304,8 @@ export function reactionEditor(form,o){
             ctx.clearRect(0,0,w,h);
             ctx.save();
             if(frameView)drawPlacement(ctx,placement,painter,guides.checked);
-            ctx.beginPath();ctx.rect(0,0,width,240);ctx.clip();
+            else ctx.translate(0,(h-painter.geometry.stageHeight)/2);
+            ctx.beginPath();ctx.rect(0,0,width,painter.geometry.stageHeight);ctx.clip();
             if(still)painter.draw(painter.duration);
             else if(elapsed>painter.wait&&t<total)painter.draw(elapsed,exit);
             ctx.restore();
@@ -362,7 +378,7 @@ export function reactionEditor(form,o){
         showMode(followMode(entry)??o.position?.mode??'thought');
         tools.append(mode);
         edit.append(el('small','タッチ箇所を切り替え、右の見本で枠を変更できます。間隔は部位の円の右端が基準です。0で接し、負の値で重なります。追尾は0%で元の位置、100%でM方向。「形状・しっぽ」の固有値を優先します。'));
-        for(const [name,keys] of [['自動追尾の共通値（0～100%）',['thoughtFollow','speechFollow']],['透明度の共通値',transparencyKeys],['長さの共通値',lengthKeys],['位置と登場',['touchGap','enemyLimit','thoughtLeadMs','left','cardGap','fontSize']],['立ち絵タッチ',['touchMs','touchHeartFrom']],['放置',['idleMs','idleIntensityBelow']]]){
+        for(const [name,keys] of [['自動追尾の共通値（0～100%）',['thoughtFollow','speechFollow']],['透明度の共通値',transparencyKeys],['長さの共通値',lengthKeys],['位置と登場',['verticalJa','touchGap','enemyLimit','thoughtLeadMs','left','cardGap','fontSize']],['立ち絵タッチ',['linkTouches','touchMs','touchHeartFrom']],['放置',['idleMs','idleIntensityBelow']]]){
             const section=el('section');section.append(el('strong',name));
             for(const k of keys){
                 const node=child(ui,k);
@@ -404,7 +420,7 @@ export function reactionEditor(form,o){
                     for(const line of pool){
                         const quote=child(line,'text');
                         links.append(button(lineText(quote).ja?.value??'台詞',()=>{
-                            current=quote;theme=child(line,'bubble')?.value??'cloud';play(false);
+                            rule=line;current=quote;theme=child(line,'bubble')?.value??'cloud';play(false);
                         }));
                     }
                 }
@@ -432,7 +448,7 @@ export function reactionEditor(form,o){
                 flow.replaceChildren(...routeLinks(row).childNodes);
             });
             const first=rowsFor(items(routes[Number(entry)],'tables')[0]?.value)[0];
-            current=items(first,'quotes')[0];sample=current?undefined:'（……）';
+            rule=first;current=items(first,'quotes')[0];sample=current?undefined:'（……）';
             theme=get(child(first,'bubble'));
         };
         refresh();apply.hidden=true;
@@ -452,7 +468,7 @@ export function reactionEditor(form,o){
                 if(items(route,'tables').some(n=>n.value===key))
                     links.append(button('判定 '+routeLabel(route,i),()=>goGroup(routeGroup,String(i))));
             });
-            edit.append(links,el('small',key==='idle'?'全行の候補から抽選':key==='portrait'?'先頭で一致した条件と同じ行をまとめて抽選':'上から最初に条件を満たす行を採用。行の中の候補から抽選します。'));
+            edit.append(links,el('small',key==='idle'?'全行の候補から抽選':key==='portrait'?'先頭で一致した条件と同じ行をまとめて抽選':'最初の一致行から抽選。同じ抽選グループに属する一致行も候補になります。'));
         }else edit.append(el('p',group==='SILENT_REACTION'?'失神中はほかの反応に優先します。':'口が塞がっていて使える候補がない場合に表示します。'));
         const search=el('input'),list=el('div','','rx-list'),body=el('div'),choices=el('div','','rx-choices');
         search.type='search';search.placeholder='条件・枠名・日英の本文を検索';
@@ -472,7 +488,7 @@ export function reactionEditor(form,o){
                 const found=pool.findIndex(({n})=>match(n));
                 if(found<0&&![reactionWhen(row),label].join(' ').toLowerCase().includes(query))return;
                 const b=button('',()=>select(i,Math.max(0,found)),i===index);
-                b.append(el('strong',(i+1)+'  '+reactionWhen(row)),el('small',label+' · '+pool.length+'件'),el('span',text(pool[Math.max(0,found)]?.n)||'候補なし'));
+                b.append(el('strong',(i+1)+'  '+reactionWhen(row)),el('small',label+' · '+pool.length+'件'+(child(row,'pool')?' · '+child(row,'pool').value:'')),el('span',text(pool[Math.max(0,found)]?.n)||'候補なし'));
                 list.append(draftBadge(b,row));
             });
             list.scrollTop=top;
@@ -480,10 +496,38 @@ export function reactionEditor(form,o){
         }
         search.oninput=rowList;
         const editor=el('div');
+        function formatEditor(row){
+            const section=el('section'),cry=el('select'),link=child(row,'link');
+            cry.add(new Option('通常の台詞・思考',''));
+            for(const [code,title] of Object.entries(cryNames))cry.add(new Option(title,code));
+            cry.value=child(row,'cry')?.value??'';
+            const controls=editingFormat={cry};
+            const commit=button('嬌声・連結を下書きへ反映',()=>{
+                const ja=controls.ja.value.trim(),en=controls.en.value.trim();
+                o.write(row,()=>patchFields(row,{cry:cry.value||undefined,link:ja&&en?{ja,en}:undefined}));
+            });
+            const warn=el('small');
+            function update(){
+                const ja=controls.ja.value.trim(),en=controls.en.value.trim();
+                commit.disabled=!!ja!==!!en;
+                warn.textContent=commit.disabled?'続きの本文は日英の両方を入力してください。':'両方を空欄にすると連結を解除します。行の全候補に適用されます。';
+            }
+            section.append(el('strong','嬌声・連結'),cry);
+            cry.onchange=()=>{testCry.value='';play(true);};
+            for(const code of ['ja','en']){
+                const box=el('label',code==='ja'?'続きの本文（日本語）':'続きの本文（English）','cv-field');
+                const input=controls[code]=el('input');
+                input.value=link?.kind==='string'?link.value:lineText(link)[code]?.value??'';
+                input.oninput=()=>{testLink.value='';lang=code;language.textContent=lang==='ja'?'English':'日本語';update();play(false);};
+                box.append(input);section.append(box);
+            }
+            update();section.append(warn,commit);return section;
+        }
         function select(i,j,record=true){
             index=i;slot=j;
             const row=rows[i],pool=quotes(row);
-            field=child(row,'bubble');theme=undefined;
+            const previousRule=rule;
+            rule=row;field=child(row,'bubble');theme=undefined;
             const selected=pool[j]??pool[0];current=selected?.n;
             if(!current)sample='（……）';
             rowList();choices.replaceChildren();editor.replaceChildren();
@@ -506,8 +550,10 @@ export function reactionEditor(form,o){
                     box.append(input);editor.append(box);
                 }
             }
+            if(previousRule!==rule){testCry.value='';testLink.value='';}
+            body.append(previousRule===rule&&editingFormat?editingFormat.cry.parentNode:formatEditor(row));
             body.append(el('small','「台詞」 / （思考）  ·  英語は "..." / (...)  ·  枠の変更はこの行の全候補に適用'),
-                details(row,String(i),'条件・候補の追加と削除'));
+                details(row,String(i),'条件・候補・嬌声（cry）・続きの文（link）・抽選グループ（pool）'));
             if(isTable)body.append(details(child(tables,key),key,'判定行の追加・削除と並べ替え'));
             choices.querySelector('.primary')?.scrollIntoView({block:'nearest'});
             play(false);
@@ -541,7 +587,7 @@ export function reactionEditor(form,o){
             const icon=el('canvas');icon.width=410;icon.height=240;
             const ctx=icon.getContext('2d');
             const mini=art.reactionPainter(ctx,art.images,id,false,'……',20,0,317,layers,design?.[id]?.thought);
-            mini.draw(mini.duration);
+            ctx.translate(0,240-mini.geometry.stageHeight);mini.draw(mini.duration);
             b.append(icon,el('span',name));palette.append(b);
         }
         play(false);

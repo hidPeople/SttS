@@ -70,7 +70,7 @@
     "EffectPercentOf": "export type EffectPercentOf = 'playerMaxHp' | 'playerMaxEp' | 'playerBaseMaxEp' | 'selfCurrentHp' | 'selfMaxEp' | 'targetMaxEp';",
     "CardAddVariant": "export type CardAddVariant = 'default' | 'purgeForStatusOwner' | 'pulloutForStatusOwner' | 'wriggleFreeForStatusOwner';",
     "StatusApplication": "export interface StatusApplication { effect: StatusEffect; stacks: number; }",
-    "BattleFlavorLine": "export interface BattleFlavorLine { bubble?: ReactionBubble; // card.hover の枠。引用符は台詞、丸括弧は思考。 kind: BattleLogKind; text: LocalizedText; conditions?: ConditionDefinition[]; // 個々の抽選候補を絞るAND条件。省略時は候補に残す。 }",
+    "BattleFlavorLine": "export interface BattleFlavorLine { bubble?: ReactionBubble; // card.hover の枠。引用符は台詞、丸括弧は思考。 cry?: ReactionCry; link?: LocalizedText; kind: BattleLogKind; text: LocalizedText; conditions?: ConditionDefinition[]; // 個々の抽選候補を絞るAND条件。省略時は候補に残す。 }",
     "BattleFlavorVariant": "export interface BattleFlavorVariant { conditions?: ConditionDefinition[]; suppressKinds?: BattleLogKind[]; // 条件成立時、この種類の後続候補を抑止。既に先行候補が選ばれた種類は維持。 lines: BattleFlavorLine[]; }",
     "BattleFlavorEntry": "export type BattleFlavorEntry = BattleFlavorLine | BattleFlavorVariant;",
     "BattleFlavorSet": "export type BattleFlavorSet = Partial<Record<BattleFlavorEvent, BattleFlavorEntry[]>>;",
@@ -116,11 +116,12 @@
     "CardCategoryRestriction": "export interface CardCategoryRestriction { mode: 'allowOnly' | 'forbid'; categories: CardCategory[]; // いずれかの属性を持つカードを許可または禁止。 priority?: number; // 複数の制限が同時に拒否する場合のログ優先度。既定0。 rejectEvent?: BattleFlavorEvent; // 使用不可時の口上。省略時は制限文。 }",
     "PortraitFactorLists": "export interface PortraitFactorLists { states: PortraitState[]; // 基本状態。前ほど優先。 statuses: StatusEffect[]; // 前ほど優先。ファイル名で個数/残りターン数の閾値を指定可能。 connections: PortraitConnection[]; // 敵全体の接続状態。前ほど優先。 relics: string[]; // relics.tsのID。前ほど優先。 events: PortraitEvent[]; // 前ほど優先。既定では絶頂をEPdamageより前に置く。 cards: string[]; // cards.tsのID。そのターン最後に使ったカード。他カード使用または次ターン開始まで有効。 percentComparisons: PortraitPercentStat[]; // 有効な割合比較対象。前ほど優先。 interactions: PortraitInteraction[]; // マウス操作の要因。 }",
     "PortraitPriorityGroup": "export type PortraitPriorityGroup = { [K in keyof PortraitFactorLists]: { type: K; factors: PortraitFactorLists[K] } }[keyof PortraitFactorLists];",
-    "ReactionBubble": "export type ReactionBubble = 'cloud' | 'wing' | 'milk' | 'heart' | 'honey' | 'memo' | 'pant' | 'dizzy' | 'pulse';",
-    "ReactionFlag": "export type ReactionFlag = PlayerState | EnemyTrait | CardCategory | 'DesperateToCum' | 'Frustrated' | 'MultipleOrgasmsTorture' | 'held' | 'willPeak' | 'enemyHp' | 'enemyEp' | 'selfEp' | 'hold' | 'escape' | 'charm' | 'energy' | 'paidAftershocks' | 'cravingLock' | 'boundLock' | 'mouthLock' | 'connectionLock' | 'arousalLock';",
+    "ReactionBubble": "export type ReactionBubble = 'cloud' | 'wing' | 'milk' | 'heart' | 'honey' | 'memo' | 'pant' | 'dizzy' | 'pulse' | 'splash' | 'avalanche' | 'breach' | 'overload' | 'rupture' | 'bleed' | 'nectar' | 'burst' | 'gasp';",
+    "ReactionFlag": "export type ReactionFlag = PlayerState | EnemyTrait | CardCategory | 'DesperateToCum' | 'Frustrated' | 'MultipleOrgasmsTorture' | 'held' | 'willPeak' | 'enemyHp' | 'enemyEp' | 'selfEp' | 'hold' | 'escape' | 'charm' | 'energy' | 'paidAftershocks' | 'peakedThisTurn' | 'cravingLock' | 'boundLock' | 'mouthLock' | 'connectionLock' | 'arousalLock';",
     "ReactionTable": "export type ReactionTable = 'idle' | 'portrait' | 'blocked' | 'exhaustion' | 'craving' | 'remedy' | 'escape' | 'focus' | 'damage' | 'enemyEp' | 'bothEp' | 'selfEp' | 'hold' | 'utility' | 'physiology' | 'charm';",
-    "ReactionRule": "export interface ReactionRule { when?: ReactionFlag[]; conditions?: ConditionDefinition[]; bubble: ReactionBubble; quotes: LocalizedText[]; gagged?: LocalizedText[]; }",
-    "ReactionRoute": "export interface ReactionRoute { when: ReactionFlag[]; tables: ReactionTable[]; }"
+    "ReactionRule": "export interface ReactionRule { pool?: string; // 同じ抽選グループの一致行をまとめる cry?: ReactionCry; // しっぽを付けない輪郭 link?: LocalizedText; // 同じ枠を連結する続きの台詞 when?: ReactionFlag[]; conditions?: ConditionDefinition[]; bubble: ReactionBubble; quotes: LocalizedText[]; gagged?: LocalizedText[]; }",
+    "ReactionRoute": "export interface ReactionRoute { when: ReactionFlag[]; tables: ReactionTable[]; }",
+    "ReactionCry": "export type ReactionCry = 'sharp' | 'twitch' | 'double' | 'loose' | 'lean' | 'waist';"
   },
   "src/data/effectBuilders.ts": {
     "ColoredCardCategory": "type ColoredCardCategory = Exclude<CardCategory, 'noMotion'>;",
@@ -459,7 +460,7 @@
     "const STATUS_REMOVAL_SOUNDS": "Partial<Record<StatusEffect, SoundCue>>"
   },
   "src/data/reactions.ts": {
-    "const REACTION_UI": "{ thoughtLeadMs: number; touchMs: number; idleMs: number; idleIntensityBelow: number; fontSize: number; left: number; cardGap: number; touchGap: number; enemyLimit: boolean; thoughtFollow: number; speechFollow: number; thoughtTransparency: number; speechTransparency: number; thoughtTextTransparency: number; speechTextTransparency: number; thoughtLength: number; bodyToMiddle: number; middleToSmall: number; speechLength: number; touchHeartFrom: number; head: ReactionBubble; body: ReactionBubble; repeated: ReactionBubble; }",
+    "const REACTION_UI": "{ thoughtLeadMs: number; touchMs: number; idleMs: number; idleIntensityBelow: number; fontSize: number; verticalJa: boolean; linkTouches: boolean; left: number; cardGap: number; touchGap: number; enemyLimit: boolean; thoughtFollow: number; speechFollow: number; thoughtTransparency: number; speechTransparency: number; thoughtTextTransparency: number; speechTextTransparency: number; thoughtLength: number; bodyToMiddle: number; middleToSmall: number; speechLength: number; touchHeartFrom: number; head: ReactionBubble; body: ReactionBubble; repeated: ReactionBubble; }",
     "const REACTION_SHAPES": "ReactionShapes",
     "const SILENT_REACTION": "ReactionRule",
     "const NO_SPEECH": "ReactionRule",

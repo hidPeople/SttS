@@ -493,6 +493,7 @@ const server = http.createServer(async (req, res) => {
         }
         const sharedModules = {
             '/shared/reactionArt.js':'src/ui/reactionArt.ts',
+            '/shared/reactionComic.mjs':'src/ui/reactionComic.mjs',
             '/shared/reactionDecor':'src/ui/reactionDecor.ts',
             '/shared/fonts':'src/ui/fonts.ts',
             '/models/enemyLayout':'src/models/enemyLayout.ts',

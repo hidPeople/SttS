@@ -9,6 +9,8 @@ export const REACTION_UI = {
   idleMs: 15000,
   idleIntensityBelow: 22,
   fontSize: 20,
+  verticalJa: true,
+  linkTouches: true, // 同じ枠・同じ発話形式でタッチが重なったら、直近の2件を連結
   left: 258, // 部位未設定時の本体左端。改行幅の基準にも使用。
   cardGap: 16,
   touchGap: 4, // 部位の円の右端から、丸・しっぽを含む輪郭までの間隔（px）。負で重ねる。
@@ -31,15 +33,24 @@ export const REACTION_UI = {
 
 // Empty overrides retain the original artwork and text-dependent proportions.
 export const REACTION_SHAPES: ReactionShapes = {
-  cloud: { thought: { swell: 8, dots: [{ radius: 6.4, x: 44.4, y: 15, aspect: 1, delay: 0 }, { radius: 10.5, x: 66.5, y: 5, aspect: 1, delay: 50 }] }, speech: { upper: -10, lower: 15 } },
-  wing: { thought: { swell: 9, height: -3, dots: [{ radius: 6.4, x: 42.4, y: 15, aspect: 1, delay: 0 }, { radius: 10.5, x: 65.5, y: 5, aspect: 1, delay: 50 }] }, speech: { height: -6 } },
-  milk: { thought: {}, speech: { upper: -10, lower: 15 } },
-  heart: { thought: { height: -8, textX: 0, textY: 3, dots: [{ radius: 6.4, x: 47.4, y: 15, aspect: 1, delay: 0 }, { radius: 10.5, x: 70.5, y: 5, aspect: 1, delay: 50 }] }, speech: { height: -8, width: -12 } },
-  honey: { thought: { height: -6 }, speech: { height: -4 } },
-  memo: { thought: {}, speech: {} },
-  pant: { thought: { height: -6, swell: 9 }, speech: { upper: -10 } },
-  dizzy: { thought: { height: -5 }, speech: { height: -3 } },
-  pulse: { thought: { height: -3 }, speech: {} },
+  cloud: { thought: { swell: 8, dots: [{ radius: 6.4, x: 44.4, y: 15, aspect: 1, delay: 0 }, { radius: 10.5, x: 66.5, y: 5, aspect: 1, delay: 50 }] }, speech: { upper: -10, lower: 15 }, cry: {} },
+  wing: { thought: { swell: 9, height: -3, dots: [{ radius: 6.4, x: 42.4, y: 15, aspect: 1, delay: 0 }, { radius: 10.5, x: 65.5, y: 5, aspect: 1, delay: 50 }] }, speech: { height: -6 }, cry: {} },
+  milk: { thought: {}, speech: { upper: -10, lower: 15 }, cry: {} },
+  heart: { thought: { height: -8, textX: 0, textY: 3, dots: [{ radius: 6.4, x: 47.4, y: 15, aspect: 1, delay: 0 }, { radius: 10.5, x: 70.5, y: 5, aspect: 1, delay: 50 }] }, speech: { height: -8, width: -12 }, cry: {} },
+  honey: { thought: { height: -6 }, speech: { height: -4 }, cry: {} },
+  memo: { thought: {}, speech: {}, cry: {} },
+  pant: { thought: { height: -6, swell: 9 }, speech: { upper: -10 }, cry: {} },
+  dizzy: { thought: { height: -5 }, speech: { height: -3 }, cry: {} },
+  pulse: { thought: { height: -3 }, speech: {}, cry: {} },
+  splash: { thought: {}, speech: {}, cry: {} },
+  avalanche: { thought: {}, speech: {}, cry: {} },
+  breach: { thought: {}, speech: {}, cry: {} },
+  overload: { thought: {}, speech: {}, cry: {} },
+  rupture: { thought: {}, speech: {}, cry: {} },
+  bleed: { thought: {}, speech: {}, cry: {} },
+  nectar: { thought: {}, speech: {}, cry: {} },
+  burst: { thought: {}, speech: {}, cry: {} },
+  gasp: { thought: {}, speech: {}, cry: {} },
 };
 
 export const SILENT_REACTION: ReactionRule = { bubble: 'dizzy', quotes: [l('(...)', '（…………。）')] };
@@ -167,15 +178,27 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       ],
     },
     {
+      when: ['energy', 'Gagged'],
+      bubble: 'dizzy',
+      quotes: [
+        l('(I can’t move!)', '（もうっ動けないっ）'),
+        l('(I can’t breathe... Wait a second...)', '（息が苦しくて…ちょっと待って…）'),
+      ],
+    },
+    {
+      when: ['energy', 'peakedThisTurn'],
+      bubble: 'dizzy',
+      quotes: [
+        l('"Wait... Let me rest...!"', '「ちょっと…休ませて…！」'),
+        l('(I just came... I can’t...)', '（イったばっかりで無理ぃ…）'),
+      ],
+    },
+    {
       when: ['energy'],
       bubble: 'dizzy',
       quotes: [
         l('"I can’t move anymore!"', '「もう動けないよっ！」'),
         l('(I’m a little tired...)', '（ちょっと疲れちゃった…）'),
-      ],
-      gagged: [
-        l('(I can’t move!)', '（もうっ動けないっ）'),
-        l('(I can’t breathe... Wait a second...)', '（息が苦しくて…ちょっと待って…）'),
       ],
     },
     {
@@ -592,6 +615,18 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
         l('(I’m starting to enjoy this too...)', '（あたしも気持ち良く なっちゃいそう…）'),
         l('(Focus♡ Make him come fast♡)', '（集中っ♡ 早くイかせないとっ♡）'),
       ],
+    },
+    {
+      when: ['male', 'Gagged'],
+      pool: 'maleMouth',
+      bubble: 'wing',
+      quotes: [l('(I can do this even with my mouth full!)', '（口が塞がってても これなら！）')],
+    },
+    {
+      when: ['male', 'Gagged'],
+      pool: 'maleMouth',
+      bubble: 'pant',
+      quotes: [l('"Cough... (I can’t breathe... I have to make him come fast...)"', '「けほっ（苦しっ…早くイかせなきゃ…）」')],
     },
     {
       when: ['male'],

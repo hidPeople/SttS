@@ -1,4 +1,4 @@
-import type { ReactionBubble } from './types';
+import type { ReactionBubble, ReactionCry } from './types';
 
 export type ThoughtDot = { x: number; y: number; radius: number; aspect?: number; delay?: number };
 export interface ReactionShape {
@@ -13,11 +13,12 @@ export interface ReactionShape {
   fill?: string; edge?: string; ink?: string;
   duration?: number;
 }
-export type ReactionShapes = Record<ReactionBubble, { speech: ReactionShape; thought: ReactionShape }>;
+export type ReactionShapes = Record<ReactionBubble, { speech: ReactionShape; thought: ReactionShape; cry: ReactionShape }>;
 export const bounded = (v:number|undefined, min:number, max:number, fallback:number) =>
   Math.max(min,Math.min(max,Number.isFinite(v) ? v! : fallback));
 
-// Coordinates are local to the 240px reaction strip. The dots precede the body at x=90.
+export type ReactionFormat = { vertical?:boolean; cry?:ReactionCry; link?:string };
+// Coordinates are local to the reaction strip. The dots precede the body at x=90.
 export type ReactionLengths = { thoughtLength?:number; bodyToMiddle?:number; middleToSmall?:number; speechLength?:number };
 export type ReactionAppearance = ReactionLengths & { thoughtTransparency?:number; speechTransparency?:number; thoughtTextTransparency?:number; speechTextTransparency?:number };
 export function reactionAlpha(speech:boolean, shape:ReactionShape={}, defaults:ReactionAppearance={}, text=false) {
@@ -39,14 +40,19 @@ export function thoughtDots(i:number, dots?:ThoughtDot[], lengths:ReactionLength
 
 // Shared by the painter, hit testing and the editor. Distances are deltas from
 // a text-sized frame. No value here feeds back into the line breaker.
-export function reactionGeometry(i:number, speech:boolean, rows:number, font:number, lineWidth:number, input:ReactionShape={}, lengths:ReactionAppearance={}) {
+export function reactionGeometry(i:number, speech:boolean, rows:number, font:number, lineWidth:number, input:ReactionShape={}, lengths:ReactionAppearance={}, format:ReactionFormat={}) {
+  const vertical=!!format.vertical,cry=format.cry,comic=i>=10;
+  const cryIndex=['sharp','twitch','double','loose','lean','waist'].indexOf(cry??'');
+  const stageHeight=vertical||format.link||comic||cry?420:240;
+  const index=i;
+  if(comic)i=2;
   const tired=i>=6;
-  const baseW=tired?Math.max(78,lineWidth/2+39):Math.max(77,lineWidth/2+33);
-  const baseH=tired?rows*.66*font+27:Math.max(44,font*rows*.66+23);
+  const baseW=vertical?Math.max(49,rows*.66*font+(cry||comic?32:25)):tired?Math.max(78,lineWidth/2+39):Math.max(77,lineWidth/2+33);
+  const baseH=vertical?Math.max(78,lineWidth/2+(cry||comic||i===9?42:30)):tired?rows*.66*font+27:Math.max(44,font*rows*.66+23);
   const outline=(speech&&input.outline==='cloud'?'round':input.outline)??(i===5?'paper':speech?i===3?'heart':'round':i<2?'cloud':'puff');
   const dw=[5,5,5,24,8,0][i]??0, dh=[speech?2:0,4,0,speech?22:6,0,-3][i]??0;
   const ext=[10,14,5,24,8,0][i]??0;
-  const tail=speech&&outline!=='paper';
+  const tail=!cry&&speech&&outline!=='paper';
   const heart=outline==='heart';
   const [len,tip]=[[37,20],[33,11],[33,18],[32,9],[34,16],[33,12],[34,13],[],[31,18],[31,12]][i];
   const ranges:Record<string,[number,number]>={};
@@ -55,11 +61,12 @@ export function reactionGeometry(i:number, speech:boolean, rows:number, font:num
     return bounded(v,...ranges[key],def);
   }
   const width=limit('width',input.width,-12,Math.min(24,186-baseW-ext),0);
-  const height=limit('height',input.height,-10,Math.max(0,Math.min(21,96-baseH-dh)),0);
+  const height=limit('height',input.height,-10,Math.max(0,Math.min(21,(vertical?170:96)-baseH-dh)),0);
   const a=baseW+width,b=baseH+height,half=a+ext;
   const w=a+(i===0&&!speech?-1:i===3&&!speech?17:dw), h=b+dh;
-  const cy=limit('textY',input.textY,Math.max(-15,-(b-rows*font*.66-6)),Math.min(15,b-rows*font*.66-6),0);
-  const cx=limit('textX',input.textX,Math.max(-20,lineWidth/2+8-a),Math.min(20,a-lineWidth/2-8),0);
+  const inkH=vertical?lineWidth/2:rows*font*.66,inkW=vertical?rows*font*.66:lineWidth/2;
+  const cy=limit('textY',input.textY,Math.max(-15,-(b-inkH-6)),Math.min(15,b-inkH-6),0);
+  const cx=limit('textX',input.textX,Math.max(-20,inkW+8-a),Math.min(20,a-inkW-8),0);
   const upper=limit('upper',input.upper,-Math.min(29,h-7),-3,heart?-7:-9);
   const lower=limit('lower',input.lower,3,Math.min(29,h-7),heart?16:14);
   const length=limit('length',input.length,12,Math.min(60,226-w),len+bounded(lengths.speechLength,12,60,34)-34);
@@ -71,18 +78,20 @@ export function reactionGeometry(i:number, speech:boolean, rows:number, font:num
   const cornerY=limit('cornerY',input.cornerY,0,100,100*Math.min(1,ry/h));
   const lobes=Math.round(limit('lobes',input.lobes,8,22,i===0&&rows>1?14:12-(i===0?1:0)));
   const swell=limit('swell',input.swell,3,outline==='cloud'?Math.min(18,lobes+4):22,[12,12,15,16,13,12,11,9,14,10][i]);
-  const duration=limit('duration',input.duration,100,2500,[330,335,395,550,330,450][i]??1190);
+  const duration=limit('duration',input.duration,100,2500,comic?([1,3,5,6,8].includes(index-10)?310:205):[330,335,395,550,330,450][i]??1190);
   const dotStroke=1.9;
   const strokeWidth=[2,3.5,3,3.5,4.5,1,2,0,8,4.5][i];
-  return {bodyAlpha:reactionAlpha(speech,input,lengths),textAlpha:reactionAlpha(speech,input,lengths,true),style:i,strokeWidth,dotStroke,speech,a,b,w,h,half,width,height,outline,tail,originalTail,upper,lower,length,tip:lift,curve,cornerX,cornerY,lobes,swell,
-    textX:cx,textY:cy,duration,ranges,dots:thoughtDots(i,input.dots,lengths),input};
+  const joinX=format.link?(vertical?-w*1.65:w*.6):0;
+  const joinY=format.link?(vertical?h*.36:h*1.6):0;
+  return {vertical,cry,cryIndex,comic,stageHeight,joinX,joinY,seed:0,second:undefined as string[]|undefined,bodyAlpha:reactionAlpha(speech,input,lengths),textAlpha:reactionAlpha(speech,input,lengths,true),style:index,strokeWidth,dotStroke,speech,a,b,w,h,half,width,height,outline,tail,originalTail,upper,lower,length,tip:lift,curve,cornerX,cornerY,lobes,swell,
+    textX:cx,textY:cy,duration,ranges,dots:cry?[]:thoughtDots(i,input.dots,lengths),input};
 }
 export type BubbleGeometry = ReturnType<typeof reactionGeometry>;
 
 type Point = {x:number; y:number};
 export type ReactionTarget = {boundary:number; mouth?:Point};
 export type ReactionView = ReactionTarget & ReactionAppearance & {
-  enemyLimit?:boolean; enemyLeft?:number;
+  top?: number; enemyLimit?:boolean; enemyLeft?:number;
   left:number; right:number; bottom:number; touchGap:number; thoughtFollow:number; speechFollow:number;
 };
 type Layout = BubbleGeometry & Point & {scale:number; font:number};
@@ -107,6 +116,7 @@ export function reactionStretch(half:number,margin:number,x:number,s:number){
 // Each dot follows the same ray by its own distance from the body. Preserve
 // horizontal reach for ordinary angles, shortening it only at steep angles.
 export function placeReaction(g:Layout,view:ReactionView) {
+  const {stageHeight}=g;
   const {left,right,boundary,mouth,bottom,touchGap}=view;
   // Keep line breaking and the unscaled silhouette tied to the log layout.
   const limit=view.enemyLimit && view.enemyLeft!=null ? view.enemyLeft : right;
@@ -121,13 +131,19 @@ export function placeReaction(g:Layout,view:ReactionView) {
   const root=g.tail?{x:cx-(cos*g.w+sin*axis)*sx,y:g.y+(cos*axis-sin*g.w)*s}:{x:90,y:g.y};
   const stroke=g.strokeWidth*sx;
   const pad=(g.outline==='cloud'||g.outline==='puff'?g.swell:g.outline==='paper'?g.h*.05:0)*sx;
-  const far=cx+g.w*sx+Math.max(pad+stroke,(g.style===1?29:10)*sx);
+  const far=cx+(g.w+Math.abs(g.joinX)/2)*sx+Math.max(pad+stroke,(g.style===1?29:10)*sx);
   const original={length:g.length,tip:g.tip,dots:g.dots};
   function position() {
-    let inset=cx-g.w*sx-pad-stroke;
+    let inset=cx-(g.w+Math.abs(g.joinX)/2)*sx-pad-stroke;
     if(g.tail)inset=Math.min(inset,cx-((g.w+g.length)*cos+g.tip*sin)*sx-stroke);
     if(!g.speech)for(const d of g.dots)inset=Math.min(inset,d.x-d.radius-g.dotStroke/2);
-    return reactionPlacement(left,right,boundary,touchGap,Math.max(0,inset),far,limit);
+    const pose=reactionPlacement(left,right,boundary,touchGap,Math.max(0,inset),far,limit);
+    if(g.vertical||g.joinY){
+      const height=stageHeight-g.y+(g.h*(g.cry||g.comic?1.22:1)+Math.abs(g.joinY)/2+g.swell+6)*s;
+      pose.scale=Math.min(pose.scale,Math.max(0,bottom-(view.top??87))/height);
+      pose.x=pose.edge-Math.max(0,inset)*pose.scale;
+    }
+    return pose;
   }
   let pose=position();
   if(amount&&mouth){
@@ -135,18 +151,18 @@ export function placeReaction(g:Layout,view:ReactionView) {
     // small feedback only on placement changes, never during the animation.
     for(let i=0;i<12&&pose.scale>0;i++){
       const dx=(mouth.x-pose.x)/pose.scale-root.x;
-      const dy=(mouth.y-bottom)/pose.scale+240-root.y;
+      const dy=(mouth.y-bottom)/pose.scale+stageHeight-root.y;
       if(dx>=0)break;
       if(g.tail){
         const slope=(dy*cos-dx/stretch*sin)/Math.max(.001,-dx/stretch*cos-dy*sin);
-        const length=Math.min(original.length,Math.min(94,(g.y-8)/s,(232-g.y)/s)/Math.max(.001,Math.abs(slope)));
+        const length=Math.min(original.length,Math.min(94,(g.y-8)/s,(stageHeight-8-g.y)/s)/Math.max(.001,Math.abs(slope)));
         g.length=original.length+(length-original.length)*amount;
         g.tip=original.tip+(axis+length*slope-original.tip)*amount;
         g.originalTail=false;
       }else{
         const slope=dy/-dx;
         const farthest=Math.max(...original.dots.map(d=>90-d.x));
-        const room=Math.max(0,(dy<0?g.y:240-g.y)-26);
+        const room=Math.max(0,(dy<0?g.y:stageHeight-g.y)-26);
         const ratio=Math.min(1,room/Math.max(.001,farthest*Math.abs(slope)));
         g.dots=original.dots.map(d=>{
           const reach=(90-d.x)*ratio;
@@ -158,7 +174,7 @@ export function placeReaction(g:Layout,view:ReactionView) {
       if(Math.abs(prev.x-pose.x)+Math.abs(prev.scale-pose.scale)*240<.001)break;
     }
   }
-  const y=bottom-240*pose.scale;
+  const y=bottom-stageHeight*pose.scale;
   const screen=(x:number,dy:number)=>({x:pose.x+x*pose.scale,y:y+dy*pose.scale});
   const tip=g.tail?screen(cx-((g.w+g.length)*cos+g.tip*sin)*sx,g.y+(g.tip*cos-(g.w+g.length)*sin)*s):undefined;
   return {...pose,y,root:screen(root.x,root.y),tip,font:g.font*s*pose.scale,follow:amount*100,

@@ -1035,6 +1035,8 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>idleMs</code> | 必須 | <code>number</code> |  |
 | <code>idleIntensityBelow</code> | 必須 | <code>number</code> |  |
 | <code>fontSize</code> | 必須 | <code>number</code> |  |
+| <code>verticalJa</code> | 必須 | <code>boolean</code> |  |
+| <code>linkTouches</code> | 必須 | <code>boolean</code> | 同じ枠・同じ発話形式でタッチが重なったら、直近の2件を連結 |
 | <code>left</code> | 必須 | <code>number</code> | 部位未設定時の本体左端。改行幅の基準にも使用。 |
 | <code>cardGap</code> | 必須 | <code>number</code> |  |
 | <code>touchGap</code> | 必須 | <code>number</code> | 部位の円の右端から、丸・しっぽを含む輪郭までの間隔（px）。負で重ねる。 |
@@ -1058,38 +1060,86 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
-| <code>cloud</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>cloud</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>cloud.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
 | <code>cloud.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
-| <code>wing</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>cloud.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>wing</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>wing.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
 | <code>wing.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
-| <code>milk</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>wing.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>milk</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>milk.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
 | <code>milk.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
-| <code>heart</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>milk.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>heart</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>heart.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
 | <code>heart.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
-| <code>honey</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>heart.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>honey</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>honey.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
 | <code>honey.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
-| <code>memo</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>honey.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>memo</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>memo.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
 | <code>memo.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
-| <code>pant</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>memo.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>pant</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>pant.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
 | <code>pant.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
-| <code>dizzy</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>pant.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>dizzy</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>dizzy.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
 | <code>dizzy.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
-| <code>pulse</code> | 必須 | <code>{ speech: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; thought: import("C:/Git/repos/SttS/src/models/reactionShape").ReactionShape; }</code> |  |
+| <code>dizzy.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>pulse</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>pulse.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
 | <code>pulse.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>pulse.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>splash</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>splash.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>splash.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>splash.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>avalanche</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>avalanche.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>avalanche.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>avalanche.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>breach</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>breach.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>breach.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>breach.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>overload</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>overload.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>overload.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>overload.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>rupture</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>rupture.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>rupture.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>rupture.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>bleed</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>bleed.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>bleed.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>bleed.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>nectar</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>nectar.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>nectar.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>nectar.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>burst</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>burst.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>burst.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>burst.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>gasp</code> | 必須 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>gasp.speech</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>gasp.thought</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
+| <code>gasp.cry</code> | 親を設定時必須 | <code>ReactionShape</code> |  |
 
 ### SILENT_REACTION
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>pool</code> | 任意 | <code>string &#124; undefined</code> | 同じ抽選グループの一致行をまとめる |
+| <code>cry</code> | 任意 | <code>ReactionCry &#124; undefined</code> | しっぽを付けない輪郭 |
+| <code>link</code> | 任意 | <code>LocalizedText &#124; undefined</code> | 同じ枠を連結する続きの台詞 |
 | <code>when</code> | 任意 | <code>ReactionFlag[] &#124; undefined</code> |  |
 | <code>conditions</code> | 任意 | <code>ConditionDefinition[] &#124; undefined</code> |  |
 | <code>bubble</code> | 必須 | <code>ReactionBubble</code> |  |
@@ -1100,6 +1150,9 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>pool</code> | 任意 | <code>string &#124; undefined</code> | 同じ抽選グループの一致行をまとめる |
+| <code>cry</code> | 任意 | <code>ReactionCry &#124; undefined</code> | しっぽを付けない輪郭 |
+| <code>link</code> | 任意 | <code>LocalizedText &#124; undefined</code> | 同じ枠を連結する続きの台詞 |
 | <code>when</code> | 任意 | <code>ReactionFlag[] &#124; undefined</code> |  |
 | <code>conditions</code> | 任意 | <code>ConditionDefinition[] &#124; undefined</code> |  |
 | <code>bubble</code> | 必須 | <code>ReactionBubble</code> |  |
@@ -1454,6 +1507,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>slice</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>sigil</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>honey</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>splash</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>timeAbility</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>rewindClock</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>titleNeon</code> | 任意 | <code>Mix &#124; undefined</code> |  |
@@ -1509,7 +1563,6 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>fizz</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>thick</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>magic</code> | 任意 | <code>Mix &#124; undefined</code> |  |
-| <code>splash</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>waterBag</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>heavySplash</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>suction</code> | 任意 | <code>Mix &#124; undefined</code> |  |

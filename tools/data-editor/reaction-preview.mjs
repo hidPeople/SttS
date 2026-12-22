@@ -100,11 +100,15 @@ export function reactionPreview(program,root,{scenario:s={},initial=false}={}){
       ctx.selectedEnemy=ctx.triggerEnemy=preview.previewTargets.values().next().value??enemy;
   }
   const {reactionOptions,reactionLine,reactionFlags}=load('reactions');
-  const request={event,blocked:card&&h.cardPlayBlockReason(card),paidAftershocks:s.paidAftershocks,held:s.held,
+  const request={event,blocked:card&&h.cardPlayBlockReason(card),peakedThisTurn:s.peakedThisTurn,paidAftershocks:s.paidAftershocks,held:s.held,
     willPeak:()=>!s.armed&&h.cardWillCausePlayerOrgasm(card,ctx),
     hover:()=>h.resolveFlavorLines(card.flavors['card.hover'],ctx),
-    renderLine:(bubble,q)=>({...reactionLine(bubble,q.ja),quote:q,...refs.get(q)})};
+    display:q=>typeof q==='string'?q:q.ja,renderLine:(bubble,q)=>({...reactionLine(bubble,q.ja),quote:q,...refs.get(q)})};
   const options=event==='idle'&&(s.intensity??0)>=catalog.ui.idleIntensityBelow?[]:reactionOptions(ctx,request);
+  if(options.some(r=>r.link)){
+    const en=reactionOptions(ctx,{...request,display:q=>typeof q==='string'?q:q.en});
+    options.forEach((r,i)=>{if(r.link)r.linkQuote={ja:r.link,en:en[i]?.link};});
+  }
   const {maxHp,maxEp,maxEnergy}=catalog.player;
   return {catalog:initial?{...catalog,player:{maxHp,maxEp,maxEnergy}}:undefined,options,flags:[...reactionFlags(ctx,request)],
     blocked:!!card&&(!!request.blocked||player.energy<card.cost),target:ctx.selectedEnemy.definition.name.ja,

@@ -1,3 +1,5 @@
+import { prepareComic, comicOutline, write } from './reactionComic.mjs';
+import type { ReactionFormat } from '../models/reactionShape';
 import type { ReactionBubble } from '../models/types';
 import { reactionLayout } from '../models/reactionLayout';
 import { reactionGeometry, reactionStretch, placeReaction, type ReactionView, type ReactionAppearance, type ReactionShape, type BubbleGeometry } from '../models/reactionShape';
@@ -7,7 +9,15 @@ import {
     matte, onRim, charms, drawHearts, liquidSkin, memoFibres, dryTear, brokenHeart,
 } from './reactionDecor';
 
-function textShape(c: Ctx, rows: string[], fs: number, ink: string) {
+function textShape(c: Ctx, rows: string[], fs: number, ink: string,g:BubbleGeometry) {
+    if(g.second){
+        c.save();c.translate(-g.joinX/2,-g.joinY/2);
+        write(c,rows,fs,ink,g.vertical,GAME_FONT);
+        c.translate(g.joinX,g.joinY);
+        write(c,g.second,fs,ink,g.vertical,GAME_FONT);
+        c.restore();return;
+    }
+    if(g.vertical)return write(c,rows,fs,ink,true,GAME_FONT);
     c.fillStyle = ink;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -18,18 +28,19 @@ function textShape(c: Ctx, rows: string[], fs: number, ink: string) {
 const styles: Record<ReactionBubble, number> = {
     // The fatigue comparison sheet skips slot 7 (the unused drooping paper design).
     cloud: 0, wing: 1, milk: 2, heart: 3, honey: 4, memo: 5, pant: 6, dizzy: 8, pulse: 9,
+    splash: 10, avalanche: 11, breach: 12, overload: 13, rupture: 14, bleed: 15, nectar: 16, burst: 17, gasp: 18,
 };
 
 // Reuse up to three offscreen layers per battle. Only one reaction is visible at once.
 export function reactionLayers() {
     const contexts: Ctx[] = [];
     return (slot: number) => {
-        const ctx = contexts[slot] ??= surface(940, 540);
+        const ctx = contexts[slot] ??= surface(940, 920);
         ctx.restore();
         ctx.save();
-        ctx.clearRect(0, 0, 940, 540);
+        ctx.clearRect(0, 0, 940, 920);
         ctx.scale(2, 2);
-        ctx.translate(235, 135);
+        ctx.translate(235, 230);
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
         return ctx;
@@ -41,22 +52,34 @@ export function reactionLayers() {
 const skinBuffers = new WeakMap<ReturnType<typeof reactionLayers>,Ctx>();
 // Prepare the static layers only once, on the first frame that actually needs the body.
 export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: ReactionBubble, speech: boolean,
-    text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>, settings: ReactionShape = {}, view?:ReactionView, lengths:ReactionAppearance = view??{}, seed = 42) {
+    text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>, settings: ReactionShape = {}, view?:ReactionView, lengths:ReactionAppearance = view??{}, seed = 42,format:ReactionFormat={}) {
     const i = styles[bubble];
     c.font = 'bold ' + size + 'px ' + GAME_FONT;
     const padding = i === 3 ? 130 : 116;
-    const { rows, font, width: lineWidth } = reactionLayout(text, size, Math.min(208, Math.max(100, width - padding)), ch => c.measureText(ch).width);
-    const g = reactionGeometry(i,speech,rows.length,font,lineWidth,settings,lengths);
-    const h = rows.length * font * .66;
+    const layout=(value:string)=>reactionLayout(value,size,Math.min(208,Math.max(100,width-padding)),ch=>c.measureText(ch).width);
+    const first=layout(text), second=format.link?layout(format.link):undefined;
+    const rows=first.rows, count=Math.max(rows.length,second?.rows.length??0);
+    // Break once using exactly the horizontal metrics, then size the columns.
+    const cells=Math.max(...[...rows,...second?.rows??[]].map(s=>Array.from(s).length));
+    const font=Math.min(first.font,second?.font??size,format.vertical?244/(1.035*Math.max(1,cells)):size);
+    const lineWidth=format.vertical?cells*font*1.035:Math.max(first.width,second?.width??0);
+    const g = reactionGeometry(i,speech,count,font,lineWidth,settings,lengths,format);
+    g.seed=seed;g.second=second?.rows;
+    const stage=g.stageHeight;
+    const h = g.vertical?lineWidth/2:count * font * .66;
     // The first two thought styles reserve extra width for ornaments. Anchor
     // the body by its outline instead. The rounded lobes sit about 5px farther
     // inside than the puff outlines at the height of the middle dot.
-    const alignDots = !speech && (i === 0 || i === 1) && g.dots.length > 0;
+    const alignDots = !g.cry && !speech && (i === 0 || i === 1) && g.dots.length > 0;
     const bodyAnchor = alignDots ? g.w - (g.outline === 'cloud' ? 5 : 0) : g.half;
     const project = (dw:number,dh:number) => {
-        const scale = Math.min(1, width / (lineWidth + padding + Math.max(0,dw)*2));
-        const y = 240 - (h + Math.max(0,dh) + (i === 3 ? 91 : i === 1 || i === 8 ? 70 : 63)) * scale;
-        return {scale,y,x:90+(bodyAnchor+dw-g.width)*scale};
+        const wide=g.vertical||!!second||!!g.cry||g.comic;
+        const halfWidth=bodyAnchor+dw-g.width+Math.abs(g.joinX)/2;
+        const halfHeight=g.h+dh-g.height+Math.abs(g.joinY)/2;
+        const scale = wide?Math.min(1,Math.max(1,width-24)/(2*halfWidth+30), (stage-68)/(halfHeight*2.36))
+          :Math.min(1, width / (lineWidth + padding + Math.max(0,dw)*2));
+        const y = wide?stage-(halfHeight+(g.cry||g.comic?g.h*.18+21:Math.max(24,g.swell+10)))*scale:stage - (h + Math.max(0,dh) + (i === 3 ? 91 : i === 1 || i === 8 ? 70 : 63)) * scale;
+        return {scale,y,x:90+halfWidth*scale};
     };
     const {scale,x,y}=project(g.width,g.height);
     let half = 0;
@@ -65,7 +88,7 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
     // Only the entrance overshoot / shadows can cross the resting guard.
     function guard(){
         if(!placement?.clip)return;
-        c.save();c.beginPath();c.rect(placement.clip,0,width+95,240);c.clip();
+        c.save();c.beginPath();c.rect(placement.clip,0,width+95,stage);c.clip();
     }
     function compose(draw:(ctx:Ctx,body:boolean,text:number)=>void){
         guard();
@@ -75,14 +98,14 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
                 const w=Math.ceil(width+95);
                 let ctx=skinBuffers.get(layer);
                 if(!ctx || ctx.canvas.width!==2*w){
-                    ctx=surface(2*w,480);
+                    ctx=surface(2*w,840);
                     ctx.scale(2,2);
                     skinBuffers.set(layer,ctx);
                 }
-                ctx.clearRect(0,0,w,240);
+                ctx.clearRect(0,0,w,stage);
                 draw(ctx,true,0);
                 c.save();c.globalAlpha=g.bodyAlpha;
-                c.drawImage(ctx.canvas,0,0,w,240);c.restore();
+                c.drawImage(ctx.canvas,0,0,2*w,2*stage,0,0,w,stage);c.restore();
             }
             if(g.textAlpha)draw(c,false,g.textAlpha);
         }
@@ -100,19 +123,41 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
         }
         if(!placement && g.tail && half && px>=geometry.x-(g.w+g.length)*scale && px<=geometry.x-g.w*scale &&
             py>=y+Math.min(g.upper,g.tip)*scale && py<=y+Math.max(g.lower,g.tip)*scale)return true;
+        if(half && (g.vertical||second||g.comic||g.cry))return Math.abs(px-x)<=(g.w+Math.abs(g.joinX)/2+7)*scale&&Math.abs(py-y)<=(g.h+Math.abs(g.joinY)/2+8)*scale;
         return half > 0 && Math.abs(px - x) <= (half + 5) * scale && Math.abs(py - y) <= (h + 30 + g.height) * scale;
     };
+    if(g.comic){
+        const comic=prepareComic(i-10,geometry,rows,second?.rows,seed,{surface,paint,pen,spot,spiral,GAME_FONT});
+        if(placement)placement.font=comic.font*scale*placement.scale;
+        return {geometry,placement,contains,wait:g.dots.length&&!speech?0:lead,exitMs:speech||g.cry?145:235,
+          duration:lead+(second?445:0)+Math.max(1510,g.duration),draw(ms:number,exit=0){
+            half=ms>lead?g.half:0;
+            compose((ctx,skin,text)=>{
+                if(skin&&!speech)for(const [k,d] of g.dots.entries()){
+                    const rise=ease((ms-lead*d.delay/100)/Math.max(1,lead*.78))*dotRemaining(exit,k,ms>lead);
+                    if(rise>0){
+                        ctx.save();ctx.translate(d.x,y+d.y);
+                        paint(ctx,oval(d.radius*rise,d.radius*d.aspect*rise),comic.paper,comic.outer,2);ctx.restore();
+                    }
+                }
+                if(ms<=lead||exit>=145)return;
+                ctx.save();ctx.globalAlpha=closeBody(ctx,y,exit);
+                ctx.translate(x,y);ctx.scale(scale,scale);
+                comic.draw(ctx,ms-lead,skin,text);ctx.restore();
+            });
+          }};
+    }
     if (i >= 6) {
         let layers: ReturnType<typeof weary> | undefined;
-        return { geometry, placement, contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + g.duration, draw(ms: number, exit = 0) {
+        return { geometry, placement, contains, wait: speech||g.cry ? lead : 0, exitMs: speech||g.cry ? 145 : 235, duration: lead + g.duration, draw(ms: number, exit = 0) {
             if (ms > lead) layers ??= weary(i - 6, rows, font, g, speech, layer);
             half = layers?.half ?? 0;
-            compose((ctx,skin,text)=>tiredFrame(ctx, layers, i - 6, ms, speech, lead, 90 + (layers?.half ?? 0) * scale, y, scale, exit,g,skin,text,placement?.clip));
+            compose((ctx,skin,text)=>tiredFrame(ctx, layers, i - 6, ms, speech, lead, x, y, scale, exit,g,skin,text,placement?.clip));
         }};
     }
     const duration = g.duration;
     let layers: ReturnType<typeof body> | undefined;
-    return { geometry, placement, contains, wait: speech ? lead : 0, exitMs: speech ? 145 : 235, duration: lead + (i >= 2 && i <= 4 ? Math.max(1930, duration + 390) : duration), draw(ms: number, exit = 0) {
+    return { geometry, placement, contains, wait: speech||g.cry ? lead : 0, exitMs: speech||g.cry ? 145 : 235, duration: lead + (i >= 2 && i <= 4 ? Math.max(1930, duration + 390) : duration), draw(ms: number, exit = 0) {
         if (ms > lead) layers ??= body(i, rows, font, g, images, layer, seed);
         half = layers?.half ?? 0;
         compose((ctx,skin,text)=>frame(ctx, layers, i, ms, speech, lead, x, y, scale, duration, exit,g,skin,text,placement?.clip));
@@ -177,8 +222,20 @@ function shapedTail(p:Path2D,g:BubbleGeometry,reverse:boolean){
     }
 }
 function outline(g:BubbleGeometry,i:number) {
+    if(!g.second)return singleOutline(g,i);
+    const pair=new Path2D();
+    for(const side of [-1,1]){
+        const piece={...g,seed:g.seed+(side+1)*91,tail:g.tail&&side===(g.vertical?1:-1)};
+        const p=singleOutline(piece,i);
+        pair.addPath(p,{e:side*g.joinX/2,f:side*g.joinY/2});
+    }
+    return pair;
+}
+function singleOutline(g:BubbleGeometry,i:number) {
+    if(g.cry)return comicOutline(g.cryIndex,g.w,g.h,g.seed,g.vertical);
     const {w,h,length,tip:lift,upper,lower,curve,tail}=g;
     if(g.outline==='cloud')return oval(w,h,g.lobes,i===1?142:17,g.swell);
+    if(g.outline==='puff'&&g.vertical)return oval(w,h,g.lobes,142,g.swell*.72);
     if(g.outline==='puff')return puff(w,h,g.swell);
     if(g.outline==='heart'){
         const p=new Path2D();
@@ -299,8 +356,9 @@ function body(i: number, rows: string[], fs: number, g: BubbleGeometry, images: 
         angle = -.048;
         half = a;
         c.rotate(angle);
-        const p = g.outline==='paper'?new Path2D():outline(g,i), h = b - 3;
-        if(g.outline==='paper'){
+        const paperShape=g.outline==='paper'&&!g.cry&&!g.second;
+        const p = paperShape?new Path2D():outline(g,i), h = b - 3;
+        if(paperShape){
         p.moveTo(-a, -h);
         for (let x = -a; x < a; x += 7)
             p.lineTo(x, -h + rng() * 2);
@@ -315,7 +373,7 @@ function body(i: number, rows: string[], fs: number, g: BubbleGeometry, images: 
         }
         paint(c, p, g.input.fill??'#eed6b3', g.input.edge??'#775655', 1.75);
         memoFibres(c,p,a,h);
-        if (g.outline==='paper') {
+        if (paperShape) {
             c.save();
             c.translate(a - 19, h - 16);
             paint(c, new Path2D('M0 16Q5 9 0 0L18 0Z'), '#d2ae91', '#9c7164', 1.2);
@@ -324,6 +382,11 @@ function body(i: number, rows: string[], fs: number, g: BubbleGeometry, images: 
         c.save();
         c.clip(p);
         for (let j = 0; j < rows.length; j++) {
+            if(g.second)break;
+            if(g.vertical){
+                const x=((rows.length-1)/2-j)*fs*1.27-fs*.58;
+                pen(c,'M'+x+' '+(-h+12)+'v'+(2*h-24),'#b5948b90',1);continue;
+            }
             const y = (j - (rows.length - 1) / 2) * fs * 1.32 + fs * .59;
             pen(c, 'M' + (-a + 14) + ' ' + y + 'l' + (2 * a - 28) + ' 0', '#b5948b90', 1);
         }
@@ -341,7 +404,7 @@ function body(i: number, rows: string[], fs: number, g: BubbleGeometry, images: 
     const text = layer(1);
     text.translate(g.textX, textY+g.textY);
     text.rotate(angle);
-    textShape(text, rows, fs, g.input.ink??ink);
+    textShape(text, rows, fs, g.input.ink??ink,g);
     return { skin: c.canvas, text: text.canvas, half, pour, margin };
 }
 const fills = ['#fff8e9', '#48213e', '#fff3e4', '#ffaccd', '#351c30', '#ffebca'];
@@ -458,7 +521,8 @@ function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech:
         pen(c, 'M0 -4l9 14 -2 4 12 10 -6 -11 1 -5 -9 -13Z M8 10l-6 4 -6 -1', '#170e1b', 2.3);
         c.restore();
         accent.save();
-        accent.translate(0, h + (speech ? 0 : 5));
+        accent.translate(0, g.vertical?h*.81:h + (speech ? 0 : 5));
+        if(g.vertical)accent.scale(Math.min(1,w/64),.92);
         const pulse = 'M-54 0H-25L-20 -4L-15 3L-9 -14L-3 10L4 -3L10 0H36M43 0H49';
         pen(accent, pulse, '#250f1a', 6);
         pen(accent, pulse, '#ff665e', 2.5);
@@ -466,7 +530,7 @@ function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech:
         crack = brokenHeart(p,w,h);
     }
     text.translate(g.textX,g.textY);
-    textShape(text, rows, fs, g.input.ink??ink);
+    textShape(text, rows, fs, g.input.ink??ink,g);
     return { skin: c.canvas, text: text.canvas, accent: accent.canvas, half: w, margin: 36, tilt, h, crack };
 }
 // Freeze the entrance pose on release. Only the closing transform moves, even mid-bounce.
@@ -523,11 +587,11 @@ function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: 
         c.rotate(angle);
         c.scale(scale * stretch, scale * sy * growth);
         c.globalAlpha = opacity * smooth(t * 4.7);
-        if(skin)c.drawImage(art.skin, -235, -135, 470, 270);
+        if(skin)c.drawImage(art.skin, -235, -230, 470, 460);
         c.shadowColor = 'transparent';
         if(skin)art.pour?.(c, ms - enter);
         c.globalAlpha *= textAlpha * smooth((t - (i === 4 ? .24 : .12)) * 2.65);
-        if(textAlpha)c.drawImage(art.text, -235, -135, 470, 270);
+        if(textAlpha)c.drawImage(art.text, -235, -230, 470, 460);
         c.restore();
     }
     c.restore();
@@ -600,7 +664,7 @@ function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number
         c.rotate(tilt);
         c.scale(scale * sx * grow, scale * sy * (.5 + .5 * appear));
         const alpha = opacity * smooth(t / inTime * 1.58);
-        const draw = (img: HTMLCanvasElement, ox = 0, oy = 0) => c.drawImage(img, -235 + ox, -135 + oy, 470, 270);
+        const draw = (img: HTMLCanvasElement, ox = 0, oy = 0) => c.drawImage(img, -235 + ox, -230 + oy, 470, 460);
         if (skin && i === 2) {
             c.globalAlpha = .29 * alpha * Math.abs(dizzy);
             draw(art.skin, -18 * dizzy, 7 * dizzy);

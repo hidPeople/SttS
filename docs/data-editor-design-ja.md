@@ -10,6 +10,8 @@
 
 ## 戦闘の吹き出し
 
+reactionLayout の行分割は縦横で共有する。reactionArt の描画領域は従来の横書きで240px、縦書き・漫画枠・連結で420px。reactionShape が下端基準で倍率を制限する。reactionComic.mjs が乱数シードから6輪郭と新9種の演出を生成し、同じモジュールをサーバーから配信する。登録済みの枠は thought・speech・cry ごとに差分を持つ。ReactionRule および card.hover の行は cry で輪郭、link で同じ枠の続きの本文を指定できる。抽選は元の引用符で発話制限を判定してから表示する。反応の一致行を束ねる pool は同じ表の中で解決する。
+
 形状編集の制御点付き見本と立ち絵合成、抽選結果のプレビューは戦闘と同じ `reactionPainter` を呼ぶ。`reactionDecor.ts` はマットな紙目を共用し、枠を準備するときに輪郭から光の線・雫の付け根・ハートの位置を求める。装飾の配置は本体では登場ごとに変え、追尾による再配置やツールの調整では同じシードを使う。最後の鼓動のハートは本体と同じ拍の強さで動く。
 
 reactions.ts の REACTION_SHAPES はデザインごとに thought と speech の差分を持つ。空のオブジェクトは既存の描画式を使う。reactionShape.ts で共通の寸法と制約を求め、reactionArt.ts は改行の確定後に寸法と装飾を反映する。reaction-shape-editor.js は描画に使った座標から制御点を生成し、変更した種類のソースだけを置換する。ドラッグ中はローカルでプレビューする。

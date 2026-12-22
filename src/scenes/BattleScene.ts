@@ -783,6 +783,7 @@ export class BattleScene extends Phaser.Scene {
         blocked: definition && this.cardPlayBlockReason(definition, card),
         held: heldEpTotal(this.epHold) > 0,
         paidAftershocks: this.voiceTurn.lastEnergyAftershocks,
+        peakedThisTurn: this.playerOrgasmsThisCycle > 0,
         willPeak: () => !!definition && !this.epHold?.armed && this.cardWillCausePlayerOrgasm(definition, ctx),
         hover: () => this.resolveFlavorLines(definition?.flavors?.[FLAVOR_EVENTS.Card.Hover], ctx),
         display: text => this.localizeDisplayText(text, ctx),
@@ -794,7 +795,7 @@ export class BattleScene extends Phaser.Scene {
            if (!view.enemy.isDefeated) left=Math.min(left,enemyRestLeft(view.baseX,view.hitArea,view.visual?1:.5));
          }
          return Number.isFinite(left)?left:undefined;
-       });
+       }, () => SETTINGS_STATE.language === 'ja');
     this.createSettingsButton();
     this.createEndTurnButton();
     this.createTutorialTips();

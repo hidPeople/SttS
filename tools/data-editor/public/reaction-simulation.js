@@ -100,7 +100,7 @@ export function simulation(panel,edit,view,o,show){
         s.other??='';choices(extra,'other',[{id:'',label:'なし'},...catalog.enemies]);
         extra.append(other);statuses(other,'second',enemyStatuses);
         const more=section('我慢・消費元・手札・感度',true),nums=node('div','','rx-numbers');
-        for(const [key,name] of Object.entries({armed:'我慢待機中',held:'我慢値あり',paidAftershocks:'直前の消費は絶頂余韻',empty:'山札が空',generated:'生成カードが手札にある'}))toggle(nums,key,name);
+        for(const [key,name] of Object.entries({armed:'我慢待機中',held:'我慢値あり',peakedThisTurn:'このターンに絶頂',paidAftershocks:'直前の消費は絶頂余韻',empty:'山札が空',generated:'生成カードが手札にある'}))toggle(nums,key,name);
         number(nums,'played','使用枚数');
         for(const part of catalog.parts)number(nums,part,part+'感度',0,s.levels,0,6);
         more.append(nums);

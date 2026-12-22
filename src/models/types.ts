@@ -187,6 +187,8 @@ export interface StatusApplication {
 
 export interface BattleFlavorLine {
   bubble?: ReactionBubble; // card.hover の枠。引用符は台詞、丸括弧は思考。
+  cry?: ReactionCry;
+  link?: LocalizedText;
   kind: BattleLogKind;
   text: LocalizedText;
   conditions?: ConditionDefinition[]; // 個々の抽選候補を絞るAND条件。省略時は候補に残す。
@@ -201,13 +203,18 @@ export interface BattleFlavorVariant {
 export type BattleFlavorEntry = BattleFlavorLine | BattleFlavorVariant;
 export type BattleFlavorSet = Partial<Record<BattleFlavorEvent, BattleFlavorEntry[]>>;
 
-export type ReactionBubble = 'cloud' | 'wing' | 'milk' | 'heart' | 'honey' | 'memo' | 'pant' | 'dizzy' | 'pulse';
+export type ReactionBubble = 'cloud' | 'wing' | 'milk' | 'heart' | 'honey' | 'memo' | 'pant' | 'dizzy' | 'pulse'
+  | 'splash' | 'avalanche' | 'breach' | 'overload' | 'rupture' | 'bleed' | 'nectar' | 'burst' | 'gasp';
+export type ReactionCry = 'sharp' | 'twitch' | 'double' | 'loose' | 'lean' | 'waist';
 export type ReactionFlag = PlayerState | EnemyTrait | CardCategory | 'DesperateToCum' | 'Frustrated' | 'MultipleOrgasmsTorture'
   | 'held' | 'willPeak' | 'enemyHp' | 'enemyEp' | 'selfEp' | 'hold' | 'escape' | 'charm'
-  | 'energy' | 'paidAftershocks' | 'cravingLock' | 'boundLock' | 'mouthLock' | 'connectionLock' | 'arousalLock';
+  | 'energy' | 'paidAftershocks' | 'peakedThisTurn' | 'cravingLock' | 'boundLock' | 'mouthLock' | 'connectionLock' | 'arousalLock';
 export type ReactionTable = 'idle' | 'portrait' | 'blocked' | 'exhaustion' | 'craving' | 'remedy' | 'escape' | 'focus'
   | 'damage' | 'enemyEp' | 'bothEp' | 'selfEp' | 'hold' | 'utility' | 'physiology' | 'charm';
 export interface ReactionRule {
+  pool?: string; // 同じ抽選グループの一致行をまとめる
+  cry?: ReactionCry; // しっぽを付けない輪郭
+  link?: LocalizedText; // 同じ枠を連結する続きの台詞
   when?: ReactionFlag[];
   conditions?: ConditionDefinition[];
   bubble: ReactionBubble;
