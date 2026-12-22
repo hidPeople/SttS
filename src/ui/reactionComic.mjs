@@ -147,16 +147,80 @@ export function comicOutline(id,w,h,seed,vertical,leanCry=id===4){
   return path
 }
 
-export function write(c,lines,size,ink,vertical, font, heavy=false){
+function verticalGlyphs(s){
+  return s.includes('゛') ? s.match(/[^\s゛]゛|./gu)??[] : Array.from(s)
+}
+export function reactionCells(s,vertical){
+  if(vertical)return verticalGlyphs(s).length
+  return Array.from(s).length-(s.match(/゛/g)?.length??0)/2
+}
+
+// A spacing dakuten's own font bearings vary considerably. Draw both strokes
+// relative to the cell, keeping the ink within its right and top edges.
+function dakuten(c,x,y,size,heavy){
+  c.strokeStyle=c.fillStyle
+  c.lineCap='round'
+  c.lineWidth=size*(heavy?.102:.09)
+  c.beginPath()
+  for(const dx of [-.083,.083]){
+    c.moveTo(x+(dx-.041)*size,y-.059*size)
+    c.lineTo(x+(dx+.041)*size,y+.059*size)
+  }
+  c.stroke()
+}
+
+// Animated frames and their tinted echoes share the same measured text runs.
+const markedLines=new WeakMap()
+function horizontalLine(c,lines,i,size,y,heavy,maxWidth){
+  const line=lines[i]
+  if(!line.includes('゛')){
+    if(maxWidth)c.fillText(line,0,y,maxWidth)
+    else c.fillText(line,0,y)
+    return
+  }
+  let cache=markedLines.get(lines)
+  if(!cache||cache.font!==c.font){
+    cache={font:c.font,rows:[]}
+    markedLines.set(lines,cache)
+  }
+  let layout=cache.rows[i]
+  if(!layout||layout.line!==line){
+    const runs=line.split('゛').map(text=>({text,width:text?c.measureText(text).width:0}))
+    const width=runs.reduce((sum,r)=>sum+r.width,0)+(runs.length-1)*size/2
+    layout=cache.rows[i]={line,runs,width}
+  }
+  c.save()
+  if(maxWidth&&layout.width>maxWidth)c.scale(maxWidth/layout.width,1)
+  let x=-layout.width/2
+  layout.runs.forEach(({text,width},j)=>{
+    if(j){
+      dakuten(c,x+size*.23,y-size*.3,size,heavy)
+      x+=size/2
+    }
+    if(text)c.fillText(text,x+width/2,y)
+    x+=width
+  })
+  c.restore()
+}
+
+export function write(c,lines,size,ink,vertical, font, heavy=false,classic=false){
   c.save();c.fillStyle=ink;c.textAlign='center';c.textBaseline='middle'
   c.font=(heavy?'900 ':'bold ')+size+'px '+font
-  const step=size*1.27
+  const step=size*(classic&&!vertical?1.32:1.27)
   lines.forEach((s,i)=>{
     const row=step*(i-(lines.length-1)/2)
-    if(!vertical){ c.fillText(s,0,row+size*.04);return }
-    const chars=Array.from(s)
-    chars.forEach((ch,k)=>{
+    if(!vertical){ horizontalLine(c,lines,i,size,row+(classic?0:size*.04),heavy,classic?208:undefined);return }
+    const chars=verticalGlyphs(s)
+    chars.forEach((glyph,k)=>{
       c.save();c.translate(-row,(k-(chars.length-1)/2)*size*1.035)
+      const marked=glyph!=='゛'&&glyph.endsWith('゛')
+      const ch=marked?glyph.slice(0,-1):glyph
+      if(marked){
+        dakuten(c,size*.315,-size*.38,size,heavy)
+        // Leave headroom for the marks, including above small kana.
+        c.translate(0,size*.1)
+        c.scale(1,.84)
+      }
       // One upright arch for either width, independent of the fallback font's vertical metrics.
       if('（）()'.includes(ch)){
         const y=size*('（('.includes(ch)?1:-1)
@@ -167,7 +231,7 @@ export function write(c,lines,size,ink,vertical, font, heavy=false){
       }
       if('…ー～〜―「」'.includes(ch))c.rotate(Math.PI/2)
       if('、。'.includes(ch))c.translate(size*.51,-size*.5)
-      if('ぁぃぅぇぉっゃゅょッ'.includes(ch))c.translate(size*.08,-size*.075)
+      if('ぁぃぅぇぉっゃゅょッ'.includes(ch))c.translate(size*.08,marked?0:-size*.075)
       c.fillText(ch,0,size*.04);c.restore()
     })
   })
@@ -204,7 +268,7 @@ const {surface,paint,pen,spot,spiral,GAME_FONT}=helpers
 const probe=surface(1,1)
 const speech=g.tail,vertical=g.vertical,thought=!g.speech&&!g.cry
 function fitInk(p,rows,size){
-  const extent=Math.max(...rows.map(s=>Array.from(s).length))*(vertical?1.035:1)
+  const extent=Math.max(...rows.map(s=>reactionCells(s,vertical)))*(vertical?1.035:1)
   const measure=rows.length*1.27-.26
   const hx=(vertical?measure:extent)*.5,hy=(vertical?extent:measure)*.5
   for(let i=0;i<9;i++){
@@ -228,7 +292,7 @@ function border(p,theta){
   return [a*dx,a*dy]
 }
 function fontFor(lines,across,along,max=25){
-  const count=Math.max(...lines.map(s=>Array.from(s).length))
+  const count=Math.max(...lines.map(s=>reactionCells(s,vertical)))
   return Math.min(max,along/Math.max(1,count*(vertical?1.035:1)),across/(lines.length*1.27-.24))
 }
 function manga(c,x,y,r,rot,fill,edge='#541330',open=false,bend=0){

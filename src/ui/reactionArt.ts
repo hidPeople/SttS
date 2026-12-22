@@ -1,5 +1,5 @@
 import { prepareJoin } from './reactionJoin.mjs';
-import { prepareComic, comicOutline, hasUpperLobe, write } from './reactionComic.mjs';
+import { prepareComic, comicOutline, hasUpperLobe, reactionCells, write } from './reactionComic.mjs';
 import type { ReactionFormat } from '../models/reactionShape';
 import type { ReactionBubble } from '../models/types';
 import { reactionLayout } from '../models/reactionLayout';
@@ -12,12 +12,7 @@ import {
 } from './reactionDecor';
 
 function textShape(c: Ctx, rows: string[], fs: number, ink: string,g:BubbleGeometry) {
-    if(g.vertical)return write(c,rows,fs,ink,true,GAME_FONT);
-    c.fillStyle = ink;
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.font = 'bold ' + fs + 'px ' + GAME_FONT;
-    rows.forEach((line, j) => c.fillText(line, 0, (j - (rows.length - 1) / 2) * fs * 1.32, 208));
+    write(c,rows,fs,ink,g.vertical,GAME_FONT,false,true);
 }
 
 const styles: Record<ReactionBubble, number> = {
@@ -69,7 +64,7 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
     const first=layout(text), second=format.link?layout(format.link):undefined;
     const rows=first.rows, count=Math.max(rows.length,second?.rows.length??0);
     // Break once using exactly the horizontal metrics, then size the columns.
-    const cells=Math.max(...[...rows,...second?.rows??[]].map(s=>Array.from(s).length));
+    const cells=Math.max(...[...rows,...second?.rows??[]].map(s=>reactionCells(s,true)));
     const font=Math.min(first.font,second?.font??size,format.vertical?244/(1.035*Math.max(1,cells)):size);
     const lineWidth=format.vertical?cells*font*1.035:Math.max(first.width,second?.width??0);
     const g = reactionGeometry(i,speech,count,font,lineWidth,settings,lengths,format);

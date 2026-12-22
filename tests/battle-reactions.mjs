@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import fs from 'node:fs';
-import {write} from '../src/ui/reactionComic.mjs';
+import {reactionCells,write} from '../src/ui/reactionComic.mjs';
 import ts from 'typescript';
 import {shapeHandles,projectedAxis,shapeSource,shapePreview} from '../tools/data-editor/public/reaction-shape-editor.js';
 
@@ -160,7 +160,7 @@ test('all routes have data, bilingual quotes respect line count and minimum size
 function standalone(file, dependencies) {
   if(file==='reactionArt'){
     const src=['reactionComic','reactionJoin'].map(id=>fs.readFileSync('src/ui/'+id+'.mjs','utf8')).join('\n').replace(/export function/g,'function');
-    const comic=new Function('Path2D','DOMMatrix',src+';return {prepareComic,comicOutline,hasUpperLobe,write,prepareJoin}')(dependencies.Path2D,
+    const comic=new Function('Path2D','DOMMatrix',src+';return {prepareComic,comicOutline,hasUpperLobe,reactionCells,write,prepareJoin}')(dependencies.Path2D,
       class {
         a=1;b=0;c=0;d=1;e=0;f=0;
         translate(x,y){this.e=x;this.f=y;return this}
@@ -197,6 +197,45 @@ test('all skins keep the same columns, fit the HUD and render linked cries witho
         for(const ms of [200,660,a.duration])a.draw(ms);
       }
     }
+  }
+});
+
+test('extra dakuten stay attached at line breaks and use no vertical advance or half an em horizontally',()=>{
+  const sample='ぉ゛お゛壊゛が';
+  assert.equal(reactionCells(sample,true),4);
+  assert.equal(reactionCells(sample,false),5.5);
+  const fit=max=>m.reactionLayout(sample,20,max,()=>20);
+  assert.equal(fit(110).width,110);
+  assert.deepEqual(fit(110).rows,[sample]);
+  for(let width=32;width<110;width++){
+    const {rows}=fit(width);
+    assert.equal(rows.join(''),sample);
+    assert.ok(rows.every(s=>!s.startsWith('゛')));
+  }
+  for(const heavy of [false,true]){
+    const c=fakeCanvas(),chars=[],marks=[],ys=[];
+    c.translate=(x,y)=>{if(x===0&&Math.abs(y)>3)ys.push(y)};
+    c.fillText=ch=>chars.push(ch);
+    c.moveTo=c.lineTo=(x,y)=>marks.push([x,y,c.lineWidth/2]);
+    write(c,[sample],20,'red',true,'sans-serif',heavy);
+    assert.deepEqual(chars,['ぉ','お','壊','が']);
+    assert.equal(ys.length,4);
+    assert.ok(ys.every((y,i)=>Math.abs(y-(i-1.5)*20.7)<.001));
+    assert.equal(marks.length,12);
+    assert.ok(marks.every(([x,y,r])=>x-r>0&&x+r<=10&&y-r>=-10&&y+r<0));
+  }
+});
+
+test('classic and comic horizontal text center half-width marks without remeasuring on each frame',()=>{
+  for(const classic of [false,true]){
+    const c=fakeCanvas(),runs=[],lines=['お゛お゛っ'];
+    let measured=0;
+    c.measureText=()=>{measured++;return {width:20}};
+    c.fillText=(ch,x)=>runs.push([ch,x]);
+    for(let i=0;i<2;i++)write(c,lines,20,'red',false,'sans-serif',false,classic);
+    const expected=[['お',-30],['お',0],['っ',30]];
+    assert.deepEqual(runs,[...expected,...expected]);
+    assert.equal(measured,3);
   }
 });
 

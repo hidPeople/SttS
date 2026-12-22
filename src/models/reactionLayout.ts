@@ -18,9 +18,14 @@ function penalty(a: string, b: string) {
 }
 
 export function reactionLayout(value: string, size: number, maxWidth: number, measure: (s: string) => number) {
-  const chars = Array.from(value.trim().replace(/\s+/gu, ' '));
+  // Keep a spacing dakuten with its base even at a column break. Both writing
+  // directions share the breaks selected with the horizontal half-em advance.
+  const chars = value.trim().replace(/\s+/gu, ' ').match(/[^\s゛]゛|./gu) ?? [];
   const widths = [0];
-  for (const ch of chars) widths.push(widths[widths.length - 1] + measure(ch));
+  for (const ch of chars) {
+    const width = ch.endsWith('゛') ? (ch === '゛' ? 0 : measure(ch.slice(0, -1))) + size / 2 : measure(ch);
+    widths.push(widths[widths.length - 1] + width);
+  }
   const n = chars.length, total = widths[n];
   const count = total <= maxWidth ? 1 : total <= maxWidth * 2.15 ? 2 : 3;
   let best = Infinity, rows = [value], widest = total;

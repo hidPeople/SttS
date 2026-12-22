@@ -550,8 +550,8 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       when: ['sexToy', 'orgasmCrisis'],
       bubble: 'honey',
       quotes: [
-        { en: '"...This won’t do anything♡♡ My brain’s gone to mush♡"', ja: '「…こんなこと意味ないのにっ♡♡ もうあたまバカになってる♡」', cry: 'double' },
-        { en: '(No... I’ve come so much I’m acting weird♡♡!)', ja: '（いやぁ……イきすぎてあたし変かも♡♡！）', cry: 'lean' },
+        { en: '"...This won’t do anything♡♡ My brain’s gone to mush♡"', ja: '「…こんなの意味 ないのにっ♡♡ もう… あたまバカになってる♡」', cry: 'double' },
+        { en: '(No... I’ve come so much I’m acting weird♡♡!)', ja: '（いやぁ……イきすぎて あたし変かも♡♡！）', cry: 'lean' },
       ],
     },
     {
@@ -559,7 +559,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       bubble: 'honey',
       quotes: [
         { en: '"Ngh... I should be running away♡!"', ja: '「っ…そんなことより 逃げなきゃ♡！」', cry: 'twitch' },
-        { en: '"That won’t work... I’ll just be an easy target!"', ja: '「無理だよっ……ただやられるだけじゃんか！」', cry: 'twitch' },
+        { en: '"That won’t work... I’ll just be an easy target!"', ja: '「無理だよっ……ただ やられるだけじゃんか！」', cry: 'twitch' },
         { en: '(No more...!♡ Why is this happening...?)', ja: '（もうやだぁ…！♡ なんでこんな…）', cry: 'waist' },
       ],
     },
@@ -567,7 +567,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       when: ['sexToy'],
       bubble: 'pant',
       quotes: [
-        l('"Huh? I don’t get it."', '「え、意味が分からないよ？」'),
+        l('"Huh? I don’t get it."', '「え……、意味が分からないよ？」'),
         { en: '"Tease it!? That thing!?"', ja: '「責めるの！？これを！？」', cry: 'twitch' },
         l('(Does my god have a plan?)', '（淫神さま、何か考えがあるのかな？）'),
       ],
@@ -576,7 +576,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       when: ['softBody', 'orgasmCrisis'],
       bubble: 'honey',
       quotes: [
-        { en: '"...This won’t do anything♡♡ My brain’s gone to mush♡"', ja: '「…こんなこと意味ないのにっ♡♡ もうあたまバカになってる♡」', cry: 'double' },
+        { en: '"...This won’t do anything♡♡ My brain’s gone to mush♡"', ja: '「…こんなの意味 ないのにっ♡♡ もう… あたまバカになってる♡」', cry: 'double' },
         { en: '(No... I’m so sick of this♡♡!)', ja: '（いやぁ……もうこれやなのぉ♡♡！）', cry: 'lean' },
       ],
     },
@@ -585,7 +585,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       bubble: 'honey',
       quotes: [
         { en: '"Ngh... I should be running away♡!"', ja: '「っ…そんなことより 逃げなきゃ♡！」', cry: 'twitch' },
-        { en: '"That won’t work... I’ll just be an easy target!"', ja: '「無理だよっ……ただやられるだけじゃんか！」', cry: 'twitch' },
+        { en: '"That won’t work... I’ll just be an easy target!"', ja: '「無理だよっ……ただ やられるだけじゃんか！」', cry: 'twitch' },
         { en: '(No more...!♡ Why is this happening...?)', ja: '（もうやだぁ…！♡ なんでこんな…）', cry: 'waist' },
       ],
     },
