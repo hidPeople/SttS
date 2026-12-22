@@ -18,16 +18,22 @@ export class PortraitFlash {
     return this.pulse(PLAYER_PORTRAIT_FLASH.damageColor, PLAYER_PORTRAIT_FLASH.damageFlashCount, PLAYER_PORTRAIT_FLASH.damageCycleDuration);
   }
 
-  orgasm(count: number, cycleDuration: number): Promise<void> {
+  orgasm(count: number, cycleDuration: number, skip?: AbortSignal): Promise<void> {
+    const play = () => {
+      if (skip?.aborted) return Promise.resolve();
+      const done = this.pulse(PLAYER_PORTRAIT_FLASH.orgasmColor, count, cycleDuration);
+      const cancel = this.cancelCurrent;
+      if (!skip || !cancel) return done;
+      skip.addEventListener('abort', cancel, { once: true });
+      return done.finally(() => skip.removeEventListener('abort', cancel));
+    };
     // Both the ribbon history and scene timers use simulation time. Let the
     // ribbon drive combat timing, without adding its presentation delay twice.
     if (this.epDelay > 0) {
-      this.scene.time.delayedCall(this.epDelay, () => {
-        void this.pulse(PLAYER_PORTRAIT_FLASH.orgasmColor, count, cycleDuration);
-      });
+      this.scene.time.delayedCall(this.epDelay, play);
       return Promise.resolve();
     }
-    return this.pulse(PLAYER_PORTRAIT_FLASH.orgasmColor, count, cycleDuration);
+    return play();
   }
 
   private pulse(color: number, count: number, cycleDuration: number): Promise<void> {

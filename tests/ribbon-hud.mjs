@@ -348,6 +348,19 @@ test('portrait phases use the visible ribbon clock, including a split rise, hold
  hud.destroy();
 });
 
+test('skipping EP presentation drops queued resistance and flashes without speeding up later hits',()=>{
+ const {hud,sources,tick}=fresh(()=>false,620,()=>undefined);
+ hud.peakRise(.5,{duration:760,extra:600,pass:600});tick(20);
+ hud.peakRise(0);sources.epFill.fillColor=0xffd1ea;tick(20);
+ sources.epFill.fillColor=0;
+ hud.skipEpHistory();tick(20);
+ assert.equal(hud.presentedPeak,undefined);
+ hud.peakRise(.9);tick(20);
+ for(let n=0;n<30;n++){tick(20);assert.equal(hud.presentedPeak,undefined);}
+ tick(20);assert.equal(hud.presentedPeak,.9);
+ hud.destroy();
+});
+
 test('idle compression uses live voice time, peak motion follows delayed EP, model width never changes',()=>{
  const beat={bpm:60,elapsed:380,intensity:20};
  const light=motion.idleCompression(beat);

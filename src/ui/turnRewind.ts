@@ -5,8 +5,10 @@ import { TURN_REWIND_SE } from '../data/soundEffects';
 import { beginRewindBgm } from '../platform/bgm';
 import { beginExclusiveSe } from '../platform/soundEffects';
 import { createTransitionLayer, holdNavigation, startScreen } from './navigation';
+import { isControlKeyHeld } from './gameSpeed';
 
-// se_time_ability01 lasts 1.88 s. Keep the same timing with SE muted or Ctrl held.
+// At normal speed the sweep matches se_time_ability01. The hands and wipe
+// share one clock even while Phaser is paused or restarting the battle.
 const SWEEP_MS = 1850;
 const DIM_MS = 120;
 const HAND_FADE_MS = 100;
@@ -35,7 +37,23 @@ export function playTurnRewind(scene: Phaser.Scene, restore: () => void, onRevea
   hands.append(minute, hour);
   let stoppedAt: number | undefined;
   const before = document.createElement('canvas');
-  const start = performance.now();
+  let previous = performance.now(), elapsed = 0, rushing = false;
+  let dim: Animation | undefined;
+  // Even at maximum speed leave a short fade after the hands reach their final angle.
+  const speed = () => rushing ? (stoppedAt === undefined ? 12 : 2) : isControlKeyHeld() ? 2 : 1;
+  const advance = () => {
+    const now = performance.now();
+    const rate = speed();
+    elapsed += (now - previous) * rate;
+    previous = now;
+    if (dim && dim.playbackRate !== rate) dim.playbackRate = rate;
+  };
+  layer.onpointerdown = event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    advance(); // Never multiply time spent waiting for the restored scene by the new rate.
+    rushing = true;
+  };
   // Keep rendering the final frame but freeze timers, input and tweens immediately.
   events.emit('turn-rewind-start');
   if (!fromBlack) scene.sys.pause();
@@ -48,6 +66,7 @@ export function playTurnRewind(scene: Phaser.Scene, restore: () => void, onRevea
     events.off('create', ready);
     events.off('render', sweep);
     events.off('shutdown', finish);
+    layer.onpointerdown = null;
     releaseSe?.();
     restoreBgm();
     overlay.unbind();
@@ -55,15 +74,14 @@ export function playTurnRewind(scene: Phaser.Scene, restore: () => void, onRevea
     release();
   };
   const sweep = () => {
-    const now = performance.now();
-    const elapsed = now - start;
-    if ((!fromBlack && !before.parentNode) || (stoppedAt !== undefined && now - stoppedAt >= HAND_FADE_MS)) {
+    advance();
+    if ((!fromBlack && !before.parentNode) || (stoppedAt !== undefined && elapsed - stoppedAt >= HAND_FADE_MS)) {
       finish();
       onRevealed();
       return;
     }
     if (stoppedAt !== undefined) {
-      hands.style.opacity = String(1 - (now - stoppedAt) / HAND_FADE_MS);
+      hands.style.opacity = String(1 - (elapsed - stoppedAt) / HAND_FADE_MS);
       return;
     }
     if (elapsed <= DIM_MS) return;
@@ -74,7 +92,7 @@ export function playTurnRewind(scene: Phaser.Scene, restore: () => void, onRevea
     hands.style.opacity = String(Math.min(1, (elapsed - DIM_MS) / HAND_FADE_MS));
     if (elapsed >= SWEEP_MS) {
       oldFrame.style.display = 'none';
-      stoppedAt = now;
+      stoppedAt = elapsed;
       return;
     }
     const edge = 360 + angle;
@@ -94,7 +112,8 @@ export function playTurnRewind(scene: Phaser.Scene, restore: () => void, onRevea
       before.style.cssText = 'width:100%;height:100%;filter:brightness(0.74) blur(4.5px)';
       oldFrame.append(before);
       layer.append(oldFrame, hands);
-      before.animate([{ filter: 'brightness(1) blur(0px)' }, { filter: before.style.filter }], DIM_MS);
+      dim = before.animate([{ filter: 'brightness(1) blur(0px)' }, { filter: before.style.filter }], DIM_MS);
+      if (dim) dim.playbackRate = speed();
     }
     // The intentional restart shuts down the old scene. Keep the frame until
     // the restored scene can actually render, including during asset loading.

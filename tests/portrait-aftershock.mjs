@@ -33,6 +33,7 @@ function setup(stacks,energy=3,extra=[]){
  consumeStatusWithNotice:async(owner,id,n)=>{owner.statuses.set(id,owner.statuses.get(id)-n);h.refreshPlayerPortrait();},
  pulseRelicIcons:()=>{},pulseStatusIcon:async()=>{},statusTriggerEffectsForRun:t=>t.effects,
  executeEffects:async()=>{h.player.energy--;return {messages:[]};},
+ beginSkip:()=>({close(){},wait:ms=>h.wait(ms)}),
  addFlavorEvent(){},updateHud(){},wait:async()=>{},addAftershocksAfterConsumptionFlavor(){},
  playerTrembleMotion:()=>{const p=pause();p.kind='free';motions.push(p);return p.promise;},
  breathingRecoveryMotion:()=>{const p=pause();p.kind='energy';motions.push(p);return p.promise;},pulseEnergyPanel:async()=>{}});

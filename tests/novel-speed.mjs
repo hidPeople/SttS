@@ -3,6 +3,37 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
 import EventEmitter from 'eventemitter3';
+test('battle skip consumes only the active primary click and Ctrl only ends voice waits',async()=>{
+ const source=fs.readFileSync('src/ui/presentationSkip.ts','utf8').replace(/^import .*$/gm,'').replace('export class','class');
+ const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
+ let ctrl=false, allowed=false, finished=0, removed=0;
+ const Skip=new Function('isControlKeyHeld',js+';return PresentationSkip;')(()=>ctrl);
+ const canvas=new EventTarget(),scene={events:new EventEmitter(),game:{canvas,scene:{getScenes:()=>[scene]}},
+   time:{delayedCall:()=>({remove(){removed++;}})}};
+ const click=button=>canvas.dispatchEvent(Object.assign(new Event('pointerdown',{cancelable:true}),{button}));
+ const phase=new Skip(scene,()=>allowed,false);
+ const tween=Object.assign(new EventEmitter(),{complete(){finished++;this.emit('complete');}});
+ phase.track(tween);
+ const waiting=phase.wait(90);
+ ctrl=true;scene.events.emit('preupdate');
+ assert.equal(click(0),true);
+ allowed=true;assert.equal(click(2),true);
+ assert.equal(phase.skipped,false);
+ assert.equal(click(0),false);
+ await waiting;
+ assert.equal(finished,1);assert.equal(removed,1);
+ assert.equal(click(0),true);
+ assert.equal(new Skip(scene,()=>true,true).skipped,true);
+ ctrl=false;
+ const tail=new Skip(scene,()=>true,true);
+ tail.track(tween);tween.complete();
+ ctrl=true;scene.events.emit('preupdate');
+ assert.equal(tail.skipped,true);assert.equal(finished,2);
+ assert.equal(scene.events.listenerCount('preupdate'),0);
+ new Skip(scene,()=>true,false);
+ scene.events.emit('shutdown');assert.equal(click(0),true);
+});
+
 test('button skip and Ctrl share 2x speed without stacking and release cleanly',()=>{
  const source=fs.readFileSync('src/ui/gameSpeed.ts','utf8').replace(/export /g,'');
  const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.ESNext}}).outputText.replace('export {};','');

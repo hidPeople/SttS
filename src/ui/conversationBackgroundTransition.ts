@@ -40,7 +40,7 @@ export function transitionConversationBackground(
   config: ConversationBackgroundTransition, complete: () => void,
   onRewind?: (cue: { rate: number; offset: number }) => void,
   exchanging = true,
-): { cancel: () => void; skipMotion: () => void } {
+): { cancel: () => void; finish: () => void; skipMotion: () => void } {
   const options = backgroundTransitionSettings(config);
   const state = { progress: 0 };
   let tween: Phaser.Tweens.Tween | undefined;
@@ -192,11 +192,16 @@ export function transitionConversationBackground(
     overlay?.destroy(); previous.destroy(); next.setAlpha(1).setVisible(true);
   };
   draw();
-  tween = scene.tweens.add({ targets: state, progress: 1, duration: Math.max(1, totalDuration), ease: 'Linear', onUpdate: draw, onComplete: () => { cleanup(); complete(); } });
-  return { cancel: cleanup, skipMotion() {
+  const finish = () => {
+    if (finished) return;
+    cleanup();
+    complete();
+  };
+  tween = scene.tweens.add({ targets: state, progress: 1, duration: Math.max(1, totalDuration), ease: 'Linear', onUpdate: draw, onComplete: finish });
+  return { cancel: cleanup, finish, skipMotion() {
     if (finished) return;
     skipping = true;
-    if (!exchanging) { cleanup(); complete(); }
+    if (!exchanging) finish();
     else draw();
   } };
 }

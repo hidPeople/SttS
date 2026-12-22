@@ -42,6 +42,18 @@ function setup(t) {
   return {inspector,scene,card,pointer,down,tick,release,key,uses:()=>uses,closed:()=>closed,disable:()=>{enabled=false;}};
 }
 
+test('holding or repeating Ctrl during a primary card press does not cancel play',t=>{
+  const h=setup(t);
+  h.key('Control');
+  h.pointer.event={ctrlKey:true,buttons:1};
+  h.pointer.leftButtonDown=()=>false;
+  h.down();h.key('Control');h.tick(25);h.release();
+  assert.equal(h.uses(),1);
+  h.pointer.event={ctrlKey:true,buttons:0};
+  h.down();h.tick(40);h.release();
+  assert.equal(h.uses(),1);
+});
+
 test('closing an inventory cancels an unfinished hold and detaches the scene listeners',t=>{
  const h=setup(t);h.down();h.tick(config.progressStartMs);
  h.inspector.dispose();
@@ -134,7 +146,7 @@ test('scene shutdown destroys inspection without restoring hover on a dead scene
 });
 test('leaving card, input locks and key input cancel pending holds without playing',t=>{
  const h=setup(t);h.down();h.card.emit('pointerout');h.tick(config.openMs);h.release();assert.equal(h.inspector.active,false);assert.equal(h.uses(),0);
- h.down();h.key('Control');h.tick(config.openMs*2);h.release();assert.equal(h.uses(),0);
+ h.down();h.key('Shift');h.tick(config.openMs*2);h.release();assert.equal(h.uses(),0);
  h.down();h.disable();h.tick(config.openMs*3);assert.equal(h.inspector.active,false);
  h.scene.events.emit('shutdown');assert.equal(h.scene.events.listenerCount('postupdate'),0);assert.equal(h.scene.input.listenerCount('pointerup'),0);
 });

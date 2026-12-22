@@ -47,20 +47,20 @@ test('selection keeps the exact thumbnail crop and full overlay during blackout'
   }
 });
 
-test('rewind captures once before restart and uncovers the new scene counterclockwise on real time',()=>{
+test('rewind captures once and keeps the clock and reveal in sync at normal, Ctrl and click speed',()=>{
   const {api,scene,calls}=setup();
   const file=fs.readFileSync('src/ui/turnRewind.ts','utf8');
   const source=ts.createSourceFile('turnRewind.ts',file,ts.ScriptTarget.Latest,true);
   const logic=source.statements.filter(n=>!ts.isImportDeclaration(n)).map(n=>n.getText(source)).join('\n');
   const script=ts.transpileModule(logic,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
-  let now=0;
+  let now=0,ctrl=false;
   const element=()=>({style:{},children:[],append(...children){
     for(const child of children){child.parentNode=this;this.children.push(child);}
   }});
   const layer={...element(),remove(){calls.push('remove')}};
   const surface={style:{},getContext:()=>({drawImage:src=>calls.push(src)}),animate(){}};
   const deps={exports:{},performance:{now:()=>now},document:{createElement:tag=>tag==='canvas'?surface:element()},
-    minuteUrl:'minute.png',hourUrl:'hour.png',
+    minuteUrl:'minute.png',hourUrl:'hour.png',isControlKeyHeld:()=>ctrl,
     holdNavigation:api.holdNavigation,createTransitionLayer:()=>({layer,unbind(){calls.push('unbind')}}),
     TURN_REWIND_SE:'cue',beginExclusiveSe:cue=>{calls.push(cue);return ()=>calls.push('resume SE')},
     beginRewindBgm:()=>{calls.push('muffle');return ()=>calls.push('normal')}};
@@ -124,6 +124,23 @@ test('rewind captures once before restart and uncovers the new scene countercloc
   now+=100; events.emit('render');
   assert.equal(calls.at(-1),'resume base');
   assert.equal(api.isNavigationInProgress(game),false);
+
+  ctrl=true;
+  layer.children.length=0;
+  rewind(scene,()=>assert.fail('second restore'),()=>calls.push('accelerated'),true);
+  const [fastFrame,fastHands]=layer.children;
+  now+=(120+(1850-120)/2)/2; events.emit('render');
+  assert.match(fastFrame.style.maskImage,/black 179deg/);
+  ctrl=false;
+  layer.onpointerdown({button:0,preventDefault(){}});
+  now+=40; events.emit('render');
+  assert.ok(fastFrame.style.display!=='none');
+  assert.match(fastHands.children[0].style.transform,/rotate\(-279/);
+  now+=40; events.emit('render');
+  assert.match(fastHands.children[0].style.transform,/rotate\(-360deg\)/);
+  now+=100; events.emit('render');
+  assert.equal(calls.at(-1),'accelerated');
+  assert.equal(layer.onpointerdown,null);
 });
 
 test('initial title holds black for the button paint, reveals from the sigil and releases the cover',()=>{

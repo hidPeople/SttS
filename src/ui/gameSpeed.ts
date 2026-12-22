@@ -3,8 +3,8 @@ import type Phaser from 'phaser';
 const sceneFastForward = new WeakSet<Phaser.Scene>();
 // Physical Ctrl state belongs to the game, not to a transient conversation/Tip.
 const heldControlKeys = new Set<string>();
-export function isControlKeyHeld(codes: readonly string[]): boolean {
-  return codes.some(code => heldControlKeys.has(code));
+export function isControlKeyHeld(codes?: readonly string[]): boolean {
+  return codes ? codes.some(code => heldControlKeys.has(code)) : heldControlKeys.size > 0;
 }
 /** Button-driven novel skip shares the Ctrl multiplier; callers release on stop/dispose. */
 export function setSceneFastForward(scene: Phaser.Scene, active: boolean): void {

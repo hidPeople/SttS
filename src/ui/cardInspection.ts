@@ -68,7 +68,10 @@ export class CardInspection {
   private update = (): void => {
     const press = this.press;
     if (!press) return;
-    if (!press.object.active || !press.enabled() || !press.pointer.leftButtonDown()) {
+    // Phaser may map Ctrl+primary to secondary even when the physical button is still down.
+    const mouse = press.pointer.event as MouseEvent | undefined;
+    const ctrlPrimary = mouse?.ctrlKey && (mouse.buttons & 1) !== 0;
+    if (!press.object.active || !press.enabled() || (!press.pointer.leftButtonDown() && !ctrlPrimary)) {
       this.cancelPress(); return;
     }
     const elapsed = performance.now() - press.started;
@@ -124,6 +127,7 @@ export class CardInspection {
   }
 
   private keyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Control' && !this.active) return;
     this.cancelPress();
     if (!this.active) return;
     event.preventDefault();

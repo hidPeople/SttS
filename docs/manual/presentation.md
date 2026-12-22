@@ -289,6 +289,11 @@ Extraのイベント一覧は`CONVERSATION_EVENTS`を先に表示し、縮小サ
 
 ## 会話操作・時間
 
+- Ctrlを押している間も手札をクリックして使用できます。早送り中はボイスに合わせた快感値の上昇待ちと追加点滅を省き、通常の点滅は早送りします。
+- 上昇待ち・通常点滅・追加点滅の途中で画面を左クリックすると、その演出を終了します。絶頂余韻の消費中は、残りの消費をエナジーの許す限り一度に処理します。
+- ノベルの画面切り替え中に左クリックすると、そのページの本文まで表示します。次のページに進むにはもう一度クリックします。
+- 巻き戻しと戦闘やり直しの時計はCtrlで2倍速、左クリックで残りの回転を最速で進めます。
+
 ページの`showWhen`で表示対象を絞る場合、ページ番号・総ページ数・ログ・終了判定は絞り込み後の配列に統一します。ノベルセーブは判定用ターンと表示中のページ位置を保持します。設定と一覧再生の扱いは[ページ表示条件](events.md#ページ表示条件)を参照してください。
 
 [conversations.ts](../../src/data/conversations.ts) のCONVERSATION_WINDOW.openDuration / closeDuration / backgroundDimDuration、NOVEL_PRESENTATION.fadeInDuration / fadeOutDurationは必須のms設定です。

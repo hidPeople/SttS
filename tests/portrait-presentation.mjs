@@ -82,6 +82,24 @@ test('damage pulses preserve image detail and opacity, return to original tint, 
   assert.equal(body.tintTopLeft, 0xeefaff); assert.equal(body.alpha, 0.8);
 });
 
+test('skipping a flash cancels both queued and active portrait pulses', async () => {
+  const { PortraitFlash } = runtime(), { scene, tweens } = sceneMock();
+  const body = new Display();
+  let fire;
+  scene.time = { delayedCall(ms, callback) { fire=callback; } };
+  const flash = new PortraitFlash(scene,body,620);
+  const queued = new AbortController();
+  await flash.orgasm(5,160,queued.signal);
+  queued.abort(); await fire();
+  assert.equal(tweens.length,0);
+  const active = new AbortController();
+  await flash.orgasm(5,160,active.signal);
+  const done = fire();
+  assert.equal(tweens.length,1);
+  active.abort(); await done;
+  assert.equal(body.tintTopLeft,0xffffff);
+});
+
 test('portrait pulses wait for the visible EP frame without delaying damage resolution', async () => {
   const { PortraitFlash, PLAYER_PORTRAIT_FLASH: config } = runtime(), { scene, tweens } = sceneMock();
   const body = new Display();

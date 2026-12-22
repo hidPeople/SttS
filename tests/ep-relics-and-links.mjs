@@ -9,6 +9,7 @@ const m = {};
 try {
   Object.assign(m, await server.ssrLoadModule('/src/data/voices.ts'));
   Object.assign(m, await server.ssrLoadModule('/src/models/peakTiming.ts'));
+  Object.assign(m, await server.ssrLoadModule('/src/ui/gameSpeed.ts'));
   for (const name of ['data/soundEffects', 'data/flavorCatalog', 'data/epPresentation', 'models/passiveEffects', 'models/damageTrace', 'models/orgasmPresentation', 'models/Deck', 'models/comboRules', 'models/portraitOverlay', 'models/Combatants', 'models/types', 'models/localization', 'models/gameText', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/statusConsumption', 'models/relicRules', 'models/cardDescription', 'data/cards', 'data/relics', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders', 'data/bodyParts']) Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
 } finally { await server.close(); }
 const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, CARD_DEFINITIONS, STATUS_DESCRIPTIONS, EFFECT_TIMINGS, FLAVOR_EVENTS, StatusRuntime, effect: makeEffect } = m;
@@ -16,7 +17,7 @@ const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('..
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['showHealNumber', 'effectAmount', 'intentPlayerEpDamagePreview', 'intentEffectTotal', 'presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'applyExclusiveStatus', 'highestStatusInGroup', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'finalEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
 const methods = [...names, 'addEpDamageBattleLog', 'startPlayerTurnRecovery', 'armEpHold', 'refreshEpHold', 'nextPlayerEpRecoveryValue', 'playerOrgasmRecoveryValueAfterReserveEffects',
-  'setPlayerEpReserveValue', 'statusEffectAmount', 'registerPlayerOrgasmInCycle', 'resolveFlavorLines', 'flashPlayerPeak'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
+  'setPlayerEpReserveValue', 'statusEffectAmount', 'registerPlayerOrgasmInCycle', 'resolveFlavorLines', 'flashPlayerPeak', 'animateEpFillTo'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const motionServer = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const { EpHeartBudget } = await motionServer.ssrLoadModule('/src/models/epHeartMotion.ts');
@@ -212,6 +213,7 @@ function fresh(relics = []) {
   s.sys = { isActive: () => true };
   for (const name of ['updateHud', 'addFlavorEvent', 'addGlobalFlavorEvent', 'addRandomAmountFlavors', 'addPlayerEpDamageQuote', 'addEpDamageBattleLog', 'runEnemyDamagedHooks', 'playerEpDamageMotion', 'enemyEpDamageMotion', 'refreshHandCardUsabilities', 'refreshPlayerPortrait', 'healingEffect', 'showHealNumber', 'showEnergyRecoveryBlocked', 'addAftershocksAfterConsumptionFlavor']) s[name] = () => {};
   for (const name of ['wait', 'pulseRelicIcons', 'pulseStatusIcon', 'runStatusTriggerVisuals', 'animateEpFillTo', 'recordPlayerEpDamage', 'spreadStatusesForCard', 'runEnemyReactionsForPlayerSelfEpDamage', 'notifyAutomaticStatusChanges']) s[name] = async () => {};
+  s.beginSkip = () => ({ close() {}, skipOnControl() {}, wait: ms => s.wait(ms) });
   s.beginPlayerPortraitFactor = () => () => {};
   s.protectEpFillTween = () => () => {};
   s.enemyEpAttackMotion = () => () => {};
@@ -684,6 +686,58 @@ test('marathon consumes extra Aftershocks per energy including the final partial
   assert.deepEqual(pulses, ['marathonRunner', 'marathonRunner'], 'free consumption does not activate the bonus');
 });
 
+
+test('Ctrl omits only voice delays, click settles rise, regular flash or extension once', async () => {
+  for (const mode of ['normal', 'ctrl', 'clickRise', 'clickFlash', 'clickExtra']) {
+    const env = { ...deps, isControlKeyHeld: () => mode === 'ctrl', EP_HEART_EFFECT: { travelDuration: 620 } };
+    const Peak = new Function(...Object.keys(env), code + ';return Harness;')(...Object.values(env));
+    const s = new Peak(), hit = Symbol(), counts = [];
+    let tween, stopped = 0, flushed = 0;
+    s.voice = { peakTiming: () => ({start:2100,end:4000}) };
+    s.playerEffectiveMaxEp = () => 10;
+    s.playerBars = { epFill: {displayWidth:20}, ribbon: {peakRise(){}, skipEpHistory(){flushed++;}, startOverflow: () => () => stopped++} };
+    s.tweens = {killTweensOf(){}, add: config => tween = config};
+    s.beginSkip = () => ({skipped:false, close(){}, skipOnControl(){}, track(t){
+      if(mode==='clickRise'){this.skipped=true;t.onComplete();}
+    }});
+    const fill = s.animateEpFillTo(s.playerBars,10,10,'player',320,false,undefined,hit);
+    tween.onComplete();
+    assert.equal(tween.duration,mode==='ctrl'?160:1480);
+    if(mode!=='clickRise') tween.onComplete();
+    await fill;
+    assert.equal(s.playerBars.epFill.displayWidth,100);
+    assert.equal(s.playerOrgasmBarOverride,false);
+    s.voice.peakTiming = () => ({start:0,end:4000});
+    s.playerPortraitFlash = {orgasm(){}};
+    s.animatePlayerEpReserveTo = () => {};
+    s.flashEpFill = (_,count,step,skip) => {
+      counts.push(count);
+      if (mode==='clickFlash' || (mode==='clickExtra' && count===1)) skip.skipped=true;
+    };
+    await s.flashPlayerPeak(1,0,hit);
+    assert.equal(counts[0],5);
+    assert.equal(counts.length,mode==='normal'||mode==='clickRise'?1+m.PEAK_TIMING.extraCycles:mode==='clickExtra'?2:1);
+    assert.equal(stopped,1);
+    assert.equal(flushed,mode.startsWith('click')?1:0);
+  }
+});
+
+test('skipping Aftershocks finishes every affordable batch with relic bonuses and resumes the base once', async () => {
+  const s = fresh(['marathonRunner']);
+  s.player.statuses.set('Aftershocks', 9); s.player.energy = 2;
+  const events = [];
+  s.voiceTurn = { paid: 0 };
+  s.voice = { holdBase() { return () => events.push('resume'); }, play() { events.push('breath'); } };
+  s.beginSkip = () => ({ skipped: false, wait() { assert.ok(this.skipped); }, close() { events.push('close'); } });
+  s.runStatusTriggerVisuals = async (_, skip) => { events.push('click'); skip.skipped = true; };
+  s.consumeStatusWithNotice = async (owner, status, count) => owner.consumeStatus(status, count);
+  const definition = STATUS_DESCRIPTIONS.Aftershocks, trigger = definition.triggers.find(t => t.consumeRule === 'allWhileEnergy');
+  await s.executeStatusTriggerEffects({ status: 'Aftershocks', owner: s.player, definition, trigger });
+  assert.deepEqual(events, ['click', 'close', 'resume']);
+  assert.equal(s.player.energy, 0);
+  assert.equal(s.voiceTurn.paid, 2);
+  assert.equal(s.player.statuses.get('Aftershocks'), 2);
+});
 
 test('actual regular and continuous orgasm coordinators run leg-day at the HP hit and preserve skipped yoga intervals', async () => {
   const s = fresh(['neverSkipPussyDay', 'extremeYoga', 'contractSigil']); s.enemy.addStatus('InsertV');

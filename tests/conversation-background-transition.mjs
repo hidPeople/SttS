@@ -75,6 +75,15 @@ test('all transitions keep the previous image until completion and dispose their
     assert.equal(h.next.mask,undefined);assert.equal(h.textures.size,0);assert.ok(h.nodes.every(n=>!n.active));assert.equal(h.completions,1);
   }
 });
+test('finishing a transition on click reveals the next frame exactly once', () => {
+  for (const type of ['rewind','faint','radial','flash','pageTurn']) {
+    const h=harness(type);
+    h.handle.finish();h.handle.finish();h.tweens[0].onComplete();
+    assert.equal(h.completions,1);
+    assert.equal(h.previous.active,false);assert.equal(h.next.visible,true);assert.equal(h.next.alpha,1);
+    assert.equal(h.next.mask,undefined);assert.equal(h.textures.size,0);
+  }
+});
 test('crossfade reveals the opaque new image beneath the old one without an overlay', () => {
   const h = harness('crossfade');
   const t = h.tweens[0];

@@ -26,6 +26,7 @@ function fresh() {
  h.modifiedPlayerEpDamage=x=>x; h.resolvePlayerEpDamageParts=()=>['C'];
  h.enemyEpAttackMotion=()=>()=>{}; h.playerEffectY=()=>200;
  h.nextPlayerEpRecoveryValue=()=>0; h.playerOrgasmRecoveryValueAfterReserveEffects=x=>x; h.playerEffectiveMaxEp=()=>10;
+ h.beginSkip=()=>({close(){},skipOnControl(){}});
  h.playerPortraitFlash={orgasm:async()=>{}};
  return h;
 }

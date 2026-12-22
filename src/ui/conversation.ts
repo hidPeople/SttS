@@ -144,6 +144,13 @@ export class ConversationWindow {
         this.setPlaybackMode('off');
         return stopped;
       },
+      skipTransition: () => {
+        if (this.log || (!this.backgroundTransition && !this.textWait)) return false;
+        this.textWait = 0;
+        this.backgroundTransition?.finish();
+        this.syncPageWindow();
+        return true;
+      },
       action: action => this.action(action),
       skip: () => { if (!this.epilogue && !this.hidden && !this.log) this.next(); },
       scrollLog: delta => { if (!this.log) return false; this.log.scroll(delta); return true; },

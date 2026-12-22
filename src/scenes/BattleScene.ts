@@ -10,6 +10,8 @@ import { closeMenuPage, openMenuPage } from '../ui/menuPage';
 import { openMenuConfirmation } from '../ui/menuConfirmation';
 import { isNavigationInProgress, startScreen } from '../ui/navigation';
 import { playTurnRewind, retryWithRewind } from '../ui/turnRewind';
+import { PresentationSkip } from '../ui/presentationSkip';
+import { isControlKeyHeld } from '../ui/gameSpeed';
 import { playSe, repeatSe, loopIntentSe, type IntentSoundHistory } from '../platform/soundEffects';
 import { BLOCK_SOUND_GAP_MS, SE_MIX, ENEMY_SELECTION_SOUNDS, REPEAT_INTENT_UNTIL_APPLIED, STATUS_TRIGGER_SOUNDS, STATUS_REMOVAL_SOUNDS, impactSound, intentAttackSound, intentSound } from '../data/soundEffects';
 import { passiveCardEpBonus } from '../models/passiveEffects';
@@ -360,6 +362,8 @@ export class BattleScene extends Phaser.Scene {
   private resumeState?: BattleSceneSaveState;
   private turnHistory!: BattleTurnHistory;
   private rewinding = false;
+  private readonly beginSkip = (voiceWait = false) => new PresentationSkip(this,
+    () => !this.rewinding && !this.conversation && !this.isModalOpen() && !this.logHistoryMode, voiceWait);
   private retryRewind = false;
   private rngState = 1;
   private readonly battleRandom = (): number => {
@@ -3837,6 +3841,7 @@ export class BattleScene extends Phaser.Scene {
 
     if (entry.trigger.consumeRule === 'allWhileEnergy') {
       const resumeBase = entry.status === 'Aftershocks' ? this.voice?.holdBase() : undefined;
+      const skip = entry.status === 'Aftershocks' ? this.beginSkip() : undefined;
       try {
         let consumedStacks = 0;
         const freeStacks = Math.min(statusInitialFreeStacks(entry.trigger), entry.owner.statuses.get(entry.status) ?? 0);
@@ -3844,7 +3849,7 @@ export class BattleScene extends Phaser.Scene {
           await this.consumeStatusWithNotice(entry.owner, entry.status, freeStacks);
           consumedStacks += freeStacks;
           this.updateHud();
-          await this.runStatusTriggerVisuals({ visuals: entry.trigger.initialVisuals });
+          if (!skip?.skipped) await this.runStatusTriggerVisuals({ visuals: entry.trigger.initialVisuals }, skip);
         }
         const batchSize = statusStacksPerEnergy(entry.trigger, relicStatusConsumptionBonus(this.player, entry.status));
         while (this.player.energy > 0 && entry.owner.hasStatus(entry.status)) {
@@ -3855,11 +3860,11 @@ export class BattleScene extends Phaser.Scene {
             const bonus = Math.max(0, Math.floor(RELIC_DEFINITIONS[id]?.statusConsumptionBonus?.[entry.status] ?? 0));
             if (extra > 0 && bonus > 0) { activated.push(id); extra -= bonus; }
           }
-          this.pulseRelicIcons(activated);
+          if (!skip?.skipped) this.pulseRelicIcons(activated);
           await this.consumeStatusWithNotice(entry.owner, entry.status, consumed);
           consumedStacks += consumed;
           const energyBefore = this.player.energy;
-          await this.pulseStatusIcon(entry.owner, entry.status);
+          if (!skip?.skipped) await this.pulseStatusIcon(entry.owner, entry.status, skip);
           const result = await this.executeEffects(this.statusTriggerEffectsForRun(entry.trigger, options), this.battleEventContext({
             source: 'status',
             sourceName: this.statusDisplayName(entry.status),
@@ -3877,17 +3882,19 @@ export class BattleScene extends Phaser.Scene {
           let finishBreath: (() => void) | undefined;
           if (this.voice && entry.status === 'Aftershocks' && this.player.energy < energyBefore) {
             this.voiceTurn.paid++;
-            finishBreath = this.voice.play('breath');
+            if (!skip?.skipped) finishBreath = this.voice.play('breath');
           }
-          await this.runStatusTriggerVisuals(entry.trigger);
+          if (!skip?.skipped) await this.runStatusTriggerVisuals(entry.trigger, skip);
           finishBreath?.();
-          await this.wait(90);
+          if (skip) await skip.wait(90);
+          else await this.wait(90);
         }
         if (entry.status === 'Aftershocks' && consumedStacks > 0) {
           this.addAftershocksAfterConsumptionFlavor(entry.owner.statuses.get(entry.status) ?? 0);
         }
         return messages;
       } finally {
+        skip?.close();
         resumeBase?.();
       }
     }
@@ -3989,9 +3996,9 @@ export class BattleScene extends Phaser.Scene {
     return changed ? [status] : [];
   }
 
-  private async runStatusTriggerVisuals(trigger: Pick<StatusTriggerDefinition, 'visuals'>): Promise<void> {
+  private async runStatusTriggerVisuals(trigger: Pick<StatusTriggerDefinition, 'visuals'>, skip?: PresentationSkip): Promise<void> {
     if (trigger.visuals?.includes('playerTremble')) {
-      await this.playerTrembleMotion();
+      await this.playerTrembleMotion(undefined, undefined, undefined, skip);
     }
     if (trigger.visuals?.includes('faintedDrop')) {
       await this.syncPlayerFaintedPose(true);
@@ -3999,8 +4006,8 @@ export class BattleScene extends Phaser.Scene {
 
     if (trigger.visuals?.includes('breathAndEnergyPulse')) {
       await Promise.all([
-        this.breathingRecoveryMotion(),
-        this.pulseEnergyPanel(),
+        this.breathingRecoveryMotion(skip),
+        this.pulseEnergyPanel(skip),
       ]);
     }
   }
@@ -6625,22 +6632,28 @@ export class BattleScene extends Phaser.Scene {
     const cycles = lastHit ? ORGASM_BASE_FLASH_COUNT : count;
     const duration = cycles * ORGASM_FLASH_CYCLE_DURATION;
     const stopOverflow = this.playerBars.ribbon.startOverflow(duration, lastHit ? 'last' : 'once');
+    const skip = this.beginSkip();
     try {
       await Promise.all([
-        this.playerPortraitFlash.orgasm(cycles, ORGASM_FLASH_CYCLE_DURATION),
-        this.flashEpFill(this.playerBars, cycles),
-        this.animatePlayerEpReserveTo(recovery, this.playerEffectiveMaxEp(), duration),
+        this.playerPortraitFlash.orgasm(cycles, ORGASM_FLASH_CYCLE_DURATION, skip.signal),
+        this.flashEpFill(this.playerBars, cycles, undefined, skip),
+        this.animatePlayerEpReserveTo(recovery, this.playerEffectiveMaxEp(), duration, skip),
       ]);
-      if (!lastHit || !this.voice) return;
-      for (let n = 1; ; n++) {
+      if (!lastHit || !this.voice || skip.skipped || isControlKeyHeld()) return;
+      skip.skipOnControl();
+      for (let n = 1; !skip.skipped; n++) {
         const cycle = extraPeakCycle(n, ORGASM_FLASH_CYCLE_DURATION, this.voice.peakTiming(lastHit), EP_HEART_EFFECT.travelDuration);
         if (!cycle) break;
         await Promise.all([
-          this.playerPortraitFlash.orgasm(1, cycle),
-          this.flashEpFill(this.playerBars, 1, cycle / 2),
+          this.playerPortraitFlash.orgasm(1, cycle, skip.signal),
+          this.flashEpFill(this.playerBars, 1, cycle / 2, skip),
         ]);
       }
-    } finally { stopOverflow?.(); }
+    } finally {
+      skip.close();
+      stopOverflow?.();
+      if (skip.skipped) this.playerBars.ribbon.skipEpHistory();
+    }
   }
 
   private async resolveRegularPlayerOrgasm(
@@ -7687,9 +7700,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** HP-hit movement only: no flash, damage or HPdamage portrait factor. */
-  private playerTrembleMotion(distance = 12, duration = 55, repeat = 4): Promise<void> {
+  private playerTrembleMotion(distance = 12, duration = 55, repeat = 4, skip?: PresentationSkip): Promise<void> {
     return new Promise(resolve => {
-      this.tweens.add({
+      const tween = this.tweens.add({
         targets: this.playerArea,
         x: this.playerArea.x - distance,
         duration,
@@ -7701,6 +7714,7 @@ export class BattleScene extends Phaser.Scene {
         },
         onStop: () => resolve(),
       });
+      skip?.track(tween);
     });
   }
 
@@ -8105,7 +8119,7 @@ export class BattleScene extends Phaser.Scene {
       : this.enemyOrgasmBarOverride || this.enemyEpFillProtectionCount > 0;
   }
 
-  private flashEpFill(bars: HudBars, flashCount = ORGASM_BASE_FLASH_COUNT, step = ORGASM_FLASH_STEP_DURATION): Promise<void> {
+  private flashEpFill(bars: HudBars, flashCount = ORGASM_BASE_FLASH_COUNT, step = ORGASM_FLASH_STEP_DURATION, skip?: PresentationSkip): Promise<void> {
     const releaseProtection = this.protectEpFillTween(bars);
     this.tweens.killTweensOf(bars.epFill);
     bars.epFill.setFillStyle(0xffd1ea);
@@ -8126,7 +8140,7 @@ export class BattleScene extends Phaser.Scene {
         resolve();
       };
 
-      this.tweens.add({
+      const tween = this.tweens.add({
         targets: bars.epFill,
         alpha: 0.35,
         duration: step,
@@ -8136,6 +8150,7 @@ export class BattleScene extends Phaser.Scene {
         onComplete: settle,
         onStop: settle,
       });
+      skip?.track(tween);
     });
   }
 
@@ -8169,7 +8184,7 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private animatePlayerEpReserveTo(value: number, maxEp: number, duration: number): Promise<void> {
+  private animatePlayerEpReserveTo(value: number, maxEp: number, duration: number, skip?: PresentationSkip): Promise<void> {
     this.playerEpReserveOverride = true;
     this.playerEpReserveValue = Phaser.Math.Clamp(value, 0, maxEp);
     this.refreshPlayerPortrait();
@@ -8188,7 +8203,7 @@ export class BattleScene extends Phaser.Scene {
         resolve();
       };
 
-      this.tweens.add({
+      const tween = this.tweens.add({
         targets: state,
         width: targetWidth,
         duration,
@@ -8197,6 +8212,7 @@ export class BattleScene extends Phaser.Scene {
         onComplete: settle,
         onStop: settle,
       });
+      skip?.track(tween);
     });
   }
 
@@ -8286,14 +8302,22 @@ export class BattleScene extends Phaser.Scene {
           onUpdate: (tween: Phaser.Tweens.Tween) => bars.ribbon.peakRise(tween.data[0].progress, 'head'),
           onStop: settle,
           onComplete: () => {
-            const untilCore = this.voice?.peakTiming(peakHit)?.start ?? 0;
+            const untilCore = isControlKeyHeld() ? 0 : this.voice?.peakTiming(peakHit)?.start ?? 0;
             const tail = peakRiseTail(duration / 2, untilCore, EP_HEART_EFFECT.travelDuration);
-            this.tweens.add({
+            const skip = tail.extra > 0 ? this.beginSkip(true) : undefined;
+            const tween = this.tweens.add({
               targets: bars.epFill, displayWidth: targetWidth,
               duration: tail.duration, ease: tail.ease,
               onUpdate: (tween: Phaser.Tweens.Tween) => bars.ribbon.peakRise(tween.data[0].progress, tail),
-              onComplete: settle, onStop: settle,
+              onComplete: () => {
+                bars.epFill.displayWidth = targetWidth;
+                if (skip?.skipped) bars.ribbon.skipEpHistory();
+                skip?.close();
+                settle();
+              },
+              onStop: () => { skip?.close(); settle(); },
             });
+            skip?.track(tween);
           },
         });
         return;
@@ -8622,13 +8646,13 @@ export class BattleScene extends Phaser.Scene {
     };
   }
 
-  private breathingRecoveryMotion(): Promise<void> {
+  private breathingRecoveryMotion(skip?: PresentationSkip): Promise<void> {
     this.tweens.killTweensOf(this.playerArea);
     const baseY = this.playerVisualY();
     this.playerArea.setY(baseY);
 
     return new Promise((resolve) => {
-      this.tweens.add({
+      const tween = this.tweens.add({
         targets: this.playerArea,
         y: baseY + 16,
         duration: 300,
@@ -8639,16 +8663,17 @@ export class BattleScene extends Phaser.Scene {
           resolve();
         },
       });
+      skip?.track(tween);
     });
   }
 
-  private pulseEnergyPanel(): Promise<void> {
+  private pulseEnergyPanel(skip?: PresentationSkip): Promise<void> {
     this.tweens.killTweensOf(this.energyPanel);
     this.energyPanel.setScale(logical(1));
     this.energyPanel.setStrokeStyle(4, 0x63e68a, 1);
 
     return new Promise((resolve) => {
-      this.tweens.add({
+      const tween = this.tweens.add({
         targets: this.energyPanel,
         scale: logical(1.07),
         duration: 170,
@@ -8661,6 +8686,7 @@ export class BattleScene extends Phaser.Scene {
           resolve();
         },
       });
+      skip?.track(tween);
     });
   }
 
@@ -8672,7 +8698,7 @@ export class BattleScene extends Phaser.Scene {
     }));
   }
 
-  private async pulseStatusIcon(owner: Player | Enemy, status: StatusEffect): Promise<void> {
+  private async pulseStatusIcon(owner: Player | Enemy, status: StatusEffect, skip?: PresentationSkip): Promise<void> {
     if (this.orgasmPresentation && !this.orgasmPresentation.first(owner, 'pulse:' + status)) return;
     let iconContainer: Phaser.GameObjects.Container | undefined;
     if (owner instanceof Enemy) {
@@ -8696,10 +8722,10 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    await this.pulseIconContainer(iconContainer);
+    await this.pulseIconContainer(iconContainer, skip);
   }
 
-  private pulseIconContainer(icon: Phaser.GameObjects.Container): Promise<void> {
+  private pulseIconContainer(icon: Phaser.GameObjects.Container, skip?: PresentationSkip): Promise<void> {
     const activePulse = icon.getData('activePulse') as Promise<void> | undefined;
     if (activePulse) return activePulse;
     const pulse = new Promise<void>(resolve => {
@@ -8717,6 +8743,7 @@ export class BattleScene extends Phaser.Scene {
       });
       const cancel = () => { tween.stop(); if (!this.rewinding) resolve(); };
       icon.once('destroy', cancel);
+      skip?.track(tween);
     });
     icon.setData('activePulse', pulse);
     return pulse;

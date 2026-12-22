@@ -14,6 +14,7 @@ export class ConversationControls {
   constructor(private scene: Phaser.Scene, private host: {
     enabled: () => boolean;
     interaction?: () => boolean | void;
+    skipTransition?: () => boolean;
     owns: (object: Phaser.GameObjects.GameObject) => boolean;
     action: (action: NovelAction) => void;
     skip: () => void;
@@ -42,7 +43,13 @@ export class ConversationControls {
   private pointerDown = (event: PointerEvent): void => {
     this.stopClicks.delete(event.button);
     const enabled = this.enabled();
-    if (this.interaction() && enabled) this.stopClicks.add(event.button);
+    const stopped = this.interaction();
+    if (!enabled) return;
+    const skipped = event.button === 0 && this.host.skipTransition?.();
+    if (stopped || skipped) {
+      this.stopClicks.add(event.button);
+      event.preventDefault();
+    }
   };
   // Consume the whole mouse gesture before Phaser dispatches it to buttons or page navigation.
   // Listen for release on window so releasing outside the canvas cannot leave a stale stop click.

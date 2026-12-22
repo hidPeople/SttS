@@ -137,6 +137,11 @@ export class RibbonHud {
   damageRise(progress:number,damage:number):void {
     this.rise=damageBend(progress,damage);
   }
+  /** Drop queued visual frames on a skip. The next update samples the settled
+   * state, then subsequent hits follow the usual heart-flight delay again. */
+  skipEpHistory(): void {
+    this.epHistory = new PresentationDelay(this.epDelay);
+  }
   /** Read the same delayed frame as the bar, including resistance and extra flashes. */
   get presentedPeak(): number | 'flash' | undefined {
     return this.epFrame?.color===0xffd1ea ? 'flash' : this.epFrame?.peakProgress;

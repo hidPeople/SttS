@@ -64,7 +64,7 @@ function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample',
     },
     transitionConversationBackground: (scene,root,previous,next,config,complete,onRewind) => {
       if(config.type==='rewind'&&config.rewindSound!==false)onRewind({rate:1,offset:0});
-      const record={config,skipMotion(){this.skipped=true;},complete:()=>{previous.destroy();complete();},cancel(){this.cancelled=true;}};
+      const record={config,finish(){this.complete();},skipMotion(){this.skipped=true;},complete:()=>{previous.destroy();complete();},cancel(){this.cancelled=true;}};
       (scene.backgroundTransitions ??= []).push(record);return record;
     },
     NovelPlayback, selectConversationPages, setSceneFastForward: (scene, active) => { scene.fastForward = active; },
@@ -445,6 +445,14 @@ test('auto and button skip consume the stopping mouse gesture, then allow the ne
   assert.ok(!canvas.send('mousedown',{button:0}).stopped);
   assert.ok(!win.send('mouseup',{button:0}).stopped);
   h.scene.input.emit('pointerup',{button:0},[h.c.root]);assert.equal(h.c.index,1);
+  h.c.pages[2]={...h.c.pages[2],background:'next.png',backgroundTransition:{type:'radial',showText:false}};
+  h.c.next();
+  assert.equal(h.c.transitioning,true);
+  assert.equal(canvas.send('pointerdown',{button:0}).prevented,true);
+  assert.equal(canvas.send('mousedown',{button:0}).stopped,true);
+  assert.equal(win.send('mouseup',{button:0}).stopped,true);
+  assert.equal(h.c.transitioning,false);
+  assert.equal(h.c.index,2);
   // A lost release on focus loss must not swallow a later click.
   h.c.setPlaybackMode(mode);canvas.send('pointerdown',{button:0});win.send('blur');
   assert.ok(!win.send('mouseup',{button:0}).stopped);
@@ -579,7 +587,7 @@ test('the title can fade in its smog on startup and show it immediately later',(
 });
 
 test('turn 3 smog mirrors title centres, stays across narration and fades out in reverse on the exclamation',()=>{
-  const id='prologueTurn3', at=CONVERSATIONS[id].findIndex(p=>p.se?.includes('tvNoise'));
+  const id='prologueTurn3', at=CONVERSATIONS[id].findIndex(p=>p.se?.some(cue=>cue.sound==='tvNoise'));
   const h=setup(undefined,false,id,{},at-1);
   h.complete();h.complete();
   const spin=t=>t.targets.key?.startsWith('title-smog') && t.repeat===-1;
@@ -600,7 +608,8 @@ test('turn 3 smog mirrors title centres, stays across narration and fades out in
     assert.equal(img.key,images[i].key);
     assert.equal(images[i].scale,img.scale);
     assert.deepEqual(images[i].origin,img.origin);
-    assert.deepEqual(motion(h.tweens,images[i]).tweens,motion(boot.tweens,img).tweens);
+    const [intro, settle]=motion(boot.tweens,img).tweens;
+    assert.deepEqual(motion(h.tweens,images[i]).tweens,[{...intro,delay:intro.delay+800},settle]);
     assert.equal(img.x,640+x*scale);assert.equal(img.y,360+y*scale);
     assert.ok(Math.abs(images[i].x-(1280-img.x-(2-i)*10))<1e-6);
     assert.equal(images[i].y,img.y);
@@ -608,9 +617,9 @@ test('turn 3 smog mirrors title centres, stays across narration and fades out in
   }
   assert.ok(title[0].duration>title[1].duration && title[1].duration>title[2].duration);
   const fades=alpha=>h.tweens.filter(t=>images.includes(t.targets)&&t.alpha===alpha);
-  assert.deepEqual(fades(1).map(t=>t.delay),[400,200,0]);
+  assert.deepEqual(fades(1).map(t=>t.delay),[1200,1000,800]);
   images.forEach(i=>i.setAlpha(1));
-  h.c.refresh();h.c.next();h.c.next();
+  h.c.refresh();assert.ok(h.c.controls.host.skipTransition());h.c.next();h.c.next();
   assert.equal(h.tweens.filter(spin).length,3);assert.equal(fades(0).length,0);
   h.c.next();
   assert.equal(h.c.pages[h.c.index].text.ja,'「！？」');
@@ -626,6 +635,11 @@ test('advancing past turn 3 smog before it appears cancels pending layers',()=>{
   const id='prologueTurn3', at=CONVERSATIONS[id].findIndex(p=>p.smog);
   const h=setup(undefined,false,id,{},at);
   h.complete();h.complete();
+  assert.ok(h.c.controls.host.skipTransition());
+  assert.equal(h.c.index,at);
+  assert.equal(h.c.transitioning,false);
+  assert.equal(h.c.window.visible,true);
+  assert.equal(h.c.controls.host.skipTransition(),false);
   h.c.next();h.c.next();h.c.next();
   const effects=h.tweens.filter(t=>t.targets.key?.startsWith('title-smog'));
   assert.equal(effects.length,9);
@@ -635,11 +649,15 @@ test('advancing past turn 3 smog before it appears cancels pending layers',()=>{
 
 test('page sound plays once on entry, including auto, but not during button or held skip',()=>{
  for(const [id,keys,cap] of [['prologueBeforeBattle',['footsteps','walk'],3000],['prologueBeforeBattle',['cellStep'],undefined],['prologueTurn3',['tvNoise'],undefined]]){
-   const index=CONVERSATIONS[id].findIndex(page=>page.se?.includes(keys[0]));
+   const index=CONVERSATIONS[id].findIndex(page=>page.se?.some(cue=>(cue.sound??cue)===keys[0]));
    assert.ok(index>0);
    const expected=[keys.map(sound=>({sound,durationMs:cap}))];
    const direct=setup(undefined,false,id,{},index);
    direct.complete();direct.complete();direct.c.refresh();
+   if(keys[0]==='tvNoise'){
+     direct.c.updatePlayback(0,799);assert.deepEqual(direct.sounds,[]);
+     direct.c.updatePlayback(0,1);
+   }
    assert.deepEqual(direct.sounds,expected);
    direct.c.next();
    if(keys[0]==='footsteps'){
@@ -652,6 +670,7 @@ test('page sound plays once on entry, including auto, but not during button or h
      if(mode==='ctrl'){h.c.controls.skipping=true;h.c.controls.host.skip();}
      else {h.c.setPlaybackMode(mode);h.c.next();}
      assert.equal(h.c.index,index);
+     if(keys[0]==='tvNoise') h.c.updatePlayback(0,800);
      assert.deepEqual(h.sounds.slice(beforeAdvance),['skip','ctrl'].includes(mode)?[]:expected);
    }
  }
