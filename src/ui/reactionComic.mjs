@@ -685,7 +685,7 @@ function pendants(p,w,h,kind){
     c.save();c.lineCap='round';c.lineJoin='round'
     const A=transform(one,t),B=two&&t>lag?transform(two,t):null
     const P=new Path2D();P.addPath(A.p,A.matrix)
-    if(speech)P.addPath(tail,A.matrix)
+    if(speech&&(!vertical||!two||B))P.addPath(tail,vertical&&B?B.matrix:A.matrix)
     if(B){bridge(P,A,B);P.addPath(B.p,B.matrix)}
     c.globalAlpha*=smooth(A.q*2)
     if(skin)base(c,P,t,A.shake,A.beat)

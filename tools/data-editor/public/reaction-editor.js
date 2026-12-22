@@ -378,7 +378,7 @@ export function reactionEditor(form,o){
         showMode(followMode(entry)??o.position?.mode??'thought');
         tools.append(mode);
         edit.append(el('small','タッチ箇所を切り替え、右の見本で枠を変更できます。間隔は部位の円の右端が基準です。0で接し、負の値で重なります。追尾は0%で元の位置、100%でM方向。「形状・しっぽ」の固有値を優先します。'));
-        for(const [name,keys] of [['自動追尾の共通値（0～100%）',['thoughtFollow','speechFollow']],['透明度の共通値',transparencyKeys],['長さの共通値',lengthKeys],['位置と登場',['verticalJa','touchGap','enemyLimit','thoughtLeadMs','left','cardGap','fontSize']],['立ち絵タッチ',['linkTouches','touchMs','touchHeartFrom']],['放置',['idleMs','idleIntensityBelow']]]){
+        for(const [name,keys] of [['自動追尾の共通値（0～100%）',['thoughtFollow','speechFollow']],['透明度の共通値',transparencyKeys],['長さの共通値',lengthKeys],['位置と登場',['verticalJa','touchGap','enemyLimit','thoughtLeadMs','left','cardGap','fontSize']],['立ち絵タッチ',['touchMs','touchHeartFrom']],['放置',['idleMs','idleIntensityBelow']]]){
             const section=el('section');section.append(el('strong',name));
             for(const k of keys){
                 const node=child(ui,k);

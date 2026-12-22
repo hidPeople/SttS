@@ -142,6 +142,55 @@ test('all skins keep the same columns, fit the HUD and render linked cries witho
   }
 });
 
+test('classic links mask both interior rims, preserve both texts and attach the tail at the left lobe',()=>{
+  const ui=m.REACTION_UI, view={...ui,speechFollow:0,right:580,bottom:395,boundary:292};
+  for(const id of ['cloud','wing','milk','heart','honey','memo','pant','dizzy','pulse']){
+    for(const vertical of [false,true])for(const speech of [false,true]){
+      const c=fakeCanvas(), masks=[], layers=[], drawn=[];
+      c.clip=(path,rule)=>{if(rule==='evenodd')masks.push(path)};
+      c.drawImage=img=>drawn.push(img);
+      const cache=painter.reactionLayers();
+      const shape=m.REACTION_SHAPES[id][speech?'speech':'thought'];
+      const a=painter.reactionPainter(c,[],id,speech,'前半',20,190,317,
+        i=>{const layer=cache(i);layers[i]=layer.canvas;return layer},shape,view,ui,7,{vertical,link:'後半'});
+      a.draw(580);
+      assert.ok(drawn.includes(layers[1]));
+      assert.equal(layers[3],undefined);
+      drawn.length=0;
+      a.draw(a.duration);
+      assert.equal(masks.length,4,id);
+      for(const index of [0,1,3,4])assert.ok(drawn.includes(layers[index]),id);
+      if(id==='pulse')for(const index of [2,5])assert.ok(drawn.includes(layers[index]));
+      const g=a.geometry,p=a.placement;
+      if(g.tail){
+        const handle=shapeHandles(g).find(d=>d.label==='先端');
+        assert.ok(Math.abs(handle.x*p.scale+p.x-p.tip.x)<.001,id);
+        assert.ok(Math.abs(handle.y*p.scale+p.y-p.tip.y)<.001,id);
+        assert.ok(handle.x-g.strokeWidth*g.scale>=p.clip-.001,id);
+      }
+      a.draw(a.duration,85);
+    }
+  }
+});
+
+test('linked wings keep only the outer horns and one wing, pulse keeps two traces',()=>{
+  const marks=[];
+  const art=standalone('reactionArt',{document:{createElement:()=>({getContext:fakeCanvas})},
+    Path2D:class {constructor(d){if(typeof d==='string')marks.push(d);return fakeCanvas()}},
+    GAME_FONT:'sans-serif',reactionLayout:m.reactionLayout,reactionGeometry:m.reactionGeometry,placeReaction:m.placeReaction,reactionStretch:m.reactionStretch});
+  for(const vertical of [false,true]){
+    marks.length=0;
+    for(const id of ['wing','pulse']){
+      const a=art.reactionPainter(fakeCanvas(),[],id,true,'前半',20,190,317,art.reactionLayers(),{},undefined,{},7,{vertical,link:'後半'});
+      a.draw(a.duration);
+    }
+    const count=prefix=>marks.filter(p=>p.startsWith(prefix)).length;
+    assert.equal(count('M-18 1Q14'),2);
+    assert.equal(count('M-6 0Q20'),1);
+    assert.equal(count('M-54 0H-25'),4); // two strokes per ECG
+  }
+});
+
 test('the shape editor uses the game painter for both the guide and portrait, including edits',()=>{
   const art={...painter,images:[]}, ui=m.REACTION_UI;
   const view={...ui,right:580,bottom:440,boundary:285,mouth:{x:150,y:150}};
@@ -461,9 +510,13 @@ test('hover waits, idle changes by timer or click, touch stays once, then card o
   r.touch(line);tick(500);
   assert.equal(image.alpha,1);assert.equal(r.art.geometry.bodyAlpha,.65);assert.equal(r.art.geometry.textAlpha,1);assert.equal(image.visible,true);
   r.touch({...line,text:'次'});tick(500);
-  assert.equal(r.line.link,'次');
-  r.touch({...line,text:'最後'});tick(500);
   assert.equal(r.line.text,'次');
-  assert.equal(r.line.link,'最後');
+  assert.equal(r.line.link,undefined);
+  assert.equal(r.art.geometry.second,undefined);
+  r.touch({...line,text:'最後'});tick(500);
+  assert.equal(r.line.text,'最後');
+  assert.equal(r.line.link,undefined);
+  r.touch({...line,link:'続き'});tick(800);
+  assert.deepEqual(r.art.geometry.second,['続き']);
   r.touch({...line,bubble:'wing'});assert.equal(r.line.link,undefined);
 });

@@ -134,9 +134,10 @@ export function shapeHandles(g){
     function add(label,px,py,axes,dot=-1){
         points.push({label,x:px,y:py,axes,dot});
     }
-    const body=(label,dx,dy,axes)=>add(label,x+dx*s,y+dy*s,axes);
-    body('左右の余白',w,0,[['width',s,0]]);
-    body('上下の余白',0,-h,[['height',0,-s]]);
+    const left=-Math.abs(g.joinX)/2, top=(g.vertical?1:-1)*g.joinY/2;
+    const body=(label,dx,dy,axes)=>add(label,x+(left+dx)*s,y+(top+dy)*s,axes);
+    add('左右の余白',x+(w-left)*s,y-top*s,[['width',s,0]]);
+    add('上下の余白',x-g.joinX*s/2,y-(h+g.joinY/2)*s,[['height',0,-s]]);
     body('文字位置',g.textX,g.textY,[['textX',s,0],['textY',0,s]]);
     if(!g.cry&&!g.comic&&g.outline==='round')body('角の丸み',w-g.cornerX*w/200,-h+g.cornerY*h/200,[['cornerX',-s*w/200,0],['cornerY',0,s*h/200]]);
     if(!g.cry&&!g.comic&&['cloud','puff'].includes(g.outline))body('雲の膨らみ',-.44*w,-h-g.swell,[['swell',0,-s]]);
@@ -158,10 +159,10 @@ export function shapeHandles(g){
 export function projectedAxis(g,key,value){
     if(key==='width'){
         const pose=g.project(value,g.height);
-        return pose.x+(g.w+value-g.width)*pose.scale;
+        return pose.x+(g.w+value-g.width)*(1+Math.abs(g.joinX)/(2*g.w))*pose.scale;
     }
     const pose=g.project(g.width,value);
-    return pose.y-(g.h+value-g.height)*pose.scale;
+    return pose.y-(g.h+value-g.height)*(1+g.joinY/(2*g.h))*pose.scale;
 }
 function sizeAt(g,key,offset){
     const [lo,hi]=g.ranges[key],target=projectedAxis(g,key,g[key])+offset;

@@ -67,12 +67,7 @@ export class BattleReactions {
 
   touch(line: Reaction) {
     this.suppressPortrait = true;
-    // Chain only overlapping touches of the same kind. Never chain hover changes.
-    const prior=this.trigger==='touch' && this.timer<ui.touchMs ? this.line : undefined;
-    if(ui.linkTouches && prior && !line.link && prior.bubble===line.bubble &&
-        prior.speech===line.speech && prior.cry===line.cry && this.elapsed>ui.thoughtLeadMs) {
-      this.show('touch',{...line,text:prior.link??prior.text,link:line.text});
-    } else this.show('touch',line);
+    this.show('touch', line);
   }
 
   private align(line:Reaction) {

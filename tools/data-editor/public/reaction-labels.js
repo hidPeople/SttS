@@ -12,7 +12,6 @@ export const reactionTables = {
 export const cryNames={sharp:'叫び Lv1 鋭角',twitch:'叫び Lv2 ひきつり',double:'叫び Lv3 二重の角',loose:'ふにゃ Lv1 緩み',lean:'ふにゃ Lv2 片寄り',waist:'ふにゃ Lv3 くびれ'};
 export const reactionSettings = {
     verticalJa:'日本語を縦書きにする',
-    linkTouches:'同じ種類のタッチ反応を連結する',
     touchGap:'タッチ範囲との間隔（px）', enemyLimit:'右位置上限',
     thoughtTransparency:'思考の枠の透明度（%）',speechTransparency:'台詞の枠の透明度（%）',
     thoughtTextTransparency:'思考の文字の透明度（%）',speechTextTransparency:'台詞の文字の透明度（%）',

@@ -10,7 +10,7 @@ export const REACTION_UI = {
   idleIntensityBelow: 22,
   fontSize: 20,
   verticalJa: true,
-  linkTouches: true, // 同じ枠・同じ発話形式でタッチが重なったら、直近の2件を連結
+  // 立ち絵タッチは毎回差し替え。連結は各反応に続きの文があるときだけ。
   left: 258, // 部位未設定時の本体左端。改行幅の基準にも使用。
   cardGap: 16,
   touchGap: 4, // 部位の円の右端から、丸・しっぽを含む輪郭までの間隔（px）。負で重ねる。

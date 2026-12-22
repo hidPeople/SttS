@@ -128,14 +128,16 @@ export function placeReaction(g:Layout,view:ReactionView) {
   const sx=s*stretch, cx=g.x-(1-stretch)*(g.speech?g.half+26:g.half*(g.style===4?1:.62))*s;
   const cos=Math.cos(angle),sin=Math.sin(angle);
   const axis=(g.upper+g.lower)/2;
-  const root=g.tail?{x:cx-(cos*g.w+sin*axis)*sx,y:g.y+(cos*axis-sin*g.w)*s}:{x:90,y:g.y};
+  // Vertical writing starts at the right. Attach the tail to the left lobe in both layouts.
+  const tailX=cx-Math.abs(g.joinX)*sx/2, tailY=g.y+(g.vertical?1:-1)*g.joinY*s/2;
+  const root=g.tail?{x:tailX-(cos*g.w+sin*axis)*sx,y:tailY+(cos*axis-sin*g.w)*s}:{x:90,y:tailY};
   const stroke=g.strokeWidth*sx;
   const pad=(g.outline==='cloud'||g.outline==='puff'?g.swell:g.outline==='paper'?g.h*.05:0)*sx;
   const far=cx+(g.w+Math.abs(g.joinX)/2)*sx+Math.max(pad+stroke,(g.style===1?29:10)*sx);
   const original={length:g.length,tip:g.tip,dots:g.dots};
   function position() {
     let inset=cx-(g.w+Math.abs(g.joinX)/2)*sx-pad-stroke;
-    if(g.tail)inset=Math.min(inset,cx-((g.w+g.length)*cos+g.tip*sin)*sx-stroke);
+    if(g.tail)inset=Math.min(inset,tailX-((g.w+g.length)*cos+g.tip*sin)*sx-stroke);
     if(!g.speech)for(const d of g.dots)inset=Math.min(inset,d.x-d.radius-g.dotStroke/2);
     const pose=reactionPlacement(left,right,boundary,touchGap,Math.max(0,inset),far,limit);
     if(g.vertical||g.joinY){
@@ -155,14 +157,14 @@ export function placeReaction(g:Layout,view:ReactionView) {
       if(dx>=0)break;
       if(g.tail){
         const slope=(dy*cos-dx/stretch*sin)/Math.max(.001,-dx/stretch*cos-dy*sin);
-        const length=Math.min(original.length,Math.min(94,(g.y-8)/s,(stageHeight-8-g.y)/s)/Math.max(.001,Math.abs(slope)));
+        const length=Math.min(original.length,Math.min(94,(tailY-8)/s,(stageHeight-8-tailY)/s)/Math.max(.001,Math.abs(slope)));
         g.length=original.length+(length-original.length)*amount;
         g.tip=original.tip+(axis+length*slope-original.tip)*amount;
         g.originalTail=false;
       }else{
         const slope=dy/-dx;
         const farthest=Math.max(...original.dots.map(d=>90-d.x));
-        const room=Math.max(0,(dy<0?g.y:stageHeight-g.y)-26);
+        const room=Math.max(0,(dy<0?tailY:stageHeight-tailY)-26);
         const ratio=Math.min(1,room/Math.max(.001,farthest*Math.abs(slope)));
         g.dots=original.dots.map(d=>{
           const reach=(90-d.x)*ratio;
@@ -176,7 +178,7 @@ export function placeReaction(g:Layout,view:ReactionView) {
   }
   const y=bottom-stageHeight*pose.scale;
   const screen=(x:number,dy:number)=>({x:pose.x+x*pose.scale,y:y+dy*pose.scale});
-  const tip=g.tail?screen(cx-((g.w+g.length)*cos+g.tip*sin)*sx,g.y+(g.tip*cos-(g.w+g.length)*sin)*s):undefined;
+  const tip=g.tail?screen(tailX-((g.w+g.length)*cos+g.tip*sin)*sx,tailY+(g.tip*cos-(g.w+g.length)*sin)*s):undefined;
   return {...pose,y,root:screen(root.x,root.y),tip,font:g.font*s*pose.scale,follow:amount*100,
     clip:pose.scale>0?Math.max(0,(Math.min(boundary,pose.edge)-pose.x)/pose.scale):0};
 }

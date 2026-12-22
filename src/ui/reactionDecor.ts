@@ -111,6 +111,9 @@ export function memoFibres(c: Ctx, p: Path2D, w: number, h: number) {
 
 // Query the path at identity scale, only while preparing a new skin. No pixel reads.
 let probe: Ctx | undefined;
+export function onSurface(p:Path2D,x:number,y:number) {
+    return (probe??=surface(1,1)).isPointInPath(p,x,y);
+}
 function edgeDistance(p: Path2D, x: number, dx: number, dy: number) {
     const ctx = probe ??= surface(1,1);
     let a = 0, b = 260;
@@ -242,7 +245,8 @@ export function drawHearts(c: Ctx, items: ReturnType<typeof charms>, tint: strin
 function pendant(p: Path2D, x: number, len: number, r: number, lag: number) {
     const y = edgeDistance(p,x,0,1);
     const lip = Array.from({length:17},(_,j)=>edgeDistance(p,x+(j-8)*r*.18,0,1)-y);
-    return (c: Ctx, ms: number, pale: boolean) => {
+    return (c: Ctx, ms: number, pale: boolean, exposed?:(x:number,y:number)=>boolean) => {
+        if(exposed&&!exposed(x,y))return;
         const t = clamp((ms-lag)/365);
         if (!t) return;
         const grow = ease(t)+.27*Math.sin(t*TAU*1.6)*Math.sin(t*Math.PI);
@@ -367,7 +371,7 @@ function splash(c: Ctx, x: number, y: number, dt: number) {
     }
 }
 
-const liquids = {
+export const liquids = {
     milk:  {fill:'#fff0dc',edge:'#461c36',width:6,hearts:'#df6886',ink:'#5f203d',drops:[-.32,-.158,.46]},
     heart: {fill:'#f9b4bd',edge:'#3d142e',width:7,hearts:'#dc3d65',ink:'#661833',drops:[-.24,.13,.45]},
     honey: {fill:'#361c2e',edge:'#230e1e',width:9,hearts:'#d14b78',ink:'#230e1e',drops:[-.63,-.22,-.061,.49]},
@@ -391,7 +395,7 @@ export function liquidSkin(base: Ctx, p: Path2D, g: import('../models/reactionSh
     const big = gauge ? 1 : 0;
     const drops = pointed ? [pendant(p,w*.61,13,5,158)] :
         (g.vertical?(milk?[-.26,.31]:gauge?[-.31,.08,.48]:[-.21,.24]):palette.drops).map((u,j)=>j===big ? pendant(p,w*u,milk ? 23 : 27,8,20) : pendant(p,w*u,11+j*7%9,4.5+.5*(j%3),68+j*35));
-    return (c: Ctx, dt: number)=>{
+    return (c: Ctx, dt: number, exposed?:(x:number,y:number)=>boolean)=>{
         const crest = gauge ? Math.exp(-(((dt-365)/182)**2)) : 0;
         c.save();
         c.lineJoin = c.lineCap = 'round';
@@ -410,10 +414,11 @@ export function liquidSkin(base: Ctx, p: Path2D, g: import('../models/reactionSh
         c.restore();
         paint(c,p,null,milk ? edge : gauge ? '#e594ac' : '#c64b6e',milk ? 2.7 : gauge ? 2 : 1.7);
         const age = dt-(gauge ? 95 : g.duration*.41);
-        if (pointed) bead(c,[0,h-6,31,9,30],age);
-        for (const drop of drops) drop(c,age,milk);
-        drawHearts(c,items,palette.hearts,palette.ink,milk,1+crest*.12);
-        if (gauge) splash(c,items[0].x,items[0].y,dt);
+        if (pointed&&(!exposed||exposed(0,h))) bead(c,[0,h-6,31,9,30],age);
+        for (const drop of drops) drop(c,age,milk,exposed);
+        const seen=exposed?items.filter(d=>exposed(d.x,d.y)):items;
+        drawHearts(c,seen,palette.hearts,palette.ink,milk,1+crest*.12);
+        if (gauge&&seen.length) splash(c,seen[0].x,seen[0].y,dt);
         c.restore();
     };
 }

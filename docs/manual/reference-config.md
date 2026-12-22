@@ -1036,7 +1036,6 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>idleIntensityBelow</code> | 必須 | <code>number</code> |  |
 | <code>fontSize</code> | 必須 | <code>number</code> |  |
 | <code>verticalJa</code> | 必須 | <code>boolean</code> |  |
-| <code>linkTouches</code> | 必須 | <code>boolean</code> | 同じ枠・同じ発話形式でタッチが重なったら、直近の2件を連結 |
 | <code>left</code> | 必須 | <code>number</code> | 部位未設定時の本体左端。改行幅の基準にも使用。 |
 | <code>cardGap</code> | 必須 | <code>number</code> |  |
 | <code>touchGap</code> | 必須 | <code>number</code> | 部位の円の右端から、丸・しっぽを含む輪郭までの間隔（px）。負で重ねる。 |
