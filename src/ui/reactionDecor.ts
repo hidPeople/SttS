@@ -381,7 +381,7 @@ export function liquidSkin(base: Ctx, p: Path2D, g: import('../models/reactionSh
     const {w,h,input} = g;
     const palette = liquids[kind], edge = input.edge ?? palette.edge;
     const milk = kind==='milk', gauge = kind==='honey';
-    const pointed = kind==='heart' && g.outline==='heart';
+    const pointed = kind==='heart' && g.outline==='heart' && g.cry!=='lean';
     paint(base,p,input.fill ?? palette.fill,edge,palette.width);
     if (gauge) gaugeTexture(base,p,w,h);
     if (kind==='heart') paint(base,p,null,'#d25574',2.4);

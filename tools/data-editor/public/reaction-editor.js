@@ -251,6 +251,8 @@ export function reactionEditor(form,o){
         play(false);
     }
     const replay=button('▶ 登場・退場',()=>play()),layout=button('配置',()=>setLayout(!context));
+    let previewSeed=o.position?.previewSeed??42;
+    const vary=button('輪郭・装飾を再抽選',()=>{previewSeed++;play(false);});
     const testCry=el('select'),testLink=el('input');
     testCry.add(new Option('設定の形で表示',''));
     for(const [value,label] of Object.entries(cryNames))testCry.add(new Option(label,value));
@@ -271,10 +273,10 @@ export function reactionEditor(form,o){
         if(!art)return;
         const style=theme??get(field)??'cloud';
         const line=art.reactionLine(style,sampleLine()??'');
-        goGroup('REACTION_SHAPES',style,{style,...format(),mode:format().cry?'cry':line.speech?'speech':'thought',sample:line.text,
+        goGroup('REACTION_SHAPES',style,{style,previewSeed,...format(),mode:format().cry?'cry':line.speech?'speech':'thought',sample:line.text,
             together:context,portrait:placement?.portrait,enemySample:placement?.enemySample,enemyCount:placement?.enemyCount,fainted:placement?.fainted,borders:guides.checked});
     });
-    tools.append(replay,button('静止画',()=>play(false)),layout,language,adjust,stamp,testCry,testLink);
+    tools.append(replay,button('静止画',()=>play(false)),layout,language,adjust,stamp,testCry,testLink,vary);
     view.append(title,stage,tools,range,info,el('h4','枠を試す'),palette,apply);
     function sampleLine(){
         if(simulate)return selectedLine?.quote?.[lang]??selectedLine?.text;
@@ -302,7 +304,7 @@ export function reactionEditor(form,o){
         stage.width=Math.ceil(w*ratio);stage.height=h*ratio;
         const ctx=stage.getContext('2d');ctx.scale(ratio,ratio);
         const shape=design?.[style]?.[options.cry?'cry':speech?'speech':'thought'];
-        const painter=art.reactionPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers,shape,frameView,defaults,42,options);
+        const painter=art.reactionPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers,shape,frameView,defaults,previewSeed,options);
         const touch=group===settings;
         if(touch){
             for(const [key,control] of followControls)control.box.classList.toggle('is-preview',followMode(key)===(speech?'speech':'thought'));

@@ -176,7 +176,7 @@ function sizeAt(g,key,offset){
 
 export function shapePreview(art,ctx,layers,style,mode,text,ui,shape,right,frame,format={}){
     return art.reactionPainter(ctx,art.images,style,mode==='speech',text||'…',ui.fontSize,ui.thoughtLeadMs,
-        Math.max(1,right-ui.left-5),layers,shape,frame,ui,42,{vertical:ui.verticalJa,...format,cry:mode==='cry'?(format.cry||'sharp'):undefined});
+        Math.max(1,right-ui.left-5),layers,shape,frame,ui,format.previewSeed??42,{vertical:ui.verticalJa,...format,cry:mode==='cry'?(format.cry||'sharp'):undefined});
 }
 
 export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPreview,drawPlacement,metrics}){
@@ -214,7 +214,9 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
     vertical.onchange=join.onchange=level.onchange=()=>{refresh();o.rememberPreview();};
     second.oninput=()=>draw();
     samples.append(dirLabel,joinLabel,level,second);
-    samples.append(button('▶ 登場・退場',()=>draw(true)),toggle,combine);
+    let previewSeed=pos.previewSeed??42;
+    const vary=button('輪郭・装飾を再抽選',()=>{previewSeed++;draw();o.rememberPreview();});
+    samples.append(button('▶ 登場・退場',()=>draw(true)),vary,toggle,combine);
     const shared=el('section','','rx-shared'),heading=el('div','','cv-line'),sharedInfo=el('small');
     const sharedControls=new Map();
     const syncPercentages=[];
@@ -281,7 +283,7 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
     status.textContent='描画素材を読み込んでいます…';
     canvas.width=880;canvas.height=480;
     const ctx=canvas.getContext('2d');
-    const location=()=>({style,mode,vertical:vertical.checked,link:join.checked?second.value:'',cry:level.value,sample:text.value,together:together.checked,borders:borders.checked,
+    const location=()=>({style,mode,previewSeed,vertical:vertical.checked,link:join.checked?second.value:'',cry:level.value,sample:text.value,together:together.checked,borders:borders.checked,
         portrait:placement?.portrait??pos.portrait,enemySample:placement?.enemySample??pos.enemySample,enemyCount:placement?.enemyCount??pos.enemyCount,fainted:placement?.fainted??pos.fainted});
     setCombined();
     function dirty(){
@@ -465,7 +467,7 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
         const speech=mode==='speech';
         const scene=together.checked&&placement;
         const right=scene?.right??580;
-        const make=(c,cache,frame)=>shapePreview(art,c,cache,style,mode,text.value,ui,current(),right,frame,{vertical:vertical.checked,cry:level.value,link:join.checked?second.value:undefined});
+        const make=(c,cache,frame)=>shapePreview(art,c,cache,style,mode,text.value,ui,current(),right,frame,{previewSeed,vertical:vertical.checked,cry:level.value,link:join.checked?second.value:undefined});
         const painter=make(ctx,layers);
         const height=painter.geometry.stageHeight;
         if(canvas.height!==height*2){canvas.height=height*2;ctx.setTransform(2,0,0,2,0,0);}

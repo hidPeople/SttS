@@ -132,7 +132,7 @@ export function placeReaction(g:Layout,view:ReactionView) {
   const tailX=cx-Math.abs(g.joinX)*sx/2, tailY=g.y+(g.vertical?1:-1)*g.joinY*s/2;
   const root=g.tail?{x:tailX-(cos*g.w+sin*axis)*sx,y:tailY+(cos*axis-sin*g.w)*s}:{x:90,y:tailY};
   const stroke=g.strokeWidth*sx;
-  const pad=(g.outline==='cloud'||g.outline==='puff'?g.swell:g.outline==='paper'?g.h*.05:0)*sx;
+  const pad=(g.cry==='lean'?g.w*.16:g.outline==='cloud'||g.outline==='puff'?g.swell:g.outline==='paper'?g.h*.05:0)*sx;
   const far=cx+(g.w+Math.abs(g.joinX)/2)*sx+Math.max(pad+stroke,(g.style===1?29:10)*sx);
   const original={length:g.length,tip:g.tip,dots:g.dots};
   function position() {

@@ -1,5 +1,5 @@
 import { prepareJoin } from './reactionJoin.mjs';
-import { prepareComic, comicOutline, write } from './reactionComic.mjs';
+import { prepareComic, comicOutline, hasUpperLobe, write } from './reactionComic.mjs';
 import type { ReactionFormat } from '../models/reactionShape';
 import type { ReactionBubble } from '../models/types';
 import { reactionLayout } from '../models/reactionLayout';
@@ -184,7 +184,7 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
         const join=prepareJoin(geometry,outlines,images,delay,{
             surface, matte, paint, pen, spot, random, smooth, clamp, ease, TAU, onSurface,
             onRim, drawHearts, charms, pendant, edgeDistance, brokenHeart, milkStream, bead, pool, gaugeWaves, splash,
-            dryTear, memoFibres, classicPalette, paper, spiral, horns
+            dryTear, memoFibres, classicPalette, paper, spiral, horns, wingAnchors
         });
         return {geometry,placement,contains,wait:speech||g.cry?lead:0,exitMs:speech||g.cry?145:235,
             duration:lead+delay+(i>=2&&i<=4?Math.max(1930,g.duration+390):g.duration),
@@ -345,18 +345,24 @@ function puff(w: number, h: number, swell: number) {
     p.closePath();
     return p;
 }
-function horns(c:Ctx,a:number,b:number,side:'left'|'right'|'both'|'wing'|'single'='single') {
+function wingAnchors(p:Path2D,g:BubbleGeometry) {
+    if(g.cry!=='lean')return;
+    return {inset:hasUpperLobe(p)?Math.min(10,g.w*.13):0,wing:onRim(p,g.w,g.h,-.08)};
+}
+function horns(c:Ctx,a:number,b:number,side:'left'|'right'|'both'|'wing'|'single'='single',anchors?:ReturnType<typeof wingAnchors>) {
     for (const sign of side==='wing'?[]:side==='single'||side==='both'?[-1,1]:[side==='left'?-1:1]) {
         c.save();
         c.scale(sign, 1);
-        c.translate(a * .61, -b * .63);
+        // Keep the horns behind the frame. Only tuck the right one in when the lobe covers it.
+        c.translate(a*.61-(sign>0&&anchors?anchors.inset:0), -b*.63);
         paint(c, new Path2D('M-18 1Q14 -2 22 -35Q32 0 7 19Z'), '#48223f', '#f68db7', 2.7);
         pen(c, 'M9 -5Q17 -10 20 -19', '#ac567e', 2.7);
         c.restore();
     }
     if(side!=='left'&&side!=='both'){
         c.save();
-        c.translate(a - 3, -4);
+        if(anchors)c.translate(anchors.wing[0]-3,anchors.wing[1]);
+        else c.translate(a - 3, -4);
         c.rotate(-.16);
         paint(c, new Path2D('M-6 0Q20 -23 42 -20Q28 -8 31 2Q14 -2 16 13Q6 8 -4 21Z'), '#642c55', '#ff92bd', 2.3);
         pen(c, 'M-2 2Q10 -7 29 -14Q15 -9 15 4', '#cf6e9e', 1.4);
@@ -407,14 +413,15 @@ function body(i: number, rows: string[], fs: number, g: BubbleGeometry, images: 
         c.scale(.955, .918);
         paint(c, p, null, '#d8a1a2', 1.35);
         c.restore();
+        const [x,y]=g.cry==='lean'?onRim(p,g.w,g.h,.85):[a*.59+6,b*.76];
         for (let k = 0; k < 3; k++)
-            pen(c, 'M' + (a * .59 + k * 6) + ' ' + (b * .76) + 'l-4 8', '#dd8a9a', 2.3);
+            pen(c, 'M' + (x - 6 + k * 6) + ' ' + y + 'l-4 8', '#dd8a9a', 2.3);
     }
     else if (i === 1) {
         half = a + 14;
         ink = '#fff1f4';
         margin = 38;
-        horns(c,a,b);
+        horns(c,a,b,'single',wingAnchors(p,g));
         paintBody(c,p,g);
         paint(c, p, null, '#d88ba4', 3);
         matte(c,p);
@@ -451,7 +458,8 @@ function body(i: number, rows: string[], fs: number, g: BubbleGeometry, images: 
         }
         c.restore();
         c.save();
-        c.translate(-a * .45, -h + 2);
+        if(g.cry==='lean')c.translate(...onRim(p,g.w,g.h,-2.01));
+        else c.translate(-a * .45, -h + 2);
         c.rotate(-.17);
         c.fillStyle = 'rgba(187,75,111,.16)';
         for (let j = 0; j < 70; j++)
@@ -534,7 +542,7 @@ function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech:
         c.setLineDash([12, 4, 23, 3, 4, 3]);
         paint(c, p, null, '#7e98ad', 1.25);
         c.restore();
-        const x = w * (speech ? .77 : .86), y = -h * (speech ? .72 : .82);
+        const [x,y]=g.cry==='lean'?onRim(p,w,h,-.77):[w * (speech ? .77 : .86),-h * (speech ? .72 : .82)];
         dryTear(accent, x, y, 1.15, .26);
         dryTear(accent, x + 18, y + 10, .62, .57);
         accent.save();
@@ -574,7 +582,8 @@ function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech:
         matte(c,p);
         paint(c, p, null, '#d26f68', 2.6);
         c.save();
-        c.translate(-w * .57, -h);
+        if(g.cry==='lean')c.translate(...onRim(p,w,h,-2.09));
+        else c.translate(-w * .57, -h);
         pen(c, 'M0 -4l9 14 -2 4 12 10 -6 -11 1 -5 -9 -13Z M8 10l-6 4 -6 -1', '#170e1b', 2.3);
         c.restore();
         accent.save();

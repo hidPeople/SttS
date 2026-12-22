@@ -14,10 +14,71 @@ const contours=[
  [[-.81,-.66],[-.73,-.94],[-.29,-1.05],[.32,-1.01],[.65,-.83],[.68,-.53],[.88,-.23],[.94,.04],[1.07,.28],[.8,.48],[.58,.88],[.26,1.03],[-.36,1.01],[-.64,.76],[-.73,.54],[-1,.29],[-.92,-.02],[-.99,-.31],[-.8,-.49]]
 ]
 const samples=new WeakMap()
-export function comicOutline(id,w,h,seed,vertical){
+const upperLobes=new WeakSet()
+export function hasUpperLobe(path){return upperLobes.has(path)}
+// Give the smaller lobes the same winding as the main bubble. Extending rays
+// from the centre leaves one boundary for the ink, texture, spikes and charms.
+function leanLobes(trace,w,h,seed){
+  // Game seeds are consecutive. Mix the high bits back in before choosing sides.
+  const mixed=Math.imul(seed,0x9e3779b1)
+  const r=random(mixed^(mixed>>>16)^0x4bd312af)
+  const pick=r()
+  const top=pick<.75, bottom=pick>=.25
+  function lobe(side){
+    const angle=-.81+(r()-.5)*.25+(side<0?Math.PI:0)
+    const breadth=.196+.113*r(), skew=(r()-.5)*.44
+    const depth=.24+.165*r(), roundness=.35+.22*r()
+    const phase=r()*TAU, ripple=.01+.032*r()
+    return {angle,breadth,skew,depth,roundness,phase,ripple}
+  }
+  const upper=lobe(1),lower=lobe(-1)
+  const moved=trace.map(([x,y])=>{
+    const u=x/w,v=y/h
+    const l=u>0&&v<0&&top?upper:u<0&&v>0&&bottom?lower:null
+    if(!l)return [x,y]
+    const delta=(Math.atan2(v,u)-l.angle)/l.breadth
+    const t=delta/(1+Math.sign(delta)*l.skew)
+    if(Math.abs(t)>=1)return [x,y]
+    const shoulder=(1-t*t)**l.roundness
+    const bend=l.ripple*(Math.sin(t*7+l.phase)+.42*Math.cos(13*t-l.phase))
+    const lift=shoulder*(l.depth+bend)
+    // Keep the outer tip inside the room reserved for the frame and accents.
+    const room=Math.min((1.16-Math.abs(u))/Math.abs(u),(1.16-Math.abs(v))/Math.abs(v))
+    const gain=lift/Math.hypot(u,v)
+    if(room<=0)return [x,y]
+    const k=1+(gain<=room*.7?gain:room*(.7+.3*Math.tanh((gain/room-.7)/.3)))
+    return [x*k,y*k]
+  })
+  // Ease the two shoulders without smoothing away the small uneven edges.
+  const p=new Path2D()
+  const last=moved.at(-1), rim=[]
+  p.moveTo((last[0]+moved[0][0])/2,(last[1]+moved[0][1])/2)
+  for(let j=0;j<moved.length;j++){
+    const [x,y]=moved[j],[a,b]=moved[(j+1)%moved.length]
+    const [u,v]=moved[(j+moved.length-1)%moved.length]
+    p.quadraticCurveTo(x,y,(x+a)/2,(y+b)/2)
+    // The animated ridge effect samples the same rounded path by arc length.
+    const count=Math.max(1,Math.ceil((Math.hypot(x-u,y-v)+Math.hypot(a-x,b-y))/2.8))
+    for(let i=0;i<count;i++){
+      const t=i/count,m=(1-t)**2/2,n=t*t/2
+      rim.push([x+m*(u-x)+n*(a-x),y+m*(v-y)+n*(b-y)])
+    }
+  }
+  p.closePath()
+  if(top)upperLobes.add(p)
+  samples.set(p,rim)
+  return p
+}
+export function comicOutline(id,w,h,seed,vertical,leanCry=id===4){
   const r=random(seed),slope=(r()-.5)*.17,lean=(r()-.5)*.105
   // Double tips share one long bowed edge. Independent shoulders stay inside disjoint angular sectors.
   let profile=contours[id]
+  // Ordinary thought/speech styles can also use contour 4 as their base.
+  const drape=id===4&&leanCry
+  if(drape){
+    profile=profile.slice()
+    profile.splice(9,4,[-.036,.984],[-.405,1.059],[-.776,.821],[-.946,.357])
+  }
   if(id===2){
     const left=r(),right=r(),wedge=r()
     profile=[
@@ -42,7 +103,7 @@ export function comicOutline(id,w,h,seed,vertical){
     profile=[[-.62,-.849],[-.07,-1],[.49,-.944],[.89,-.693],[.91,-.39],[1,.09],[.918,.46],[.86,.78],[.606,.995],[.21,1.036],[-.245,.938],[-.638,.943],[-.885,.79],[-.947,.493],[-1,.147],[-.924,-.22],[-.92,-.555]]
   }
   const pts=profile.map(([u,v,k],j)=>{
-    const variance=id===2?(j<6?.2:.59):id===3&&vertical?.52:1
+    const variance=drape&&j>=9&&j<=11?.35:id===2?(j<6?.2:.59):id===3&&vertical?.52:1
     const a=u+v*slope+(r()-.5)*.115*variance,b=v+u*lean+(r()-.5)*.087*variance
     return vertical?[a*w,b*h,k]:[b*w,-a*h,k]
   })
@@ -66,7 +127,8 @@ export function comicOutline(id,w,h,seed,vertical){
       ax=(x+2*cx)/3;ay=(y+2*cy)/3;bx=(X+2*cx)/3;by=(Y+2*cy)/3
     }else{
       const A=pts[(j+n-1)%n],B=pts[(j+2)%n],t=vertical&&id===3&&j>=6&&j<=12?.166+r()*.018:.11+r()*.08
-      ax=x+t*(X-A[0]);ay=y+t*(Y-A[1]);bx=X+t*(x-B[0]);by=Y+t*(y-B[1])
+      const tension=drape&&j>=9&&j<=11?.185:t
+      ax=x+tension*(X-A[0]);ay=y+tension*(Y-A[1]);bx=X+tension*(x-B[0]);by=Y+tension*(y-B[1])
       for(let n=0;n<10&&(cross(x,y,ax,ay)<.04*sector||cross(ax,ay,bx,by)<.04*sector||cross(bx,by,X,Y)<.04*sector);n++){
         ax=(ax+(2*x+X)/3)/2;ay=(ay+(2*y+Y)/3)/2
         bx=(bx+(x+2*X)/3)/2;by=(by+(y+2*Y)/3)/2
@@ -80,6 +142,7 @@ export function comicOutline(id,w,h,seed,vertical){
     }
   }
   path.closePath()
+  if(drape)return leanLobes(trace,w,h,seed)
   samples.set(path,trace)
   return path
 }
@@ -437,7 +500,7 @@ function pendants(p,w,h,kind){
   function unit(k){
     const phrases=k?secondRows:rows
     const w=width,h=height
-    const p=comicOutline(id,w,h,seed+91*k,vertical)
+    const p=comicOutline(id,w,h,seed+91*k,vertical,g.cryIndex===4)
     const x=link?(k-.5)*second[0]:0,y=link?(k-.5)*second[1]:0
     const at=theta=>border(p,theta)
     const pts=Array.from({length:80},(_,n)=>{

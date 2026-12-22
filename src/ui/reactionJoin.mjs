@@ -2,7 +2,7 @@
 // exterior outline, but keep their own timing, transform and text layer.
 export function prepareJoin(geometry, outlines, images, delay, helpers) {
  const g={...geometry}
- const {surface, matte, paint, pen, spot, random, smooth, clamp, ease, TAU, onSurface, onRim, drawHearts, charms, pendant, edgeDistance, brokenHeart, milkStream, bead, pool, gaugeWaves, splash, dryTear, memoFibres, classicPalette, paper, spiral, horns}=helpers
+ const {surface, matte, paint, pen, spot, random, smooth, clamp, ease, TAU, onSurface, onRim, drawHearts, charms, pendant, edgeDistance, brokenHeart, milkStream, bead, pool, gaugeWaves, splash, dryTear, memoFibres, classicPalette, paper, spiral, horns, wingAnchors}=helpers
  function pairedCap(w,h,k,rng){
   const wide=k===0
   const offsets=wide?[-.57,.09,.53]:[-.36,.32]
@@ -138,7 +138,9 @@ export function prepareJoin(geometry, outlines, images, delay, helpers) {
       tone=base.canvas
     }
     const seam=i===6?Array.from({length:121},(_,j)=>onRim(p,w,h,TAU*j/120)):[]
-    return {k,p,left,side,raw,items:[],hang,center,pointed,wave,crack,bubbles,tone,seam}
+    const anchors=i===1?wingAnchors(p,g):null
+    const tape=i===5&&g.cry==='lean'?onRim(p,w,h,vertical&&!left?-1.13:-2.01):null
+    return {k,p,left,side,raw,anchors,tape,items:[],hang,center,pointed,wave,crack,bubbles,tone,seam}
   })
   // Reserve the largest hearts first. Walk the rim in both directions;
   // never mirror the heart or clip a piece of it to make it fit.
@@ -192,7 +194,7 @@ export function prepareJoin(geometry, outlines, images, delay, helpers) {
   c.save()
   c.globalAlpha=opacity*pieces[0].alpha
   c.lineCap=c.lineJoin='round'
-  if(i===1)for(const l of pieces)withUnit(l,()=>horns(c,g.a,g.b,vertical?l.side:l.k?'wing':'both'))
+  if(i===1)for(const l of pieces)withUnit(l,()=>horns(c,g.a,g.b,vertical?l.side:l.k?'wing':'both',l.anchors))
   const paths=pieces.map(l=>l.path)
   if(paths.length===2){
      const [a,b]=pieces,dx=b.x-a.x,dy=b.y-a.y,d=Math.max(.01,Math.hypot(dx,dy))
@@ -276,7 +278,7 @@ export function prepareJoin(geometry, outlines, images, delay, helpers) {
         c.rotate(-.048)
         const r=random(92)
         if(!k||vertical){
-          c.save();c.translate((vertical?side: -1)*w*.46,-h+2);c.rotate(side*.17);c.fillStyle='rgba(187,75,111,.16)'
+          c.save();if(l.tape)c.translate(...l.tape);else c.translate((vertical?side: -1)*w*.46,-h+2);c.rotate(side*.17);c.fillStyle='rgba(187,75,111,.16)'
           for(let j=0;j<70;j++)c.fillRect(-29+r()*4,-8+r()*15,50+r()*8,1+r()*2)
           c.restore()
         }

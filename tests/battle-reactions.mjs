@@ -103,7 +103,7 @@ test('all routes have data, bilingual quotes respect line count and minimum size
 function standalone(file, dependencies) {
   if(file==='reactionArt'){
     const src=['reactionComic','reactionJoin'].map(id=>fs.readFileSync('src/ui/'+id+'.mjs','utf8')).join('\n').replace(/export function/g,'function');
-    const comic=new Function('Path2D','DOMMatrix',src+';return {prepareComic,comicOutline,write,prepareJoin}')(dependencies.Path2D,
+    const comic=new Function('Path2D','DOMMatrix',src+';return {prepareComic,comicOutline,hasUpperLobe,write,prepareJoin}')(dependencies.Path2D,
       class {
         a=1;b=0;c=0;d=1;e=0;f=0;
         translate(x,y){this.e=x;this.f=y;return this}
@@ -182,6 +182,52 @@ test('classic links share the exterior and never clip ornaments against adjoinin
       }
       a.draw(a.duration,85);
     }
+  }
+});
+
+test('lean cries have one non-crossing rim and tuck only the right horn under an upper lobe',()=>{
+  const source=fs.readFileSync('src/ui/reactionComic.mjs','utf8').replace(/export function/g,'function');
+  const {comicOutline,hasUpperLobe}=new Function('Path2D',source+';return {comicOutline,hasUpperLobe}')(class {
+    points=[];
+    moveTo(){} bezierCurveTo(){} closePath(){}
+    quadraticCurveTo(x,y){this.points.push([x,y]);}
+  });
+  for(const vertical of [true,false]){
+    const [w,h]=vertical?[56,165]:[170,44];
+    const cases=new Set();
+    for(let seed=0;seed<90;seed++){
+      const path=comicOutline(4,w,h,seed,vertical);
+      const pts=path.points;
+      assert.ok(pts.length>100);
+      const bottom=pts.some(([x,y])=>x<0&&y>0&&Math.hypot(x/w,y/h)>1.29);
+      cases.add([hasUpperLobe(path),bottom].join());
+      pts.forEach(([x,y],j)=>{
+        const [a,b]=pts[(j+1)%pts.length];
+        assert.ok(x*b>y*a && Math.abs(x)<=w*1.16 && Math.abs(y)<=h*1.16);
+      });
+      if(!seed)assert.deepEqual(comicOutline(4,w,h,seed,vertical).points,pts);
+    }
+    for(const mode of ['true,true','true,false','false,true'])assert.ok(cases.has(mode));
+    assert.equal(comicOutline(4,w,h,42,vertical,false).points.length,0);
+  }
+  let location;
+  const roots=[];
+  const getContext=()=>{
+    const ctx=fakeCanvas();
+    ctx.translate=(...xy)=>{location=xy};
+    return ctx;
+  };
+  const art=standalone('reactionArt',{document:{createElement:()=>({getContext})},
+    Path2D:class {constructor(d){if(d?.startsWith('M-18 1Q14'))roots.push(location);return fakeCanvas()}},
+    GAME_FONT:'sans-serif',reactionLayout:m.reactionLayout,reactionGeometry:m.reactionGeometry,placeReaction:m.placeReaction,reactionStretch:m.reactionStretch});
+  for(const seed of [42,43,44]){
+    roots.length=0;
+    const a=art.reactionPainter(fakeCanvas(),[],'wing',true,'前半',20,190,317,art.reactionLayers(),{},undefined,{},seed,{vertical:true,cry:'lean'});
+    a.draw(a.duration);
+    const g=a.geometry;
+    assert.deepEqual(roots[0],[g.a*.61,-g.b*.63]);
+    assert.equal(roots[1][1],roots[0][1]);
+    assert.equal(roots[1][0]<roots[0][0],seed!==43);
   }
 });
 
