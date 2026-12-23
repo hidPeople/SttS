@@ -5,11 +5,12 @@ import ts from 'typescript';
 import {createServer} from 'vite';
 const server=await createServer({resolve:{preserveSymlinks:true},optimizeDeps:{noDiscovery:true},server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
 const m={};
-try{for(const path of ['models/Combatants','models/conditions','models/localization','models/types','data/cards','data/player','data/enemies','data/statuses','data/flavorCatalog'])Object.assign(m,await server.ssrLoadModule('/src/'+path+'.ts'));}finally{await server.close();}
+try{for(const path of ['models/Combatants','models/conditions','models/localization','models/types','data/cards','data/player','data/enemies','data/statuses','data/flavorCatalog','models/peakTiming','models/reactionLayout','data/reactions','ui/presentationSkip'])Object.assign(m,await server.ssrLoadModule('/src/'+path+'.ts'));}finally{await server.close();}
 const {Player,Enemy,PLAYER_DEFINITION,ENEMY_DEFINITIONS,CARD_DEFINITIONS:cards,STATUS_DESCRIPTIONS:statuses,GLOBAL_FLAVORS:global}=m;
 const sf=ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),99,true);
 const cls=sf.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
 const names=['resolveFlavorLines','purgeCardPlayFlavors','pulloutCardPlayFlavors','isBattleLogKindBlockedByPlayerStatus'];
+names.push('addBattleLogs','addGlobalFlavorEvent','showPeakQuote','addPlayerOrgasmLog','addPlayerOrgasmRepeatQuote');
 const code=ts.transpileModule('class Harness {'+names.map(name=>cls.members.find(n=>n.name?.getText(sf)===name).getText(sf)).join('\n')+'}',{compilerOptions:{target:99}}).outputText;
 const deps={...m,l:m.text};const Harness=new Function(...Object.keys(deps),code+';return Harness;')(...Object.values(deps));
 const h=new Harness();h.battleEventContext=c=>c;
@@ -22,6 +23,40 @@ const resolve=(entries,c)=>h.resolveFlavorLines(entries,c);
 const quotes=lines=>lines.filter(l=>l.kind==='quote');
 const narr=lines=>lines.filter(l=>l.kind==='narration');
 const thought=l=>/^"\(/.test(l.text.en)&&/^「[（(]/.test(l.text.ja);
+
+test('fatal peak replaces the line even when skipped, then only one silent thought survives HP zero',()=>{
+ for(const occupied of [null,'InsertM','IntrudedM'])for(const count of [5,3,1,0]){
+  const s=new Harness(),ctx=fresh(occupied),logs=[],bubbles=[],input={};
+  let rolls=0;
+  Object.assign(s,{player:ctx.player, battleEventContext:c=>({...ctx,...c}),
+   battleRandom:()=>{rolls++;return 0;}, interpolateFlavorText:t=>t,localizeDisplayText:t=>t.ja,
+   pushBattleLog:(kind,text)=>logs.push({kind,text}), reactions:{peak:b=>bubbles.push(b)},
+   peakPlayback:new m.PeakPlayback(()=>input)});
+  s.peakPlayback.enter(count===0,true);
+  input.onClick();
+  assert.equal(s.peakPlayback.full,false);
+  if(count===0)s.addGlobalFlavorEvent('battle.playerOrgasmRepeatQuote',{flavorValues:{flashCount:0}});
+  else s.addPlayerOrgasmLog(count,count===5?1:2);
+  assert.equal(quotes(logs).length,1);
+  assert.deepEqual(bubbles[0],{...m.reactionLine(occupied?'dizzy':'pulse',quotes(logs)[0].text.ja),cry:'lean'});
+  assert.equal(bubbles[0].speech,!occupied);
+  const before=rolls;
+  ctx.player.hp=0;
+  s.addGlobalFlavorEvent('battle.playerEpDamageQuote',{flavorValues:{epDamagePercentOfRange:100}});
+  s.addBattleLogs([{kind:'quote',text:m.text('test','テスト')},{kind:'narration',text:m.text('kept','維持')}]);
+  assert.equal(quotes(logs).length,1);
+  assert.equal(narr(logs).at(-1).text.ja,'維持');
+  for(const n of [4,1,0,0])s.addPlayerOrgasmRepeatQuote(n);
+  assert.equal(rolls-before,7);
+  assert.equal(quotes(logs).length,2);
+  assert.equal(bubbles.length,2);
+  assert.equal(bubbles[1].text,'…………。');
+  s.player.addStatus('Fainted');
+  s.player.hp=1;
+  s.addPlayerOrgasmRepeatQuote(0);
+  assert.equal(quotes(logs).length,2);
+ }
+});
 
 test('M self-damage cards use distinct inner thoughts for enemy-only and mutual orgasm predictions', () => {
   for (const id of ['blowjob', 'noHandsDeepthroat']) {

@@ -1176,6 +1176,16 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
   [FLAVOR_EVENTS.Card.RejectCondition]: [
     { kind: 'system', text: l('Cannot play now', '今は使用できない') },
   ],
+  [FLAVOR_EVENTS.Battle.PlayerOrgasmFatalQuote]: [
+    {
+      lines: [
+        { kind: 'quote', bubble: 'pulse', cry: 'lean', text: l('"I... can’t..."', '「もう……だめ……」'), conditions: [condition('playerState', 'notHas', { playerState: 'Gagged' })] },
+        { kind: 'quote', bubble: 'pulse', cry: 'lean', text: l('"...Ah..."', '「……あ……」'), conditions: [condition('playerState', 'notHas', { playerState: 'Gagged' })] },
+        { kind: 'quote', bubble: 'dizzy', cry: 'lean', text: l('"(...I’m fading...)"', '「（意識が……遠く……）」') },
+        { kind: 'quote', bubble: 'dizzy', cry: 'lean', text: l('"(...I can’t feel a thing...)"', '「（もう……何も……）」') },
+      ],
+    },
+  ],
 };
 
 export function globalFlavorEntries(event: BattleFlavorEvent): BattleFlavorEntry[] {

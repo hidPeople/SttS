@@ -31,6 +31,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
     PlayerEpDamageUnfelt: 'battle.playerEpDamageUnfelt',
     PlayerOrgasmAfterglow: 'battle.playerOrgasmAfterglow',
     PlayerOrgasmFirstQuote: 'battle.playerOrgasmFirstQuote',
+    PlayerOrgasmFatalQuote: 'battle.playerOrgasmFatalQuote',
     PlayerOrgasmFirst: 'battle.playerOrgasmFirst',
     PlayerOrgasmRepeatQuote: 'battle.playerOrgasmRepeatQuote',
     PlayerOrgasmRepeat: 'battle.playerOrgasmRepeat',

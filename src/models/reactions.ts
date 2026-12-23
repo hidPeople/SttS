@@ -91,7 +91,7 @@ export function reactionOptions(ctx: BattleEventContext, request: ReactionInput)
     return r;
   };
   const single = (rule: ReactionRule) => [rule.quotes.length ? format(render(rule.bubble, rule.quotes[0]), rule, rule.quotes[0]) : reactionLine(rule.bubble, '（……。）')];
-  if (ctx.player.hasStatus('Fainted')) return single(SILENT_REACTION);
+  if (ctx.player.hp <= 0 || ctx.player.hasStatus('Fainted')) return single(SILENT_REACTION);
   const flags = reactionFlags(ctx, request);
   let peak: boolean | undefined;
   const matches = (when?: ReactionFlag[]) => !when || when.every(key =>

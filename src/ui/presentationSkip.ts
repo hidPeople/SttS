@@ -96,6 +96,7 @@ export class PeakPlayback {
     };
   }
 
+  get fatalPeak() { return this.fatal; }
   get full() { return this.fatal && !this.cutFatal; }
   get single() { return this.fatal ? this.cutFatal : this.clicks >= 2; }
 

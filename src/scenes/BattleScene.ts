@@ -2,7 +2,7 @@ import { encounterPool } from '../models/encounter';
 import { relicGrid } from '../models/relicLayout.mjs';
 import { BattleReactions } from '../ui/battleReactions';
 import { chooseReaction, headTouchBubble, reactionLine } from '../models/reactions';
-import { REACTION_UI } from '../data/reactions';
+import { REACTION_UI, SILENT_REACTION } from '../data/reactions';
 import type { ReactionBubble } from '../models/types';
 import { logical } from '../models/renderResolution';
 import { heldEpTotal, resizeHeldEp, holdExcess, releasedEp, HOLD_PULSE_MS, type EpHold, type EpPortion } from '../models/epHold';
@@ -363,6 +363,7 @@ export class BattleScene extends Phaser.Scene {
   private turnHistory!: BattleTurnHistory;
   private rewinding = false;
   private peakPlayback?: PeakPlayback;
+  private shownDefeatedSilence = false;
   private readonly beginSkip = (voiceWait = false, listen = true) => new PresentationSkip(this,
     () => !this.rewinding && !this.conversation && !this.isModalOpen() && !this.logHistoryMode, voiceWait, listen);
   private retryRewind = false;
@@ -683,6 +684,7 @@ export class BattleScene extends Phaser.Scene {
     this.afterEpReset = undefined;
     this.startOrgasmRelicDamage = undefined;
     this.peakPlayback = undefined;
+    this.shownDefeatedSilence = false;
     this.blockEffects = new BlockEffects(this);
     this.conversation = undefined;
     this.tutorialTips = undefined;
@@ -1293,7 +1295,7 @@ export class BattleScene extends Phaser.Scene {
     const previous = hit.target === 'sigil' ? this.dormantSigilTouchCount + this.arousedSigilTouchCount : this.bodyTouchCount;
     this.touchBubble = hit.target === 'head' ? headTouchBubble(this.battleEventContext({ source: 'system' }))
       : previous + 1 >= REACTION_UI.touchHeartFrom ? REACTION_UI.repeated : REACTION_UI.body;
-    if (this.player.hasStatus('Fainted')) {
+    if (this.player.hp <= 0 || this.player.hasStatus('Fainted')) {
       this.touchBubble = undefined;
       this.reactions?.touch(chooseReaction(this.battleEventContext({ source: 'system' }), { event: 'portrait' }));
     }
@@ -5726,7 +5728,7 @@ export class BattleScene extends Phaser.Scene {
       const card = this.hoveredCardUid ? this.cardViews.get(this.hoveredCardUid)?.card : undefined;
       this.reactions.update(delta, enabled, card, this.enemy, this.portraitHovered,
         !this.statusTooltip?.visible && !this.portraitTouchBusy && (this.voice?.reactionIntensity ?? 0) < REACTION_UI.idleIntensityBelow,
-        this.input.activePointer.upTime);
+        this.input.activePointer.upTime, !this.rewinding && !this.conversation);
     }
     if (!this.endTurnQueued && !this.queuedCards.length) return;
     this.processRequestedActions();
@@ -9705,7 +9707,7 @@ export class BattleScene extends Phaser.Scene {
     return entryId;
   }
 
-  private addBattleLogs(entries?: BattleFlavorEntry[], context?: Partial<BattleEventContext>): Set<BattleLogKind> {
+  private addBattleLogs(entries?: BattleFlavorEntry[], context?: Partial<BattleEventContext>, peakQuote = false): Set<BattleLogKind> {
     const addedKinds = new Set<BattleLogKind>();
     const lines = this.resolveFlavorLines(entries, context);
     if (lines.length <= 0) {
@@ -9729,6 +9731,18 @@ export class BattleScene extends Phaser.Scene {
       const owner = context?.target ?? context?.selectedEnemy ?? context?.actor ?? this.player;
       if (this.orgasmPresentation && !this.orgasmPresentation.first(owner, group[0], context?.status ?? context?.relic?.id ?? context?.sourceName)) continue;
       const line = group[Math.floor(this.battleRandom() * group.length)];
+      // Keep the old RNG draw even for inaudible lines. Combat shares this stream.
+      if (kind === 'quote' && this.player.hp <= 0) {
+        if (peakQuote && !this.shownDefeatedSilence) {
+          this.shownDefeatedSilence = true;
+          this.showPeakQuote(SILENT_REACTION.bubble, SILENT_REACTION.quotes[0]);
+        }
+        continue;
+      }
+      if (kind === 'quote' && peakQuote && line.bubble) {
+        this.showPeakQuote(line.bubble, this.interpolateFlavorText(line.text, context), line.cry);
+        continue;
+      }
       this.pushBattleLog(line.kind, this.interpolateFlavorText(line.text, context), undefined, line.cry, line.bubble);
     }
     return addedKinds;
@@ -9790,7 +9804,19 @@ export class BattleScene extends Phaser.Scene {
     event: BattleFlavorEvent,
     context?: Partial<BattleEventContext>,
   ): Set<BattleLogKind> {
-    return this.addBattleLogs(globalFlavorEntries(event), context);
+    const peakQuote = event === FLAVOR_EVENTS.Battle.PlayerOrgasmFirstQuote
+      || event === FLAVOR_EVENTS.Battle.PlayerOrgasmRepeatQuote;
+    if (peakQuote && this.player.hp > 0) {
+      this.shownDefeatedSilence = false;
+      if (this.peakPlayback?.fatalPeak) event = FLAVOR_EVENTS.Battle.PlayerOrgasmFatalQuote;
+    }
+    return this.addBattleLogs(globalFlavorEntries(event), context, peakQuote);
+  }
+
+  private showPeakQuote(bubble: ReactionBubble, text: LocalizedText, cry?: BattleFlavorLine['cry']): void {
+    this.touchBubble = undefined;
+    this.pushBattleLog('quote', text);
+    this.reactions?.peak({ ...reactionLine(bubble, this.localizeDisplayText(text)), cry });
   }
 
   private isBattleLogKindBlockedByPlayerStatus(kind: BattleLogKind): boolean {

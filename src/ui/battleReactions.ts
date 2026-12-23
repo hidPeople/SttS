@@ -22,7 +22,8 @@ export class BattleReactions {
   private elapsed = 0;
   private exit = 0;
   private timer = 0;
-  private trigger?: Trigger | 'touch';
+  private trigger?: Trigger | 'touch' | 'peak';
+  private nextPeak?: Reaction;
   private lastText?: string;
   private target?: object;
   private suppressPortrait = false;
@@ -70,6 +71,12 @@ export class BattleReactions {
     this.show('touch', line);
   }
 
+  peak(line: Reaction) {
+    // A skipped burst can reach the next peak in the same frame.
+    if (this.trigger === 'peak') this.nextPeak = line;
+    else this.show('peak', line);
+  }
+
   private align(line:Reaction) {
     this.portraitId=this.portrait?.();
     this.enemyLeft=ui.enemyLimit?this.enemyBoundary?.():undefined;
@@ -85,7 +92,7 @@ export class BattleReactions {
     this.image.setScale(p.scale/renderScale);
   }
 
-  private show(trigger: Trigger | 'touch', line: Reaction) {
+  private show(trigger: Trigger | 'touch' | 'peak', line: Reaction) {
     // Keep the ornaments in place if the portrait or the enemy layout changes mid-line.
     this.decorSeed++;
     this.line=line;
@@ -97,12 +104,19 @@ export class BattleReactions {
   }
 
   update(delta: number, enabled: boolean, card: CardInstance | undefined, target: object | undefined,
-    portrait: boolean, idleAllowed: boolean, upTime: number) {
+    portrait: boolean, idleAllowed: boolean, upTime: number, allowPeak = true) {
     const pressed = this.upTime !== upTime;
     this.upTime = upTime;
     if (!portrait && this.trigger !== 'touch') this.suppressPortrait = false;
     this.timer += delta;
-    if (!enabled) {
+    if (this.trigger === 'peak' && allowPeak) {
+      // Finish independently of turn input locks, without delaying combat or defeat.
+      if (this.nextPeak && this.timer >= ui.thoughtLeadMs + 450) {
+        this.show('peak', this.nextPeak);
+        this.nextPeak = undefined;
+      } else if (this.timer >= ui.touchMs && !this.nextPeak) this.trigger = undefined;
+    } else if (!enabled) {
+      this.nextPeak = undefined;
       this.timer = 0;
       if (typeof this.trigger !== 'object' && !this.exit) {
         this.trigger = this.art = undefined;

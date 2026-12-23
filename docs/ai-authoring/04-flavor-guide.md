@@ -76,6 +76,8 @@ Insert系の掛け声は、基本的に本人が主導している余裕や得�
 
 対象との関係に加えて消耗の違いを書く場合は、同じkindで両方を満たす候補を先に置きます。Breathlessの判定は `src/data/playerStates.ts` の `PLAYER_STATE_CONDITIONS.Breathless` を参照します。完了済みの累計回数そのものを判定する条件ではありません。内訳ごとに反応を分ける依頼なら、該当statusとの複合条件をさらに前へ追加します。低HPも併せて反映する場合は「対象関係AND低HP」等を追加します。Fainted中のquoteは実装で抑止されるため、失神状態で掛け声を必ず出す設計にはしません。
 
+連続絶頂によるHP減少で意識を失う回だけは、`src/data/flavorCatalog.ts` の `GLOBAL_FLAVORS` にある `Battle.PlayerOrgasmFatalQuote` を使います。発話には Gagged 除外条件を付け、思考は口の状態を問わず選べるようにします。HPがすでに0の場合、次の絶頂で一度だけ `src/data/reactions.ts` の `SILENT_REACTION` を使い、その後は地の文と数値だけを残します。失神中はこの例外も含めて戦闘ログの quote を抑止します。
+
 ## 配置先とimport
 
 | 対象 | ファイルと配置 |

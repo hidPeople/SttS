@@ -125,6 +125,9 @@ test('fainting overrides all triggers, idle filters speech and portrait pools bo
   assert.deepEqual(options(ctx,{event:'portrait'}).map(x=>x.bubble),['dizzy','honey']);
   ctx.player.statuses.set('Fainted',1);
   for (const event of ['idle','portrait','card']) assert.equal(options(ctx,{event})[0].text,'…………。');
+  ctx.player.statuses.delete('Fainted');
+  ctx.player.hp=0;
+  for (const event of ['idle','portrait','card']) assert.deepEqual(options(ctx,{event}),[{bubble:'dizzy',speech:false,text:'…………。'}]);
 });
 test('blocked before card-specific hover before normal, with energy attribution', () => {
   const ctx=setup('dozeOff');

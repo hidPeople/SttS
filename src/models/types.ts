@@ -61,6 +61,7 @@ export const FLAVOR_EVENTS = {
     PlayerEpDamageUnfelt: 'battle.playerEpDamageUnfelt',
     PlayerOrgasmAfterglow: 'battle.playerOrgasmAfterglow',
     PlayerOrgasmFirstQuote: 'battle.playerOrgasmFirstQuote',
+    PlayerOrgasmFatalQuote: 'battle.playerOrgasmFatalQuote',
     PlayerOrgasmFirst: 'battle.playerOrgasmFirst',
     PlayerOrgasmRepeatQuote: 'battle.playerOrgasmRepeatQuote',
     PlayerOrgasmRepeat: 'battle.playerOrgasmRepeat',
