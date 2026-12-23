@@ -274,6 +274,7 @@ function describeEffect(effect: EffectDefinition, language: Language, context: C
     card: segments(effect.cardId ? local(CARD_DEFINITIONS[effect.cardId]?.name ?? effect.cardId) : ''), block: term('block'),
   };
   let template = effect.kind === 'blockToHpDamage' && preview ? CARD_TEXT_PHRASES.blockToHpDamageAmount : CARD_EFFECT_TEXT[effect.kind];
+  if (effect.kind === 'epHold' && effect.targetConditions?.some(c => c.valueKey === 'playerWillOrgasm' && c.value === true)) template = CARD_TEXT_PHRASES.holdIfPeak;
   if (effect.kind === 'clearConnections' && effect.target === 'allEnemies') template = CARD_TEXT_PHRASES.clearEnemyConnections;
   if (effect.kind === 'blockToHpDamage') values.spent = amount.map(({ text, bold }) => ({ text, bold }));
   if (effect.kind === 'epDamage' && effect.percentOf && !preview) template = CARD_TEXT_PHRASES.pleasurePercent;

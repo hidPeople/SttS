@@ -56,6 +56,14 @@ export const RULE_TIP_TEXT = {
     'When you gain Pleasure from an enemy action, that enemy gains Pleasure +{value:epRetaliation.amount}. Recoil gives you Pleasure +{value:epRetaliation.selfAmount}.',
     '敵の行動で快感値を受けるたび、その敵に快感値+{value:epRetaliation.amount}。反動で自身に快感値+{value:epRetaliation.selfAmount}。',
   ),
+  'edging.transformChance': l(
+    'When RubOneOut enters your hand, it has a {value:edging.transformChance|percent}% chance to become Edging.',
+    '手札に自慰カードが追加される時、{value:edging.transformChance|percent}%で寸止め自慰に変化する。',
+  ),
+  'edging.holdChance': l(
+    'When a card would make you orgasm, you have a {value:edging.holdChance|percent}% chance to automatically Hold Back.',
+    'カードの効果で快感値を受ける時、{value:edging.holdChance|percent}%の確率で自動的にイキ我慢する。',
+  ),
   'epGrowthPerTurn': l(
     'At the start of each player turn, multiply Pleasure gained by {value:epGrowthPerTurn} per stack. Growth lasts for this battle.',
     'プレイヤーのターン開始時、1スタックにつき受ける快感値の倍率が{value:epGrowthPerTurn}倍になる。成長は戦闘中継続する。',

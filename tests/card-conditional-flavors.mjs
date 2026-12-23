@@ -10,6 +10,7 @@ const {PLAYER_DEFINITION}=await server.ssrLoadModule('/src/data/player.ts');
 const {ENEMY_DEFINITIONS,ENEMY_ORGASM_AFTERSHOCKS_INTENT}=await server.ssrLoadModule('/src/data/enemies.ts');
 const {CARD_DEFINITIONS}=await server.ssrLoadModule('/src/data/cards.ts');
 const {FLAVOR_EVENTS}=await server.ssrLoadModule('/src/models/types.ts');
+const {heldEpTotal}=await server.ssrLoadModule('/src/models/epHold.ts');
 const {evaluateConditions}=await server.ssrLoadModule('/src/models/conditions.ts');
 const {receivedEpDamage}=await server.ssrLoadModule('/src/models/statusRestrictions.ts');
 const {intentAttackSound}=await server.ssrLoadModule('/src/data/soundEffects.ts');
@@ -19,7 +20,7 @@ const source=ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/Ba
 const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
 const methods=['resolveFlavorLines','presentDefeatedEnemies','applyCardEffect','cardPlayerEpDamagePreview','cardWillCausePlayerOrgasm','cardWillCauseEnemyOrgasm','addEnemyOrgasmLog','applyEnemyEpDamage','resolveEnemyOrgasm'].map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
 const code=ts.transpileModule(`class Harness {${methods}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-const Harness=new Function('evaluateConditions','FLAVOR_EVENTS','receivedEpDamage','localize','EpHeartBudget','intentAttackSound',`${code};return Harness;`)(evaluateConditions,FLAVOR_EVENTS,receivedEpDamage,x=>x,EpHeartBudget,intentAttackSound);
+const Harness=new Function('heldEpTotal','evaluateConditions','FLAVOR_EVENTS','receivedEpDamage','localize','EpHeartBudget','intentAttackSound',`${code};return Harness;`)(heldEpTotal,evaluateConditions,FLAVOR_EVENTS,receivedEpDamage,x=>x,EpHeartBudget,intentAttackSound);
 const ids=['handjob','blowjob','titjob','cowgirlRiding'];
 function setup(id='handjob'){
  const h=new Harness(),player=new Player(PLAYER_DEFINITION),enemy=new Enemy(ENEMY_DEFINITIONS.grunt);

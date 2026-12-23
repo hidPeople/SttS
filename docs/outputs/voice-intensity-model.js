@@ -222,7 +222,7 @@ var SttsBaseVoice = (function(exports) {
     // 遅いが深めの呼吸
     "14_吐息.mp3": [breath("Aftershocks=0"), breath("Fainted")],
     // 荒めの呼吸
-    "15_息.mp3": [{ ...peak("Fainted"), intervals: "normalCue" }, card("Starvation", ["card:seduction", "card:rubOneOut", "card:rubOne"])],
+    "15_息.mp3": [{ ...peak("Fainted"), intervals: "normalCue" }, card("Starvation", ["card:seduction", "card:rubOneOut", "card:rubOne", "card:edging"])],
     // かなり荒い呼吸
     "16_喘ぎ声(極小).mp3": [ep("Fainted"), breath(after(1))],
     // 荒めの呼吸と喘ぎ(極小)、快感寄り

@@ -82,6 +82,15 @@ export function inspectModel(model) {
     }
     for (const key of ['kind', 'operator', 'chanceBonusStatus', 'chanceBonusPerStack', 'chancePerStack']) if (rule.fields[key] && (rule.effect || rule.condition || rule.required.length)) rule.fields[key].ensureOwner = n.start;
     const val = key => unwrap(rule.fields[key])?.value;
+    if (path.endsWith('.edging') && n.kind === 'object') {
+      for (const key of ['releases', 'cardHolds', 'transformChance', 'holdChance']) {
+        const field = rule.fields[key], value = val(key);
+        if (!field || typeof value !== 'number') continue;
+        if (key.endsWith('Chance')) {
+          if (value < 0 || value > 1) issue(field, path + '.' + key, '確率は0～1で指定してください。');
+        } else if (!Number.isInteger(value) || value < 1) issue(field, path + '.' + key, '回数は1以上の整数で指定してください。');
+      }
+    }
     // Builder templates forward expressions. Validate only concrete effect/target values.
     if (rule.effect && rule.fields.damageEffectPart &&
         ((val('kind') != null && val('kind') !== 'hpDamage') || (val('target') != null && val('target') !== 'player'))) {
@@ -92,9 +101,9 @@ export function inspectModel(model) {
       if (!Number.isInteger(val('amount')) || val('amount') < 1) issue(n, path + '.amount', '上昇量は正の整数です。');
     }
     if (rule.effect && val('kind') === 'epHold') {
-      if (val('amount') !== 1) issue(n, path + '.amount', '我慢の付与量は1です。');
-      if (rule.fields.times && val('times') !== 1) issue(n, path + '.times', '我慢の待機回数は重複しません。');
-      for (const key of ['percentOf', 'randomAmount', 'perStack']) if (rule.fields[key]) issue(n, path + '.' + key, '我慢の付与量は固定です。');
+      if (val('amount') !== 1) issue(n, path + '.amount', 'イキ我慢の付与量は1です。');
+      if (rule.fields.times && val('times') !== 1) issue(n, path + '.times', 'イキ我慢の待機回数は重複しません。');
+      for (const key of ['percentOf', 'randomAmount', 'perStack']) if (rule.fields[key]) issue(n, path + '.' + key, 'イキ我慢の付与量は固定です。');
     }
     if (rule.effect && ['repeatSequence', 'blockToHpDamage', 'epReserveGain'].includes(val('kind'))) {
       const kind = val('kind'), amount = val('amount');

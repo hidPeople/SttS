@@ -56,6 +56,7 @@ export const CARD_ARTWORK: Record<string, CardArtworkEntry> = {
   preparation: { normal: { offsetX: 0, offsetY: -31, rotation: 0, scale: 0.161, edgeMode: 'diffuse' } },
   rubOneOut: { normal: { offsetX: -2, offsetY: -25, rotation: -32.5, scale: 0.18, edgeMode: 'diffuse' }, prologue: { focusX: 500, focusY: 500, scale: 0.25, offsetX: 0, offsetY: -32.5, rotation: -22, edgeFade: 2 } },
   rubOne: 'rubOneOut',
+  edging: { normal: { edgeMode: 'diffuse', scale: 0.18, offsetX: -5, offsetY: -16.5, rotation: 0, edgeFade: 1 } },
   meditation: { normal: { offsetX: -1, offsetY: -29, rotation: 0, scale: 0.171, edgeFade: 8, flipX: false, edgeMode: 'diffuse' } },
   purge: {
     normal: { offsetX: 0, offsetY: 0, rotation: 0 },

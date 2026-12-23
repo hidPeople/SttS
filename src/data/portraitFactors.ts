@@ -12,7 +12,7 @@ export const PORTRAIT_FACTORS: PortraitFactorRules = {
     { type: 'states', factors: ['Desire'] },
     { type: 'relics', factors: [] },
     { type: 'events', factors: ['orgasm', 'EPdamage', 'HPdamage', 'AftershockBreath'] },
-    { type: 'cards', factors: ['seduction', 'rubOneOut', 'rubOne'] },
+    { type: 'cards', factors: ['seduction', 'rubOneOut', 'rubOne', 'edging'] },
     { type: 'percentComparisons', factors: ['EP', 'HP', 'EPReserve'] },
     { type: 'interactions', factors: ['hover'] },
   ],

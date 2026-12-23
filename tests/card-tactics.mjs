@@ -16,7 +16,7 @@ const player = () => new Player(PLAYER_DEFINITION);
 const enemy = () => new Enemy(ENEMY_DEFINITIONS.grunt);
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync('src/scenes/BattleScene.ts', 'utf8'), 99, true);
 const cls = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
-const methods = ['waitForBattleUi', 'cardPlayBlockReason', 'rejectCardPlay', 'highlightCardRejection', 'cardTargetOccupancyMessage', 'cardEffectsInExecutionOrder', 'effectsByPriority', 'isEnemyTargetEffect', 'executeEffects', 'executeEffect', 'executeCardTactic', 'effectTargets', 'removeStatusByEffect', 'clearBindingDependents'];
+const methods = ['transformHandCards','waitForBattleUi', 'cardPlayBlockReason', 'rejectCardPlay', 'highlightCardRejection', 'cardTargetOccupancyMessage', 'cardEffectsInExecutionOrder', 'effectsByPriority', 'isEnemyTargetEffect', 'executeEffects', 'executeEffect', 'executeCardTactic', 'effectTargets', 'removeStatusByEffect', 'clearBindingDependents'];
 const js = ts.transpileModule(`class Harness { ${methods.map(name => cls.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n')} }`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const deps = { ...m, playSe() {}, flashRejectedSource: (scene, target) => {scene.rejected = target;}, localize: m.localize, l: m.text, makeEffect: m.effect, HAND_Y: 660, cardBurst() {},
   animateCardTransformation: async (scene, card) => {
@@ -296,7 +296,7 @@ test('inspection flights start from confirmed poses and follow the resolved pile
     {uid:'c',definition:{...cards.strike,temporary:true}},
   ];
   const poses=new Map([draw,discard,vanish].map((c,i)=>[c.uid,{x:300+150*i,y:218,scale:.6,angle:0}]));
-  const s=Object.assign(new Motion(),{deck,cardViews:new Map(),exitingCardUids:new Set(),
+  const s=Object.assign(new Motion(),{deck,sys:{isActive:()=>true},transformRubCards:async ids=>assert.deepEqual([...ids],['a']),cardViews:new Map(),exitingCardUids:new Set(),
     createCardView:()=>({container:visual(),hitArea:{disableInteractive(){}}}),
     createCardPreview:(_,x,y,scale)=>visual(x,y,scale),handBasePositions:()=>new Map([['a',640]]),
     setHandInputLocked(v){this.handInputLocked=v},updateHandDepths(){},refreshHandCardUsability(){},updateHud(){},

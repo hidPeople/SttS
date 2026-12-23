@@ -31,6 +31,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
     PlayerEpDamageUnfelt: 'battle.playerEpDamageUnfelt',
     PlayerOrgasmAfterglow: 'battle.playerOrgasmAfterglow',
     PlayerOrgasmFirstQuote: 'battle.playerOrgasmFirstQuote',
+    FirstHoldRelease: 'battle.firstHoldRelease',
     PlayerOrgasmFatalQuote: 'battle.playerOrgasmFatalQuote',
     PlayerOrgasmFirst: 'battle.playerOrgasmFirst',
     PlayerOrgasmRepeatQuote: 'battle.playerOrgasmRepeatQuote',
@@ -526,6 +527,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>holdIfPeak</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>pleasurePercent</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>connectedTarget</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>sharedStatusTarget</code> | 必須 | <code>LocalizedText</code> |  |
@@ -1178,6 +1180,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>hold</code> | 必須 | <code>ReactionRule[]</code> |  |
 | <code>escape</code> | 必須 | <code>ReactionRule[]</code> |  |
 | <code>charm</code> | 必須 | <code>ReactionRule[]</code> |  |
+| <code>heldSelf</code> | 必須 | <code>ReactionRule[]</code> |  |
 | <code>idle</code> | 必須 | <code>ReactionRule[]</code> |  |
 | <code>portrait</code> | 必須 | <code>ReactionRule[]</code> |  |
 | <code>blocked</code> | 必須 | <code>ReactionRule[]</code> |  |
@@ -1219,6 +1222,8 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>sharesReceivedEp</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
 | <code>copyPlayerSensitivity</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
 | <code>epRetaliation</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>edging.transformChance</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
+| <code>edging.holdChance</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
 | <code>epGrowthPerTurn</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
 | <code>receivedEpDamage</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
 | <code>preventEnergyRecovery</code> | 必須 | <code>import("C:/Git/repos/SttS/src/models/localization").LocalizedText</code> |  |
@@ -1352,6 +1357,9 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>EdgingAddiction1</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>EdgingAddiction2</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>EdgingAddiction3</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>PleasureReflection</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>SharedSensation</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
 | <code>SensitivityTransfer</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
@@ -1426,6 +1434,9 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>EdgingAddiction1</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>EdgingAddiction2</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
+| <code>EdgingAddiction3</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>PleasureReflection</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>SharedSensation</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |
 | <code>SensitivityTransfer</code> | 任意 | <code>SoundCue &#124; undefined</code> |  |

@@ -5,13 +5,13 @@ import ts from 'typescript';
 import { createServer } from 'vite';
 const server = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
-try { for (const name of ['models/Deck','models/epHold','models/Combatants','models/comboRules','models/cardTactics','models/conditions','models/statusRestrictions','models/statusRuntime','models/statusChanges','models/types','models/localization','models/RunState','models/saveCompatibility','data/cards','data/relics','data/player','data/enemies','data/statuses','data/soundEffects','data/effectBuilders']) Object.assign(m, await server.ssrLoadModule('/src/'+name+'.ts')); }
+try { for (const name of ['models/Deck','models/edging','models/epHold','models/Combatants','models/comboRules','models/cardTactics','models/conditions','models/statusRestrictions','models/statusRuntime','models/statusChanges','models/types','models/localization','models/RunState','models/saveCompatibility','data/cards','data/relics','data/player','data/enemies','data/statuses','data/soundEffects','data/effectBuilders']) Object.assign(m, await server.ssrLoadModule('/src/'+name+'.ts')); }
 finally { await server.close(); }
 const { Deck, ComboRelics, Player, Enemy, CARD_DEFINITIONS: cards, RELIC_DEFINITIONS: relics, PLAYER_DEFINITION, ENEMY_DEFINITIONS } = m;
 const source = ts.createSourceFile('battle.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),99,true);
 const cls = source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
-const names = ['enemyAction','enemyIntentEffectsInExecutionOrder','consumeStatusWithNotice','addEffectCardsToHand','applyStatusToCombatant','canApplyEnemyBodyPartStatus','enemyHasBodyPartStatus','bodyPartStatusForKind','enemyBodyPartStatus','drawCards','executeEffect','executeEffects','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardPlayBlockReason','cardPrimaryTargetEnemy','selectEnemy','cardTargetOccupancyMessage','rejectCardPlay','highlightCardRejection','playCard','resolveFlavorLines','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','queueComboEvent','flushComboActions','presentDefeatedEnemies','applyCardEffect','applyExclusiveStatus','highestStatusInGroup'];
-names.push('armEpHold','refreshEpHold','applyEffectStatus','applyStatusToCombatantWithTriggers');
+const names = ['transformRubCards','enemyAction','enemyIntentEffectsInExecutionOrder','consumeStatusWithNotice','addEffectCardsToHand','applyStatusToCombatant','canApplyEnemyBodyPartStatus','enemyHasBodyPartStatus','bodyPartStatusForKind','enemyBodyPartStatus','drawCards','executeEffect','executeEffects','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardPlayBlockReason','cardPrimaryTargetEnemy','selectEnemy','cardTargetOccupancyMessage','rejectCardPlay','highlightCardRejection','playCard','resolveFlavorLines','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','queueComboEvent','flushComboActions','presentDefeatedEnemies','applyCardEffect','applyExclusiveStatus','highestStatusInGroup'];
+names.push('cardDisplayRule','armEpHold','refreshEpHold','applyEffectStatus','applyStatusToCombatantWithTriggers');
 const js = ts.transpileModule('class Harness {'+names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n')+'}',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 const deps = {...m, playSe() {}, ICON_HUD_LAYOUT:{enemyStatusSize:32}, PLAYER_STATUS_HUD_LAYOUT:{iconSize:32},
  flashRejectedSource:(scene,icon)=>scene.feedback.push(['glow',icon]), BATTLE_ACTION_TIMING: {minStartIntervalMs: 1000}, makeEffect:m.effect, MAX_HAND_SIZE:10, localize:m.localize, l:m.text};
@@ -63,7 +63,7 @@ test('Count the Primes arms one hold while bound, refuses another play, and pres
  const card={uid:123,definition:def};h.deck.hand=[card];let logged;
  h.addBattleLog=(_kind,text)=>{logged=text;};
  await h.playCard(card,{x:10},{});
- assert.equal(logged.ja,'すでに我慢しているため、使用できない。');
+ assert.equal(logged.ja,'すでにイキ我慢中のため、使用できない。');
  assert.equal(logged.en,'You are already holding back.');
  assert.deepEqual(h.deck.hand,[card]);
  assert.equal(h.cardsPlayedThisTurn,0);
@@ -616,4 +616,49 @@ test('caress narration follows the selected connection and Gagged takes quote pr
    if(id==='titjob')assert.match(narration(),/からかうように/);
   }
  }
+});
+
+test('Edging checks the projected peak between the level increase and EP hit; normal cards only change their appearance',async()=>{
+ for (const peak of [false,true]) {
+  const h=fresh(),card=cards.edging;
+  h.playerBars={ribbon:{setHold(){}}};
+  const order=h.cardEffectsInExecutionOrder(card);
+  assert.deepEqual(order.map(e=>e.kind),['status','epHold','epDamage']);
+  await h.executeEffects(order,{...context(h,card),flavorValues:{playerWillOrgasm:peak}});
+  assert.equal(!!h.epHold?.armed,peak);
+  for(const def of [cards.rubOne,cards.rubOneOut]){
+   assert.equal(h.cardDisplayRule(def)?.artworkId,peak?'edging':undefined);
+   if (peak) {
+    const armed=h.epHold;
+    h.epHold={armed:false,stored:[{amount:3,parts:['V'],multiplier:1}]};
+    assert.equal(h.cardDisplayRule(def).name.ja,'自慰（イキ我慢中）');
+    h.epHold=armed;
+   }
+  }
+ }
+});
+
+test('only new rub cards roll for a change, once after entering the hand',async()=>{
+ const h=fresh();
+ h.player.addStatus('EdgingAddiction2');
+ const hand=[cards.rubOne,cards.rubOneOut,cards.rubOne,cards.strike].map(c=>h.deck.addToHand(c));
+ const rolls=[0.49,0.5];h.battleRandom=()=>rolls.shift();
+ let transformed;
+ h.transformHandCards=(list,def)=>{assert.equal(def,cards.edging);transformed=list;};
+ await h.transformRubCards(new Set(hand.slice(1).map(c=>c.uid)));
+ assert.deepEqual(transformed,[hand[1]]);
+ assert.equal(rolls.length,0);
+});
+
+test('edging progress is snapshotted, rewound and cleared on a new run',()=>{
+ const original=m.snapshotRunState();
+ try {
+  m.RUN_STATE.edgingProgress={holds:9,releases:7,cardHolds:2};
+  const run=m.snapshotRunState();
+  m.RUN_STATE.edgingProgress.holds++;
+  m.restoreRunState(run);
+  assert.equal(m.RUN_STATE.edgingProgress.holds,9);
+  m.resetRunState();
+  assert.equal(m.RUN_STATE.edgingProgress,undefined);
+ } finally { m.restoreRunState(original); }
 });

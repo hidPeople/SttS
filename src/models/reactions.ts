@@ -55,6 +55,7 @@ function blockedFlags(ctx: BattleEventContext, request: ReactionInput, flags: Se
 
 export function reactionFlags(ctx: BattleEventContext, request: ReactionInput) {
   const flags = new Set<ReactionFlag>();
+  if (ctx.player.hasStatus('EdgingAddiction1') || ctx.player.hasStatus('EdgingAddiction2') || ctx.player.hasStatus('EdgingAddiction3')) flags.add('edgingAddiction');
   if (request.peakedThisTurn) flags.add('peakedThisTurn');
   for (const [key, level] of Object.entries(playerStateValues(ctx))) if (level > 0) flags.add(key as ReactionFlag);
   for (const id of ['DesperateToCum', 'Frustrated', 'MultipleOrgasmsTorture'] as const) {

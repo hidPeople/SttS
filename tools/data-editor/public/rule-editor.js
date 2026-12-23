@@ -4,7 +4,7 @@ import {arraySource,objectSource,propertyKey,sourceLiteral,sourceValue} from './
 const moments={Passive:'常時',BattleStart:'戦闘開始時',TurnStart:'ターン開始時',PlayerActionStart:'プレイヤー行動開始時',PlayerOrgasm:'プレイヤーの絶頂時',EnemyOrgasm:'敵の絶頂時',PlayerOrgasmRecovered:'絶頂からの復帰時',DamageCalculation:'ダメージ計算時',EnemyDamaged:'敵の被ダメージ時',CardDrawn:'カードを引いた時',BlockGained:'ブロック獲得時',PurgePlayed:'解除カードの使用時',StatusApplied:'状態異常の付与時'};
 const labels={
     hpDamage:'ダメージ',epDamage:'快感値を与える',hpHeal:'HP回復',epHeal:'快感値を減らす',hpDrain:'HPドレイン',epReserveGain:'快感値下限を上げる',epReserveHeal:'快感値下限を下げる',
-    block:'ブロック',drawCards:'カードを引く',energyGain:'エナジー獲得',addCardToHand:'手札に追加',status:'状態異常',removeStatus:'状態異常の解除',epHold:'我慢',
+    block:'ブロック',drawCards:'カードを引く',energyGain:'エナジー獲得',addCardToHand:'手札に追加',status:'状態異常',removeStatus:'状態異常の解除',epHold:'イキ我慢',
     discardHand:'手札を捨てる',retainBlock:'ブロック維持',setEp:'快感値を指定',setEpRatio:'快感値を割合で指定',setEpReserve:'快感値下限を指定',setEpReserveRatio:'下限を割合で指定',
     clearConnections:'接続解除',chooseEffect:'効果を選択',inspectDeck:'山札から選ぶ',removeGeneratedCards:'生成カードを除外',transformGeneratedCards:'生成カード変化',
     repeatSequence:'一連の効果を反復',exhaustHandDraw:'手札を消滅させドロー',blockToHpDamage:'ブロックをダメージに変換',
@@ -134,7 +134,7 @@ export function ruleEditor(host,{model,node,group,entry,catalog,api,write,save,d
         const availability=child(def,'availability');
         if(availability){
             const gate=el('section');
-            for(const [key,title] of [['drawPileNotEmpty','山札がある'],['generatedHandCard','生成された手札がある'],['epHoldNotArmed','我慢が待機していない']]){
+            for(const [key,title] of [['drawPileNotEmpty','山札がある'],['generatedHandCard','生成された手札がある'],['epHoldNotArmed','イキ我慢が待機していない']]){
                 const n=child(availability,key);
                 if(n?.kind==='boolean')gate.append(named(title,select(title,[['true','必要'],['false','不要']],String(n.value),v=>patch(availability,key,v==='true'))));
             }

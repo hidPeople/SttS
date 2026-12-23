@@ -4,7 +4,7 @@ import { bodyPartDefaultName } from '../data/bodyParts';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import { localizeGameText as local } from './gameText';
-import { localize, type Language } from './localization';
+import { formatNamedDescription, localize, type Language } from './localization';
 import type { EpDamagePart, StatusEffect } from './types';
 
 /** Only requested by detailed previews. The multiplier precedes damage rounding. */
@@ -38,7 +38,7 @@ function sensitivityLine(multiplier: number | undefined, lang: Language): string
 export function epHoldTip(hold: EpHold, lang: Language): string {
   const ja = lang === 'ja';
   const { name, description } = CARD_SYSTEM_TERMS.epHold;
-  const rows = [localize(name, lang), localize(description, lang)];
+  const rows = [formatNamedDescription(localize(name, lang), localize(description, lang), lang)];
   rows.push('', (ja ? '蓄積した快感値：' : 'Stored Pleasure: ') + heldEpTotal(hold));
   for (const entry of hold.stored) {
     if (hold.stored.length > 1) rows.push((ja ? '快感値+' : 'Pleasure +') + entry.amount);

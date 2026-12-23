@@ -243,13 +243,13 @@
 
 関連する型: [PlayerState](reference-types.md#playerstate) / [EnemyTrait](reference-types.md#enemytrait) / [CardCategory](reference-types.md#cardcategory)
 
-<code>PlayerState &#124; EnemyTrait &#124; CardCategory &#124; 'DesperateToCum' &#124; 'Frustrated' &#124; 'MultipleOrgasmsTorture' &#124; 'sameCardName' &#124; 'selfOnly' &#124; 'orgasmCrisis' &#124; 'held' &#124; 'willPeak' &#124; 'enemyHp' &#124; 'enemyEp' &#124; 'selfEp' &#124; 'hold' &#124; 'escape' &#124; 'charm' &#124; 'energy' &#124; 'paidAftershocks' &#124; 'peakedThisTurn' &#124; 'cravingLock' &#124; 'boundLock' &#124; 'mouthLock' &#124; 'connectionLock' &#124; 'arousalLock'</code>
+<code>PlayerState &#124; EnemyTrait &#124; CardCategory &#124; 'DesperateToCum' &#124; 'Frustrated' &#124; 'MultipleOrgasmsTorture' &#124; 'sameCardName' &#124; 'selfOnly' &#124; 'orgasmCrisis' &#124; 'edgingAddiction' &#124; 'held' &#124; 'willPeak' &#124; 'enemyHp' &#124; 'enemyEp' &#124; 'selfEp' &#124; 'hold' &#124; 'escape' &#124; 'charm' &#124; 'energy' &#124; 'paidAftershocks' &#124; 'peakedThisTurn' &#124; 'cravingLock' &#124; 'boundLock' &#124; 'mouthLock' &#124; 'connectionLock' &#124; 'arousalLock'</code>
 
 ## ReactionTable
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](editor.md)
 
-<code>'idle' &#124; 'portrait' &#124; 'blocked' &#124; 'exhaustion' &#124; 'craving' &#124; 'remedy' &#124; 'escape' &#124; 'focus' &#124; 'damage' &#124; 'enemyEp' &#124; 'bothEp' &#124; 'selfEp' &#124; 'hold' &#124; 'utility' &#124; 'physiology' &#124; 'charm'</code>
+<code>'heldSelf' &#124; 'idle' &#124; 'portrait' &#124; 'blocked' &#124; 'exhaustion' &#124; 'craving' &#124; 'remedy' &#124; 'escape' &#124; 'focus' &#124; 'damage' &#124; 'enemyEp' &#124; 'bothEp' &#124; 'selfEp' &#124; 'hold' &#124; 'utility' &#124; 'physiology' &#124; 'charm'</code>
 
 ## ReactionQuote
 
@@ -318,6 +318,7 @@
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
+| <code>artworkId</code> | 任意 | <code>string</code> |  |
 | <code>conditions</code> | 必須 | <code>ConditionDefinition[]</code> | ConditionDefinition[]（AND） |
 | <code>name</code> | 必須 | <code>LocalizedText</code> | LocalizedText（l(en, ja)） |
 
@@ -519,6 +520,11 @@
 | <code>epRetaliation.selfAmount</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>sharesReceivedEp</code> | 任意 | <code>boolean</code> | 同じ状態の全員で実際に受けた快感値を共有。プレイヤーの残り数は生存する敵の最大値。 |
 | <code>copyPlayerSensitivity</code> | 任意 | <code>EpDamagePart</code> | 敵の受ける快感値の倍率をプレイヤーの指定部位の現在倍率で置き換える。 |
+| <code>edging</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>edging.releases</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>edging.cardHolds</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>edging.transformChance</code> | 親を設定時必須 | <code>number</code> |  |
+| <code>edging.holdChance</code> | 親を設定時必須 | <code>number</code> |  |
 | <code>epGrowthPerTurn</code> | 任意 | <code>number</code> | 所持中、プレイヤーのターン開始ごとに受ける快感値の倍率へこの値^スタック数を乗算。省略時なし、1以上。 |
 | <code>visuals</code> | 任意 | <code>オブジェクト（下位項目参照）</code> | types.ts / StatusVisualKey。実際の付与・昇格時の演出。applied.countは個数/追加スタック数/昇格先groupRank。owners省略は両者。 |
 | <code>visuals.applied</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
@@ -1449,7 +1455,7 @@
 
 定義: [src/data/statuses.ts](../../src/data/statuses.ts) ／ [使い方](effects.md)
 
-<code>'PleasureReflection' &#124; 'SharedSensation' &#124; 'SensitivityTransfer' &#124; 'SuccubusFluid' &#124; 'Starvation' &#124; 'Hunger' &#124; 'ExtremeFatigue' &#124; 'Charm' &#124; 'Aphrodisiac' &#124; 'TurnedOn' &#124; 'InfestedA_AphrodisiacSlime' &#124; 'InfestedV_AphrodisiacSlime' &#124; 'Aftershocks' &#124; 'KeepingItTogether' &#124; 'Horny' &#124; 'InHeat' &#124; 'Frustrated' &#124; 'DesperateToCum' &#124; 'IntrudedA' &#124; 'IntrudedV' &#124; 'IntrudedM' &#124; 'InsertA' &#124; 'InsertV' &#124; 'InsertM' &#124; 'InfestedA_Slime' &#124; 'InfestedV_Slime' &#124; 'MultipleOrgasms' &#124; 'OrgasmsHell' &#124; 'MultipleOrgasmsTorture' &#124; 'Fainted' &#124; 'Focused' &#124; 'Bound' &#124; 'Escaping' &#124; 'Binding' &#124; 'ASensitivityLv1' &#124; 'ASensitivityLv2' &#124; 'ASensitivityLv3' &#124; 'ASensitivityLv4' &#124; 'ASensitivityLv5' &#124; 'ASensitivityLv6' &#124; 'BSensitivityLv1' &#124; 'BSensitivityLv2' &#124; 'BSensitivityLv3' &#124; 'BSensitivityLv4' &#124; 'BSensitivityLv5' &#124; 'BSensitivityLv6' &#124; 'CSensitivityLv1' &#124; 'CSensitivityLv2' &#124; 'CSensitivityLv3' &#124; 'CSensitivityLv4' &#124; 'CSensitivityLv5' &#124; 'CSensitivityLv6' &#124; 'VSensitivityLv1' &#124; 'VSensitivityLv2' &#124; 'VSensitivityLv3' &#124; 'VSensitivityLv4' &#124; 'VSensitivityLv5' &#124; 'VSensitivityLv6' &#124; 'MSensitivityLv1' &#124; 'MSensitivityLv2' &#124; 'MSensitivityLv3' &#124; 'MSensitivityLv4' &#124; 'MSensitivityLv5' &#124; 'MSensitivityLv6'</code>
+<code>'EdgingAddiction1' &#124; 'EdgingAddiction2' &#124; 'EdgingAddiction3' &#124; 'PleasureReflection' &#124; 'SharedSensation' &#124; 'SensitivityTransfer' &#124; 'SuccubusFluid' &#124; 'Starvation' &#124; 'Hunger' &#124; 'ExtremeFatigue' &#124; 'Charm' &#124; 'Aphrodisiac' &#124; 'TurnedOn' &#124; 'InfestedA_AphrodisiacSlime' &#124; 'InfestedV_AphrodisiacSlime' &#124; 'Aftershocks' &#124; 'KeepingItTogether' &#124; 'Horny' &#124; 'InHeat' &#124; 'Frustrated' &#124; 'DesperateToCum' &#124; 'IntrudedA' &#124; 'IntrudedV' &#124; 'IntrudedM' &#124; 'InsertA' &#124; 'InsertV' &#124; 'InsertM' &#124; 'InfestedA_Slime' &#124; 'InfestedV_Slime' &#124; 'MultipleOrgasms' &#124; 'OrgasmsHell' &#124; 'MultipleOrgasmsTorture' &#124; 'Fainted' &#124; 'Focused' &#124; 'Bound' &#124; 'Escaping' &#124; 'Binding' &#124; 'ASensitivityLv1' &#124; 'ASensitivityLv2' &#124; 'ASensitivityLv3' &#124; 'ASensitivityLv4' &#124; 'ASensitivityLv5' &#124; 'ASensitivityLv6' &#124; 'BSensitivityLv1' &#124; 'BSensitivityLv2' &#124; 'BSensitivityLv3' &#124; 'BSensitivityLv4' &#124; 'BSensitivityLv5' &#124; 'BSensitivityLv6' &#124; 'CSensitivityLv1' &#124; 'CSensitivityLv2' &#124; 'CSensitivityLv3' &#124; 'CSensitivityLv4' &#124; 'CSensitivityLv5' &#124; 'CSensitivityLv6' &#124; 'VSensitivityLv1' &#124; 'VSensitivityLv2' &#124; 'VSensitivityLv3' &#124; 'VSensitivityLv4' &#124; 'VSensitivityLv5' &#124; 'VSensitivityLv6' &#124; 'MSensitivityLv1' &#124; 'MSensitivityLv2' &#124; 'MSensitivityLv3' &#124; 'MSensitivityLv4' &#124; 'MSensitivityLv5' &#124; 'MSensitivityLv6'</code>
 
 ## StatusDefinitionInput
 

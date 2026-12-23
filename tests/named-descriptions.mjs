@@ -359,3 +359,12 @@ test('prologue identifies both disabling statuses and links Starvation in the Pl
     }
   }
 });
+
+test('Edging Addiction displays the two configured percentages in both languages',()=>{
+ for(const [lv,change,hold] of [[1,25,20],[2,50,40],[3,75,60]]){
+  for(const lang of ['ja','en']){
+   const result=statusTipDescription('EdgingAddiction'+lv,lang,x=>localize(x,lang),'player','',[]);
+   assert.ok(result.includes(change+'%')&&result.includes(hold+'%'),result);
+  }
+ }
+});

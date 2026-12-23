@@ -30,7 +30,7 @@ test('Fever Drive links its actual Aroused condition and lists the qualifying al
 test('Count the Primes links the hold rules and Motionless keyword in both languages', () => {
   for (const lang of ['ja','en']) {
     const parts = lines(cards.countPrimes, lang).flat();
-    assert.equal(parts.find(s => s.term === 'epHold')?.text, lang === 'ja' ? '我慢' : 'Hold Back');
+    assert.equal(parts.find(s => s.term === 'epHold')?.text, lang === 'ja' ? 'イキ我慢' : 'Hold Back');
     assert.ok(parts.some(s => s.term === 'noMotion'));
     assert.match(cardTermDescription('epHold', false, lang), lang === 'ja' ? /蓄積値を半減/ : /halve the stored amount/);
   }
@@ -305,4 +305,8 @@ test('only hand previews link EP self-damage parts, even when the amount is unch
   const number = lines(card, 'ja', { preview: () => ({ amounts: [3], baseAmounts: [3] }) }).flat().find(s => s.text === '3');
   assert.equal(cardTermDescription(number.term, false, 'ja'), '刺激部位：胸、クリトリス\n感度倍率：無し');
   assert.equal(cardTermDescription(number.term, false, 'en'), 'Stimulated areas: breasts, clit\nSensitivity multiplier: None');
+});
+
+test('Edging explains the conditional hold and retains the other two effects',()=>{
+ assert.equal(text(lines(cards.edging,'ja')),'自身の欲情Lvを1段階上げる。絶頂する場合、自身にイキ我慢を付与。自身に最大EP20%分の快感値を与える。消滅');
 });

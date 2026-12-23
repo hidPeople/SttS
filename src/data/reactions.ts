@@ -65,6 +65,7 @@ export const REACTION_ROUTES: ReactionRoute[] = [
   { when: ['enemyHp'], tables: ['damage'] },
   { when: ['enemyEp', 'selfEp'], tables: ['exhaustion', 'craving', 'bothEp'] },
   { when: ['enemyEp'], tables: ['enemyEp'] },
+  { when: ['selfOnly', 'held'], tables: ['heldSelf'] },
   { when: ['selfEp'], tables: ['exhaustion', 'craving', 'selfEp'] },
   { when: ['utility', 'hold'], tables: ['hold'] },
   { when: ['utility', 'charm'], tables: ['charm'] },
@@ -779,6 +780,94 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       quotes: [
         l('"I’ll try!"', '「やってみるね！」'),
         l('(Is there any point...?)', '（意味あるのかな…？）'),
+      ],
+    },
+  ],
+  heldSelf: [
+    {
+      when: ['MultipleOrgasmsTorture'],
+      bubble: 'pulse',
+      quotes: [
+        { en: '"I’m holding back like this!! Why would you do that?!"', ja: '「ごんな状態゛で我慢じでるのにぃ！！なんでぇえ゛え゛！」', cry: 'double' },
+        { en: '"I can’t♡ My body’s breaking♡♡"', ja: '「もぉ゛だめ♡ 身゛体ごわれるぅ゛♡♡」', cry: 'double' },
+        { en: '(Made to come... made to hold back... ugh♡♡)', ja: '（イかされて…我慢させられて…ぅう♡♡）', cry: 'lean' },
+      ],
+    },
+    {
+      when: ['Breathless', 'edgingAddiction'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"Edging now!?♡ My body’s going crazy♡♡"', ja: '「今寸止めっ！？♡ 身体おかしくなっちゃうよぉ♡♡」', cry: 'double' },
+        { en: '"I’m breaking...♡♡ I’m going to break...♡♡♡"', ja: '「壊れる…っ♡♡ あたし壊れされる…♡♡♡」', cry: 'double' },
+        { en: '(Holding back after coming so much... it’s too much♡♡♡)', ja: '（いっぱいイった後の我慢……ヤバすぎる♡♡♡）', cry: 'lean' },
+      ],
+    },
+    {
+      when: ['Breathless'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"I’m still so close...♡ Hold back!? I can’t♡"', ja: '「余韻だけでもイきそうなんだよ…？♡ 我慢！？無理ぃ♡」', cry: 'twitch' },
+        { en: '(I’ve already come so much... Now I have to hold back too...)', ja: '（もういっぱいイったのに……今度は我慢しながらとか…）', cry: 'waist' },
+      ],
+    },
+    {
+      when: ['DesperateToCum'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"No!♡♡ I can’t hold back!♡♡"', ja: '「嫌だぁ！♡♡ 我慢 できないよぉ！♡♡」', cry: 'double' },
+        { en: '"I want to come!♡ I can’t hold it!♡"', ja: '「イきたい！♡  我慢とか無理だってぇ！♡」', cry: 'double' },
+        { en: '(I want to come!♡ I’ll do it anyway!♡♡)', ja: '（イきたい！♡ 勝手にイってやるぅ！♡♡）', cry: 'lean' },
+        { en: '(No more... I’m not holding back!♡)', ja: '（もう無理……我慢とかありえないっ！♡）', cry: 'lean' },
+      ],
+    },
+    {
+      when: ['Battered', 'edgingAddiction'],
+      bubble: 'pulse',
+      quotes: [
+        { en: '(...Even I... can’t anymore♡♡)', ja: '（……流石に…… もうむりぃ♡♡）', cry: 'lean' },
+      ],
+    },
+    {
+      when: ['Battered'],
+      bubble: 'pulse',
+      quotes: [
+        { en: '"Stop... It hurts to hold back..."', ja: '「やめてっ……我慢苦しいのに…」', cry: 'sharp' },
+        { en: '(In this state...?)', ja: '（こんな状態でそんなの……）', cry: 'waist' },
+        { en: '(Wait... I’m hurting...)', ja: '（ちょっと…あたし今辛くて…）', cry: 'waist' },
+      ],
+    },
+    {
+      when: ['Aroused', 'edgingAddiction'],
+      bubble: 'honey',
+      quotes: [
+        { en: '(More♡♡ I want to hold back longer!♡♡)', ja: '（もっと♡♡ もっと我慢したい！♡♡）', cry: 'waist' },
+        { en: '(A big one’s coming♡ ...Hold on!♡♡)', ja: '（すごいの来るっ♡ …まだ我慢っ！♡♡）', cry: 'waist' },
+      ],
+    },
+    {
+      when: ['Aroused'],
+      bubble: 'honey',
+      quotes: [
+        { en: '"No!♡ I can’t stop myself!♡"', ja: '「嫌だっ！♡ 自分で我慢とか無理だよ！♡」', cry: 'twitch' },
+        { en: '"Why make me do this?♡"', ja: '「なんでこんなこと させるのぉ？♡」', cry: 'twitch' },
+        { en: '(Edge myself?♡♡ I can’t hold it anymore...)', ja: '（寸止めしろってこと？♡♡ もう我慢無理なのに……）', cry: 'waist' },
+        { en: '(Please stop this♡)', ja: '（こんなのやめてよぉお♡）', cry: 'waist' },
+      ],
+    },
+    {
+      when: ['edgingAddiction'],
+      bubble: 'heart',
+      quotes: [
+        { en: '(Hold back again... longer...♡♡)', ja: '（また我慢する……もっと…♡♡）', cry: 'waist' },
+        { en: '(If I hold it this long♡ Again...♡♡♡)', ja: '（こんなに我慢したら♡ また……っ♡♡♡）', cry: 'waist' },
+      ],
+    },
+    {
+      bubble: 'cloud',
+      quotes: [
+        { en: '"No! I’m trying to hold back!"', ja: '「嫌っ！あたし我慢しようとしてるのよ！」', cry: 'twitch' },
+        { en: '"Huh? Hold back...? By myself??"', ja: '「えっ？我慢するでしょ…？自分で？？」', cry: 'twitch' },
+        { en: '(I don’t get it! Why...)', ja: '（意味わからないっ！なんでよ…）', cry: 'waist' },
       ],
     },
   ],

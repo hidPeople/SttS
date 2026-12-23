@@ -17,11 +17,12 @@ const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, 
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['showHealNumber', 'effectAmount', 'intentPlayerEpDamagePreview', 'intentEffectTotal', 'presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'applyExclusiveStatus', 'highestStatusInGroup', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'finalEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
-const methods = [...names, 'addEpDamageBattleLog', 'startPlayerTurnRecovery', 'armEpHold', 'refreshEpHold', 'nextPlayerEpRecoveryValue', 'playerOrgasmRecoveryValueAfterReserveEffects',
+const methods = [...names, 'recordEdgingEvent', 'addEpDamageBattleLog', 'startPlayerTurnRecovery', 'armEpHold', 'refreshEpHold', 'nextPlayerEpRecoveryValue', 'playerOrgasmRecoveryValueAfterReserveEffects',
   'setPlayerEpReserveValue', 'statusEffectAmount', 'registerPlayerOrgasmInCycle', 'resolveFlavorLines', 'flashPlayerPeak', 'animateEpFillTo'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const motionServer = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const { EpHeartBudget } = await motionServer.ssrLoadModule('/src/models/epHeartMotion.ts');
+Object.assign(m, await motionServer.ssrLoadModule('/src/models/edging.ts'));
 const hold = await motionServer.ssrLoadModule('/src/models/epHold.ts');
 await motionServer.close();
 const sounds = [];
@@ -202,6 +203,7 @@ test('exact capacity leaves no excess, partial hits after decay keep a pending r
 
 function fresh(relics = []) {
   const s = new Harness();
+  s.edgingProgress = {holds:0,cardHolds:0,releases:0};
   s.overlayStatusesThisTurn = new Set();
   s.battleRandom = () => Math.random();
   s.portraitOverlay = { advanceTurn() {}, add() {}, actionHits: () => new m.ActionOverlayHits(() => {}) };
@@ -1286,4 +1288,53 @@ test('one-flash and continuous peaks still show the sigil silently', async () =>
   for (const count of [5,4,3,2,1,1,0,0]) await s.registerPlayerOrgasmInCycle(count);
   assert.equal(pulses, 8);
   assert.deepEqual(sounds, Array(4).fill('orgasmSigil'));
+});
+
+test('independent run thresholds promote once without demoting the other route',()=>{
+ for(const [event,ranks] of [['release',[5,15,30]],['cardHold',[1,4,10]]]){
+  const s=fresh(),promoted=[];
+  m.recordEdging(s.edgingProgress,s.player.statuses,'hold');
+  for(let i=1;i<=31;i++){
+   const id=m.recordEdging(s.edgingProgress,s.player.statuses,event);
+   if(id){promoted.push(i);assert.equal(id,'EdgingAddiction'+promoted.length);s.player.addStatus(id);}
+  }
+  assert.deepEqual(promoted,ranks);
+  assert.equal(s.edgingProgress.holds,event==='release'?1:32);
+  assert.equal(m.recordEdging(s.edgingProgress,s.player.statuses,event==='release'?'cardHold':'release'),undefined);
+ }
+});
+
+test('automatic holds only roll on card self peaks; releasing once records one milestone',async()=>{
+ const s=fresh(), notices=[],rolls=[];
+ s.addGlobalFlavorEvent=event=>notices.push(event);
+ s.player.addStatus('EdgingAddiction1');
+ s.playerBars.ribbon={setHold(){},pulseHold(){},clearHold:cb=>cb?.()};
+ s.playerEffectiveMaxEp=()=>10;s.modifiedPlayerEpDamage=n=>n;
+ s.battleRandom=()=>{rolls.push(1);return 0.19;};
+ const self=n=>s.applyEffectEpDamage(makeEffect('epDamage','player',n),s.player,n,context(s,{source:'card',card:{id:'strike'}}),result());
+ await self(9);
+ assert.equal(rolls.length,0);
+ await self(3);
+ assert.equal(rolls.length,1);
+ assert.equal(hold.heldEpTotal(s.epHold),2);
+ await hit(s,s.player,1);
+ assert.equal(rolls.length,1);
+ assert.deepEqual(s.edgingProgress,{holds:1,releases:1,cardHolds:0});
+ assert.equal(notices.filter(id=>id===m.FLAVOR_EVENTS.Battle.FirstHoldRelease).length,1);
+});
+
+test('an exact peak from either holding variant counts as a card hold without releasing anything',async()=>{
+ for(const id of ['rubOne','rubOneOut','edging','strike']){
+  const s=fresh(),notices=[];
+  s.playerEffectiveMaxEp=()=>10;
+  s.player.ep=9;
+  s.playerBars.ribbon={setHold(){},pulseHold(){},clearHold(){}};
+  s.armEpHold();
+  s.applyStatusToCombatantWithTriggers=async(target,status,count,c)=>notices.push([status,c.flavorValues.edgingByCard]);
+  await s.applyPlayerEpDamage(1,['C'],context(s,{source:'card',card:{id},flavorValues:{holdingEp:id!=='edging'}}),1);
+  assert.equal(s.epHold,undefined);
+  assert.equal(s.edgingProgress.releases,0);
+  assert.equal(s.edgingProgress.holds,1);
+  assert.deepEqual(notices,id==='strike'?[]:[['EdgingAddiction1',true]]);
+ }
 });

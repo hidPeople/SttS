@@ -1641,6 +1641,18 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     // フレーバー不要: 手札のドローというシステム操作。
   }),
 // ===================================================================
+  edging: defineCard({
+    name: l('Edging', '寸止め自慰'),
+    rarity: 'event',
+    categories: ['lust'],
+    cost: 0,
+    effects: [
+      effect('status', 'player', 1, { statusGroup: 'arousal' }),
+      effect('epHold', 'player', 1, { targetConditions: [condition('flavorValue', 'eq', { valueKey: 'playerWillOrgasm', value: true })] }),
+      effect('epDamage', 'player', 0.2, { percentOf: 'playerMaxEp', attackAttribute: 'love', epDamageParts: ['B', 'C'] }),
+    ],
+    vanish: true,
+  }),
   rubOneOut: defineCard({
     name: l('RubOneOut', '自慰'),
 // ===================================================================
@@ -1648,6 +1660,11 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     categories: ['lust'],
     cost: 0,
     displayNameRules: [
+      {
+        conditions: [condition('flavorValue', 'eq', { valueKey: 'holdingEp', value: true })],
+        name: l('RubOneOut (Holding Back)', '自慰（イキ我慢中）'),
+        artworkId: 'edging',
+      },
       {
         conditions: [condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'sexToy' })],
         name: l('RubOneOut (Toy)', '自慰(性玩具)'),
@@ -1736,6 +1753,11 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     categories: ['lust'],
     cost: 0,
     displayNameRules: [
+      {
+        conditions: [condition('flavorValue', 'eq', { valueKey: 'holdingEp', value: true })],
+        name: l('RubOneOut (Holding Back)', '自慰（イキ我慢中）'),
+        artworkId: 'edging',
+      },
       {
         conditions: [condition('enemyTrait', 'has', { target: 'selectedEnemy', enemyTrait: 'sexToy' })],
         name: l('RubOneOut (Toy)', '自慰(性玩具)'),
@@ -3220,7 +3242,7 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
     cost: 0,
     availability: {
       epHoldNotArmed: true,
-      message: l('You are already holding back.', 'すでに我慢しているため、使用できない。'),
+      message: l('You are already holding back.', 'すでにイキ我慢中のため、使用できない。'),
     },
     effects: [effect('epHold', 'player', 1)],
     flavors: {

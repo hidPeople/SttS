@@ -9,6 +9,7 @@ const {PLAYER_DEFINITION}=await server.ssrLoadModule('/src/data/player.ts');
 const {ENEMY_DEFINITIONS}=await server.ssrLoadModule('/src/data/enemies.ts');
 const {CARD_DEFINITIONS}=await server.ssrLoadModule('/src/data/cards.ts');
 const {FLAVOR_EVENTS,EP_DAMAGE_PARTS}=await server.ssrLoadModule('/src/models/types.ts');
+const {heldEpTotal}=await server.ssrLoadModule('/src/models/epHold.ts');
 const {evaluateConditions}=await server.ssrLoadModule('/src/models/conditions.ts');
 const { connectedTargets, connectedParts, canCopyCard } = await server.ssrLoadModule('/src/models/comboRules.ts');
 const { RELIC_DEFINITIONS } = await server.ssrLoadModule('/src/data/relics.ts');
@@ -17,7 +18,7 @@ const source=ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/Ba
 const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
 const names=['presentDefeatedEnemies','applyCardEffect','runEnemyReactionsForCardSelfEpDamageTiming','runEnemyReactionsForPlayerSelfEpDamage','enemyReactionRuleMatches','executeEffects','executeEffect','effectTargets','effectRepeatCount','effectRepeatContext','resolvePlayerEpDamageParts','normalizedEpDamageParts','cardEffectsInExecutionOrder','effectsByPriority','isEnemyTargetEffect','enemyWithStatus','uniqueEnemies'];
 const code=ts.transpileModule(`class Harness {${names.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n')}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
-const Harness=new Function('connectedTargets','connectedParts','canCopyCard','RELIC_DEFINITIONS','Enemy','FLAVOR_EVENTS','EP_DAMAGE_PARTS','evaluateConditions','localize',code+';return Harness;')(connectedTargets,connectedParts,canCopyCard,RELIC_DEFINITIONS,Enemy,FLAVOR_EVENTS,EP_DAMAGE_PARTS,evaluateConditions,x=>x);
+const Harness=new Function('heldEpTotal','connectedTargets','connectedParts','canCopyCard','RELIC_DEFINITIONS','Enemy','FLAVOR_EVENTS','EP_DAMAGE_PARTS','evaluateConditions','localize',code+';return Harness;')(heldEpTotal,connectedTargets,connectedParts,canCopyCard,RELIC_DEFINITIONS,Enemy,FLAVOR_EVENTS,EP_DAMAGE_PARTS,evaluateConditions,x=>x);
 function setup(statuses){
  const h=new Harness(); h.flushComboActions=async()=>{}; h.queueComboEvent=()=>{};h.player=new Player(PLAYER_DEFINITION);h.enemyOrgasmsThisBattle=0;
  h.voiceTurn={paid:0,hpDamage:0};

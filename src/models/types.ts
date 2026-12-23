@@ -61,6 +61,7 @@ export const FLAVOR_EVENTS = {
     PlayerEpDamageUnfelt: 'battle.playerEpDamageUnfelt',
     PlayerOrgasmAfterglow: 'battle.playerOrgasmAfterglow',
     PlayerOrgasmFirstQuote: 'battle.playerOrgasmFirstQuote',
+    FirstHoldRelease: 'battle.firstHoldRelease',
     PlayerOrgasmFatalQuote: 'battle.playerOrgasmFatalQuote',
     PlayerOrgasmFirst: 'battle.playerOrgasmFirst',
     PlayerOrgasmRepeatQuote: 'battle.playerOrgasmRepeatQuote',
@@ -209,9 +210,9 @@ export type ReactionBubble = 'cloud' | 'wing' | 'milk' | 'heart' | 'honey' | 'me
 export type ReactionCry = 'sharp' | 'twitch' | 'double' | 'loose' | 'lean' | 'waist';
 export type ReactionFlag = PlayerState | EnemyTrait | CardCategory | 'DesperateToCum' | 'Frustrated' | 'MultipleOrgasmsTorture'
   | 'sameCardName' | 'selfOnly' | 'orgasmCrisis'
-  | 'held' | 'willPeak' | 'enemyHp' | 'enemyEp' | 'selfEp' | 'hold' | 'escape' | 'charm'
+  | 'edgingAddiction' | 'held' | 'willPeak' | 'enemyHp' | 'enemyEp' | 'selfEp' | 'hold' | 'escape' | 'charm'
   | 'energy' | 'paidAftershocks' | 'peakedThisTurn' | 'cravingLock' | 'boundLock' | 'mouthLock' | 'connectionLock' | 'arousalLock';
-export type ReactionTable = 'idle' | 'portrait' | 'blocked' | 'exhaustion' | 'craving' | 'remedy' | 'escape' | 'focus'
+export type ReactionTable = 'heldSelf' | 'idle' | 'portrait' | 'blocked' | 'exhaustion' | 'craving' | 'remedy' | 'escape' | 'focus'
   | 'damage' | 'enemyEp' | 'bothEp' | 'selfEp' | 'hold' | 'utility' | 'physiology' | 'charm';
 export type ReactionQuote = string | { en: string; ja: string; cry?: ReactionCry | 'normal' };
 export interface ReactionRule {
@@ -247,6 +248,7 @@ export interface ConditionDefinition {
 }
 
 export interface CardDisplayNameRule {
+  artworkId?: string;
   conditions: ConditionDefinition[];
   name: LocalizedText;
 }
@@ -426,6 +428,7 @@ export interface StatusDefinition {
   epRetaliation?: { amount: number; selfAmount: number }; // 敵の行動でプレイヤーが実際の快感値を受けるたび、スタックごとに攻撃元と自身へ与えるEP基本量。
   sharesReceivedEp?: boolean; // 同じ状態の全員で実際に受けた快感値を共有。プレイヤーの残り数は生存する敵の最大値。
   copyPlayerSensitivity?: EpDamagePart; // 敵の受ける快感値の倍率をプレイヤーの指定部位の現在倍率で置き換える。
+  edging?: { releases: number; cardHolds: number; transformChance: number; holdChance: number };
   epGrowthPerTurn?: number; // 所持中、プレイヤーのターン開始ごとに受ける快感値の倍率へこの値^スタック数を乗算。省略時なし、1以上。
   visuals?: {
     applied?: { effect: AttackAttribute; count: number | 'addedStacks' | 'groupRank'; owners?: StatusOwner[] };

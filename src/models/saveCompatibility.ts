@@ -77,6 +77,10 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
       ...(r.encounterThreat != null ? { encounterThreat: int(r.encounterThreat, 1, 1) } : {}),
       encounterEnemyIds: ids(r.encounterEnemyIds, ENEMY_DEFINITIONS).slice(0, MAX_ENCOUNTER_ENEMIES),
       portraitMarks: savedPortraitMarks(r.portraitMarks),
+      ...(r.edgingProgress ? { edgingProgress: {
+        holds: int(object(r.edgingProgress).holds), releases: int(object(r.edgingProgress).releases),
+        cardHolds: int(object(r.edgingProgress).cardHolds),
+      } } : {}),
       playerHp: num(r.playerHp, d.playerHp), playerEp: num(r.playerEp), playerOrgasmCount: int(r.playerOrgasmCount),
       playerEpReserveValue: num(r.playerEpReserveValue), playerEpDamageByPart: partRecord(r.playerEpDamageByPart, d.playerEpDamageByPart),
       playerOrgasmByPart: partRecord(r.playerOrgasmByPart, d.playerOrgasmByPart), playerRecentOrgasmByPart: partRecord(r.playerRecentOrgasmByPart),

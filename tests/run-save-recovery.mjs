@@ -200,6 +200,10 @@ try {
     assert.deepEqual(repaired.save.sceneState.player.epResidue.bands,[]);
   }
   const epHold = {armed:false,stored:[{amount:120,parts:['V','A'],multiplier:1.875}]};
+  const edgingProgress = {holds:11, releases:5, cardHolds:3};
+  const progressSave = normalizeSave({...saved,run:{...saved.run,edgingProgress}}).save;
+  assert.deepEqual(progressSave.run.edgingProgress,edgingProgress);
+  assert.equal(normalizeSave(saved).save.run.edgingProgress,undefined);
   const heldSave = normalizeSave({...saved,sceneState:{...saved.sceneState,epHold}}).save;
   assert.deepEqual(heldSave.sceneState.epHold,epHold);
   const armedHold = { ...epHold, armed: true, sourceCardId: 'countPrimes' };

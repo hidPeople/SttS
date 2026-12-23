@@ -695,3 +695,16 @@ test('hover waits, idle changes by timer or click, touch stays once, then card o
   assert.deepEqual(r.art.geometry.second,['続き']);
   r.touch({...line,bubble:'wing'});assert.equal(r.line.link,undefined);
 });
+
+test('stored EP overrides generic self-only pools on both rub cards and Edging',()=>{
+ for(const id of ['rubOne','rubOneOut','edging']){
+  const ctx=setup(id);
+  assert.equal(options(ctx,{held:true}).length,3);
+  ctx.player.addStatus('EdgingAddiction1');
+  const pool=options(ctx,{held:true});
+  assert.equal(pool.length,2);
+  assert.ok(pool.every(r=>r.bubble==='heart'&&!r.speech));
+  ctx.player.addStatus('MultipleOrgasmsTorture');
+  assert.equal(options(ctx,{held:true}).length,3);
+ }
+});

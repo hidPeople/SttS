@@ -1176,6 +1176,14 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
   [FLAVOR_EVENTS.Card.RejectCondition]: [
     { kind: 'system', text: l('Cannot play now', '今は使用できない') },
   ],
+  [FLAVOR_EVENTS.Battle.FirstHoldRelease]: [
+    {
+      lines: [
+        { kind: 'quote', text: l('"Maybe it feels good... after holding back...♡"', '「我慢の後イくの……気持ちいいかも……♡」') },
+        { kind: 'important', text: l('{player} discovers the pleasure of holding back.', '{player}は絶頂を我慢する快感を知った。') },
+      ],
+    },
+  ],
   [FLAVOR_EVENTS.Battle.PlayerOrgasmFatalQuote]: [
     {
       lines: [

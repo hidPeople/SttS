@@ -69,7 +69,7 @@ export const VOICE_TRACKS: Record<string, VoiceRule[]> = {
   '12_フェラ音(イマラチオ).mp3': [peak('Gagged'), hpRange(5, true)], // 喉奥まで埋まった絶頂
   '13_吐息.mp3': [], // 遅いが深めの呼吸
   '14_吐息.mp3': [breath('Aftershocks=0'), breath('Fainted')], // 荒めの呼吸
-  '15_息.mp3': [{...peak('Fainted'), intervals:'normalCue'}, card('Starvation', ['card:seduction', 'card:rubOneOut', 'card:rubOne'])], // かなり荒い呼吸
+  '15_息.mp3': [{...peak('Fainted'), intervals:'normalCue'}, card('Starvation', ['card:seduction', 'card:rubOneOut', 'card:rubOne', 'card:edging'])], // かなり荒い呼吸
   '16_喘ぎ声(極小).mp3': [ep('Fainted'), breath(after(1))], // 荒めの呼吸と喘ぎ(極小)、快感寄り
   '17_喘ぎ声(極小).mp3': [], // 浅めの呼吸と喘ぎ(極小)、快感寄り
   '18_喘ぎ声(極小).mp3': [ep('Starvation', 'card:pullout'), breath(after(4))], // 遅めの喘ぎ(極小)、身体反応寄り

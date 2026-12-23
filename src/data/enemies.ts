@@ -148,7 +148,7 @@ function sexToyRubOneReaction(): EnemyReactionRule {
     trigger: {
       kind: 'playerSelfEpDamage',
       minBaseAmount: 0.1,
-      cardIds: ['rubOneOut', 'rubOne'],
+      cardIds: ['rubOneOut', 'rubOne', 'edging'],
     },
     conditions: notInserted,
     priority: 100,

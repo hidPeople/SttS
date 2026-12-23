@@ -35,7 +35,7 @@ export function fitCardName(text: Phaser.GameObjects.Text): void {
 }
 
 /** Shared rounded frame, clipped full-surface art and foreground labels for every card view. */
-export function createCardShell(scene: Phaser.Scene, definition: CardDefinition, name: string) {
+export function createCardShell(scene: Phaser.Scene, definition: CardDefinition, name: string, artworkId?: string) {
   const container = scene.add.container(0, 0).setSize(CARD_WIDTH, CARD_HEIGHT);
   const accent = cardCategoryColor(definition.categories[0]);
   const shadow = scene.add.graphics().fillStyle(0x000000, 0.26).fillRoundedRect(-77, -110, CARD_WIDTH, CARD_HEIGHT, CARD_FRAME.cornerRadius);
@@ -44,7 +44,15 @@ export function createCardShell(scene: Phaser.Scene, definition: CardDefinition,
   const surface = scene.add.image(0, 0, cardFrameTexture(scene, definition.rarity, CARD_WIDTH, CARD_HEIGHT)).setDisplaySize(CARD_WIDTH, CARD_HEIGHT);
   const art = scene.add.container(0, 0).setName('card-art-slot').setSize(CARD_WIDTH, CARD_HEIGHT);
   const artworkPart = definition.purgeStatus ? STATUS_DESCRIPTIONS[definition.purgeStatus]?.epDamageParts?.[0] : undefined;
-  addCardArtwork(scene, art, resolveCardArtwork(definition.id, RUN_STATE.eventBattleId ?? 'normal', cardArtworkFiles, undefined, artworkPart), CARD_WIDTH, CARD_HEIGHT);
+  let currentArtwork: string | undefined;
+  const refreshArtwork = (id = definition.id) => {
+    if (id === currentArtwork) return;
+    currentArtwork = id;
+    art.removeAll(true);
+    addCardArtwork(scene, art, resolveCardArtwork(id, RUN_STATE.eventBattleId ?? 'normal', cardArtworkFiles, undefined, artworkPart), CARD_WIDTH, CARD_HEIGHT);
+  };
+  container.setData('refreshArtwork', refreshArtwork);
+  refreshArtwork(artworkId);
   const frame = scene.add.graphics();
   const inset = CARD_FRAME.rimWidth;
   frame.lineStyle(CARD_FRAME.decorationWidth, accent, 1).strokeRoundedRect(

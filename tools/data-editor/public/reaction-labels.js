@@ -6,7 +6,7 @@ export const reactionGroups = {
 export const reactionTables = {
     idle:'放置', portrait:'立ち絵ホバー', blocked:'使用不可', exhaustion:'疲弊時の共通反応', craving:'快楽渇望',
     remedy:'対処・自身に快感値',escape:'脱出',focus:'対処・その他',damage:'敵にダメージ',
-    enemyEp:'敵に快感値',bothEp:'双方に快感値',selfEp:'自身に快感値',hold:'我慢',utility:'補助',
+    enemyEp:'敵に快感値',bothEp:'双方に快感値',selfEp:'自身に快感値',heldSelf:'我慢値ありの自傷',hold:'イキ我慢',utility:'補助',
     physiology:'生理',charm:'誘惑',
 };
 export const cryNames={sharp:'叫び Lv1 鋭角',twitch:'叫び Lv2 ひきつり',double:'叫び Lv3 二重の角',loose:'ふにゃ Lv1 緩み',waist:'ふにゃ Lv2 くびれ',lean:'ふにゃ Lv3 片寄り'};
@@ -25,9 +25,9 @@ export const flags={
     Aroused:'興奮状態',Gagged:'口が塞がっている',Battered:'満身創痍',Breathless:'息も絶え絶え',
     DesperateToCum:'快楽渇望',Frustrated:'快楽焦燥',MultipleOrgasmsTorture:'連続アクメ拷問',
     sameCardName:'直前と同名のカード',selfOnly:'自身だけに快感値',orgasmCrisis:'連続アクメ拷問またはイキ地獄',
-    sexToy:'性玩具',male:'男性型',softBody:'軟体',willPeak:'自身が絶頂予定',held:'我慢値あり',
+    sexToy:'性玩具',male:'男性型',softBody:'軟体',willPeak:'自身が絶頂予定',edgingAddiction:'寸止め中毒あり',held:'我慢値あり',
     enemyHp:'敵にダメージ',selfEp:'自身に快感値',enemyEp:'敵に快感値',remedy:'対処',utility:'補助',
-    physiology:'生理',hold:'我慢を付与',escape:'脱出中を付与',charm:'誘惑を付与',energy:'エナジー不足',
+    physiology:'生理',hold:'イキ我慢を付与',escape:'脱出中を付与',charm:'誘惑を付与',energy:'エナジー不足',
     peakedThisTurn:'このターンに絶頂',paidAftershocks:'余韻で消費',cravingLock:'快楽渇望で不可',boundLock:'拘束で不可',mouthLock:'口が使えない',
     connectionLock:'部位・拘束条件が不一致',arousalLock:'興奮条件が不一致',
 };

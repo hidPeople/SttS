@@ -17,6 +17,7 @@ export const DEFAULT_CHARACTER_PLACEMENT: CharacterPortraitPlacement = { display
 /** 立ち絵選択時だけカードIDを読み替える。左のカードでも右のカード名を含む画像・配置・優先度を使う。参照の連鎖は不可。 */
 export const CHARACTER_PORTRAIT_CARD_ALIASES: Record<string, string> = {
   rubOne: 'rubOneOut',
+  edging: 'rubOneOut',
 };
 
 /** ファイル名（拡張子なし）と配置。文字列なら参照先の画像・配置を共有する。未設定の画像には既定配置を使用。 */

@@ -5,6 +5,7 @@ import { chooseReaction, headTouchBubble, reactionLine } from '../models/reactio
 import { REACTION_UI, SILENT_REACTION } from '../data/reactions';
 import type { ReactionBubble } from '../models/types';
 import { logical } from '../models/renderResolution';
+import { edgingRule, isRubCard, recordEdging, type EdgingProgress } from '../models/edging';
 import { heldEpTotal, resizeHeldEp, holdExcess, releasedEp, HOLD_PULSE_MS, type EpHold, type EpPortion } from '../models/epHold';
 import { closeMenuPage, openMenuPage } from '../ui/menuPage';
 import { openMenuConfirmation } from '../ui/menuConfirmation';
@@ -562,6 +563,7 @@ export class BattleScene extends Phaser.Scene {
   private enemyEpFillProtectionCount = 0;
   private playerEpReserveOverride = false;
   private epHold?: EpHold;
+  private edgingProgress!: EdgingProgress;
   private playerEpReserveValue = 0;
   private retainPlayerBlockThisTurn = false;
   private hasRenderedHud = false;
@@ -588,6 +590,7 @@ export class BattleScene extends Phaser.Scene {
     // A fresh run must not inherit event-battle state restored by a previously loaded save.
     if (data.freshRun) resetRunState();
     const resumeState = data.freshRun ? undefined : data.resumeState;
+    this.edgingProgress = { holds: 0, releases: 0, cardHolds: 0, ...RUN_STATE.edgingProgress };
     this.epHold = resumeState?.epHold ? structuredClone(resumeState.epHold) : undefined;
     this.resumeState = resumeState;
     this.turnHistory = data.turnHistory ?? new BattleTurnHistory();
@@ -1050,6 +1053,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   persistRunVitals(target = RUN_STATE): void {
+    target.edgingProgress = { ...this.edgingProgress };
     target.portraitMarks = this.portraitOverlay.snapshot();
     saveRunVitals(
       this.player.hp,
@@ -2710,34 +2714,7 @@ export class BattleScene extends Phaser.Scene {
       const definition = effect.cardId ? CARD_DEFINITIONS[effect.cardId] : undefined;
       if (!definition) return true;
       const candidates = transformCandidates(this.deck.hand, definition.id);
-      const wasLocked = this.handInputLocked;
-      this.setHandInputLocked(true);
-      try {
-        await this.waitForBattleUi(Promise.all(candidates.map(async card => {
-          const old = this.cardViews.get(card.uid);
-          if (old) {
-            old.ready = false;
-            this.refreshHandCardUsability(old);
-            this.tweens.killTweensOf(old.container);
-            if (!await animateCardTransformation(this, old.container, 0.04, 0.35,
-              CARD_TACTICS_UI.transformOutDuration, 'Sine.easeIn')) return;
-          }
-          if (!this.sys.isActive()) return;
-          const x = old?.baseX ?? 640, y = old?.baseY ?? HAND_Y;
-          old?.container.destroy(); this.cardViews.delete(card.uid);
-          this.deck.transform(card, definition); // Also drops the old enemy-specific definition/link.
-          const next = this.createCardView(card, x, y); this.cardViews.set(card.uid, next);
-          next.ready = false;
-          this.refreshHandCardUsability(next);
-          next.container.setScale(0.04, 1).setAlpha(0.35);
-          cardBurst(this, x, y, this.cardColor(definition), 100);
-          await animateCardTransformation(this, next.container, 1, 1,
-            CARD_TACTICS_UI.transformInDuration, 'Back.easeOut');
-        })));
-        if (this.sys.isActive()) await this.renderHand();
-      } finally {
-        if (this.sys.isActive()) this.setHandInputLocked(wasLocked);
-      }
+      await this.transformHandCards(candidates, definition);
       if (!this.sys.isActive()) return true;
     } else {
       this.hideStatusTooltip();
@@ -2918,6 +2895,45 @@ export class BattleScene extends Phaser.Scene {
     return randomizedAmount;
   }
 
+  private async transformRubCards(added: ReadonlySet<string>): Promise<void> {
+    const chance = edgingRule(this.player.statuses)?.transformChance;
+    if (!chance) return;
+    const cards = this.deck.hand.filter(card => added.has(card.uid) && isRubCard(card.definition.id)
+      && this.battleRandom() < chance);
+    if (cards.length) await this.transformHandCards(cards, CARD_DEFINITIONS.edging);
+  }
+
+  private async transformHandCards(candidates: CardInstance[], definition: CardDefinition): Promise<void> {
+    const wasLocked = this.handInputLocked;
+    this.setHandInputLocked(true);
+    try {
+      await this.waitForBattleUi(Promise.all(candidates.map(async card => {
+        const old = this.cardViews.get(card.uid);
+        if (old) {
+          old.ready = false;
+          this.refreshHandCardUsability(old);
+          this.tweens.killTweensOf(old.container);
+          if (!await animateCardTransformation(this, old.container, 0.04, 0.35,
+            CARD_TACTICS_UI.transformOutDuration, 'Sine.easeIn')) return;
+        }
+        if (!this.sys.isActive()) return;
+        const x = old?.baseX ?? 640, y = old?.baseY ?? HAND_Y;
+        old?.container.destroy(); this.cardViews.delete(card.uid);
+        this.deck.transform(card, definition); // Also drops the old enemy-specific definition/link.
+        const next = this.createCardView(card, x, y); this.cardViews.set(card.uid, next);
+        next.ready = false;
+        this.refreshHandCardUsability(next);
+        next.container.setScale(0.04, 1).setAlpha(0.35);
+        cardBurst(this, x, y, this.cardColor(definition), 100);
+        await animateCardTransformation(this, next.container, 1, 1,
+          CARD_TACTICS_UI.transformInDuration, 'Back.easeOut');
+      })));
+      if (this.sys.isActive()) await this.renderHand();
+    } finally {
+      if (this.sys.isActive()) this.setHandInputLocked(wasLocked);
+    }
+  }
+
   private async addEffectCardsToHand(
     effect: EffectDefinition,
     context: BattleEventContext,
@@ -2964,6 +2980,7 @@ export class BattleScene extends Phaser.Scene {
     if (context.statusTrigger?.visuals?.includes('addCardFromPlayerFadeIn')) {
       await this.animateCardsAddedFromPlayer(addedUids);
     }
+    await this.transformRubCards(addedUids);
     this.updateHud();
     return { count: addedUids.size, cardName: addedCardName };
   }
@@ -3408,6 +3425,11 @@ export class BattleScene extends Phaser.Scene {
           }
         }
         // React to the whole hit before the hold is consumed, even if the gauge is already full.
+        if (!this.epHold?.armed && context.source === 'card' && context.actor === this.player
+          && modifiedAmount > 0 && this.player.ep + modifiedAmount >= this.playerEffectiveMaxEp()) {
+          const chance = edgingRule(this.player.statuses)?.holdChance;
+          if (chance && this.battleRandom() < chance) this.armEpHold();
+        }
         const holding = !!this.epHold?.armed;
         const capacity = holding ? Math.max(0, this.playerEffectiveMaxEp() - this.player.ep) : Infinity;
         if (holding) this.addPlayerEpDamageQuote(modifiedAmount, context, this.epHold, modifiedAmount >= capacity);
@@ -5063,7 +5085,8 @@ export class BattleScene extends Phaser.Scene {
       this.updateHandDepths();
     }
     this.updateHud();
-    return Promise.all(drawAnimations).then(() => {
+    return Promise.all(drawAnimations).then(async () => {
+      if (locksInputForDraw && this.sys.isActive()) await this.transformRubCards(animatedDraws);
       if (locksInputForDraw) {
         this.setHandInputLocked(wasInputLocked);
         this.updateHandDepths();
@@ -5427,7 +5450,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createCardView(card: CardInstance, x: number, y: number): CardView {
-    const { container, bg, costText, nameText, selectionGlow, description: effectText } = createCardShell(this, card.definition, this.localizeDisplayText(this.cardDisplayName(card.definition)));
+    const { container, bg, costText, nameText, selectionGlow, description: effectText } = createCardShell(this, card.definition, this.localizeDisplayText(this.cardDisplayName(card.definition)), this.cardDisplayRule(card.definition)?.artworkId);
     container.setPosition(x,y).setDepth(30);
     const { lines, previewTargets, automaticTargeting } = this.cardEffectDisplay(cardInstanceDefinition(card));
     this.renderCardEffectText(effectText, lines);
@@ -5467,7 +5490,7 @@ export class BattleScene extends Phaser.Scene {
       () => this.canRequestCard(view),
       () => this.requestCard(view),
       () => {
-        const { container: preview, description: text } = createCardShell(this, card.definition, this.localizeDisplayText(this.cardDisplayName(card.definition)));
+        const { container: preview, description: text } = createCardShell(this, card.definition, this.localizeDisplayText(this.cardDisplayName(card.definition)), this.cardDisplayRule(card.definition)?.artworkId);
         this.renderCardEffectText(text, this.cardEffectDisplay(cardInstanceDefinition(card)).lines);
         this.bindInspectedCardTermTooltip(preview, text);
         return preview;
@@ -5482,18 +5505,19 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private cardDisplayName(definition: CardDefinition, selectedEnemy = this.enemy): LocalizedText {
+    return this.cardDisplayRule(definition, selectedEnemy)?.name ?? definition.name;
+  }
+
+  private cardDisplayRule(definition: CardDefinition, selectedEnemy = this.enemy) {
+    if (!definition.displayNameRules) return;
     const context = this.battleEventContext({
       source: 'card',
       actor: this.player,
       selectedEnemy,
       card: definition,
+      flavorValues: { holdingEp: !!this.epHold?.armed || heldEpTotal(this.epHold) > 0 },
     });
-    const matchingRule = definition.displayNameRules?.find((rule) => evaluateConditions(rule.conditions, context));
-    if (matchingRule) {
-      return matchingRule.name;
-    }
-
-    return definition.name;
+    return definition.displayNameRules.find(rule => evaluateConditions(rule.conditions, context));
   }
 
   private cardEffectDisplay(definition: CardDefinition): { lines: CardEffectLine[]; previewTargets: ReadonlySet<Enemy>; automaticTargeting: boolean } {
@@ -5569,7 +5593,9 @@ export class BattleScene extends Phaser.Scene {
 
   private updateCardEffectTexts(): void {
     this.cardViews.forEach((view) => {
-      const name = this.localizeDisplayText(this.cardDisplayName(view.card.definition));
+      const display = this.cardDisplayRule(view.card.definition);
+      view.container.getData('refreshArtwork')?.(display?.artworkId);
+      const name = this.localizeDisplayText(display?.name ?? view.card.definition.name);
       if (name !== view.nameText.text) {
         view.nameText.setText(name);
         fitCardName(view.nameText);
@@ -5897,6 +5923,7 @@ export class BattleScene extends Phaser.Scene {
       purgeWillCauseOrgasm: definition.purgeStatus ? this.cardWillCausePlayerOrgasm(definition) : undefined,
       flavorValues: {
         cardDisplayName: this.cardDisplayName(definition, enemy),
+        holdingEp: !!this.epHold?.armed || heldEpTotal(this.epHold) > 0,
       },
     });
     const result: EffectExecutionResult = {
@@ -6097,6 +6124,7 @@ export class BattleScene extends Phaser.Scene {
     return this.effectsByPriority(definition.effects, (effect) => {
       if (effect.unlessPlayerOrgasm) return 6;
       if (effect.kind === 'removeGeneratedCards') return -1;
+      if (effect.kind === 'epHold') return 2;
       if (effect.kind === 'clearConnections') return 5;
       if (effect.kind === 'setEp' || effect.kind === 'setEpRatio') {
         return 0;
@@ -6397,6 +6425,16 @@ export class BattleScene extends Phaser.Scene {
     return normalized.length > 0 ? normalized : ['M'];
   }
 
+  private async recordEdgingEvent(event: 'hold' | 'cardHold' | 'release'): Promise<void> {
+    const status = recordEdging(this.edgingProgress, this.player.statuses, event);
+    if (event === 'release' && this.edgingProgress.releases === 1) {
+      this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.FirstHoldRelease, { source: 'system', actor: this.player });
+    }
+    if (status) await this.applyStatusToCombatantWithTriggers(this.player, status, 1, {
+      source: 'system', actor: this.player, flavorValues: { edgingByCard: event === 'cardHold' },
+    });
+  }
+
   /** Arm one hold. A later grant can preserve excess already waiting for release. */
   armEpHold(sourceCardId?: string): void {
     this.epHold = { armed: true, ...(sourceCardId ? { sourceCardId } : {}), stored: this.epHold?.stored ?? [] };
@@ -6542,6 +6580,9 @@ export class BattleScene extends Phaser.Scene {
           this.refreshEpHold();
           this.playerBars.ribbon.pulseHold();
           await this.wait(HOLD_PULSE_MS);
+          const byCard = context?.source === 'card' && (context.card?.id === 'edging'
+            || (isRubCard(context.card?.id) && !!context.flavorValues?.holdingEp));
+          await this.recordEdgingEvent(byCard ? 'cardHold' : 'hold');
           if (this.epHold === hold && !hold.stored.length) {
             this.epHold = undefined;
             this.playerBars.ribbon.clearHold();
@@ -6577,6 +6618,7 @@ export class BattleScene extends Phaser.Scene {
           burst ??= new OrgasmPresentation();
           burst.ordinal = continuousOrgasmCount;
           await this.resolveContinuousPlayerOrgasm(continuousStepDuration, burst, relicHits, lastPeak ? voiceHit : undefined);
+          if (releasing) await this.recordEdgingEvent('release');
           continuousOrgasmSpeed *= ORGASM_CONTINUOUS_SPEED_MULTIPLIER;
           this.playerOrgasmNextFlashCount = 1;
           if (!playback.finished && (remaining > 0 || pending?.length)) await this.wait(35);
@@ -6608,6 +6650,7 @@ export class BattleScene extends Phaser.Scene {
             if (total > 0) this.addEpDamageBattleLog(this.player, total, 'released');
           } : undefined,
         );
+        if (releasing) await this.recordEdgingEvent('release');
         oneFlashOrgasmsInDamage = flashCount <= 1 ? oneFlashOrgasmsInDamage + 1 : 0;
         this.playerOrgasmNextFlashCount = Math.min(ORGASM_BASE_FLASH_COUNT, flashCount + 1);
         flashCount = Math.max(1, flashCount - 1);

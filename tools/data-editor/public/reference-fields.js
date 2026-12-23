@@ -8,6 +8,7 @@ export const REFERENCE_FIELDS = {
   battleId: ['battles', 'key'],
   cards: ['cards', 'key'],
   cardId: ['cards', 'key'],
+  artworkId: ['cards', 'key'],
   startingDeckIds: ['cards', 'key'],
   cardIds: ['cards', 'key'],
   relicId: ['relics', 'key'],

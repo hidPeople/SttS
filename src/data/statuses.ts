@@ -15,6 +15,9 @@ import { localize, text as l } from '../models/localization';
 import { condition, effect } from './effectBuilders';
 
 export type StatusEffect =
+  | 'EdgingAddiction1'
+  | 'EdgingAddiction2'
+  | 'EdgingAddiction3'
   | 'PleasureReflection'
   | 'SharedSensation'
   | 'SensitivityTransfer'
@@ -308,6 +311,60 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   }),
   ...defineSensitivityStatuses(),
 // ===================================================================
+  EdgingAddiction1: defineStatus({
+    // アイコン画像: EdgingAddiction1.png / デザイン案: 淡いピンクのハートに白い禁止の斜線、右下に1。
+    name: l('Edging Addiction Lv1', '寸止め中毒Lv1'),
+    remain: 1, consumeEachTurn: 0, allowedOwners: ['player'], singleStack: true,
+    exclusiveGroup: 'edgingAddiction', groupRank: 1, noticeLevel: 'important',
+    iconText: '♥1', iconColor: 0xf47fac,
+    edging: { releases: 5, cardHolds: 1, transformChance: 0.25, holdChance: 0.2 },
+    triggers: [],
+    flavors: {
+      [FLAVOR_EVENTS.Status.Apply]: [
+        {
+          conditions: [condition('flavorValue', 'eq', { valueKey: 'edgingByCard', value: true })],
+          lines: [
+            { kind: 'quote', text: l('"Wow♡ So close... It’s hard to stop, but it feels so good...♡♡"', '「すごい♡ …寸止め、辛いのに気持ちいい…♡♡」') },
+            { kind: 'important', text: l('{player} has discovered the pleasure of edging herself.', '{player}は寸止めオナニーの快感を知った。') },
+          ],
+        },
+        {
+          lines: [
+            { kind: 'quote', text: l('"I love coming after holding back♡ ...It feels so good...♡♡"', '「我慢の後イくの好き♡ ……気持ちいぃ……♡♡」') },
+            { kind: 'important', text: l('{player} is hooked on the pleasure of holding back.', '{player}は絶頂を我慢する快感にハマってしまった。') },
+          ],
+        },
+      ],
+    },
+  }),
+  EdgingAddiction2: defineStatus({
+    // アイコン画像: EdgingAddiction2.png / デザイン案: 濃いピンクのハートに白い禁止の斜線、右下に2。
+    name: l('Edging Addiction Lv2', '寸止め中毒Lv2'),
+    remain: 1, consumeEachTurn: 0, allowedOwners: ['player'], singleStack: true,
+    exclusiveGroup: 'edgingAddiction', groupRank: 2, noticeLevel: 'important',
+    iconText: '♥2', iconColor: 0xe73b86,
+    edging: { releases: 15, cardHolds: 4, transformChance: 0.5, holdChance: 0.4 },
+    triggers: [],
+    flavors: {
+      [FLAVOR_EVENTS.Status.Apply]: [
+        { kind: 'important', text: l('{player} has made a habit of holding back before climax.', '{player}は我慢してからイくのが癖になっている。') },
+      ],
+    },
+  }),
+  EdgingAddiction3: defineStatus({
+    // アイコン画像: EdgingAddiction3.png / デザイン案: 赤寄りの濃いピンクのハートに白い禁止の斜線、右下に3。
+    name: l('Edging Addiction Lv3', '寸止め中毒Lv3'),
+    remain: 1, consumeEachTurn: 0, allowedOwners: ['player'], singleStack: true,
+    exclusiveGroup: 'edgingAddiction', groupRank: 3, noticeLevel: 'important',
+    iconText: '♥3', iconColor: 0xc31566,
+    edging: { releases: 30, cardHolds: 10, transformChance: 0.75, holdChance: 0.6 },
+    triggers: [],
+    flavors: {
+      [FLAVOR_EVENTS.Status.Apply]: [
+        { kind: 'important', text: l('{player} cannot forget the pleasure of edging.', '{player}はイキ我慢の快感が常に忘れられない。') },
+      ],
+    },
+  }),
   TurnedOn: defineStatus({
     visuals: { applied: { effect: 'love', count: 1, owners: ['player'] } },
     name: l('Turned on', '発情状態'),

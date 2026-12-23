@@ -31,6 +31,7 @@ function setup() {
     // Use the same visible name to ensure identity, not text, determines ownership.
     enemyViews: [], updateHud() {}, hideStatusTooltip() {},
     renderHand: async () => {},
+    transformRubCards: async () => {},
     notifyAutomaticStatusChanges: async function (_target, before) { this.notifications.push({ before, after: new Map(this.player.statuses) }); },
     animateCardVanish: function (container, done) { this.pendingAnimations.push({ container, done }); },
   });

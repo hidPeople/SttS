@@ -29,6 +29,7 @@ export type RunState = {
   encounterThreat?: number;
   playerHp: number;
   playerEp: number;
+  edgingProgress?: import('./edging').EdgingProgress;
   playerOrgasmCount: number;
   playerEpReserveValue: number;
   playerEpDamageByPart: EpPartRecord;
@@ -110,6 +111,7 @@ export function resetRunState(): void {
   RUN_STATE.encounterEnemyIds = [];
   RUN_STATE.playerHp = PLAYER_DEFINITION.maxHp;
   RUN_STATE.playerEp = 0;
+  delete RUN_STATE.edgingProgress;
   RUN_STATE.playerOrgasmCount = 0;
   RUN_STATE.playerEpReserveValue = 0;
   RUN_STATE.playerEpDamageByPart = createEpPartRecord('epDamage');
@@ -135,6 +137,7 @@ export function restoreRunState(snapshot: RunStateSnapshot): void {
   RUN_STATE.eventBattleId = snapshot.eventBattleId && EVENT_BATTLES[snapshot.eventBattleId] ? snapshot.eventBattleId : undefined;
   RUN_STATE.deckIds = [...snapshot.deckIds];
   RUN_STATE.relicIds = [...snapshot.relicIds];
+  if (snapshot.edgingProgress) RUN_STATE.edgingProgress = { ...snapshot.edgingProgress };
   RUN_STATE.battleIndex = snapshot.battleIndex;
   setCurrentEncounterEnemyIds(snapshot.encounterEnemyIds, snapshot.encounterThreat);
   RUN_STATE.playerHp = snapshot.playerHp;

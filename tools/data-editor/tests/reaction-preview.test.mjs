@@ -121,3 +121,11 @@ test('touch duration includes the entrance and freezes an unfinished pose during
     assert.deepEqual(previewTiming(painter,120).at(140),{elapsed:120,exit:20});
     assert.equal(previewTiming(painter).end,930);
 });
+
+test('stored pleasure and addiction select the dedicated pool in the editor',()=>{
+    for (const card of ['rubOneOut','rubOne','edging']) {
+        const sample=run({card,held:true,player:{EdgingAddiction2:1}});
+        assert.deepEqual(sample.options.map(r=>r.bubble),['heart','heart']);
+        assert.ok(sample.flags.includes('edgingAddiction'));
+    }
+});
