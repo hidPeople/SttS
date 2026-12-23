@@ -1,0 +1,237 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {fileURLToPath} from 'node:url';
+import {here, dataset, read} from './data.mjs';
+import {reactionStyles,cryNames} from '../data-editor/public/reaction-labels.js';
+
+const {outputFiles:[compiled]}=await build({
+  absWorkingDir:fileURLToPath(here),stdin:{resolveDir:fileURLToPath(here),contents:"export * from './tools/reaction-lab/rules.mjs';export * from './tools/reaction-lab/study.mjs'"},bundle:true,format:'esm',write:false
+});
+const {preset,valid,features,classify,assignLevel,loadPlans,matches,placementLevel,sequence,breakdown,paletteOrder}=await import('data:text/javascript;base64,'+Buffer.from(compiled.contents).toString('base64'));
+const rows=dataset();
+const cry={...cryNames,normal:'通常'};
+const score=plan=>rows.filter(r=>classify(plan,features(r)).cry===r.review).length;
+test('review matches all individual definitions and their event conditions',()=>{
+  assert.deepEqual(['被快感','初回絶頂','連続絶頂'].map(e=>rows.filter(r=>r.event===e).length),[173,20,90]);
+  assert.deepEqual(['normal','sharp','twitch','double','loose','waist','lean'].map(c=>rows.filter(r=>r.review===c).length),[27,40,31,14,63,53,55]);
+  assert.equal(rows.filter(r=>features(r).mode==='思考').length,149);
+  assert.equal(rows.filter(r=>r.limited).length,14);
+  assert.equal(rows.filter(r=>r.flash===0).length,24);
+  assert.equal(rows.filter(r=>r.gag).length,130);
+  assert.ok(rows.every(r=>features(r).level>=1&&features(r).level<=7));
+});
+test('review and old line numbers never enter the classifier',()=>{
+  for(const k of [0,1,2]){
+    const p=preset(k);
+    for(const row of rows){
+      const f=features(row),v=classify(p,f);
+      assert.deepEqual(v,classify(p,features({...row,review:null,id:1,row:2})));
+      assert.ok(reactionStyles[v.bubble]&&cry[v.cry]);
+      if(f.mode==='思考')assert.ok(!['sharp','double','twitch'].includes(v.cry));
+    }
+    console.log(p.name,score(p),'/',rows.length);
+  }
+  assert.ok(score(preset())>score(preset(2))&&score(preset(2))>score(preset(1)));
+});
+test('rules respect order, combined tests, word alternatives and on/off',()=>{
+  const p=preset(1),f=features(rows[0]);
+  p.contour.unshift({enabled:true,when:[['mode','=','思考'],['contains','=','見本、'+f.contains.slice(0,3)]],out:'lean'});
+  assert.equal(classify(p,f).cry,'lean');
+  p.contour[0].enabled=false;
+  assert.notEqual(classify(p,f).cry,'lean');
+  assert.ok(!matches(f,['contains','=','']));
+  assert.ok(!matches(f,['flash','<=',1]));
+  assert.ok(!matches(f,['band','!=',1]));
+});
+test('style rules respect per-event adoption, levels, disabled and empty selections',()=>{
+  const p=preset(),f=features(rows[0],'HP 0');
+  assert.equal(classify(p,f).bubble,'pulse');
+  p.peak=p.peak.filter(k=>k!=='pulse');
+  assert.notEqual(classify(p,f).bubble,'pulse');
+  assert.equal(classify(p,features(rows.at(-1),'HP 0')).bubble,'pulse');
+  p.peak=[];assert.equal(classify(p,f).bubble,null);
+  p.peak=['milk'];p.levels.peak[placementLevel(f)-1]=['milk'];assert.equal(classify(p,f).bubble,'milk');
+  p.peak=[];assert.equal(classify(p,f).bubble,null);
+  p.peak=['milk'];assert.equal(classify(p,f).bubble,'milk');
+});
+test('levels allow many-to-many assignment, safe copies, moves and independent events',()=>{
+  const p=preset(1),f=features(rows[0]);
+  const ep=structuredClone(p.levels.ep);
+  p.levels.peak=Array.from({length:5},()=>[]);
+  const idx=placementLevel(f)-1;
+  assert.equal(classify(p,f).bubble,null);
+  assert.ok(assignLevel(p,'peak','heart',idx));
+  assert.ok(assignLevel(p,'peak','honey',idx));
+  assert.ok(assignLevel(p,'peak','heart',4));
+  assert.deepEqual(classify(p,f).pool,['heart','honey']);
+  assert.equal(assignLevel(p,'peak','heart',4,idx),false);
+  assert.deepEqual(classify(p,f).pool,['heart','honey']);
+  assert.ok(assignLevel(p,'peak','honey',4,idx));
+  assert.deepEqual(classify(p,f).pool,['heart']);
+  assert.deepEqual(classify(p,{...f,level:7}).pool,['heart','honey']);
+  assert.deepEqual(p.levels.ep,ep);
+  const saved={plans:[p,preset()],index:0,other:1,scene:'追加なし'};
+  assert.deepEqual(loadPlans(JSON.parse(JSON.stringify(saved)),reactionStyles,cry),saved);
+  p.levels.peak[4].push('heart');
+  assert.equal(loadPlans(saved,reactionStyles,cry),null);
+});
+test('thresholds use the adjacent candidate pool, including the outermost levels',()=>{
+  const p=preset(1);
+  p.levels.ep=[[],['milk'],[],['heart','honey'],[],[],['pulse']];
+  const pick=(level,draw=.75)=>classify(p,features({...rows[0],event:'被快感',band:level}),draw);
+  const sources=()=>p.levels.ep.map((_,i)=>pick(i+1).source);
+  p.bounds.ep.fill('<=');
+  assert.deepEqual(sources(),[2,2,4,4,7,7,7]);
+  assert.equal(pick(3,0).bubble,'heart');
+  assert.equal(pick(3).bubble,'honey');
+  p.bounds.ep.fill('>=');
+  assert.deepEqual(sources(),[2,2,2,4,4,4,7]);
+  p.bounds.ep[3]='<=';
+  assert.deepEqual(sources(),[2,2,2,4,4,7,7]);
+  p.ep=['pulse'];
+  assert.deepEqual(sources(),Array(7).fill(7));
+  p.ep=[];
+  assert.deepEqual(sources(),Array(7).fill(null));
+  assert.equal(pick(1).bubble,null);
+  assert.deepEqual([4,3,2,1,0].map(flash=>features({...rows[0],event:'連続絶頂',flash,band:null}).level),[4,5,6,7,7]);
+});
+test('peak placement has five steps and keeps the old rule strength and occupied pools',()=>{
+  const p=preset(1);
+  delete p.bounds;
+  const old=[['overload'],['rupture'],['heart'],['honey'],['nectar'],['pulse'],['burst']];
+  p.levels.peak=old;
+  const s=loadPlans({plans:[p,preset()],index:0,other:1,scene:'追加なし'},reactionStyles,cry);
+  assert.deepEqual(s.plans[0].levels.peak,old.slice(2));
+  const stages=new Set();
+  for(const row of rows.filter(r=>r.event!=='被快感')){
+    const f=features(row),v=classify(s.plans[0],f);
+    stages.add(v.source);
+    assert.deepEqual(v.pool,old[f.level-1]);
+    assert.equal(v.source,placementLevel(f));
+  }
+  assert.deepEqual([...stages].sort(),[1,2,3,4,5]);
+  s.plans[0].bounds.peak[0]='>=';
+  s.plans[0].levels.peak[1]=[];
+  const f=features({...rows[0],event:'連続絶頂',flash:4,band:null});
+  assert.equal(classify(s.plans[0],f).source,1);
+  assert.equal(f.level,4);
+  assert.deepEqual(loadPlans(JSON.parse(JSON.stringify(s)),reactionStyles,cry),s);
+  s.plans[0].bounds.peak[0]='?';
+  assert.equal(loadPlans(s,reactionStyles,cry),null);
+});
+test('peak rank raises both placement and contour, never regular damage quotes',()=>{
+  const p=preset(1);
+  p.levels.peak=[['heart'],['honey'],['nectar'],['pulse'],['burst']];
+  p.contour=[{name:'強さ5以上',enabled:true,when:[['level','>=',5]],out:'double'}];
+  const first=rows.find(r=>r.event==='初回絶頂');
+  const sequence=[first,...[4,3,2,1,0].map(n=>rows.find(r=>r.flash===n))];
+  const selected=sequence.map(r=>features(r,'追加なし',5));
+  assert.deepEqual(selected.map(f=>f.level),[5,5,5,6,7,7]);
+  assert.deepEqual(selected.map(f=>classify(p,f).bubble),['nectar','nectar','nectar','pulse','burst','burst']);
+  assert.equal(classify(p,features(first)).cry,'normal');
+  assert.equal(classify(p,selected[0]).cry,'double');
+  assert.ok(matches(selected[0],['triggerBand','=',5]));
+  assert.ok(!matches(selected[0],['band','=',5]));
+  for(const r of rows)for(let rank=1;rank<=7;rank++){
+    const f=features(r,'追加なし',rank),original=features(r);
+    if(r.event==='被快感')assert.deepEqual(f,original);
+    else{
+      assert.equal(f.level,Math.max(original.level,rank));
+      assert.equal(f.flash,r.flash);
+      assert.equal(classify(p,f).source,f.level-2);
+    }
+  }
+  const saved={plans:[p,preset()],index:0,other:1,scene:'追加なし',triggerBand:5};
+  assert.deepEqual(loadPlans(JSON.parse(JSON.stringify(saved)),reactionStyles,cry),saved);
+  assert.equal(loadPlans({...saved,triggerBand:8},reactionStyles,cry),null);
+});
+test('reroll draws equally from active candidates and respects rule overrides',()=>{
+  const p=preset(),f=features(rows[0],'HP 0');
+  p.levels.peak[placementLevel(f)-1]=['heart','milk','honey','gasp'];
+  assert.equal(classify(p,f,.99).bubble,'pulse');
+  p.style=[];
+  const original=classify(p,f);
+  const picks=[0,.32,1/3,.65,2/3,.999].map(draw=>{
+    const result=classify(p,f,draw);
+    assert.equal(result.cry,original.cry);
+    assert.deepEqual(result,classify(structuredClone(p),f,draw));
+    return result.bubble;
+  });
+  assert.deepEqual(picks,['heart','heart','honey','honey','gasp','gasp']);
+  assert.deepEqual(classify(p,f),original);
+});
+test('old order migration preserves the previous pool at every level, including sparse lists',()=>{
+  for(let n=0;n<=Object.keys(reactionStyles).length;n++){
+    const order=Object.keys(reactionStyles).slice(0,n);
+    const p={...preset(1),ep:order,peak:order};delete p.levels;delete p.bounds;
+    const saved=loadPlans({plans:[p,preset()],index:0,other:1,scene:'追加なし'},reactionStyles,cry);
+    for(let level=1;level<=7;level++){
+      const expected=order.filter((_,i)=>(n===1?4:1+Math.round(i*6/(n-1)))===level);
+      if(!expected.length&&n)expected.push(order[Math.round((n-1)*(level-1)/6)]);
+      for(const event of ['被快感','連続絶頂']){
+        if(event==='連続絶頂'&&level<3)continue;
+        assert.deepEqual(classify(saved.plans[0],{...features(rows[0]),event,level}).pool,expected);
+      }
+    }
+  }
+});
+test('settings can round-trip, duplicate styles and unknown outcomes are rejected',()=>{
+  const s=JSON.parse(JSON.stringify({plans:[preset(),preset(1)],index:0,other:1,scene:'追加なし'}));
+  assert.ok(valid(s,reactionStyles,cry));
+  s.plans[1].ep.push(s.plans[1].ep[0]);
+  assert.ok(!valid(s,reactionStyles,cry));
+  s.plans[1].ep.pop();s.plans[0].contour[0].out='oops';
+  assert.ok(!valid(s,reactionStyles,cry));
+});
+test('all ranks and both mouth states produce complete linked runs without mutating plans',()=>{
+  const plans=[preset(),preset(2)],snapshot=structuredClone(plans);
+  for(const gag of [true,false])for(let rank=1;rank<=7;rank++){
+    const steps=sequence(rows,plans,rank,'追加なし',gag,'',()=>.42);
+    assert.equal(steps[0].r.band,rank);
+    assert.equal(steps[1].r.event,'初回絶頂');
+    assert.deepEqual(steps.slice(2).map(s=>s.r.flash),[4,3,2,1,1,1,1,1,0,0]);
+    steps.forEach(({r,f,cards,at},i)=>{
+      assert.equal(r.gag,gag);
+      assert.equal(f.level,Math.max(f.base??1,rank));
+      if(i)assert.equal(at,steps[i-1].at+steps[i-1].duration);
+      for(const [j,c] of cards.entries()){
+        assert.equal(!!c.continuation,!!steps[i-1]?.cards[j].link);
+        if(c.link){
+          assert.equal(c.link,steps[i+1].r.text);
+          assert.equal(c.bubble,steps[i+1].cards[j].bubble);
+          assert.ok(!c.continuation);
+        }
+      }
+    });
+  }
+  const forced=sequence(rows,plans,5,'追加なし',false,'cloud');
+  assert.equal(forced.filter(s=>s.cards.every(c=>c.link)).length,6);
+  assert.deepEqual(plans,snapshot);
+});
+test('catalog accounts for all definitions exactly once and palette order stays separate',()=>{
+  const a=preset(),b=preset(2);
+  const results=rows.map(r=>{const f=features(r);return {r,f,a:classify(a,f),b:classify(b,f)}});
+  for(const side of ['a','b','source']){
+    const groups=breakdown(results,side==='a'?a:b,side);
+    const ids=groups.flatMap(g=>g.items.map(x=>x.r.id));
+    assert.equal(ids.length,283);assert.equal(new Set(ids).size,283);
+    for(const g of groups)if(g.rule)assert.ok(g.matches>=g.items.length);
+  }
+  const order=paletteOrder(reactionStyles,['heart','unknown','heart','milk']);
+  assert.equal(order.length,18);
+  assert.deepEqual(order.slice(0,2),['heart','milk']);
+  const s=loadPlans({plans:[a,b],index:0,other:1,scene:'追加なし',paletteOrder:order},reactionStyles,cry);
+  assert.deepEqual(s.paletteOrder,order);
+  for(const o of results)assert.deepEqual(classify(s.plans[0],o.f),o.a);
+  console.log('A/C contour differences',results.filter(o=>o.a.cry!==o.b.cry).length);
+});
+test('HTML is directly openable with compiled JS, local assets and no development server',()=>{
+  const file=read('docs/outputs/reaction-rule-lab.html');
+  const js=file.match(/<script>([\s\S]+)<\/script>/)[1];
+  assert.doesNotThrow(()=>new Function(js));
+  assert.ok(!file.includes('__ROWS__')&&!file.includes('localhost'));
+  assert.ok(file.includes('menu-paper.webp')&&file.includes('Kei_Ji-P.ttf'));
+  assert.ok(!js.includes('toDataURL('),'local paper textures must not require pixel export');
+  for(const [,id] of read('tools/reaction-lab/app.mjs').matchAll(/\$\('([a-zA-Z]+)'\)/g))assert.ok(file.includes('id="'+id+'"'),id);
+});

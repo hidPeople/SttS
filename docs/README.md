@@ -4,6 +4,8 @@
 
 生成した制作資料は `docs/outputs/` にまとめています。[立ち絵制作表](outputs/portrait-planning-01a07e92/立ち絵制作表.xlsx)
 
+[吹き出し研究室](outputs/reaction-rule-lab.html) では、[前回のレビュー](outputs/reaction-cry-review.md) と被快感・絶頂の自動振り分け案を比較できます。HTMLをブラウザで直接開けます。ゲーム本体への書き込みはありません。
+
 ## ユーザーズマニュアル
 
 - [Windows配布版の作成・採番・保存先](windows-release-ja.md)
