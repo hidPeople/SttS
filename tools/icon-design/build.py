@@ -202,11 +202,50 @@ def tile(a, text, level, shade=0):
     else:
         a.polygon([(3,21),(29,13),(29,27),(26,29),(6,29),(3,26)],'#7c1c542b')
     a.text(text,(16,13 if v!=1 else 13.5),14.3,'#fff0fa',max_width=27)
+    level_tag(a, level)
+
+
+def level_tag(a, level):
+    v = a.variant
     tag='Lv'+str(level)
     width=15 if level=='MAX' else 13
     if v!=2:
         a.roundrect((30-width,22,30,30),2,'#642044','#ed9cc1',.5)
     a.text(tag,(30-width/2,26),7.8,'#fff3fb',latin=True,stroke='#63223f',stroke_width=.25,max_width=width-1)
+
+
+def badge_placement(old, enlarge_max=False):
+    text = old['text']
+    old_box = font(old['size'], True).getbbox(text)
+    new_size = old['size'] * 1.5
+    new_box = font(new_size, True).getbbox(text)
+    if enlarge_max:
+        # Use nearly the full tile width, leaving room for the outline.
+        new_size *= 26 * SCALE / (new_box[2] - new_box[0])
+        new_box = font(new_size, True).getbbox(text)
+    # Preserve the actual glyph's lower-right corner, not its line box/baseline.
+    anchor = [old['center'][0] + (old_box[2]-old_box[0])/(2*SCALE),
+              old['center'][1] + (old_box[3]-old_box[1])/(2*SCALE)]
+    new_center = [anchor[0]-(new_box[2]-new_box[0])/(2*SCALE),
+                  anchor[1]-(new_box[3]-new_box[1])/(2*SCALE)]
+    return new_center, new_size, anchor
+
+
+def edging_sign(a, level):
+    # A white sign with a continuous coloured rim and a slash rising to the right.
+    pink = ('#f47fac', '#e73b86', '#c31566')[level-1]
+    a.path('M 15 5 C 10 -1.7 0.8 1.4 0.8 10 C 0.8 16.5 8 22.5 15 28 '
+           'C 22 22.5 29.2 16.5 29.2 10 C 29.2 1.4 20 -1.7 15 5 Z', pink, '#642044', .85)
+    a.path('M 15 10 L 12.2 6.9 C 9 3.3 4.5 5.1 4.5 10 C 4.5 14.2 10 19 15 23.2 '
+           'C 20 19 25.5 14.2 25.5 10 C 25.5 5.1 21 3.3 17.8 6.9 Z', '#fffafa')
+    a.line([(6.9, 18.1), (24.2, 5.3)], pink, 3.5)
+
+    # Follow the same width fitting and outline placement as the sensitivity badges.
+    tag = Art()
+    level_tag(tag, level)
+    label = tag.labels[-1]
+    center, size, _ = badge_placement(label)
+    a.text(label['text'], center, size, label['color'], latin=True, stroke='#642044', stroke_width=1)
 
 
 def stomach(a, letter, ink):
@@ -447,6 +486,7 @@ def make_art(id, variant):
     sensitivity=re.fullmatch(r'([ABCVM])SensitivityLv([1-6])',id)
     if sensitivity:
         part,lv=sensitivity.groups(); tile(a,part+'感',int(lv),int(lv)-1)
+    elif re.fullmatch(r'EdgingAddiction[1-3]', id): edging_sign(a, int(id[-1]))
     elif id in ('Starvation','Hunger'): stomach(a,'餓' if id=='Starvation' else '空','#bd2f48' if id=='Starvation' else '#ac561c')
     elif id in ('ExtremeFatigue','Fainted'): face(a,id=='Fainted')
     elif id=='Charm':
@@ -506,7 +546,7 @@ def build(output):
     all_images=[]
     for row in records:
         row['variants']=[]
-        for index in range(1 if 'SensitivityLv' in row['id'] else 3):
+        for index in range(1 if 'SensitivityLv' in row['id'] or row['id'].startswith('EdgingAddiction') else 3):
             label='ABC'[index]
             folder=output/row['kind']/row['id']/label
             art=make_art(row['id'],index)

@@ -312,11 +312,11 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
   ...defineSensitivityStatuses(),
 // ===================================================================
   EdgingAddiction1: defineStatus({
-    // アイコン画像: EdgingAddiction1.png / デザイン案: 淡いピンクのハートに白い禁止の斜線、右下に1。
-    name: l('Edging Addiction Lv1', '寸止め中毒Lv1'),
+    // アイコン画像: EdgingAddiction1.png / デザイン案: 淡いピンクのハート形の外枠と禁止の斜線。内側は白、右下にLv1。
+    name: l('Edging Addiction Lv.1', '寸止め中毒 Lv.1'),
     remain: 1, consumeEachTurn: 0, allowedOwners: ['player'], singleStack: true,
     exclusiveGroup: 'edgingAddiction', groupRank: 1, noticeLevel: 'important',
-    iconText: '♥1', iconColor: 0xf47fac,
+    iconText: 'Lv1', iconColor: 0xf47fac,
     edging: { releases: 5, cardHolds: 1, transformChance: 0.25, holdChance: 0.2 },
     triggers: [],
     flavors: {
@@ -338,11 +338,11 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     },
   }),
   EdgingAddiction2: defineStatus({
-    // アイコン画像: EdgingAddiction2.png / デザイン案: 濃いピンクのハートに白い禁止の斜線、右下に2。
-    name: l('Edging Addiction Lv2', '寸止め中毒Lv2'),
+    // アイコン画像: EdgingAddiction2.png / デザイン案: 濃いピンクのハート形の外枠と禁止の斜線。内側は白、右下にLv2。
+    name: l('Edging Addiction Lv.2', '寸止め中毒 Lv.2'),
     remain: 1, consumeEachTurn: 0, allowedOwners: ['player'], singleStack: true,
     exclusiveGroup: 'edgingAddiction', groupRank: 2, noticeLevel: 'important',
-    iconText: '♥2', iconColor: 0xe73b86,
+    iconText: 'Lv2', iconColor: 0xe73b86,
     edging: { releases: 15, cardHolds: 4, transformChance: 0.5, holdChance: 0.4 },
     triggers: [],
     flavors: {
@@ -352,11 +352,11 @@ export const STATUS_DESCRIPTIONS: Record<StatusEffect, StatusDefinition> = {
     },
   }),
   EdgingAddiction3: defineStatus({
-    // アイコン画像: EdgingAddiction3.png / デザイン案: 赤寄りの濃いピンクのハートに白い禁止の斜線、右下に3。
-    name: l('Edging Addiction Lv3', '寸止め中毒Lv3'),
+    // アイコン画像: EdgingAddiction3.png / デザイン案: 赤寄りの濃いピンクのハート形の外枠と禁止の斜線。内側は白、右下にLv3。
+    name: l('Edging Addiction Lv.3', '寸止め中毒 Lv.3'),
     remain: 1, consumeEachTurn: 0, allowedOwners: ['player'], singleStack: true,
     exclusiveGroup: 'edgingAddiction', groupRank: 3, noticeLevel: 'important',
-    iconText: '♥3', iconColor: 0xc31566,
+    iconText: 'Lv3', iconColor: 0xc31566,
     edging: { releases: 30, cardHolds: 10, transformChance: 0.75, holdChance: 0.6 },
     triggers: [],
     flavors: {

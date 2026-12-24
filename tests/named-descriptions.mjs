@@ -365,6 +365,8 @@ test('Edging Addiction displays the two configured percentages in both languages
   for(const lang of ['ja','en']){
    const result=statusTipDescription('EdgingAddiction'+lv,lang,x=>localize(x,lang),'player','',[]);
    assert.ok(result.includes(change+'%')&&result.includes(hold+'%'),result);
+   assert.ok(result.startsWith((lang==='ja' ? '寸止め中毒' : 'Edging Addiction')+' Lv.'+lv),result);
+   if(lang==='ja') assert.ok(result.includes('カードの効果で絶頂する時、'+hold+'%の確率で自動的にイキ我慢する。'),result);
   }
  }
 });

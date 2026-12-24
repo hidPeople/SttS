@@ -8,13 +8,13 @@ import { createServer } from 'vite';
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const deps = {};
 try {
-  for (const module of ['data/statuses', 'models/RunState', 'models/epHold', 'data/relics', 'data/player', 'models/Combatants', 'models/types', 'models/userSettings', 'ui/pointerActions']) {
+  for (const module of ['data/statuses', 'models/RunState', 'models/epHold', 'models/edging', 'data/relics', 'data/player', 'models/Combatants', 'models/types', 'models/userSettings', 'ui/pointerActions']) {
     Object.assign(deps, await server.ssrLoadModule(`/src/${module}.ts`));
   }
 } finally { await server.close(); }
 const source = ts.createSourceFile('debugMode.ts', fs.readFileSync('src/debug/debugMode.ts', 'utf8'), ts.ScriptTarget.Latest, true);
 const names = ['installDebugTurnRewind', 'installTitleDebugSequence', 'installDebugBarControls', 'setPlayerEpForDebug', 'setPlayerEpFloorForDebug', 'setPlayerEpReserveForDebug',
-  'heldEpTotal', 'armEpHoldForDebug', 'setHeldEpForDebug',
+  'edgingStatRows', 'statRow', 'heldEpTotal', 'armEpHoldForDebug', 'setHeldEpForDebug',
   'toggleArousalMarkForDebug', 'selectDebugStat', 'syncSensitivityForDebug', 'setSensitivityLevelForDebug', 'sensitivityLevelForDebug', 'setMutableNumber',
   'applyStrongDebugPreset', 'applySensitivityDebugPreset', 'addAllRelicsForDebug', 'refreshBattleScene', 'refreshRelicsForDebug', 'createDebugPanel'];
 const declarations = source.statements.filter(node => names.includes(node.name?.text)
@@ -386,4 +386,22 @@ test('Ctrl+Z is debug-only, runs before Z confirmation and detaches on restart',
   s.events.emit('shutdown');press();
   assert.equal(keys.listenerCount('keydown'),0);
   assert.equal(rewinds,1);
+});
+
+test('debug edging rows edit independent live run counters before the next battle event', () => {
+  const progress = {holds: 8, releases: 2, cardHolds: 1};
+  const [releases, byCard] = api.edgingStatRows(progress);
+  assert.deepEqual([releases.value(), byCard.value()], [2, 1]);
+  releases.set(-1);
+  assert.equal(releases.value(), 0);
+  releases.set(4);
+  byCard.set(3);
+  assert.deepEqual(progress, {holds: 8, releases: 4, cardHolds: 3});
+  const statuses = new Map();
+  assert.equal(deps.recordEdging(progress, statuses, 'release'), 'EdgingAddiction1');
+  assert.equal(releases.value(), 5);
+  statuses.set('EdgingAddiction1', 1);
+  assert.equal(deps.recordEdging(progress, statuses, 'cardHold'), 'EdgingAddiction2');
+  assert.equal(byCard.value(), 4);
+  assert.equal(releases.value(), 5);
 });

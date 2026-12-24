@@ -17,6 +17,8 @@ adopted = {row['id']: row['variant'] for row in json.loads(
 
 
 def recipe(name):
+    if re.fullmatch(r'EdgingAddiction[1-3]', name):
+        return make_art(name, 0)
     if name == 'SensitivityTransfer':
         name = 'contractSigil'
     if name == 'contractSigil':

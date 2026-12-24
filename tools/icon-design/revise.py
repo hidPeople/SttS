@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from build import Art, ROOT, SCALE, font, tile, portal, make_art
+from build import Art, ROOT, SCALE, badge_placement, tile, portal, make_art
 
 
 class BadgeRevision(Art):
@@ -33,20 +33,9 @@ class BadgeRevision(Art):
             return super().text(text, center, size, color, **kwargs)
         old = self.original.labels[-1]
         assert old['text'] == text and self.badge_box
-        old_box = font(old['size'], True).getbbox(text)
-        new_size = old['size'] * 1.5
-        new_box = font(new_size, True).getbbox(text)
         enlarge_max = text == 'LvMAX' and self.outlined
         vertical_scale = 1.25 if enlarge_max else 1
-        if enlarge_max:
-            # Use nearly the full tile width, leaving room for the outline.
-            new_size *= 26 * SCALE / (new_box[2] - new_box[0])
-            new_box = font(new_size, True).getbbox(text)
-        # Preserve the actual glyph's lower-right corner, not its line box/baseline.
-        anchor = [old['center'][0] + (old_box[2]-old_box[0])/(2*SCALE),
-                  old['center'][1] + (old_box[3]-old_box[1])/(2*SCALE)]
-        new_center = [anchor[0]-(new_box[2]-new_box[0])/(2*SCALE),
-                      anchor[1]-(new_box[3]-new_box[1])/(2*SCALE)]
+        new_center, new_size, anchor = badge_placement(old, enlarge_max)
         foreground = Art()
         dark = '#163f71' if text == 'Lv0' else '#642044' if text.startswith('Lv') else '#672f52'
         if not self.outlined:

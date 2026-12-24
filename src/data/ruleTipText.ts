@@ -62,7 +62,7 @@ export const RULE_TIP_TEXT = {
   ),
   'edging.holdChance': l(
     'When a card would make you orgasm, you have a {value:edging.holdChance|percent}% chance to automatically Hold Back.',
-    'カードの効果で快感値を受ける時、{value:edging.holdChance|percent}%の確率で自動的にイキ我慢する。',
+    'カードの効果で絶頂する時、{value:edging.holdChance|percent}%の確率で自動的にイキ我慢する。',
   ),
   'epGrowthPerTurn': l(
     'At the start of each player turn, multiply Pleasure gained by {value:epGrowthPerTurn} per stack. Growth lasts for this battle.',

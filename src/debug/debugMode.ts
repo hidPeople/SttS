@@ -8,6 +8,7 @@ import { ENEMY_DEFINITIONS } from '../data/enemies';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { PART_SENSITIVITY_LEVELS, raisedGroupStatus, STATUS_DESCRIPTIONS, sensitivityStatusId, type BaseSensitivityLevel, type SensitivityLevel } from '../data/statuses';
 import { heldEpTotal, resizeHeldEp, type EpHold } from '../models/epHold';
+import type { EdgingProgress } from '../models/edging';
 import { enemySpriteAssets } from '../models/sceneAssets';
 import { ensureSprites } from '../ui/sprites';
 import { Enemy, type Player } from '../models/Combatants';
@@ -282,6 +283,20 @@ function showDeckDebugPanel(scene: DebugScene, mode: DebugCardPileMode = 'hand')
   overlay.setVisible(true);
 }
 
+// Only actual battle events run the promotion check and its dialogue.
+function edgingStatRows(progress: EdgingProgress): DebugStatRow[] {
+  const counter = (label: string, key: 'releases' | 'cardHolds') =>
+    statRow(label, () => progress[key], value => {
+      if (isDebugMode() && Number.isFinite(value)) {
+        progress[key] = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.trunc(value)));
+      }
+    });
+  return [
+    counter('我慢値の解放回数', 'releases'),
+    counter('自慰でのイキ我慢発動回数', 'cardHolds'),
+  ];
+}
+
 function showStatsDebugPanel(scene: DebugScene): void {
   const overlay = resetOverlay(scene);
   const { shade, panel, title, back } = createDebugPanel(scene, 'DEBUG: 能力値操作', 940, 650);
@@ -318,6 +333,7 @@ function showStatsDebugPanel(scene: DebugScene): void {
     ...EP_DAMAGE_PARTS.map((part) => statRow(`最近の絶頂回数 ${part}`, () => player.recentOrgasmByPart[part], (value) => {
       player.recentOrgasmByPart[part] = Math.max(0, value);
     })),
+    ...edgingStatRows(scene.edgingProgress),
   ];
 
   rows.forEach((row, index) => {
