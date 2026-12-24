@@ -3,9 +3,9 @@ import {reactionLine} from '../../src/models/reactionLayout.ts';
 export const bands=['指定なし','～11%','11%超～44%','44%超～88%','88%超～143%','143%超～242%','242%超～484%','484%超'];
 export const fields={
   event:['発生場面',['被快感','初回絶頂','連続絶頂']],mode:['種類',['台詞','思考']],
-  state:['台詞の条件',['一般','我慢','素数','極限疲労','飢餓']],
+  state:['台詞の条件',['一般','我慢','素数','極限疲労','飢餓','極限疲労・飢餓','挿入','侵入','渇望解除','HP0直前']],
   gag:['Gagged 指定',['あり','なし']],limited:['未発動限定',['あり','なし']],
-  scenario:['仮の状態',['追加なし','Breathless','Aroused','快楽渇望','連続アクメ拷問','HP 0']],
+  scenario:['仮の状態',['追加なし','Breathless','Aroused','快楽渇望','連続アクメ拷問','HP 0','イキ地獄','満身創痍']],
   contains:['含む語'],level:['共通強さ',7],band:['被快感の段階',7],triggerBand:['絶頂の元の被快感',7],flash:['本来の点滅数',4],
   bang:['！',20],heart:['♡',20],mark:['追加濁点',20],pause:['…',50],length:['文字数',100]
 };
@@ -19,11 +19,12 @@ export const features=(r,scenario='追加なし',rank=null)=>{
   const {speech,text}=reactionLine('cloud',r.text);
   const count=re=>text.match(re)?.length??0;
   // Use the branch in the data, never the shortened number of rendered flashes.
-  const base=r.event==='初回絶頂'?3:r.event==='連続絶頂'?Math.min(7,8-r.flash):null;
+  const base=r.event==='初回絶頂'?3:r.event==='連続絶頂'?Math.min(7,8-(r.flash??4)):null;
   // Keep band exclusive to damage quotes so their existing rules cannot match peaks.
   const triggerBand=base===null?null:rank;
-  const level=base===null?r.band??1:peakStrength(base,triggerBand);
-  return {event:r.event,mode:speech?'台詞':'思考',scenario,level,base,triggerBand,state:r.state,band:r.band,flash:r.flash,
+  const band=r.band??(['挿入','侵入'].includes(r.state)?Math.min(r.range[1],Math.max(r.range[0],rank??1)):null);
+  const level=base===null?band??1:peakStrength(base,triggerBand);
+  return {event:r.event,mode:speech?'台詞':'思考',scenario,level,base,triggerBand,state:r.state,band,flash:r.flash,
     gag:r.gag?'あり':'なし', limited:r.limited?'あり':'なし',contains:text, bang:count(/[!！]/g),
     heart:count(/[♡♥]/g),mark:count(/[゛\u3099]/g),pause:count(/…/g),length:[...text].length};
 };

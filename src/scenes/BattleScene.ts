@@ -111,6 +111,7 @@ import { ENCOUNTER_RULES, ENEMY_AFTERSHOCKS_OVERLOAD, ENEMY_DEFINITIONS, ENEMY_O
 import { ENEMY_SPRITES } from '../data/enemySprites';
 import { DAMAGE_SPRITE_EFFECTS } from '../data/sprites';
 import { preloadSprites, ensureSprites, createSpriteAnimations, playSpriteEffect } from '../ui/sprites';
+import { actingPool, epQuoteValues, quoteRole } from '../models/quoteActing';
 import { globalFlavorEntries } from '../data/flavorCatalog';
 import { PLAYER_DEFINITION, PLAYER_PORTRAIT, TURN_START_DRAW_COUNT, TURN_START_EP_RECOVERY } from '../data/player';
 import { RELIC_DEFINITIONS } from '../data/relics';
@@ -364,6 +365,8 @@ export class BattleScene extends Phaser.Scene {
   private turnHistory!: BattleTurnHistory;
   private rewinding = false;
   private peakPlayback?: PeakPlayback;
+  private peakFromCard = false;
+  private previousActingQuote?: string;
   private shownDefeatedSilence = false;
   private readonly beginSkip = (voiceWait = false, listen = true) => new PresentationSkip(this,
     () => !this.rewinding && !this.conversation && !this.isModalOpen() && !this.logHistoryMode, voiceWait, listen);
@@ -687,6 +690,8 @@ export class BattleScene extends Phaser.Scene {
     this.afterEpReset = undefined;
     this.startOrgasmRelicDamage = undefined;
     this.peakPlayback = undefined;
+    this.peakFromCard = false;
+    this.previousActingQuote = undefined;
     this.shownDefeatedSilence = false;
     this.blockEffects = new BlockEffects(this);
     this.conversation = undefined;
@@ -3432,14 +3437,15 @@ export class BattleScene extends Phaser.Scene {
         }
         const holding = !!this.epHold?.armed;
         const capacity = holding ? Math.max(0, this.playerEffectiveMaxEp() - this.player.ep) : Infinity;
-        if (holding) this.addPlayerEpDamageQuote(modifiedAmount, context, this.epHold, modifiedAmount >= capacity);
+        // The presentation can aggregate numbers until well after EP and statuses have changed.
+        if (modifiedAmount > 0) this.addPlayerEpDamageQuote(modifiedAmount, context,
+          holding ? this.epHold : undefined, modifiedAmount >= capacity, numberParts);
         const show = (total: number) => {
           if (attribute !== 'love') this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), total, context);
           const point = this.currentPortraitId && numberParts.length
             ? this.epNumberOrigin(numberParts, context.flavorValues?.portraitTouchBOrigin)
             : { x: PLAYER_EFFECT_X, y: this.playerEffectY() };
           this.showDamageNumber(total, point.x, point.y, 'ep');
-          if (!holding) this.addPlayerEpDamageQuote(total, context);
           this.addEpDamageBattleLog(target, total);
         };
         const immediate = Math.min(modifiedAmount, capacity);
@@ -3677,12 +3683,15 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private addPlayerEpDamageQuote(amount: number, context: BattleEventContext, hold?: EpHold, triggered = false): void {
+  private addPlayerEpDamageQuote(amount: number, context: BattleEventContext, hold?: EpHold, triggered = false, parts: EpDamagePart[] = []): void {
+    const percent = this.playerEpDamagePercentOfRange(amount);
+    const peak = !hold?.armed && amount > 0 && this.player.ep + amount >= this.playerEffectiveMaxEp();
     this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerEpDamageQuote, {
       ...context,
       flavorValues: {
         amount,
-        epDamagePercentOfRange: this.playerEpDamagePercentOfRange(amount),
+        epDamagePercentOfRange: percent,
+        ...epQuoteValues(context, parts, percent, peak, !!hold?.armed),
         epHoldArmed: !!hold?.armed,
         epHoldTriggered: triggered,
         // Roll once per hit, independently of the number of lines in either pool.
@@ -6473,6 +6482,8 @@ export class BattleScene extends Phaser.Scene {
     let stopContinuousFlash: (() => void) | undefined;
     let voiceHit = Symbol();
     const previousPlayback = this.peakPlayback;
+    const previousSource = this.peakFromCard;
+    this.peakFromCard = context?.source === 'card';
     const playback = new PeakPlayback(this.beginSkip);
     this.peakPlayback = playback;
     let finishEpVoice: (() => void) | undefined;
@@ -6608,11 +6619,6 @@ export class BattleScene extends Phaser.Scene {
           }
           if (!lastPeak && !fatal && !playback.finished) stopContinuousFlash ??= this.startContinuousPlayerOrgasmBarFlash();
           continuousOrgasmCount += 1;
-          this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerOrgasmRepeatQuote, {
-            source: 'system',
-            actor: this.player,
-            flavorValues: { flashCount: 0 },
-          });
           const continuousStepDuration = pendingContinuousStepDuration ?? this.continuousOrgasmStepDuration(continuousOrgasmSpeed);
           pendingContinuousStepDuration = undefined;
           burst ??= new OrgasmPresentation();
@@ -6668,6 +6674,7 @@ export class BattleScene extends Phaser.Scene {
     } finally {
       playback.close();
       this.peakPlayback = previousPlayback;
+      this.peakFromCard = previousSource;
       if (playback.finished) this.playerBars.ribbon.skipEpHistory();
       stopContinuousFlash?.();
       finishEpVoice?.();
@@ -6723,26 +6730,27 @@ export class BattleScene extends Phaser.Scene {
   ): Promise<void> {
     const releasePortrait = this.beginPlayerPortraitFactor('orgasm');
     try {
-      await this.registerPlayerOrgasmInCycle(flashCount);
+      const waitForRelease = await this.registerPlayerOrgasmInCycle(flashCount);
       const baseRecoveryEp = this.nextPlayerEpRecoveryValue();
       const recoveryEp = this.playerOrgasmRecoveryValueAfterReserveEffects(baseRecoveryEp);
 
       onExpansion?.();
       await this.flashPlayerPeak(flashCount, recoveryEp, lastHit);
 
-      if (shouldLogPlayerOrgasm) {
-        this.addPlayerOrgasmLog(flashCount, orgasmIndexInDamage);
-      } else if (shouldLogRepeatQuoteOnly) {
-        this.addPlayerOrgasmRepeatQuote(flashCount);
-      }
+      const log = () => {
+        const released = waitForRelease && !this.player.hasStatus('DesperateToCum');
+        if (shouldLogPlayerOrgasm) this.addPlayerOrgasmLog(flashCount, orgasmIndexInDamage, released);
+        else if (shouldLogRepeatQuoteOnly) this.addPlayerOrgasmRepeatQuote(flashCount, released);
+      };
+      if (!waitForRelease) log();
 
       await this.resolvePlayerOrgasmEffects(baseRecoveryEp, [], async () => {
         this.setEpFillImmediate(this.playerBars, this.player.ep, this.playerEffectiveMaxEp(), Boolean(stopContinuousFlash));
-      });
+      }, undefined, waitForRelease ? log : undefined);
     } finally { releasePortrait(); }
   }
 
-  private addPlayerOrgasmLog(flashCount: number, orgasmIndexInDamage: number): void {
+  private addPlayerOrgasmLog(flashCount: number, orgasmIndexInDamage: number, cravingReleased = false): void {
     if (orgasmIndexInDamage === 1) {
       if (flashCount < ORGASM_BASE_FLASH_COUNT) {
         this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerOrgasmAfterglow, {
@@ -6750,7 +6758,7 @@ export class BattleScene extends Phaser.Scene {
           actor: this.player,
         });
       }
-      this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerOrgasmFirstQuote, { source: 'system', actor: this.player });
+      this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerOrgasmFirstQuote, { source: 'system', actor: this.player, flavorValues: { cravingReleased } });
       this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerOrgasmFirst, { source: 'system', actor: this.player });
       return;
     }
@@ -6760,22 +6768,24 @@ export class BattleScene extends Phaser.Scene {
       actor: this.player,
       flavorValues: { flashCount },
     };
-    this.addPlayerOrgasmRepeatQuote(flashCount);
+    this.addPlayerOrgasmRepeatQuote(flashCount, cravingReleased);
     this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerOrgasmRepeat, repeatContext);
   }
 
-  private addPlayerOrgasmRepeatQuote(flashCount: number): void {
-    this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerOrgasmRepeatQuote, {
+  private addPlayerOrgasmRepeatQuote(flashCount: number, cravingReleased = false): void {
+    this.addGlobalFlavorEvent(cravingReleased ? FLAVOR_EVENTS.Battle.PlayerOrgasmFirstQuote : FLAVOR_EVENTS.Battle.PlayerOrgasmRepeatQuote, {
       source: 'system',
       actor: this.player,
-      flavorValues: { flashCount },
+      flavorValues: { flashCount, cravingReleased },
     });
   }
 
   private async resolveContinuousPlayerOrgasm(stepDuration: number, burst: OrgasmPresentation, relicHits: OrgasmRelicHit[], lastHit?: symbol): Promise<void> {
     const releasePortrait = this.beginPlayerPortraitFactor('orgasm');
     try {
-      await this.registerPlayerOrgasmInCycle(0);
+      const waitForRelease = await this.registerPlayerOrgasmInCycle(0);
+      const log = () => this.addPlayerOrgasmRepeatQuote(0, waitForRelease && !this.player.hasStatus('DesperateToCum'));
+      if (!waitForRelease) log();
       const baseRecoveryEp = this.nextPlayerEpRecoveryValue();
       const recovery = this.playerOrgasmRecoveryValueAfterReserveEffects(baseRecoveryEp);
       const playback = this.peakPlayback;
@@ -6787,12 +6797,12 @@ export class BattleScene extends Phaser.Scene {
       await this.resolvePlayerOrgasmEffects(baseRecoveryEp, relicHits, async () => {
         if (fullFlash || playback?.finished) this.setEpFillImmediate(this.playerBars, this.player.ep, this.playerEffectiveMaxEp());
         else await this.animateEpFillTo(this.playerBars, this.player.ep, this.playerEffectiveMaxEp(), 'player', stepDuration, true);
-      }, burst);
+      }, burst, waitForRelease ? log : undefined);
     } finally { releasePortrait(); }
   }
 
   private async resolvePlayerOrgasmEffects(baseReserve: number, relicHits: OrgasmRelicHit[],
-    showReset: () => Promise<void>, burst?: OrgasmPresentation): Promise<void> {
+    showReset: () => Promise<void>, burst?: OrgasmPresentation, afterStatuses?: () => void): Promise<void> {
     const previousPresentation = this.orgasmPresentation;
     const previousQueue = this.afterEpReset;
     const previousSharedDamage = this.pendingSharedEpDamage;
@@ -6808,6 +6818,7 @@ export class BattleScene extends Phaser.Scene {
       const triggerStatuses = () => this.runStatusTriggersForTiming(EFFECT_TIMINGS.PlayerOrgasm, { player: this.player });
       if (burst) await triggerStatuses();
       else await this.withOrgasmRelicDamage(triggerStatuses, relicHits);
+      afterStatuses?.();
       await this.runPlayerOrgasmHooks();
       this.playerOrgasmBarOverride = true;
       this.player.recoverFromOrgasm(this.playerEpReserveValue, this.playerEffectiveMaxEp());
@@ -6954,7 +6965,7 @@ export class BattleScene extends Phaser.Scene {
     await this.animateEpFillTo(this.playerBars, this.player.ep, this.playerEffectiveMaxEp(), 'player', 320);
   }
 
-  private async registerPlayerOrgasmInCycle(flashCount: number): Promise<void> {
+  private async registerPlayerOrgasmInCycle(flashCount: number): Promise<boolean> {
     this.playerOrgasmsThisCycle += 1;
     // 最終回の点滅延長には影響されず、通常の点滅数が1回になったら音だけ止める。
     if (this.player.relicIds.includes(PORTRAIT_SIGIL_EFFECT.requiredRelic) && this.portraitSigil?.play()) {
@@ -6962,7 +6973,10 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const status = chainStatusToApply(this.player, this.playerOrgasmsThisCycle);
+    const mayRelease = status === 'MultipleOrgasms' && !this.player.hasStatus(status)
+      && this.player.hasStatus('DesperateToCum') && !this.peakPlayback?.fatalPeak && this.player.hp > 0;
     if (status) await this.applyStatusToCombatantWithTriggers(this.player, status, 1);
+    return mayRelease && this.player.hasStatus('MultipleOrgasms');
   }
 
   private modifiedPlayerEpDamage(amount: number, parts: EpDamagePart[] = ['M'], trace?: DamageTrace): number {
@@ -7551,6 +7565,7 @@ export class BattleScene extends Phaser.Scene {
         sourceName: this.combatantDisplayName(actingEnemy),
         sourceId: actingEnemy.definition.id,
         actor: actingEnemy,
+        contactAtStart: new Set(actingEnemy.statuses.keys()),
         selectedEnemy: actingEnemy,
         intent,
         intentKey: intent.intentKey,
@@ -9773,7 +9788,11 @@ export class BattleScene extends Phaser.Scene {
       addedKinds.add(kind);
       const owner = context?.target ?? context?.selectedEnemy ?? context?.actor ?? this.player;
       if (this.orgasmPresentation && !this.orgasmPresentation.first(owner, group[0], context?.status ?? context?.relic?.id ?? context?.sourceName)) continue;
-      const line = group[Math.floor(this.battleRandom() * group.length)];
+      const acting = group.some(row => row.acting);
+      const other = acting && group.length > 1 ? group.filter(row => localize(row.text, 'ja') !== this.previousActingQuote) : group;
+      const choices = other.length ? other : group;
+      const line = choices[Math.floor(this.battleRandom() * choices.length)];
+      if (acting && this.player.hp > 0) this.previousActingQuote = localize(line.text, 'ja');
       // Keep the old RNG draw even for inaudible lines. Combat shares this stream.
       if (kind === 'quote' && this.player.hp <= 0) {
         if (peakQuote && !this.shownDefeatedSilence) {
@@ -9806,9 +9825,12 @@ export class BattleScene extends Phaser.Scene {
       return (entries as BattleFlavorLine[]).filter(eligible);
     }
     const selectedByKind = new Map<BattleLogKind, BattleFlavorLine[]>();
+    let role: ReturnType<typeof quoteRole> | undefined;
 
     for (const entry of entries) {
       const lines = 'lines' in entry ? entry.lines : [entry];
+      if (selectedByKind.size && lines.every(line => selectedByKind.has(line.kind))
+        && (!('lines' in entry) || !entry.suppressKinds?.length)) continue;
       if ('lines' in entry && !evaluateConditions(entry.conditions, eventContext)) {
         continue;
       }
@@ -9827,7 +9849,11 @@ export class BattleScene extends Phaser.Scene {
 
       for (const [kind, group] of linesByKind.entries()) {
         if (!selectedByKind.has(kind)) {
-          selectedByKind.set(kind, group);
+          if (group.some(line => line.acting)) {
+            role ??= quoteRole(eventContext, playerStateValues(eventContext));
+            const pool = actingPool(group, role, eventContext.flavorValues?.epWillPeak === true);
+            if (pool.length) selectedByKind.set(kind, pool);
+          } else selectedByKind.set(kind, group);
         }
       }
     }
@@ -9853,6 +9879,7 @@ export class BattleScene extends Phaser.Scene {
       this.shownDefeatedSilence = false;
       if (this.peakPlayback?.fatalPeak) event = FLAVOR_EVENTS.Battle.PlayerOrgasmFatalQuote;
     }
+    if (peakQuote) context = { ...context, flavorValues: { ...context?.flavorValues, epDamageFromCard: this.peakFromCard } };
     return this.addBattleLogs(globalFlavorEntries(event), context, peakQuote);
   }
 

@@ -1,3 +1,11 @@
+import {actingPool, CONTACT_QUOTE_CHANCE} from '../../src/models/quoteActing.ts';
+
+const roles={torture:'拷問',hell:'地獄',craving:'渇望',aroused:'興奮',breathless:'息切れ',battered:'満身創痍',general:'一般',common:'共通'};
+const scenarios={'連続アクメ拷問':'torture','イキ地獄':'hell','快楽渇望':'craving',Breathless:'breathless',Aroused:'aroused','満身創痍':'battered'};
+export function actingLabel(r){
+  return [r.acting?.map(k=>roles[k]).join('・'),r.epOutcome==='peak'?'絶頂直前':r.epOutcome==='below'?'非絶頂':'',
+    ['挿入','侵入'].includes(r.state)?'ランク'+r.range.join('～'):'',r.origin,r.crisis?'地獄・拷問':'',r.revised?'改稿':''].filter(Boolean).join(' / ');
+}
 import {features,classify,bands,matches} from './rules.mjs';
 
 export function paletteOrder(styles,saved){
@@ -7,20 +15,31 @@ export function paletteOrder(styles,saved){
 
 // Illustrate one complete countdown. Rank alone cannot determine the number of
 // peaks, so run through five single flashes and show two examples of the batch.
-export function sequence(rows,plans,rank,scenario,gag,trial='',random=Math.random){
+export function sequence(rows,plans,rank,scenario,gag,trial='',random=Math.random,source='敵行動'){
   const stages=[['被快感',null,1750],['初回絶頂',null,1850],
     ...[4,3,2,1,1,1,1,1,0,0].map(n=>['連続絶頂',n,n===0?980:950+155*n])];
   let previous,elapsed=0;
-  const chain=stages.map(([event,flash,duration])=>{
-    const pool=rows.filter(r=>r.event===event&&r.gag===gag&&r.state==='一般'&&
-      r.flash===flash&&(event!=='被快感'||r.band===rank));
+  const chain=stages.map(([event,flash,duration],index)=>{
+    // Start with zero prior peaks in the cycle. The 5th adds the chain, the 10th promotes it.
+    const initial=scenarios[scenario]??'general';
+    const role=initial==='torture'||initial==='hell'?initial:index>=10?'hell':index>=5?'breathless':initial;
+    const release=initial==='craving'&&index===5;
+    const regular=rows.filter(r=>r.event===event&&r.gag===gag&&r.state==='一般'&&
+      r.flash===flash&&(event!=='被快感'||r.band===rank)&&
+      (source==='カード'?!['カード除外','敵行動のみ'].includes(r.origin):r.origin!=='敵行動以外'));
+    let pool=release?rows.filter(r=>r.state==='渇望解除'&&r.gag===gag):actingPool(regular,role,true);
+    if(index===0&&rank>3&&['挿入','侵入'].includes(source)&&random()<CONTACT_QUOTE_CHANCE){
+      const contact=actingPool(rows.filter(r=>r.state===source&&r.gag===gag&&r.range[0]<=rank&&r.range[1]>=rank),role,true);
+      if(contact.length)pool=contact;
+    }
     const choices=pool.length>1?pool.filter(r=>r.text!==previous):pool;
     const r=choices[Math.floor(random()*choices.length)];
     if(!r)throw Error('No quote for '+[event,flash,rank,gag]);
     previous=r.text;
-    const f=features(r,scenario,rank),draw=random();
+    const current=role===initial?scenario:role==='hell'?'イキ地獄':'Breathless';
+    const f=features(r.state==='挿入'||r.state==='侵入'?{...r,band:rank}:r,current,rank),draw=random();
     const [a,b]=plans.map(p=>classify(p,f,draw));
-    const cards=[{...a,cry:r.review},a,b].map(o=>({bubble:trial||o.bubble,cry:o.cry}));
+    const cards=[{...a,cry:r.review??"normal"},a,b].map(o=>({bubble:trial||o.bubble,cry:o.cry}));
     const step={r,f,cards,duration,at:elapsed,seed:Math.floor(random()*100000)};
     elapsed+=duration;
     return step;
@@ -39,7 +58,7 @@ export function sequence(rows,plans,rank,scenario,gag,trial='',random=Math.rando
 }
 
 export function sourceGroup({r}){
-  return [r.event,r.state==='一般'?'':r.state,r.band?'ランク '+r.band+'（'+bands[r.band]+'）':
+  return [r.event,actingLabel(r),r.state==='一般'?'':r.state,r.band?'ランク '+r.band+'（'+bands[r.band]+'）':
     r.flash===0?'一括':r.flash?'点滅 '+r.flash+' 回':'',r.state==='素数'?'口の状態を問わない':r.gag?'Gagged':'通常',
     r.limited?'我慢未発動のみ':''].filter(Boolean).join(' ・ ');
 }

@@ -708,3 +708,18 @@ test('stored EP overrides generic self-only pools on both rub cards and Edging',
   assert.equal(options(ctx,{held:true}).length,3);
  }
 });
+
+test('portrait hover joins existing V/A contact pools but never the generic pool',()=>{
+  const c=setup(), other=setup().selectedEnemy;
+  c.enemies.push(other);
+  const optionsNow=()=>options(c,{event:'portrait'});
+  assert.ok(optionsNow().every(r=>r.bubble==='cloud'));
+  other.addStatus('IntrudedA');
+  assert.equal(optionsNow().length,5);
+  assert.ok(optionsNow().every(r=>r.bubble==='pant'));
+  c.selectedEnemy.addStatus('InsertV');
+  assert.equal(optionsNow().length,10);
+  assert.ok(optionsNow().every(r=>['milk','pant'].includes(r.bubble)));
+  c.selectedEnemy.addStatus('InsertM');
+  assert.equal(optionsNow().length,2);
+});

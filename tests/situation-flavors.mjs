@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 const server = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
 try {
-  for (const name of ['models/Combatants', 'models/conditions', 'models/comboRules', 'models/localization', 'models/types', 'data/cards', 'data/enemies', 'data/player', 'data/statuses', 'data/flavorCatalog', 'data/bodyParts']) {
+  for (const name of ['models/Combatants', 'models/quoteActing', 'models/conditions', 'models/comboRules', 'models/localization', 'models/types', 'data/cards', 'data/enemies', 'data/player', 'data/statuses', 'data/flavorCatalog', 'data/bodyParts']) {
     Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
   }
 } finally { await server.close(); }
@@ -78,7 +78,8 @@ test('S01/S20: EP reactions classify the immediate source, keep all strength ban
       h.enemies[1].statuses.clear(); if (gagged) h.enemies[1].addStatus('IntrudedM');
       const candidates = h.resolve(global['battle.playerEpDamageQuote'], eventContext);
       assert.equal(candidates.some(x => x.text.ja.includes('あっ、そこ')), source === 'enemyIntent');
-      assert.ok(candidates.length >= 9);
+      assert.equal(candidates.length, source === 'enemyIntent' ? 8 : 7);
+      assert.ok(candidates.every(x => x.acting.includes('general') && x.epOutcome !== 'peak'));
       assert.ok(candidates.every(x => !x.text.ja.includes('また')));
       assert.ok(candidates.every(x => !/careful|not so hard/.test(x.text.en)));
     }
@@ -122,7 +123,9 @@ test('EP hold reactions use seven bands and a separate 30% roll tied to the gran
       if (n < 100) {
         const waiting = react(n,'countPrimes',false);
         assert.ok(waiting.length > common.length && common.every(s => waiting.includes(s)));
-        const ordinary = h.resolve(entries,{flavorValues:{epDamagePercentOfRange:n}}).map(l => l.text.ja);
+        // The waiting lines still exist in the original band, split across acting roles.
+        const ordinary = entries.filter(e => e.lines && e.conditions?.some(c => c.valueKey==='epDamagePercentOfRange' && c.value===[11,44,88,143][i]))
+          .flatMap(e=>e.lines).filter(l=>l.acting).map(l=>l.text.ja);
         assert.ok(waiting.some(s => ordinary.includes(s)));
         assert.ok(common.every(s => !ordinary.includes(s)));
         roll = 0;
@@ -303,4 +306,86 @@ test('S13/S14/S17: death uses the occupied-part snapshot; posture-free narration
   assert.doesNotMatch(JSON.stringify(global['battle.aftershocksAfterConsumption']), /地面|collapses/);
   const cover = enemies.slimeColony.intents.find(i => i.id === 'cover');
   assert.doesNotMatch(JSON.stringify(cover.flavors), /地面|走れ|逃げ切|catches up|slips away/);
+});
+
+test('acting roles inherit only when empty, after outcome, mouth and origin filters', () => {
+  const h = fresh(), actor = h.enemy;
+  const event = global['battle.playerEpDamageQuote'];
+  const cases = [
+    [undefined,'general'], ['Aphrodisiac','aroused'], ['DesperateToCum','craving'],
+    ['MultipleOrgasms','breathless'], ['OrgasmsHell','hell'], ['MultipleOrgasmsTorture','torture'], ['low','battered'],
+  ];
+  for (const [status,role] of cases) for (const gag of [false,true]) for (const card of [false,true]) {
+    h.player.statuses.clear();
+    h.player.hp=status==='low'?1:h.player.maxHp;
+    if (status && status!=='low') h.player.addStatus(status);
+    actor.statuses.clear();
+    if (gag) actor.addStatus('IntrudedM');
+    const origin={epDamageFromCard:card,epDamageFromEnemy:!card};
+    for (const n of [11,44,88,143,242,484,485]) for(const peak of [true,false]){
+      const values=m.epQuoteValues(h.battleEventContext({actor}),[],n,peak,false);
+      const pool=h.resolve(event,{flavorValues:{...values,...origin,epDamagePercentOfRange:n}});
+      assert.ok(pool.length);
+      const expected=n===11&&!peak&&['hell','torture'].includes(role)?'breathless':role;
+      assert.ok(pool.every(l=>l.acting.includes(expected)||expected==='general'&&l.acting.includes('common')),JSON.stringify({n,peak,role,pool}));
+      assert.ok(pool.every(l=>!l.epOutcome||l.epOutcome===(peak?'peak':'below')));
+      if (gag && n!==484) assert.ok(pool.every(l=>l.text.ja.startsWith('「（')));
+      if (card) assert.ok(!pool.some(l=>/もうやめ、やめて|もっとしてよぉお|こんなのすぐ|やべでえ|ねえぇえ/.test(l.text.ja)));
+    }
+    for(const flashCount of [null,4,3,2,1,0]){
+      const pool=h.resolve(global[flashCount===null?'battle.playerOrgasmFirstQuote':'battle.playerOrgasmRepeatQuote'],{flavorValues:{...origin,flashCount}});
+      assert.ok(pool.length);
+      assert.ok(pool.every(l=>l.acting.includes(role)||role==='general'&&l.acting.includes('common')));
+      if(card)assert.ok(!pool.some(l=>/ちょっと♡ 待って|まだ戻れてない|休ませてくれない/.test(l.text.ja)));
+    }
+  }
+  for(const role of ['craving','torture']){
+    const fallback={acting:[role==='craving'?'aroused':'hell']};
+    assert.deepEqual(m.actingPool([{acting:['general']},fallback],role,false),[fallback]);
+  }
+});
+
+test('connection checks the actor, resolved part, start of action and 25% boundary',()=>{
+  const h=fresh(),actor=h.enemies[1];
+  const damage=(n,peak,parts,roll,source='enemyIntent',initial)=>{
+    const ctx=h.battleEventContext({source,actor,contactAtStart:initial});
+    const v=m.epQuoteValues(ctx,parts,n,peak,false,()=>roll);
+    return h.resolve(global['battle.playerEpDamageQuote'],{...ctx,flavorValues:{...v,epDamagePercentOfRange:n,epDamageFromCard:false,epDamageFromEnemy:true}});
+  };
+  h.enemy.addStatus('InsertV');
+  assert.ok(damage(88,false,['V'],0).length>1);
+  actor.addStatus('IntrudedA');
+  assert.ok(damage(88,false,['A'],.2499)[0].text.ja.includes('中で動いてる'));
+  assert.ok(damage(100,false,['A'],0)[0].text.ja.includes('中で動いてる'));
+  assert.ok(damage(88,true,['A'],0).every(l=>!l.text.ja.includes('中で動いてる')));
+  for (const pool of [damage(88,false,['A'],.25),damage(88,false,['V'],0),damage(88,false,['A'],0,'card'),
+    damage(88,false,['A'],0,'enemyIntent',new Set())]) assert.ok(pool.length>1);
+  actor.addStatus('InsertV');
+  assert.ok(damage(88,false,['A','V'],0).length>1);
+  actor.addStatus('InsertM');
+  assert.equal(damage(88,false,['V'],0)[0].text.ja,'「（こんなに深く……？）」');
+  for(const count of [1,2]){
+    const pool=h.resolve(global[m.FLAVOR_EVENTS.Battle.PortraitHeadTouch],{flavorValues:{touchCount:count,prologueTouch:false}});
+    assert.equal(pool.length,3);
+    assert.ok(pool.every(l=>l.text.ja.startsWith('「（')));
+  }
+});
+
+test('craving release and fatal craving are exclusive including Gagged',()=>{
+  const h=fresh();
+  h.player.addStatus('DesperateToCum');
+  for (const gag of [false,true]){
+    if(gag)h.enemy.addStatus('InsertM');
+    const release=h.resolve(global[m.FLAVOR_EVENTS.Battle.PlayerOrgasmFirstQuote],{flavorValues:{cravingReleased:true}});
+    assert.equal(release.length,3);
+    assert.ok(release.every(l=>l.text.ja.startsWith('「（')===gag));
+    for (const tough of [false,true]){
+      h.player.statuses.delete('OrgasmsHell');
+      if(tough)h.player.addStatus('OrgasmsHell');
+      const fatal=h.resolve(global[m.FLAVOR_EVENTS.Battle.PlayerOrgasmFatalQuote]);
+      assert.equal(fatal.length,1);
+      assert.equal(fatal[0].bubble,gag?'dizzy':'pulse');
+      assert.match(fatal[0].text.ja,tough?/限界|やめ/:/欲し|少し/);
+    }
+  }
 });

@@ -353,6 +353,8 @@ targetOccupancyのkindsにinsertを含む設定では、選択敵がparts外に�
 Gaggedの発声差し替えは既存のconditions／linesで編集します。カード処理中の自身が快感を受ける部位だけを条件にする場合は `activeCardSelfEpPart` と対象部位を選びます。条件付き候補と無条件候補を同じ配列で扱い、元のランダム候補を保つ場合は無条件候補もlinesへまとめます。新しい入力項目や専用フォームはありません。各イベント時点の口の占有や抽選を編集ツール内でシミュレートする機能はありません。
 
 
+共通フレーバーの被快感・絶頂は、候補行に「口上の系統」（acting、複数選択）と「今回の絶頂判定」（epOutcome、peak／below）を追加できます。条件を実際に満たすかは戦闘で決まります。[吹き出し研究室](../outputs/reaction-rule-lab.html)の収録内容を更新するには本体に適用後、プロジェクト直下で `node tools/reaction-lab/build.mjs` を実行します。研究室の編集は本体に反映されません。
+
 フレーバーの個々の行にも任意のconditionsを汎用フォームで保存できます。kind・textを保ち、必要な条件だけを追加します。グループ条件は優先順位、行条件は同じ候補群からの除外に使います。快感値ログ（`Effect.EpDamage`）の我慢分は `flavorValue` の `epHeld`、解放分は `epReleased` がtrueの行です。EP反応の我慢条件は `flavorValue` の `valueKey` に `epHoldArmed`・`epHoldTriggered`（真偽値）、または `epHoldCardRoll_カードID`（0以上1未満の乱数、IDを直接記入）を指定します。詳細は[EP反応の発生源](effects.md#個々の文章の条件とep反応の発生源)を参照してください。これらの値やEP反応の発生源フラグ、敵死亡時connectionPartsの実値は実行時に構築され、静的プレビューでは評価しません。targetOccupancy.allowOtherInsertedPartsは任意の真偽値で、噛みつく等の非挿入行動にのみtrueを指定します。日英の拒否ログに部位・敵名・占有種別を表示します。
 
 用語の文字色やゲージの配色、ブロックの盾などは色見本をクリックしてパレットで選べます。詳細フォームでは数値・色コードの直接入力も使えます。

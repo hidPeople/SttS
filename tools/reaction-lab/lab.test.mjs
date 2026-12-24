@@ -13,9 +13,10 @@ const rows=dataset();
 const cry={...cryNames,normal:'通常'};
 const score=plan=>rows.filter(r=>classify(plan,features(r)).cry===r.review).length;
 test('review matches all individual definitions and their event conditions',()=>{
+  const rows=dataset().filter(r=>r.review);
   assert.deepEqual(['被快感','初回絶頂','連続絶頂'].map(e=>rows.filter(r=>r.event===e).length),[173,20,90]);
   assert.deepEqual(['normal','sharp','twitch','double','loose','waist','lean'].map(c=>rows.filter(r=>r.review===c).length),[27,40,31,14,63,53,55]);
-  assert.equal(rows.filter(r=>features(r).mode==='思考').length,149);
+  assert.equal(rows.filter(r=>features(r).mode==='思考').length,153);
   assert.equal(rows.filter(r=>r.limited).length,14);
   assert.equal(rows.filter(r=>r.flash===0).length,24);
   assert.equal(rows.filter(r=>r.gag).length,130);
@@ -49,7 +50,7 @@ test('style rules respect per-event adoption, levels, disabled and empty selecti
   assert.equal(classify(p,f).bubble,'pulse');
   p.peak=p.peak.filter(k=>k!=='pulse');
   assert.notEqual(classify(p,f).bubble,'pulse');
-  assert.equal(classify(p,features(rows.at(-1),'HP 0')).bubble,'pulse');
+  assert.equal(classify(p,features(rows.find(r=>r.event==='被快感'),'HP 0')).bubble,'pulse');
   p.peak=[];assert.equal(classify(p,f).bubble,null);
   p.peak=['milk'];p.levels.peak[placementLevel(f)-1]=['milk'];assert.equal(classify(p,f).bubble,'milk');
   p.peak=[];assert.equal(classify(p,f).bubble,null);
@@ -135,7 +136,10 @@ test('peak rank raises both placement and contour, never regular damage quotes',
   assert.ok(!matches(selected[0],['band','=',5]));
   for(const r of rows)for(let rank=1;rank<=7;rank++){
     const f=features(r,'追加なし',rank),original=features(r);
-    if(r.event==='被快感')assert.deepEqual(f,original);
+    if(r.event==='被快感'){
+      if(['挿入','侵入'].includes(r.state))assert.equal(f.level,Math.max(r.range[0],Math.min(rank,r.range[1])));
+      else assert.deepEqual(f,original);
+    }
     else{
       assert.equal(f.level,Math.max(original.level,rank));
       assert.equal(f.flash,r.flash);
@@ -215,7 +219,7 @@ test('catalog accounts for all definitions exactly once and palette order stays 
   for(const side of ['a','b','source']){
     const groups=breakdown(results,side==='a'?a:b,side);
     const ids=groups.flatMap(g=>g.items.map(x=>x.r.id));
-    assert.equal(ids.length,283);assert.equal(new Set(ids).size,283);
+    assert.equal(ids.length,rows.length);assert.equal(new Set(ids).size,rows.length);
     for(const g of groups)if(g.rule)assert.ok(g.matches>=g.items.length);
   }
   const order=paletteOrder(reactionStyles,['heart','unknown','heart','milk']);
@@ -234,4 +238,22 @@ test('HTML is directly openable with compiled JS, local assets and no developmen
   assert.ok(file.includes('menu-paper.webp')&&file.includes('Kei_Ji-P.ttf'));
   assert.ok(!js.includes('toDataURL('),'local paper textures must not require pixel export');
   for(const [,id] of read('tools/reaction-lab/app.mjs').matchAll(/\$\('([a-zA-Z]+)'\)/g))assert.ok(file.includes('id="'+id+'"'),id);
+});
+
+test('unreviewed rows and acting decisions survive the lab export',()=>{
+  assert.ok(rows.filter(r=>!r.review).length>250);
+  assert.equal(rows.filter(r=>r.revised).length,6);
+  assert.equal(rows.filter(r=>r.origin==='カード除外').length,16);
+  for (const gag of [true,false]) for(const rank of [1,2,3,4,5,6,7]){
+    for(const source of ['敵行動','カード','挿入','侵入']){
+      const steps=sequence(rows,[preset(),preset(2)],rank,'快楽渇望',gag,'',()=>0,source);
+      assert.equal(steps[5].r.state,'渇望解除');
+      assert.equal(steps.filter(s=>s.r.state==='渇望解除').length,1);
+      assert.ok(steps[6].r.acting.includes('breathless'));
+      assert.ok(steps.at(-1).r.acting.includes('hell'));
+      assert.equal(steps[0].r.state,rank>3&&['挿入','侵入'].includes(source)?source:'一般');
+      assert.notEqual(steps[0].r.epOutcome,'below');
+      if(source==='カード')assert.ok(steps.every(s=>s.r.origin!=='カード除外'));
+    }
+  }
 });

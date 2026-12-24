@@ -5,7 +5,7 @@ import ts from 'typescript';
 import {createServer} from 'vite';
 const server=await createServer({resolve:{preserveSymlinks:true},optimizeDeps:{noDiscovery:true},server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
 const m={};
-try{for(const path of ['models/Combatants','models/conditions','models/localization','models/types','data/cards','data/player','data/enemies','data/statuses','data/flavorCatalog','models/peakTiming','models/reactionLayout','data/reactions','ui/presentationSkip'])Object.assign(m,await server.ssrLoadModule('/src/'+path+'.ts'));}finally{await server.close();}
+try{for(const path of ['models/Combatants','models/quoteActing', 'models/conditions','models/localization','models/types','data/cards','data/player','data/enemies','data/statuses','data/flavorCatalog','models/peakTiming','models/reactionLayout','data/reactions','ui/presentationSkip'])Object.assign(m,await server.ssrLoadModule('/src/'+path+'.ts'));}finally{await server.close();}
 const {Player,Enemy,PLAYER_DEFINITION,ENEMY_DEFINITIONS,CARD_DEFINITIONS:cards,STATUS_DESCRIPTIONS:statuses,GLOBAL_FLAVORS:global}=m;
 const sf=ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),99,true);
 const cls=sf.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');

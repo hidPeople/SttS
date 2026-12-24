@@ -379,3 +379,7 @@ CONVERSATION_EVENTS.defeatStatuses は DefeatStatusApplication 配列の汎用�
 media-picker.js は選択時だけ候補を解決し、確定時に既存フォームの change を発火します。draft-pages.mjs は変更されたソースと保存元の TypeScript 構文木から変更箇所の開始位置を返し、各表示側が対応するボタンをマークします。
 
 illustration-prompts.mjs は固定パスの Markdown からコード枠の位置を抽出します。カード定義・画像の共有や部位差分・プロローグのカード設定・会話の event/ 背景を照合し、画像ファイル単位で追加候補を作ります。適用時に本文のハッシュと対象キーを検証し、選択した本文と追加枠だけを置換して原子的に保存します。下書きとバックアップは TypeScript の適用処理から独立しています。
+
+### 被快感と絶頂の口上
+
+BattleFlavorLine.acting は任意の列挙値配列、epOutcome は任意の2択で、行の条件と同じ汎用フォームに保存する。contactAtStart は戦闘時のスナップショットで編集対象外。研究室は flavorCatalog.ts をビルド時に読み、通常の系統の継承に本体の actingPool を使う。ランク、部位、状態の推移は試作用の入力で、戦闘自体は実行しない。未評価の行は既存の輪郭採点から除く。

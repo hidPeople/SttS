@@ -117,8 +117,8 @@ export function reactionOptions(ctx: BattleEventContext, request: ReactionInput)
   for (const table of tables) {
     const rows = REACTION_TABLES[table].filter(row => matches(row.when) && evaluateConditions(row.conditions, ctx));
     if (!rows.length) continue;
-    const selected = table === 'idle' ? rows : table === 'portrait'
-      ? rows.filter(r => r.when?.join() === rows[0].when?.join()) : rows[0].pool ? rows.filter(r => r.pool === rows[0].pool) : [rows[0]];
+    const selected = table === 'idle' ? rows : rows[0].pool ? rows.filter(r => r.pool === rows[0].pool)
+      : table === 'portrait' ? rows.filter(r => !r.pool && r.when?.join() === rows[0].when?.join()) : [rows[0]];
     return permitted(selected.flatMap(rule => {
       const explicit = rule.gagged || rule.when?.includes('Gagged');
       const lines = muted && rule.gagged ? rule.gagged : rule.quotes;

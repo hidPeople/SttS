@@ -15,6 +15,15 @@ test('flavor lines expose optional condition arrays and occupancy exceptions exp
     assert.equal(field.optional, true);
     const schema = model.schemas[field.schema];
     assert.ok((schema.variants ?? [field.schema]).some(id => model.schemas[id].kind === 'array'));
+    if (file.endsWith('flavorCatalog.ts')) {
+      for (const key of ['acting','epOutcome']) {
+        const prop = line.properties.find(p => p.name === key);
+        assert.equal(prop.optional, true);
+        const schema = model.schemas[prop.schema];
+        if (key === 'epOutcome') assert.deepEqual([...schema.values].sort(), ['below','peak']);
+        else assert.ok((schema.variants ?? [prop.schema]).some(id => model.schemas[id].kind === 'array'));
+      }
+    }
     if (file.endsWith('cards.ts')) {
       const field = Object.values(model.schemas).flatMap(s => s.properties ?? []).find(p => p.name === 'allowOtherInsertedParts');
       assert.equal(field.optional, true);

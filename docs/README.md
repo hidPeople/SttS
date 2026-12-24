@@ -4,9 +4,9 @@
 
 生成した制作資料は `docs/outputs/` にまとめています。[立ち絵制作表](outputs/portrait-planning-01a07e92/立ち絵制作表.xlsx)
 
-[吹き出し研究室](outputs/reaction-rule-lab.html) では、[前回のレビュー](outputs/reaction-cry-review.md) と被快感・絶頂の自動振り分け案を比較できます。HTMLをブラウザで直接開けます。ゲーム本体への書き込みはありません。
+[吹き出し研究室](outputs/reaction-rule-lab.html) では、[前回のレビュー](outputs/reaction-cry-review.md) と被快感・絶頂の自動振り分け案を比較できます。HTMLをブラウザで直接開けます。ゲーム本体への書き込みはありません。口上の追加後は `node tools/reaction-lab/build.mjs` で資料を再生成します。未評価の行は採点から除きます。
 
-[被快感・絶頂の演じ分け案](outputs/reaction-acting-plan.md) と [既存283件の振り分け表](outputs/reaction-acting-lines.md) で、状態ごとの候補と不足分を確認できます。
+[被快感・絶頂の演じ分け案](outputs/reaction-acting-plan.md) と [既存283件の振り分け表](outputs/reaction-acting-lines.md) で、状態ごとの候補と採用条件を確認できます。
 
 ## ユーザーズマニュアル
 

@@ -11,14 +11,14 @@ try {
   Object.assign(m, await server.ssrLoadModule('/src/models/peakTiming.ts'));
   Object.assign(m, await server.ssrLoadModule('/src/ui/gameSpeed.ts'));
   Object.assign(m, await server.ssrLoadModule('/src/ui/presentationSkip.ts'));
-  for (const name of ['data/soundEffects', 'data/flavorCatalog', 'data/epPresentation', 'models/passiveEffects', 'models/damageTrace', 'models/orgasmPresentation', 'models/Deck', 'models/comboRules', 'models/portraitOverlay', 'models/Combatants', 'models/types', 'models/localization', 'models/gameText', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/statusConsumption', 'models/relicRules', 'models/cardDescription', 'data/cards', 'data/relics', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders', 'data/bodyParts']) Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
+  for (const name of ['data/soundEffects', 'data/flavorCatalog', 'data/epPresentation', 'models/passiveEffects', 'models/damageTrace', 'models/orgasmPresentation', 'models/Deck', 'models/comboRules', 'models/portraitOverlay', 'models/Combatants', 'models/types', 'models/localization', 'models/gameText', 'models/quoteActing', 'models/conditions', 'models/statusRuntime', 'models/statusRestrictions', 'models/statusConsumption', 'models/relicRules', 'models/cardDescription', 'data/cards', 'data/relics', 'data/player', 'data/enemies', 'data/statuses', 'data/effectBuilders', 'data/bodyParts']) Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
 } finally { await server.close(); }
 const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, CARD_DEFINITIONS, STATUS_DESCRIPTIONS, EFFECT_TIMINGS, FLAVOR_EVENTS, StatusRuntime, effect: makeEffect } = m;
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['showHealNumber', 'effectAmount', 'intentPlayerEpDamagePreview', 'intentEffectTotal', 'presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'applyExclusiveStatus', 'highestStatusInGroup', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'finalEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
 const methods = [...names, 'recordEdgingEvent', 'addEpDamageBattleLog', 'startPlayerTurnRecovery', 'armEpHold', 'refreshEpHold', 'nextPlayerEpRecoveryValue', 'playerOrgasmRecoveryValueAfterReserveEffects',
-  'setPlayerEpReserveValue', 'statusEffectAmount', 'registerPlayerOrgasmInCycle', 'resolveFlavorLines', 'flashPlayerPeak', 'animateEpFillTo'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
+  'setPlayerEpReserveValue', 'statusEffectAmount', 'registerPlayerOrgasmInCycle', 'addPlayerOrgasmRepeatQuote', 'resolveFlavorLines', 'flashPlayerPeak', 'animateEpFillTo'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const motionServer = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const { EpHeartBudget } = await motionServer.ssrLoadModule('/src/models/epHeartMotion.ts');
@@ -1337,4 +1337,28 @@ test('an exact peak from either holding variant counts as a card hold without re
   assert.equal(s.edgingProgress.holds,1);
   assert.deepEqual(notices,id==='strike'?[]:[['EdgingAddiction1',true]]);
  }
+});
+
+test('craving release depends on a new chain and actual removal, and never supersedes a fatal peak', async()=>{
+  for(const [before,hadChain,removed,fatal,expected] of [[4,false,true,false,true],[5,true,true,false,false],[4,false,false,false,false],[3,false,true,false,false],[4,false,true,true,false]]){
+    const s=fresh();
+    s.playerOrgasmsThisCycle=before;
+    s.player.addStatus('DesperateToCum');
+    if(hadChain)s.player.addStatus('MultipleOrgasms');
+    s.peakPlayback={fatalPeak:fatal};
+    s.applyStatusToCombatantWithTriggers=async(target,id)=>target.addStatus(id);
+    delete s.registerPlayerOrgasmInCycle;
+    s.playerBars={};
+    s.flashPlayerPeak=async()=>{};
+    s.nextPlayerEpRecoveryValue=()=>0;
+    s.playerOrgasmRecoveryValueAfterReserveEffects=n=>n;
+    s.resolvePlayerOrgasmEffects=async(_a,_b,_c,_d,after)=>{
+      if(removed)s.player.statuses.delete('DesperateToCum');
+      after?.();
+    };
+    const seen=[];
+    s.addPlayerOrgasmLog=(_n,_i,released)=>seen.push(Boolean(released));
+    await Harness.prototype.resolveRegularPlayerOrgasm.call(s,1,5,true);
+    assert.deepEqual(seen,[expected]);
+  }
 });

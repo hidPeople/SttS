@@ -137,6 +137,13 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 
 `Battle.PlayerEpDamageQuote`では、`epDamageFromCard`／`epDamageFromEnemy`／`epDamageFromRelic`／`epDamageFromStatus`／`epDamageFromSystem`（すべて真偽値）で直接の発生源を区別できます。敵のカード反応はEnemy、レリック効果はRelic、状態効果はStatus、感覚共有の派生やタッチはSystemです。起点を記録するdamageOriginや、引き継がれたcardだけでは判定しません。元のflavorValuesは引き継ぎません。
 
+被快感・絶頂の候補行では `acting` に系統を複数指定できます。対応するグループで通常とGaggedを分け、行の条件と `epOutcome`（peak は絶頂、below は非絶頂、省略で両方）を照合します。該当する最上位の系統だけを抽選し、空なら torture → hell → breathless、craving → aroused の順に探します。common は general と、他の系統が空のときに使います。1件を複数の系統に指定しても1票です。極限疲労・飢餓やイキ我慢には先行する専用グループがあります。
+
+- `epRank` は被快感ランク1～7、`epWillPeak` はイキ我慢を考慮した絶頂見込み、`epSpecialRank` は1～3で絶頂するか4で絶頂しない場合のランク（それ以外は0）です。
+- `epInsert` と `epIntruded` は、敵の行動開始時から被快感時まで挿入・侵入しているV/Aと実際の刺激部位が一致し、25%の抽選を通った場合だけtrueです。種類が競合する場合は通常へ戻ります。ランク1～3の絶頂直前は抽選しません。ランク4の非絶頂は抽選後に専用候補へ進みます。
+- 絶頂の口上には起点の被快感の `epDamageFromCard` を引き継ぎます。初回・連続・一括を通じて特定の組だけ除外できます。連続絶頂が新たに付いた回に快楽渇望が実際に消えた場合は、回数にかかわらず `PlayerOrgasmFirstQuote` の `cravingReleased` 専用組を使います。意識を失う回は `PlayerOrgasmFatalQuote` を優先し、渇望中は拷問・地獄の有無で分けます。
+
+
 イキ我慢中も `amount` と `epDamagePercentOfRange` は保留分を含む補正後の全量で判定します。上限に達していて表示上の増加が0でも、正の快感値を受ければ反応します。極限疲労・飢餓の既存の専用反応が優先されます。
 
 - `epHoldArmed` は受ける直前のイキ我慢待機中、`epHoldTriggered` は今回上限に達して我慢が発動する場合にtrueです。蓄積だけ残っている場合は両方falseです。
@@ -183,7 +190,7 @@ BodyPartStatusの数値比較はスタック合計ではありません。AとV�
 
 - `source === 'enemyIntent'`、敵ID、カードID、今の攻撃部位、状態IDという文字列を汎用flavorValue比較へ書く機能はありません。source用ConditionKindもありません。共通EP反応だけはepDamageFromCard/Enemy/Relic/Status/Systemの真偽値を使えます。対象敵のtraitや状態判定だけでは「敵からの攻撃だけ」を保証できません。
 - 敵専用の文章はその敵の行動または効果へ配置できますが、Enemy.Intent/Effect.Triggerは処理前です。「敵攻撃による正のダメージが確定した時だけ」を完全に限定する追加条件が必要なら、実行器の値供給が必要です。代用した条件を同等と偽りません。
-- 共通のPlayerEpDamageQuoteには今の部位値が渡りません。部位別の反応が必要なら、部位が決まっている個別効果へ配置するか、追加実装を分けて依頼します。
+- 共通のPlayerEpDamageQuoteは上記の挿入・侵入判定を受け取ります。生の部位名は渡りません。部位別の反応が必要なら、部位が決まっている個別効果へ配置するか、追加実装を分けて依頼します。
 - エナジーの汎用ConditionKindはありません。AftershocksAfterConsumptionのplayerEnergyなど、明示供給されたイベント値だけで比較します。任意のターン番号、累計タッチ回数、過去の被攻撃者なども勝手なキーを足しません。
 - 一部の文脈にはcowgirlEpDamagePartという内部文字列がありますが、文字列比較は不可で、すべてのイベントに引き継がれるわけでもありません。汎用的な部位条件にしません。
 

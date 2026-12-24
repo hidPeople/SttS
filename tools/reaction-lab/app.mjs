@@ -1,9 +1,10 @@
-import {sequence,breakdown,sourceGroup,paletteOrder} from './study.mjs';
+import {actingLabel,sequence,breakdown,sourceGroup,paletteOrder} from './study.mjs';
 import {features,fields,bands,preset,classify,assignLevel,loadPlans,operations,resolveLevel,peakLabels,placementLevel,strength,peakStrength} from './rules.mjs';
 import {reactionStyles as styles,cryNames} from '../data-editor/public/reaction-labels.js';
 import {REACTION_UI as ui,REACTION_SHAPES as shapes} from '../../src/data/reactions.ts';
 import {reactionLine} from '../../src/models/reactionLayout.ts';
 import {reactionLayers,reactionPainter} from '../../src/ui/reactionArt.ts';
+const previous=r=>r.review?cry[r.review]:'未評価';
 const data=__ROWS__, cry={normal:'通常',...cryNames}, key='stts-reaction-lab-v3';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -90,7 +91,7 @@ $('file').onchange=async e=>{
 $('help').onclick=()=>document.querySelector('dialog').showModal();
 $('csv').onclick=()=>{
   const csv=[['現行行','場面','条件','日本語','レビュー輪郭',plan().name,'枠','判定ルール',base().name,'比較枠','仮の状態','絶頂の元の被快感','点滅基準','共通強さ'],
-    ...visible.map(({r,f,a,b})=>[r.row,r.event,summary(r,f),r.text,cry[r.review],cry[a.cry],styles[a.bubble]??'なし',
+    ...visible.map(({r,f,a,b})=>[r.row,r.event,summary(r,f),r.text,previous(r),cry[a.cry],styles[a.bubble]??'なし',
       plan().contour[a.contour]?.name??'通常',cry[b.cry],styles[b.bubble]??'なし',scene(),f.triggerBand??'',f.base??'',f.level])];
   saveCsv('吹き出し比較.csv',csv);
 };
@@ -153,7 +154,7 @@ function show(force=false,play=false){
   const item=results.find(o=>o.r.id===selected);
   if(!item)return;
   const {r,a,b,f}=item,tryOn=$('try').value;
-  const cards=[['前回の輪郭',a.bubble,r.review],[plan().name,a.bubble,a.cry],[base().name,b.bubble,b.cry]];
+  const cards=[[r.review?'前回の輪郭':'未評価・標準見本',a.bubble,r.review??'normal'],[plan().name,a.bubble,a.cry],[base().name,b.bubble,b.cry]];
   const id=JSON.stringify([r.id,tryOn,vertical,rerolls.get(r.id)?.seed,cards]);
   if(!force&&drawId===id)return;
   drawId=id;cancelAnimationFrame(frame);
@@ -186,7 +187,7 @@ function stopSequence(restore=true){
 }
 function startSequence(){
   const rank=state.triggerBand??5,gag=$('gag').checked,trial=$('try').value;
-  const steps=sequence(data,[plan(),base()],rank,scene(),gag,trial);
+  const steps=sequence(data,[plan(),base()],rank,scene(),gag,trial,Math.random,$('origin').value);
   const labels=['前回の輪郭','編集中　'+plan().name,'比較　'+base().name];
   cancelAnimationFrame(frame);playing=true;
   $('sequence').setAttribute('aria-pressed','true');$('sequence').textContent='■ 停止';
@@ -201,6 +202,7 @@ function startSequence(){
       '<progress max="'+steps.length+'"></progress>';
     cards.forEach((card,col)=>{
       const el=$('stages').children[col];
+      if(!col)el.firstElementChild.textContent=r.review?'前回の輪郭':'未評価・標準見本';
       if(!card.continuation){
         const canvas=el.querySelector('canvas');
         const paint=card.bubble?painter(canvas,card.bubble,r.text,card.cry,vertical,col,card.link,seed):null;
@@ -242,10 +244,10 @@ $('seed').onclick=()=>{
 $('direction').onclick=()=>{vertical=!vertical;$('direction').textContent=vertical?'縦書き':'横書き';show(true)};
 $('try').innerHTML=opts({'':'自動',...styles});$('try').onchange=()=>{show();mark()};
 function summary(r,f){
-  return [r.event,r.band?bands[r.band]:r.flash===0?'一括':r.flash?'点滅'+r.flash+'回':'',f.mode,
+  return [r.state==='HP0直前'||r.state==='渇望解除'?'絶頂（回数不問）':r.event,actingLabel(r),r.band?bands[r.band]:r.flash===0?'一括':r.flash?'点滅'+r.flash+'回':'',f.mode,
     r.gag?'Gagged':'',r.state==='一般'?'':r.state,r.limited?'未発動限定':''].filter(Boolean).join(' · ');
 }
-$('filter').innerHTML=opts({miss:'レビューと差あり',all:'すべて',same:'一致のみ',changed:'案同士で輪郭が違う',style:'案同士で枠が違う',better:'編集案だけ一致',worse:'比較案だけ一致'});
+$('filter').innerHTML=opts({new:'未評価・追加分',edited:'改稿分',miss:'レビューと差あり',all:'すべて',same:'一致のみ',changed:'案同士で輪郭が違う',style:'案同士で枠が違う',better:'編集案だけ一致',worse:'比較案だけ一致'});
 $('event').innerHTML=opts({'':'全場面',...named(fields.event[1])});
 $('mode').innerHTML=opts({'':'台詞・思考',...named(fields.mode[1])});
 $('old').innerHTML=opts({'':'前回の輪郭',...cry});$('current').innerHTML=opts({'':'編集中の輪郭',...cry});
@@ -258,8 +260,9 @@ function recalc(){
     const f=features(r,scene(),state.triggerBand),draw=rerolls.get(r.id)?.draw;
     return {r,f,a:classify(plan(),f,draw),b:classify(base(),f,draw)};
   });
-  const score=k=>results.filter(o=>o.r.review===o[k].cry).length;
-  $('score').textContent='輪郭一致 '+score('a')+' / '+results.length+'　差分 '+(results.length-score('a'));
+  const reviewed=results.filter(o=>o.r.review);
+  const score=k=>reviewed.filter(o=>o.r.review===o[k].cry).length;
+  $('score').textContent='輪郭一致 '+score('a')+' / '+reviewed.length+'　未評価 '+(results.length-reviewed.length);
   $('otherScore').textContent='比較案 '+score('b')+' 件一致';
   $('editing').textContent='編集中　'+(plan().name||'名称未設定');
   $('planInfo').textContent='枠 '+plan().style.length+' 条件 ／ 輪郭 '+plan().contour.length+' 条件';
@@ -273,7 +276,7 @@ function renderRows(reset=false){
   const q=$('query').value.toLowerCase().trim();
   visible=results.filter(({r,f,a,b})=>{
     const same=r.review===a.cry,sameB=r.review===b.cry;
-    const filter={miss:!same,same,all:true,changed:a.cry!==b.cry,style:a.bubble!==b.bubble,better:same&&!sameB,worse:!same&&sameB};
+    const filter={new:!r.review,edited:r.revised,miss:r.review&&!same,same,all:true,changed:a.cry!==b.cry,style:a.bubble!==b.bubble,better:same&&!sameB,worse:!same&&sameB};
     if(!filter[$('filter').value]||$('event').value&&r.event!==$('event').value||$('mode').value&&f.mode!==$('mode').value
         ||$('old').value&&r.review!==$('old').value||$('current').value&&a.cry!==$('current').value)return false;
     if(pin&&(pin.group?!usesLevel(f,a,pin.group,pin.i):a[pin.tab]!==pin.i))return false;
@@ -282,8 +285,8 @@ function renderRows(reset=false){
   });
   $('count').textContent=visible.length+'件'+(pin?'・'+(pin.group?groups[pin.group]+' 強さ':pin.tab==='style'?'枠':'輪郭')+' '+strength(pin.group,pin.i+1):'');
   $('rows').innerHTML=visible.map(({r,f,a,b})=>{
-    const cell=p=>'<td class="'+(p.cry===r.review?'same':'diff')+'">'+cry[p.cry]+'<small>'+nameOf(p.bubble)+'</small></td>';
-    return '<tr data-id="'+r.id+'"><td><small>'+summary(r,f)+'</small>'+esc(r.text)+'</td><td>'+cry[r.review]+'</td>'+cell(a)+cell(b)+'</tr>';
+    const cell=p=>'<td class="'+(!r.review?'':p.cry===r.review?'same':'diff')+'">'+cry[p.cry]+'<small>'+nameOf(p.bubble)+'</small></td>';
+    return '<tr data-id="'+r.id+'"><td><small>'+summary(r,f)+'</small>'+esc(r.text)+'</td><td>'+previous(r)+'</td>'+cell(a)+cell(b)+'</tr>';
   }).join('')||'<tr><td colspan="4">該当する台詞がありません。プレビューには直前の台詞を残しています。</td></tr>';
   if(reset)$('scroll').scrollTop=0;
   // Keep the example stable while a slider, keyword or rule is being edited.
@@ -577,15 +580,15 @@ function catalogGroups(){
 function renderCatalog(){
   const groups=catalogGroups(),side=$('side').value;
   $('catalogTitle').textContent='編集中　'+plan().name+'　／　比較　'+base().name+'　｜　元の被快感 '+(state.triggerBand??'指定なし')+'　仮の状態 '+scene();
-  $('caption').textContent=side==='source'?'本体の発生条件ごとに全283件を分類。台詞を押すと比較に戻ります。':
-    '全283件を最初に採用されたルール別に表示。単独一致は優先順や有効・無効を無視した件数です。台詞を押すと比較に戻ります。';
+  $('caption').textContent=side==='source'?'本体の発生条件ごとに全'+data.length+'件を分類。台詞を押すと比較に戻ります。':
+    '全'+data.length+'件を最初に採用されたルール別に表示。単独一致は優先順や有効・無効を無視した件数です。台詞を押すと比較に戻ります。';
   $('expandAll').textContent='すべて開く';
   $('groupList').innerHTML=groups.map(({name,items,rule,index,matches})=>
     '<details><summary>'+esc(name)+(rule?'　'+chip(rule.out)+(rule.enabled?'':'　無効'):'')+
     '　'+items.length+'件'+(rule?'　<small>単独一致 '+matches+'件</small>':'')+'</summary>'+
     (rule?'<p>'+describe(rule)+(side==='a'?btn('editRule','この条件を編集','data-index="'+index+'"'):'')+'</p>':'')+
     items.map(({r,f,a,b})=>'<button data-row="'+r.id+'"><span><small>'+esc(summary(r,f))+' ・ 強さ '+f.level+' ・ L'+r.row+'</small><br>'+esc(r.text)+'</span>'+
-      '<span>前回　'+cry[r.review]+'<br>編集　'+cry[a.cry]+'<br>比較　'+cry[b.cry]+'</span></button>').join('')+'</details>').join('');
+      '<span>前回　'+previous(r)+'<br>編集　'+cry[a.cry]+'<br>比較　'+cry[b.cry]+'</span></button>').join('')+'</details>').join('');
   $('groupList').scrollTop=0;
 }
 $('breakdown').onclick=()=>{
@@ -609,7 +612,7 @@ $('groupList').onclick=e=>{
 $('groupCsv').onclick=()=>{
   const csv=[['分類','条件','本体の発生条件','行','台詞','種類','共通強さ','前回','編集中 '+plan().name,'採用条件','比較 '+base().name,'採用条件','元の被快感','仮の状態']];
   for(const {name,rule,items} of catalogGroups())for(const {r,f,a,b} of items)csv.push([
-    name,rule?describe(rule,false):'',sourceGroup({r}),r.row,r.text,f.mode,f.level,cry[r.review],
+    name,rule?describe(rule,false):'',sourceGroup({r}),r.row,r.text,f.mode,f.level,previous(r),
     cry[a.cry],plan().contour[a.contour]?.name??'',cry[b.cry],base().contour[b.contour]?.name??'',state.triggerBand??'',scene()]);
   saveCsv('条件別の台詞一覧.csv',csv);
 };

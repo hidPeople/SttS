@@ -175,6 +175,30 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       ],
     },
     {
+      pool: 'connected',
+      conditions: [{ kind: 'bodyPartStatus', operator: 'has', parts: ['V', 'A'], bodyPartStatusKinds: ['insert'] }],
+      bubble: 'milk',
+      quotes: [
+        l('"Ngh... it’s inside..."', '「んっ…挿入ってる……」'),
+        l('"Hah♡ Ngh♡ ...Ah!"', '「はっ♡ んっ♡ …あっ♡」'),
+        l('"Uh! Ahh!"', '「うっ！ああっ！」'),
+        l('(It’s... too thick♡)', '（これ……太すぎっ♡）'),
+        l('(Wait... that’s too rough!)', '（ちょっ…激しいよっ！）'),
+      ],
+    },
+    {
+      pool: 'connected',
+      conditions: [{ kind: 'bodyPartStatus', operator: 'has', parts: ['V', 'A'], bodyPartStatusKinds: ['intruded'] }],
+      bubble: 'pant',
+      quotes: [
+        l('"My god! Get this out of me!!♡"', '「淫神さまっ！ これ取ってよ！！♡」'),
+        l('"Ngh♡♡ It’s moving inside me!"', '「んっ♡♡ 身体の中、勝手にっ！」'),
+        l('"No!♡"', '「いやっ！♡」'),
+        l('(I hate this♡)', '（こんなのイヤなのにっ♡）'),
+        l('(It feels so strange inside... no...)', '（中、変な感じ……やだ…）'),
+      ],
+    },
+    {
       bubble: 'cloud',
       quotes: [
         l('"Are you... looking at me?"', '「もしかして……こっち見てる？」'),

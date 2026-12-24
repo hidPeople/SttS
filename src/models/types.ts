@@ -187,7 +187,11 @@ export interface StatusApplication {
   stacks: number;
 }
 
+export type QuoteActing = 'torture' | 'hell' | 'craving' | 'breathless' | 'battered' | 'aroused' | 'general' | 'common';
+
 export interface BattleFlavorLine {
+  acting?: QuoteActing[];
+  epOutcome?: 'peak' | 'below'; // 未指定は両方で使う
   bubble?: ReactionBubble; // カードホバー・立ち絵タッチの枠。引用符は台詞、丸括弧は思考。
   cry?: ReactionCry;
   link?: LocalizedText;
@@ -288,6 +292,7 @@ export interface BattleEventContext {
   cardsPlayedThisTurn?: number;
   isPlayerTurn?: boolean;
   skipEffectKinds?: ReadonlySet<EffectKind>;
+  contactAtStart?: ReadonlySet<StatusEffect>; // 敵行動中に新たに付いた接続は次回から
   flavorValues?: Record<string, LocalizedText | string | number | boolean | undefined>;
 }
 
