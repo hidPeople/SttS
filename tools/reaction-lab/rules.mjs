@@ -1,9 +1,24 @@
 import {reactionLine} from '../../src/models/reactionLayout.ts';
 
 export const bands=['指定なし','～11%','11%超～44%','44%超～88%','88%超～143%','143%超～242%','242%超～484%','484%超'];
+const roles={torture:'連続アクメ拷問',hell:'イキ地獄',craving:'快楽渇望',breathless:'息も絶え絶え',
+  battered:'満身創痍',aroused:'興奮状態',general:'一般時',common:'共通'};
+const outcomes={peak:'絶頂直前',below:'非絶頂'};
+export const conditionGroups={
+  '状態別の候補':Object.values(roles),
+  '快感値を受けた結果':Object.values(outcomes),
+  '専用の場面':['挿入','侵入','渇望解除','HP0直前','我慢','素数','極限疲労','飢餓','極限疲労・飢餓'],
+  '発生元の制限':['カード除外','敵行動のみ','敵行動以外'],
+  '登録枠':['一般']
+};
+// Saved plans use 一般 for the whole regular pool, including its specialist lines.
+export const conditionLabel=(field,v)=>field==='state'&&v==='一般'?'通常枠全体':v;
+export function lineConditions(r,acting=r.acting){
+  return [...(acting??[]).map(k=>roles[k]),outcomes[r.epOutcome],r.origin].filter(Boolean);
+}
 export const fields={
   event:['発生場面',['被快感','初回絶頂','連続絶頂']],mode:['種類',['台詞','思考']],
-  state:['台詞の条件',['一般','我慢','素数','極限疲労','飢餓','極限疲労・飢餓','挿入','侵入','渇望解除','HP0直前']],
+  state:['台詞の条件',Object.values(conditionGroups).flat()],
   gag:['Gagged 指定',['あり','なし']],limited:['未発動限定',['あり','なし']],
   scenario:['仮の状態',['追加なし','Breathless','Aroused','快楽渇望','連続アクメ拷問','HP 0','イキ地獄','満身創痍']],
   contains:['含む語'],level:['共通強さ',7],band:['被快感の段階',7],triggerBand:['絶頂の元の被快感',7],flash:['本来の点滅数',4],
@@ -15,7 +30,7 @@ const offset=k=>k==='peak'?2:0;
 export const strength=(k,slot)=>slot+offset(k);
 export const placementLevel=f=>f.level-offset(f.event==='被快感'?'ep':'peak');
 export const peakStrength=(base,rank)=>Math.max(base,rank??0);
-export const features=(r,scenario='追加なし',rank=null)=>{
+export const features=(r,scenario='追加なし',rank=null,acting=r.acting)=>{
   const {speech,text}=reactionLine('cloud',r.text);
   const count=re=>text.match(re)?.length??0;
   // Use the branch in the data, never the shortened number of rendered flashes.
@@ -25,11 +40,16 @@ export const features=(r,scenario='追加なし',rank=null)=>{
   const band=r.band??(['挿入','侵入'].includes(r.state)?Math.min(r.range[1],Math.max(r.range[0],rank??1)):null);
   const level=base===null?band??1:peakStrength(base,triggerBand);
   return {event:r.event,mode:speech?'台詞':'思考',scenario,level,base,triggerBand,state:r.state,band,flash:r.flash,
+    conditions:lineConditions(r,acting),
     gag:r.gag?'あり':'なし', limited:r.limited?'あり':'なし',contains:text, bang:count(/[!！]/g),
     heart:count(/[♡♥]/g),mark:count(/[゛\u3099]/g),pause:count(/…/g),length:[...text].length};
 };
 export function matches(f,[k,op,v]){
   if(f[k]==null)return false;
+  if(k==='state'){
+    const found=f.state===v||f.conditions.includes(v);
+    return op==='!='?!found:found;
+  }
   if(k==='contains'){
     const terms=v.split(/[,、，\n]/).map(s=>s.trim()).filter(Boolean);
     if(!terms.length)return false;

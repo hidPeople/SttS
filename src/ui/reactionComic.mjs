@@ -25,7 +25,8 @@ function leanLobes(trace,w,h,seed){
   const pick=r()
   const top=pick<.75, bottom=pick>=.25
   function lobe(side){
-    const angle=-.81+(r()-.5)*.25+(side<0?Math.PI:0)
+    // A little farther around the lower-left arc moves both shoulders up and left.
+    const angle=-.81+(r()-.5)*.25+(side<0?Math.PI+.052:0)
     const breadth=.196+.113*r(), skew=(r()-.5)*.44
     const depth=.24+.165*r(), roundness=.35+.22*r()
     const phase=r()*TAU, ripple=.01+.032*r()
@@ -43,7 +44,9 @@ function leanLobes(trace,w,h,seed){
     const bend=l.ripple*(Math.sin(t*7+l.phase)+.42*Math.cos(13*t-l.phase))
     const lift=shoulder*(l.depth+bend)
     // Keep the outer tip inside the room reserved for the frame and accents.
-    const room=Math.min((1.16-Math.abs(u))/Math.abs(u),(1.16-Math.abs(v))/Math.abs(v))
+    // A constant Y ceiling flattened the lower lobe when several rays reached it.
+    const limit=l===lower?1.16-.09*t*t:1.16
+    const room=Math.min(limit/Math.abs(u)-1,limit/Math.abs(v)-1)
     const gain=lift/Math.hypot(u,v)
     if(room<=0)return [x,y]
     const k=1+(gain<=room*.7?gain:room*(.7+.3*Math.tanh((gain/room-.7)/.3)))
@@ -415,14 +418,18 @@ function rimManga(c,baseX,x,y,r,angle,fill,edge,open=false,bend=0){
   manga(c,0,0,r,angle,fill,edge,open,bend)
   c.restore()
 }
-function ridges(p,seed,kind,k,linked,icons){
-  const pts=samples.get(p),n=pts.length,r=random(seed+773)
+function measureRim(p){
+  const pts=samples.get(p),n=pts.length
   const lengths=[0]
   pts.forEach(([x,y],j)=>{
     const [a,b]=pts[(j+1)%n]
     lengths.push(lengths[j]+Math.hypot(x-a,y-b))
   })
-  const L=lengths[n],count=Math.round(L/(kind===4?41:kind===7?30:34)),step=L/count
+  return {pts,n,lengths,L:lengths[n]}
+}
+function ridges(p,seed,kind,k,linked,icons){
+  const {pts,n,lengths,L}=measureRim(p),r=random(seed+773)
+  const count=Math.round(L/(kind===4?41:kind===7?30:34)),step=L/count
   const spikes=Array.from({length:count},(_,j)=>{
     const s=step*(j+.13+.68*r())
     const idx=lengths.findIndex(a=>a>=s)-1
@@ -510,22 +517,25 @@ function splitHeart(c,beat,t,fill){
   }
   c.restore()
 }
-// Short echo lines follow the contour. Each moves along its own outward normal.
-function breathLines(p,w,h,k){
-  const marks=[]
-  for(const [j,a] of [-2.52,-2.05,-1.19,-.26,.13,.56,1.19,1.75,2.86,-3.05].entries()){
-    if(speech&&(j===8||j===9))continue
-    const path=new Path2D(),[x,y]=offsetOn(p,w,h,a)
-    const span=Math.min(.166,(k?6:8)/(Math.hypot(w*Math.sin(a),h*Math.cos(a))))
-    const [l,u]=offsetOn(p,w,h,a-span),[r,v]=offsetOn(p,w,h,a+span)
-    const length=Math.max(1,Math.hypot(v-u,r-l))
-    const nx=(v-u)/length,ny=(l-r)/length
-    for(let n=-5;n<=5;n++){
-      const [X,Y]=offsetOn(p,w,h,a+span*n/5)
-      if(n===-5)path.moveTo(X,Y)
-      else path.lineTo(X,Y)
+// Cache short arcs from the finished outline, including any extra lobes.
+// Slide off sharp corners where a single normal would cut across the turn.
+function echoLines(p,k){
+  const {pts,n,lengths,L}=measureRim(p),marks=[]
+  const count=i===5?13:10,step=L/count
+  for(let j=0;j<count;j++){
+    const span=Math.min(step*.53,(k?12:16)*(i===5?1+.22*Math.sin(j*2.41):1))
+    for(const shift of [0,.18,-.18]){
+      const start=(j+.5+shift)*step-span/2
+      const a=lengths.findIndex(v=>v>=start),b=lengths.findIndex(v=>v>=start+span)
+      const [x,y]=pts[a],[X,Y]=pts[b%n],d=Math.hypot(X-x,Y-y)
+      if(speech&&x<0&&Math.abs(y)<28)break
+      if(d<1||d<.965*(lengths[b]-lengths[a]))continue
+      const path=new Path2D()
+      path.moveTo(x,y)
+      for(let m=a+1;m<=b;m++)path.lineTo(...pts[m%n])
+      marks.push({path,nx:(Y-y)/d,ny:(x-X)/d,phase:2.41*j})
+      break
     }
-    marks.push({path,x,y,nx,ny,phase:2.41*j})
   }
   return marks
 }
@@ -587,9 +597,9 @@ function pendants(p,w,h,kind){
     const gems=charms(p,w,h,seed+91*k,(i===1||i===7?23:18)*(k?.76:1),!link)
     const flakes=Array.from({length:66},()=>[rand()*w*2-w,rand()*h*2-h,rand()*2.4+.3])
     const lowerLeft=offsetOn(p,w,h,2.31)
-    const gaspMarks=i===8?breathLines(p,w,h,k):null
+    const echoes=i===5||i===8?echoLines(p,k):null
     const sharp=raised?ridges(p,seed+91*k,i,k,link,i===7?gems:[mitre,lowerLeft].map(([x,y],j)=>({x,y,size:j?14:22}))):null
-    return {p,w,h,x,y,pts,fn,phrases,splashes,mitre,top,left,drops,gems,flakes,bottom,k,trace,sharp,lowerLeft,gaspMarks}
+    return {p,w,h,x,y,fn,phrases,splashes,mitre,top,left,drops,gems,flakes,bottom,k,trace,sharp,lowerLeft,echoes}
   }
   const one=unit(0),two=link?unit(1):null
   const tail=new Path2D()
@@ -628,7 +638,27 @@ function pendants(p,w,h,kind){
     band.lineTo(d,b);band.bezierCurveTo(.56*d,b,.43*d,a,0,a);band.closePath()
     p.addPath(band,m)
   }
-  function base(c,P,t,shake,beat){
+  function drawEchoes(c,u){
+    if(!u.echoes)return
+    c.save()
+    const {a,b,c:cc,d,e,f}=u.matrix
+    c.transform(a,b,cc,d,e,f)
+    c.globalAlpha*=smooth((u.q-.5)*2)
+    for(const mark of u.echoes){
+      const wave=sin(u.t*.053+mark.phase)*smooth((1-u.phase)*4)
+      const gap=i===5?11.5+2.3*wave:9-3*u.breath+(1.1+1.6*u.breath)*wave
+      c.save();c.translate(mark.nx*gap,mark.ny*gap)
+      if(i===5)stroke(c,mark.path,'#fffdefad',2)
+      else{
+        stroke(c,mark.path,'#712e50aa',3.8)
+        stroke(c,mark.path,'#fff1ed',1.9)
+      }
+      c.restore()
+    }
+    c.restore()
+  }
+  function base(c,P,A,B){
+    const {t,shake,beat}=A
     c.save()
     const H=by
     if(i===3||i===5){
@@ -640,6 +670,9 @@ function pendants(p,w,h,kind){
         c.restore()
       }
     }
+    // Paint the union over the marks to hide inner arcs at joins and the tail.
+    drawEchoes(c,A)
+    if(B)drawEchoes(c,B)
     c.shadowColor=i===4&&!matte?'#ec2c35a8':'#19092088'
     c.shadowBlur=matte?5:i===4?10+22*beat:10;c.shadowOffsetY=matte?4:7
     stroke(c,P,outer,slim?9:raised?11:13)
@@ -687,7 +720,7 @@ function pendants(p,w,h,kind){
     c.restore()
   }
   function outward(c,A,B){
-    const {t,w,h,shake,beat,pts,breath,phase}=A
+    const {t,w,h,shake,beat,breath,phase}=A
     const exterior=(x,y)=>{
       if(!B)return true
       const v=A.matrix.transformPoint({x,y}),l=B.matrix.inverse().transformPoint(v)
@@ -722,12 +755,6 @@ function pendants(p,w,h,kind){
           manga(c,0,0,Math.min(21,r),v.angle,berry,outer,j%4===0,v.bend)
           c.restore()
         }
-      }
-      if(i===5&&j%2===0){
-        const k=pts[(Math.round(j*80/26)+2)%80]
-        c.save();c.translate(cos(a)*9,sin(a)*9)
-        pen(c,'M'+x+' '+y+'Q'+((k.u+x)/2+2)+' '+((k.v+y)/2-3)+' '+k.u+' '+k.v,'#fffdefad',2)
-        c.restore()
       }
     }
     if([0,2,6].includes(i))for(const [j,d] of A.drops.entries()){
@@ -788,15 +815,6 @@ function pendants(p,w,h,kind){
       flourish(A.left,()=>pen(c,'M-12 -14L-3 1 6 -3 16 10 11 -1 15 -6','#240a1b',3))
     }
     if(i===8){
-      for(const mark of A.gaspMarks){
-        if(!exterior(mark.x,mark.y))continue
-        const d=9-3*breath+(1.1+1.6*breath)*sin(t*.053+mark.phase)*smooth((1-phase)*4)
-        c.save()
-        c.translate(mark.nx*d,mark.ny*d)
-        paint(c,mark.path,null,'#712e50aa',3.8)
-        paint(c,mark.path,null,'#fff1ed',1.9)
-        c.restore()
-      }
       flourish(A.top,()=>{
         c.translate(0,-5*breath)
         for(let j=0;j<5;j++)pen(c,'M'+j*6+' 4l4 -12','#d44a6c',2)
@@ -823,7 +841,7 @@ function pendants(p,w,h,kind){
     if(speech&&(!vertical||!two||B))P.addPath(tail,vertical&&B?B.matrix:A.matrix)
     if(B){bridge(P,A,B);P.addPath(B.p,B.matrix)}
     c.globalAlpha*=smooth(A.q*2)
-    if(skin)base(c,P,t,A.shake,A.beat)
+    if(skin)base(c,P,A,B)
     for(const u of B?[A,B]:[A]){
       if(skin)outward(c,u,u===A?B:A)
       if(!alpha)continue

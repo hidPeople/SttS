@@ -1,12 +1,10 @@
 import {actingPool, CONTACT_QUOTE_CHANCE} from '../../src/models/quoteActing.ts';
+import {features,classify,bands,matches,lineConditions} from './rules.mjs';
 
-const roles={torture:'拷問',hell:'地獄',craving:'渇望',aroused:'興奮',breathless:'息切れ',battered:'満身創痍',general:'一般',common:'共通'};
 const scenarios={'連続アクメ拷問':'torture','イキ地獄':'hell','快楽渇望':'craving',Breathless:'breathless',Aroused:'aroused','満身創痍':'battered'};
-export function actingLabel(r){
-  return [r.acting?.map(k=>roles[k]).join('・'),r.epOutcome==='peak'?'絶頂直前':r.epOutcome==='below'?'非絶頂':'',
-    ['挿入','侵入'].includes(r.state)?'ランク'+r.range.join('～'):'',r.origin,r.crisis?'地獄・拷問':'',r.revised?'改稿':''].filter(Boolean).join(' / ');
+export function actingLabel(r,conditions=lineConditions(r)){
+  return [...conditions,['挿入','侵入'].includes(r.state)?'ランク'+r.range.join('～'):'',r.revised?'改稿':''].filter(Boolean).join(' / ');
 }
-import {features,classify,bands,matches} from './rules.mjs';
 
 export function paletteOrder(styles,saved){
   const known=Array.isArray(saved)?saved.filter(id=>typeof id==='string'&&Object.hasOwn(styles,id)):[];
@@ -37,7 +35,9 @@ export function sequence(rows,plans,rank,scenario,gag,trial='',random=Math.rando
     if(!r)throw Error('No quote for '+[event,flash,rank,gag]);
     previous=r.text;
     const current=role===initial?scenario:role==='hell'?'イキ地獄':'Breathless';
-    const f=features(r.state==='挿入'||r.state==='侵入'?{...r,band:rank}:r,current,rank),draw=random();
+    // Resolve shared lines after the draw so they don't gain weight. Reuse the game's fallback order.
+    const acting=r.acting?.length>1?actingPool(r.acting.map(key=>({acting:[key]})),role,true)[0].acting:r.acting;
+    const f=features(r.state==='挿入'||r.state==='侵入'?{...r,band:rank}:r,current,rank,acting),draw=random();
     const [a,b]=plans.map(p=>classify(p,f,draw));
     const cards=[{...a,cry:r.review??"normal"},a,b].map(o=>({bubble:trial||o.bubble,cry:o.cry}));
     const step={r,f,cards,duration,at:elapsed,seed:Math.floor(random()*100000)};

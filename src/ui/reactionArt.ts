@@ -51,6 +51,14 @@ export function reactionLayers() {
     };
 }
 
+// The logical stage positions the body. Give moving accents their own paint
+// margin, including the downward travel of droplets and the splash particles.
+export function reactionSurface(width:number, stage=420) {
+    const left=24, top=64, right=96, bottom=112;
+    // Even dimensions keep the 1.5x texture on whole pixels as well.
+    return {left, top, anchorY:top+stage, width:left+2*Math.ceil(width/2)+right, height:top+stage+bottom};
+}
+
 // Only a partially transparent body needs a staging canvas. Composite the
 // decorations together and draw the text once, with its own entrance/exit alpha.
 const skinBuffers = new WeakMap<ReturnType<typeof reactionLayers>,Ctx>();
@@ -90,22 +98,25 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
     const geometry=Object.assign(g,{rows,font,scale,x,y,project});
     const placement=view?placeReaction(geometry,view):undefined;
     if(second&&!speech)for(const d of g.dots)d.y+=(g.vertical?1:-1)*g.joinY*scale/2;
-    // Constrain the outline and hit area, but let ornaments paint into the left margin.
+    const buffer=reactionSurface(width+95);
+    // Keep the same paint margins at every opacity. Reuse the full-height
+    // buffer when switching between short, vertical and joined layouts.
     function compose(draw:(ctx:Ctx,body:boolean,text:number)=>void){
         if(g.bodyAlpha===1)draw(c,true,g.textAlpha);
         else {
             if(g.bodyAlpha>0){
-                const w=Math.ceil(width+95);
+                const {left,top,width:w,height:h}=buffer;
                 let ctx=skinBuffers.get(layer);
                 if(!ctx || ctx.canvas.width!==2*w){
-                    ctx=surface(2*w,840);
+                    ctx=surface(2*w,2*h);
                     ctx.scale(2,2);
+                    ctx.translate(left,top);
                     skinBuffers.set(layer,ctx);
                 }
-                ctx.clearRect(0,0,w,stage);
+                ctx.clearRect(-left,-top,w,h);
                 draw(ctx,true,0);
                 c.save();c.globalAlpha=g.bodyAlpha;
-                c.drawImage(ctx.canvas,0,0,2*w,2*stage,0,0,w,stage);c.restore();
+                c.drawImage(ctx.canvas,-left,-top,w,h);c.restore();
             }
             if(g.textAlpha)draw(c,false,g.textAlpha);
         }

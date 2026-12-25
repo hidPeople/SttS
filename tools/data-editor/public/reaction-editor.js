@@ -299,7 +299,8 @@ export function reactionEditor(form,o){
         const frameView=context&&placement?{left,right,enemyLimit:setting('enemyLimit'),enemyLeft:placement.enemyLeft,
             bottom:cardTop-setting('cardGap'),boundary:placement.boundary,mouth:placement.mouth,
             touchGap:setting('touchGap'),thoughtFollow:setting('thoughtFollow'),speechFollow:setting('speechFollow')}:undefined;
-        const w=context?(placement?.screen.width??1280):Math.min(1280,Math.max(320,width)),h=context?(placement?.screen.height??720):420;
+        const bounds=art.reactionSurface(Math.min(1280,Math.max(320,width)));
+        const w=context?(placement?.screen.width??1280):bounds.width,h=context?(placement?.screen.height??720):bounds.height;
         const ratio=context?1.5:2;
         stage.width=Math.ceil(w*ratio);stage.height=h*ratio;
         const ctx=stage.getContext('2d');ctx.scale(ratio,ratio);
@@ -327,8 +328,7 @@ export function reactionEditor(form,o){
             ctx.clearRect(0,0,w,h);
             ctx.save();
             if(frameView)drawPlacement(ctx,placement,painter,guides.checked);
-            else ctx.translate(0,(h-painter.geometry.stageHeight)/2);
-            ctx.beginPath();ctx.rect(0,0,width,painter.geometry.stageHeight);ctx.clip();
+            else ctx.translate(bounds.left,(h-painter.geometry.stageHeight)/2);
             if(still)painter.draw(painter.duration);
             else if(elapsed>painter.wait&&t<total)painter.draw(elapsed,exit);
             ctx.restore();
@@ -624,7 +624,7 @@ export function reactionEditor(form,o){
             const icon=el('canvas');icon.width=410;icon.height=240;
             const ctx=icon.getContext('2d');
             const mini=art.reactionPainter(ctx,art.images,id,false,'……',20,0,317,layers,design?.[id]?.thought);
-            ctx.translate(0,240-mini.geometry.stageHeight);mini.draw(mini.duration);
+            ctx.translate(icon.width/2-mini.geometry.x,icon.height/2-mini.geometry.y);mini.draw(mini.duration);
             b.append(icon,el('span',name));palette.append(b);
         }
         play(false);

@@ -1,5 +1,5 @@
 import {actingLabel,sequence,breakdown,sourceGroup,paletteOrder} from './study.mjs';
-import {features,fields,bands,preset,classify,assignLevel,loadPlans,operations,resolveLevel,peakLabels,placementLevel,strength,peakStrength} from './rules.mjs';
+import {features,fields,bands,preset,classify,assignLevel,loadPlans,operations,resolveLevel,peakLabels,placementLevel,strength,peakStrength,conditionLabel,conditionGroups} from './rules.mjs';
 import {reactionStyles as styles,cryNames} from '../data-editor/public/reaction-labels.js';
 import {REACTION_UI as ui,REACTION_SHAPES as shapes} from '../../src/data/reactions.ts';
 import {reactionLine} from '../../src/models/reactionLayout.ts';
@@ -109,14 +109,15 @@ function painter(canvas,bubble,raw,shape,vert,slot,link,variant){
   const small=slot===3;
   const {speech,text}=reactionLine(bubble,raw),kind=shape==='normal'?undefined:shape;
   const ctx=canvas.getContext('2d'),ratio=small?1:2;
-  canvas.width=(small?368:444)*ratio;canvas.height=(small?224:426)*ratio;
+  // Keep the comparison centred, with extra travel for airborne drops below long columns.
+  canvas.width=(small?368:480)*ratio;canvas.height=(small?224:vert?500:426)*ratio;
   ctx.scale(ratio,ratio);
   const settings=shapes[bubble]?.[kind?'cry':speech?'speech':'thought'];
   const seed=small?41:variant??rerolls.get(selected)?.seed??41;
   const art=reactionPainter(ctx,images,bubble,speech,text,ui.fontSize,ui.thoughtLeadMs,317,layers[slot],settings,undefined,ui,seed,{vertical:vert,cry:kind,link:link?reactionLine(bubble,link).text:undefined});
   const {x,y}=art.geometry;
   return {art,paint(t,exit=0){
-    ctx.save();ctx.clearRect(0,0,canvas.width/ratio,canvas.height/ratio);ctx.translate(canvas.width/ratio/2-x,canvas.height/ratio/2-y);
+    ctx.save();ctx.clearRect(0,0,canvas.width/ratio,canvas.height/ratio);ctx.translate(canvas.width/ratio/2-x,canvas.height/ratio/2-y-(vert&&!small?12:0));
     if(t>=art.wait)art.draw(t,exit);ctx.restore();
   }};
 }
@@ -244,7 +245,7 @@ $('seed').onclick=()=>{
 $('direction').onclick=()=>{vertical=!vertical;$('direction').textContent=vertical?'縦書き':'横書き';show(true)};
 $('try').innerHTML=opts({'':'自動',...styles});$('try').onchange=()=>{show();mark()};
 function summary(r,f){
-  return [r.state==='HP0直前'||r.state==='渇望解除'?'絶頂（回数不問）':r.event,actingLabel(r),r.band?bands[r.band]:r.flash===0?'一括':r.flash?'点滅'+r.flash+'回':'',f.mode,
+  return [r.state==='HP0直前'||r.state==='渇望解除'?'絶頂（回数不問）':r.event,actingLabel(r,f.conditions),r.band?bands[r.band]:r.flash===0?'一括':r.flash?'点滅'+r.flash+'回':'',f.mode,
     r.gag?'Gagged':'',r.state==='一般'?'':r.state,r.limited?'未発動限定':''].filter(Boolean).join(' · ');
 }
 $('filter').innerHTML=opts({new:'未評価・追加分',edited:'改稿分',miss:'レビューと差あり',all:'すべて',same:'一致のみ',changed:'案同士で輪郭が違う',style:'案同士で枠が違う',better:'編集案だけ一致',worse:'比較案だけ一致'});
@@ -377,15 +378,22 @@ function palette(){
     }).join('')+'</div></div>';
 }
 const fieldOpts=Object.fromEntries(Object.entries(fields).map(([k,[label]])=>[k,label]));
+function conditionOptions(field,selected){
+  if(field!=='state')return opts(named(fields[field][1]),selected);
+  return Object.entries(conditionGroups).map(([label,values])=>{
+    const choices=Object.fromEntries(values.map(v=>[v,conditionLabel(field,v)]));
+    return '<optgroup label="'+esc(label)+'">'+opts(choices,selected)+'</optgroup>';
+  }).join('');
+}
 function condition([field,op,v],j){
   const def=fields[field][1],numeric=typeof def==='number';
   return '<div class="condition" data-j="'+j+'"><select data-key="field" aria-label="条件">'+opts(fieldOpts,field)+'</select>'+
     '<select data-key="op" aria-label="判定">'+opts(numeric?operations:field==='contains'?{'=':'含む','!=':'含まない'}:{'=':'一致','!=':'以外'},op)+'</select>'+
-    (Array.isArray(def)?'<select data-key="value">'+opts(named(def),v)+'</select>':
+    (Array.isArray(def)?'<select data-key="value" aria-label="条件の値">'+conditionOptions(field,v)+'</select>':
       '<input data-key="value" '+(numeric?'type="number" min="0" max="'+def+'"':'placeholder="語を読点で区切る"')+' value="'+esc(v)+'">')+btn('delCond','×','title="条件を外す"')+'</div>';
 }
 function describe(r,html=true){
-  const description=r.when.map(([k,o,v])=>fields[k][0]+(o==='='?' ':o==='!='?' ≠ ':o)+v).join(' ＋ ')||'常に一致';
+  const description=r.when.map(([k,o,v])=>fields[k][0]+(o==='='?' ':o==='!='?' ≠ ':o)+conditionLabel(k,v)).join(' ＋ ')||'常に一致';
   return html?esc(description):description;
 }
 function editRule(r){
@@ -402,6 +410,7 @@ function editor(){
   }else{
     $('intro').innerHTML=(tab==='style'?'色や装飾を決めます。未採用の枠は飛ばし、一致しなければ強さの配置を使います。':'叫び・ふにゃなど線の形を決めます。一致しなければ通常の台詞・思考です。')+
       '<p>上から全条件を満たした最初のルールが有効です。名前で編集、⠿ で移動、件数で絞り込み。複製は同じルールを直下に追加します。</p>'+
+      '<p>「台詞の条件」でイキ地獄や快楽渇望などを選べます。一覧は各台詞の登録先すべて、一連再生は今回の抽選に使った条件で判定します。</p>'+
       '<div class="row">'+btn('add','＋ 先頭にルールを追加')+btn('allOn','全て有効')+btn('allOff','全て無効')+'</div>';
     $('editor').innerHTML=plan()[tab].map((r,i)=>
     '<div class="rule '+(r.enabled?'':'off')+'" data-group="'+tab+'" data-i="'+i+'"><div class="ruleHead">'+handle+

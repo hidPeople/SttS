@@ -316,6 +316,8 @@ test('lean cries have one non-crossing rim and tuck only the right horn under an
       const path=comicOutline(4,w,h,seed,vertical);
       const pts=path.points;
       assert.ok(pts.length>100);
+      const crest=pts.filter(([x,y])=>x<0&&y>1.159*h).map(([x])=>x);
+      if(crest.length)assert.ok(Math.max(...crest)-Math.min(...crest)<5,'flat bottom edge at seed '+seed);
       const bottom=pts.some(([x,y])=>x<0&&y>0&&Math.hypot(x/w,y/h)>1.29);
       cases.add([hasUpperLobe(path),bottom].join());
       pts.forEach(([x,y],j)=>{
@@ -345,6 +347,29 @@ test('lean cries have one non-crossing rim and tuck only the right horn under an
     assert.deepEqual(roots[0],[g.a*.61,-g.b*.63]);
     assert.equal(roots[1][1],roots[0][1]);
     assert.equal(roots[1][0]<roots[0][0],seed!==43);
+  }
+});
+
+test('rim echoes move on cached arcs underneath the joined body, then settle',()=>{
+  for(const vertical of [true,false])for(const [id,ink] of [['bleed','#fffdefad'],['gasp','#712e50aa']]){
+    const ctx=fakeCanvas();
+    let strokes=[],offset;
+    ctx.translate=(...xy)=>{offset=xy};
+    ctx.stroke=path=>strokes.push({path,offset,color:ctx.strokeStyle});
+    const art=painter.reactionPainter(ctx,[],id,true,'前半',20,190,317,painter.reactionLayers(),{edge:'#123456'},undefined,{},42,{vertical,cry:'lean',link:'後半'});
+    const marks=ms=>{
+      strokes=[];
+      art.draw(ms);
+      const echoes=strokes.filter(s=>s.color===ink);
+      assert.ok(echoes.length>10);
+      assert.ok(strokes.indexOf(echoes.at(-1))<strokes.findIndex(s=>s.color==='#123456'));
+      return echoes;
+    };
+    const a=marks(1000),b=marks(1050);
+    assert.equal(a.length,b.length);
+    assert.ok(a.every((s,j)=>s.path===b[j].path));
+    assert.notDeepEqual(a[0].offset,b[0].offset);
+    assert.deepEqual(marks(art.duration).map(s=>s.offset),marks(art.duration+100).map(s=>s.offset));
   }
 });
 
@@ -652,6 +677,47 @@ test('all nine bubbles shrink monotonically from the current pose on release',()
     }
   }
 });
+test('paint past the card guide without shifting the body or its idle click area',()=>{
+  for(const renderScale of [1,1.5])for(const vertical of [true,false]){
+    const ui={...m.REACTION_UI,verticalJa:vertical};
+    const {BattleReactions}=standalone('battleReactions',{...painter,ui,REACTION_SHAPES:m.REACTION_SHAPES,renderScale,
+      cardHoverPose:()=>({y:512,scale:1.5}),ignorePortraitHoverOcclusion:x=>x,onPrimaryClick:()=>{}});
+    const ctx=fakeCanvas(),image={setOrigin(x,y){this.origin=[x,y];return this},setScale(){return this},
+      setDepth(){return this},setVisible(){return this},setInteractive(_,hit){this.hit=hit}};
+    let size,shift,clear;
+    ctx.translate=(x,y)=>{shift??=[x,y]};
+    ctx.clearRect=(...args)=>{clear=args};
+    const scene={textures:{get:()=>({getSourceImage:()=>({})}),createCanvas:(_,w,h)=>{
+      size=[w,h];return {context:ctx,refresh(){}};
+    }},add:{image:()=>image},events:{once(){}}};
+    const r=new BattleReactions(scene,200,580,()=>({bubble:'milk',speech:true,text:'あいうえお かきくけこ'}));
+    const tick=ms=>r.update(ms,true,undefined,undefined,false,true,0);
+    tick(ui.idleMs);tick(600);
+    const g=r.art.geometry;
+    const [w,h]=size.map(x=>x/renderScale);
+    assert.deepEqual(clear,[0,0,w,h]);
+    assert.ok(Math.abs(shift[0]-image.origin[0]*w)<1e-9);
+    assert.ok(Math.abs(shift[1]+g.stageHeight-image.origin[1]*h)<1e-9);
+    assert.ok(h-shift[1]-g.stageHeight>=90);
+    const hit=(x,y)=>image.hit(null,(x+shift[0])*renderScale,(y+shift[1])*renderScale);
+    assert.ok(hit(g.x,g.y));
+    assert.ok(!hit(g.x,g.stageHeight+50));
+  }
+});
+
+test('transparent skins composite the whole margin in short, vertical and linked layouts',()=>{
+  const ctx=fakeCanvas(),layers=painter.reactionLayers();
+  let blit;
+  ctx.drawImage=(_, ...args)=>{blit=args};
+  for(const format of [{vertical:true,cry:'lean'},{},{vertical:true,link:'後半'}]){
+    blit=undefined;
+    const a=painter.reactionPainter(ctx,[],'splash',true,'前半',20,190,317,layers,{transparency:35},undefined,{},42,format);
+    a.draw(700);
+    const [x,y,w,h]=blit;
+    assert.ok(x<0&&y<0&&x+w>412&&y+h>=a.geometry.stageHeight+90);
+  }
+});
+
 test('hover waits, idle changes by timer or click, touch stays once, then card overrides',()=>{
   const ui={...m.REACTION_UI,speechTransparency:35,thoughtTransparency:100,thoughtTextTransparency:100};
   const {BattleReactions}=standalone('battleReactions',{...painter,reactionAlpha:m.reactionAlpha,ui,REACTION_SHAPES:m.REACTION_SHAPES,reactionPlacement:m.reactionPlacement,renderScale:1.5,

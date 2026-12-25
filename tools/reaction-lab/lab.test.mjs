@@ -8,7 +8,7 @@ import {reactionStyles,cryNames} from '../data-editor/public/reaction-labels.js'
 const {outputFiles:[compiled]}=await build({
   absWorkingDir:fileURLToPath(here),stdin:{resolveDir:fileURLToPath(here),contents:"export * from './tools/reaction-lab/rules.mjs';export * from './tools/reaction-lab/study.mjs'"},bundle:true,format:'esm',write:false
 });
-const {preset,valid,features,classify,assignLevel,loadPlans,matches,placementLevel,sequence,breakdown,paletteOrder}=await import('data:text/javascript;base64,'+Buffer.from(compiled.contents).toString('base64'));
+const {preset,valid,features,fields,classify,assignLevel,loadPlans,matches,placementLevel,sequence,breakdown,paletteOrder}=await import('data:text/javascript;base64,'+Buffer.from(compiled.contents).toString('base64'));
 const rows=dataset();
 const cry={...cryNames,normal:'通常'};
 const score=plan=>rows.filter(r=>classify(plan,features(r)).cry===r.review).length;
@@ -232,12 +232,50 @@ test('catalog accounts for all definitions exactly once and palette order stays 
 });
 test('HTML is directly openable with compiled JS, local assets and no development server',()=>{
   const file=read('docs/outputs/reaction-rule-lab.html');
+  assert.ok(rows.every(r=>file.includes(r.text)),'regenerate the lab after editing the catalog');
   const js=file.match(/<script>([\s\S]+)<\/script>/)[1];
   assert.doesNotThrow(()=>new Function(js));
   assert.ok(!file.includes('__ROWS__')&&!file.includes('localhost'));
   assert.ok(file.includes('menu-paper.webp')&&file.includes('Kei_Ji-P.ttf'));
   assert.ok(!js.includes('toDataURL('),'local paper textures must not require pixel export');
   for(const [,id] of read('tools/reaction-lab/app.mjs').matchAll(/\$\('([a-zA-Z]+)'\)/g))assert.ok(file.includes('id="'+id+'"'),id);
+});
+test('line conditions select the registered roles independently of the simulated state',()=>{
+  const list=rows.map(r=>features(r,'快楽渇望'));
+  for(const label of fields.state[1]){
+    assert.ok(list.some(f=>matches(f,['state','=',label])),label);
+    for(const f of list)assert.notEqual(matches(f,['state','=',label]),matches(f,['state','!=',label]));
+  }
+  for(const [i,r] of rows.entries()){
+    const f=list[i];
+    assert.equal(matches(f,['state','=','一般']),r.state==='一般');
+    assert.equal(matches(f,['state','=','快楽渇望']),!!r.acting?.includes('craving'));
+    assert.equal(matches(f,['state','=','イキ地獄']),!!r.acting?.includes('hell'));
+    if(r.acting)assert.ok(f.conditions.length>=r.acting.length);
+  }
+  const a=preset(),b=preset(1);
+  a.contour.unshift({name:'組合せ',enabled:true,out:'sharp',when:[['state','=','挿入'],['state','=','快楽渇望']]});
+  a.style.unshift({name:'地獄',enabled:true,out:'pulse',when:[['state','=','イキ地獄']]});
+  const saved=loadPlans(JSON.parse(JSON.stringify({plans:[a,b],index:0,other:1,scene:'追加なし'})),reactionStyles,cry);
+  assert.deepEqual(saved.plans[0],a);
+  const hits=list.filter(f=>classify(saved.plans[0],f).contour===0);
+  assert.ok(hits.length&&hits.every(f=>f.state==='挿入'&&f.conditions.includes('快楽渇望')));
+  const fatal=list.filter(f=>f.state==='HP0直前'&&matches(f,['state','=','快楽渇望']));
+  assert.equal(fatal.length,4);
+  assert.equal(fatal.filter(f=>classify(a,f).style===0).length,2);
+});
+test('a shared line uses only the drawn role during playback, including fallback pools',()=>{
+  const plan=preset();
+  plan.contour.unshift({name:'拷問',enabled:true,out:'double',when:[['state','=','連続アクメ拷問']]},
+    {name:'地獄',enabled:true,out:'twitch',when:[['state','=','イキ地獄']]});
+  const play=(data,scene)=>sequence(data,[plan,plan],4,scene,false,'',()=>0)[1];
+  const hell=play(rows,'イキ地獄'),torture=play(rows,'連続アクメ拷問');
+  assert.equal(hell.r.id,torture.r.id);
+  assert.equal(hell.cards[1].cry,'twitch');
+  assert.equal(torture.cards[1].cry,'double');
+  const fallback=play(rows.filter(r=>r.event!=='初回絶頂'||!r.acting?.includes('torture')),'連続アクメ拷問');
+  assert.equal(fallback.f.scenario,'連続アクメ拷問');
+  assert.equal(fallback.cards[1].cry,'twitch');
 });
 
 test('unreviewed rows and acting decisions survive the lab export',()=>{

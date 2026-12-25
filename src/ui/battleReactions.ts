@@ -5,7 +5,7 @@ import { cardHoverPose } from '../models/cardHover';
 import { renderScale } from '../models/renderResolution';
 import type { CardInstance } from '../models/types';
 import type { Reaction } from '../models/reactions';
-import { reactionLayers, reactionPainter } from './reactionArt';
+import { reactionLayers, reactionPainter, reactionSurface } from './reactionArt';
 import { ignorePortraitHoverOcclusion } from './portraitHover';
 import { onPrimaryClick } from './pointerActions';
 
@@ -17,6 +17,7 @@ export class BattleReactions {
   private readonly image: Phaser.GameObjects.Image;
   private readonly materials: CanvasImageSource[];
   private readonly width: number;
+  private readonly bounds: ReturnType<typeof reactionSurface>;
   private readonly layer = reactionLayers();
   private art?: ReturnType<typeof reactionPainter>;
   private elapsed = 0;
@@ -43,17 +44,18 @@ export class BattleReactions {
     const bottom = this.bottom = pose.y - cardHeight * pose.scale / 2 - ui.cardGap;
     this.width = logRight - x;
     this.materials = [scene.textures.get('shared-menu-paper').getSourceImage() as HTMLImageElement];
-    this.texture = scene.textures.createCanvas('battle-reaction-' + serial++, Math.ceil(this.width * renderScale), 420 * renderScale)!;
+    const bounds=this.bounds=reactionSurface(this.width);
+    this.texture = scene.textures.createCanvas('battle-reaction-' + serial++, bounds.width*renderScale, bounds.height*renderScale)!;
     this.texture.context.scale(renderScale, renderScale);
     this.image = ignorePortraitHoverOcclusion(scene.add.image(x, bottom, this.texture.key)
-      .setOrigin(0,1).setScale(1 / renderScale).setDepth(46).setVisible(false),
+      .setOrigin(bounds.left/bounds.width,bounds.anchorY/bounds.height).setScale(1 / renderScale).setDepth(46).setVisible(false),
       (px, py) => {
         const p=this.art?.placement;
         return this.trigger !== 'idle'||!p?.scale||!this.art?.contains((px-p.x)/p.scale,(py-bottom)/p.scale+this.art.geometry.stageHeight);
       });
     // Only the idle bubble consumes input. No pixel readback during pointer movement.
     this.image.setInteractive({}, (_area: unknown, px: number, py: number) =>
-      this.trigger === 'idle' && !!this.art?.contains(px / renderScale, py / renderScale - (420-this.art.geometry.stageHeight)));
+      this.trigger === 'idle' && !!this.art?.contains(px/renderScale-bounds.left, py/renderScale-bounds.anchorY+this.art.geometry.stageHeight));
     onPrimaryClick(this.image, (pointer, _x, _y, event) => {
       if (this.trigger !== 'idle') return;
       event?.stopPropagation();
@@ -154,8 +156,9 @@ export class BattleReactions {
       this.image.setVisible(false);
     } else if (changed || next !== this.elapsed || this.exit > 0) {
       const ctx = this.texture.context;
-      ctx.clearRect(0, 0, this.width, 420);
-      ctx.save();ctx.translate(0,420-art.geometry.stageHeight);
+      const {left,anchorY,width,height}=this.bounds;
+      ctx.clearRect(0,0,width,height);
+      ctx.save();ctx.translate(left,anchorY-art.geometry.stageHeight);
       art.draw(next, this.exit);
       ctx.restore();
       this.texture.refresh();

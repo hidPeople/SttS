@@ -281,7 +281,7 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
         el('small','付け根の上下は中心線を越えず、しっぽの上下の曲線が途中で交差しないようにします。その他の赤い端点は、描画領域や文字の余白を考慮した編集上の制限です。'),
         el('small','上部の適用ボタンでも、調整中の全デザインと共通値をまとめて保存します。本体に適用せずにページを移るときは、先に「下書きへ反映」を押してください。'));
     status.textContent='描画素材を読み込んでいます…';
-    canvas.width=880;canvas.height=480;
+    let board;
     const ctx=canvas.getContext('2d');
     const location=()=>({style,mode,previewSeed,vertical:vertical.checked,link:join.checked?second.value:'',cry:level.value,sample:text.value,together:together.checked,borders:borders.checked,
         portrait:placement?.portrait??pos.portrait,enemySample:placement?.enemySample??pos.enemySample,enemyCount:placement?.enemyCount??pos.enemyCount,fainted:placement?.fainted??pos.fainted});
@@ -469,8 +469,10 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
         const right=scene?.right??580;
         const make=(c,cache,frame)=>shapePreview(art,c,cache,style,mode,text.value,ui,current(),right,frame,{previewSeed,vertical:vertical.checked,cry:level.value,link:join.checked?second.value:undefined});
         const painter=make(ctx,layers);
-        const height=painter.geometry.stageHeight;
-        if(canvas.height!==height*2){canvas.height=height*2;ctx.setTransform(2,0,0,2,0,0);}
+        board=art.reactionSurface(412,painter.geometry.stageHeight);
+        if(canvas.width!==board.width*2)canvas.width=board.width*2;
+        if(canvas.height!==board.height*2)canvas.height=board.height*2;
+        ctx.setTransform(2,0,0,2,board.left*2,board.top*2);
         let live,game;
         if(scene){
             game=screen.getContext('2d');
@@ -489,11 +491,10 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
                 game.save();
                 game.clearRect(0,0,scene.screen.width,scene.screen.height);
                 drawPlacement(game,scene,live,borders.checked);
-                game.beginPath();game.rect(0,0,live.placement.width,height);game.clip();
                 if(live.placement.scale&&t>live.wait)live.draw(Math.min(t,live.duration),Math.max(0,t-end));
                 game.restore();
             }
-            ctx.clearRect(0,0,440,height);
+            ctx.clearRect(-board.left,-board.top,board.width,board.height);
             if(t>painter.wait)painter.draw(Math.min(t,painter.duration),Math.max(0,t-end));
             if(!animate){if(!guides.checked)status.textContent='完成見本';guide();}
             else if(t<end+painter.exitMs)raf=requestAnimationFrame(tick);
@@ -503,7 +504,7 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
     }
     function point(e){
         const r=canvas.getBoundingClientRect();
-        return {x:(e.clientX-r.left)*440/r.width,y:(e.clientY-r.top)*canvas.height/2/r.height};
+        return {x:(e.clientX-r.left)*board.width/r.width-board.left,y:(e.clientY-r.top)*board.height/r.height-board.top};
     }
     function closest(pt){
         let best=9,selected;
@@ -522,7 +523,7 @@ export function shapeEditor(panel,edit,view,o,root,uiNode,assets,{placementPrevi
         draw();
     };
     canvas.onpointermove=e=>{
-        if(!guides.checked)return;
+        if(!guides.checked||!board)return;
         const pt=point(e);
         if(!drag){
             const p=closest(pt);
