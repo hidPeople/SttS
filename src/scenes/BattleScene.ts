@@ -111,6 +111,7 @@ import { ENCOUNTER_RULES, ENEMY_AFTERSHOCKS_OVERLOAD, ENEMY_DEFINITIONS, ENEMY_O
 import { ENEMY_SPRITES } from '../data/enemySprites';
 import { DAMAGE_SPRITE_EFFECTS } from '../data/sprites';
 import { preloadSprites, ensureSprites, createSpriteAnimations, playSpriteEffect } from '../ui/sprites';
+import { resolveQuoteReaction, QUOTE_REACTION_EVENT, rankOfHit } from '../models/quoteReaction';
 import { actingPool, epQuoteValues, quoteRole } from '../models/quoteActing';
 import { globalFlavorEntries } from '../data/flavorCatalog';
 import { PLAYER_DEFINITION, PLAYER_PORTRAIT, TURN_START_DRAW_COUNT, TURN_START_EP_RECOVERY } from '../data/player';
@@ -366,6 +367,7 @@ export class BattleScene extends Phaser.Scene {
   private rewinding = false;
   private peakPlayback?: PeakPlayback;
   private peakFromCard = false;
+  private quoteHit?: { rank: number; stored: boolean };
   private previousActingQuote?: string;
   private shownDefeatedSilence = false;
   private readonly beginSkip = (voiceWait = false, listen = true) => new PresentationSkip(this,
@@ -6482,6 +6484,8 @@ export class BattleScene extends Phaser.Scene {
     let stopContinuousFlash: (() => void) | undefined;
     let voiceHit = Symbol();
     const previousPlayback = this.peakPlayback;
+    const previousHit = this.quoteHit;
+    this.quoteHit = { rank: rankOfHit(this.playerEpDamagePercentOfRange(remaining)), stored: heldEpTotal(this.epHold)>0 };
     const previousSource = this.peakFromCard;
     this.peakFromCard = context?.source === 'card';
     const playback = new PeakPlayback(this.beginSkip);
@@ -6674,6 +6678,7 @@ export class BattleScene extends Phaser.Scene {
     } finally {
       playback.close();
       this.peakPlayback = previousPlayback;
+      this.quoteHit = previousHit;
       this.peakFromCard = previousSource;
       if (playback.finished) this.playerBars.ribbon.skipEpHistory();
       stopContinuousFlash?.();
@@ -6758,7 +6763,7 @@ export class BattleScene extends Phaser.Scene {
           actor: this.player,
         });
       }
-      this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerOrgasmFirstQuote, { source: 'system', actor: this.player, flavorValues: { cravingReleased } });
+      this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerOrgasmFirstQuote, { source: 'system', actor: this.player, flavorValues: { cravingReleased, flashCount } });
       this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerOrgasmFirst, { source: 'system', actor: this.player });
       return;
     }
@@ -9765,7 +9770,7 @@ export class BattleScene extends Phaser.Scene {
     return entryId;
   }
 
-  private addBattleLogs(entries?: BattleFlavorEntry[], context?: Partial<BattleEventContext>, peakQuote = false): Set<BattleLogKind> {
+  private addBattleLogs(entries?: BattleFlavorEntry[], context?: Partial<BattleEventContext>, peakQuote = false, quoteEvent?: BattleFlavorEvent): Set<BattleLogKind> {
     const addedKinds = new Set<BattleLogKind>();
     const lines = this.resolveFlavorLines(entries, context);
     if (lines.length <= 0) {
@@ -9791,7 +9796,8 @@ export class BattleScene extends Phaser.Scene {
       const acting = group.some(row => row.acting);
       const other = acting && group.length > 1 ? group.filter(row => localize(row.text, 'ja') !== this.previousActingQuote) : group;
       const choices = other.length ? other : group;
-      const line = choices[Math.floor(this.battleRandom() * choices.length)];
+      const roll = this.battleRandom() * choices.length;
+      const line = choices[Math.floor(roll)];
       if (acting && this.player.hp > 0) this.previousActingQuote = localize(line.text, 'ja');
       // Keep the old RNG draw even for inaudible lines. Combat shares this stream.
       if (kind === 'quote' && this.player.hp <= 0) {
@@ -9805,7 +9811,20 @@ export class BattleScene extends Phaser.Scene {
         this.showPeakQuote(line.bubble, this.interpolateFlavorText(line.text, context), line.cry);
         continue;
       }
-      this.pushBattleLog(line.kind, this.interpolateFlavorText(line.text, context), undefined, line.cry, line.bubble);
+      const text = this.interpolateFlavorText(line.text, context);
+      if (kind === 'quote' && quoteEvent && !line.bubble && context && !this.player.hasStatus('Fainted')) {
+        const hit = peakQuote ? this.quoteHit : { rank: Number(context.flavorValues?.epRank), stored: heldEpTotal(this.epHold)>0 };
+        if (hit) {
+          const variant = entries?.find(entry => 'lines' in entry && entry.lines.includes(line));
+          const ctx = this.battleEventContext({source: 'system', ...context});
+          // The fractional remainder is uniform within the selected line. Don't advance combat RNG.
+          const reaction = resolveQuoteReaction(line, variant?.conditions ?? [], localize(text, 'ja'),
+            ctx, playerStateValues(ctx), quoteEvent, hit, roll - Math.floor(roll));
+          // Presentation hook only. Existing dedicated reactions above keep their own renderer.
+          this.events.emit(QUOTE_REACTION_EVENT, { ...reaction, text: this.localizeDisplayText(text) });
+        }
+      }
+      this.pushBattleLog(line.kind, text, undefined, line.cry, line.bubble);
     }
     return addedKinds;
   }
@@ -9880,7 +9899,8 @@ export class BattleScene extends Phaser.Scene {
       if (this.peakPlayback?.fatalPeak) event = FLAVOR_EVENTS.Battle.PlayerOrgasmFatalQuote;
     }
     if (peakQuote) context = { ...context, flavorValues: { ...context?.flavorValues, epDamageFromCard: this.peakFromCard } };
-    return this.addBattleLogs(globalFlavorEntries(event), context, peakQuote);
+    return this.addBattleLogs(globalFlavorEntries(event), context, peakQuote,
+      peakQuote || event === FLAVOR_EVENTS.Battle.PlayerEpDamageQuote ? event : undefined);
   }
 
   private showPeakQuote(bubble: ReactionBubble, text: LocalizedText, cry?: BattleFlavorLine['cry']): void {

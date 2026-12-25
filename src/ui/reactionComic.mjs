@@ -607,7 +607,7 @@ function pendants(p,w,h,kind){
   tail.moveTo(tx*.56,g.lower+3)
   tail.quadraticCurveTo(tx+g.curve,g.lower,tx-g.length,ty)
   tail.quadraticCurveTo(tx-g.curve,g.upper,tx*.56,g.upper-3);tail.closePath()
-  const lag=445
+  const lag=g.joinDelay??445
   const stroke=(c,p,col,w)=>paint(c,p,null,col,w)
   const sin=Math.sin,cos=Math.cos
   const bell=(ms,at,b)=>Math.exp(-(((ms-at)/b)**2))

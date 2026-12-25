@@ -142,7 +142,7 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
         const comic=prepareComic(i-10,geometry,rows,second?.rows,seed,{surface,paint,pen,spot,spiral,GAME_FONT});
         if(placement)placement.font=comic.font*scale*placement.scale;
         return {geometry,placement,contains,wait:g.dots.length&&!speech?0:lead,exitMs:speech||g.cry?145:235,
-          duration:lead+(second?445:0)+Math.max(1510,g.duration),draw(ms:number,exit=0){
+          duration:lead+(second?g.joinDelay:0)+Math.max(1510,g.duration),draw(ms:number,exit=0){
             half=ms>lead?g.half:0;
             compose((ctx,skin,text)=>{
                 if(skin&&!speech)for(const [k,d] of g.dots.entries()){
@@ -160,7 +160,7 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
           }};
     }
     if(second){
-        const delay=445;
+        const delay=g.joinDelay;
         const outlines:Path2D[]=[];
         const pieces=[rows,second.rows].map((lines,k)=>{
             const left=k===(g.vertical?1:0);

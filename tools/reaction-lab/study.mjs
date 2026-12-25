@@ -65,6 +65,44 @@ export function ruleTotals(plan,tab,definitions){
   return totals;
 }
 
+// The same line can reach several branches. Follow each registration separately,
+// then count a line just once per rule, blocker and replacement shape.
+export function contourReport(plan,definitions){
+  const rules=plan.contour;
+  const report=rules.map(()=>({matched:0,used:0,blocked:new Map(),next:new Map()}));
+  const perRegistration=rules.some(r=>r.when.some(([k])=>['state','scenario','outcome'].includes(k)));
+  const increment=(map,key)=>map.set(key,(map.get(key)??0)+1);
+  for(const f of definitions){
+    if(f.fixed)continue;
+    const matched=new Set(),used=new Set(),blocked=new Set(),next=new Set();
+    const entries=f.registrations??[f];
+    for(const entry of perRegistration?entries:entries.slice(0,1)){
+      let winner=-1,replacement='normal',found=false;
+      rules.forEach((rule,i)=>{
+        if(!ruleMatches(entry,rule))return;
+        matched.add(i);
+        if(winner!==-1){
+          const pair=winner*rules.length+i;
+          if(!blocked.has(pair))increment(report[i].blocked,winner);
+          blocked.add(pair);
+          if(rule.enabled&&!found){
+            replacement=rule.out;
+            found=true;
+          }
+        }else if(rule.enabled)winner=i;
+      });
+      if(winner===-1)continue;
+      used.add(winner);
+      const key=winner+':'+replacement;
+      if(!next.has(key))increment(report[winner].next,replacement);
+      next.add(key);
+    }
+    for(const i of matched)report[i].matched++;
+    for(const i of used)report[i].used++;
+  }
+  return report;
+}
+
 
 export function actingLabel(r,conditions=lineConditions(r)){
   return [...conditions,['挿入','侵入'].includes(r.state)?'ランク'+r.range.join('～'):'',r.revised?'改稿':''].filter(Boolean).join(' / ');

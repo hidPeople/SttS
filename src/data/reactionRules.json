@@ -1,0 +1,2036 @@
+{
+  "format": "stts-reaction-rules",
+  "version": 3,
+  "ep": [
+    "milk",
+    "heart",
+    "honey",
+    "splash",
+    "nectar",
+    "breach",
+    "avalanche",
+    "rupture",
+    "overload",
+    "burst",
+    "bleed",
+    "gasp",
+    "pant",
+    "dizzy",
+    "pulse",
+    "cloud"
+  ],
+  "peak": [
+    "honey",
+    "nectar",
+    "splash",
+    "burst",
+    "avalanche",
+    "breach",
+    "pulse",
+    "rupture",
+    "overload",
+    "heart",
+    "bleed",
+    "gasp"
+  ],
+  "levels": {
+    "ep": [
+      [
+        "milk"
+      ],
+      [
+        "heart"
+      ],
+      [
+        "nectar"
+      ],
+      [
+        "splash"
+      ],
+      [
+        "breach"
+      ],
+      [
+        "burst",
+        "overload"
+      ],
+      [
+        "rupture",
+        "overload"
+      ]
+    ],
+    "peak": [
+      [
+        "nectar",
+        "splash",
+        "avalanche"
+      ],
+      [
+        "avalanche",
+        "honey",
+        "splash"
+      ],
+      [
+        "breach",
+        "honey"
+      ],
+      [
+        "breach",
+        "burst",
+        "pulse"
+      ],
+      [
+        "overload",
+        "rupture"
+      ]
+    ]
+  },
+  "bounds": {
+    "ep": [
+      "<=",
+      "<=",
+      "<=",
+      "<=",
+      "<=",
+      "<=",
+      "<="
+    ],
+    "peak": [
+      "<=",
+      "<=",
+      "<=",
+      "<=",
+      "<="
+    ]
+  },
+  "style": [
+    {
+      "name": "",
+      "out": "pulse",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "HP 0"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "dizzy",
+      "when": [
+        [
+          "scenario",
+          "=",
+          [
+            "Breathless",
+            "Aroused"
+          ]
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢発動"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "overload",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "連続アクメ拷問"
+        ],
+        [
+          "event",
+          "=",
+          "初回絶頂"
+        ],
+        [
+          "flash",
+          ">=",
+          4
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "rupture",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "連続アクメ拷問"
+        ],
+        [
+          "event",
+          "=",
+          [
+            "初回絶頂",
+            "連続絶頂"
+          ]
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "overload",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "連続アクメ拷問"
+        ],
+        [
+          "event",
+          "=",
+          [
+            "初回絶頂",
+            "連続絶頂"
+          ]
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "bleed",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "連続アクメ拷問"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "band",
+          "<=",
+          2
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "breach",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "連続アクメ拷問"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "band",
+          "<=",
+          5
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "overload",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "イキ地獄"
+        ],
+        [
+          "event",
+          "=",
+          [
+            "初回絶頂",
+            "連続絶頂"
+          ]
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "gasp",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "イキ地獄"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "band",
+          "<=",
+          2
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "breach",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "イキ地獄"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "band",
+          "<=",
+          5
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "avalanche",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "快楽渇望"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "level",
+          ">=",
+          5
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "nectar",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "快楽渇望"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "level",
+          "<=",
+          2
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "overload",
+      "when": [
+        [
+          "event",
+          "=",
+          "初回絶頂"
+        ],
+        [
+          "triggerBand",
+          ">=",
+          6
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "burst",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "Breathless"
+        ],
+        [
+          "event",
+          "=",
+          [
+            "初回絶頂",
+            "連続絶頂"
+          ]
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "gasp",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "Breathless"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "band",
+          "<=",
+          2
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "breach",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "Breathless"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "band",
+          "<=",
+          5
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "nectar",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "Aroused"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "level",
+          "<=",
+          2
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "overload",
+      "when": [
+        [
+          "state",
+          "=",
+          "飢餓"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "band",
+          "<=",
+          1
+        ],
+        [
+          "state",
+          "=",
+          "絶頂直前"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "gasp",
+      "when": [
+        [
+          "state",
+          "=",
+          "飢餓"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "band",
+          "<=",
+          1
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "pulse",
+      "when": [
+        [
+          "state",
+          "=",
+          "飢餓"
+        ],
+        [
+          "event",
+          "=",
+          [
+            "初回絶頂",
+            "連続絶頂"
+          ]
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "rupture",
+      "when": [
+        [
+          "state",
+          "=",
+          "極限疲労"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "band",
+          ">=",
+          3
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "cloud",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "イキ我慢"
+        ],
+        [
+          "level",
+          "<=",
+          2
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢未発動"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "milk",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "イキ我慢"
+        ],
+        [
+          "level",
+          "<=",
+          3
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢未発動"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "overload",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "イキ我慢"
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢発動"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "band",
+          ">=",
+          5
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "gasp",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "イキ我慢"
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢発動"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "意識がぼやける",
+      "out": "bleed",
+      "when": [
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "contains",
+          "=",
+          "頭,意識,考えられ,わから,真っ白"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "呼吸制限",
+      "out": "gasp",
+      "when": [
+        [
+          "contains",
+          "=",
+          "息を,息が,息も,くるしい,苦しい,呼吸,酸素"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "ハートが連なる",
+      "out": "avalanche",
+      "when": [
+        [
+          "heart",
+          ">=",
+          3
+        ],
+        [
+          "level",
+          ">=",
+          4
+        ]
+      ],
+      "enabled": true
+    }
+  ],
+  "contour": [
+    {
+      "name": "数え始め",
+      "out": "normal",
+      "when": [
+        [
+          "state",
+          "=",
+          "素数"
+        ],
+        [
+          "level",
+          "<=",
+          2
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "数え方が崩れる",
+      "out": "lean",
+      "when": [
+        [
+          "state",
+          "=",
+          "素数"
+        ],
+        [
+          "level",
+          ">=",
+          7
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "数えながら息が乱れる",
+      "out": "waist",
+      "when": [
+        [
+          "state",
+          "=",
+          "素数"
+        ],
+        [
+          "level",
+          ">=",
+          5
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "数えながら耐える",
+      "out": "loose",
+      "when": [
+        [
+          "state",
+          "=",
+          "素数"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "弱い刺激を受ける声",
+      "out": "sharp",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "level",
+          "<=",
+          1
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢未発動"
+        ],
+        [
+          "contains",
+          "=",
+          "…っ、！"
+        ],
+        [
+          "mode",
+          "=",
+          "台詞"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "弱い刺激を受ける",
+      "out": "loose",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "level",
+          "<=",
+          1
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢未発動"
+        ],
+        [
+          "contains",
+          "=",
+          "…っ、！"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "弱い刺激を受け流す",
+      "out": "normal",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "level",
+          "<=",
+          1
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢未発動"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "我慢が発動・限界声",
+      "out": "double",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢発動"
+        ],
+        [
+          "level",
+          ">=",
+          7
+        ],
+        [
+          "mode",
+          "=",
+          "台詞"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "我慢が発動・限界",
+      "out": "lean",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢発動"
+        ],
+        [
+          "level",
+          ">=",
+          7
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "我慢が発動・強い余韻",
+      "out": "waist",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢発動"
+        ],
+        [
+          "level",
+          ">=",
+          5
+        ],
+        [
+          "mode",
+          "=",
+          "思考"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "我慢が発動・強い余韻声",
+      "out": "sharp",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢発動"
+        ],
+        [
+          "level",
+          ">=",
+          5
+        ],
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "bang",
+          "<=",
+          0
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "我慢が発動・強い余韻声強",
+      "out": "twitch",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢発動"
+        ],
+        [
+          "level",
+          ">=",
+          5
+        ],
+        [
+          "mode",
+          "=",
+          "台詞"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "我慢が発動・静かな反応",
+      "out": "loose",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢発動"
+        ],
+        [
+          "bang",
+          "<=",
+          0
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "我慢が発動・強い反応",
+      "out": "waist",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢発動"
+        ],
+        [
+          "mode",
+          "=",
+          "思考"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "我慢が発動・強い反応声",
+      "out": "twitch",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢発動"
+        ],
+        [
+          "mode",
+          "=",
+          "台詞"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "我慢が発動・その他声",
+      "out": "twitch",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢発動"
+        ],
+        [
+          "mode",
+          "=",
+          "台詞"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "我慢が発動・その他思考",
+      "out": "lean",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢発動"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "こらえる声強",
+      "out": "twitch",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "level",
+          ">=",
+          4
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "こらえる声",
+      "out": "sharp",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "level",
+          ">=",
+          3
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "気を張る思考強",
+      "out": "waist",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "band",
+          ">=",
+          3
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "気を張る思考",
+      "out": "normal",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "bang",
+          ">=",
+          1
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "静かに耐えている途中",
+      "out": "waist",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ],
+        [
+          "outcome",
+          "=",
+          "イキ我慢未発動"
+        ],
+        [
+          "level",
+          ">=",
+          2
+        ],
+        [
+          "bang",
+          "<=",
+          0
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "その他我慢中",
+      "out": "loose",
+      "when": [
+        [
+          "state",
+          "=",
+          "我慢"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "限界の思考",
+      "out": "lean",
+      "when": [
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "level",
+          ">=",
+          6
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "感情があふれる",
+      "out": "lean",
+      "when": [
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "heart",
+          ">=",
+          3
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "初回の短い反応",
+      "out": "loose",
+      "when": [
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "event",
+          "=",
+          "初回絶頂"
+        ],
+        [
+          "bang",
+          "<=",
+          1
+        ],
+        [
+          "heart",
+          "<=",
+          0
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "絶頂間近の反応限界じっくり",
+      "out": "waist",
+      "when": [
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "state",
+          "=",
+          "絶頂直前"
+        ],
+        [
+          "scenario",
+          "=",
+          "Breathless"
+        ],
+        [
+          "level",
+          "<=",
+          2
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "絶頂間近の反応限界",
+      "out": "lean",
+      "when": [
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "state",
+          "=",
+          "絶頂直前"
+        ],
+        [
+          "scenario",
+          "=",
+          [
+            "追加なし",
+            "Breathless"
+          ]
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "絶頂間近の反応強",
+      "out": "lean",
+      "when": [
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "state",
+          "=",
+          "絶頂直前"
+        ],
+        [
+          "level",
+          ">=",
+          4
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "絶頂間近の反応中",
+      "out": "waist",
+      "when": [
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "state",
+          "=",
+          "絶頂直前"
+        ],
+        [
+          "level",
+          ">=",
+          3
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "絶頂間近の反応",
+      "out": "loose",
+      "when": [
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "state",
+          "=",
+          "絶頂直前"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "限界思考強",
+      "out": "lean",
+      "when": [
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "level",
+          ">=",
+          3
+        ],
+        [
+          "scenario",
+          "=",
+          "Breathless"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "限界思考",
+      "out": "waist",
+      "when": [
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "scenario",
+          "=",
+          "Breathless"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "強い思考",
+      "out": "waist",
+      "when": [
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "level",
+          ">=",
+          3
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "言葉にならない間",
+      "out": "normal",
+      "when": [
+        [
+          "mode",
+          "=",
+          "思考"
+        ],
+        [
+          "length",
+          "<=",
+          3
+        ],
+        [
+          "pause",
+          ">=",
+          1
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "静かな思考",
+      "out": "loose",
+      "when": [
+        [
+          "mode",
+          "=",
+          "思考"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "息が何度も途切れる",
+      "out": "lean",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "pause",
+          ">=",
+          7
+        ],
+        [
+          "bang",
+          "<=",
+          1
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "限界での絶叫",
+      "out": "double",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "level",
+          ">=",
+          7
+        ],
+        [
+          "bang",
+          ">=",
+          2
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "絶叫で声が濁る",
+      "out": "double",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "mark",
+          ">=",
+          1
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "絶叫で声が濁る2",
+      "out": "double",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "contains",
+          "=",
+          "イぐ、ィぐ、いぐ、ぃぐ、イっで、いっで、イぎ、助げ、だずげ、やべで、ゆるじで、許じで、ごわれ"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "極限状態",
+      "out": "double",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "scenario",
+          "=",
+          "連続アクメ拷問"
+        ],
+        [
+          "band",
+          ">=",
+          3
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "極限の責め",
+      "out": "double",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "scenario",
+          "=",
+          "Breathless"
+        ],
+        [
+          "band",
+          ">=",
+          6
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "強い責め",
+      "out": "twitch",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "scenario",
+          "=",
+          "Breathless"
+        ],
+        [
+          "band",
+          ">=",
+          5
+        ],
+        [
+          "bang",
+          ">=",
+          1
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "極限状態(弱反応)",
+      "out": "twitch",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "scenario",
+          "=",
+          "連続アクメ拷問"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "思考を含む声",
+      "out": "waist",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "contains",
+          "=",
+          "（、("
+        ],
+        [
+          "event",
+          "=",
+          [
+            "初回絶頂",
+            "連続絶頂"
+          ]
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "思考を含む声",
+      "out": "loose",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "contains",
+          "=",
+          "（、("
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "渇望の絶頂",
+      "out": "lean",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "scenario",
+          "=",
+          "快楽渇望"
+        ],
+        [
+          "event",
+          "=",
+          [
+            "初回絶頂",
+            "連続絶頂"
+          ]
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "強い渇望",
+      "out": "twitch",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "scenario",
+          "=",
+          "快楽渇望"
+        ],
+        [
+          "bang",
+          ">=",
+          1
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "ゆるんだ渇望",
+      "out": "lean",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "scenario",
+          "=",
+          "快楽渇望"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "強い声",
+      "out": "twitch",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "level",
+          ">=",
+          5
+        ],
+        [
+          "bang",
+          ">=",
+          1
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "強い刺激",
+      "out": "twitch",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "level",
+          ">=",
+          6
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "twitch",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "level",
+          ">=",
+          5
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "重なる感嘆",
+      "out": "twitch",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "bang",
+          ">=",
+          2
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "初回に弾む声",
+      "out": "twitch",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "event",
+          "=",
+          "初回絶頂"
+        ],
+        [
+          "heart",
+          ">=",
+          2
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "声を張る",
+      "out": "sharp",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "bang",
+          ">=",
+          1
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "長く力が抜ける",
+      "out": "waist",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "level",
+          ">=",
+          3
+        ],
+        [
+          "length",
+          ">=",
+          13
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "反射的な声",
+      "out": "sharp",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "level",
+          ">=",
+          3
+        ],
+        [
+          "heart",
+          "<=",
+          0
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "強めの責め",
+      "out": "sharp",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "scenario",
+          "=",
+          "Breathless"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "興奮した絶頂",
+      "out": "sharp",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "scenario",
+          "=",
+          "Aroused"
+        ],
+        [
+          "event",
+          "=",
+          [
+            "初回絶頂",
+            "連続絶頂"
+          ]
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "興奮状態の声",
+      "out": "waist",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "scenario",
+          "=",
+          "Aroused"
+        ],
+        [
+          "heart",
+          ">=",
+          1
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "艶のある絶頂",
+      "out": "waist",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "event",
+          "=",
+          [
+            "初回絶頂",
+            "連続絶頂"
+          ]
+        ],
+        [
+          "heart",
+          ">=",
+          1
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "声にならない間",
+      "out": "normal",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ],
+        [
+          "length",
+          "<=",
+          3
+        ],
+        [
+          "pause",
+          ">=",
+          1
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "小さな声",
+      "out": "loose",
+      "when": [
+        [
+          "mode",
+          "=",
+          "台詞"
+        ]
+      ],
+      "enabled": true
+    }
+  ],
+  "overrides": []
+}

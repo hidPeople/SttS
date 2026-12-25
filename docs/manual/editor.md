@@ -353,7 +353,11 @@ targetOccupancyのkindsにinsertを含む設定では、選択敵がparts外に�
 Gaggedの発声差し替えは既存のconditions／linesで編集します。カード処理中の自身が快感を受ける部位だけを条件にする場合は `activeCardSelfEpPart` と対象部位を選びます。条件付き候補と無条件候補を同じ配列で扱い、元のランダム候補を保つ場合は無条件候補もlinesへまとめます。新しい入力項目や専用フォームはありません。各イベント時点の口の占有や抽選を編集ツール内でシミュレートする機能はありません。
 
 
-共通フレーバーの被快感・絶頂は、候補行に「口上の系統」（acting、複数選択）と「今回の絶頂判定」（epOutcome、peak／below）を追加できます。条件を実際に満たすかは戦闘で決まります。[吹き出し研究室](../outputs/reaction-rule-lab.html)の収録内容を更新するには本体に適用後、プロジェクト直下で `node tools/reaction-lab/build.mjs` を実行します。研究室の編集は本体に反映されません。
+共通フレーバーの被快感・絶頂は、候補行に「口上の系統」（acting、複数選択）と「今回の絶頂判定」（epOutcome、peak／below）を追加できます。条件を実際に満たすかは戦闘で決まります。[吹き出し研究室](../outputs/reaction-rule-lab.html)の収録内容を更新するには本体に適用後、プロジェクト直下で `node tools/reaction-lab/build.mjs` を実行します。研究室で編集中の内容は自動反映されません。
+
+[戦闘再生](../outputs/reaction-playback.html) は `src/data/reactionRules.json` に取り込んだ本体用JSONを使います。枠の条件（style）、輪郭（contour）、採用枠（ep・peak）、強さ別の配置（levels）と境界（bounds）は一緒に保持します。専用枠の上書き（overrides）は今回空で、既存の個別指定を維持します。差し替え時は研究室の「本体用JSON」を使い、専用枠の変更が含まれる場合は別途元の定義と照合してください。更新はプロジェクト直下で `node tools/reaction-lab/build.mjs` を実行します。音声の解析キャッシュを作る際はffmpegが必要です。
+
+表示案ごとに位置と揺らぎ（ゲーム内px）、大きさ（%）、表示時間と絶頂の遅延（ms）を調整します。遅延の基準は点滅の開始か終了です。枠固定を解除すると本体用JSONの判定に戻ります。2案の比較中も台詞・枠・装飾の乱数と時間は共通です。声は最初の絶頂用に選んだ区間だけを使用します。戦闘画面のHUDは比較用の簡易表示で、回数・状態は例示です。調整値はページ内でだけ有効です。
 
 フレーバーの個々の行にも任意のconditionsを汎用フォームで保存できます。kind・textを保ち、必要な条件だけを追加します。グループ条件は優先順位、行条件は同じ候補群からの除外に使います。快感値ログ（`Effect.EpDamage`）の我慢分は `flavorValue` の `epHeld`、解放分は `epReleased` がtrueの行です。EP反応の我慢条件は `flavorValue` の `valueKey` に `epHoldArmed`・`epHoldTriggered`（真偽値）、または `epHoldCardRoll_カードID`（0以上1未満の乱数、IDを直接記入）を指定します。詳細は[EP反応の発生源](effects.md#個々の文章の条件とep反応の発生源)を参照してください。これらの値やEP反応の発生源フラグ、敵死亡時connectionPartsの実値は実行時に構築され、静的プレビューでは評価しません。targetOccupancy.allowOtherInsertedPartsは任意の真偽値で、噛みつく等の非挿入行動にのみtrueを指定します。日英の拒否ログに部位・敵名・占有種別を表示します。
 

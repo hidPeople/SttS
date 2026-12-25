@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ja"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>吹き出し研究室 / 戦闘再生</title>
+<style>
+@font-face{font-family:KeiJi;src:url('../../assets/font/Kei_Ji-P.ttf')}
+*{box-sizing:border-box}
+body{--pink:#ffaccb;--dim:#b4afc5;--mint:#9be3d3;--line:#3c384e;background:#14141e;color:#f5f2fb;font:14px/1.6 "Yu Gothic UI",sans-serif;margin:0}
+header,main{max-width:1700px;margin:auto;padding:15px 24px}
+header,.row,nav,.transport,.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line)}
+h1,h2,p{margin:0}h1{font-size:19px}h2{font-size:15px;margin-bottom:9px}
+header b,.tag{letter-spacing:.14em;font-size:11px;color:var(--pink)}
+small,.hint,label,summary{color:var(--dim);font-size:12px}a{color:var(--mint);text-decoration:none}
+.push{margin-left:auto}
+button,select{font:inherit;border:1px solid #49455b;border-radius:8px;background:#2b293d;color:inherit;cursor:pointer;padding:6px 11px;min-width:0;max-width:100%}
+option{color:#fff;background:#242336}button:hover,select:hover{border-color:var(--pink)}
+input{accent-color:var(--pink);cursor:pointer;min-width:0;margin:0;vertical-align:middle}
+input[type=range]{width:100%}
+button.active,#play{color:#391326;background:var(--pink);border-color:transparent;font-weight:bold}
+.transport button{min-width:64px}.transport,.strip{padding:10px 14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 322px;gap:18px;align-items:start}
+article{min-width:0;position:sticky;top:10px}
+aside{display:grid;gap:12px}
+section,.deck{background:#201f30;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+section{padding:15px}
+nav{margin-bottom:10px}nav button{flex:1;white-space:nowrap}
+.frames{display:grid;gap:2px;background:#11111a}
+.dual{grid-template-columns:1fr 1fr}
+figure{margin:0;min-width:0;position:relative}
+figcaption{position:absolute;top:8px;right:10px;background:#17131eca;padding:3px 8px;border-radius:6px;color:#fff;font-size:12px}
+canvas{width:100%;display:block;aspect-ratio:16/9;cursor:pointer}
+.strip{background:#181723}
+#rail{display:flex;height:24px;gap:2px;margin-bottom:3px}
+#rail button{border:0;padding:0;overflow:hidden;border-radius:4px;color:#dfcaee;background:#483457;font-size:11px}
+#rail button:first-child{background:#284d50}
+#rail button.on{background:var(--pink);color:#391326}
+#time,output{font-variant-numeric:tabular-nums;color:var(--mint)}
+#now{min-height:54px;padding:0 15px 10px}#quote{font:18px KeiJi,sans-serif}
+#list{position:relative;display:flex;gap:7px;overflow:auto;padding:10px 0;scrollbar-color:#5a536c transparent}
+#list button{text-align:left;flex:0 0 205px;font-size:13px;line-height:1.5;padding:9px 11px}
+#list .on{border-color:var(--pink);background:#3a293f}
+#list small{display:block;color:var(--pink);margin-bottom:4px}
+#list strong{display:block;font-weight:normal;color:var(--mint);font-size:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+aside select{display:block;width:100%;color:#fff;margin-top:3px;padding:6px}
+.span{grid-column:1/-1}
+.controls{margin:7px 0 0}
+.knob{display:grid;grid-template-columns:7em 1fr 54px;gap:6px;align-items:center;margin-top:9px}
+.knob output{text-align:right}
+summary{cursor:pointer}details{margin-top:8px}
+p.hint{margin-top:6px}#error{color:#ffc582}#play{min-width:100px}
+@media(max-width:1040px){main{grid-template-columns:1fr}aside{grid-template-columns:repeat(auto-fit,minmax(275px,1fr))}article{position:static}}
+@media(max-width:700px){main,header{padding:9px}.dual{grid-template-columns:1fr}nav button{font-size:12px;padding:6px}}
+</style>
+<header><b>STTS　/　REACTIONS</b><h1>戦闘再生</h1><small>被快感から連続絶頂まで</small><a class="push" href="reaction-rule-lab.html">条件の研究室 ↗</a></header>
+<main>
+<article>
+<nav id="tabs"></nav>
+<div class="deck">
+<div class="frames" id="frames">
+<figure><canvas width="1920" height="1080"></canvas><figcaption></figcaption></figure>
+<figure hidden><canvas width="1920" height="1080"></canvas><figcaption></figcaption></figure>
+</div>
+<div class="strip"><div id="rail"></div><input id="scrub" aria-label="再生位置" type="range" step="1" value="0"></div>
+<div class="transport">
+<button id="play">▶ 再生</button><button id="restart">最初から</button><button id="skip">次へ ▸</button>
+<span id="time"></span><select id="speed" class="push" aria-label="再生倍率"><option value=".5">0.5 倍</option><option value="1" selected>等速</option><option value="1.5">1.5 倍</option><option value="2">2 倍</option></select>
+<label><input id="loop" type="checkbox"> ループ</label>
+</div>
+<div id="now"><div class="row"><small id="phase"></small><small id="frameName"></small></div><div id="quote"></div></div>
+</div>
+<div class="row"><strong>台詞の流れ</strong><small>クリックでその場面へ</small><button id="reroll" class="push">再抽選</button></div>
+<div id="list"></div>
+<div class="hint">Space で再生・停止　／　Ctrl 長押しで早送り　／　画面クリックで次の場面へ</div>
+<p id="error" role="status"></p>
+</article>
+<aside>
+<section><h2>再生する場面</h2>
+<div class="grid">
+<label>被快感ランク<select id="rank"></select></label>
+<label>絶頂回数<select id="count"><option value="1">1回</option><option value="3">3回</option><option value="5" selected>5回</option><option value="11">11回・一括まで</option></select></label>
+<label>発生元<select id="source"><option>敵行動</option><option>カード</option><option>挿入</option><option>侵入</option><option>その他</option></select></label>
+<label>結果<select id="mode"><option value="peak">絶頂</option><option value="below">非絶頂</option><option value="hold">イキ我慢発動</option><option value="holdBelow">我慢中・未発動</option><option value="stored">我慢解放絶頂</option></select></label>
+<label class="span">プレイヤーの状態<select id="state"><option value="">通常</option><option>Aroused</option><option>快楽渇望</option><option>Breathless</option><option>連続絶頂</option><option>イキ地獄</option><option>連続アクメ拷問</option><option>飢餓</option><option>極限疲労</option></select></label>
+</div>
+<div class="controls"><label><input type="checkbox" id="gag"> Gagged</label><label><input type="checkbox" id="prime" disabled> 素数</label><label><input type="checkbox" id="fast"> 点滅1回</label></div>
+</section>
+<section><h2>表示の比較</h2>
+<div class="row"><label>隣で再生</label><select id="other" class="push"></select></div>
+<p class="hint" id="about"></p>
+<label>絶頂の台詞を出す基準<select id="sync"><option value="start">点滅開始に合わせる</option><option value="end">点滅終了に合わせる</option></select></label>
+<div id="knobs"></div>
+<div class="controls"><label><input type="checkbox" id="vertical" checked> 縦書き</label><label><input type="checkbox" id="guides"> 位置ガイド</label><button class="push" id="reset">初期化</button></div>
+<label>連結確認用の枠固定<select id="trial"></select></label>
+</section>
+<section>
+<h2>立ち絵とボイス</h2>
+<label>立ち絵<select id="portrait"></select></label>
+<label>初回の絶頂区間<select id="voice"></select></label>
+<div class="controls"><label><input id="sound" type="checkbox"> 音声を再生</label><input aria-label="音量" style="width:46%" type="range" id="volume" min="0" max="100" value="35"></div>
+<p class="hint" id="cut"></p>
+<details><summary>比較で共通にしているもの</summary><p class="hint">枠と輪郭の判定、描画、台詞候補、音声区間と波形に連動する振動の計算はゲームと共通です。戦闘画面のHUDや手札は位置確認用の簡易表示です。絶頂回数は任意の再現例です。実戦のダメージ計算やターン処理は行いません。点滅1回は元の判定を維持したまま演出を短縮します。ボイスは初回のみで、状態や立ち絵と独立して選択できます。変更はこのページ内だけで有効です。</p></details>
+</section>
+</aside></main>
+<script>/*APP*/</script></html>

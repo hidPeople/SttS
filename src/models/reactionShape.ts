@@ -17,7 +17,7 @@ export type ReactionShapes = Record<ReactionBubble, { speech: ReactionShape; tho
 export const bounded = (v:number|undefined, min:number, max:number, fallback:number) =>
   Math.max(min,Math.min(max,Number.isFinite(v) ? v! : fallback));
 
-export type ReactionFormat = { vertical?:boolean; cry?:ReactionCry; link?:string };
+export type ReactionFormat = { vertical?:boolean; cry?:ReactionCry; link?:string; joinDelay?:number };
 // Coordinates are local to the reaction strip. The dots precede the body at x=90.
 export type ReactionLengths = { thoughtLength?:number; bodyToMiddle?:number; middleToSmall?:number; speechLength?:number };
 export type ReactionAppearance = ReactionLengths & { thoughtTransparency?:number; speechTransparency?:number; thoughtTextTransparency?:number; speechTextTransparency?:number };
@@ -83,7 +83,7 @@ export function reactionGeometry(i:number, speech:boolean, rows:number, font:num
   const strokeWidth=[2,3.5,3,3.5,4.5,1,2,0,8,4.5][i];
   const joinX=format.link?(vertical?-w*1.65:w*.6):0;
   const joinY=format.link?(vertical?h*.36:h*1.6):0;
-  return {vertical,cry,cryIndex,comic,stageHeight,joinX,joinY,seed:0,second:undefined as string[]|undefined,bodyAlpha:reactionAlpha(speech,input,lengths),textAlpha:reactionAlpha(speech,input,lengths,true),style:index,strokeWidth,dotStroke,speech,a,b,w,h,half,width,height,outline,tail,originalTail,upper,lower,length,tip:lift,curve,cornerX,cornerY,lobes,swell,
+  return {joinDelay:format.joinDelay??445,vertical,cry,cryIndex,comic,stageHeight,joinX,joinY,seed:0,second:undefined as string[]|undefined,bodyAlpha:reactionAlpha(speech,input,lengths),textAlpha:reactionAlpha(speech,input,lengths,true),style:index,strokeWidth,dotStroke,speech,a,b,w,h,half,width,height,outline,tail,originalTail,upper,lower,length,tip:lift,curve,cornerX,cornerY,lobes,swell,
     textX:cx,textY:cy,duration,ranges,dots:cry?[]:thoughtDots(i,input.dots,lengths),input};
 }
 export type BubbleGeometry = ReturnType<typeof reactionGeometry>;

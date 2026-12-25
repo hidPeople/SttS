@@ -6,9 +6,9 @@ import {here, dataset, dedicated,stateNames, read} from './data.mjs';
 import {reactionStyles,cryNames} from '../data-editor/public/reaction-labels.js';
 
 const {outputFiles:[compiled]}=await build({
-  absWorkingDir:fileURLToPath(here),stdin:{resolveDir:fileURLToPath(here),contents:"export * from './tools/reaction-lab/rules.mjs';export * from './tools/reaction-lab/study.mjs';export * from './tools/reaction-lab/simulation.mjs'"},define:{__PLAYER_STATES__:JSON.stringify(stateNames())},bundle:true,format:'esm',write:false
+  absWorkingDir:fileURLToPath(here),stdin:{resolveDir:fileURLToPath(here),contents:"export * from './tools/reaction-lab/rules.mjs';export * from './tools/reaction-lab/study.mjs';export * from './tools/reaction-lab/simulation.mjs';export * from './src/models/quoteReaction.ts';export * from './tools/reaction-lab/timing.mjs'"},define:{'import.meta.url':JSON.stringify(import.meta.url),__PLAYER_STATES__:JSON.stringify(stateNames())},bundle:true,format:'esm',write:false
 });
-const {lotteryIndices,selectOutcome,restrictionValue,contradictoryFields,registeredFeatures,ruleExamples,ruleTotals,candidates,drawPool,player,gamePatch,importPatch,preset,valid,features,fields,classify,assignLevel,loadPlans,matches,placementLevel,sequence,breakdown,paletteOrder,ruleName,upgradeNames}=await import('data:text/javascript;base64,'+Buffer.from(compiled.contents).toString('base64'));
+const {sample,timeline,cueList,variants,quoteRules,resolveQuoteReaction,withPlanD,contourReport,ruleMatches,lotteryIndices,selectOutcome,restrictionValue,contradictoryFields,registeredFeatures,ruleExamples,ruleTotals,candidates,drawPool,player,gamePatch,importPatch,preset,valid,features,fields,classify,assignLevel,loadPlans,matches,placementLevel,sequence,breakdown,paletteOrder,ruleName,upgradeNames}=await import('data:text/javascript;base64,'+Buffer.from(compiled.contents).toString('base64'));
 const rows=dataset();
 const cry={...cryNames,normal:'通常'};
 test('empty rule names follow live conditions while custom names take precedence',()=>{
@@ -179,7 +179,7 @@ test('peak rank raises both placement and contour, never regular damage quotes',
     }
     else{
       assert.equal(f.level,Math.max(original.level,rank));
-      assert.equal(f.flash,r.flash);
+      assert.equal(f.flash,r.flash??(r.event==='初回絶頂'?5:null));
       assert.equal(classify(p,f).source,r.fixed?null:f.level-2);
     }
   }
@@ -526,7 +526,7 @@ test('multiple choices survive both export formats and preserve per-registration
   }
   for(const f of all)for(const reg of f.registrations??[f])assert.deepEqual(classify(plan,reg),classify(p,reg));
   for(const invalid of [['event','=',[]],['event','=', ['初回絶頂','初回絶頂']],['scenario','=', ['Aroused','unknown']],
-    ['level','>=',[1,2]],['flash','=',[2,5]],['contains','=', ['a','b']]]){
+    ['level','>=',[1,2]],['flash','=',[2,6]],['contains','=', ['a','b']]]){
     const modified=round(save);
     modified.plans[0].style[0].when=[invalid];
     assert.equal(loadPlans(modified,reactionStyles,cry),null);
@@ -666,5 +666,160 @@ test('reviewed hold pools respect the trigger, mouth conditions and prime-only a
         if(peak&&!prime&&rank>=6)assert.equal(pool.filter(r=>r.sharedMouth).length,4);
       }
     }
+  }
+});
+
+test('D copies edited A once without sharing editable settings or replacing saved plans',()=>{
+  const a=preset();
+  a.name='編集中';
+  a.ep.reverse();a.peak.pop();a.bounds.ep[0]='>=';
+  a.levels.peak[0]=['milk','heart'];
+  a.style[0].when=[['event','=', ['初回絶頂','連続絶頂']]];
+  a.special={[dedicated()[0].fixed.key]:{cry:'lean',bubble:'heart'}};
+  const state={plans:[a,preset(1),preset(2)],scene:['Gagged'],index:0,other:1,paletteOrder:['milk']};
+  const old=structuredClone(state);
+  const migrated=withPlanD(state),d=migrated.plans[migrated.index];
+  assert.equal(migrated.index,3);
+  assert.equal(migrated.other,0);
+  assert.equal(d.kind,3);
+  assert.deepEqual({...d,name:a.name,kind:0,contour:a.contour},a);
+  assert.deepEqual(d.contour,preset(3).contour);
+  const patch=gamePatch(d,dedicated());
+  const restore=importPatch(patch,migrated,dedicated());
+  assert.deepEqual(gamePatch(loadPlans(restore,reactionStyles,cry).plans.at(-1),dedicated()),patch);
+  d.style[0].when[0][2].pop();d.peak.pop();d.ep.reverse();d.levels.peak[0].pop();
+  d.bounds.ep[0]='<=';Object.values(d.special)[0].cry='normal';d.contour[0].name='変更済み';
+  assert.deepEqual(state,old);
+  const reloaded=loadPlans(JSON.parse(JSON.stringify(migrated)),reactionStyles,cry);
+  assert.deepEqual(withPlanD(reloaded),migrated);
+  reloaded.plans.pop();reloaded.index=0;reloaded.other=1;
+  assert.equal(withPlanD(reloaded).plans.length,3);
+});
+test('D uses structural cues, separates thought from speech and scales hold releases with rank',()=>{
+  const d=preset(3);
+  assert.ok(d.contour.every(rule=>rule.when.every(([field])=>field!=='contains')));
+  const hold=(band,holdTrigger)=>classify(d,features({state:'我慢',event:'被快感',text:'（……はぁ……。）',band,holdTrigger,limited:!holdTrigger})).cry;
+  assert.equal(hold(1,true),'normal');
+  assert.equal(hold(2,false),'waist');
+  assert.equal(hold(2,true),'loose');
+  assert.equal(hold(6,true),'waist');
+  assert.equal(hold(7,true),'lean');
+  for(const r of rows.filter(r=>!r.fixed)){
+    const f=registeredFeatures(r);
+    const a=classify(d,f);
+    assert.ok(a.contour>=0);
+    if(f.mode==='思考')assert.ok(['normal','loose','waist','lean'].includes(a.cry));
+  }
+});
+test('contour report follows the actual priority chain, counting each line once per destination',()=>{
+  const plan=preset();
+  plan.contour=[
+    {enabled:true,out:'sharp',when:[['state','=','興奮状態']]},
+    {enabled:false,out:'double',when:[]},
+    {enabled:true,out:'waist',when:[['level','>=',2]]},
+    {enabled:true,out:'loose',when:[]}
+  ];
+  const a={level:2,state:'一般',conditions:['興奮状態']},b={...a,conditions:['息も絶え絶え']};
+  const defs=[{registrations:[a,a,b,b]},a,{...b,level:1},{...a,fixed:{}}];
+  const report=contourReport(plan,defs);
+  assert.deepEqual(report.map(x=>x.used),[2,0,1,1]);
+  assert.deepEqual(report.map(x=>x.matched),[2,3,2,3]);
+  assert.deepEqual(report[2].blocked,new Map([[0,2]]));
+  assert.deepEqual(report[0].next,new Map([['waist',2]]));
+  assert.deepEqual(report[1].next,new Map());
+  assert.deepEqual(report[2].next,new Map([['loose',1]]));
+  assert.deepEqual(report[3].next,new Map([['normal',1]]));
+});
+test('A–D contour counts and deletion previews agree with actual classifications',()=>{
+  const defs=rows.map(r=>registeredFeatures(r));
+  for(const p of [preset(),preset(1),preset(2),preset(3)]){
+    const report=contourReport(p,defs);
+    assert.deepEqual(report.map(x=>x.used),ruleTotals(p,'contour',defs));
+    for(const [i,rule] of p.contour.entries()){
+      assert.equal(report[i].matched,defs.filter(f=>!f.fixed&&ruleMatches(f,rule)).length);
+      const without={...p,contour:p.contour.filter((_,j)=>j!==i)};
+      const changes=new Map();
+      for(const f of defs){
+        const outputs=new Set();
+        for(const entry of f.registrations??[f]){
+          if(classify(p,entry).contour===i)outputs.add(classify(without,entry).cry);
+        }
+        for(const shape of outputs)changes.set(shape,(changes.get(shape)??0)+1);
+      }
+      assert.deepEqual(report[i].next,changes);
+    }
+  }
+});
+
+test('editing one predicate immediately after creating a plan only affects that row',()=>{
+  for(const p of [preset(),preset(1),preset(2),preset(3)]){
+    const conditions=[...p.contour,...p.style].flatMap(r=>r.when);
+    assert.equal(new Set(conditions).size,conditions.length);
+  }
+});
+
+test('shipped JSON loads as a lab plan and preserves every frame and contour decision',()=>{
+  const inventory=dedicated(),patch=JSON.parse(read('src/data/reactionRules.json'));
+  const state=loadPlans(importPatch(patch,{plans:[preset()],scene:[],index:0},inventory),reactionStyles,cry);
+  const imported=state.plans[state.index];
+  assert.deepEqual(gamePatch(imported,inventory),patch);
+  for(const r of rows)for(const scenario of [[],['Breathless','連続アクメ拷問'],['イキ我慢'],['快楽渇望']]){
+    const f=features(r,scenario,6);
+    for(const roll of [0,.99]){
+      const result=classify(quoteRules,f,roll);
+      assert.deepEqual(result,classify(imported,f,roll));
+      assert.ok(reactionStyles[result.bubble]);
+    }
+  }
+});
+test('battle quote hook uses original hit, natural flash count, actual outcome and player states',()=>{
+  const line={text:'',kind:'quote'},group=[{valueKey:'epHoldArmed'}],hit={rank:6,stored:false};
+  const ctx={player:{hasStatus:id=>id==='MultipleOrgasmsTorture'},flavorValues:{flashCount:5}};
+  const peak=(flashCount,roll)=>resolveQuoteReaction(line,[],'「！」',{...ctx,flavorValues:{flashCount}},{Breathless:1},
+    flashCount===5?'battle.playerOrgasmFirstQuote':'battle.playerOrgasmRepeatQuote',hit,roll);
+  assert.equal(peak(5,0).level,6);
+  assert.equal(peak(5,0).bubble,'overload');
+  assert.equal(peak(1,.99).level,7);
+  assert.equal(peak(1,0).bubble,'rupture');
+  assert.equal(peak(1,.99).bubble,'overload');
+  for(const fired of [false,true]){
+    const r=resolveQuoteReaction(line,group,'（……）',{player:{hasStatus:()=>false},flavorValues:{epHoldArmed:true,epHoldTriggered:fired}},
+      {},'battle.playerEpDamageQuote',{rank:2,stored:false},0);
+    assert.equal(r.bubble,fired?'gasp':'cloud');
+    assert.equal(r.cry,fired?'loose':'waist');
+  }
+});
+
+test('playback sample keeps the same lines and original flash strengths across presets and skips',()=>{
+  const sampleCase={rank:5,states:[],count:11,mode:'peak',source:'敵行動',seed:32};
+  const steps=sample(rows,sampleCase);
+  assert.deepEqual(steps,sample(rows,sampleCase));
+  assert.equal(steps.length,12);
+  assert.deepEqual(steps.map(x=>x.f.level),[5,5,5,5,6,7,7,7,7,7,7,7]);
+  const cut={start:100,end:3500,climax:{start:1700,end:3200}};
+  const normal=timeline(steps,cut,620),quick=timeline(steps,cut,620,true);
+  assert.equal(normal.peakAt,1600);
+  assert.ok(quick.total<normal.total);
+  assert.deepEqual(quick.events.map(x=>x.card),normal.events.map(x=>x.card));
+  const events=normal.events.map(x=>({...x,card:{...x.card,bubble:'pulse'}}));
+  const [single,overlap,joined]=variants.map(setting=>cueList(events,{...setting,hold:3000}));
+  assert.equal(single[0].end,single[1].start);
+  assert.ok(overlap[0].end>overlap[1].start);
+  assert.equal(joined[0].joinAt,normal.peakAt);
+  assert.equal(joined[0].link.r.text,steps[1].r.text);
+  assert.equal(joined.length,6);
+  const separate=cueList([{...events[0],card:{bubble:'cloud'}},events[1]],variants[2]);
+  assert.equal(separate.length,2);
+});
+test('preview settings cover selectable scenes without empty or unsupported output',()=>{
+  for(const state of ['','Aroused','快楽渇望','Breathless','連続絶頂','イキ地獄','連続アクメ拷問','飢餓','極限疲労'])
+  for(const mode of ['peak','below','hold','holdBelow','stored'])
+  for(const gag of [true,false])
+  for(const source of ['敵行動','カード','挿入','侵入','その他'])
+  for(const rank of [1,3,4,5,7]){
+    if(mode.toLowerCase().includes('below')&&rank>4)continue;
+    const steps=sample(rows,{rank,mode,source,states:[state,...(gag?['Gagged']:[])],count:3,seed:32});
+    assert.equal(steps.length,mode==='peak'||mode==='stored'?4:1,JSON.stringify({state,mode,gag,source,rank}));
+    assert.ok(steps.every(step=>reactionStyles[step.card.bubble]&&cry[step.card.cry]));
   }
 });

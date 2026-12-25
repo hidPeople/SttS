@@ -163,3 +163,15 @@ dialog{border:1px solid var(--line);border-radius:15px;color:var(--ink);backgrou
 @media(max-height:760px) and (min-width:931px){.stage canvas{height:128px}.stage{padding:2px}.top,.toolbar,.filters{padding-block:4px}#detail{max-height:80px}.preview{margin:0 6px}main{min-height:575px}}
 
 .rule.lottery .label::before{content:"抽選";font-size:11px;color:var(--mint);border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-right:6px;white-space:nowrap}
+
+.ruleHead .pair{display:grid;gap:2px;font-size:11px;font-variant-numeric:tabular-nums}
+.ruleHead .pair button{padding:1px 5px;font-size:11px}
+.single{color:#f2d5aa}
+#editor .branch{letter-spacing:.08em;color:var(--pink);padding:8px 3px 5px}
+.rule.also{border:1px dashed #e7be84}
+.rule.hit{background:#1d333a}
+.impact{padding:5px 10px;background:#191b2a;font-size:12px;line-height:2;color:var(--mid)}
+.impact button,#trace button{padding:1px 5px;font-size:11px;color:var(--ink)}
+#trace{max-height:55px;overflow:auto;line-height:2}
+#trace button{color:#f2d5aa}
+#trace button.used{color:var(--mint);border-color:currentColor}

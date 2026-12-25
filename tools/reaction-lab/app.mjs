@@ -1,7 +1,7 @@
 import {player,candidates,selectOutcome} from './simulation.mjs';
-import {stateList,roles,choicesOf,choiceLabel,contradictoryFields,gamePatch,importPatch,conditionTitle,ruleName,upgradeNames,
+import {stateList,roles,choicesOf,choiceLabel,contradictoryFields,gamePatch,importPatch,conditionTitle,ruleName,upgradeNames,withPlanD,ruleMatches,
   restrictionLabels,restrictionValue,desireLevels,chainLevels,lotteryIndices} from './rules.mjs';
-import {actingLabel,sequence,breakdown,sourceGroup,paletteOrder,registeredFeatures,ruleExamples,ruleTotals} from './study.mjs';
+import {actingLabel,sequence,breakdown,sourceGroup,paletteOrder,registeredFeatures,ruleExamples,ruleTotals,contourReport} from './study.mjs';
 import {features,fields,bands,preset,classify,assignLevel,loadPlans,operations,resolveLevel,peakLabels,placementLevel,strength,peakStrength,conditionLabel,conditionGroups} from './rules.mjs';
 import {reactionStyles as styles,cryNames} from '../data-editor/public/reaction-labels.js';
 import {REACTION_UI as ui,REACTION_SHAPES as shapes} from '../../src/data/reactions.ts';
@@ -14,7 +14,7 @@ const countCache=new Map();
 function globalTotals(tab){
   const p=plan(),signature=JSON.stringify([p[tab],tab==='style'&&[p.ep,p.peak]]);
   if(countCache.get(tab)?.signature!==signature)
-    countCache.set(tab,{signature,totals:ruleTotals(p,tab,registrations)});
+    countCache.set(tab,{signature,totals:tab==='contour'?contourReport(p,registrations):ruleTotals(p,tab,registrations)});
   return countCache.get(tab).totals;
 }
 const $=id=>document.getElementById(id);
@@ -76,18 +76,18 @@ $('origin').onchange=()=>{before();state.origin=$('origin').value;simulate()};
 $('outcome').onchange=()=>changeOutcome($('outcome').value);
 $('scope').onclick=()=>{overview=!overview;clearFilters();$('try').value='';recalc();editor()};
 const defaultState=()=>({autoRuleNames:true,plans:[preset(),preset(1),preset(2)],index:0,other:1,scene:'追加なし'});
-let state=defaultState(),undo=[],editTarget=null,expanded=null,drag=null,pin=null,catalogExample=null;
-let tab='palette',paletteMode='use',rankKey='ep',selected=0,vertical=true,results=[],visible=[],saveTimer;
+let state=withPlanD(defaultState()),undo=[],editTarget=null,expanded=null,drag=null,pin=null,catalogExample=null;
+let tab='contour',paletteMode='use',rankKey='ep',selected=0,vertical=true,results=[],visible=[],saveTimer;
 const rerolls=new Map();
 try{
   const saved=JSON.parse(localStorage.getItem(key)??localStorage.getItem('stts-reaction-lab-v2')??localStorage.getItem('stts-reaction-lab-v1'));
   const loaded=loadPlans(saved,styles,cry);
   if(loaded){
-    state=upgradeNames(loaded);
-    if(state!==loaded){
-      undo.push(JSON.stringify({...loaded,autoRuleNames:true}));
-      save();
-    }
+    const upgraded=upgradeNames(loaded);
+    state=withPlanD(upgraded);
+    if(state===upgraded)tab='palette';
+    if(upgraded!==loaded)undo.push(JSON.stringify(withPlanD({...loaded,autoRuleNames:true})));
+    if(state!==loaded)save();
   }
 }catch{}
 function before(){
@@ -104,6 +104,7 @@ function changed(redraw=true){
 }
 window.addEventListener('pagehide',save);
 function syncPlans(){
+  $('reset').textContent=plan().kind===3?'輪郭を初期化':'この案を初期化';
   const names=state.plans.map((p,i)=>p.name||'案 '+(i+1));
   $('plan').innerHTML=opts(names,state.index);
   $('other').innerHTML=opts(Object.fromEntries(names.map((n,i)=>[i,n]).filter(([i])=>i!==state.index)),state.other);
@@ -142,6 +143,10 @@ $('remove').onclick=()=>{
   before();state.plans.splice(state.index,1);state.index=0;state.other=1;fresh();
 };
 $('reset').onclick=()=>{
+  if(plan().kind===3){
+    if(!confirm('輪郭の条件だけをDの初期設定に戻しますか？　枠と強さはそのまま残ります。'))return;
+    before();plan().contour=preset(3).contour;fresh();return;
+  }
   if(!confirm('編集中の案の採用枠・強さ・条件を、元の初期案に戻しますか？'))return;
   before();state.plans[state.index]={...preset(plan().kind),name:plan().name};fresh();
 };
@@ -159,7 +164,7 @@ $('file').onchange=async e=>{
   try{let raw=JSON.parse(await e.target.files[0].text());
     if(raw.format==='stts-reaction-rules')raw=importPatch(raw,state,special);
     const s=loadPlans(raw,styles,cry);if(!s)throw Error();
-    before();state=upgradeNames(s);fresh();
+    before();state=withPlanD(upgradeNames(s));fresh();
   }catch{alert('設定を読み込めませんでした。このページから書き出した JSON を選択してください。')}
   e.target.value='';
 };
@@ -375,7 +380,8 @@ function renderRows(reset=false){
   const examples=pin?.tab||catalogExample?results.flatMap(entry=>{
     const {r,f}=entry;
     if(pin?.tab){
-      const match=ruleExamples(plan(),pin.tab,f).get(pin.i);
+      const match=pin.single?(f.fixed?null:(f.registrations??[f]).find(x=>ruleMatches(x,plan().contour[pin.i]))):
+        ruleExamples(plan(),pin.tab,f).get(pin.i);
       return match?[compareLine(r,match,pin.tab==='style'&&!pin.redrawn.has(r.id)?pin.i:null)]:[];
     }
     const match=catalogExample.id===r.id&&f.registrations?.[catalogExample.index];
@@ -390,7 +396,7 @@ function renderRows(reset=false){
     return !q||[r.text,r.row,summary(r,f),nameOf(a.bubble),nameOf(b.bubble),ruleName(plan().contour[a.contour]),ruleName(plan().style[a.style])]
       .join(' ').toLowerCase().includes(q);
   });
-  $('count').textContent=visible.length+'件'+(pin?'・'+(pin.group?groups[pin.group]+' 強さ':pin.tab==='style'?'枠':'輪郭')+' '+strength(pin.group,pin.i+1):'');
+  $('count').textContent=visible.length+'件'+(pin?'・'+(pin.group?groups[pin.group]+' 強さ':pin.tab==='style'?'枠':'輪郭')+' '+strength(pin.group,pin.i+1)+(pin.single?' 単独一致':''):'');
   $('rows').innerHTML=visible.map(({r,f,a,b})=>{
     const cell=p=>'<td class="'+(!r.review?'':p.cry===r.review?'same':'diff')+'">'+cry[p.cry]+'<small>'+nameOf(p.bubble)+'</small></td>';
     return '<tr data-id="'+r.id+'"><td><small>'+esc(summary(r,f))+'</small>'+esc(r.text)+'</td><td>'+previous(r)+'</td>'+cell(a)+cell(b)+'</tr>';
@@ -429,7 +435,7 @@ function selectLine(id,reveal=true){
     $('detail').innerHTML='<strong>'+esc(r.text)+'</strong>'+esc(summary(r,f))+'　'+esc(target.file)+' L'+target.row+'　'+
       (isSpecial()?'左で枠と輪郭を変更できます。':btn('jump','この専用枠を編集','data-tab="special" data-index="'+target.id+'"'));
     if(isSpecial())editor();
-    show();return;
+    mark();show();return;
   }
   $('detail').innerHTML='<strong>'+esc(r.text)+'</strong><small>'+(i<0?'絞り込み外 ｜ ':'')+summary(r,f)+' ｜ '+intensity+'　！'+f.bang+'　♡ '+f.heart+'　濁点 '+f.mark+'　… '+f.pause+' ｜ flavorCatalog.ts L'+r.row+'</small><br>'+
     link('style','枠',a.source?'強さ '+strength(group,a.source)+' から抽選':'未配置')+'　'+link('contour','輪郭','通常')+
@@ -685,6 +691,24 @@ function specialEditor(){
   bindStylePicker({out:a.bubble},id=>set(id,a.cry));
   mountThumbs();
 }
+function contourSection(rule){
+  for(const [field,op,value] of rule.when){
+    if(op!=='='||choicesOf(value).length!==1)continue;
+    const v=choicesOf(value)[0];
+    if(field==='state'&&['素数','我慢'].includes(v))return v==='我慢'?'イキ我慢':v;
+    if(field==='mode')return v;
+  }
+  return '共通';
+}
+function contourLink(i,label,used=false){
+  return btn('locate',label,(used?'class="used" ':'')+'data-target="'+i+'" title="'+esc(ruleName(plan().contour[i]))+'"');
+}
+function impactText(rule,stats){
+  const higher=[...stats.blocked].sort(([a],[b])=>a-b).map(([i,n])=>contourLink(i,'#'+(i+1)+'　'+n+'件'));
+  const fallback=[...stats.next].map(([shape,n])=>chip(shape)+' '+n+'件'+(shape===rule.out?'（同じ）':''));
+  return '<div>先に採用された条件　'+(higher.join(' ')||'なし')+'</div>'+
+    '<div>この条件を外した場合　'+(!rule.enabled?'現在は無効です':fallback.join('　')||'変化なし')+'</div>';
+}
 function editor(){
   document.querySelectorAll('nav button').forEach(el=>el.classList.toggle('active',el.dataset.tab===tab));
   if(isSpecial())return specialEditor();
@@ -693,15 +717,23 @@ function editor(){
     $('editor').innerHTML=palette();
     $('editor').querySelectorAll('.bank,.buckets').forEach((el,i)=>el.scrollTop=scroll[i]);
   }else{
-    $('intro').innerHTML=(tab==='style'?'色や装飾を決めます。未採用の枠は飛ばし、一致しなければ強さの配置を使います。':'叫び・ふにゃなど線の形を決めます。一致しなければ通常の台詞・思考です。')+
-      '<p>最初の一致を優先。'+(tab==='style'?'同じ条件を「直下に複製」して枠だけ変えると、連続する候補から等確率で抽選します。':'')+'名前で編集、⠿ で移動、件数で絞り込み。</p>'+
-      '<p>数字は全'+data.length+'件のうち、このルールが使われうる台詞数です。登録先ごとに判定し、同じ台詞は各ルールに最大1件ずつ数えます。専用枠は除外します。</p>'+
+    const contour=tab==='contour';
+    $('intro').innerHTML=(contour?
+      '上から最初に一致した有効な条件を採用し、該当なしなら通常です。名前で編集、⠿ で移動。'+
+      '<p>「採用」は優先順を反映、「一致」は単独で判定。件数を押すと一覧、条件を開くと外した場合の影響を確認できます。</p>'+
+      '<div id="trace"></div>':
+      '色や装飾を決めます。未採用の枠は飛ばし、一致しなければ強さの配置を使います。'+
+      '<p>最初の一致を優先。同じ条件を「直下に複製」して枠だけ変えると、連続する候補から等確率で抽選します。名前で編集、⠿ で移動、件数で絞り込み。</p>')+
+      '<p>全'+data.length+'件から専用枠を除き、登録先ごとに判定。同じ台詞は各条件に最大1件ずつ数えます。</p>'+
       '<div class="row">'+btn('add','＋ 先頭にルールを追加')+btn('allOn','全て有効')+btn('allOff','全て無効')+'</div>';
+    const scores=contour?'<div class="pair">'+btn('pin','採用','class="score" title="実際に採用される台詞を表示"')+
+      btn('single','一致','class="single" title="優先順と有効・無効を無視して一致する台詞を表示"')+'</div>':btn('pin','0','class="score" title="該当行を表示"');
     $('editor').innerHTML=plan()[tab].map((r,i)=>
+    (contour&&plan().kind===3?'<h3 class="branch" hidden></h3>':'')+
     '<div class="rule '+(r.enabled?'':'off')+'" data-group="'+tab+'" data-i="'+i+'"><div class="ruleHead">'+handle+
       '<input type="checkbox" aria-label="使用" data-key="enabled" '+(r.enabled?'checked':'')+'>'+
-      btn('expand',esc((i+1)+'. '+ruleName(r)),'class="label" title="'+esc(ruleName(r))+'"')+chip(r.out,tab)+btn('pin','0','class="score" title="該当行を表示"')+moveButtons(i,plan()[tab].length)+'</div>'+
-      (expanded===i?editRule(r):r.name.trim()?'<div class="ruleText" data-act="expand">'+describe(r)+'</div>':'')+'</div>').join('');
+      btn('expand',esc((i+1)+'. '+ruleName(r)),'class="label" title="'+esc(ruleName(r))+'"')+chip(r.out,tab)+scores+moveButtons(i,plan()[tab].length)+'</div>'+
+      (expanded===i?(contour?'<div class="impact"></div>':'')+editRule(r):r.name.trim()?'<div class="ruleText" data-act="expand">'+describe(r)+'</div>':'')+'</div>').join('');
   }
   if(tab==='palette'||tab==='style'&&expanded!==null)mountThumbs();
   if(tab==='style'&&expanded!==null)bindStylePicker(plan().style[expanded]);
@@ -714,10 +746,31 @@ function mark(){
   if(tab==='palette')return;
   const totals=globalTotals(tab);
   const lotteries=tab==='style'?lotteryIndices(plan()):null;
+  const trace=[],winner=r?.a[tab];
+  let previousSection;
   document.querySelectorAll('#editor .rule').forEach((el,i)=>{
-    el.querySelector('.score').textContent=totals[i];el.classList.toggle('hit',i===r?.a[tab]);
+    const rule=plan()[tab][i];
+    if(!rule||el.dataset.group!==tab)return;
+    el.classList.toggle('hit',i===winner);
     el.classList.toggle('lottery',!!lotteries?.has(i));
+    if(tab==='style'){el.querySelector('.score').textContent=totals[i];return}
+    const heading=el.previousElementSibling;
+    if(heading?.classList.contains('branch')){
+      const section=contourSection(rule);
+      heading.hidden=section===previousSection;
+      heading.textContent=section;
+      previousSection=section;
+    }
+    const match=r&&!r.f.fixed&&ruleMatches(r.f,rule);
+    el.classList.toggle('also',!!match&&i!==winner);
+    if(match)trace.push(contourLink(i,(i===winner?'採用 ':rule.enabled?'':'無効 ')+'#'+(i+1),i===winner));
+    el.querySelector('.score').textContent='採用 '+totals[i].used;
+    el.querySelector('.single').textContent='一致 '+totals[i].matched;
+    const impact=el.querySelector('.impact');
+    if(impact)impact.innerHTML=impactText(rule,totals[i]);
   });
+  if(tab==='contour'&&$('trace'))$('trace').innerHTML=!r?'':r.f.fixed?'選択中は専用枠です':
+    '選択中の一致　'+(winner<0?'通常（該当なし） ':'')+trace.join(' ');
 }
 function jump(k,i=null){
   if(k===tab&&k==='special'&&i===null)return;
@@ -774,6 +827,7 @@ function move(k,i,to){
 for(const k of ['intro','editor'])$(k).onclick=e=>{
   const action=e.target.closest('[data-act]')?.dataset.act;
   if(!action)return;
+  if(action==='locate')return jump('contour',+e.target.closest('button').dataset.target);
   const el=e.target.closest('[data-i]'),i=Number(el?.dataset.i),list=plan()[tab];
   if(action==='choices'||action==='only'){
     const row=e.target.closest('[data-j]');
@@ -822,8 +876,8 @@ for(const k of ['intro','editor'])$(k).onclick=e=>{
   }
   if(action==='up'||action==='down'){move(el.dataset.group,i,i+(action==='up'?-1:1));return}
   if(action==='use'||action==='rank'){paletteMode=action;jump('palette');return}
-  if(action==='pin'){
-    clearFilters();pin={tab,i,redrawn:new Set()};overview=true;state.reviewBand=null;
+  if(action==='pin'||action==='single'){
+    clearFilters();pin={tab,i,single:action==='single',redrawn:new Set()};overview=true;state.reviewBand=null;
     $('try').value='';$('scroll').scrollTop=0;
     recalc();return;
   }

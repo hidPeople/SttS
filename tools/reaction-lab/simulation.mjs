@@ -1,9 +1,7 @@
 import {actingPool,quoteRole,epQuoteValues,EP_QUOTE_LIMITS} from '../../src/models/quoteActing.ts';
 import {stateKey,stateList,desireLevels,chainLevels} from './rules.mjs';
 
-const statusNames={MultipleOrgasmsTorture:'連続アクメ拷問',OrgasmsHell:'イキ地獄',DesperateToCum:'快楽渇望',
-  MultipleOrgasms:'連続絶頂',Horny:'ムラムラ',InHeat:'火照り',Frustrated:'快楽焦燥',
-  Starvation:'飢餓',ExtremeFatigue:'極限疲労',Fainted:'失神'};
+import {scenarioStatuses as statusNames,quoteOutcome} from '../../src/models/quoteReaction.ts';
 
 export function selectOutcome(scene,value){
   const states=new Set(stateList(scene));
@@ -43,11 +41,7 @@ export function player(scene,source='敵行動'){
 // The outcome is attached to the hit, not inferred from a quote's eligibility flags.
 // A stored amount is released by the first peak only.
 function hitOutcome(event,reached,person){
-  if(event==='被快感'){
-    if(person.armed)return reached?'イキ我慢発動':'イキ我慢未発動';
-    if(!reached)return '非絶頂';
-  }
-  return person.stored&&event!=='連続絶頂'?'我慢解放絶頂':'絶頂';
+  return quoteOutcome(event==='被快感',reached,person.armed,person.stored,event==='連続絶頂');
 }
 
 // The lab reads only the groups needed for quote selection. Keep their source order,

@@ -1,9 +1,7 @@
-import {reactionLine} from '../../src/models/reactionLayout.ts';
+import {outcomes,roles,lineConditions,stateList,stateKey,choicesOf,restrictionValue,peakStrength,strength,placementLevel,features,matches,ruleMatches,resolveLevel,winningRule,sameConditions,winningRules,classify,frameIndices} from '../../src/models/reactionRules.ts';
+export {roles,lineConditions,stateList,stateKey,choicesOf,restrictionValue,peakStrength,strength,placementLevel,features,matches,ruleMatches,resolveLevel,winningRule,sameConditions,winningRules,classify,frameIndices};
 
 export const bands=['指定なし','～11%','11%超～44%','44%超～88%','88%超～143%','143%超～242%','242%超～484%','484%超'];
-export const roles={torture:'連続アクメ拷問',hell:'イキ地獄',craving:'快楽渇望',breathless:'息も絶え絶え',
-  battered:'満身創痍',aroused:'興奮状態',general:'一般時',common:'共通'};
-const outcomes={peak:'絶頂直前',below:'非絶頂'};
 export const conditionGroups={
   '状態別の候補':Object.values(roles),
   '快感値を受けた結果':Object.values(outcomes),
@@ -13,17 +11,12 @@ export const conditionGroups={
 };
 // Saved plans use 一般 for the whole regular pool, including its specialist lines.
 export const playerNames=typeof __PLAYER_STATES__==='undefined'?{}:__PLAYER_STATES__;
-export const stateKey=id=>id==='Battered'?'満身創痍':id;
-export const stateList=v=>(Array.isArray(v)?v:[v]).filter(x=>x&&x!=='追加なし');
 const stateNames={...playerNames,Infestation:'寄生あり（合計1以上）',Invasion:'侵襲（寄生・挿入・侵入のいずれか）'};
 export const stateLabels=Object.fromEntries(Object.entries(stateNames).map(([id,name])=>[stateKey(id),name+' ('+id+')']));
 stateLabels['イキ我慢']='我慢中（イキ我慢待機）';
 export const desireLevels=['ムラムラ','火照り','快楽焦燥','快楽渇望'];
 export const chainLevels=['連続絶頂','イキ地獄','連続アクメ拷問'];
 export const conditionLabel=(field,v)=>field==='scenario'?stateLabels[v]??v:field==='state'&&v==='一般'?'通常枠全体':v;
-export function lineConditions(r,acting=r.acting){
-  return [...(acting??[]).map(k=>roles[k]),outcomes[r.epOutcome],r.origin].filter(Boolean);
-}
 export const fields={
   event:['発生場面',['被快感','初回絶頂','連続絶頂']],mode:['種類',['台詞','思考']],
   state:['台詞の条件',Object.values(conditionGroups).flat()],
@@ -31,73 +24,16 @@ export const fields={
   scenario:['プレイヤーの状態',[...new Set(['追加なし','Breathless',...chainLevels,'Aroused',...desireLevels,'HP 0','満身創痍',
     'Gagged','失神','飢餓','極限疲労','イキ我慢','我慢値あり','素数',...Object.keys(stateLabels)])]],
   outcome:['絶頂関連',['絶頂','非絶頂','イキ我慢発動','イキ我慢未発動','我慢解放絶頂']],
-  contains:['含む語'],level:['共通強さ',7],band:['被快感の段階',7],triggerBand:['絶頂の元の被快感',7],flash:['本来の点滅数',4],
+  contains:['含む語'],level:['共通強さ',7],band:['被快感の段階',7],triggerBand:['絶頂の元の被快感',7],flash:['本来の点滅数',5],
   bang:['！',20],heart:['♡',20],mark:['追加濁点',20],pause:['…',50],length:['文字数',100]
 };
 export const peakLabels=['初回','点滅 4 回','点滅 3 回','点滅 2 回','点滅 1 回・一括'];
-// Keep saved thresholds in their five original slots. Display the common strength everywhere.
-const offset=k=>k==='peak'?2:0;
-export const strength=(k,slot)=>slot+offset(k);
-export const placementLevel=f=>f.level-offset(f.event==='被快感'?'ep':'peak');
-export const peakStrength=(base,rank)=>Math.max(base,rank??0);
-export const features=(r,scenario='追加なし',rank=null,acting=r.acting)=>{
-  const {speech,text}=reactionLine('cloud',r.text);
-  const count=re=>text.match(re)?.length??0;
-  // Use the branch in the data, never the shortened number of rendered flashes.
-  const base=r.event==='初回絶頂'?3:r.event==='連続絶頂'?Math.min(7,8-(r.flash??4)):null;
-  // Keep band exclusive to damage quotes so their existing rules cannot match peaks.
-  const triggerBand=base===null?null:rank;
-  const band=r.band??(['挿入','侵入'].includes(r.state)?Math.min(r.range[1],Math.max(r.range[0],rank??1)):null);
-  const level=base===null?band??1:peakStrength(base,triggerBand);
-  const outcome=r.outcome??(base!==null||r.epOutcome==='peak'?'絶頂':r.holdTrigger?'イキ我慢発動':r.limited?'イキ我慢未発動':r.epOutcome==='below'?'非絶頂':null);
-  const limited=r.limited?'あり':r.holdTrigger?'発動限定':['素数','我慢'].includes(r.state)?'共通':'なし';
-  return {event:r.event,mode:speech?'台詞':'思考',scenario,level,base,triggerBand,state:r.state,band,flash:r.flash,outcome,
-    fixed:r.fixed,conditions:lineConditions(r,acting),
-    gag:r.gag?'あり':'なし', limited,contains:text, bang:count(/[!！]/g),
-    heart:count(/[♡♥]/g),mark:count(/[゛\u3099]/g),pause:count(/…/g),length:[...text].length};
-};
-export function matches(f,[k,op,v]){
-  if(f[k]==null)return false;
-  if(Array.isArray(v)){
-    // Exclude the union, not an OR of negations (which would almost always pass).
-    const found=v.some(value=>matches(f,[k,'=',value]));
-    return op==='!='?!found:found;
-  }
-  // Original plans used なし for every line without an untriggered-only restriction.
-  if(k==='limited'&&v==='なし')return op==='!='?f.limited==='あり':f.limited!=='あり';
-  if(k==='outcome'){
-    const found=f.outcome===v||v==='絶頂'&&f.outcome==='我慢解放絶頂'||
-      v==='非絶頂'&&(f.outcome==='イキ我慢発動'||f.outcome==='イキ我慢未発動');
-    return op==='!='?!found:found;
-  }
-  if(k==='scenario'){
-    const active=stateList(f.scenario);
-    const found=v==='追加なし'?!active.length:active.includes(v);
-    return op==='!='?!found:found;
-  }
-  if(k==='state'){
-    const found=f.state===v||f.conditions.includes(v);
-    return op==='!='?!found:found;
-  }
-  if(k==='contains'){
-    const terms=v.split(/[,、，\n]/).map(s=>s.trim()).filter(Boolean);
-    if(!terms.length)return false;
-    const found=terms.some(term=>f.contains.includes(term));
-    return op==='!='?!found:found;
-  }
-  return op==='>='?f[k]>=v:op==='<='?f[k]<=v:op==='!='?f[k]!==v:f[k]===v;
-}
-// A shared quote can be registered for several roles. Test a whole rule within
-// one registration so mutually exclusive states never satisfy it together.
-export function ruleMatches(f,rule){
-  const matchesOne=entry=>rule.when.every(c=>matches(entry,c));
-  return f.registrations?f.registrations.some(matchesOne):matchesOne(f);
-}
-const rule=(name,out,...when)=>({name,out,when,enabled:true});
+// Editors mutate individual conditions in place. Shared predicate constants
+// must not link the inputs of different rows before the first JSON reload.
+const rule=(name,out,...when)=>({name,out,when:structuredClone(when),enabled:true});
 export const operations={'>=':'以上','<=':'以下','=':'一致','!=':'以外'};
 const shortStates=Object.fromEntries(Object.entries(stateNames).map(([id,name])=>[stateKey(id),name]));
 shortStates['イキ我慢']='我慢中';
-export const choicesOf=value=>Array.isArray(value)?value:[value];
 // Only these fields are single-valued. State and scenario may have multiple
 // simultaneous values, so disjoint selections in different rows can be valid.
 export function contradictoryFields(rule){
@@ -110,12 +46,6 @@ export function contradictoryFields(rule){
 export const choiceLabel=(field,value)=>choicesOf(value).map(v=>
   field==='scenario'?shortStates[v]??v:conditionLabel(field,v)).join(' または ');
 export const restrictionLabels={'発動限定':'発動時だけの台詞','あり':'未発動時だけの台詞','共通':'発動・未発動共通の我慢台詞','なし':'未発動限定以外（他の台詞を含む）',all:'すべて',none:'該当なし'};
-export function restrictionValue(test){
-  const allowed=fields.limited[1].filter(limited=>matches({limited},test));
-  if(allowed.length===fields.limited[1].length)return 'all';
-  if(allowed.length===3&&!allowed.includes('あり'))return 'なし';
-  return allowed[0]??'none';
-}
 export function conditionTitle(rule){
   return rule.when.map(([field,op,value])=>{
     if(field==='limited')return 'イキ我慢：'+restrictionLabels[restrictionValue([field,op,value])];
@@ -166,7 +96,7 @@ export function valid(s,styles,cry){
     (Array.isArray(s.scene)?s.scene.every(x=>fields.scenario[1].includes(x)):fields.scenario[1].includes(s.scene))
     &&[s.triggerBand,s.reviewBand].every(n=>n==null||Number.isInteger(n)&&n>=1&&n<=7)
     &&s.plans.every(p=>(p.special==null||typeof p.special==='object'&&!Array.isArray(p.special)&&Object.values(p.special).every(x=>Object.hasOwn(styles,x.bubble)&&Object.hasOwn(cry,x.cry)))&&
-      [0,1,2].includes(p.kind)&&typeof p.name==='string'&&validRank(p.ep)&&validRank(p.peak)&&levels(p,"ep")&&levels(p,"peak")&&['contour','style'].every(k=>
+      [0,1,2,3].includes(p.kind)&&typeof p.name==='string'&&validRank(p.ep)&&validRank(p.peak)&&levels(p,"ep")&&levels(p,"peak")&&['contour','style'].every(k=>
       Array.isArray(p[k])&&p[k].every(r=>typeof r.name==='string'&&typeof r.enabled==='boolean'&&Object.hasOwn(k==='style'?styles:cry,r.out)
         &&Array.isArray(r.when)&&r.when.every(validCondition))));
 }
@@ -232,6 +162,42 @@ const compact=[
   rule('短い反射','sharp',word('すごい,強い,我慢,だめ,イきそう')),
   rule('小さな声','loose')
 ];
+// Kept flat for JSON and editing. Earlier rows have priority within each branch.
+const hold=state('我慢'),prime=state('素数'),fired=['outcome','=','イキ我慢発動'];
+const general=[
+  rule('数え始め','normal',prime,low(2)),
+  rule('数え方が崩れる','lean',prime,high(7)),
+  rule('数えながら息が乱れる','waist',prime,high(5)),
+  rule('数えながら耐える','loose',prime),
+
+  rule('弱い刺激を受け流す','normal',hold,low(1),min('length',5)),
+  rule('我慢が発動・限界','lean',hold,fired,high(7)),
+  rule('我慢が発動・強い余韻','waist',hold,fired,high(6)),
+  rule('我慢が発動・静かな反応','loose',hold,fired,max('bang',0)),
+  rule('こらえる声','sharp',hold,voice,high(3)),
+  rule('気を張る思考','normal',hold,thought,min('bang',1)),
+  rule('静かに耐えている途中','waist',hold,['outcome','=','イキ我慢未発動'],high(2),max('bang',0)),
+
+  rule('限界の思考','lean',thought,high(6)),
+  rule('感情があふれる','lean',thought,min('heart',3)),
+  rule('初回の短い反応','loose',thought,event('初回絶頂'),max('bang',1),max('heart',0)),
+  rule('強い思考','waist',thought,high(3)),
+  rule('言葉にならない間','normal',thought,max('length',3),min('pause',2)),
+  rule('静かな思考','loose',thought),
+
+  rule('息が何度も途切れる','lean',voice,min('pause',7),max('bang',1)),
+  rule('強い濁点','double',voice,high(6),min('mark',2)),
+  rule('限界での絶叫','double',voice,high(7),min('bang',2)),
+  rule('連続で声が濁る','double',voice,repeat,high(7),min('mark',1)),
+  rule('強い声','twitch',voice,high(5),min('bang',1)),
+  rule('重なる感嘆','twitch',voice,min('bang',2)),
+  rule('初回に弾む声','twitch',voice,event('初回絶頂'),min('heart',2)),
+  rule('声を張る','sharp',voice,min('bang',1)),
+  rule('長く力が抜ける','waist',voice,high(3),min('length',13)),
+  rule('反射的な声','sharp',voice,ep,high(3),max('heart',0)),
+  rule('声にならない間','normal',voice,max('length',3),min('pause',2)),
+  rule('小さな声','loose',voice)
+];
 const rules=[
   rule('連続アクメ拷問','overload',['scenario','=','連続アクメ拷問']),
   rule('息が続かない','gasp',['scenario','=','Breathless']),
@@ -267,9 +233,19 @@ export function loadPlans(s,styles,cry){
     return valid(result,styles,cry)?result:null;
   }catch{return null}
 }
+// Migrate a saved workspace once, even if the user later deletes D.
+// Only replace the contour list. All other settings start as an independent snapshot.
+export function withPlanD(state){
+  if(state.addedPlanD||state.plans.some(p=>p.kind===3))return state;
+  const source=state.plans.findIndex(p=>p.kind===0);
+  if(source<0)return state;
+  const {kind,name,contour}=preset(3);
+  const d={...structuredClone(state.plans[source]),kind,name,contour};
+  return {...state,addedPlanD:true,plans:[...state.plans,d],index:state.plans.length,other:source};
+}
 export function preset(kind=0){
-  const plan=withLevels(structuredClone({kind,name:['A　文脈優先','B　強さ優先','C　折衷案'][kind],
-    contour:[start,simple,compact][kind],style:kind===1?[]:rules,
+  const plan=withLevels(structuredClone({kind,name:['A　文脈優先','B　強さ優先','C　折衷案','D　場面と記号'][kind],
+    contour:[start,simple,compact,general][kind],style:kind===1?[]:rules,
     ep:['cloud','milk','pant','dizzy','heart','honey','splash','bleed','gasp','nectar','breach','avalanche','pulse','rupture','overload'],
     peak:['heart','honey','nectar','splash','burst','avalanche','bleed','gasp','breach','pulse','rupture','overload']}));
   return kind===0?clearStateNames(plan):plan;
@@ -285,52 +261,6 @@ export function assignLevel(plan,k,id,to,from=null){
   }
   pools[to].push(id);
   return true;
-}
-// Only the two adjacent occupied thresholds bound a gap. A more distant
-// threshold cannot bypass an intervening placement.
-export function resolveLevel(plan,k,level){
-  const slots=plan.levels[k],ops=plan.bounds[k];
-  const occupied=i=>slots[i]?.some(id=>plan[k].includes(id));
-  const at=level-1;
-  if(occupied(at))return level;
-  let lo=at-1,hi=at+1;
-  while(lo>=0&&!occupied(lo))lo--;
-  while(hi<slots.length&&!occupied(hi))hi++;
-  if(lo<0)return hi<slots.length?hi+1:null;
-  if(hi>=slots.length)return lo+1;
-  const fromLow=ops[lo]==='>=',fromHigh=ops[hi]==='<=';
-  // Both, or neither: choose the closer neighbour, favouring the lower on ties.
-  const lower=fromLow===fromHigh?at-lo<=hi-at:fromLow;
-  return (lower?lo:hi)+1;
-}
-export function winningRule(plan,f,tab){
-  if(f.fixed)return -1;
-  const active=plan[f.event==='被快感'?'ep':'peak'];
-  return plan[tab].findIndex(r=>r.enabled&&(tab!=='style'||active.includes(r.out))&&ruleMatches(f,r));
-}
-// Compare the actual predicate, independent of rule titles, AND row order and OR selection order.
-function signature(rule){
-  return JSON.stringify(rule.when.map(test=>{
-    const [key,op,value]=test;
-    if(key==='limited')return JSON.stringify([key,restrictionValue(test)]);
-    const values=key==='contains'?value.split(/[,、，\n]/).map(s=>s.trim()).filter(Boolean):choicesOf(value);
-    return JSON.stringify([key,op,[...new Set(values)].sort()]);
-  }).sort());
-}
-export function sameConditions(left,right){
-  return !!left&&!!right&&left.when.length===right.when.length&&signature(left)===signature(right);
-}
-function frameIndices(list,first,active){
-  const indices=[first];
-  for(let i=first+1;sameConditions(list[first],list[i]);i++){
-    if(list[i].enabled&&active.includes(list[i].out)&&!indices.some(j=>list[j].out===list[i].out))indices.push(i);
-  }
-  return indices;
-}
-export function winningRules(plan,f,tab){
-  const first=winningRule(plan,f,tab);
-  if(first<0||tab!=='style')return [first];
-  return frameIndices(plan.style,first,plan[f.event==='被快感'?'ep':'peak']);
 }
 // Show the grouping while editing, even when the state isn't encoded in a line's registration.
 export function lotteryIndices(plan){
@@ -349,21 +279,6 @@ export function lotteryIndices(plan){
     i=end;
   }
   return grouped;
-}
-export function classify(plan,f,draw){
-  if(f.fixed){
-    const {bubble,cry}=plan.special?.[f.fixed.key]??f.fixed;
-    return {fixed:true,bubble,cry,contour:-1,style:-1,source:null,pool:[bubble]};
-  }
-  const k=f.event==='被快感'?'ep':'peak',active=plan[k];
-  const contour=winningRule(plan,f,'contour'),indices=winningRules(plan,f,'style');
-  const source=indices[0]<0?resolveLevel(plan,k,placementLevel(f)):null;
-  const pool=indices[0]>=0?indices.map(i=>plan.style[i].out):source===null?[]:plan.levels[k][source-1].filter(id=>active.includes(id));
-  // Keep the original text-based pick until this line is explicitly rerolled.
-  let hash=5381;
-  for(const ch of f.contains)hash=(Math.imul(hash,33)^ch.codePointAt(0))>>>0;
-  const index=draw===undefined?hash%(pool.length||1):Math.floor(draw*pool.length);
-  return {contour,style:indices[index]??-1,source,cry:plan.contour[contour]?.out??'normal',bubble:pool[index]??null,pool};
 }
 
 export function gamePatch({ep,peak,levels,bounds,contour,style,special={}},inventory){
