@@ -1,6 +1,7 @@
-import {player,candidates} from './simulation.mjs';
-import {stateList,roles,gamePatch,importPatch} from './rules.mjs';
-import {actingLabel,sequence,breakdown,sourceGroup,paletteOrder} from './study.mjs';
+import {player,candidates,selectOutcome} from './simulation.mjs';
+import {stateList,roles,choicesOf,choiceLabel,contradictoryFields,gamePatch,importPatch,conditionTitle,ruleName,upgradeNames,
+  restrictionLabels,restrictionValue,desireLevels,chainLevels,lotteryIndices} from './rules.mjs';
+import {actingLabel,sequence,breakdown,sourceGroup,paletteOrder,registeredFeatures,ruleExamples,ruleTotals} from './study.mjs';
 import {features,fields,bands,preset,classify,assignLevel,loadPlans,operations,resolveLevel,peakLabels,placementLevel,strength,peakStrength,conditionLabel,conditionGroups} from './rules.mjs';
 import {reactionStyles as styles,cryNames} from '../data-editor/public/reaction-labels.js';
 import {REACTION_UI as ui,REACTION_SHAPES as shapes} from '../../src/data/reactions.ts';
@@ -8,6 +9,14 @@ import {reactionLine} from '../../src/models/reactionLayout.ts';
 import {reactionLayers,reactionPainter} from '../../src/ui/reactionArt.ts';
 const previous=r=>r.fixed?cry[r.fixed.cry]+' ・ '+styles[r.fixed.bubble]:r.review?cry[r.review]:'未評価';
 const special=__SPECIAL__,data=__ROWS__, cry={normal:'通常',...cryNames}, key='stts-reaction-lab-v3';
+const registrations=data.map(r=>registeredFeatures(r));
+const countCache=new Map();
+function globalTotals(tab){
+  const p=plan(),signature=JSON.stringify([p[tab],tab==='style'&&[p.ep,p.peak]]);
+  if(countCache.get(tab)?.signature!==signature)
+    countCache.set(tab,{signature,totals:ruleTotals(p,tab,registrations)});
+  return countCache.get(tab).totals;
+}
 const $=id=>document.getElementById(id);
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const opts=(items,value)=>Object.entries(items).map(([id,name])=>'<option value="'+esc(id)+'" '+(id==value?'selected':'')+'>'+esc(name)+'</option>').join('');
@@ -18,21 +27,25 @@ const plan=()=>state.plans[state.index], base=()=>state.plans[state.other];
 let overview=false,category='HP0直前';
 const isSpecial=()=>tab==='special';
 const simulation=()=>player(outcome()==='release'?
-  [...stateList(state.scene).filter(x=>x!=='快楽渇望'),'Breathless']:state.scene,state.origin);
+  [...stateList(state.scene).filter(x=>x!=='快楽渇望'),'連続絶頂']:state.scene,state.origin);
 const scene=()=>overview||isSpecial()?[]:simulation().states;
+const rankForView=()=>overview?state.reviewBand:state.triggerBand;
 const silent=()=>!overview&&!isSpecial()&&simulation().silent;
 const currentSource=()=>state.origin??'敵行動';
 const outcome=()=>state.outcome??'both';
 function syncSimulation(){
+  $('triggerBand').value=rankForView()??'';
   const p=simulation(),chosen=stateList(state.scene);
   const specific=['fatal','release'].includes(outcome());
-  $('origin').value=currentSource();$('outcome').value=outcome();
+  $('origin').value=currentSource();
+  $('outcome').value=outcome()==='peak'?(p.armed?'hold':p.stored?'heldPeak':'peak'):
+    outcome()==='below'?(p.armed?'holdBelow':'plainBelow'):outcome();
   $('simBar').hidden=isSpecial()||overview;$('scope').hidden=isSpecial();
   $('scope').textContent=overview?'状態を指定して候補に戻る':'全台詞を見る';
-  $('scene').textContent='状態　'+(p.states.join(' ＋ ')||'指定なし')+' ▾';
+  $('scene').textContent='状態　'+(p.states.map(v=>choiceLabel('scenario',v)).join(' ＋ ')||'指定なし')+' ▾';
   $('scene').title=p.states.map(x=>conditionLabel('scenario',x)).join(' ＋ ')||'状態を複数選択';
   $('role').textContent=overview?'全台詞のレビュー':p.silent?'無言':specific?'専用分岐':'優先　'+roles[p.role];
-  $('effective').textContent='有効な状態　'+(p.states.join(' ・ ')||'なし')+
+  $('effective').textContent='有効な状態　'+(p.states.map(v=>choiceLabel('scenario',v)).join(' ・ ')||'なし')+
     (outcome()==='release'?'　連続絶頂の付与で快楽渇望が消えた直後です。':'')+
     (p.states.includes('Breathless')?'　Breathless中はAroused無効':'');
   for(const el of $('states').querySelectorAll('input'))el.checked=chosen.includes(el.value);
@@ -47,25 +60,35 @@ function simulate(){
   overview=false;clearFilters();$('try').value='';changed();
 }
 $('states').innerHTML=fields.scenario[1].slice(1).map(v=>'<label><input type="checkbox" value="'+esc(v)+'">'+esc(conditionLabel('scenario',v))+'</label>').join('');
-$('states').onchange=()=>{
-  before();state.scene=[...$('states').querySelectorAll('input:checked')].map(el=>el.value);simulate();
+$('states').onchange=({target})=>{
+  before();
+  const checked=[...$('states').querySelectorAll('input:checked')];
+  const exclusive=target.checked&&[desireLevels,chainLevels].find(group=>group.includes(target.value));
+  state.scene=checked.map(el=>el.value).filter(v=>!exclusive||v===target.value||!exclusive.includes(v));
+  simulate();
 };
 $('resetScene').onclick=()=>{before();state.scene=[];simulate()};
 function changeOutcome(value){
-  before();state.outcome=value;
-  if(value==='fatal')state.scene=stateList(state.scene).filter(x=>x!=='HP 0');
+  before();Object.assign(state,selectOutcome(state.scene,value));
   simulate();
 }
 $('origin').onchange=()=>{before();state.origin=$('origin').value;simulate()};
 $('outcome').onchange=()=>changeOutcome($('outcome').value);
 $('scope').onclick=()=>{overview=!overview;clearFilters();$('try').value='';recalc();editor()};
-const defaultState=()=>({plans:[preset(),preset(1),preset(2)],index:0,other:1,scene:'追加なし'});
-let state=defaultState(),undo=[],editTarget=null,expanded=null,drag=null,pin=null;
+const defaultState=()=>({autoRuleNames:true,plans:[preset(),preset(1),preset(2)],index:0,other:1,scene:'追加なし'});
+let state=defaultState(),undo=[],editTarget=null,expanded=null,drag=null,pin=null,catalogExample=null;
 let tab='palette',paletteMode='use',rankKey='ep',selected=0,vertical=true,results=[],visible=[],saveTimer;
 const rerolls=new Map();
 try{
   const saved=JSON.parse(localStorage.getItem(key)??localStorage.getItem('stts-reaction-lab-v2')??localStorage.getItem('stts-reaction-lab-v1'));
-  state=loadPlans(saved,styles,cry)??state;
+  const loaded=loadPlans(saved,styles,cry);
+  if(loaded){
+    state=upgradeNames(loaded);
+    if(state!==loaded){
+      undo.push(JSON.stringify({...loaded,autoRuleNames:true}));
+      save();
+    }
+  }
 }catch{}
 function before(){
   undo.push(JSON.stringify(state));if(undo.length>40)undo.shift();$('undo').disabled=false;
@@ -93,7 +116,8 @@ function fresh(){
 $('triggerBand').innerHTML='<option value="">指定なし</option>'+bands.slice(1).map((label,i)=>
   '<option value="'+(i+1)+'">'+(i+1)+'　'+label+'</option>').join('');
 $('triggerBand').onchange=()=>{
-  before();state.triggerBand=+$('triggerBand').value||null;
+  before();state[overview?'reviewBand':'triggerBand']=+$('triggerBand').value||null;
+  if(pin?.tab)pin=null;
   if(pin?.group==='peak')pin=null;
   changed();
 };
@@ -135,7 +159,7 @@ $('file').onchange=async e=>{
   try{let raw=JSON.parse(await e.target.files[0].text());
     if(raw.format==='stts-reaction-rules')raw=importPatch(raw,state,special);
     const s=loadPlans(raw,styles,cry);if(!s)throw Error();
-    before();state=s;fresh();
+    before();state=upgradeNames(s);fresh();
   }catch{alert('設定を読み込めませんでした。このページから書き出した JSON を選択してください。')}
   e.target.value='';
 };
@@ -143,7 +167,7 @@ $('help').onclick=()=>document.querySelector('dialog').showModal();
 $('csv').onclick=()=>{
   const csv=[['現行行','場面','条件','日本語','レビュー輪郭',plan().name,'枠','判定ルール',base().name,'比較枠','シミュレーション状態','絶頂の元の被快感','点滅基準','共通強さ'],
     ...visible.map(({r,f,a,b})=>[r.row,r.event,summary(r,f),r.text,previous(r),cry[a.cry],styles[a.bubble]??'なし',
-      a.fixed?'専用枠':plan().contour[a.contour]?.name??'通常',cry[b.cry],styles[b.bubble]??'なし',scene(),f.triggerBand??'',f.base??'',f.level])];
+      a.fixed?'専用枠':ruleName(plan().contour[a.contour])??'通常',cry[b.cry],styles[b.bubble]??'なし',scene(),f.triggerBand??'',f.base??'',f.level])];
   saveCsv('吹き出し比較.csv',csv);
 };
 function saveCsv(filename,csv){
@@ -203,7 +227,7 @@ async function setup(){
 const nameOf=b=>styles[b]??'未配置';
 function show(force=false,play=false){
   if(playing)stopSequence(false);
-  const item=results.find(o=>o.r.id===selected);
+  const item=visible.find(o=>o.r.id===selected);
   if(!item)return;
   const {r,a,b,f}=item,tryOn=$('try').value;
   const cards=[r.fixed?['本体の設定',r.fixed.bubble,r.fixed.cry]:[r.review?'前回の輪郭':'未評価・標準見本',a.bubble,r.review??'normal'],[plan().name,a.bubble,a.cry],[base().name,b.bubble,b.cry]];
@@ -289,6 +313,7 @@ $('sequence').onclick=()=>playing?stopSequence():startSequence();
 
 $('play').onclick=()=>show(true,true);
 $('seed').onclick=()=>{
+  pin?.redrawn?.add(selected);
   // Use one random draw for both plans to keep identical pools comparable.
   rerolls.set(selected,{draw:Math.random(),seed:(rerolls.get(selected)?.seed??41)+1});
   $('try').value='';
@@ -299,30 +324,41 @@ $('try').innerHTML=opts({'':'自動',...styles});$('try').onchange=()=>{show();m
 function summary(r,f){
   if(r.category)return [r.category,r.gag&&!r.requirement?'Gagged':'',f.mode,r.requirement||r.condition].filter(Boolean).join(' · ');
   return [r.state==='HP0直前'||r.state==='渇望解除'?'絶頂（回数不問）':r.event,actingLabel(r,f.conditions),r.band?bands[r.band]:r.flash===0?'一括':r.flash?'点滅'+r.flash+'回':'',f.mode,
-    r.gag?'Gagged':'',r.state==='一般'?'':r.state,r.limited?'未発動限定':''].filter(Boolean).join(' · ');
+    r.sharedMouth?'口の状態を問わない':r.gag?'Gagged':'',r.state==='一般'?'':r.state,f.limited==='なし'?'':restrictionLabels[f.limited],
+    f.outcome&&!f.conditions.includes(f.outcome)?f.outcome+(r.bothOutcomes?'の例（未到達でも候補）':''):''].filter(Boolean).join(' · ');
 }
 $('filter').innerHTML=opts({new:'未評価・追加分',edited:'改稿分',miss:'レビューと差あり',all:'すべて',same:'一致のみ',changed:'案同士で輪郭が違う',style:'案同士で枠が違う',better:'編集案だけ一致',worse:'比較案だけ一致'});
 $('filter').value='all';
 $('event').innerHTML=opts({'':'全場面',...named(fields.event[1])});
 $('mode').innerHTML=opts({'':'台詞・思考',...named(fields.mode[1])});
 $('old').innerHTML=opts({'':'前回の輪郭',...cry});$('current').innerHTML=opts({'':'編集中の輪郭',...cry});
+function compareLine(r,f,previewStyle){
+  let draw=rerolls.get(r.id)?.draw;
+  if(previewStyle!=null){
+    const {pool}=classify(plan(),f);
+    const i=pool.indexOf(plan().style[previewStyle].out);
+    if(i>=0)draw=(i+.5)/pool.length;
+  }
+  return {r,f,a:classify(plan(),f,draw),b:classify(base(),f,draw)};
+}
 function recalc(){
   $('progression').innerHTML=peakLabels.map((name,i)=>{
-    const base=strength('peak',i+1),level=peakStrength(base,state.triggerBand);
+    const base=strength('peak',i+1),level=peakStrength(base,rankForView());
     return '<span>'+name+' <b class="'+(level>base?'raised':'')+'">'+level+'</b></span>';
   }).join(' → ');
   syncSimulation();
   const active=scene();
   const rows=isSpecial()?special.filter(r=>!category||r.category===category):overview?data:
     candidates(data,simulation(),{rank:state.triggerBand,source:currentSource(),outcome:outcome()});
-  results=rows.map(r=>{
-    const f=features(r,active,state.triggerBand),draw=rerolls.get(r.id)?.draw;
-    return {r,f,a:classify(plan(),f,draw),b:classify(base(),f,draw)};
+  results=rows.map((r,i)=>{
+    const current=r.event==='連続絶頂'?active.filter(x=>x!=='我慢値あり'):active;
+    const f=rows===data?(state.reviewBand?registeredFeatures(r,state.reviewBand):registrations[i]):features(r,current,state.triggerBand);
+    return compareLine(r,f);
   });
   const reviewed=results.filter(o=>o.r.review);
   const score=k=>reviewed.filter(o=>o.r.review===o[k].cry).length;
   $('score').textContent=(isSpecial()?'専用枠 ':overview?'全台詞 ':'抽選候補 ')+results.length+'件';
-  $('score').title=isSpecial()?'現在の分類の台詞数':overview?'状態条件を外した全定義':'状態と場面で抽選できる定義数。右下の検索・絞り込み前の件数です。';
+  $('score').title=isSpecial()?'現在の分類の台詞数':overview?'台詞ごとの登録条件で判定した全定義':'状態と場面で抽選できる定義数。右下の検索・絞り込み前の件数です。';
   $('otherScore').textContent=isSpecial()?'変更 '+Object.keys(plan().special??{}).length+' / '+special.length+'件':
     reviewed.length?'レビュー一致　編集 '+score('a')+' ／ 比較 '+score('b')+'　対象 '+reviewed.length+'件':'';
   $('sources').textContent='本体の台詞 '+data.length+'件（前回レビュー '+data.filter(r=>r.review).length+'件）。枠指定あり '+special.length+'件にはHP0直前の台詞も含みます。';
@@ -336,13 +372,22 @@ function usesLevel(f,a,k,i){
 }
 function renderRows(reset=false){
   const q=$('query').value.toLowerCase().trim();
-  visible=results.filter(({r,f,a,b})=>{
+  const examples=pin?.tab||catalogExample?results.flatMap(entry=>{
+    const {r,f}=entry;
+    if(pin?.tab){
+      const match=ruleExamples(plan(),pin.tab,f).get(pin.i);
+      return match?[compareLine(r,match,pin.tab==='style'&&!pin.redrawn.has(r.id)?pin.i:null)]:[];
+    }
+    const match=catalogExample.id===r.id&&f.registrations?.[catalogExample.index];
+    return [match?compareLine(r,match):entry];
+  }):results;
+  visible=examples.filter(({r,f,a,b})=>{
     const same=r.review===a.cry,sameB=r.review===b.cry;
     const filter={new:!r.review,edited:r.revised,miss:r.review&&!same,same,all:true,changed:a.cry!==b.cry,style:a.bubble!==b.bubble,better:same&&!sameB,worse:!same&&sameB};
     if(!filter[$('filter').value]||$('event').value&&r.event!==$('event').value||$('mode').value&&f.mode!==$('mode').value
         ||$('old').value&&r.review!==$('old').value||$('current').value&&a.cry!==$('current').value)return false;
-    if(pin&&(pin.group?!usesLevel(f,a,pin.group,pin.i):a[pin.tab]!==pin.i))return false;
-    return !q||[r.text,r.row,summary(r,f),nameOf(a.bubble),nameOf(b.bubble),plan().contour[a.contour]?.name,plan().style[a.style]?.name]
+    if(pin?.group&&!usesLevel(f,a,pin.group,pin.i))return false;
+    return !q||[r.text,r.row,summary(r,f),nameOf(a.bubble),nameOf(b.bubble),ruleName(plan().contour[a.contour]),ruleName(plan().style[a.style])]
       .join(' ').toLowerCase().includes(q);
   });
   $('count').textContent=visible.length+'件'+(pin?'・'+(pin.group?groups[pin.group]+' 強さ':pin.tab==='style'?'枠':'輪郭')+' '+strength(pin.group,pin.i+1):'');
@@ -356,14 +401,15 @@ function renderRows(reset=false){
 }
 function selectLine(id,reveal=true){
   selected=id;
-  const item=results.find(o=>o.r.id===id);
+  const item=visible.find(o=>o.r.id===id);
   for(const key of ['play','seed','prev','next'])$(key).disabled=!item;
   if(!item){
     stopSequence(false);cancelAnimationFrame(frame);drawId='';
+    const unreachable=!overview&&!isSpecial()&&simulation().armed&&outcome()==='below'&&state.triggerBand>=5;
     $('stages').innerHTML='<div class="empty">'+(silent()?'台詞なし':'該当なし')+'</div>';
     $('detail').innerHTML=silent()?'HP0後は最初の絶頂時だけ無言の思考を表示します。失神中の立ち絵も同じ無言反応です。 '+
       btn('jump','無言反応を見る','data-tab="special" data-index="'+special.find(r=>r.scope==='SILENT_REACTION').id+'"')+
-      (scene().includes('失神')?'':btn('fatal','HP0直前に切り替える')):'絞り込みを解除するか、場面を変更してください。';
+      (scene().includes('失神')?'':btn('fatal','HP0直前に切り替える')):unreachable?'ランク5以上は必ず上限に達します。未発動の確認にはランク1～4を選んでください。':'絞り込みを解除するか、場面を変更してください。';
     mark();if(isSpecial())editor();return;
   }
   const {r,f,a}=item;
@@ -375,7 +421,7 @@ function selectLine(id,reveal=true){
     const box=$('scroll').getBoundingClientRect(),rect=tr.getBoundingClientRect();
     if(rect.top<box.top+38||rect.bottom>box.bottom)$('scroll').scrollTop+=rect.top-box.top-box.height/2;
   }
-  const link=(k,label,otherwise)=>btn('jump',label+'　'+(a[k]<0?otherwise:esc(plan()[k][a[k]].name)),'data-tab="'+k+'" data-index="'+a[k]+'"');
+  const link=(k,label,otherwise)=>btn('jump',label+'　'+(a[k]<0?otherwise:esc(ruleName(plan()[k][a[k]]))),'data-tab="'+k+'" data-index="'+a[k]+'"');
   const group=f.event==='被快感'?'ep':'peak';
   const intensity=group==='ep'?'強さ '+f.level+' / 7':'被快感 '+(f.triggerBand??'指定なし')+'・点滅基準 '+f.base+' → 共通強さ '+f.level;
   if(r.fixed){
@@ -397,7 +443,7 @@ $('rows').onclick=e=>{const row=e.target.closest('[data-id]');if(row)selectLine(
 for(const k of ['filter','query','event','mode','old','current'])$(k).oninput=()=>renderRows(true);
 function clearFilters(){
   for(const k of ['query','event','mode','old','current'])$(k).value='';
-  $('filter').value='all';pin=null;
+  $('filter').value='all';pin=catalogExample=null;
 }
 $('clear').onclick=()=>{clearFilters();renderRows(true)};
 const moveButtons=(i,total)=>btn('up','↑',i?'':'disabled')+btn('down','↓',i<total-1?'':'disabled');
@@ -435,7 +481,7 @@ function palette(){
     '<p>左からドラッグして何段階にでも追加。段の間は移動、Ctrl を押しながらならコピー。× はその段からだけ外します。</p>'+
     '<p>「枠の条件」が優先。各段の「以上」は強い側、「以下」は弱い側の空き段にも使います。件数を押すとその強さの台詞を確認できます。</p>';
   const labels=k==='ep'?bands.slice(1):peakLabels.map((_,i)=>peakLabels.filter((label,j)=>
-    peakStrength(strength(k,j+1),state.triggerBand)===strength(k,i+1)).join('・')||'今回の対象外');
+    peakStrength(strength(k,j+1),rankForView())===strength(k,i+1)).join('・')||'今回の対象外');
   const bank=plan()[k].map(id=>'<button data-act="try" draggable="true" data-source="bank" data-style="'+id+
     '" title="ドラッグで追加、クリックで試着">'+thumb(id)+styles[id]+'</button>').join('');
   return '<div class="board"><div class="bank"><h3>採用枠から追加</h3>'+(bank||'「採用する枠」で'+groups[k]+'にチェックを入れてください。')+
@@ -455,26 +501,68 @@ function palette(){
     }).join('')+'</div></div>';
 }
 const fieldOpts=Object.fromEntries(Object.entries(fields).map(([k,[label]])=>[k,label]));
-function conditionOptions(field,selected){
-  if(field==='scenario'){
-    const valid=fields.scenario[1].filter(v=>!['HP 0','失神'].includes(v)||v===selected);
-    return opts(Object.fromEntries(valid.map(v=>[v,conditionLabel(field,v)])),selected);
-  }
-  if(field!=='state')return opts(Object.fromEntries(fields[field][1].map(v=>[v,conditionLabel(field,v)])),selected);
-  return Object.entries(conditionGroups).map(([label,values])=>{
-    const choices=Object.fromEntries(values.map(v=>[v,conditionLabel(field,v)]));
-    return '<optgroup label="'+esc(label)+'">'+opts(choices,selected)+'</optgroup>';
+function conditionOptions(field,op,value,j){
+  const selected=choicesOf(value),def=fields[field][1],numeric=typeof def==='number';
+  const options=numeric?Array.from({length:def+1},(_,i)=>i):def;
+  const groups=field==='state'?conditionGroups:{'':options};
+  const body=Object.entries(groups).map(([title,values])=>{
+    const items=values.filter(v=>field!=='scenario'||!['HP 0','失神'].includes(v)||selected.includes(v));
+    return (title?'<b>'+esc(title)+'</b>':'')+items.map(v=>{
+      const checked=selected.includes(v);
+      return '<div class="choiceItem"><label><input data-key="choice" type="checkbox" value="'+esc(v)+'" '+
+        (checked?'checked ':'')+(checked&&selected.length===1?'disabled':'')+'>'+esc(conditionLabel(field,v))+'</label>'+
+        btn('only','のみ','title="この値だけを選択"')+'</div>';
+    }).join('');
   }).join('');
+  return '<div id="choices-'+j+'" class="choiceBox" hidden><div class="row"><small>'+
+    (op==='!='?'選択した値をすべて除外':'いずれかに一致（OR）')+' ・ 1つ以上選択</small><span class="grow"></span>'+
+    btn('choices','閉じる')+'</div><div class="choiceGrid'+(numeric?' numbers':'')+'">'+body+'</div></div>';
 }
 function condition([field,op,v],j){
   const def=fields[field][1],numeric=typeof def==='number';
-  return '<div class="condition" data-j="'+j+'"><select data-key="field" aria-label="条件" title="'+esc(fields[field][0])+'">'+opts(fieldOpts,field)+'</select>'+
+  const multiple=Array.isArray(def)||numeric&&['=','!='].includes(op);
+  return '<div data-j="'+j+'"><div class="condition"><select data-key="field" aria-label="条件" title="'+esc(fields[field][0])+'">'+opts(fieldOpts,field)+'</select>'+
+    (field==='limited'?restrictionSelect(op,v)+btn('delCond','×','title="条件を外す"')+'</div></div>':
     '<select data-key="op" aria-label="判定">'+opts(numeric?operations:field==='contains'?{'=':'含む','!=':'含まない'}:{'=':'一致','!=':'以外'},op)+'</select>'+
-    (Array.isArray(def)?'<select data-key="value" aria-label="条件の値">'+conditionOptions(field,v)+'</select>':
-      '<input data-key="value" '+(numeric?'type="number" min="0" max="'+def+'"':'placeholder="語を読点で区切る"')+' value="'+esc(v)+'">')+btn('delCond','×','title="条件を外す"')+'</div>';
+    (multiple?btn('choices',esc(choiceLabel(field,v)),'class="choiceLabel" aria-expanded="false" aria-controls="choices-'+j+'" title="クリックで複数選択"'):
+      '<input data-key="value" '+(numeric?'type="number" min="0" max="'+def+'"':'placeholder="語を読点で区切る"')+' value="'+esc(v)+'">')+btn('delCond','×','title="条件を外す"')+'</div>'+
+    (multiple?conditionOptions(field,op,v,j):'')+'</div>');
+}
+function restrictionSelect(op,v){
+  const value=restrictionValue(['limited',op,v]);
+  const items=Object.fromEntries(['発動限定','あり','共通','なし',value].map(key=>[key,restrictionLabels[key]]));
+  return '<select data-key="restriction" class="flex" aria-label="イキ我慢の台詞制限">'+opts(items,value)+'</select>';
+}
+function toggleChoices(row,open){
+  row.querySelector('.choiceBox').hidden=!open;
+  row.querySelector('.choiceLabel').setAttribute('aria-expanded',String(open));
+}
+function updateChoices(row,only){
+  const inputs=[...row.querySelectorAll('[data-key="choice"]')];
+  if(only)for(const input of inputs)input.checked=input===only;
+  const rule=plan()[tab][+row.closest('[data-i]').dataset.i];
+  const test=rule.when[+row.dataset.j];
+  const selected=inputs.filter(t=>t.checked).map(t=>typeof fields[test[0]][1]==='number'?+t.value:t.value);
+  if(!selected.length)return;
+  for(const input of inputs)input.disabled=selected.length===1&&input.checked;
+  test[2]=selected.length===1?selected[0]:selected;
+  row.querySelector('.choiceLabel').textContent=choiceLabel(test[0],test[2]);
+  updateTitle(row.closest('.rule'),rule);
+  changed(false);
+}
+function conflictHint(rule){
+  const names=contradictoryFields(rule).map(k=>fields[k][0]);
+  return names.length?'「'+names.join('」「')+'」に該当する値がありません。「または」にする場合は、1行で複数選択し、重複する行を削除してください。':'';
+}
+function updateTitle(row,rule){
+  const label=row.querySelector('.label');
+  label.title=ruleName(rule);
+  label.textContent=(+row.dataset.i+1)+'. '+label.title;
+  row.querySelector('[data-key="name"]').placeholder=conditionTitle(rule);
+  row.querySelector('.conflictHint').textContent=conflictHint(rule);
 }
 function describe(r,html=true){
-  const description=r.when.map(([k,o,v])=>fields[k][0]+(o==='='?' ':o==='!='?' ≠ ':o)+conditionLabel(k,v)).join(' ＋ ')||'常に一致';
+  const description=conditionTitle(r);
   return html?esc(description):description;
 }
 function stylePicker(id){
@@ -545,16 +633,20 @@ function bindStylePicker(rule,update){
 }
 function editRule(r){
   const style=tab==='style';
-  const name='<input aria-label="ルール名" data-key="name" class="flex" value="'+esc(r.name)+'">';
+  const name='<input aria-label="ルール名（空欄で自動表示）" title="空欄のときは設定した条件を表示します" placeholder="'+esc(conditionTitle(r))+'" data-key="name" class="flex" value="'+esc(r.name)+'">';
   const output=style?stylePicker(r.out):'<select aria-label="輪郭" data-key="out">'+opts(cry,r.out)+'</select>';
   const header=style?'<div class="styleChoice">'+name+output+
     '<div class="styleSample" role="img" aria-label="'+esc(styles[r.out])+'の台詞見本">'+thumb(r.out)+'</div></div>':
     '<div class="row">'+name+output+'</div>';
   return '<div class="editBody">'+header+
+    (r.when.length?'<p class="scenarioHint">同じ行の複数選択は「または」、行と行は「かつ」です。</p>':'')+
     r.when.map(condition).join('')+
-    (r.when.some(([key,,value])=>key==='scenario'&&['HP 0','失神'].includes(value))?'<p class="scenarioHint">旧設定です。HP0後・失神中には抽選がないため、一致する台詞はありません。無言の枠は専用枠タブで変更できます。</p>':'')+
-    (r.when.some(([key])=>key==='scenario')?'<p class="scenarioHint">「プレイヤーの状態」を複数追加するとすべてが有効な場合に一致します。HP0直前は「特殊なセリフの専用枠」で編集します。</p>':'')+
-    '<div class="row">'+btn('addCond','＋ 条件を追加')+btn('copy','直下に複製','title="選択中のルールだけをすぐ下にコピーします。条件や順番を変更してください。"')+btn('delete','ルール削除')+'<div class="grow"></div>'+btn('expand','閉じる')+'</div></div>';
+    '<p role="status" class="conflictHint">'+esc(conflictHint(r))+'</p>'+
+    (r.when.some(([key,,value])=>key==='scenario'&&choicesOf(value).some(v=>['HP 0','失神'].includes(v)))?'<p class="scenarioHint">旧設定です。HP0後・失神中には抽選がないため、一致する台詞はありません。無言の枠は専用枠タブで変更できます。</p>':'')+
+    (r.when.some(([key])=>key==='scenario')?'<p class="scenarioHint">寄生ありは通常・媚毒のV/A合計が1以上（以外は0）。侵襲は寄生あり、またはV/A/Mの挿入・侵入中。我慢中はイキ我慢の発動待ちです。</p>':'')+
+    (r.when.some(([key])=>key==='outcome')?'<p class="scenarioHint">「イキ我慢未発動」は我慢中に快感値を受け、上限に届かなかった時だけです。非絶頂には発動・未発動の両方、絶頂には我慢解放絶頂を含みます。専用の条件を上に置くと優先できます。</p>':'')+
+    (r.when.some(([key])=>key==='limited')?'<p class="scenarioHint">台詞の登録条件を選びます。発動・未発動の両方で使える我慢台詞も含めて判定する場合は「絶頂関連」で結果を指定します。</p>':'')+
+    '<div class="row">'+btn('addCond','＋ 条件を追加')+btn('copy','直下に複製',tab==='style'?'title="複製後に枠だけを変えると抽選になります"':'title="選択中のルールだけをすぐ下にコピーします"')+btn('delete','ルール削除')+'<div class="grow"></div>'+btn('expand','閉じる')+'</div></div>';
 }
 function specialEditor(){
   const item=results.find(o=>o.r.id===selected);
@@ -602,14 +694,14 @@ function editor(){
     $('editor').querySelectorAll('.bank,.buckets').forEach((el,i)=>el.scrollTop=scroll[i]);
   }else{
     $('intro').innerHTML=(tab==='style'?'色や装飾を決めます。未採用の枠は飛ばし、一致しなければ強さの配置を使います。':'叫び・ふにゃなど線の形を決めます。一致しなければ通常の台詞・思考です。')+
-      '<p>上から全条件を満たした最初のルールが有効です。名前で編集、⠿ で移動、件数で絞り込み。複製は同じルールを直下に追加します。</p>'+
-      '<p>「台詞の条件」でイキ地獄や快楽渇望などを選べます。候補表示では今回の抽選先、全台詞では各台詞の登録先すべてで判定します。</p>'+
+      '<p>最初の一致を優先。'+(tab==='style'?'同じ条件を「直下に複製」して枠だけ変えると、連続する候補から等確率で抽選します。':'')+'名前で編集、⠿ で移動、件数で絞り込み。</p>'+
+      '<p>数字は全'+data.length+'件のうち、このルールが使われうる台詞数です。登録先ごとに判定し、同じ台詞は各ルールに最大1件ずつ数えます。専用枠は除外します。</p>'+
       '<div class="row">'+btn('add','＋ 先頭にルールを追加')+btn('allOn','全て有効')+btn('allOff','全て無効')+'</div>';
     $('editor').innerHTML=plan()[tab].map((r,i)=>
     '<div class="rule '+(r.enabled?'':'off')+'" data-group="'+tab+'" data-i="'+i+'"><div class="ruleHead">'+handle+
       '<input type="checkbox" aria-label="使用" data-key="enabled" '+(r.enabled?'checked':'')+'>'+
-      btn('expand',esc((i+1)+'. '+r.name),'class="label" title="'+esc(r.name)+'"')+chip(r.out,tab)+btn('pin','0','class="score" title="該当行を表示"')+moveButtons(i,plan()[tab].length)+'</div>'+
-      (expanded===i?editRule(r):'<div class="ruleText" data-act="expand">'+describe(r)+'</div>')+'</div>').join('');
+      btn('expand',esc((i+1)+'. '+ruleName(r)),'class="label" title="'+esc(ruleName(r))+'"')+chip(r.out,tab)+btn('pin','0','class="score" title="該当行を表示"')+moveButtons(i,plan()[tab].length)+'</div>'+
+      (expanded===i?editRule(r):r.name.trim()?'<div class="ruleText" data-act="expand">'+describe(r)+'</div>':'')+'</div>').join('');
   }
   if(tab==='palette'||tab==='style'&&expanded!==null)mountThumbs();
   if(tab==='style'&&expanded!==null)bindStylePicker(plan().style[expanded]);
@@ -617,13 +709,14 @@ function editor(){
 }
 function mark(){
   if(isSpecial())return;
-  const r=results.find(o=>o.r.id===selected);
+  const r=visible.find(o=>o.r.id===selected);
   document.querySelectorAll('#editor [data-style]').forEach(el=>el.classList.toggle('hit',el.dataset.style===($('try').value||r?.a.bubble)));
   if(tab==='palette')return;
-  const totals=Array(plan()[tab].length).fill(0);
-  for(const x of results)if(x.a[tab]>=0)totals[x.a[tab]]++;
+  const totals=globalTotals(tab);
+  const lotteries=tab==='style'?lotteryIndices(plan()):null;
   document.querySelectorAll('#editor .rule').forEach((el,i)=>{
     el.querySelector('.score').textContent=totals[i];el.classList.toggle('hit',i===r?.a[tab]);
+    el.classList.toggle('lottery',!!lotteries?.has(i));
   });
 }
 function jump(k,i=null){
@@ -658,7 +751,7 @@ $('detail').onclick=e=>{
   if(!k)return;
   if(+index>=0)return jump(k,+index);
   if(k==='contour')return jump(k);
-  const {f,a}=results.find(o=>o.r.id===selected);
+  const {f,a}=visible.find(o=>o.r.id===selected);
   rankKey=f.event==='被快感'?'ep':'peak';paletteMode='rank';jump('palette');
   pane.querySelector('[data-slot="'+((a.source??placementLevel(f))-1)+'"]').scrollIntoView({block:'nearest'});
 };
@@ -672,8 +765,9 @@ function move(k,i,to){
     return;
   }
   if(i===to||to<0||to>=plan()[k].length)return;
-  before();const list=plan()[k],open=list[expanded];
-  list.splice(to,0,...list.splice(i,1));pin=null;
+  before();const list=plan()[k],open=list[expanded],pinned=pin?.tab===k&&list[pin.i];
+  list.splice(to,0,...list.splice(i,1));
+  if(pinned)pin.i=list.indexOf(pinned);
   if(k===tab)expanded=open?list.indexOf(open):null;
   changed();
 }
@@ -681,6 +775,16 @@ for(const k of ['intro','editor'])$(k).onclick=e=>{
   const action=e.target.closest('[data-act]')?.dataset.act;
   if(!action)return;
   const el=e.target.closest('[data-i]'),i=Number(el?.dataset.i),list=plan()[tab];
+  if(action==='choices'||action==='only'){
+    const row=e.target.closest('[data-j]');
+    const open=action==='choices'&&row.querySelector('.choiceBox').hidden;
+    if(action==='only'){
+      before();updateChoices(row,e.target.closest('.choiceItem').querySelector('input'));
+    }
+    toggleChoices(row,open);
+    if(!open)row.querySelector('.choiceLabel').focus({preventScroll:true});
+    return;
+  }
   if(action==='try'){
     const id=e.target.closest('[data-style]').dataset.style;
     $('try').value=$('try').value===id?'':id;show();mark();return;
@@ -718,18 +822,24 @@ for(const k of ['intro','editor'])$(k).onclick=e=>{
   }
   if(action==='up'||action==='down'){move(el.dataset.group,i,i+(action==='up'?-1:1));return}
   if(action==='use'||action==='rank'){paletteMode=action;jump('palette');return}
-  if(action==='pin'){clearFilters();pin={tab,i};renderRows(true);return}
-  before();pin=null;
+  if(action==='pin'){
+    clearFilters();pin={tab,i,redrawn:new Set()};overview=true;state.reviewBand=null;
+    $('try').value='';$('scroll').scrollTop=0;
+    recalc();return;
+  }
+  before();
+  const pinned=pin?.tab===tab&&list[pin.i];
   switch(action){
     case 'add':
-      list.unshift({name:'新しいルール',enabled:true,out:tab==='style'?'honey':'loose',when:[['contains','=','']]});
+      list.unshift({name:'',enabled:true,out:tab==='style'?'honey':'loose',when:[['contains','=','']]});
       expanded=0;$('editor').scrollTop=0;break;
-    case 'copy':list.splice(i+1,0,structuredClone(list[i]));expanded=i+1;break;
+    case 'copy':list.splice(i+1,0,{...structuredClone(list[i]),name:''});expanded=i+1;break;
     case 'delete':list.splice(i,1);expanded=null;break;
     case 'delCond':list[i].when.splice(+e.target.closest('[data-j]').dataset.j,1);break;
     case 'addCond':list[i].when.push(['event','=','被快感']);break;
     case 'allOff':case 'allOn':for(const r of list)r.enabled=action==='allOn';break;
   }
+  if(pinned)pin=list.includes(pinned)?{...pin,i:list.indexOf(pinned)}:null;
   changed();
 };
 const pane=$('editor');
@@ -739,6 +849,7 @@ pane.oninput=e=>{
   if(!rank&&!k)return;
   if(editTarget!==t||t.type==='checkbox'||t.tagName==='SELECT')before();
   editTarget=t;
+  if(k==='choice'){updateChoices(t.closest('[data-j]'));return}
   if(rank){
     const order=plan()[rank],id=t.closest('[data-style]').dataset.style;
     if(t.checked)order.push(id);else order.splice(order.indexOf(id),1);
@@ -752,13 +863,20 @@ pane.oninput=e=>{
     if(k==='field'){
       const choices=fields[t.value][1];
       test.splice(0,3,t.value,typeof choices==='number'?'>=':'=',Array.isArray(choices)?choices[0]:choices?1:'');
-    }else if(k==='op')test[1]=t.value;
+    }else if(k==='restriction'){
+      test[1]=t.value==='none'?'!=':'=';
+      test[2]=['none','all'].includes(t.value)?['あり','なし']:t.value;
+    }else if(k==='op'){
+      test[1]=t.value;
+      if(Array.isArray(test[2])&&['>=','<='].includes(t.value))
+        test[2]=t.value==='>='?Math.min(...test[2]):Math.max(...test[2]);
+    }
     else if(t.type==='number'){
       if(t.value==='')return;
       test[2]=Math.max(0,Math.min(+t.max,Math.round(+t.value)));t.value=test[2];
     }else test[2]=t.value;
   }
-  if(k==='name')t.closest('.rule').querySelector('.label').textContent=(+t.closest('.rule').dataset.i+1)+'. '+t.value;
+  if(editing)updateTitle(t.closest('.rule'),rule);
   changed(!editing);
 };
 pane.onchange=e=>{if(e.target.type==='number'&&e.target.value==='')editor()};
@@ -806,19 +924,20 @@ pane.ondrop=e=>{
 pane.ondragend=finishDrag;
 function catalogGroups(){
   const side=$('side').value;
-  return breakdown(results,side==='b'?base():plan(),side);
+  return breakdown(results,side==='b'?base():plan(),side,compareLine);
 }
 function renderCatalog(){
   const groups=catalogGroups(),side=$('side').value;
-  $('catalogTitle').textContent='編集中　'+plan().name+'　／　比較　'+base().name+'　｜　元の被快感 '+(state.triggerBand??'指定なし')+'　シミュレーション状態 '+scene();
+  $('catalogTitle').textContent='編集中　'+plan().name+'　／　比較　'+base().name+'　｜　元の被快感 '+(rankForView()??'指定なし')+(overview?'　全台詞の登録条件':'　シミュレーション状態 '+scene());
   $('caption').textContent=side==='source'?'本体の発生条件ごとに全'+results.length+'件を分類。台詞を押すと比較に戻ります。':
-    '全'+results.length+'件を最初に採用されたルール別に表示。単独一致は優先順や有効・無効を無視した件数です。台詞を押すと比較に戻ります。';
+    '全'+results.length+'件を登録先ごとに判定。同じ台詞が複数のルールに載ることがあります。単独一致は優先順や有効・無効を無視した件数です。';
+  const byId=new Map(results.map(({r,f})=>[r.id,f.registrations]));
   $('expandAll').textContent='すべて開く';
   $('groupList').innerHTML=groups.map(({name,items,rule,index,matches})=>
     '<details><summary>'+esc(name)+(rule?'　'+chip(rule.out)+(rule.enabled?'':'　無効'):'')+
     '　'+items.length+'件'+(rule?'　<small>単独一致 '+matches+'件</small>':'')+'</summary>'+
     (rule?'<p>'+describe(rule)+(side==='a'?btn('editRule','この条件を編集','data-index="'+index+'"'):'')+'</p>':'')+
-    items.map(({r,f,a,b})=>'<button data-row="'+r.id+'"><span><small>'+esc(summary(r,f))+' ・ 強さ '+f.level+' ・ L'+r.row+'</small><br>'+esc(r.text)+'</span>'+
+    items.map(({r,f,a,b})=>'<button data-row="'+r.id+'" data-example="'+(byId.get(r.id)?.indexOf(f)??-1)+'"><span><small>'+esc(summary(r,f))+' ・ 強さ '+f.level+' ・ L'+r.row+'</small><br>'+esc(r.text)+'</span>'+
       '<span>前回　'+previous(r)+'<br>編集　'+cry[a.cry]+'<br>比較　'+cry[b.cry]+'</span></button>').join('')+'</details>').join('');
   $('groupList').scrollTop=0;
 }
@@ -837,14 +956,16 @@ $('groupList').onclick=e=>{
   const t=e.target.closest('button');if(!t)return;
   $('catalog').close();
   if(t.dataset.row){
-    clearFilters();$('try').value='';renderRows();selectLine(+t.dataset.row);
+    clearFilters();$('try').value='';
+    if(+t.dataset.example>=0)catalogExample={id:+t.dataset.row,index:+t.dataset.example};
+    renderRows();selectLine(+t.dataset.row);
   }else jump('contour',+t.dataset.index);
 };
 $('groupCsv').onclick=()=>{
   const csv=[['分類','条件','本体の発生条件','行','台詞','種類','共通強さ','前回','編集中 '+plan().name,'採用条件','比較 '+base().name,'採用条件','元の被快感','シミュレーション状態']];
   for(const {name,rule,items} of catalogGroups())for(const {r,f,a,b} of items)csv.push([
     name,rule?describe(rule,false):'',sourceGroup({r}),r.row,r.text,f.mode,f.level,previous(r),
-    cry[a.cry],plan().contour[a.contour]?.name??'',cry[b.cry],base().contour[b.contour]?.name??'',state.triggerBand??'',scene()]);
+    cry[a.cry],ruleName(plan().contour[a.contour])??'',cry[b.cry],ruleName(base().contour[b.contour])??'',rankForView()??'',scene()]);
   saveCsv('条件別の台詞一覧.csv',csv);
 };
 syncPlans();recalc();editor();setup();

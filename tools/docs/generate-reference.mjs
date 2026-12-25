@@ -212,6 +212,7 @@ for (const file of markdown) {
     if (anchor && dest.endsWith('.md')) {
       const target = fs.readFileSync(dest, 'utf8');
       const headings = [...target.matchAll(/^#{1,6} (.+)$/gm)].map(m => m[1].toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-'));
+      for (const link of target.matchAll(/^\s*<a\s+(?:id|name)=["']([^"']+)["']\s*>/gim)) headings.push(link[1]);
       if (!headings.includes(anchor)) { console.error('Missing anchor in ' + path.relative(root, file) + ': ' + href); failed = true; }
     }
   }

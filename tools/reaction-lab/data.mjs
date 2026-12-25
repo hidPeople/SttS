@@ -90,6 +90,14 @@ export function dataset(special=dedicated()){
   const prop=(obj,key)=>obj.properties.find(p=>p.name.text===key)?.initializer;
   const rows=[];
   const oldText=new Map([
+    ['「（19、23……ぅぐ♡……次、次は……29！）」','「（19、23……次、次は……29！）」'],
+    ['「（11、13、じゅうごおっ♡……違う、17っ！）」','「（11、13、15……違う、17っ！）」'],
+    ['「（23……んっ、次いくつだっけ……！？）」','「（23……え、次いくつだっけ……！？）」'],
+    ['「（11、13、17……っ！ 17……あっ♡ 17……！）」','「（11、13、17……17……17……！）」'],
+    ['「（19、～～っ！♡ つぎ、21……違う！　もうわかんないっ……！♡）」','「（19、21……違う！　違うってば……！）」'],
+    ['「（…ああっ！♡  11、12、…んっ…13……あれ……？）」','「（11、12、13……あれ……？）」'],
+    ['「（2、3、5……ダメっ♡♡ もう一回……2、3……！）」','「（2、3、5……もう一回……2、3……！）」'],
+    ['「（……いち……に……いっぱい……もうむりぃ♡♡……）」','「（……いち……に……いっぱい……）」'],
     ['「ん……この感じヤバいっ…」','「ん……この感じっ…」'],
     ['「（ん……この感じヤバいっ…）」','「（ん……この感じっ…）」'],
     ['「（膝が…震えて…）」','「んっ……(膝が…震えて…)」'],
@@ -127,14 +135,20 @@ export function dataset(special=dedicated()){
         const tests=prop(line,'conditions')?.elements??[];
         const test=k=>tests.find(c=>prop(c.arguments[2],'valueKey')?.text===k);
         const value=c=>prop(c.arguments[2],'value').getText(source);
-        const limited=!!test('epHoldTriggered')&&value(test('epHoldTriggered'))==='false';
+        const trigger=test('epHoldTriggered');
+        const holdTrigger=trigger?value(trigger)==='true':undefined;
+        const limited=holdTrigger===false;
         const origin=test('epDamageFromCard')?'カード除外':test('epDamageFromEnemy')?
           (value(test('epDamageFromEnemy'))==='true'?'敵行動のみ':'敵行動以外'):'';
         const range=[1,7];
         for(const c of tests)if(prop(c.arguments[2],'valueKey')?.text==='epRank')range[c.arguments[1].text==='gte'?0:1]=Number(value(c));
-        const gag=opts.has('Gagged')||fatal&&text.startsWith('「（');
+        const mouth=[...conditions,...tests].find(c=>prop(c.arguments[2],'playerState')?.text==='Gagged');
+        const gag=mouth?.arguments[1].text==='has'||fatal&&text.startsWith('「（');
+        // A prior Gagged group for this rank takes precedence over unguarded lines.
+        const sharedMouth=(state==='素数'||state==='我慢')&&!mouth&&
+          !rows.some(r=>r.group!==group.pos&&r.state===state&&r.band===band&&r.gag);
         const fixed=special.find(x=>x.file==='flavorCatalog.ts'&&x.row===row&&x.text===text)?.fixed;
-        rows.push({event,text,row,band,flash,state,gag,limited,acting,epOutcome,origin,range,fixed,
+        rows.push({event,text,row,band,flash,state,gag,sharedMouth,limited,holdTrigger,acting,epOutcome,origin,range,fixed,
           group:group.pos,checks:checks(conditions),tests:checks(tests),useRole:!fatal&&!!acting});
       }
     }

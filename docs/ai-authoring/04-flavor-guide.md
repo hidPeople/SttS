@@ -147,6 +147,7 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 イキ我慢中も `amount` と `epDamagePercentOfRange` は保留分を含む補正後の全量で判定します。上限に達していて表示上の増加が0でも、正の快感値を受ければ反応します。極限疲労・飢餓の既存の専用反応が優先されます。
 
 - `epHoldArmed` は受ける直前のイキ我慢待機中、`epHoldTriggered` は今回上限に達して我慢が発動する場合にtrueです。蓄積だけ残っている場合は両方falseです。
+- イキ我慢の台詞は待機中のグループ内で、行ごとに `epHoldTriggered` を `eq true`（発動専用）または `eq false`（未発動専用）で判定します。両方で使う行ではこの条件を省きます。口の状態にかかわらず使う思考とGagged専用の候補を一緒に抽選する場合は同じグループに置き、専用行だけに `playerState` の `Gagged` 条件を付けます。
 - `epHoldCardRoll_カードID` はそのカードから直接付与されたイキ我慢の待機中だけ、被快感ごとに一つ渡す0以上1未満の乱数です。`epHoldCardRoll_countPrimes` を `lt 0.3` で判定すると、上限未到達でも発動時でも30%で「素数を数えて…」専用の候補群を使います。全段階で同じ乱数を参照します。専用候補は我慢共通候補より前に置きます。
 
 次は共通EP反応のlines内に置く1行の例です（納品はflavors全体にします）。

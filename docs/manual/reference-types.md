@@ -182,14 +182,22 @@
 | <code>effect</code> | 必須 | <code>StatusEffect</code> | StatusEffectから選ぶ初期付与状態ID。 |
 | <code>stacks</code> | 必須 | <code>number</code> |  |
 
+## QuoteActing
+
+定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
+
+<code>'torture' &#124; 'hell' &#124; 'craving' &#124; 'breathless' &#124; 'battered' &#124; 'aroused' &#124; 'general' &#124; 'common'</code>
+
 ## BattleFlavorLine
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](effects.md)
 
-関連する型: [ReactionBubble](reference-types.md#reactionbubble) / [ReactionCry](reference-types.md#reactioncry) / [LocalizedText](reference-types.md#localizedtext) / [BattleLogKind](reference-types.md#battlelogkind) / [ConditionDefinition](reference-types.md#conditiondefinition)
+関連する型: [QuoteActing](reference-types.md#quoteacting) / [ReactionBubble](reference-types.md#reactionbubble) / [ReactionCry](reference-types.md#reactioncry) / [LocalizedText](reference-types.md#localizedtext) / [BattleLogKind](reference-types.md#battlelogkind) / [ConditionDefinition](reference-types.md#conditiondefinition)
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
+| <code>acting</code> | 任意 | <code>QuoteActing[]</code> |  |
+| <code>epOutcome</code> | 任意 | <code>'peak' &#124; 'below'</code> | 未指定は両方で使う |
 | <code>bubble</code> | 任意 | <code>ReactionBubble</code> | カードホバー・立ち絵タッチの枠。引用符は台詞、丸括弧は思考。 |
 | <code>cry</code> | 任意 | <code>ReactionCry</code> |  |
 | <code>link</code> | 任意 | <code>LocalizedText</code> |  |

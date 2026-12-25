@@ -103,18 +103,24 @@ test('EP hold reactions use seven bands and a separate 30% roll tied to the gran
     return pool.map(x => x.text.ja);
   };
   const amounts = [10,20,60,90,200,300,600];
-  const primeLines = ['11、13、17、19','次は31','えっと、17','違う、17','17……17','11、12、13','素数って'];
-  const commonLines = ['まだ平気','危なかった','ここで負ける','なんとか','耐えたぞ','何も考えるな','頭、真っ白'];
+  const primeLines = ['びっくりしたぁ','……31、よしっ','ぅぐ♡','違う、17','あっ♡ 17','11、12、','素数って'];
+  const commonLines = ['よし、耐えた','危なかった','ここで負ける','なんとか','耐えたぞ','何も考えるな','頭、真っ白'];
   for (const gagged of [false,true]) {
     if (gagged) h.enemy.addStatus('IntrudedM');
     for (const [i,n] of amounts.entries()) {
       const common = react(n,undefined);
       assert.ok(common.some(s => s.includes(commonLines[i])));
+      assert.equal(common.length,[3,3,3,4,6,7,7][i]);
+      if (i>=5) {
+        assert.equal(common.filter(s=>s.startsWith('「（')).length,gagged?7:i===5?4:5);
+        assert.ok(common.some(s=>s.includes(gagged?(i===5?'脚が震えてる':'頑張ったの'):(i===5?'立って、られない':'ほめて'))));
+      }
       if (gagged) assert.ok(common.every(s => s.startsWith('「（')));
       roll = 0.299999;
       const before = rolls;
       const primes = react(n,'countPrimes');
       assert.equal(rolls, before + 1);
+      assert.equal(primes.length,[2,2,2,2,2,2,3][i]);
       assert.ok(primes.every(s => s.startsWith('「（')));
       assert.ok(primes.some(s => s.includes(primeLines[i])));
       assert.deepEqual(react(n,'strike'), common);
@@ -122,14 +128,17 @@ test('EP hold reactions use seven bands and a separate 30% roll tied to the gran
       assert.deepEqual(react(n,'countPrimes'), common);
       if (n < 100) {
         const waiting = react(n,'countPrimes',false);
-        assert.ok(waiting.length > common.length && common.every(s => waiting.includes(s)));
+        assert.equal(waiting.length,4);
+        assert.ok(common.every(s => !waiting.includes(s)));
         // The waiting lines still exist in the original band, split across acting roles.
         const ordinary = entries.filter(e => e.lines && e.conditions?.some(c => c.valueKey==='epDamagePercentOfRange' && c.value===[11,44,88,143][i]))
           .flatMap(e=>e.lines).filter(l=>l.acting).map(l=>l.text.ja);
         assert.ok(waiting.some(s => ordinary.includes(s)));
         assert.ok(common.every(s => !ordinary.includes(s)));
         roll = 0;
-        assert.deepEqual(react(n,'countPrimes',false), primes);
+        const primeWaiting=react(n,'countPrimes',false);
+        assert.equal(primeWaiting.length,[2,2,1,1][i]);
+        assert.equal(primeWaiting.filter(s=>primes.includes(s)).length,[0,1,0,1][i]);
       }
     }
   }

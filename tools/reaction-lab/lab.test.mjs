@@ -8,16 +8,52 @@ import {reactionStyles,cryNames} from '../data-editor/public/reaction-labels.js'
 const {outputFiles:[compiled]}=await build({
   absWorkingDir:fileURLToPath(here),stdin:{resolveDir:fileURLToPath(here),contents:"export * from './tools/reaction-lab/rules.mjs';export * from './tools/reaction-lab/study.mjs';export * from './tools/reaction-lab/simulation.mjs'"},define:{__PLAYER_STATES__:JSON.stringify(stateNames())},bundle:true,format:'esm',write:false
 });
-const {candidates,drawPool,player,gamePatch,importPatch,preset,valid,features,fields,classify,assignLevel,loadPlans,matches,placementLevel,sequence,breakdown,paletteOrder}=await import('data:text/javascript;base64,'+Buffer.from(compiled.contents).toString('base64'));
+const {lotteryIndices,selectOutcome,restrictionValue,contradictoryFields,registeredFeatures,ruleExamples,ruleTotals,candidates,drawPool,player,gamePatch,importPatch,preset,valid,features,fields,classify,assignLevel,loadPlans,matches,placementLevel,sequence,breakdown,paletteOrder,ruleName,upgradeNames}=await import('data:text/javascript;base64,'+Buffer.from(compiled.contents).toString('base64'));
 const rows=dataset();
 const cry={...cryNames,normal:'通常'};
+test('empty rule names follow live conditions while custom names take precedence',()=>{
+  const r={name:'',when:[['scenario','!=','HP 0']]};
+  assert.equal(ruleName(r),'状態：HP 0(以外)');
+  r.when[0]=['scenario','=','Breathless'];
+  assert.equal(ruleName(r),'状態：息も絶え絶え(一致)');
+  r.name='手入力';
+  r.when.push(['level','>=',3]);
+  assert.equal(ruleName(r),'手入力');
+  r.name='　';
+  assert.equal(ruleName(r),'状態：息も絶え絶え(一致) ＋ 共通強さ：3(以上)');
+  r.when=[['state','=','息も絶え絶え']];
+  assert.equal(ruleName(r),'台詞の条件：息も絶え絶え(一致)');
+  r.when=[];
+  assert.equal(ruleName(r),'常に一致');
+});
+test('upgrade only original A once, preserve outputs, order, other plans and later user names',()=>{
+  const a=preset(),b=preset(1),c=preset(2);
+  assert.ok(a.style.filter(r=>r.when.length===1&&r.when[0][0]==='scenario').every(r=>r.name===''));
+  a.style[0].name='旧名';
+  a.contour.unshift({name:'旧名',out:'lean',enabled:true,when:[['scenario','!=','HP 0']]});
+  const saved={plans:[a,b,c,structuredClone(a)],index:0,other:1,scene:['Breathless']};
+  const next=upgradeNames(saved);
+  assert.equal(next.plans[0].style[0].name,'');
+  assert.equal(next.plans[0].contour[0].name,'');
+  assert.deepEqual(next.plans[0].contour.slice(1),a.contour.slice(1));
+  assert.deepEqual(next.plans.slice(1),saved.plans.slice(1));
+  assert.equal(a.style[0].name,'旧名');
+  assert.equal(breakdown([],next.plans[0],'a')[0].name,'1. 状態：HP 0(以外)');
+  for(const r of rows){
+    const f=features(r,saved.scene);
+    assert.deepEqual(classify(a,f),classify(next.plans[0],f));
+  }
+  next.plans[0].style[0].name='手入力';
+  const reloaded=loadPlans(JSON.parse(JSON.stringify(next)),reactionStyles,cry);
+  assert.equal(upgradeNames(reloaded).plans[0].style[0].name,'手入力');
+});
 const score=plan=>rows.filter(r=>classify(plan,features(r)).cry===r.review).length;
 test('review matches all individual definitions and their event conditions',()=>{
   const rows=dataset().filter(r=>r.review);
   assert.deepEqual(['被快感','初回絶頂','連続絶頂'].map(e=>rows.filter(r=>r.event===e).length),[173,20,90]);
   assert.deepEqual(['normal','sharp','twitch','double','loose','waist','lean'].map(c=>rows.filter(r=>r.review===c).length),[27,40,31,14,63,53,55]);
   assert.equal(rows.filter(r=>features(r).mode==='思考').length,153);
-  assert.equal(rows.filter(r=>r.limited).length,14);
+  assert.equal(rows.filter(r=>r.limited).length,26);
   assert.equal(rows.filter(r=>r.flash===0).length,24);
   assert.equal(rows.filter(r=>r.gag).length,130);
   assert.ok(rows.every(r=>features(r).level>=1&&features(r).level<=7));
@@ -283,7 +319,7 @@ test('a shared line uses only the drawn role during playback, including fallback
 
 test('unreviewed rows and acting decisions survive the lab export',()=>{
   assert.ok(rows.filter(r=>!r.review).length>250);
-  assert.equal(rows.filter(r=>r.revised).length,6);
+  assert.equal(rows.filter(r=>r.revised).length,14);
   assert.equal(rows.filter(r=>r.origin==='カード除外').length,16);
   for (const gag of [true,false]) for(const rank of [1,2,3,4,5,6,7]){
     for(const source of ['敵行動','カード','挿入','侵入']){
@@ -374,11 +410,260 @@ test('candidate groups cover both chance branches and follow the same exclusions
         assert.equal(list.length,new Set(list.map(r=>r.id)).size);
         for(const peak of [true,false])for(const roll of [0,.9999]){
           const choice=drawPool(rows,p,{event:'被快感',rank,source,peak,random:()=>roll});
+          if(p.armed&&!peak&&rank>=5){assert.deepEqual(choice,[]);continue}
           assert.ok(choice.length&&choice.every(r=>list.some(x=>x.id===r.id)));
           if(peak&&rank<4)assert.ok(choice.every(r=>!['侵入','挿入'].includes(r.state)));
         }
         if(source==='カード')assert.ok(list.every(r=>r.origin!=='カード除外'));
         if(p.armed)assert.ok(list.every(r=>r.event==='被快感'));
+      }
+    }
+  }
+});
+
+test('rule badges and the all-lines drill-down agree independently of any active simulation',()=>{
+  const all=rows.map(r=>registeredFeatures(r));
+  for(const p of [preset(),preset(1),preset(2)]){
+    const results=all.map(f=>(f.registrations??[f]).map(entry=>classify(p,entry)));
+    for(const tab of ['style','contour']){
+      const totals=ruleTotals(p,tab,all);
+      assert.deepEqual(totals,p[tab].map((_,i)=>results.filter(group=>group.some(x=>x[tab]===i)).length));
+      for(const f of all){
+        for(const [index,example] of ruleExamples(p,tab,f)){
+          assert.equal(classify(p,example)[tab],index);
+        }
+      }
+      if(tab==='contour'){
+        const compare=(r,f)=>({r,f,a:classify(p,f)});
+        const groups=breakdown(all.map((f,i)=>compare(rows[i],f)),p,'a',compare);
+        assert.deepEqual(groups.slice(0,p.contour.length).map(g=>g.items.length),totals);
+        for(const g of groups){
+          assert.equal(new Set(g.items.map(e=>e.r.id)).size,g.items.length);
+          if(g.rule)assert.ok(g.items.every(e=>e.a.contour===g.index));
+        }
+      }
+      for(const scene of [[],['HP 0'],['満身創痍','Breathless','Gagged']]){
+        for(const r of candidates(rows,player(scene),{rank:7,source:'カード'}))classify(p,features(r,scene,7));
+        assert.deepEqual(ruleTotals(p,tab,all),totals);
+      }
+    }
+  }
+});
+test('shared rows count once per winner, obey priority and do not create fictional combinations',()=>{
+  const p=preset(),all=rows.map(r=>registeredFeatures(r));
+  const shared=rows.find(r=>r.acting?.includes('aroused')&&r.acting.includes('breathless')&&!r.fixed);
+  const f=registeredFeatures({...shared,acting:['aroused','breathless']});
+  const rule=(...values)=>({name:'',enabled:true,out:'pulse',when:values.map(v=>['scenario','=',v])});
+  p.style=[rule('Breathless','Aroused'),rule('Aroused'),rule('Breathless'),rule()];
+  assert.deepEqual(ruleTotals(p,'style',[f]),[0,1,1,0]);
+  const examples=ruleExamples(p,'style',f);
+  assert.deepEqual(examples.get(1).conditions,['興奮状態',...f.conditions.slice(2)]);
+  assert.deepEqual(examples.get(2).conditions,['息も絶え絶え',...f.conditions.slice(2)]);
+  p.style[1].out='honey';
+  assert.equal(classify(p,examples.get(1)).bubble,'honey');
+  assert.equal(classify(p,examples.get(2)).bubble,'pulse');
+  assert.deepEqual(ruleTotals({...p,style:[rule(),...p.style]},'style',[f]),[1,0,0,0,0]);
+  assert.deepEqual(ruleTotals({...p,style:[rule('Aroused'),rule('Aroused'),rule('Breathless')]},'style',[f]),[1,0,1]);
+  assert.deepEqual(ruleTotals({...p,style:[rule('Aroused'),rule('Breathless')].map((r,i)=>({...r,when:[['state','=',i?'息も絶え絶え':'興奮状態']]}))},'style',[f]),[1,1]);
+  p.style[1].enabled=false;
+  assert.deepEqual(ruleTotals(p,'style',[f]),[0,0,1,1]);
+  p.style.reverse();
+  assert.deepEqual(ruleTotals(p,'style',all),[rows.filter(r=>!r.fixed).length,0,0,0]);
+  p.ep=p.ep.filter(id=>id!=='pulse');
+  assert.deepEqual(ruleTotals(p,'style',all),[rows.filter(r=>!r.fixed&&r.event!=='被快感').length,0,0,0]);
+});
+
+test('OR within each choice, AND between rows, including the two peak events',()=>{
+  const plan=preset(),test={name:'',enabled:true,out:'pulse',when:[
+    ['scenario','=', ['連続アクメ拷問','イキ地獄']],['event','=', ['初回絶頂','連続絶頂']]
+  ]};
+  plan.style=[test];
+  plan.contour=[{...test,out:'double'}];
+  const events=['初回絶頂','連続絶頂','被快感'];
+  assert.equal(ruleName(test),'状態：連続アクメ拷問 または イキ地獄(一致) ＋ 発生場面：初回絶頂 または 連続絶頂(一致)');
+  for(const event of events)for(const state of ['連続アクメ拷問','イキ地獄','満身創痍']){
+    const line=rows.find(r=>r.event===event&&!r.fixed);
+    const f=features(line,player([state]).states);
+    const result=classify(plan,f);
+    const expected=state!=='満身創痍'&&event!=='被快感'?0:-1;
+    assert.equal(result.style,expected);
+    assert.equal(result.contour,expected);
+    assert.equal(matches(f,['event','!=',events.slice(0,2)]),event==='被快感');
+  }
+  const f=features(rows[0],['Breathless','満身創痍']);
+  for(const [key,values] of Object.entries({mode:['思考','台詞'],gag:['あり','なし'],limited:['あり','なし'],
+    scenario:['満身創痍','Aroused'],state:['挿入','侵入'],level:[2,4]})){
+    const x={...f,state:'侵入',level:4};
+    assert.ok(matches(x,[key,'=',values]));
+    assert.ok(!matches(x,[key,'!=',values]));
+  }
+  assert.ok(!matches({...f,flash:null},['flash','!=',[0,1]]));
+  assert.ok(!matches(f,['scenario','!=',['Aroused','Breathless']]));
+  assert.ok(matches(f,['scenario','!=',['Aroused','失神']]));
+  plan.style[0].when=events.slice(0,2).map(e=>['event','=',e]);
+  assert.equal(classify(plan,f).style,-1);
+  assert.deepEqual(contradictoryFields(plan.style[0]),['event']);
+  assert.deepEqual(contradictoryFields({when:[['event','=',events.slice(0,2)],['event','!=','被快感']]}),[]);
+  assert.deepEqual(contradictoryFields({when:[['scenario','=','Breathless'],['scenario','=','満身創痍']]}),[]);
+  assert.deepEqual(contradictoryFields({when:[['mode','!=',['台詞','思考']]]}),['mode']);
+});
+test('multiple choices survive both export formats and preserve per-registration priority',()=>{
+  const p=preset(),inventory=dedicated();
+  p.style.unshift({name:'',enabled:true,out:'pulse',when:[['event','=', ['初回絶頂','連続絶頂']],['state','!=',['一般時','快楽渇望']]]});
+  p.contour.unshift({name:'',enabled:true,out:'lean',when:[['flash','=',[0,1,3]],['mode','=', ['思考','台詞']]]});
+  const round=x=>JSON.parse(JSON.stringify(x));
+  const save={plans:[p,preset(1)],scene:[],index:0,other:1};
+  assert.deepEqual(loadPlans(round(save),reactionStyles,cry),save);
+  const patch=round(gamePatch(p,inventory));
+  assert.equal(patch.version,2);
+  assert.equal(gamePatch(preset(),inventory).version,1);
+  const restored=loadPlans(importPatch(patch,save,inventory),reactionStyles,cry);
+  const plan=restored.plans[restored.index];
+  assert.deepEqual(gamePatch(plan,inventory),patch);
+  const all=rows.map(r=>registeredFeatures(r));
+  for(const tab of ['style','contour']){
+    assert.deepEqual(ruleTotals(p,tab,all),ruleTotals(plan,tab,all));
+  }
+  for(const f of all)for(const reg of f.registrations??[f])assert.deepEqual(classify(plan,reg),classify(p,reg));
+  for(const invalid of [['event','=',[]],['event','=', ['初回絶頂','初回絶頂']],['scenario','=', ['Aroused','unknown']],
+    ['level','>=',[1,2]],['flash','=',[2,5]],['contains','=', ['a','b']]]){
+    const modified=round(save);
+    modified.plans[0].style[0].when=[invalid];
+    assert.equal(loadPlans(modified,reactionStyles,cry),null);
+  }
+});
+
+test('adjacent identical predicates draw once per distinct adopted frame, keeping priority and counts',()=>{
+  const p=preset(),row=rows.find(r=>r.event==='被快感'&&!r.fixed),f=features(row);
+  const when=[['event','=', ['初回絶頂','被快感']],['mode','=',f.mode]];
+  const copy=[['mode','=',f.mode],['event','=', ['被快感','初回絶頂']]];
+  const rule=(out,conditions=when,enabled=true)=>({name:out,enabled,out,when:conditions});
+  p.style=[rule('heart'),rule('pulse',copy),rule('heart'),rule('honey',when,false),
+    rule('milk'),rule('cloud',[['event','=','連続絶頂']]),rule('gasp')];
+  p.ep=p.ep.filter(id=>id!=='milk');
+  assert.deepEqual([...lotteryIndices(p)],[0,1]);
+  assert.deepEqual([...lotteryIndices({...p,peak:['heart','milk']})],[0,1,4]);
+  assert.deepEqual(classify(p,f,0).pool,['heart','pulse']);
+  assert.deepEqual([0,.499,.5,.999].map(draw=>classify(p,f,draw).style),[0,0,1,1]);
+  assert.deepEqual(ruleTotals(p,'style',[registeredFeatures(row)]),[1,1,0,0,0,0,0]);
+  p.contour=[rule('loose'),rule('sharp')];
+  assert.equal(classify(p,f,.9).cry,'loose');
+  p.ep.push('milk');
+  assert.deepEqual(classify(p,f,.75).pool,['heart','pulse','milk']);
+  assert.equal(classify(p,f,.75).style,4);
+  p.style.unshift(rule('gasp',[]));
+  assert.deepEqual(classify(p,f,.75).pool,['gasp']);
+});
+test('status families, infestation, and legacy negative restriction meanings',()=>{
+  for(const name of ['ムラムラ','火照り','快楽焦燥']){
+    const p=player([name]);
+    assert.equal(p.role,'aroused');
+    assert.ok(p.states.includes('Desire'));
+    const q=player([name,'連続絶頂']);
+    assert.equal(q.role,'breathless');
+    assert.ok(!q.states.includes('Aroused'));
+    for(const v of [name,'連続絶頂']){
+      const rule={name:'',enabled:true,out:'pulse',when:[['scenario','=',v]]};
+      assert.ok(ruleTotals({...preset(),style:[rule]},'style',rows.map(r=>registeredFeatures(r)))[0]>0);
+    }
+  }
+  assert.ok(player(['Infestation']).states.includes('Invasion'));
+  const inserted=player([],'挿入');
+  assert.ok(inserted.states.includes('Invasion')&&!inserted.states.includes('Infestation'));
+  assert.equal(restrictionValue(['limited','!=','なし']),'あり');
+  assert.equal(restrictionValue(['limited','!=','あり']),'なし');
+  assert.equal(restrictionValue(['limited','!=',['あり','なし']]),'none');
+});
+test('actual hold, non-peak, release and consecutive peaks remain distinct from line metadata',()=>{
+  const p=preset(),rules=['イキ我慢発動','我慢解放絶頂','非絶頂','絶頂'];
+  p.style=rules.map((v,i)=>({name:'',out:['heart','honey','pulse','gasp'][i],enabled:true,when:[['outcome','=',v]]}));
+  const simulate=(scene,value)=>{
+    const opts=selectOutcome(scene,value),person=player(opts.scene);
+    const pool=candidates(rows,person,{rank:2,outcome:opts.outcome});
+    assert.ok(pool.length);
+    return pool.map(r=>({r,f:features(r,person.states)}));
+  };
+  const hold=simulate([],'hold');
+  assert.ok(hold.every(({r,f})=>!r.limited&&f.event==='被快感'&&classify(p,f).style===0&&matches(f,['outcome','=','非絶頂'])));
+  const below=simulate(['イキ我慢'],'below');
+  assert.ok(below.some(({r})=>r.limited));
+  assert.ok(below.every(({f})=>classify(p,f).style===2));
+  assert.ok(simulate(['素数','我慢値あり'],'peak').every(({f})=>classify(p,f).style===3));
+  const released=simulate(['イキ我慢'],'heldPeak');
+  assert.ok(released.every(({f})=>matches(f,['outcome','=','絶頂'])&&classify(p,f).style===(f.event==='連続絶頂'?3:1)));
+  assert.deepEqual(contradictoryFields({when:[['outcome','=','絶頂'],['outcome','=','非絶頂']]}),['outcome']);
+  assert.deepEqual(contradictoryFields({when:[['outcome','=','絶頂'],['outcome','=','我慢解放絶頂']]}),[]);
+  const steps=scene=>sequence(rows,[p,p],2,scene,false,'',()=>.3);
+  assert.deepEqual(steps(['イキ我慢','我慢値あり']).map(s=>s.cards[1].bubble),['heart']);
+  const chain=steps(['我慢値あり']);
+  assert.deepEqual(chain.slice(0,3).map(s=>s.cards[1].bubble),['honey','honey','gasp']);
+  assert.ok(chain[5].f.scenario.includes('連続絶頂')&&!chain[10].f.scenario.includes('連続絶頂'));
+  assert.ok(!steps(['連続絶頂','快楽渇望']).some(s=>s.r.state==='渇望解除'));
+  assert.ok(ruleTotals(p,'style',rows.map(r=>registeredFeatures(r))).every(n=>n>0));
+});
+test('pending hold covers shared and restricted lines, but never ordinary hits or stored EP alone',()=>{
+  const test=['outcome','=','イキ我慢未発動'];
+  const p=preset();
+  p.style=['イキ我慢未発動','イキ我慢発動','非絶頂'].map((v,i)=>({
+    name:'',out:['heart','honey','pulse'][i],enabled:true,when:[['outcome','=',v]]
+  }));
+  const defs=rows.filter(r=>['我慢','素数'].includes(r.state));
+  const waiting=defs.filter(r=>!r.holdTrigger),fired=defs.filter(r=>!r.limited);
+  assert.deepEqual(ruleTotals(p,'style',defs.map(r=>registeredFeatures(r))),[waiting.length,fired.length,0]);
+  const pending=new Set(),triggered=new Set();
+  for(const extra of [[],['Gagged'],['素数'],['飢餓'],['極限疲労','Gagged']]){
+    for(const [value,index] of [['holdBelow',0],['hold',1],['plainBelow',2]]){
+      const opts=selectOutcome([...extra,'我慢値あり'],value),person=player(opts.scene);
+      const pool=candidates(rows,person,opts);
+      assert.ok(pool.length);
+      for(const r of pool){
+        const f=features(r,person.states);
+        assert.equal(matches(f,test),index===0);
+        assert.equal(matches(f,['outcome','!=',test[2]]),index!==0);
+        assert.equal(matches(f,['outcome','=',[test[2],'イキ我慢発動']]),index!==2);
+        assert.equal(classify(p,f).style,index);
+        const def=rows.find(x=>x.id===r.id);
+        assert.ok(ruleExamples(p,'style',registeredFeatures(def)).has(index));
+        if(defs.includes(def))(index===0?pending:triggered).add(def);
+      }
+    }
+  }
+  assert.deepEqual(pending,new Set(waiting));
+  assert.deepEqual(triggered,new Set(fired));
+  assert.deepEqual(contradictoryFields({when:[test,['outcome','=','イキ我慢発動']]}),['outcome']);
+});
+test('version 3 round-trip preserves adjacent frame lottery and combined state/outcome selections',()=>{
+  const p=preset(),inventory=dedicated();
+  p.style=['heart','honey'].map(out=>({name:'',enabled:true,out,when:[
+    ['outcome','=', ['イキ我慢発動','イキ我慢未発動','我慢解放絶頂']],['scenario','=', ['連続絶頂','快楽焦燥','火照り','ムラムラ','イキ我慢','我慢値あり']]
+  ]}));
+  const patch=JSON.parse(JSON.stringify(gamePatch(p,inventory)));
+  assert.equal(patch.version,3);
+  const imported=importPatch(patch,{plans:[preset()],index:0,scene:['連続絶頂','我慢値あり']},inventory);
+  const saved=loadPlans(imported,reactionStyles,cry);
+  assert.deepEqual(gamePatch(saved.plans[saved.index],inventory),patch);
+  const f=features({...rows.find(r=>r.event==='被快感'&&!r.fixed),outcome:'イキ我慢発動'},['イキ我慢']);
+  assert.deepEqual(classify(saved.plans[saved.index],f).pool,['heart','honey']);
+});
+
+test('reviewed hold pools respect the trigger, mouth conditions and prime-only additions',()=>{
+  const defs=rows.filter(r=>['我慢','素数'].includes(r.state));
+  const p=preset(),all=defs.map(r=>registeredFeatures(r));
+  p.style=['発動限定','あり','共通'].map((v,i)=>({name:'',enabled:true,out:['honey','pulse','heart'][i],when:[['limited','=',v]]}));
+  assert.deepEqual(ruleTotals(p,'style',all),[71,36,2]);
+  assert.equal(all.filter(f=>matches(f,['limited','=','なし'])).length,73);
+  const state={plans:[p,preset(1)],scene:[],index:0,other:1};
+  assert.deepEqual(loadPlans(JSON.parse(JSON.stringify(state)),reactionStyles,cry),state);
+  for(const gagged of [false,true]){
+    const person=player(gagged?['素数','Gagged']:['素数']);
+    for(const rank of [1,2,3,4,5,6,7]){
+      for(const peak of [true,false])for(const prime of [true,false]){
+        const pool=drawPool(rows,person,{event:'被快感',rank,peak,random:()=>prime ? .299999 : .3});
+        const counts=prime?(peak?[2,2,2,2,2,2,3]:[2,2,1,1]):(peak?[3,3,3,4,6,7,7]:[4,4,4,4]);
+        assert.equal(pool.length,counts[rank-1]??0);
+        assert.ok(pool.every(r=>r.state===(prime?'素数':'我慢')&&r.band===rank&&
+          (r.sharedMouth||r.gag===gagged)&&(r.holdTrigger===undefined||r.holdTrigger===peak)));
+        if(peak&&!prime&&rank>=6)assert.equal(pool.filter(r=>r.sharedMouth).length,4);
       }
     }
   }
