@@ -6,28 +6,38 @@
 <header>
  <div class="brand"><svg width="34" height="34" viewBox="0 0 40 40" fill="none"><path d="M7 30C-1 18 6 6 19 6C36 5 41 24 28 30Q22 33 15 31L6 36Z" fill="#ffa1be"/><path d="M20 26C0 14 18 10 20 16C27 7 34 17 20 26" fill="#492739"/></svg><div><small>STTS　/　REACTIONS</small><h1>吹き出し研究室</h1></div></div>
  <div class="row"><label>編集中の案　<select id="plan"></select></label><button id="clone" title="採用枠・強さ・全ルールをコピーし、元の案を比較相手にします">＋ 案を複製して編集</button><button id="undo" title="直前の設定変更を取り消します。最大40回まで">1操作戻す</button></div>
- <div class="row"><small id="saved"></small><button id="download" title="すべての案をまとめて保存します">全案をJSON保存</button><button id="upload" title="保存したJSONで全案を置き換えます">読込</button><input type="file" hidden id="file" accept=".json"><button id="help">使い方</button></div>
+ <div class="row"><small id="saved"></small><button id="patch" class="accent" title="編集中の案だけを書き出します。比較用の状態や試着は含みません">本体用JSON</button><button id="download" title="すべての案をまとめて保存します">全案をJSON保存</button><button id="upload" title="全案JSONは全置換、本体用JSONは新しい案に追加します">読込</button><input type="file" hidden id="file" accept=".json"><button id="help">使い方</button></div>
  <div class="guide">左の設定と中央の見本は「編集中の案」、右端は「比較案」です。複製するとコピーに切り替わります。ブラウザに自動保存し、ゲーム本体には反映しません。</div>
 </header>
 <main>
  <section id="edit">
   <div class="row editInfo"><b id="editing"></b><small id="planInfo"></small><button id="breakdown">条件別の台詞一覧</button></div>
-  <nav><button data-tab="palette">枠の採用・強さ</button><button data-tab="style">枠の条件</button><button data-tab="contour">輪郭の条件</button></nav>
+  <nav><button data-tab="palette">枠の採用・強さ</button><button data-tab="style">枠の条件</button><button data-tab="contour">輪郭の条件</button><button data-tab="special">特殊なセリフの専用枠</button></nav>
   <div id="intro"></div><div id="editor"></div>
   <footer class="row">案名<input id="name" aria-label="案の名前" maxlength="32"><button id="reset" title="編集中の案を A・B・C の元の設定に戻します">この案を初期化</button><button id="remove" title="編集中の案を削除します。比較のため2案は残ります">案を削除</button></footer>
  </section>
  <section id="compare">
-  <div class="row top"><strong id="score" title="前回のレビューと輪郭が一致した件数です。枠の選択は採点に含みません"></strong><span id="otherScore"></span><div class="grow"></div><label>比較案　<select id="other"></select></label><label>仮の状態　<select id="scene" title="一覧は枠・輪郭を比較し、一連再生では台詞も選びます"></select></label></div>
-  <div class="peakRank"><label>絶頂の元の被快感　<select id="triggerBand" title="初回と連続絶頂に共通の被快感ランクを仮定します。被快感の台詞は変わりません。"></select></label><span id="progression" title="被快感ランクと本来の点滅から高い方を採用。ピンクは被快感による引き上げです。"></span></div>
+  <div class="row top"><strong id="score" title="前回のレビューと輪郭が一致した件数です。枠の選択は採点に含みません"></strong><span id="otherScore"></span><div class="grow"></div><label>比較案　<select id="other"></select></label><button id="scope">全台詞を見る</button></div>
+  <div class="row simBar" id="simBar">
+    <button popovertarget="simControls" id="scene"></button>
+    <div id="simControls" popover>
+      <div class="row"><b>プレイヤーの状態</b><span class="grow"></span><button id="resetScene">状態を解除</button><button popovertarget="simControls" popovertargetaction="hide">閉じる</button></div>
+      <p>複数選択できます。台詞は本体の優先順で抽選し、枠と輪郭には有効な状態をすべて渡します。</p>
+      <div id="states"></div><p id="effective"></p>
+    </div>
+    <label>場面 <select id="outcome"><option value="both">通常の全候補</option><option value="peak">上限に到達</option><option value="below">上限未満</option><option value="fatal">HP0直前の回</option><option value="release">渇望解除の回</option></select></label>
+    <label>発生元 <select id="origin"><option>敵行動</option><option>カード</option><option>挿入</option><option>侵入</option><option>その他</option></select></label>
+    <span id="role"></span></div>
+  <div class="peakRank"><label>絶頂の元の被快感　<select id="triggerBand" title="初回と連続絶頂に共通の被快感ランクを仮定します。候補表示では被快感の台詞も絞り込みます。"></select></label><span id="progression" title="被快感ランクと本来の点滅から高い方を採用。ピンクは被快感による引き上げです。"></span></div>
   <div class="preview">
    <div id="stages"></div>
-   <div class="row toolbar"><button id="play">▶ 3列を再生</button><button id="seed" title="試着を解除し、この台詞の枠と輪郭の揺らぎ・装飾を再抽選します。条件で指定された枠は固定です">再抽選</button><button id="direction" title="プレビューの縦書きと横書きを切り替えます">縦書き</button><button id="sequence" disabled aria-pressed="false" title="被快感から一括まで。指定なしはランク5で試します。もう一度押すと停止します">▶ 一連再生</button><label title="一連再生のみ。被快感から最後まで口が塞がった状態で抽選します"><input id="gag" type="checkbox">Gagged</label><select id="origin" aria-label="一連再生の発生元" title="一連再生の発生元。挿入・侵入は一致部位への敵行動"><option>敵行動</option><option>カード</option><option>挿入</option><option>侵入</option></select><div class="grow"></div><label>枠の試着　<select id="try" title="3列を同じ枠で見比べます。自動で判定結果に戻します"></select></label></div>
+   <div class="row toolbar"><button id="play">▶ 3列を再生</button><button id="seed" title="試着を解除し、この台詞の枠と輪郭の揺らぎ・装飾を再抽選します。条件で指定された枠は固定です">再抽選</button><button id="direction" title="プレビューの縦書きと横書きを切り替えます">縦書き</button><button id="sequence" disabled aria-pressed="false" title="被快感から一括まで。指定なしはランク5で試します。もう一度押すと停止します">▶ 一連再生</button><div class="grow"></div><label>枠の試着　<select id="try" title="3列を同じ枠で見比べます。自動で判定結果に戻します"></select></label></div>
    <div id="detail"></div><div id="flow" hidden></div>
   </div>
   <div id="results">
     <div class="row filters"><select id="filter" aria-label="比較対象"></select><select id="event" aria-label="場面"></select><select id="mode" aria-label="種類"></select><input id="query" type="search" placeholder="台詞・枠・条件を検索"><button id="csv" title="絞り込んだ台詞と両案の判定を書き出します">一覧をCSV保存</button></div>
     <div class="row refine"><span id="count"></span><select id="old" aria-label="レビューの輪郭"></select><select id="current" aria-label="自動の輪郭"></select><button id="clear">絞り込み解除</button><div class="grow"></div><button id="prev" title="前の台詞">↑</button><button id="next" title="次の台詞">↓</button></div>
-    <div id="scroll"><table><thead><tr><th>場面・台詞　<small>行を押して比較</small></th><th>前回の輪郭</th><th id="activeHead"></th><th id="otherHead"></th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div id="scroll"><table><thead><tr><th>場面・台詞　<small>行を押して比較</small></th><th id="reference">前回の輪郭</th><th id="activeHead"></th><th id="otherHead"></th></tr></thead><tbody id="rows"></tbody></table></div>
   </div>
  </section>
 </main>
@@ -35,10 +45,10 @@
 <h2>本体の台詞を使って案を比較する</h2>
 <p>初期案は3種類です。A は言葉や場面を細かく見ます。B は短いルールで強さを優先し、枠は強さごとの配置だけで選びます。C は A の枠の条件を保ち、輪郭の条件を14本に絞っています。案を複製してから調整すると、元の案との違いを残せます。</p>
 <h3>一連再生</h3>
-<p>「絶頂の元の被快感」でランクを選びます。指定なしでは一連再生中だけ5です。発生元と仮の状態を選び、被快感 → 初回 → 点滅4・3・2回 → 1回を5回 → 一括の例を2回、の順で台詞を抽選します。5回目に連続絶頂、10回目に地獄となる例です。既に地獄・拷問の指定がある場合は維持します。Gaggedと発生元は一連再生にだけ使います。挿入・侵入は部位が一致した場合の25%抽選です。HP 0は枠比較用で、意識喪失・停止は模擬しません。両案で台詞と抽選用の乱数を揃えます。</p>
+<p>「絶頂の元の被快感」でランクを選びます。指定なしでは一連再生中だけ5です。発生元とシミュレーション状態を選び、被快感 → 初回 → 点滅4・3・2回 → 1回を5回 → 一括の例を2回、の順で台詞を抽選します。5回目に連続絶頂、10回目に地獄となる例です。既に地獄・拷問の指定がある場合は維持します。挿入・侵入は部位が一致した場合の25%抽選です。イキ我慢は上限到達で停止します。両案で台詞と抽選用の乱数を揃えます。</p>
 <p>同じ枠が続いた列は、先の輪郭に次の台詞を連結します。最大2つで一区切りです。「枠の試着」で固定すると連結を確実に試せます。再度押すか最後まで流すと元の台詞に戻ります。</p>
-<p>これは余韻のない状態から十分な量を受けたと仮定した比較例です。実戦の回数・時間は残りのゲージや下限、ボイスなどでも変わります。我慢・飢餓などの専用分岐は条件別一覧で確認できます。</p>
-<p>最初は「未評価・追加分」を表示します。前回の輪郭がない行は標準の見本と比較し、輪郭一致率から除外します。改稿分は元の輪郭と比較します。系統名、絶頂直前、非絶頂、カード除外などで検索できます。「すべて」に切り替えると一致した台詞も見られます。前回のレビューは輪郭だけなので、左の見本には編集中の案と同じ枠を使います。全列で同じ乱数を使用します。</p>
+<p>これは余韻のない状態から十分な量を受けたと仮定した比較例です。実戦の回数・時間は残りのゲージや下限、ボイスなどでも変わります。HP0直前と渇望解除の単独確認では、一連再生を停止します。</p>
+<p>最初は現在の状態で抽選できる候補を表示します。上限到達と未到達、確率分岐を含む候補の合計で、同じ定義は1件です。「全台詞を見る」で状態を外してレビューできます。前回の輪郭がない行は標準の見本と比較し、輪郭一致率から除外します。改稿分は元の輪郭と比較します。系統名、絶頂直前、非絶頂、カード除外などで検索できます。「すべて」に切り替えると一致した台詞も見られます。前回のレビューは輪郭だけなので、左の見本には編集中の案と同じ枠を使います。全列で同じ乱数を使用します。</p>
 <h3>1　枠を分類する</h3>
 <p>「採用する枠」で場面ごとに使う枠にチェックを入れます。色の付いた数字が登録済みの強さです。数字で追加・解除できます。チェックを外すとその場面では条件も強さも無効になります。再度チェックすると元の配置を使えます。</p>
 <p>「強さ別に配置」では被快感と絶頂を切り替え、左の見本を好きな段にドラッグします。同じ枠を複数の段に、同じ段に複数の枠を置けます。段から段へは移動、Ctrl を押しながらならコピーです。移動先に同じ枠がある場合はどちらも残します。× はその段の登録だけを外します。</p>
@@ -47,16 +57,19 @@
 <p>空き段のすぐ両側にある登録を比べ、両方が該当する場合も、どちらも該当しない場合も、近い段を使います。同じ距離なら弱い側を優先し、片側しかなければその段を使います。全段が空の場合は「枠の条件」に一致しない限り未配置です。</p>
 <p>「再抽選」は試着を解除し、選択中の台詞だけ、同じ段の候補から等確率で枠を選び直します。同じ枠が続くこともあります。条件で枠が決まるときや候補が1つのときも、輪郭の揺らぎや装飾は再抽選します。結果は一覧とCSVにも反映し、ページを読み直すと元の抽選に戻ります。</p>
 <h3>2　条件を編集する</h3>
-<p>枠と輪郭は別々に、上から最初の一致を採用します。1行の条件はすべて満たす必要があります。「含む語」では読点かカンマで語を区切ると、そのいずれかを探します。名前を押すと条件と出力先を編集できます。「直下に複製」は1ルールだけをコピーします。元の条件に一致するとコピーまで進まないため、条件や順番を変えて比べてください。条件が0件のルールは常に一致します。数字のバッジは未評価を含む全件中の採用数です。選択中の台詞に使われたルールは枠線で示します。</p>
+<p>枠と輪郭は別々に、上から最初の一致を採用します。1行の条件はすべて満たす必要があります。「含む語」では読点かカンマで語を区切ると、そのいずれかを探します。名前を押すと条件と出力先を編集できます。「直下に複製」は1ルールだけをコピーします。元の条件に一致するとコピーまで進まないため、条件や順番を変えて比べてください。条件が0件のルールは常に一致します。数字のバッジは現在の候補または全台詞に対する採用数です。選択中の台詞に使われたルールは枠線で示します。</p>
 <p>使わない枠を指定したルールは通過します。該当ルールがなければ枠は強さの段から選び、輪郭は通常形になります。被快感は受けた快感値を「実効最大EP − 快感値下限」で割った割合を使います。11・44・88・143・242・484%が各段の上限で、484%超は7です。飢餓・極限疲労の専用台詞は強さ1と仮定します。</p>
 <p>絶頂の配置は共通強さ3〜7の5段です。初回は3、点滅4・3・2・1回は順に4・5・6・7、一括は7です。短縮操作による見た目の点滅回数は使いません。</p>
 <p>「絶頂の元の被快感」は両案の絶頂台詞に共通の仮定です。台詞の定義には受けた量が記録されていないため、指定なしでは点滅基準だけを使います。指定すると、点滅基準と被快感ランクの高い方が枠と輪郭の「共通強さ」になります。例としてランク5なら 5 → 5 → 5 → 6 → 7 です。ピンクの数字は引き上げられた段階です。</p>
 <p>「被快感の段階」は従来どおり被快感の台詞専用です。絶頂の元のランクだけを条件に使うときは「絶頂の元の被快感」を選びます。空き段の補完は共通強さに影響しません。</p>
 <p>「台詞の条件」は本体の登録先です。「一致」はその条件を含む台詞、「以外」は含まない台詞です。例えば「挿入」と「快楽渇望」の一致を同じルールに追加すると、両方に該当する台詞だけに適用します。一般時は一般向けの台詞、共通は共通候補、通常枠全体（旧・一般）は状態別の候補を含む通常の抽選枠です。</p>
-<p>「仮の状態」は一覧の全行に同じ状態を重ねます。一連再生では、本体と同じ優先順で候補を探します。例えば快楽渇望の専用候補がなく興奮状態から選ばれた回は、仮の状態が快楽渇望、台詞の条件が興奮状態になります。</p>
+<p>「プレイヤーの状態」は同じルールに複数追加するとすべてを満たす場合に一致します。満身創痍とBreathlessを両方選ぶと、台詞はBreathless優先でも、満身創痍を枠の条件に使えます。抽選先と現在の状態を区別してください。全台詞のレビューでは状態指定を外します。</p>
+<p>HPが0になる回は「場面 → HP0直前の回」で確認します。HP 0はその後の状態で、台詞はありません。「特殊なセリフの専用枠」では本体が枠を指定している台詞を1件ずつ変更できます。専用枠は採用チェックや通常ルールより優先します。</p>
 <p>Gagged は分岐に明記されたものだけを「あり」とします。未発動限定は我慢がまだ発動していない時だけ選ばれる候補です。戦闘の再現や出現頻度の予測ではありません。</p>
 <h3>3　案を残す</h3>
-<p>「案を複製して編集」は全設定を引き継いだ別案を作ります。元の案を比較相手にして、差分を確認できます。ブラウザに自動保存しますが、別の環境で開くときや結果を渡すときは設定をJSONで書き出してください。JSONの読込は全案を置き換えます。前版の絶頂1～5は、配置を保ったまま共通強さ3～7で表示します。CSVは現在の絞り込み結果です。ゲームや編集ツールの下書きには影響しません。</p>
+<p>「案を複製して編集」は全設定を引き継いだ別案を作ります。元の案を比較相手にして、差分を確認できます。ブラウザに自動保存しますが、別の環境で開くときや結果を渡すときは設定をJSONで書き出してください。「本体用JSON」は編集中の案のルール・強さ・専用枠の変更分を出力します。全案の読込は全案を置き換え、本体用JSONの読込は新しい案にします。前版の絶頂1～5は、配置を保ったまま共通強さ3～7で表示します。CSVは現在の絞り込み結果です。ゲームや編集ツールの下書きには影響しません。</p>
+<h3>4　台詞や状態を追加したとき</h3>
+<p>このページは本体のデータを取り込んだ単独のHTMLです。定義を編集した後はプロジェクト直下で <code>node tools/reaction-lab/build.mjs</code> を実行し、再読み込みしてください。被快感・絶頂の4イベント、枠指定のある台詞、PLAYER_STATE_CONDITIONS の項目を取り込みます。新しい状態は手動で選べます。新たな抽選方式や状態間の連動を増やす場合は、判定処理も確認してください。</p>
 </dialog>
 <dialog id="catalog">
   <form class="row" method="dialog"><h2>条件別の台詞一覧</h2><span class="grow"></span><button>閉じる</button></form>
@@ -65,7 +78,7 @@
   <div class="row catalogControls"><select id="side" aria-label="一覧の分類"></select><button id="expandAll">すべて開く</button><button id="groupCsv">全件を条件別CSVで保存</button></div>
   <p id="caption"></p>
   <div id="groupList"></div>
-  <small>収録元は flavorCatalog.ts の PlayerEpDamageQuote 173件、PlayerOrgasmFirstQuote 20件、PlayerOrgasmRepeatQuote 90件。余韻消費、タッチ、カード・状態異常固有の台詞、地の文は別イベントです。</small>
+  <small id="sources"></small>
 </dialog>
 <script>/*APP*/</script>
 </html>

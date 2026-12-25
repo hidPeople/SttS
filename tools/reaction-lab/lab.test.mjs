@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {fileURLToPath} from 'node:url';
-import {here, dataset, read} from './data.mjs';
+import {here, dataset, dedicated,stateNames, read} from './data.mjs';
 import {reactionStyles,cryNames} from '../data-editor/public/reaction-labels.js';
 
 const {outputFiles:[compiled]}=await build({
-  absWorkingDir:fileURLToPath(here),stdin:{resolveDir:fileURLToPath(here),contents:"export * from './tools/reaction-lab/rules.mjs';export * from './tools/reaction-lab/study.mjs'"},bundle:true,format:'esm',write:false
+  absWorkingDir:fileURLToPath(here),stdin:{resolveDir:fileURLToPath(here),contents:"export * from './tools/reaction-lab/rules.mjs';export * from './tools/reaction-lab/study.mjs';export * from './tools/reaction-lab/simulation.mjs'"},define:{__PLAYER_STATES__:JSON.stringify(stateNames())},bundle:true,format:'esm',write:false
 });
-const {preset,valid,features,fields,classify,assignLevel,loadPlans,matches,placementLevel,sequence,breakdown,paletteOrder}=await import('data:text/javascript;base64,'+Buffer.from(compiled.contents).toString('base64'));
+const {candidates,drawPool,player,gamePatch,importPatch,preset,valid,features,fields,classify,assignLevel,loadPlans,matches,placementLevel,sequence,breakdown,paletteOrder}=await import('data:text/javascript;base64,'+Buffer.from(compiled.contents).toString('base64'));
 const rows=dataset();
 const cry={...cryNames,normal:'通常'};
 const score=plan=>rows.filter(r=>classify(plan,features(r)).cry===r.review).length;
@@ -46,11 +46,12 @@ test('rules respect order, combined tests, word alternatives and on/off',()=>{
   assert.ok(!matches(f,['band','!=',1]));
 });
 test('style rules respect per-event adoption, levels, disabled and empty selections',()=>{
-  const p=preset(),f=features(rows[0],'HP 0');
+  const p=preset(),f=features(rows[0],'満身創痍');
+  p.style.unshift({name:'満身創痍',enabled:true,out:'pulse',when:[['scenario','=','満身創痍']]});
   assert.equal(classify(p,f).bubble,'pulse');
   p.peak=p.peak.filter(k=>k!=='pulse');
   assert.notEqual(classify(p,f).bubble,'pulse');
-  assert.equal(classify(p,features(rows.find(r=>r.event==='被快感'),'HP 0')).bubble,'pulse');
+  assert.equal(classify(p,features(rows.find(r=>r.event==='被快感'),'満身創痍')).bubble,'pulse');
   p.peak=[];assert.equal(classify(p,f).bubble,null);
   p.peak=['milk'];p.levels.peak[placementLevel(f)-1]=['milk'];assert.equal(classify(p,f).bubble,'milk');
   p.peak=[];assert.equal(classify(p,f).bubble,null);
@@ -105,7 +106,7 @@ test('peak placement has five steps and keeps the old rule strength and occupied
   const s=loadPlans({plans:[p,preset()],index:0,other:1,scene:'追加なし'},reactionStyles,cry);
   assert.deepEqual(s.plans[0].levels.peak,old.slice(2));
   const stages=new Set();
-  for(const row of rows.filter(r=>r.event!=='被快感')){
+  for(const row of rows.filter(r=>!r.fixed&&r.event!=='被快感')){
     const f=features(row),v=classify(s.plans[0],f);
     stages.add(v.source);
     assert.deepEqual(v.pool,old[f.level-1]);
@@ -143,7 +144,7 @@ test('peak rank raises both placement and contour, never regular damage quotes',
     else{
       assert.equal(f.level,Math.max(original.level,rank));
       assert.equal(f.flash,r.flash);
-      assert.equal(classify(p,f).source,f.level-2);
+      assert.equal(classify(p,f).source,r.fixed?null:f.level-2);
     }
   }
   const saved={plans:[p,preset()],index:0,other:1,scene:'追加なし',triggerBand:5};
@@ -151,7 +152,8 @@ test('peak rank raises both placement and contour, never regular damage quotes',
   assert.equal(loadPlans({...saved,triggerBand:8},reactionStyles,cry),null);
 });
 test('reroll draws equally from active candidates and respects rule overrides',()=>{
-  const p=preset(),f=features(rows[0],'HP 0');
+  const p=preset(),f=features(rows[0],'満身創痍');
+  p.style.unshift({name:'満身創痍',enabled:true,out:'pulse',when:[['scenario','=','満身創痍']]});
   p.levels.peak[placementLevel(f)-1]=['heart','milk','honey','gasp'];
   assert.equal(classify(p,f,.99).bubble,'pulse');
   p.style=[];
@@ -262,7 +264,8 @@ test('line conditions select the registered roles independently of the simulated
   assert.ok(hits.length&&hits.every(f=>f.state==='挿入'&&f.conditions.includes('快楽渇望')));
   const fatal=list.filter(f=>f.state==='HP0直前'&&matches(f,['state','=','快楽渇望']));
   assert.equal(fatal.length,4);
-  assert.equal(fatal.filter(f=>classify(a,f).style===0).length,2);
+  assert.equal(fatal.filter(f=>matches(f,['state','=','イキ地獄'])).length,2);
+  assert.ok(fatal.every(f=>classify(a,f).fixed&&classify(a,f).style===-1));
 });
 test('a shared line uses only the drawn role during playback, including fallback pools',()=>{
   const plan=preset();
@@ -292,6 +295,91 @@ test('unreviewed rows and acting decisions survive the lab export',()=>{
       assert.equal(steps[0].r.state,rank>3&&['挿入','侵入'].includes(source)?source:'一般');
       assert.notEqual(steps[0].r.epOutcome,'below');
       if(source==='カード')assert.ok(steps.every(s=>s.r.origin!=='カード除外'));
+    }
+  }
+});
+
+test('simulation keeps simultaneous states for rules while choosing one acting pool',()=>{
+  const p=player(['満身創痍','Breathless','Aroused']);
+  assert.equal(p.role,'breathless');
+  assert.ok(!p.states.includes('Aroused'));
+  const pool=candidates(rows,p,{rank:3,outcome:'peak'});
+  assert.ok(pool.length>0);
+  const ep=pool.filter(r=>r.event==='被快感');
+  assert.ok(ep.some(r=>r.epOutcome==='peak')&&ep.every(r=>r.epOutcome!=='below'&&r.acting.includes('breathless')));
+  const f=features(ep[0],p.states);
+  assert.ok(matches(f,['scenario','=','満身創痍'])&&matches(f,['scenario','=','Breathless']));
+  assert.ok(!matches(f,['scenario','!=','満身創痍']));
+  assert.ok(!matches(f,['state','=','満身創痍']));
+  const combo=preset(1);
+  combo.style=[{enabled:true,name:'併発',out:'pulse',when:[['scenario','=','満身創痍'],['scenario','=','Breathless']]}];
+  assert.equal(classify(combo,f).style,0);
+  assert.equal(classify(combo,features(ep[0],['Breathless'])).style,-1);
+  for(const state of Object.keys(stateNames()))assert.ok(fields.scenario[1].includes(state==='Battered'?'満身創痍':state));
+  assert.ok(loadPlans({plans:[combo,preset()],index:0,other:1,scene:p.states},reactionStyles,cry));
+});
+test('no spoken pool after HP zero or during faint, fatal groups are a separate draw',()=>{
+  for(const state of ['HP 0','失神']){
+    for(const outcome of ['both','fatal','release','peak','below'])
+      assert.equal(candidates(rows,player([state,'快楽渇望']),{outcome}).length,0);
+    assert.deepEqual(sequence(rows,[preset(),preset()],4,[state],true),[]);
+  }
+  const fatal=(...states)=>candidates(rows,player(states),{outcome:'fatal'});
+  assert.equal(fatal().length,4);
+  assert.equal(fatal('Gagged').length,2);
+  const ids=new Set(fatal().map(r=>r.id));
+  for(const gag of [[],['Gagged']])for(const crisis of [[],['イキ地獄'],['連続アクメ拷問']]){
+    const pool=fatal('快楽渇望',...gag,...crisis);
+    assert.equal(pool.length,1);ids.add(pool[0].id);
+    assert.equal(pool[0].gag,!!gag.length);
+    assert.equal(pool[0].acting.length,1+crisis.length);
+  }
+  assert.equal(ids.size,8);
+  assert.ok(candidates(rows,player([])).every(r=>r.state!=='HP0直前'&&r.state!=='渇望解除'));
+});
+test('all fixed definitions can be compared by key, patch omits simulation settings and unchanged lines',()=>{
+  const all=dedicated();
+  assert.equal(new Set(all.map(r=>r.fixed.key)).size,all.length);
+  assert.ok(all.some(r=>r.scope==='SILENT_REACTION'));
+  for(const file of ['flavorCatalog.ts','cards.ts','reactions.ts'])assert.ok(all.some(r=>r.file===file));
+  const p=preset();
+  for(const r of all){
+    const item=classify(p,features(r));
+    assert.equal(item.bubble,r.fixed.bubble);assert.equal(item.cry,r.fixed.cry);
+    assert.ok(reactionStyles[item.bubble]&&cry[item.cry]);
+  }
+  const r=rows.find(r=>r.state==='HP0直前');
+  p.special={[r.fixed.key]:{bubble:'wing',cry:'sharp'}};
+  const patch=gamePatch({...p,scene:'HP 0',paletteOrder:['milk']},all);
+  const restored=loadPlans(importPatch(JSON.parse(JSON.stringify(patch)),{plans:[preset(),preset(2)],index:1,scene:['Breathless']},all),reactionStyles,cry);
+  assert.equal(restored.index,2);
+  assert.equal(restored.other,1);
+  assert.deepEqual(gamePatch(restored.plans[2],all),patch);
+  assert.throws(()=>importPatch(patch,restored,[]));
+  assert.equal(patch.overrides.length,1);
+  assert.equal(patch.overrides[0].text,r.text);
+  assert.ok(!('scene' in patch)&&!('paletteOrder' in patch));
+  const saved=loadPlans(JSON.parse(JSON.stringify({plans:[p,preset()],index:0,other:1,scene:['満身創痍','Breathless']})),reactionStyles,cry);
+  assert.equal(classify(saved.plans[0],features(r)).bubble,'wing');
+  assert.equal(classify(saved.plans[0],features(all.find(x=>x.fixed.key===r.fixed.key))).cry,'sharp');
+  assert.equal(classify(saved.plans[1],features(r)).bubble,r.fixed.bubble);
+});
+test('candidate groups cover both chance branches and follow the same exclusions as a single draw',()=>{
+  for(const state of [[],['満身創痍','Breathless'],['快楽渇望'],['イキ地獄'],['連続アクメ拷問'],['飢餓'],['素数'],['極限疲労']]){
+    for(const mouth of [[],['Gagged']])for(const source of ['侵入','カード','挿入','敵行動','その他']){
+      const p=player([...state,...mouth],source);
+      for(const rank of [1,2,3,4,5,6,7]){
+        const list=candidates(rows,p,{rank,source});
+        assert.ok(list.length>0);
+        assert.equal(list.length,new Set(list.map(r=>r.id)).size);
+        for(const peak of [true,false])for(const roll of [0,.9999]){
+          const choice=drawPool(rows,p,{event:'被快感',rank,source,peak,random:()=>roll});
+          assert.ok(choice.length&&choice.every(r=>list.some(x=>x.id===r.id)));
+          if(peak&&rank<4)assert.ok(choice.every(r=>!['侵入','挿入'].includes(r.state)));
+        }
+        if(source==='カード')assert.ok(list.every(r=>r.origin!=='カード除外'));
+        if(p.armed)assert.ok(list.every(r=>r.event==='被快感'));
+      }
     }
   }
 });

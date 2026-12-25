@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import ts from 'typescript';
+import {createHash} from 'node:crypto';
 
 const eventNames = {PlayerOrgasmFatalQuote:'初回絶頂',PlayerEpDamageQuote:'被快感',PlayerOrgasmFirstQuote:'初回絶頂',PlayerOrgasmRepeatQuote:'連続絶頂'};
 const fatalRoles={DesperateToCum:'craving',MultipleOrgasmsTorture:'torture',OrgasmsHell:'hell'};
@@ -7,10 +8,83 @@ const shapes = ['normal','sharp','twitch','double','loose','waist','lean'];
 const headings = ['現状維持','叫び Lv1 鋭角','叫び Lv2 ひきつり','叫び Lv3 二重の角','ふにゃ Lv1 緩み','ふにゃ Lv2 くびれ','ふにゃ Lv3 片寄り'];
 export const here = new URL('../../',import.meta.url);
 export const read = path => fs.readFileSync(new URL(path,here),'utf8');
+const parse=file=>ts.createSourceFile(file,read('src/data/'+file),ts.ScriptTarget.Latest,true);
+const prop=(obj,key)=>obj?.properties?.find(p=>p.name?.text===key)?.initializer;
+const definition=(source,key)=>source.statements.flatMap(s=>s.declarationList?.declarations??[]).find(d=>d.name.text===key).initializer;
+const lineOf=node=>node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line+1;
+const ja=node=>node?.arguments?.[1]?.text??prop(node,'ja')?.text;
+export const stateNames=()=>Object.fromEntries(definition(parse('playerStates.ts'),'PLAYER_STATE_CONDITIONS').properties.map(p=>
+  [p.name.text,ja(prop(p.initializer.expression??p.initializer,'name'))]));
+function checks(nodes){
+  return nodes.map(c=>{
+    const [kind,op,opt]=c.arguments;
+    const key=prop(opt,'statuses')?.elements.map(x=>x.text)??prop(opt,'status')?.text??prop(opt,'valueKey')?.text??prop(opt,'playerState')?.text;
+    const value=prop(opt,'value');
+    if(!key||!['status','playerState','flavorValue'].includes(kind.text)||!['has','notHas','eq','gte','lt','lte'].includes(op.text))
+      throw Error('Unsupported reaction condition at '+lineOf(c));
+    return [kind.text,op.text,key,value?JSON.parse(value.getText()):null];
+  });
+}
+
+const groupLabels={PlayerOrgasmFatalQuote:'HP0直前',SILENT_REACTION:'HP0後・失神',NO_SPEECH:'発話不可の代替',
+  PortraitHeadTouch:'頭タッチ',PortraitBodyTouch:'部位タッチ',PortraitSigilTouch:'淫紋タッチ',
+  idle:'放置',portrait:'立ち絵ホバー',blocked:'使用不可',exhaustion:'消耗時',craving:'快楽渇望',remedy:'対処',
+  escape:'脱出',focus:'集中',damage:'ダメージ',enemyEp:'敵の快感値',bothEp:'双方の快感値',heldSelf:'我慢値あり',
+  selfEp:'自身の快感値',hold:'イキ我慢',utility:'補助',physiology:'生理',charm:'誘惑'};
+// Resolve overrides by definition, conditions and text. Adding unrelated lines must not shift the keys.
+export function dedicated(){
+  const list=[],seen=new Map();
+  function add(node,scope,condition,text,bubble,cry='normal',gag=false,requirement=''){
+    if(!text||!scope||!bubble)throw Error('Unknown fixed reaction at '+lineOf(node));
+    const file=node.getSourceFile().fileName;
+    const hash=createHash('sha256').update(JSON.stringify([file,scope,condition,text,gag])).digest('hex').slice(0,20);
+    const n=seen.get(hash)??0;
+    seen.set(hash,n+1);
+    const key=scope+'-'+hash+(n?'-'+n:'');
+    const category=groupLabels[scope]??scope;
+    list.push({file,scope,category,condition,requirement,id:50000+list.length,row:lineOf(node),text,gag,event:category,state:'一般',fixed:{key,bubble,cry}});
+  }
+  const reactions=parse('reactions.ts');
+  function collect(rule,scope){
+    const when=prop(rule,'when')?.elements.map(x=>x.text)??[];
+    for(const kind of ['quotes','gagged'])for(const q of prop(rule,kind)?.elements??[]){
+      add(q,scope,when.join(' + '),ja(q),prop(rule,'bubble').text,prop(q,'cry')?.text??prop(rule,'cry')?.text,kind==='gagged'||when.includes('Gagged'));
+    }
+  }
+  for(const scope of ['SILENT_REACTION','NO_SPEECH'])collect(definition(reactions,scope),scope);
+  for(const table of definition(reactions,'REACTION_TABLES').properties)
+    for(const rule of table.initializer.elements)collect(rule,table.name.text);
+  for(const file of ['flavorCatalog.ts','cards.ts']){
+    function visit(node,scope,conditions){
+      if(file!=='cards.ts'&&ts.isPropertyAssignment(node)&&node.name.expression?.name)scope=node.name.expression.name.text;
+      if(file==='cards.ts'&&ja(prop(node,'name')))scope='カード固有・'+ja(prop(node,'name'));
+      const tests=prop(node,'conditions')?.elements;
+      if(tests)conditions=[...conditions,...tests];
+      if(prop(node,'bubble')&&prop(node,'text')){
+        const condition=conditions.map(c=>c.getText().replace(/\s+/g,' ')).join(' + ');
+        const labels={MultipleOrgasmsTorture:'連続アクメ拷問',OrgasmsHell:'イキ地獄',DesperateToCum:'快楽渇望',
+          touchCount:'タッチ回数',prologueTouch:'プロローグ',sigilAroused:'淫紋発情'};
+        const requirement=conditions.map(c=>{
+          const opt=c.arguments?.[2],op=c.arguments?.[1]?.text;
+          const value=prop(opt,'value')?.getText();
+          const names=prop(opt,'statuses')?.elements.map(x=>x.text)??[prop(opt,'playerState')?.text??prop(opt,'status')?.text??prop(opt,'valueKey')?.text];
+          if(!names[0])return c.getText();
+          return names.map(n=>labels[n]??n).join(' または ')+(op==='notHas'||value==='false'?' なし':
+            value==='true'?' あり':value?' '+value+({lte:'以下',gte:'以上'}[op]??''):'');
+        }).join(' ＋ ');
+        add(node,scope,condition,ja(prop(node,'text')),prop(node,'bubble').text,prop(node,'cry')?.text,
+          conditions.some(c=>prop(c.arguments?.[2],'playerState')?.text==='Gagged'&&c.arguments[1].text==='has'),requirement);
+      }
+      ts.forEachChild(node,child=>visit(child,scope,conditions));
+    }
+    visit(parse(file),'',[]);
+  }
+  return list;
+}
 
 // Review headings are labels only. Resolve the old links by event, text and occurrence,
 // and reject ambiguous edits instead of relying on an offset in the TypeScript file.
-export function dataset(){
+export function dataset(special=dedicated()){
   const source=ts.createSourceFile('flavorCatalog.ts',read('src/data/flavorCatalog.ts'),ts.ScriptTarget.Latest,true);
   const table=source.statements.flatMap(s=>s.declarationList?.declarations??[]).find(d=>d.name.text==='GLOBAL_FLAVORS').initializer;
   const prop=(obj,key)=>obj.properties.find(p=>p.name.text===key)?.initializer;
@@ -59,7 +133,9 @@ export function dataset(){
         const range=[1,7];
         for(const c of tests)if(prop(c.arguments[2],'valueKey')?.text==='epRank')range[c.arguments[1].text==='gte'?0:1]=Number(value(c));
         const gag=opts.has('Gagged')||fatal&&text.startsWith('「（');
-        rows.push({event,text,row,band,flash,state,gag,limited,acting,epOutcome,origin,range});
+        const fixed=special.find(x=>x.file==='flavorCatalog.ts'&&x.row===row&&x.text===text)?.fixed;
+        rows.push({event,text,row,band,flash,state,gag,limited,acting,epOutcome,origin,range,fixed,
+          group:group.pos,checks:checks(conditions),tests:checks(tests),useRole:!fatal&&!!acting});
       }
     }
   }
@@ -75,7 +151,7 @@ export function dataset(){
   }
   for(const r of rows){
     const list=queue.get(r.event+(oldText.get(r.text)??r.text));
-    if(!list?.length){r.id=10000+r.row;continue;}
+    if(!list?.length){r.id=10000+rows.indexOf(r);continue;}
     if(oldText.has(r.text))r.revised=true;
     if(!list?.length||!list[0].review||list.some(i=>i.review!==list[0].review))throw Error('Review mismatch at '+r.row);
     Object.assign(r,list.sort((a,b)=>a.id-b.id).shift());

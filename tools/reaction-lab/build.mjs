@@ -2,12 +2,13 @@
 import {build} from 'esbuild';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {dataset,here,read} from './data.mjs';
+import {dataset,dedicated,stateNames,here,read} from './data.mjs';
 
-const rows=dataset();
+const fixed=dedicated(),rows=dataset(fixed);
 const {outputFiles:[bundle]}=await build({
   absWorkingDir:fileURLToPath(here),entryPoints:['tools/reaction-lab/app.mjs'],write:false,
-  format:'iife',bundle:true,minify:true,charset:'utf8',target:'es2022',define:{__ROWS__:JSON.stringify(rows)},
+  format:'iife',bundle:true,minify:true,charset:'utf8',target:'es2022',define:{
+    __ROWS__:JSON.stringify(rows),__SPECIAL__:JSON.stringify(fixed),__PLAYER_STATES__:JSON.stringify(stateNames())},
   plugins:[{name:'preview-only',setup(ctx){
     // No settings, audio, battle state, storage initialization or app boot code in the study.
     ctx.onLoad({filter:/[\\/]data[\\/]reactions\.ts$/},()=>{

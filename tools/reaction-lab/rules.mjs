@@ -1,7 +1,7 @@
 import {reactionLine} from '../../src/models/reactionLayout.ts';
 
 export const bands=['指定なし','～11%','11%超～44%','44%超～88%','88%超～143%','143%超～242%','242%超～484%','484%超'];
-const roles={torture:'連続アクメ拷問',hell:'イキ地獄',craving:'快楽渇望',breathless:'息も絶え絶え',
+export const roles={torture:'連続アクメ拷問',hell:'イキ地獄',craving:'快楽渇望',breathless:'息も絶え絶え',
   battered:'満身創痍',aroused:'興奮状態',general:'一般時',common:'共通'};
 const outcomes={peak:'絶頂直前',below:'非絶頂'};
 export const conditionGroups={
@@ -12,7 +12,11 @@ export const conditionGroups={
   '登録枠':['一般']
 };
 // Saved plans use 一般 for the whole regular pool, including its specialist lines.
-export const conditionLabel=(field,v)=>field==='state'&&v==='一般'?'通常枠全体':v;
+export const playerNames=typeof __PLAYER_STATES__==='undefined'?{}:__PLAYER_STATES__;
+export const stateKey=id=>id==='Battered'?'満身創痍':id;
+export const stateList=v=>(Array.isArray(v)?v:[v]).filter(x=>x&&x!=='追加なし');
+export const stateLabels=Object.fromEntries(Object.entries(playerNames).map(([id,name])=>[stateKey(id),name+' ('+id+')']));
+export const conditionLabel=(field,v)=>field==='scenario'?stateLabels[v]??v:field==='state'&&v==='一般'?'通常枠全体':v;
 export function lineConditions(r,acting=r.acting){
   return [...(acting??[]).map(k=>roles[k]),outcomes[r.epOutcome],r.origin].filter(Boolean);
 }
@@ -20,7 +24,8 @@ export const fields={
   event:['発生場面',['被快感','初回絶頂','連続絶頂']],mode:['種類',['台詞','思考']],
   state:['台詞の条件',Object.values(conditionGroups).flat()],
   gag:['Gagged 指定',['あり','なし']],limited:['未発動限定',['あり','なし']],
-  scenario:['仮の状態',['追加なし','Breathless','Aroused','快楽渇望','連続アクメ拷問','HP 0','イキ地獄','満身創痍']],
+  scenario:['プレイヤーの状態',[...new Set(['追加なし','Breathless','Aroused','快楽渇望','連続アクメ拷問','HP 0','イキ地獄','満身創痍',
+    'Gagged','失神','飢餓','極限疲労','イキ我慢','素数',...Object.keys(stateLabels)])]],
   contains:['含む語'],level:['共通強さ',7],band:['被快感の段階',7],triggerBand:['絶頂の元の被快感',7],flash:['本来の点滅数',4],
   bang:['！',20],heart:['♡',20],mark:['追加濁点',20],pause:['…',50],length:['文字数',100]
 };
@@ -40,12 +45,17 @@ export const features=(r,scenario='追加なし',rank=null,acting=r.acting)=>{
   const band=r.band??(['挿入','侵入'].includes(r.state)?Math.min(r.range[1],Math.max(r.range[0],rank??1)):null);
   const level=base===null?band??1:peakStrength(base,triggerBand);
   return {event:r.event,mode:speech?'台詞':'思考',scenario,level,base,triggerBand,state:r.state,band,flash:r.flash,
-    conditions:lineConditions(r,acting),
+    fixed:r.fixed,conditions:lineConditions(r,acting),
     gag:r.gag?'あり':'なし', limited:r.limited?'あり':'なし',contains:text, bang:count(/[!！]/g),
     heart:count(/[♡♥]/g),mark:count(/[゛\u3099]/g),pause:count(/…/g),length:[...text].length};
 };
 export function matches(f,[k,op,v]){
   if(f[k]==null)return false;
+  if(k==='scenario'){
+    const active=stateList(f.scenario);
+    const found=v==='追加なし'?!active.length:active.includes(v);
+    return op==='!='?!found:found;
+  }
   if(k==='state'){
     const found=f.state===v||f.conditions.includes(v);
     return op==='!='?!found:found;
@@ -68,9 +78,11 @@ export function valid(s,styles,cry){
       &&Array.isArray(ops)&&ops.length===buckets.length&&ops.every(op=>op==='>='||op==='<=');
   };
   const index=i=>Number.isInteger(i)&&!!s.plans[i];
-  return Array.isArray(s?.plans)&&s.plans.length>=2&&index(s.index)&&index(s.other)&&s.index!==s.other&&fields.scenario[1].includes(s.scene)
+  return Array.isArray(s?.plans)&&s.plans.length>=2&&index(s.index)&&index(s.other)&&s.index!==s.other&&
+    (Array.isArray(s.scene)?s.scene.every(x=>fields.scenario[1].includes(x)):fields.scenario[1].includes(s.scene))
     &&(s.triggerBand==null||Number.isInteger(s.triggerBand)&&s.triggerBand>=1&&s.triggerBand<=7)
-    &&s.plans.every(p=>[0,1,2].includes(p.kind)&&typeof p.name==='string'&&validRank(p.ep)&&validRank(p.peak)&&levels(p,"ep")&&levels(p,"peak")&&['contour','style'].every(k=>
+    &&s.plans.every(p=>(p.special==null||typeof p.special==='object'&&!Array.isArray(p.special)&&Object.values(p.special).every(x=>Object.hasOwn(styles,x.bubble)&&Object.hasOwn(cry,x.cry)))&&
+      [0,1,2].includes(p.kind)&&typeof p.name==='string'&&validRank(p.ep)&&validRank(p.peak)&&levels(p,"ep")&&levels(p,"peak")&&['contour','style'].every(k=>
       Array.isArray(p[k])&&p[k].every(r=>typeof r.name==='string'&&typeof r.enabled==='boolean'&&Object.hasOwn(k==='style'?styles:cry,r.out)
         &&Array.isArray(r.when)&&r.when.every(([f,o,v])=>Object.hasOwn(fields,f)&&Object.hasOwn(operations,o)&&
           (f==='contains'?typeof v==='string':typeof fields[f][1]==='number'?Number.isFinite(v):fields[f][1].includes(v))))));
@@ -138,7 +150,6 @@ const compact=[
   rule('小さな声','loose')
 ];
 const rules=[
-  rule('HP 0','pulse',['scenario','=','HP 0']),
   rule('連続アクメ拷問','overload',['scenario','=','連続アクメ拷問']),
   rule('息が続かない','gasp',['scenario','=','Breathless']),
   rule('快楽渇望','avalanche',['scenario','=','快楽渇望']),
@@ -209,6 +220,10 @@ export function resolveLevel(plan,k,level){
   return (lower?lo:hi)+1;
 }
 export function classify(plan,f,draw){
+  if(f.fixed){
+    const {bubble,cry}=plan.special?.[f.fixed.key]??f.fixed;
+    return {fixed:true,bubble,cry,contour:-1,style:-1,source:null,pool:[bubble]};
+  }
   const k=f.event==='被快感'?'ep':'peak',active=plan[k];
   const match=rows=>rows.findIndex(r=>r.enabled&&r.when.every(c=>matches(f,c))&&(rows!==plan.style||active.includes(r.out)));
   const contour=match(plan.contour),style=match(plan.style);
@@ -220,4 +235,24 @@ export function classify(plan,f,draw){
   const index=draw===undefined?hash%(pool.length||1):Math.floor(draw*pool.length);
   const bubble=plan.style[style]?.out??pool[index]??null;
   return {contour,style,source,cry:plan.contour[contour]?.out??'normal',bubble,pool:style<0?pool:[bubble]};
+}
+
+export function gamePatch({ep,peak,levels,bounds,contour,style,special={}},inventory){
+  const byKey=new Map(inventory.map(r=>[r.fixed.key,r]));
+  const overrides=Object.entries(special).map(([key,{bubble,cry}])=>{
+    const row=byKey.get(key);
+    if(!row)throw Error('現在の定義にない専用枠があります。全案をJSON保存して確認してください。');
+    const {file,scope,condition,text,gag,fixed}=row;
+    return {key,file,scope,condition,text,gag,original:{bubble:fixed.bubble,cry:fixed.cry},bubble,cry};
+  });
+  return {format:'stts-reaction-rules',version:1,ep,peak,levels,bounds,style,contour,overrides};
+}
+
+export function importPatch(raw,state,inventory){
+  const {version,ep,peak,levels,bounds,style,contour,overrides}=raw;
+  const keys=new Set(inventory.map(r=>r.fixed.key));
+  if(raw.format!=='stts-reaction-rules'||version!==1||overrides.some(o=>!keys.has(o.key)))throw Error('Unknown dedicated line');
+  const imported={name:'本体用JSON',kind:0,ep,peak,levels,bounds,style,contour,
+    special:Object.fromEntries(overrides.map(({key,bubble,cry})=>[key,{bubble,cry}]))};
+  return {...state,plans:[...state.plans,imported],other:state.index,index:state.plans.length};
 }
