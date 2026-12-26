@@ -109,6 +109,14 @@ function refreshNames(){
   panels[1].querySelector('figcaption').textContent=$('other').value===''?'':variantName(settings[+$('other').value]);
 }
 const placementCheckboxes=['join','behind','behindUsesSpill','behindSameRight','behindIgnoreLog','ignorePrevious'];
+function showBodyControls(){
+  if(settings[active].type!=='auto')return;
+  const vertical=$('vertical').checked;
+  $('verticalGuard').hidden=!vertical;
+  $('horizontalGuard').hidden=vertical;
+  $('overlapHint').hidden=$('horizontalBody').value!=='overlapVac';
+  sliders('bodySize',[[vertical?'body':'horizontalBodyScale','身体の楕円',0,160,1,'%']]);
+}
 function edit(){
   const s=settings[active],auto=s.type==='auto';
   if(auto)$('exportPlacement').textContent=(active===3?'Ⅰ':'Ⅱ')+' の本体用JSONを出力';
@@ -133,14 +141,15 @@ function edit(){
   if(s.movement==='forecast')travel.push(['stillMs','移動の下限',0,1500,50,'ms']);
   sliders('travel',travel);
   $('split').value=s.split?'split':'whole';
+  $('horizontalBody').value=s.horizontalBody;
+  showBodyControls();
   sliders('overflow',['Left','Right','Top','Bottom'].map((key,i)=>['spill'+key,'左右上下'[i]+'へ',0,90,1,'px']));
-  sliders('bodySize',[['body','身体の楕円',0,160,1,'%']]);
   sliders('bodyGuardSliders',[['bodyGuard','通常時',0,100,1,'%'],['batchBodyGuard','一括処理時',0,100,1,'%']]);
   sliders('area',[['face','顔の半径',0,135,1,'px'],['faceUp','中心を上へ',0,110,1,'px'],['log','ログ重なり上限',0,70,1,'%'],
     ['left','左端 X',0,120,1,'px'],['right','右端 X',185,500,1,'px'],
     ['top','上端 Y',96,220,1,'px'],['bottom','下端 Y',305,720,1,'px']]);
 }
-for(const key of [...placementCheckboxes,'life','movement','hoverPolicy'])$(key).onchange=()=>{
+for(const key of [...placementCheckboxes,'life','movement','hoverPolicy','horizontalBody'])$(key).onchange=()=>{
   const el=$(key);
   updateSetting(key,el.type==='checkbox'?el.checked:el.value);
   edit();
@@ -417,7 +426,8 @@ $('keepHover').onchange=()=>{
   if($('keepHover').checked)$('cardRun').checked=true;
   return changeCardRun();
 };
-for(const id of ['guides','vertical','logActive','hoverLevel'])$(id).onchange=()=>drawAt(time);
+$('vertical').onchange=()=>{showBodyControls();drawAt(time)};
+for(const id of ['guides','logActive','hoverLevel'])$(id).onchange=()=>drawAt(time);
 $('portrait').onchange=()=>rebuild(false);
 window.addEventListener('keydown',e=>{
   if(e.code==='Space'&&!e.repeat&&!['INPUT','SELECT'].includes(e.target.tagName)){e.preventDefault();play(!playing)}

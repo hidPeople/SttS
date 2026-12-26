@@ -46,14 +46,20 @@ export function portraitBox(p,img){
   const height=p.displayHeight*scale,width=height*img.naturalWidth/img.naturalHeight;
   const top=hud.y+hud.iconSize/2;
   const x=145+(p.offsetX??0)*scale-width/2,y=top+(p.offsetY??0)*scale;
-  const parts=['M','B1','B2','C','V','A'].map(key=>{
-    const base=key.startsWith('B')?'B':key;
-    const point=p.epPoints?.[key]??p.epPoints?.[base];
-    return point?{x:x+point.x*width,y:y+point.y*height}:
-      {x:defaults[base].x*290,y:top+defaults[base].y*(720-top)};
-  });
-  const circles=touchCircles(p,point=>({x:x+point.x*width,y:y+point.y*height}));
+  const world=point=>({x:x+point.x*width,y:y+point.y*height});
+  const circles=touchCircles(p,world);
+  // Do not introduce a distant default point for a missing member of a
+  // partially specified group. Unconfigured groups keep their fallback.
+  const group=keys=>{
+    const points=circles.filter(c=>keys.includes(c.target));
+    return points.length?points:keys.map(key=>({x:defaults[key].x*290,y:top+defaults[key].y*(720-top)}));
+  };
+  const [face]=group(['M']);
+  const chest=group(['B']);
+  const lower=group(['C','V','A']);
+  const parts=[face,...chest,...lower];
   const target={boundary:touchRight(circles,PORTRAIT_TOUCH.radii),mouth:circles.find(c=>c.target==='M')};
-  const split=[enclosingEllipse(parts.slice(0,3)),enclosingEllipse(parts.slice(1))];
-  return {x,y,width,height,img,target,guard:{face:parts[0],parts,ellipse:enclosingEllipse(parts),split}};
+  const split=[enclosingEllipse([face,...chest]),enclosingEllipse([...chest,...lower])];
+  const vac=enclosingEllipse(lower);
+  return {x,y,width,height,img,target,guard:{face,parts,ellipse:enclosingEllipse(parts),split,vac}};
 }

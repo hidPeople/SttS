@@ -5,7 +5,7 @@ import {CHARACTER_PORTRAITS as poses,DEFAULT_CHARACTER_PLACEMENT} from '../../sr
 import {RIBBON_HUD,PLAYER_STATUS_HUD_LAYOUT as hud,PLAYER_PORTRAIT_RENDERING} from '../../src/data/ui.ts';
 import {resolvePortraitRegistry} from '../../src/models/portraitRegistry.ts';
 import {portraitBox,portraitChanges} from './poses.mjs';
-import {logBox,placementAreas,bodyZones,protectedFrames,layout,measure,positionAt,hoverBounds,moveCount,forecastPoses,speakerPlan} from './placement.mjs';
+import {logBox,placementAreas,bodyZones,writingPlacement,protectedFrames,layout,measure,positionAt,hoverBounds,moveCount,forecastPoses,speakerPlan} from './placement.mjs';
 import {ENEMY_SPRITES} from '../../src/data/enemySprites.ts';
 import {VoiceVibration,liftOffset} from '../../src/models/voiceMotion.ts';
 import {ORGASM_FLASH_CYCLE_DURATION as cycle} from '../../src/models/peakTiming.ts';
@@ -202,7 +202,13 @@ function drawGuides(ctx,s,poses,pose,behind,exclusion){
       ctx.beginPath();ctx.arc(g.face.x,g.face.y-s.faceUp,s.face,0,2*Math.PI);ctx.stroke();ctx.fill();
     }
     for(const e of bodyZones(g,s)){
-      ctx.beginPath();ctx.ellipse(e.x,e.y,e.rx*s.body/100,e.ry*s.body/100,e.angle,0,2*Math.PI);ctx.stroke();ctx.fill();
+      ctx.beginPath();
+      if(e.vertices){
+        ctx.moveTo(e.vertices[0].x,e.vertices[0].y);
+        for(const p of e.vertices)ctx.lineTo(p.x,p.y);
+        ctx.closePath();
+      }else ctx.ellipse(e.x,e.y,e.rx*s.body/100,e.ry*s.body/100,e.angle,0,2*Math.PI);
+      ctx.stroke();ctx.fill();
     }
     if(current)for(const p of g.parts){ctx.fillStyle='#fff';ctx.fillRect(p.x-2,p.y-2,4,4)}
   }
@@ -255,6 +261,7 @@ export function panel(canvas){
   }
   return (foreground,cues,s,time,vertical,guides,poses,view)=>{
     const auto=s.type==='auto';
+    if(auto)s=writingPlacement(s,vertical);
     if(previous!==cues||writing!==vertical||sequence!==poses){
       if(writing!==vertical||sequence!==poses){
         hovers=prepareHovers(view.track.hovers,poses,vertical);

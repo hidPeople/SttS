@@ -2,9 +2,19 @@
 export const logBox={left:300,top:150,right:580,bottom:498};
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 
-// Khachiyan iteration in 2D. Expand once to enclose every point even when
-// stopped early. The small diagonal term handles missing/collinear part data.
-export function enclosingEllipse(points){
+// Logical pixels at 100%. Apply the writing direction's scale afterwards,
+// including 0% (no body protection).
+const minBodyRadius=12;
+export function enclosingEllipse(input){
+  const points=input.filter((p,i)=>input.findIndex(q=>q.x===p.x&&q.y===p.y)===i);
+  if(points.length<=2){
+    const [a,b=a]=points;
+    const dx=b.x-a.x,dy=b.y-a.y,angle=Math.atan2(dy,dx);
+    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,angle,cos:Math.cos(angle),sin:Math.sin(angle),
+      rx:Math.hypot(dx,dy)/2+minBodyRadius,ry:minBodyRadius};
+  }
+  // Khachiyan iteration for larger sets. The small diagonal term stabilizes
+  // collinear data but is too small to serve as a visible margin.
   const weights=points.map(()=>1/points.length);
   const sum=fn=>points.reduce((n,p,i)=>n+weights[i]*fn(p),0);
   for(let k=0;;k++){
@@ -14,7 +24,11 @@ export function enclosingEllipse(points){
     const delta=Math.hypot(a-d,2*b),u=(a+d+delta)/2,v=(a+d-delta)/2;
     const distances=points.map(p=>((p.x-x)*cos+(p.y-y)*sin)**2/u+((p.y-y)*cos-(p.x-x)*sin)**2/v);
     const max=Math.max(...distances);
-    if(max<2.001||k>=240)return {x,y,angle,cos,sin,rx:Math.sqrt(u*Math.max(2,max)),ry:Math.sqrt(v*Math.max(2,max))};
+    if(max<2.001||k>=240){
+      const rx=Math.sqrt(u*Math.max(2,max)),ry=Math.sqrt(v*Math.max(2,max));
+      const margin=Math.max(0,minBodyRadius-ry);
+      return {x,y,angle,cos,sin,rx:rx+margin,ry:ry+margin};
+    }
     const step=(max-2)/(3*max),index=distances.indexOf(max);
     for(let i=0;i<weights.length;i++)weights[i]=weights[i]*(1-step)+(i===index?step:0);
   }
@@ -39,7 +53,15 @@ export function placementAreas(s,behind){
   const spill=s.spillLeft||s.spillRight||s.spillTop||s.spillBottom;
   return !spill||(behind&&s.behindUsesSpill)?[outer]:[bounds(s,behind),outer];
 }
+export function writingPlacement(s,vertical){
+  return vertical?s:{...s,body:s.horizontalBodyScale??s.body,split:true,intersectBody:s.horizontalBody==='overlapVac'};
+}
 export function bodyZones(guard,s){
+  if(s.intersectBody&&guard.split&&guard.vac){
+    if(!s.body)return [];
+    const overlap=sharedZone(guard.split,s.body/100);
+    return overlap?[overlap,guard.vac]:[guard.vac];
+  }
   return s.split&&guard.split?guard.split:[guard.ellipse];
 }
 function overlap(a,b){
@@ -91,13 +113,67 @@ const axes=Array.from({length:24},(_,i)=>{
   const a=(i%2*12+(i>>1))*Math.PI/24;
   return [Math.cos(a),Math.sin(a)];
 });
+
+// Intersect the two scaled ellipses BEFORE expanding by a caption's footprint.
+// A wide caption can touch both ellipses without touching their shared area.
+// Circumscribed polygons keep the error outward (<0.054% of the major radius).
+const zoneCache=new WeakMap();
+const sides=96,halfStep=Math.PI/sides;
+const normals=Array.from({length:sides},(_,i)=>[Math.cos(2*i*halfStep),Math.sin(2*i*halfStep)]);
+function sharedZone(pair,k){
+  const cached=zoneCache.get(pair);
+  if(cached?.k===k)return cached.zone;
+  const [a,b]=pair;
+  let vertices=normals.map(([u,v])=>{
+    const x=(u-v*Math.tan(halfStep))*a.rx*k,y=(v+u*Math.tan(halfStep))*a.ry*k;
+    return {x:a.x+x*a.cos-y*a.sin,y:a.y+x*a.sin+y*a.cos};
+  });
+  for(const [u,v] of normals){
+    if(!vertices.length)break;
+    const nx=u*b.cos/b.rx-v*b.sin/b.ry,ny=u*b.sin/b.rx+v*b.cos/b.ry;
+    const distance=p=>nx*(p.x-b.x)+ny*(p.y-b.y)-k;
+    const clipped=[];
+    let last=vertices.at(-1),d=distance(last);
+    for(const p of vertices){
+      const next=distance(p);
+      if((next>0)!==(d>0)){
+        const t=d/(d-next);
+        clipped.push({x:last.x+t*(p.x-last.x),y:last.y+t*(p.y-last.y)});
+      }
+      if(next<=0)clipped.push(p);
+      last=p;d=next;
+    }
+    vertices=clipped;
+  }
+  const zone=vertices.length?{vertices,pair,spans:axes.map(([u,v])=>{
+    const values=vertices.map(p=>p.x*u+p.y*v);
+    return [Math.min(...values),Math.max(...values)];
+  })}:null;
+  zoneCache.set(pair,{k,zone});
+  return zone;
+}
 function bodyCheck(size,guards,s,cue){
   const checks=[];
   for(const frame of protectedFrames(size,s,cue)){
     const {x,y,w,h,r}=frame;
     for(const guard of guards)for(const e of bodyZones(guard,s)){
       if(!w&&!h){
-        checks.push(p=>ellipseDistance({x:p.x+x,y:p.y+y},e)>s.body/100+1e-8);
+        const pair=e.pair??[e];
+        checks.push(p=>pair.some(zone=>ellipseDistance({x:p.x+x,y:p.y+y},zone)>s.body/100+1e-8));
+        continue;
+      }
+      if(e.spans){
+        const spans=axes.map(([a,b],i)=>{
+          const pad=Math.abs(a)*(w-r)+Math.abs(b)*(h-r)+r;
+          return [e.spans[i][0]-pad,e.spans[i][1]+pad];
+        });
+        checks.push(p=>{
+          for(let i=0;i<axes.length;i++){
+            const d=axes[i][0]*(p.x+x)+axes[i][1]*(p.y+y);
+            if(d<spans[i][0]-1e-8||d>spans[i][1]+1e-8)return true;
+          }
+          return false;
+        });
         continue;
       }
       const limits=axes.map(([a,b])=>{

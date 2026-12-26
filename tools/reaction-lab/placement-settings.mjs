@@ -6,6 +6,7 @@ const choices={
   life:['seconds','count','keep'],
   movement:['common','follow','forecast'],
   hoverPolicy:['overlap','new','move','hide'],
+  horizontalBody:['overlapVac','split'],
 };
 
 // The defaults define the transferable fields. Never copy preview labels,
@@ -19,6 +20,8 @@ function placement(index,source){
       typeof base==='number'?Number.isFinite(value):typeof value===typeof base;
     values[key]=valid?value:base;
   }
+  // Existing plans used one scale for both writing directions.
+  if(!Number.isFinite(source?.horizontalBodyScale))values.horizontalBodyScale=values.body;
   return values;
 }
 

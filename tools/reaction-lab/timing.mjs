@@ -15,8 +15,8 @@ export const hoverTop=level=>{
 };
 const automatic={
   type:'auto',scale:50,transparent:0,join:true,life:'seconds',hold:2200,keep:3,delay:0,after:false,
-  left:0,right:378,top:hud.y+hud.iconSize/2,bottom:720,face:55,body:100,log:49,behind:true,moveMs:180,
-  faceUp:0,split:false,bodyGuard:90,batchBodyGuard:75,behindUsesSpill:true,behindSameRight:true,behindIgnoreLog:true,
+  left:0,right:378,top:hud.y+hud.iconSize/2,bottom:720,face:55,body:100,horizontalBodyScale:100,log:49,behind:true,moveMs:180,
+  faceUp:0,split:false,horizontalBody:'overlapVac',bodyGuard:90,batchBodyGuard:75,behindUsesSpill:true,behindSameRight:true,behindIgnoreLog:true,
   spillLeft:0,spillRight:0,spillTop:0,spillBottom:0,
   hoverPolicy:'overlap',ignorePrevious:false,stillMs:500,
 };

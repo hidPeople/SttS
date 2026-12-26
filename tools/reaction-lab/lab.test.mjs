@@ -4,7 +4,7 @@ import {build} from 'esbuild';
 import {fileURLToPath} from 'node:url';
 import {here, dataset, dedicated,stateNames, read,layoutConstants} from './data.mjs';
 import fs from 'node:fs';
-import {accepts,ellipseDistance,enclosingEllipse,layout,measure,positionAt,hoverBounds,moveCount,forecastPoses,speakerPlan,placementAreas,protectedFrames} from './placement.mjs';
+import {accepts,ellipseDistance,enclosingEllipse,layout,measure,positionAt,hoverBounds,moveCount,forecastPoses,speakerPlan,placementAreas,protectedFrames,bodyZones,writingPlacement} from './placement.mjs';
 import {reactionStyles,cryNames} from '../data-editor/public/reaction-labels.js';
 
 const {outputFiles:[compiled]}=await build({
@@ -63,7 +63,7 @@ test('playback retains both automatic plans and exports only the edited placemen
   assert.equal(active,3);
   settings[0].scale=122;
   for(const s of settings.slice(3))assert.ok(s.behindSameRight&&s.behindUsesSpill&&s.behindIgnoreLog);
-  Object.assign(settings[3],{movement:'follow',transparent:44,hoverPolicy:'hide',life:'count',keep:5,behindSameRight:false,behindIgnoreLog:false});
+  Object.assign(settings[3],{movement:'follow',transparent:44,hoverPolicy:'hide',life:'count',keep:5,behindSameRight:false,behindIgnoreLog:false,horizontalBody:'split'});
   Object.assign(settings[4],{movement:'forecast',stillMs:350,after:true,delay:-40,split:true,spillLeft:17,scale:30,moveMs:0,bodyGuard:0,batchBodyGuard:96,behindUsesSpill:false});
   for(const index of [3,4]){
     const restored=restorePlacements(savePlacements(settings,index));
@@ -78,6 +78,21 @@ test('playback retains both automatic plans and exports only the edited placemen
   assert.throws(()=>placementPatch(settings,0));
   settings[4]={...variants[4]};
   assert.deepEqual(restorePlacements(savePlacements(settings,4)).settings.slice(3),settings.slice(3));
+});
+test('old plans inherit the body scale once, then each direction and plan saves independently',()=>{
+  const {settings}=restorePlacements(JSON.stringify({plans:[{body:82},{body:0,horizontalBody:'split'}]}));
+  assert.equal(writingPlacement(settings[3],false).body,82);
+  assert.equal(writingPlacement(settings[4],false).body,0);
+  settings[3].horizontalBodyScale=0;
+  settings[4].body=125;
+  settings[4].horizontalBodyScale=160;
+  const restored=restorePlacements(savePlacements(settings,4));
+  for(const [index,vertical,horizontal] of [[3,82,0],[4,125,160]]){
+    const {placement}=placementPatch(restored.settings,index);
+    assert.equal(writingPlacement(placement,false).body,horizontal);
+    assert.equal(writingPlacement(placement,true).body,vertical);
+    assert.equal(placement.horizontalBodyScale,horizontal);
+  }
 });
 test('partial or malformed local settings fall back to defaults without losing valid fields',()=>{
   assert.deepEqual(restorePlacements('{').settings,variants);
@@ -250,6 +265,72 @@ test('spill is per side and lifted face center is independent of the two body el
   assert.ok(accepts(point,size,[guard],{...s,body:0}));
   assert.ok(!accepts(point,size,[guard],{...s,body:0,faceUp:70}));
 });
+test('coincident and sparse part coordinates have a round or rotated guard with a visible minimum radius',()=>{
+  const a={x:100,y:300},b={x:124,y:332};
+  const circle=enclosingEllipse([a,a,a]);
+  assert.deepEqual(circle,enclosingEllipse([a]));
+  assert.deepEqual([circle.x,circle.y,circle.rx,circle.ry],[100,300,12,12]);
+  const e=enclosingEllipse([a,b,a]);
+  assert.deepEqual(e,enclosingEllipse([a,b]));
+  assert.deepEqual([e.x,e.y,e.rx,e.ry],[112,316,32,12]);
+  assert.ok(Math.abs(ellipseDistance({x:112-9.6,y:316+7.2},e)-1)<1e-8);
+  for(const points of [[a,b,{x:112,y:316}],[a,b,{x:112,y:316.1}]]){
+    const thin=enclosingEllipse(points);
+    assert.ok(thin.ry>=12&&thin.rx>=thin.ry);
+    for(const point of points)assert.ok(ellipseDistance(point,thin)<=1.00001);
+  }
+});
+test('missing parts do not add phantom points, and both writing directions scale the margin',()=>{
+  const p={displayHeight:200,epPoints:{M:{x:.5,y:.2},B1:{x:.5,y:.5},V:{x:.5,y:.7}}};
+  const img={naturalWidth:200,naturalHeight:200};
+  const {guard}=portraitBox(p,img);
+  assert.deepEqual([guard.vac.rx,guard.vac.ry],[12,12]);
+  assert.equal(guard.split[0].ry,12);
+  assert.equal(guard.split[1].ry,12);
+  assert.ok(guard.ellipse.ry>=12);
+  const size={w:1,h:1,centers:[[0,0]]};
+  for(const vertical of [true,false])for(const behind of [true,false]){
+    // Probe the short radius at the relevant ellipse's center.
+    const e=vertical?guard.ellipse:guard.vac;
+    const pt={x:e.x+9,y:e.y};
+    const ok=scale=>accepts(pt,size,[guard],writingPlacement({...variants[3],face:0,
+      bodyGuard:0,batchBodyGuard:0,body:scale,horizontalBodyScale:scale},vertical),behind);
+    assert.ok(!ok(100));
+    assert.ok(ok(50)&&ok(0));
+  }
+  p.epPoints.A={x:.7,y:.7};
+  const {vac}=portraitBox(p,img).guard;
+  assert.deepEqual([vac.rx,vac.ry],[32,12]);
+  assert.equal(vac.y,guard.vac.y);
+  const fallback=portraitBox({displayHeight:200},img).guard;
+  assert.equal(fallback.vac.rx,12);
+});
+test('horizontal protection intersects the two ellipses before testing the caption, and also guards VAC',()=>{
+  const zone=(x,y,r)=>({x,y,rx:r,ry:r,cos:1,sin:0,angle:0});
+  const guard={ellipse:zone(145,300,100),split:[zone(105,280,50),zone(185,280,50)],vac:zone(145,380,15)};
+  const base={...variants[3],face:0,bodyGuard:100,batchBodyGuard:100};
+  const horizontal=writingPlacement(base,false);
+  const split=writingPlacement({...base,horizontalBody:'split'},false);
+  assert.deepEqual(bodyZones(guard,writingPlacement(base,true)),[guard.ellipse]);
+  assert.deepEqual(bodyZones(guard,writingPlacement({...base,split:true},true)),guard.split);
+  assert.deepEqual(bodyZones(guard,split),guard.split);
+  assert.equal(base.horizontalBody,'overlapVac');
+  for(const behind of [false,true]){
+    const ok=(x,y,s=horizontal,w=1,h=1)=>accepts({x,y},{w,h,centers:[[0,0]]},[guard],s,behind);
+    assert.ok(ok(105,280)&&ok(185,280));
+    assert.ok(!ok(145,280)&&!ok(145,380));
+    assert.ok(!ok(105,280,split)&&ok(145,380,split));
+    // Each circle touches this wide box separately, outside the lens.
+    assert.ok(ok(145,242,horizontal,45,5));
+    assert.ok(!ok(145,242,split,45,5));
+    assert.ok(!ok(145,248,horizontal,45,5));
+    assert.ok(ok(145,280,{...horizontal,body:70}));
+    assert.ok(!ok(145,280,horizontal));
+    assert.ok(ok(145,380,{...horizontal,body:0}));
+    const linked={w:55,h:8,lobe:{w:5,h:8},lobes:[[-50,0],[50,0]]};
+    assert.ok(!accepts({x:195,y:280},linked,[guard],horizontal,behind));
+  }
+});
 test('prologue automatic portrait path and common guards use real asset coordinates',()=>{
   const options={rank:5,states:[],count:19,mode:'peak',source:'敵行動',seed:32};
   const {events}=timeline(sample(rows,options),null,620);
@@ -261,6 +342,11 @@ test('prologue automatic portrait path and common guards use real asset coordina
     const img={naturalWidth:bytes.readUInt32BE(16),naturalHeight:bytes.readUInt32BE(20)};
     p.guard=portraitBox(CHARACTER_PORTRAITS[p.id],img).guard;
     assert.equal(p.guard.parts.length,6);
+    for(const pt of p.guard.parts.slice(3))assert.ok(ellipseDistance(pt,p.guard.vac)<=1.00001);
+    const horizontal=writingPlacement({...variants[3],face:0,bodyGuard:0},false);
+    for(const pt of p.guard.parts.slice(1)){
+      assert.ok(!accepts(pt,{w:1,h:1,centers:[[0,0]]},[p.guard],horizontal));
+    }
     for(const pt of p.guard.parts)assert.ok(ellipseDistance(pt,p.guard.ellipse)<=1.00001);
     for(const [i,e] of p.guard.split.entries()){
       for(const pt of i?p.guard.parts.slice(1):p.guard.parts.slice(0,3)){
