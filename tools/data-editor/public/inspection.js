@@ -377,6 +377,8 @@ function seSheet(o){
             const mix=o.data('SE_MIX')[id]??o.data(child(definition(o.model,'SE_MIX'),id)?.source);
             const take=soundPair(id,mix,interval());
             return [line('音量 '+number((mix?.gain??1)*100)+' % ／ 間隔 '+(mix?.gapMs??12)+' ms 未満は抑制'),
+                button('「'+id+'」の音量倍率・音源を編集',()=>o.goGroup('SE_FILES',id)),
+                el('small','この画面の試聴は設定した音量の45%です。「効果音の登録と試聴」では設定した倍率で再生します。'),
                 button('▶ '+id,()=>play([{sound:id}])),button('▶ 2回試す',()=>play(take)),
                 line(take.length<2?'2回目は鳴りません':'2回目は通常の '+number(take[1].gain*100)+' %')];
         }

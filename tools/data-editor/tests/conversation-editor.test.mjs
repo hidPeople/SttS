@@ -94,6 +94,11 @@ test('new sound and mix can be saved together without losing other aliases or tr
     const file='src/data/soundEffects.ts', se=analyze(program,root,file);
     const sounds=soundTable(se);
     assert.equal(sounds.sigil.files.length,3);
+    assert.deepEqual(sounds.orgasmSigil.files,sounds.sigil.files);
+    assert.equal(typeof sounds.orgasmSigil.mix.gain,'number');
+    const quieter=editSound(se,'orgasmSigil',sounds.orgasmSigil.files,.55);
+    assert.equal(quieter,se.source.replace(/(orgasmSigil: \{[^}]*?gain: )[\d.]+/,(_,prefix)=>prefix+'0.55'));
+    assert.match(quieter,/orgasmSigil: \{[^}]*gain: 0\.55/);
     assert.deepEqual(sounds.tvNoise.files,['se_tv_za-za-']);
     const source=editSound(se,'extraSample',['first','second'],.34);
     assert.notEqual(referenceSignature(source),referenceSignature(se.source));
