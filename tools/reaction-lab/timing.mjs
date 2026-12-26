@@ -1,4 +1,5 @@
 import { sequence } from './study.mjs';
+import { HOLD_PULSE_MS } from '../../src/models/epHold.ts';
 import { player,drawPool } from './simulation.mjs';
 import { quoteRules } from '../../src/models/quoteReaction.ts';
 import { classify,features } from '../../src/models/reactionRules.ts';
@@ -41,7 +42,7 @@ export function sample(rows,{seed,rank,states,source,count,mode,defeatSilence}){
   }
   const steps=sequence(rows,[quoteRules,quoteRules],rank,scene,false,'',rng,source,Math.max(2,count-9))
     .slice(0,count+1).map(({r,f,seed,cards})=>({r,f,seed,card:cards[1]}));
-  if(defeatSilence&&steps.length>1){
+  if(defeatSilence&&steps.length>1&&!scene.includes('イキ我慢')){
     const i=Math.max(1,steps.length-2);
     const fatal=steps[i],pool=drawPool(rows,player(fatal.f.scenario,source),{event:'HP0直前',source});
     // Preserve the original flash/pose sequence; these lines bypass automatic style selection.
@@ -81,6 +82,10 @@ export function timeline(steps,cut,travel,fast=false){
   const peakAt=travel+rise+(fast?0:tail.extra);
   let at=peakAt;
   const events=steps.map((item,i)=>{
+    if(i && item.f.outcome==='イキ我慢発動'){
+      at+=HOLD_PULSE_MS;
+      return {...item,start:peakAt,peakNo:0,holdPulse:true,duration:HOLD_PULSE_MS,cycles:0};
+    }
     const first=i===1,last=i===steps.length-1;
     const flash=first?base:item.f.flash;
     const start=i?at:0;
@@ -119,7 +124,7 @@ export function cardRun(baseTrack,rows,options,pools){
     const step=sample(rows,{...options,seed,rank:2,mode:'below',states:i?[...options.states,'Aroused']:options.states})[0];
     return {...step,use:i+1,start,peakNo:0,duration:0,cycles:0};
   });
-  const events=lead.concat(baseTrack.events.map((step,i)=>({...step,use:i?0:uses.length,peakNo:i,start:hitAt+step.start})));
+  const events=lead.concat(baseTrack.events.map((step,i)=>({...step,use:i?0:uses.length,peakNo:step.peakNo??i,start:hitAt+step.start})));
   // Example with a fixed reserve. Leave one extra point after the last peak.
   const reserve=keep?8:undefined;
   const gain=keep?(10-reserve)*(events.length-1)+1:undefined;

@@ -1109,7 +1109,7 @@ test('actual hold, non-peak, release and consecutive peaks remain distinct from 
     return pool.map(r=>({r,f:features(r,person.states)}));
   };
   const hold=simulate([],'hold');
-  assert.ok(hold.every(({r,f})=>!r.limited&&f.event==='被快感'&&classify(p,f).style===0&&matches(f,['outcome','=','非絶頂'])));
+  assert.ok(hold.every(({r,f})=>!r.limited&&f.event==='被快感'&&classify(p,f).style===(r.holdApproach?2:0)&&matches(f,['outcome','=','非絶頂'])));
   const below=simulate(['イキ我慢'],'below');
   assert.ok(below.some(({r})=>r.limited));
   assert.ok(below.every(({f})=>classify(p,f).style===2));
@@ -1119,7 +1119,7 @@ test('actual hold, non-peak, release and consecutive peaks remain distinct from 
   assert.deepEqual(contradictoryFields({when:[['outcome','=','絶頂'],['outcome','=','非絶頂']]}),['outcome']);
   assert.deepEqual(contradictoryFields({when:[['outcome','=','絶頂'],['outcome','=','我慢解放絶頂']]}),[]);
   const steps=scene=>sequence(rows,[p,p],2,scene,false,'',()=>.3);
-  assert.deepEqual(steps(['イキ我慢','我慢値あり']).map(s=>s.cards[1].bubble),['heart']);
+  assert.deepEqual(steps(['イキ我慢','我慢値あり']).map(s=>s.cards[1].bubble),['pulse','heart']);
   const chain=steps(['我慢値あり']);
   assert.deepEqual(chain.slice(0,3).map(s=>s.cards[1].bubble),['honey','honey','gasp']);
   assert.ok(chain[5].f.scenario.includes('連続絶頂')&&!chain[10].f.scenario.includes('連続絶頂'));
@@ -1143,6 +1143,12 @@ test('pending hold covers shared and restricted lines, but never ordinary hits o
       assert.ok(pool.length);
       for(const r of pool){
         const f=features(r,person.states);
+        if(r.holdApproach){
+          assert.equal(index,1);
+          assert.equal(f.outcome,'イキ我慢発動前');
+          assert.equal(classify(p,f).style,2);
+          continue;
+        }
         assert.equal(matches(f,test),index===0);
         assert.equal(matches(f,['outcome','!=',test[2]]),index!==0);
         assert.equal(matches(f,['outcome','=',[test[2],'イキ我慢発動']]),index!==2);
@@ -1344,7 +1350,15 @@ test('preview settings cover selectable scenes without empty or unsupported outp
   for(const rank of [1,3,4,5,7]){
     if(mode.toLowerCase().includes('below')&&rank>4)continue;
     const steps=sample(rows,{rank,mode,source,states:[state,...(gag?['Gagged']:[])],count:3,seed:32});
-    assert.equal(steps.length,mode==='peak'||mode==='stored'?4:1,JSON.stringify({state,mode,gag,source,rank}));
+    const split=mode==='hold'&&['我慢','素数'].includes(steps.at(-1).r.state);
+    assert.equal(steps.length,mode==='peak'||mode==='stored'?4:split?2:1,JSON.stringify({state,mode,gag,source,rank}));
+    if(split){
+      assert.deepEqual(steps.map(s=>s.f.outcome),['イキ我慢発動前','イキ我慢発動']);
+      const t=timeline(steps,null,300);
+      assert.equal(t.events[1].start,t.peakAt);
+      assert.equal(t.events[1].cycles,0);
+      assert.equal(t.events[1].duration,440);
+    }
     assert.ok(steps.every(step=>reactionStyles[step.card.bubble]&&cry[step.card.cry]));
   }
 });

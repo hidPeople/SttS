@@ -192,6 +192,7 @@ for(const i of [3,4,0,1,2]){
   option('other',title,i);
 }
 const title=(step,i)=>step.priority==='fatal'?'HP0直前':step.priority==='silent'?'HP0後・無言':
+  step.holdPulse||step.r.holdApproach?step.f.outcome:
   step.use?'自慰 '+step.use+'枚目':(step.peakNo??i)<2?step.f.event:step.r.flash===0?'一括処理':(step.peakNo??i)+'回目・点滅'+step.r.flash+'回';
 function drawAt(t){
   if(!ready||!track||loading||!portraits.length)return;
@@ -354,7 +355,7 @@ async function rebuild(reset=true){
     sub.textContent=styles[step.card.bubble]+' ・ '+names[step.card.cry];
     item.append(head,sub,step.r.text);
     const mark=document.createElement('button');
-    mark.textContent=step.use?step.use+'枚':(step.peakNo??i)===0?'被快感':(step.peakNo??i)===1?'初回':step.peakNo??i;
+    mark.textContent=step.holdPulse?'我慢':step.use?step.use+'枚':(step.peakNo??i)===0?'被快感':(step.peakNo??i)===1?'初回':step.peakNo??i;
     mark.title=head.textContent;
     item.onclick=()=>{
       play(false);

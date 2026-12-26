@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 
 const server = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
+Object.assign(m,await server.ssrLoadModule('/src/models/quoteReaction.ts'),await server.ssrLoadModule('/src/models/epHold.ts'));
 try {
   for (const name of ['models/Combatants', 'models/quoteActing', 'models/conditions', 'models/comboRules', 'models/localization', 'models/types', 'data/cards', 'data/enemies', 'data/player', 'data/statuses', 'data/flavorCatalog', 'data/bodyParts']) {
     Object.assign(m, await server.ssrLoadModule('/src/' + name + '.ts'));
@@ -15,6 +16,7 @@ const { Player, Enemy, CARD_DEFINITIONS: cards, ENEMY_DEFINITIONS: enemies, STAT
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync('src/scenes/BattleScene.ts', 'utf8'), 99, true);
 const cls = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['resolveFlavorLines', 'addPlayerEpDamageQuote', 'playerEpDamagePercentOfRange', 'addEnemyDeathNarration', 'enemyDeathNarration', 'matchEnemyDeathNarration', 'enemyDeathNarrationStatusesMatch', 'enemyDeathNarrationIntentMatches'];
+names.push('currentPlayerArousalStatus','highestStatusInGroup','addGlobalFlavorEvent','addBattleLogs','isBattleLogKindBlockedByPlayerStatus');
 const code = ts.transpileModule('class Harness {' + names.map(name => cls.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n') + '}', { compilerOptions: { target: 99 } }).outputText;
 const deps = { ...m, l: m.text };
 const Harness = new Function(...Object.keys(deps), code + ';return Harness;')(...Object.values(deps));
@@ -83,6 +85,63 @@ test('S01/S20: EP reactions classify the immediate source, keep all strength ban
       assert.ok(candidates.every(x => !x.text.ja.includes('また')));
       assert.ok(candidates.every(x => !/careful|not so hard/.test(x.text.en)));
     }
+  }
+});
+
+test('hold input snapshots both reactions but presents success only on consumption', () => {
+  for(const full of [true,false])for(const prime of [true,false])for(const gag of [true,false]){
+    const h=fresh(),events=[],logs=[];
+    h.player.ep=full?100:99;
+    if(gag)h.enemy.addStatus('IntrudedM');
+    h.player.addStatus('Horny');
+    h.epHold={armed:true,stored:[],sourceCardId:'countPrimes'};
+    let draws=0;
+    h.battleRandom=()=>{draws++;return prime?.1:.8};
+    h.events={emit:(name,q)=>events.push(q)};
+    h.pushBattleLog=(_,t)=>logs.push(t.ja);
+    h.interpolateFlavorText=t=>t;
+    h.localizeDisplayText=t=>t.ja;
+    const pending=h.addPlayerEpDamageQuote(1,h.battleEventContext({source:'enemyIntent'}),h.epHold,true);
+    assert.equal(draws,2);
+    assert.deepEqual(logs,full?[]:[gag?'「（…もうっ♡）」':'「…もうっ♡」']);
+    assert.deepEqual(logs,events.map(e=>e.text));
+    m.holdExcess(h.epHold,full?1:0,['M'],1);
+    pending.show();
+    assert.equal(draws,2);
+    assert.equal(logs.length,full?1:2);
+    assert.deepEqual(logs,events.map(e=>e.text));
+    assert.equal(/\d/.test(logs.at(-1)),prime);
+    assert.ok(events.every(e=>e.level===1&&!e.peak&&e.flash===null));
+  }
+});
+
+test('hold approach follows acting priority, rank, actual desire level and mouth', () => {
+  const entries=global['battle.playerEpDamageQuote'];
+  const pre=(rank,status,gag=false)=>{
+    const h=fresh();
+    h.player.ep=99;
+    if(status)h.player.addStatus(status);
+    if(gag)h.enemy.addStatus('IntrudedM');
+    const n=[0,1,12,45,89,144,243,485][rank];
+    return h.resolve(entries,{flavorValues:{epHoldArmed:true,epHoldTriggered:true,epHoldApproach:true,epRank:rank,
+      epDamagePercentOfRange:n,hasDesireLevel:!!statuses[status]?.groupRank}}).map(l=>l.text.ja);
+  };
+  for(const gag of [true,false])for(const status of [undefined,'Horny','InHeat','Frustrated','DesperateToCum','MultipleOrgasms','OrgasmsHell','MultipleOrgasmsTorture']){
+    for(let rank=1;rank<=7;rank++){
+      const pool=pre(rank,status,gag);
+      assert.ok(pool.length);
+      assert.ok(pool.every(t=>t.startsWith('「（')===gag));
+    }
+  }
+  assert.deepEqual(pre(1),['「……っ」','「んっ…」']);
+  assert.deepEqual(pre(1,'Horny'),['「…もうっ♡」']);
+  assert.match(pre(1,'DesperateToCum')[0],/焦らされ/);
+  assert.match(pre(3,'DesperateToCum',true)[0],/我慢したくないのに/);
+  assert.ok(pre(7,'DesperateToCum').some(s=>s.includes('お願いします')));
+  assert.ok(!pre(7,'DesperateToCum',true).some(s=>s.includes('お願いします')));
+  for(const gag of [true,false]){
+    assert.ok(pre(7,'MultipleOrgasmsTorture',gag).some(s=>s.includes('こん、なの')));
+    assert.ok(!pre(7,'OrgasmsHell',gag).some(s=>s.includes('こん、なの')));
   }
 });
 

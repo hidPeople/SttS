@@ -13,6 +13,21 @@ export function quoteRole(ctx: BattleEventContext, states: Record<string, number
   return states.Aroused ? 'aroused' : 'general';
 }
 
+// Near a full gauge, EP alone would select Aroused for almost every small hit.
+export function holdApproachRole(role: QuoteActing, rank: number, hasDesireLevel: boolean): QuoteActing {
+  if (rank !== 1 || (role !== 'general' && role !== 'aroused')) return role;
+  return hasDesireLevel ? 'aroused' : role === 'aroused' ? 'common' : role;
+}
+
+// Only the pre-approved lines may cross the usual peak/below boundary.
+export function holdApproachPool<T extends {holdApproach?: {acting: QuoteActing[]; fallback?: boolean}}>(
+  lines: T[], role: QuoteActing,
+): T[] {
+  const choices = lines.flatMap(line => line.holdApproach ? [{line, acting: line.holdApproach.acting}] : []);
+  const pool = actingPool(choices, role, false);
+  return pool.length ? pool.map(row => row.line) : lines.filter(line => line.holdApproach?.fallback);
+}
+
 // Filter the mouth, source and outcome first. Never dilute a more specific pool.
 export function actingPool<T extends { acting?: QuoteActing[]; epOutcome?: 'peak' | 'below' }>(
   lines: T[], role: QuoteActing, peak: boolean,

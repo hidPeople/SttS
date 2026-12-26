@@ -64,7 +64,7 @@ export function matches(f:Feature,[k,op,v]:Test):boolean{
   if(k==='limited'&&v==='なし')return op==='!='?f.limited==='あり':f.limited!=='あり';
   if(k==='outcome'){
     const found=f.outcome===v||v==='絶頂'&&f.outcome==='我慢解放絶頂'||
-      v==='非絶頂'&&(f.outcome==='イキ我慢発動'||f.outcome==='イキ我慢未発動');
+      v==='非絶頂'&&(f.outcome==='イキ我慢発動'||f.outcome==='イキ我慢未発動'||f.outcome==='イキ我慢発動前');
     return op==='!='?!found:found;
   }
   if(k==='scenario'){

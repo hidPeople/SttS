@@ -95,6 +95,7 @@ export function dedicated(){
 // Review headings are labels only. Resolve the old links by event, text and occurrence,
 // and reject ambiguous edits instead of relying on an offset in the TypeScript file.
 export function dataset(special=dedicated()){
+  const approaches=[];
   const source=ts.createSourceFile('flavorCatalog.ts',read('src/data/flavorCatalog.ts'),ts.ScriptTarget.Latest,true);
   const table=source.statements.flatMap(s=>s.declarationList?.declarations??[]).find(d=>d.name.text==='GLOBAL_FLAVORS').initializer;
   const prop=(obj,key)=>obj.properties.find(p=>p.name.text===key)?.initializer;
@@ -158,8 +159,16 @@ export function dataset(special=dedicated()){
         const sharedMouth=(state==='素数'||state==='我慢')&&!mouth&&
           !rows.some(r=>r.group!==group.pos&&r.state===state&&r.band===band&&r.gag);
         const fixed=special.find(x=>x.file==='flavorCatalog.ts'&&x.row===row&&x.text===text)?.fixed;
-        rows.push({event,text,row,band,flash,state,gag,sharedMouth,limited,holdTrigger,acting,epOutcome,origin,range,fixed,
-          group:group.pos,checks:checks(conditions),tests:checks(tests),useRole:!fatal&&!!acting});
+        const definition={event,text,row,band,flash,state,gag,sharedMouth,limited,holdTrigger,acting,epOutcome,origin,range,fixed,
+          group:group.pos,checks:checks(conditions),tests:checks(tests),useRole:!fatal&&!!acting};
+        const pre=prop(line,'holdApproach');
+        if(pre&&ep){
+          const acting=prop(pre,'acting').elements.map(el=>el.text);
+          approaches.push({...definition,acting,epOutcome:undefined,outcome:'イキ我慢発動前',
+            holdApproach:{acting,fallback:prop(pre,'fallback')?.getText(source)==='true'},useRole:true});
+          if(prop(pre,'only')?.getText(source)==='true')continue;
+        }
+        rows.push(definition);
       }
     }
   }
@@ -181,5 +190,6 @@ export function dataset(special=dedicated()){
     Object.assign(r,list.sort((a,b)=>a.id-b.id).shift());
   }
   if(rows.filter(r=>r.review).length!==283||new Set(rows.map(r=>r.id)).size!==rows.length||[...queue.values()].some(q=>q.length))throw Error('Expected 283 reviewed definitions');
-  return rows;
+  // Keep the original review IDs intact. A reused line has a separate registration for this phase.
+  return rows.concat(approaches.map((r,i)=>({...r,id:20000+i})));
 }

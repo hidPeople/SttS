@@ -4,6 +4,8 @@ labels.epPresentation = 'EPハート・立ち絵淫紋演出';
 labels.voices = '戦闘ボイスの割り当て';
 labels.baseVoice = 'ベースボイスの指標式';
 export const help = {
+    holdApproach: 'イキ我慢で上限に届く時、ゲージ上昇前に出す短い反応。中の acting で専用の役を指定します。省略時は前半に出ません。',
+    holdApproach: 'イキ我慢で上限に届く時、ゲージ上昇前に出す短い反応。中の acting で専用の役を指定します。省略時は前半に出ません。',
     acting: '被快感・絶頂の候補で使う系統。torture 拷問 → hell 地獄 → breathless 息切れ、craving 渇望 → aroused 興奮の順で最初に候補がある段から選びます。battered は満身創痍、general は一般、common は共通です。複数指定でも1票です。',
     epOutcome: '被快感の系統付き候補で peak は今回の快感値で絶頂、below は非絶頂。未指定は両方。イキ我慢中は専用候補を使用します。',
     Aroused: '興奮状態のTips。{stateConditions} はプレイヤー状態条件の Aroused から生成します。',
@@ -554,6 +556,10 @@ const ribbonHelp = {
     betweenEjections: '敵の1回目と2回目の放出の間に残す収縮の振幅（0～1）。',
 };
 export function explain(key, schema, property, declaration, caption=key) {
+    if(declaration==='GLOBAL_FLAVORS' && key==='only')return '発動前専用。通常の被快感の抽選から外します。';
+    if(declaration==='GLOBAL_FLAVORS' && key==='fallback')return '発動前の候補がない場合に同じランク・口の状態で使う中立の反応。';
+    if(declaration==='GLOBAL_FLAVORS' && key==='only')return '発動前専用。通常の被快感の抽選から外します。';
+    if(declaration==='GLOBAL_FLAVORS' && key==='fallback')return '発動前の候補がない場合に同じランク・口の状態で使う中立の反応。';
     if(declaration==='CONVERSATIONS'){
         const text={
             baseVoice:'未設定で停止。同じ音源が続く間は継続し、区間ボイスが終わると現在のページのベースを再開。',

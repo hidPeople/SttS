@@ -1,3 +1,4 @@
+import { holdBend, HOLD_PULSE_MS } from '../../src/models/epHold.ts';
 import {reactionPainter,reactionLayers} from '../../src/ui/reactionArt.ts';
 import {reactionLine,defeatReactionAlpha} from '../../src/models/reactionLayout.ts';
 import {REACTION_UI as ui,REACTION_SHAPES as shapes} from '../../src/data/reactions.ts';
@@ -66,6 +67,7 @@ export function sceneMotion(track,cut){
   return time=>{
     const current=track.events.findLast(e=>time>=e.start&&time<e.start+e.duration);
     const t=current?time-current.start:0;
+    if(current?.holdPulse)return {offset:0,pulse:0,hold:holdBend(t/HOLD_PULSE_MS)};
     let offset=0;
     if(time<last)vibration=undefined;
     if(time<track.peakAt){
@@ -119,7 +121,7 @@ export function paintStage(c,time,track,portraits,mode,rank,motion){
   const rise=track.fast?Math.max(0,Math.min(1,(time-(track.hitAt??0))/(track.peakAt-(track.hitAt??0)))):time<travel?0:time<travel+160?
     Math.sin((time-travel)/160*Math.PI/4):Math.SQRT1_2+(1-Math.SQRT1_2)*track.tail.ease(Math.min(1,(time-travel-160)/track.tail.duration));
   const value=playbackEp(track,time,peak,number,rise,below);
-  bar(c,26,84,273,true,value,pulse);
+  bar(c,26,84,273,true,value,motion.hold??pulse);
   if(track.reserve!=null){
     c.fillStyle='#ffe2a8';c.fillRect(26+273*track.reserve/10-1,72,2,24);
     label(c,'下限 '+track.reserve,316,90,15,'left','#ffe2a8');
@@ -127,7 +129,7 @@ export function paintStage(c,time,track,portraits,mode,rank,motion){
   label(c,'EP   '+Math.round(value*10)+' / 10',158,91);
   if(mode.startsWith('hold'))label(c,'STOP',319,91,16,'center','#ff7fb4');
   const age=time-(peak?.start??0);
-  if(peak&&!number&&age<700){
+  if(peak&&!peak.holdPulse&&!number&&age<700){
     const amount=track.gain??(peak.use&&peak.use<3?2:[0,1,3,6,10,19,36,55][rank]);
     return {amount,age};
   }

@@ -268,7 +268,7 @@ function stopSequence(restore=true){
 }
 function startSequence(){
   const rank=state.triggerBand??5,gag=simulation().states.includes('Gagged'),trial=$('try').value;
-  const steps=sequence(data,[plan(),base()],rank,simulation().states,gag,trial,Math.random,$('origin').value);
+  const steps=sequence(data,[plan(),base()],rank,simulation().states,gag,trial,Math.random,$('origin').value,2,outcome()==='below');
   if(!steps.length)return;
   const labels=['前回の輪郭','編集中　'+plan().name,'比較　'+base().name];
   cancelAnimationFrame(frame);playing=true;
@@ -650,7 +650,7 @@ function editRule(r){
     '<p role="status" class="conflictHint">'+esc(conflictHint(r))+'</p>'+
     (r.when.some(([key,,value])=>key==='scenario'&&choicesOf(value).some(v=>['HP 0','失神'].includes(v)))?'<p class="scenarioHint">旧設定です。HP0後・失神中には抽選がないため、一致する台詞はありません。無言の枠は専用枠タブで変更できます。</p>':'')+
     (r.when.some(([key])=>key==='scenario')?'<p class="scenarioHint">寄生ありは通常・媚毒のV/A合計が1以上（以外は0）。侵襲は寄生あり、またはV/A/Mの挿入・侵入中。我慢中はイキ我慢の発動待ちです。</p>':'')+
-    (r.when.some(([key])=>key==='outcome')?'<p class="scenarioHint">「イキ我慢未発動」は我慢中に快感値を受け、上限に届かなかった時だけです。非絶頂には発動・未発動の両方、絶頂には我慢解放絶頂を含みます。専用の条件を上に置くと優先できます。</p>':'')+
+    (r.when.some(([key])=>key==='outcome')?'<p class="scenarioHint">上限まで上がる途中は「イキ我慢発動前」、到達時は「イキ我慢発動」、届かない時は「イキ我慢未発動」です。非絶頂にはこの3つ、絶頂には我慢解放絶頂を含みます。専用の条件を上に置くと優先できます。</p>':'')+
     (r.when.some(([key])=>key==='limited')?'<p class="scenarioHint">台詞の登録条件を選びます。発動・未発動の両方で使える我慢台詞も含めて判定する場合は「絶頂関連」で結果を指定します。</p>':'')+
     '<div class="row">'+btn('addCond','＋ 条件を追加')+btn('copy','直下に複製',tab==='style'?'title="複製後に枠だけを変えると抽選になります"':'title="選択中のルールだけをすぐ下にコピーします"')+btn('delete','ルール削除')+'<div class="grow"></div>'+btn('expand','閉じる')+'</div></div>';
 }

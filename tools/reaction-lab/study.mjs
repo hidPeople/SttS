@@ -2,6 +2,7 @@ import {player,drawPool} from './simulation.mjs';
 import {features,stateList,classify,bands,ruleMatches,lineConditions,ruleName,roles,winningRules,desireLevels} from './rules.mjs';
 
 function possibleOutcomes(row){
+  if(row.holdApproach)return [row.outcome];
   if(row.holdTrigger!==undefined)return [row.holdTrigger?'イキ我慢発動':'イキ我慢未発動'];
   if(row.state==='我慢'||row.state==='素数')return ['イキ我慢未発動','イキ我慢発動'];
   if(row.event==='連続絶頂'||row.state==='渇望解除')return ['絶頂'];
@@ -17,7 +18,7 @@ export function registeredFeatures(row,rank=null){
   const f=features(row,[],rank);
   if(row.fixed)return f;
   const states=row.gag?['Gagged']:[];
-  if(row.state==='我慢')states.push('イキ我慢');
+  if(row.state==='我慢'||row.holdApproach)states.push('イキ我慢');
   if(row.state==='渇望解除')states.push('連続絶頂');
   if(['素数','極限疲労','飢餓'].includes(row.state))states.push(row.state);
   const groups=row.state==='極限疲労・飢餓'?['極限疲労','飢餓']:row.sharedMouth?[null,'Gagged']:[null];
@@ -30,7 +31,8 @@ export function registeredFeatures(row,rank=null){
   f.registrations=groups.flatMap(group=>acting.flatMap(role=>{
     const status=role==='aroused'?'Aroused':role==='breathless'?'Breathless':
       role==='general'||role==='common'?null:roles[role];
-    const variants=role==='aroused'?[status,...desireLevels.slice(0,3)]:role==='breathless'?[status,'連続絶頂']:[status];
+    const variants=role==='aroused'&&row.holdApproach&&row.band===1?desireLevels.slice(0,3):
+      role==='aroused'?[status,...desireLevels.slice(0,3)]:role==='breathless'?[status,'連続絶頂']:[status];
     const conditions=lineConditions(row,role?[role]:[]);
     return variants.flatMap(v=>{
       const base=player([...states,group,v],row.state).states;
@@ -115,14 +117,20 @@ export function paletteOrder(styles,saved){
 
 // Illustrate one complete countdown. Rank alone cannot determine the number of
 // peaks, so run through five single flashes and show two examples of the batch.
-export function sequence(rows,plans,rank,scenario,gag,trial='',random=Math.random,source='敵行動',batchCount=2){
+export function sequence(rows,plans,rank,scenario,gag,trial='',random=Math.random,source='敵行動',batchCount=2,below=false){
   const stages=[['被快感',null,1750],['初回絶頂',null,1850],
     ...[4,3,2,1,1,1,1,1,...Array(batchCount).fill(0)].map(n=>['連続絶頂',n,n===0?980:950+155*n])];
   const start=player([...stateList(scenario),...(gag?['Gagged']:[])],source);
   if(start.silent)return [];
-  if(start.armed)stages.splice(1);
+  if(start.armed||below){
+    const hit={event:'被快感',rank,source,random,peak:!below};
+    const result=drawPool(rows,start,hit);
+    if(!result.length)return [];
+    const pre=!below&&['素数','我慢'].includes(result[0].state)?drawPool(rows,start,{...hit,approach:true}):[];
+    stages.splice(0,stages.length,...[pre,result].filter(pool=>pool.length).map(pool=>['被快感',null,1750,pool]));
+  }
   let previous,elapsed=0;
-  const chain=stages.map(([event,flash,duration],index)=>{
+  const chain=stages.map(([event,flash,duration,prepared],index)=>{
     const states=new Set(start.states);
     if(index>1)states.delete('我慢値あり');
     const continuing=!['hell','torture'].includes(start.role);
@@ -133,7 +141,7 @@ export function sequence(rows,plans,rank,scenario,gag,trial='',random=Math.rando
       if(index>=10)states.delete('連続絶頂');
     }
     const person=player([...states],source);
-    const pool=drawPool(rows,person,{event:release?'初回絶頂':event,flash,rank,source,release,random});
+    const pool=prepared??drawPool(rows,person,{event:release?'初回絶頂':event,flash,rank,source,release,random});
     const choices=pool.length>1?pool.filter(r=>r.text!==previous):pool;
     const r=choices[Math.floor(random()*choices.length)];
     if(!r)throw Error('No quote for '+[event,flash,rank,gag]);
@@ -162,7 +170,7 @@ export function sequence(rows,plans,rank,scenario,gag,trial='',random=Math.rando
 export function sourceGroup({r}){
   return [r.event,actingLabel(r),r.state==='一般'?'':r.state,r.band?'ランク '+r.band+'（'+bands[r.band]+'）':
     r.flash===0?'一括':r.flash?'点滅 '+r.flash+' 回':'',r.sharedMouth?'口の状態を問わない':r.gag?'Gagged':'通常',
-    r.limited?'我慢未発動のみ':r.holdTrigger?'我慢発動のみ':['素数','我慢'].includes(r.state)?'発動・未発動共通':''].filter(Boolean).join(' ・ ');
+    r.holdApproach?r.outcome:r.limited?'我慢未発動のみ':r.holdTrigger?'我慢発動のみ':['素数','我慢'].includes(r.state)?'発動・未発動共通':''].filter(Boolean).join(' ・ ');
 }
 
 export function breakdown(results,plan,side,compare){

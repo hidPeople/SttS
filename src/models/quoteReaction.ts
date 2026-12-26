@@ -1,5 +1,5 @@
 import settings from '../data/reactionRules.json';
-import { actingPool, quoteRole, EP_QUOTE_LIMITS } from './quoteActing';
+import { actingPool, holdApproachRole, quoteRole, EP_QUOTE_LIMITS } from './quoteActing';
 import { choicesOf, classify, features, frameIndices, matches, placementLevel, resolveLevel, stateKey,
   type QuoteRegistration, type QuoteRulePlan } from './reactionRules';
 import { PLAYER_STATE_CONDITIONS } from '../data/playerStates';
@@ -111,17 +111,20 @@ export function resolveQuoteReaction(line:BattleFlavorLine, group:ConditionDefin
   if(armed)scenario.push('イキ我慢');
   if(armed && values.epHoldCardRoll_countPrimes!=null)scenario.push('素数');
   if(hit.stored&&!repeat)scenario.push('我慢値あり');
-  const acting=line.acting && line.acting.length>1
-    ? actingPool(line.acting.map(k=>({acting:[k]})),quoteRole(ctx,states),!!values.epWillPeak)[0]?.acting
-    : line.acting;
+  const approach=!!values.epHoldApproach;
+  const roles=approach?line.holdApproach?.acting:line.acting;
+  const role=quoteRole(ctx,states);
+  const acting=roles && roles.length>1
+    ? actingPool(roles.map(k=>({acting:[k]})),approach?holdApproachRole(role,hit.rank,!!values.hasDesireLevel):role,!!values.epWillPeak)[0]?.acting
+    : roles;
   const row:QuoteRegistration={
     text, acting, event:ep?'被快感':repeat?'連続絶頂':'初回絶頂', state:quoteGroup(group),
     band:ep?hit.rank:null, flash:ep?null:Number(values.flashCount),
     gag:[...group,...conditions].some(c=>c.playerState==='Gagged'&&c.operator==='has'),
     holdTrigger:trigger===true, limited:trigger===false,
-    epOutcome:line.epOutcome??(group.some(c=>c.valueKey==='epSpecialRank')?(hit.rank===4?'below':'peak'):undefined),
+    epOutcome:approach?undefined:line.epOutcome??(group.some(c=>c.valueKey==='epSpecialRank')?(hit.rank===4?'below':'peak'):undefined),
     origin:conditions.some(c=>c.valueKey==='epDamageFromCard')?'カード除外':origin?(origin.value?'敵行動のみ':'敵行動以外'):'',
-    outcome:quoteOutcome(ep,!!(armed?values.epHoldTriggered:values.epWillPeak),armed,hit.stored,repeat)
+    outcome:approach?'イキ我慢発動前':quoteOutcome(ep,!!(armed?values.epHoldTriggered:values.epWillPeak),armed,hit.stored,repeat)
   };
   const f=features(row,scenario,hit.rank);
   const result=classify(quoteRules,f,draw);

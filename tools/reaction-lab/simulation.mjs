@@ -1,4 +1,4 @@
-import {actingPool,quoteRole,epQuoteValues,EP_QUOTE_LIMITS} from '../../src/models/quoteActing.ts';
+import {actingPool,quoteRole,epQuoteValues,EP_QUOTE_LIMITS,holdApproachPool,holdApproachRole} from '../../src/models/quoteActing.ts';
 import {stateKey,stateList,desireLevels,chainLevels} from './rules.mjs';
 
 import {scenarioStatuses as statusNames,quoteOutcome} from '../../src/models/quoteReaction.ts';
@@ -46,10 +46,12 @@ function hitOutcome(event,reached,person){
 
 // The lab reads only the groups needed for quote selection. Keep their source order,
 // and share rank thresholds, contact exclusions, acting priority and fallback with battle.
-export function drawPool(rows,person,{event,rank=1,flash,source='敵行動',peak=true,release=false,random=Math.random}){
+export function drawPool(rows,person,{event,rank=1,flash,source='敵行動',peak=true,release=false,approach=false,random=Math.random}){
   if(person.silent)return [];
   const fatal=event==='HP0直前',ep=event==='被快感';
   const reached=peak,armed=ep&&person.armed;
+  if(approach&&(!armed||!reached))return [];
+  const role=approach?holdApproachRole(person.role,rank,desireLevels.some(s=>person.states.includes(s))):person.role;
   // A hit exceeding the entire usable range cannot leave an armed hold pending.
   if(armed&&!reached&&rank>1&&EP_QUOTE_LIMITS[rank-2]>=99)return [];
   peak=ep&&reached&&!armed;
@@ -57,7 +59,7 @@ export function drawPool(rows,person,{event,rank=1,flash,source='敵行動',peak
   const ctx={source:source==='カード'?'card':source==='その他'?'system':'enemyIntent',
     actor:{hasStatus:id=>source==='挿入'?id==='InsertV':source==='侵入'&&id==='IntrudedV'}};
   const values={...epQuoteValues(ctx,['V'],percent,peak,armed,random),epDamagePercentOfRange:percent,
-    epHoldArmed:armed,epHoldTriggered:armed&&reached,epHoldCardRoll_countPrimes:person.states.includes('素数')?random():1,
+    epHoldArmed:armed,epHoldTriggered:armed&&reached,epHoldCardRoll_countPrimes:!approach&&person.states.includes('素数')?random():1,
     epDamageFromCard:source==='カード',epDamageFromEnemy:ctx.source==='enemyIntent',cravingReleased:release,flashCount:flash};
   function eligible([kind,op,key,v]){
     if(kind==='flavorValue'){
@@ -69,19 +71,20 @@ export function drawPool(rows,person,{event,rank=1,flash,source='敵行動',peak
   }
   for(let i=0;i<rows.length;){
     const r=rows[i++];
+    if(!!r.holdApproach!==approach)continue;
     if((r.state==='HP0直前'?'HP0直前':r.event)!==event)continue;
     const group=[r];
     while(rows[i]?.group===r.group)group.push(rows[i++]);
     if(!r.checks.every(eligible))continue;
     const pool=group.filter(x=>x.tests.every(eligible));
     const useRole=pool.some(x=>x.useRole);
-    const selected=useRole?actingPool(pool,person.role,peak):pool;
+    const selected=approach?holdApproachPool(pool,role):useRole?actingPool(pool,role,peak):pool;
     if(!selected.length)continue;
     return selected.map(line=>{
       const acting=useRole&&line.acting?.length>1?
-        actingPool(line.acting.map(k=>({acting:[k]})),person.role,peak)[0]?.acting:line.acting;
+        actingPool(line.acting.map(k=>({acting:[k]})),role,peak)[0]?.acting:line.acting;
       const resolved=fatal?acting?.filter(k=>k==='craving'||k===person.role):acting;
-      return {...line,acting:resolved,band:ep?rank:line.band,flash:flash??line.flash,outcome:hitOutcome(event,reached,person)};
+      return {...line,acting:resolved,band:ep?rank:line.band,flash:flash??line.flash,outcome:approach?line.outcome:hitOutcome(event,reached,person)};
     });
   }
   return [];
@@ -94,7 +97,11 @@ export function candidates(rows,person,{rank,source='敵行動',outcome='both'}=
   if(outcome==='release')return drawPool(rows,person,{event:'初回絶頂',source,release:true});
   const selected=new Map();
   const add=opts=>{
-    for(const r of drawPool(rows,person,{...opts,source})){
+    const pool=drawPool(rows,person,{...opts,source});
+    if(opts.peak&&person.armed&&['素数','我慢'].includes(pool[0]?.state)){
+      pool.unshift(...drawPool(rows,person,{...opts,source,approach:true}));
+    }
+    for(const r of pool){
       const prev=selected.get(r.id);
       if(!prev)selected.set(r.id,r);
       else if(prev.outcome!==r.outcome)prev.bothOutcomes=true;

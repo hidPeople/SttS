@@ -114,7 +114,7 @@ import { ENEMY_SPRITES } from '../data/enemySprites';
 import { DAMAGE_SPRITE_EFFECTS } from '../data/sprites';
 import { preloadSprites, ensureSprites, createSpriteAnimations, playSpriteEffect } from '../ui/sprites';
 import { peakJoinChance, resolveQuoteReaction, QUOTE_REACTION_EVENT, rankOfHit } from '../models/quoteReaction';
-import { actingPool, epQuoteValues, quoteRole } from '../models/quoteActing';
+import { actingPool, epQuoteValues, holdApproachPool, holdApproachRole, quoteRole } from '../models/quoteActing';
 import { globalFlavorEntries } from '../data/flavorCatalog';
 import { PLAYER_DEFINITION, PLAYER_PORTRAIT, TURN_START_DRAW_COUNT, TURN_START_EP_RECOVERY } from '../data/player';
 import { RELIC_DEFINITIONS } from '../data/relics';
@@ -3478,7 +3478,7 @@ export class BattleScene extends Phaser.Scene {
             this.portraitOverlay.add(epDamageParts.map(part => ({ rule, part })));
           }
         }
-        // React to the whole hit before the hold is consumed, even if the gauge is already full.
+        // Resolve both lines against the incoming hit, then present success only at the pulse.
         if (!this.epHold?.armed && context.source === 'card' && context.actor === this.player
           && modifiedAmount > 0 && this.player.ep + modifiedAmount >= this.playerEffectiveMaxEp()) {
           const chance = edgingRule(this.player.statuses)?.holdChance;
@@ -3487,8 +3487,8 @@ export class BattleScene extends Phaser.Scene {
         const holding = !!this.epHold?.armed;
         const capacity = holding ? Math.max(0, this.playerEffectiveMaxEp() - this.player.ep) : Infinity;
         // The presentation can aggregate numbers until well after EP and statuses have changed.
-        if (modifiedAmount > 0) this.addPlayerEpDamageQuote(modifiedAmount, context,
-          holding ? this.epHold : undefined, modifiedAmount >= capacity, numberParts);
+        const onHold = modifiedAmount > 0 ? this.addPlayerEpDamageQuote(modifiedAmount, context,
+          holding ? this.epHold : undefined, modifiedAmount >= capacity, numberParts) : undefined;
         const show = (total: number) => {
           if (attribute !== 'love') this.playDamageEffect(attribute, PLAYER_EFFECT_X, this.playerEffectY(), total, context);
           const point = this.currentPortraitId && numberParts.length
@@ -3502,7 +3502,7 @@ export class BattleScene extends Phaser.Scene {
           if (this.orgasmPresentation) this.orgasmPresentation.sum(target, 'ep:' + attribute, immediate, show);
           else show(immediate);
         }
-        const orgasmed = await this.applyPlayerEpDamage(amount, epDamageParts, context, modifiedAmount, received);
+        const orgasmed = await this.applyPlayerEpDamage(amount, epDamageParts, context, modifiedAmount, received, onHold?.show);
         result.causedPlayerOrgasm = result.causedPlayerOrgasm || orgasmed;
         if (!orgasmed && modifiedAmount < capacity && !this.orgasmPresentation) {
           this.playerEpDamageMotion(context);
@@ -3732,10 +3732,13 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private addPlayerEpDamageQuote(amount: number, context: BattleEventContext, hold?: EpHold, triggered = false, parts: EpDamagePart[] = []): void {
+  private addPlayerEpDamageQuote(amount: number, context: BattleEventContext, hold?: EpHold, triggered = false,
+    parts: EpDamagePart[] = []): { show?: () => void } | undefined {
+    const onHold: { show?: () => void } | undefined = triggered && hold?.armed ? {} : undefined;
     const percent = this.playerEpDamagePercentOfRange(amount);
     const peak = !hold?.armed && amount > 0 && this.player.ep + amount >= this.playerEffectiveMaxEp();
-    this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerEpDamageQuote, {
+    const event = FLAVOR_EVENTS.Battle.PlayerEpDamageQuote;
+    const hit = {
       ...context,
       flavorValues: {
         amount,
@@ -3752,7 +3755,16 @@ export class BattleScene extends Phaser.Scene {
         epDamageFromStatus: context.source === 'status',
         epDamageFromSystem: context.source === 'system',
       },
-    });
+    };
+    this.addGlobalFlavorEvent(event, hit, onHold);
+    if (onHold?.show && this.player.ep < this.playerEffectiveMaxEp()) {
+      const status = this.currentPlayerArousalStatus();
+      this.addGlobalFlavorEvent(event, { ...hit, flavorValues: {
+        ...hit.flavorValues, epHoldApproach: true,
+        hasDesireLevel: !!status && (STATUS_DESCRIPTIONS[status].groupRank ?? 0) >= 1,
+      } });
+    }
+    return onHold;
   }
 
   private playerEpDamagePercentOfRange(amount: number): number {
@@ -6511,6 +6523,7 @@ export class BattleScene extends Phaser.Scene {
     context?: BattleEventContext,
     exactAmount?: number,
     received?: { amount: number },
+    onHold?: () => void,
   ): Promise<boolean> {
     const override = receivedEpDamage(this.player, amount);
     let hitParts = [...new Set(parts.length ? parts : ['M'] as EpDamagePart[])];
@@ -6642,6 +6655,7 @@ export class BattleScene extends Phaser.Scene {
           }
           this.refreshEpHold();
           this.playerBars.ribbon.pulseHold();
+          onHold?.();
           await this.wait(HOLD_PULSE_MS);
           const byCard = context?.source === 'card' && (context.card?.id === 'edging'
             || (isRubCard(context.card?.id) && !!context.flavorValues?.holdingEp));
@@ -9835,7 +9849,8 @@ export class BattleScene extends Phaser.Scene {
     return entryId;
   }
 
-  private addBattleLogs(entries?: BattleFlavorEntry[], context?: Partial<BattleEventContext>, peakQuote = false, quoteEvent?: BattleFlavorEvent): Set<BattleLogKind> {
+  private addBattleLogs(entries?: BattleFlavorEntry[], context?: Partial<BattleEventContext>, peakQuote = false,
+    quoteEvent?: BattleFlavorEvent, onHold?: { show?: () => void }): Set<BattleLogKind> {
     const addedKinds = new Set<BattleLogKind>();
     const lines = this.resolveFlavorLines(entries, context);
     if (lines.length <= 0) {
@@ -9858,10 +9873,11 @@ export class BattleScene extends Phaser.Scene {
       addedKinds.add(kind);
       const owner = context?.target ?? context?.selectedEnemy ?? context?.actor ?? this.player;
       if (this.orgasmPresentation && !this.orgasmPresentation.first(owner, group[0], context?.status ?? context?.relic?.id ?? context?.sourceName)) continue;
-      const acting = group.some(row => row.acting);
+      const approach = !!context?.flavorValues?.epHoldApproach;
+      const acting = approach || group.some(row => row.acting);
       const other = acting && group.length > 1 ? group.filter(row => localize(row.text, 'ja') !== this.previousActingQuote) : group;
       const choices = other.length ? other : group;
-      const roll = this.battleRandom() * choices.length;
+      const roll = (approach ? Math.random() : this.battleRandom()) * choices.length;
       const line = choices[Math.floor(roll)];
       if (acting && this.player.hp > 0) this.previousActingQuote = localize(line.text, 'ja');
       // Keep the old RNG draw even for inaudible lines. Combat shares this stream.
@@ -9885,9 +9901,19 @@ export class BattleScene extends Phaser.Scene {
           // The fractional remainder is uniform within the selected line. Don't advance combat RNG.
           const reaction = resolveQuoteReaction(line, variant?.conditions ?? [], localize(text, 'ja'),
             ctx, playerStateValues(ctx), quoteEvent, hit, roll - Math.floor(roll));
-          this.events.emit(QUOTE_REACTION_EVENT, { ...reaction, text:this.localizeDisplayText(text),
+          const payload = { ...reaction, text:this.localizeDisplayText(text),
             flash:peakQuote ? Number(context.flavorValues?.flashCount) : null,
-            amount:Number(context.flavorValues?.amount ?? 0), peak:!!context.flavorValues?.epWillPeak });
+            amount:Number(context.flavorValues?.amount ?? 0), peak:!!context.flavorValues?.epWillPeak };
+          // A higher-priority hunger/fatigue quote stays a single immediate reaction.
+          if (onHold && variant?.conditions?.some(c => c.valueKey === 'epHoldArmed' || c.valueKey === 'epHoldCardRoll_countPrimes')) {
+            onHold.show = () => {
+              if (this.player.hp <= 0 || this.player.hasStatus('Fainted') || this.isBattleLogKindBlockedByPlayerStatus('quote')) return;
+              this.events.emit(QUOTE_REACTION_EVENT, payload);
+              this.pushBattleLog(line.kind, text, undefined, line.cry, line.bubble);
+            };
+            continue;
+          }
+          this.events.emit(QUOTE_REACTION_EVENT, payload);
         }
       }
       this.pushBattleLog(line.kind, text, undefined, line.cry, line.bubble);
@@ -9904,7 +9930,9 @@ export class BattleScene extends Phaser.Scene {
       source: context?.source ?? 'system',
       ...context,
     });
-    const eligible = (line: BattleFlavorLine) => evaluateConditions(line.conditions, eventContext);
+    const approach = !!eventContext.flavorValues?.epHoldApproach;
+    const eligible = (line: BattleFlavorLine) =>
+      (approach ? !!line.holdApproach : !line.holdApproach?.only) && evaluateConditions(line.conditions, eventContext);
     const hasVariants = entries.some((entry) => 'lines' in entry);
     if (!hasVariants) {
       return (entries as BattleFlavorLine[]).filter(eligible);
@@ -9934,7 +9962,13 @@ export class BattleScene extends Phaser.Scene {
 
       for (const [kind, group] of linesByKind.entries()) {
         if (!selectedByKind.has(kind)) {
-          if (group.some(line => line.acting)) {
+          if (approach) {
+            const values = eventContext.flavorValues!;
+            role ??= holdApproachRole(quoteRole(eventContext, playerStateValues(eventContext)),
+              Number(values.epRank), !!values.hasDesireLevel);
+            const pool = holdApproachPool(group, role);
+            if (pool.length) selectedByKind.set(kind, pool);
+          } else if (group.some(line => line.acting)) {
             role ??= quoteRole(eventContext, playerStateValues(eventContext));
             const pool = actingPool(group, role, eventContext.flavorValues?.epWillPeak === true);
             if (pool.length) selectedByKind.set(kind, pool);
@@ -9957,6 +9991,7 @@ export class BattleScene extends Phaser.Scene {
   private addGlobalFlavorEvent(
     event: BattleFlavorEvent,
     context?: Partial<BattleEventContext>,
+    onHold?: { show?: () => void },
   ): Set<BattleLogKind> {
     const peakQuote = event === FLAVOR_EVENTS.Battle.PlayerOrgasmFirstQuote
       || event === FLAVOR_EVENTS.Battle.PlayerOrgasmRepeatQuote;
@@ -9966,7 +10001,7 @@ export class BattleScene extends Phaser.Scene {
     }
     if (peakQuote) context = { ...context, flavorValues: { ...context?.flavorValues, epDamageFromCard: this.peakFromCard } };
     return this.addBattleLogs(globalFlavorEntries(event), context, peakQuote,
-      peakQuote || event === FLAVOR_EVENTS.Battle.PlayerEpDamageQuote ? event : undefined);
+      peakQuote || event === FLAVOR_EVENTS.Battle.PlayerEpDamageQuote ? event : undefined, onHold);
   }
 
   private showPeakQuote(bubble: ReactionBubble, text: LocalizedText, cry?: BattleFlavorLine['cry']): void {

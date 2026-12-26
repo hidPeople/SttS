@@ -192,6 +192,8 @@ export type QuoteActing = 'torture' | 'hell' | 'craving' | 'breathless' | 'batte
 export interface BattleFlavorLine {
   acting?: QuoteActing[];
   epOutcome?: 'peak' | 'below'; // 未指定は両方で使う
+  // 発動前に流用する役。only は発動前専用、fallback は同ランクの中立候補。
+  holdApproach?: { acting: QuoteActing[]; only?: boolean; fallback?: boolean };
   bubble?: ReactionBubble; // カードホバー・立ち絵タッチの枠。引用符は台詞、丸括弧は思考。
   cry?: ReactionCry;
   link?: LocalizedText;

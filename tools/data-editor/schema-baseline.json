@@ -70,7 +70,7 @@
     "EffectPercentOf": "export type EffectPercentOf = 'playerMaxHp' | 'playerMaxEp' | 'playerBaseMaxEp' | 'selfCurrentHp' | 'selfMaxEp' | 'targetMaxEp';",
     "CardAddVariant": "export type CardAddVariant = 'default' | 'purgeForStatusOwner' | 'pulloutForStatusOwner' | 'wriggleFreeForStatusOwner';",
     "StatusApplication": "export interface StatusApplication { effect: StatusEffect; stacks: number; }",
-    "BattleFlavorLine": "export interface BattleFlavorLine { acting?: QuoteActing[]; epOutcome?: 'peak' | 'below'; // 未指定は両方で使う bubble?: ReactionBubble; // カードホバー・立ち絵タッチの枠。引用符は台詞、丸括弧は思考。 cry?: ReactionCry; link?: LocalizedText; kind: BattleLogKind; text: LocalizedText; conditions?: ConditionDefinition[]; // 個々の抽選候補を絞るAND条件。省略時は候補に残す。 }",
+    "BattleFlavorLine": "export interface BattleFlavorLine { acting?: QuoteActing[]; epOutcome?: 'peak' | 'below'; // 未指定は両方で使う // 発動前に流用する役。only は発動前専用、fallback は同ランクの中立候補。 holdApproach?: { acting: QuoteActing[]; only?: boolean; fallback?: boolean }; bubble?: ReactionBubble; // カードホバー・立ち絵タッチの枠。引用符は台詞、丸括弧は思考。 cry?: ReactionCry; link?: LocalizedText; kind: BattleLogKind; text: LocalizedText; conditions?: ConditionDefinition[]; // 個々の抽選候補を絞るAND条件。省略時は候補に残す。 }",
     "BattleFlavorVariant": "export interface BattleFlavorVariant { conditions?: ConditionDefinition[]; suppressKinds?: BattleLogKind[]; // 条件成立時、この種類の後続候補を抑止。既に先行候補が選ばれた種類は維持。 lines: BattleFlavorLine[]; }",
     "BattleFlavorEntry": "export type BattleFlavorEntry = BattleFlavorLine | BattleFlavorVariant;",
     "BattleFlavorSet": "export type BattleFlavorSet = Partial<Record<BattleFlavorEvent, BattleFlavorEntry[]>>;",

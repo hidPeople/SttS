@@ -23,7 +23,7 @@ export const fields={
   gag:['Gagged 指定',['あり','なし']],limited:['イキ我慢の台詞制限',['あり','なし','発動限定','共通']],
   scenario:['プレイヤーの状態',[...new Set(['追加なし','Breathless',...chainLevels,'Aroused',...desireLevels,'HP 0','満身創痍',
     'Gagged','失神','飢餓','極限疲労','イキ我慢','我慢値あり','素数',...Object.keys(stateLabels)])]],
-  outcome:['絶頂関連',['絶頂','非絶頂','イキ我慢発動','イキ我慢未発動','我慢解放絶頂']],
+  outcome:['絶頂関連',['絶頂','非絶頂','イキ我慢発動前','イキ我慢発動','イキ我慢未発動','我慢解放絶頂']],
   contains:['含む語'],level:['共通強さ',7],band:['被快感の段階',7],triggerBand:['絶頂の元の被快感',7],flash:['本来の点滅数',5],
   bang:['！',20],heart:['♡',20],mark:['追加濁点',20],pause:['…',50],length:['文字数',100]
 };
