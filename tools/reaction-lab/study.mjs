@@ -115,9 +115,9 @@ export function paletteOrder(styles,saved){
 
 // Illustrate one complete countdown. Rank alone cannot determine the number of
 // peaks, so run through five single flashes and show two examples of the batch.
-export function sequence(rows,plans,rank,scenario,gag,trial='',random=Math.random,source='敵行動'){
+export function sequence(rows,plans,rank,scenario,gag,trial='',random=Math.random,source='敵行動',batchCount=2){
   const stages=[['被快感',null,1750],['初回絶頂',null,1850],
-    ...[4,3,2,1,1,1,1,1,0,0].map(n=>['連続絶頂',n,n===0?980:950+155*n])];
+    ...[4,3,2,1,1,1,1,1,...Array(batchCount).fill(0)].map(n=>['連続絶頂',n,n===0?980:950+155*n])];
   const start=player([...stateList(scenario),...(gag?['Gagged']:[])],source);
   if(start.silent)return [];
   if(start.armed)stages.splice(1);

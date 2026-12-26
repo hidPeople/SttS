@@ -8,6 +8,16 @@ const shapes = ['normal','sharp','twitch','double','loose','waist','lean'];
 const headings = ['現状維持','叫び Lv1 鋭角','叫び Lv2 ひきつり','叫び Lv3 二重の角','ふにゃ Lv1 緩み','ふにゃ Lv2 くびれ','ふにゃ Lv3 片寄り'];
 export const here = new URL('../../',import.meta.url);
 export const read = path => fs.readFileSync(new URL(path,here),'utf8');
+// Import layout constants without booting user settings or Phaser.
+export const layoutConstants={name:'layout-constants',setup(ctx){
+  for(const [filter,file,key] of [
+    [/[\\/]data[\\/]player\.ts$/,'src/data/player.ts','PLAYER_PORTRAIT'],
+    [/[\\/]ui[\\/]cardPresentation\.ts$/,'src/ui/cardPresentation.ts','CARD_HEIGHT'],
+  ])ctx.onLoad({filter},()=>({
+    loader:'ts',contents:read(file).split('\n').filter(s=>s.startsWith('export const '+key+' ')||
+      (key==='CARD_HEIGHT'&&s.startsWith('export const CARD_WIDTH '))).join('\n')
+  }));
+}};
 const parse=file=>ts.createSourceFile(file,read('src/data/'+file),ts.ScriptTarget.Latest,true);
 const prop=(obj,key)=>obj?.properties?.find(p=>p.name?.text===key)?.initializer;
 const definition=(source,key)=>source.statements.flatMap(s=>s.declarationList?.declarations??[]).find(d=>d.name.text===key).initializer;

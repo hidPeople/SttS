@@ -2,14 +2,275 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {fileURLToPath} from 'node:url';
-import {here, dataset, dedicated,stateNames, read} from './data.mjs';
+import {here, dataset, dedicated,stateNames, read,layoutConstants} from './data.mjs';
+import fs from 'node:fs';
+import {accepts,ellipseDistance,enclosingEllipse,layout,measure,positionAt,hoverBounds} from './placement.mjs';
 import {reactionStyles,cryNames} from '../data-editor/public/reaction-labels.js';
 
 const {outputFiles:[compiled]}=await build({
-  absWorkingDir:fileURLToPath(here),stdin:{resolveDir:fileURLToPath(here),contents:"export * from './tools/reaction-lab/rules.mjs';export * from './tools/reaction-lab/study.mjs';export * from './tools/reaction-lab/simulation.mjs';export * from './src/models/quoteReaction.ts';export * from './tools/reaction-lab/timing.mjs'"},define:{'import.meta.url':JSON.stringify(import.meta.url),__PLAYER_STATES__:JSON.stringify(stateNames())},bundle:true,format:'esm',write:false
+  plugins:[layoutConstants],
+  absWorkingDir:fileURLToPath(here),stdin:{resolveDir:fileURLToPath(here),contents:"export * from './tools/reaction-lab/rules.mjs';export * from './tools/reaction-lab/study.mjs';export * from './tools/reaction-lab/simulation.mjs';export * from './src/models/quoteReaction.ts';export * from './tools/reaction-lab/timing.mjs';export * from './tools/reaction-lab/poses.mjs';export * from './src/data/characterPortraits.ts'"},define:{'import.meta.url':JSON.stringify(import.meta.url),__PLAYER_STATES__:JSON.stringify(stateNames())},bundle:true,format:'esm',write:false
 });
-const {sample,timeline,cueList,variants,quoteRules,resolveQuoteReaction,withPlanD,contourReport,ruleMatches,lotteryIndices,selectOutcome,restrictionValue,contradictoryFields,registeredFeatures,ruleExamples,ruleTotals,candidates,drawPool,player,gamePatch,importPatch,preset,valid,features,fields,classify,assignLevel,loadPlans,matches,placementLevel,sequence,breakdown,paletteOrder,ruleName,upgradeNames}=await import('data:text/javascript;base64,'+Buffer.from(compiled.contents).toString('base64'));
+const {portraitBox,portraitChanges,CHARACTER_PORTRAITS,sample,timeline,cueList,variants,quoteRules,resolveQuoteReaction,withPlanD,contourReport,ruleMatches,lotteryIndices,selectOutcome,restrictionValue,contradictoryFields,registeredFeatures,ruleExamples,ruleTotals,candidates,drawPool,player,gamePatch,importPatch,preset,valid,features,fields,classify,assignLevel,loadPlans,matches,placementLevel,sequence,breakdown,paletteOrder,ruleName,upgradeNames}=await import('data:text/javascript;base64,'+Buffer.from(compiled.contents).toString('base64'));
 const rows=dataset();
+const {outputFiles:[studyBundle]}=await build({
+  plugins:[layoutConstants],absWorkingDir:fileURLToPath(here),
+  stdin:{resolveDir:fileURLToPath(here),contents:"export * from './tools/reaction-lab/hand.mjs'; export * from './tools/reaction-lab/timing.mjs'; export * from './tools/reaction-lab/placement-settings.mjs'"},
+  define:{'import.meta.url':JSON.stringify(import.meta.url)},bundle:true,format:'esm',write:false
+});
+const {handLayout,handChanges,handGuard,hoverCutoff,hoverTop,cardRun,playbackEp,placementPatch,savePlacements,restorePlacements}=await import('data:text/javascript;base64,'+Buffer.from(studyBundle.contents).toString('base64'));
+test('playback retains both automatic plans and exports only the edited placement',()=>{
+  const {settings,active}=restorePlacements(null);
+  assert.equal(active,3);
+  settings[0].scale=122;
+  Object.assign(settings[3],{movement:'follow',transparent:44,hoverPolicy:'hide',life:'count',keep:5});
+  Object.assign(settings[4],{movement:'common',after:true,delay:-40,split:true,spillLeft:17,scale:30,moveMs:0});
+  for(const index of [3,4]){
+    const restored=restorePlacements(savePlacements(settings,index));
+    assert.equal(restored.active,index);
+    assert.deepEqual(restored.settings.slice(3),settings.slice(3));
+    assert.deepEqual(restored.settings[0],variants[0]);
+    const {name,type,...placement}=settings[index];
+    restored.settings[index].trial='heart';
+    const patch=JSON.parse(JSON.stringify(placementPatch(restored.settings,index)));
+    assert.deepEqual(patch,{format:'stts-reaction-placement',version:1,placement});
+  }
+  assert.throws(()=>placementPatch(settings,0));
+  settings[4]={...variants[4]};
+  assert.deepEqual(restorePlacements(savePlacements(settings,4)).settings.slice(3),settings.slice(3));
+});
+test('partial or malformed local settings fall back to defaults without losing valid fields',()=>{
+  assert.deepEqual(restorePlacements('{').settings,variants);
+  const {settings,active}=restorePlacements(JSON.stringify({selected:9,plans:[{name:'x',movement:'?',scale:null,join:false,unknown:1}]}));
+  assert.equal(active,3);
+  assert.deepEqual(settings[3],{...variants[3],join:false});
+  assert.deepEqual(settings[4],variants[4]);
+});
+test('first peak closes only the hover bubble, not the card, regardless of flash length',()=>{
+  for(const fast of [true,false]){
+    const options={rank:5,states:['Aroused'],count:19,mode:'peak',source:'カード',seed:32,keepHover:true};
+    const base=timeline(sample(rows,options),null,620,fast);
+    const run=cardRun(base,rows,options,[[0],[1],[2],[3]]);
+    assert.equal(hoverCutoff(run,'hide'),run.peakAt);
+    assert.equal(hoverCutoff(run,'new'),Infinity);
+    assert.equal(hoverCutoff({events:run.events.slice(0,1)},'hide'),Infinity);
+    assert.equal(run.hovers[1].end,Infinity);
+    assert.deepEqual(handChanges(run.hovers).map(h=>h.count),[5,4]);
+    assert.equal(handLayout(run.hovers,run.total,2).at(-1).i,1);
+  }
+});
+test('maximum hover envelope follows the remaining hand, leaving the left open except energy',()=>{
+  const hands=handChanges([{end:100},{end:200},{end:300}]);
+  assert.deepEqual(hands.map(h=>h.at),[0,100,200,300]);
+  assert.deepEqual(hands.map(h=>h.count),[5,4,3,2]);
+  assert.deepEqual(hands.map(h=>Math.round(h.masks[1].left)),[232,298,364,430]);
+  assert.equal(handGuard(10).masks[1].left,260-20-80*1.36);
+  for(const h of hands)assert.equal(h.masks[1].top,hoverTop(2));
+  const sampleAt=(x,y)=>{
+    const s={...variants[3],body:0,face:0,log:100,left:x-15,right:x+15,top:y-15,bottom:y+15};
+    return layout([{start:0,end:1000,step:{seed:3}}],s,[{at:0,guard:{}}],
+      [{w:15,h:15,centers:[[0,0]]}],[],hands)[0];
+  };
+  assert.equal(sampleAt(90,600)[0].point,null);
+  assert.deepEqual(sampleAt(90,490)[0].point,{x:90,y:490});
+  const path=sampleAt(260,510);
+  assert.equal(positionAt(path,99,0),null);
+  assert.deepEqual(positionAt(path,100,0),{x:260,y:510});
+  assert.equal(positionAt(path,20,0),null);
+});
+test('placement uses unoccupied space inside the base first, then spill, then overlap',()=>{
+  const s={...variants[3],left:0,right:60,top:200,bottom:260,face:0,body:0};
+  const poses=[{at:0,guard:{}}],size={w:30,h:30,centers:[[0,0]]};
+  const cues=[0,10,20].map(start=>({start,end:1000,step:{seed:988}}));
+  const run=options=>layout(cues,{...s,...options},poses,cues.map(()=>size)).map(path=>path[0].point);
+  const [inside,spill,overlap]=run({spillRight:60});
+  assert.deepEqual(inside,{x:30,y:230});
+  assert.deepEqual(spill,{x:90,y:230});
+  assert.ok(overlap&&overlap.x>=30&&overlap.x<=90);
+  assert.deepEqual(run({spillRight:60,ignorePrevious:true}),[inside,inside,inside]);
+  assert.deepEqual(run({spillRight:59})[1],{x:89,y:230});
+  // A wider base leaves room for the third frame regardless of the two earlier draws.
+  assert.deepEqual(run({right:320}),run({right:320,spillRight:60,spillTop:20}));
+});
+test('second card stays hovered from before the first peak through batch and extended playback',()=>{
+  for(const mode of ['peak','stored'])for(const fast of [true,false])for(const count of [1,3,5,11,19]){
+    const options={rank:5,states:['Aroused'],count,mode,source:'カード',seed:32,keepHover:true};
+    const base=timeline(sample(rows,options),null,620,fast);
+    const run=cardRun(base,rows,options,[[0],[1],[2],[3]]);
+    const [used,held]=run.hovers;
+    assert.equal(used.line,3);
+    assert.equal(held.line,2);
+    assert.equal(used.end,run.hitAt);
+    assert.equal(held.end,Infinity);
+    assert.ok(held.start+600<run.peakAt);
+    assert.equal(run.events.filter(e=>e.use).length,1);
+    assert.equal(run.events[1].start,run.peakAt);
+    assert.equal(run.events.length,count+1);
+    assert.equal(playbackEp(run,0,undefined,0,0,false),.8);
+    assert.equal(Math.floor(run.gain/(10-run.reserve)),count);
+    for(const t of [run.peakAt, ...run.events.slice(1).map(e=>e.start),run.total+8000,run.peakAt]){
+      const cards=handLayout(run.hovers,t,2);
+      assert.equal(cards.length,4);
+      assert.equal(cards.at(-1).i,1);
+      assert.equal(cards.at(-1).y-cards.at(-1).scale*116,hoverTop(2));
+      const e=run.events.findLast(e=>e.start<=t);
+      const value=playbackEp(run,t,e,e.peakNo,1,false);
+      assert.ok(value>=.8&&value<=1);
+    }
+    assert.equal(playbackEp(run,run.total,run.events.at(-1),count,1,false),.9);
+  }
+});
+test('card lead-in retains peak timing, hover intervals and the real three card heights',()=>{
+  const options={rank:5,states:[],count:19,mode:'peak',source:'カード',seed:32};
+  const base=timeline(sample(rows,options),null,620);
+  const run=cardRun(base,rows,options,[[0],[1],[2]]);
+  assert.deepEqual(run.hovers.map(h=>h.line),[0,1,2]);
+  assert.deepEqual(run.events.slice(2).map(e=>e.start-run.hitAt),base.events.map(e=>e.start));
+  assert.equal(run.events[3].start,run.peakAt);
+  assert.equal(run.events.filter(e=>e.f.flash===0).length,10);
+  for(const level of [0,1,2]){
+    const cards=handLayout(run.hovers,run.events[0].start+1050,level);
+    const top=cards.at(-1);
+    assert.equal(top.i,1);
+    assert.equal(top.y-top.scale*116,hoverTop(level));
+    assert.ok(Math.abs(hoverTop(level)-[435.16,414.32,393.48][level])<.001);
+  }
+  const poses=portraitChanges(Object.keys(CHARACTER_PORTRAITS),run.events,options);
+  assert.equal(poses[0].at,0);
+  assert.equal(poses.find(p=>p.id.includes('Aftershocks')).at,run.peakAt);
+  const cues=cueList(run.events,{...variants[3],delay:400,join:false});
+  for(let i=0;i<3;i++)assert.equal(cues[i].start,run.hovers[i].end);
+  assert.equal(cues[3].start,run.peakAt+400);
+  assert.ok(cues[0].end>run.hovers[1].start);
+});
+test('spill is per side and lifted face center is independent of the two body ellipses',()=>{
+  const s=variants[3],size={w:30,h:35,centers:[[0,0]]};
+  assert.ok(!accepts({x:10,y:202},size,[],s));
+  assert.ok(accepts({x:10,y:202},size,[],{...s,spillLeft:20}));
+  assert.ok(!accepts({x:10,y:164},size,[],{...s,spillLeft:20}));
+  assert.ok(accepts({x:10,y:164},size,[],{...s,spillLeft:20,spillTop:5}));
+  assert.ok(!accepts({x:-2,y:202},size,[],{...s,spillLeft:90}));
+  const guard={face:{x:130,y:310},ellipse:enclosingEllipse([{x:50,y:210},{x:100,y:200},{x:120,y:315}])};
+  const point={x:130,y:205};
+  assert.ok(accepts(point,size,[guard],{...s,body:0}));
+  assert.ok(!accepts(point,size,[guard],{...s,body:0,faceUp:70}));
+});
+test('prologue automatic portrait path and common guards use real asset coordinates',()=>{
+  const options={rank:5,states:[],count:19,mode:'peak',source:'敵行動',seed:32};
+  const {events}=timeline(sample(rows,options),null,620);
+  assert.equal(events.filter(e=>e.f.flash===0).length,10);
+  const poses=portraitChanges(Object.keys(CHARACTER_PORTRAITS),events,options);
+  assert.deepEqual(poses.map(p=>p.id),['idle','Aftershocks','Aftershocksgte3','Aftershocksgte6'].map(tag=>'Succubus_prologue_'+tag+'_1'));
+  for(const p of poses){
+    const bytes=fs.readFileSync(new URL('assets/image/character/'+p.id+'.png',here));
+    const img={naturalWidth:bytes.readUInt32BE(16),naturalHeight:bytes.readUInt32BE(20)};
+    p.guard=portraitBox(CHARACTER_PORTRAITS[p.id],img).guard;
+    assert.equal(p.guard.parts.length,6);
+    for(const pt of p.guard.parts)assert.ok(ellipseDistance(pt,p.guard.ellipse)<=1.00001);
+    for(const [i,e] of p.guard.split.entries()){
+      for(const pt of i?p.guard.parts.slice(1):p.guard.parts.slice(0,3)){
+        assert.ok(ellipseDistance(pt,e)<=1.00001);
+        assert.ok(!accepts(pt,{w:1,h:1,centers:[[0,0]]},[p.guard],{...variants[3],face:0,split:true,bottom:720}));
+      }
+    }
+  }
+  for(const s of variants.slice(3)){
+    const cues=cueList(events,s);
+    const sizes=cues.map(c=>measure({scale:1,w:68,h:112,joinX:c.link?-112:0,joinY:c.link?40:0},s));
+    const paths=layout(cues,s,poses,sizes);
+    assert.deepEqual(layout(cues,s,poses,sizes),paths);
+    for(const [i,cue] of cues.entries()){
+      const point=positionAt(paths[i],cue.start,0);
+      assert.ok(point,'missing placement '+i);
+      const guards=s.movement==='common'?poses:[poses.findLast(p=>p.at<=cue.start)];
+      assert.ok(accepts(point,sizes[i],guards.map(p=>p.guard),s,cue.behind));
+      assert.equal(cue.behind,cue.step.f.flash===0);
+    }
+  }
+});
+test('automatic groups expire by time, count or never, without linking across depth changes',()=>{
+  const steps=[0,1,2,3,4].map((i)=>({card:{bubble:'milk'},start:i*500,f:{flash:i>=3?0:1}}));
+  const s=variants[3];
+  assert.equal(s.scale,50);
+  const linked=cueList(steps,{...s,life:'count',keep:2});
+  assert.equal(linked.length,3);
+  assert.equal(linked[0].end,1500);
+  assert.equal(linked[1].link,undefined);
+  assert.equal(linked[2].link,steps[4]);
+  const separate=cueList(steps,{...s,life:'keep',join:false,behind:false});
+  assert.equal(separate.length,5);
+  assert.ok(separate.every(c=>!c.behind&&!Number.isFinite(c.end)));
+  assert.equal(cueList(steps,{...s,hold:300}).length,5);
+  assert.equal(cueList(steps,s)[0].end,500+s.hold);
+});
+test('guard edges, joined centers, log allowance and movement across a pose change',()=>{
+  const ellipse=enclosingEllipse([{x:52,y:270},{x:120,y:290},{x:136,y:330}]);
+  const s=variants[4],size={w:50,h:45,centers:[[0,0],[-30,0],[30,0]]};
+  const guard={ellipse,face:{x:160,y:198}};
+  assert.ok(!accepts({x:180,y:205},size,[guard],s));
+  assert.ok(!accepts({x:300,y:240},size,[],s));
+  assert.ok(accepts({x:299,y:240},size,[],s));
+  assert.ok(!accepts({x:299,y:240},size,[],s,true));
+  assert.ok(accepts({x:160,y:198},size,[guard],s,true));
+  const cues=[{start:0,end:2000,step:{seed:328}}],poses=[{at:0,guard}];
+  const first=layout(cues,s,poses,[size])[0][0].point;
+  poses.push({at:1000,guard:{ellipse,face:first}});
+  const [path]=layout(cues,s,poses,[size]);
+  assert.equal(path.length,2);
+  assert.deepEqual(positionAt(path,1000,200),first);
+  assert.notDeepEqual(positionAt(path,1100,200),first);
+  assert.deepEqual(positionAt(path,1200,200),path[1].point);
+  assert.equal(layout(cues,{...s,face:600},poses,[size])[0][0].point,null);
+});
+test('hover reservation follows the fitted frame, tail and relative thought dots',()=>{
+  const geometry={scale:.8,x:150,y:300,w:50,h:75,strokeWidth:2,dotStroke:2,dots:[{y:-80,radius:10}]};
+  const placement={edge:240,x:220,y:145,scale:.5};
+  const thought=hoverBounds({geometry,placement});
+  assert.equal(thought.left,236);
+  assert.equal(thought.top,295-91*.5-4);
+  const speech=hoverBounds({geometry:{...geometry,speech:true},placement:{...placement,tip:{y:380}}});
+  assert.equal(speech.bottom,384);
+  assert.equal(hoverBounds({geometry,placement:{scale:0}}),null);
+});
+test('hover priority can leave existing groups, move them or ignore the hover entirely',()=>{
+  const s={...variants[3],body:0,face:0,ignorePrevious:true};
+  const poses=[{at:0,guard:{}}],size={w:40,h:40,centers:[[0,0]]};
+  const cues=[0,600].map(start=>({start,end:2400,step:{seed:52}}));
+  const run=(hoverPolicy,areas)=>layout(cues,{...s,hoverPolicy},poses,[size,size],areas);
+  const baseline=run('overlap',[]);
+  const initial=baseline[0][0].point;
+  assert.deepEqual(baseline[1][0].point,initial);
+  const box={left:initial.x-15,right:initial.x+15,top:initial.y-15,bottom:initial.y+15};
+  const areas=[{start:500,end:1000,box}];
+  assert.deepEqual(run('overlap',areas),baseline);
+  const [first,next]=run('new',areas);
+  assert.deepEqual(first,baseline[0]);
+  assert.notDeepEqual(next[0].point,initial);
+  const [moved]=run('move',areas);
+  assert.equal(moved.length,2);
+  assert.equal(moved[1].at,500);
+  const destination=positionAt(moved,1250,180);
+  assert.ok(Math.abs(destination.x-initial.x)>=55||Math.abs(destination.y-initial.y)>=55);
+  assert.deepEqual(positionAt(moved,500,180),initial);
+  assert.deepEqual(positionAt(moved,680,180),destination);
+  const blocked=run('move',[{...areas[0],box:s}]);
+  assert.equal(positionAt(blocked[1],800,0),null);
+  assert.deepEqual(positionAt(blocked[1],1000,0),initial);
+});
+test('reaction overlap switch and hover exclusion leave batch positions alone',()=>{
+  const s={...variants[4],body:0,face:0},poses=[{at:0,guard:{}}];
+  const sizes=Array(2).fill({w:40,h:40,centers:[[0,0]]});
+  const cues=[0,200].map(start=>({start,end:2000,step:{seed:10,f:{flash:1}}}));
+  const baseline=layout(cues,s,poses,sizes);
+  assert.notDeepEqual(baseline[0][0].point,baseline[1][0].point);
+  const options={...s,ignorePrevious:true,hoverPolicy:'move'};
+  const free=layout(cues,options,poses,sizes);
+  assert.deepEqual(free[0][0].point,free[1][0].point);
+  for(const behind of [true,false]){
+    const batch=cues.map(c=>({...c,behind,step:{seed:10,f:{flash:0}}}));
+    assert.deepEqual(layout(batch,options,poses,sizes,[{start:100,end:1200,box:s}]),layout(batch,s,poses,sizes));
+  }
+});
 const cry={...cryNames,normal:'通常'};
 test('empty rule names follow live conditions while custom names take precedence',()=>{
   const r={name:'',when:[['scenario','!=','HP 0']]};

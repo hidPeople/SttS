@@ -3,7 +3,7 @@ import {build} from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {dataset,dedicated,stateNames,here,read} from './data.mjs';
+import {dataset,dedicated,stateNames,here,read,layoutConstants} from './data.mjs';
 
 const fixed=dedicated(),rows=dataset(fixed);
 async function page(entry,template,target,define={}){
@@ -11,7 +11,7 @@ const {outputFiles:[bundle]}=await build({
   absWorkingDir:fileURLToPath(here),entryPoints:['tools/reaction-lab/'+entry],write:false,
   format:'iife',bundle:true,minify:true,charset:'utf8',target:'es2022',define:{'import.meta.url':'document.baseURI',...define,
     __ROWS__:JSON.stringify(rows),__SPECIAL__:JSON.stringify(fixed),__PLAYER_STATES__:JSON.stringify(stateNames())},
-  plugins:[{name:'preview-only',setup(ctx){
+  plugins:[layoutConstants,{name:'preview-only',setup(ctx){
     // No settings, audio, battle state, storage initialization or app boot code in the study.
     ctx.onLoad({filter:/[\\/]data[\\/]reactions\.ts$/},()=>{
       const source=read('src/data/reactions.ts');
@@ -46,4 +46,10 @@ for(const [name,review] of Object.entries(reviews)){
 }
 const portraits=fs.readdirSync(new URL('assets/image/character/',here)).filter(x=>x.endsWith('.png')).map(x=>x.slice(0,-4));
 console.log(voices.length,'voice cuts,',portraits.length,'portraits');
-await page('preview.mjs','preview.html','reaction-playback.html',{__VOICES__:JSON.stringify(voices),__PORTRAITS__:JSON.stringify(portraits)});
+const {outputFiles:[hover]}=await build({absWorkingDir:fileURLToPath(here),entryPoints:['tools/reaction-lab/hover-pools.mjs'],
+  write:false,bundle:true,format:'esm',platform:'node',plugins:[{name:'offline-language',setup(ctx){
+    ctx.onLoad({filter:/[\\/]models[\\/]userSettings\.ts$/},()=>({contents:"export const USER_SETTINGS={value:{language:'ja'}}"}));
+  }}]});
+const {pools}=await import('data:text/javascript;base64,'+Buffer.from(hover.contents).toString('base64'));
+await page('preview.mjs','preview.html','reaction-playback.html',{__VOICES__:JSON.stringify(voices),
+  __PORTRAITS__:JSON.stringify(portraits),__HOVER_POOLS__:JSON.stringify(pools)});

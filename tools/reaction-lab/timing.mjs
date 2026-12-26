@@ -2,13 +2,28 @@ import { sequence } from './study.mjs';
 import { player,drawPool } from './simulation.mjs';
 import { quoteRules } from '../../src/models/quoteReaction.ts';
 import { classify,features } from '../../src/models/reactionRules.ts';
+import {cardHoverPose} from '../../src/models/cardHover.ts';
+import {CARD_HEIGHT} from '../../src/ui/cardPresentation.ts';
+import {PLAYER_STATUS_HUD_LAYOUT as hud} from '../../src/data/ui.ts';
 import { ORGASM_BASE_FLASH_COUNT as base, ORGASM_FLASH_CYCLE_DURATION as cycle,
   PEAK_RISE_DURATION as rise,peakRiseTail,extraPeakCycle } from '../../src/models/peakTiming.ts';
 
+export const hoverTop=level=>{
+  const pose=cardHoverPose(0,1,level,CARD_HEIGHT);
+  return pose.y-CARD_HEIGHT*pose.scale/2;
+};
+const automatic={
+  type:'auto',scale:50,transparent:0,join:true,life:'seconds',hold:2200,keep:3,delay:0,after:false,
+  left:0,right:378,top:hud.y+hud.iconSize/2,bottom:720,face:55,body:100,log:49,behind:true,moveMs:180,
+  faceUp:0,split:false,spillLeft:0,spillRight:0,spillTop:0,spillBottom:0,
+  hoverPolicy:'overlap',ignorePrevious:false,
+};
 export const variants=[
   {name:'定位置で交代',type:'replace',jitter:0,hold:1480,delay:0,gap:0,x:344,y:287,scale:100},
   {name:'左右に残す',type:'overlap',jitter:24,hold:1950,delay:0,gap:175,x:296,y:283,scale:95},
   {name:'同じ枠を連結',type:'join',jitter:0,hold:1710,delay:0,gap:0,x:337,y:290,scale:100},
+  {...automatic,name:'自動配置 Ⅰ',movement:'common'},
+  {...automatic,name:'自動配置 Ⅱ',movement:'follow'},
 ];
 export function sample(rows,{seed,rank,states,source,count,mode}){
   let n=seed;
@@ -22,7 +37,7 @@ export function sample(rows,{seed,rank,states,source,count,mode}){
     const r=pool[Math.floor(rng()*pool.length)],f=features(r,player(scene,source).states,rank);
     return [{r,f,seed,card:classify(quoteRules,f,rng())}];
   }
-  return sequence(rows,[quoteRules,quoteRules],rank,scene,false,'',rng,source)
+  return sequence(rows,[quoteRules,quoteRules],rank,scene,false,'',rng,source,Math.max(2,count-9))
     .slice(0,count+1).map(({r,f,seed,cards})=>({r,f,seed,card:cards[1]}));
 }
 
@@ -55,11 +70,57 @@ export function timeline(steps,cut,travel,fast=false){
   return {events,peakAt,tail,lead,fast,total:Math.max(at+1000,(events.at(-1)?.start??0)+2800,cut?cut.end-cut.start:0)};
 }
 
+// The selected hit retains its original voice envelope and flash sequence.
+export function cardRun(baseTrack,rows,options,pools){
+  const peak=['peak','stored'].includes(options.mode);
+  const keep=peak&&options.keepHover;
+  const uses=keep?[1050]:[1050,2500,3950],hitAt=uses.at(-1);
+  // An open-ended hover must outlast the longest visible cue, even after
+  // changing its lifetime in the middle of playback.
+  const hovers=(keep?[hitAt,Infinity]:uses).map((end,i)=>{
+    const start=i?uses[i-1]+(keep?270:430):0;
+    const pool=pools[keep?(i?2:3):i===2&&peak?2:i?1:0];
+    return {start,end,seed:options.seed+i,line:pool[(options.seed+i)%pool.length]};
+  });
+  const lead=uses.slice(0,-1).map((start,i)=>{
+    const seed=options.seed+101*(i+1);
+    const step=sample(rows,{...options,seed,rank:2,mode:'below',states:i?[...options.states,'Aroused']:options.states})[0];
+    return {...step,use:i+1,start,peakNo:0,duration:0,cycles:0};
+  });
+  const events=lead.concat(baseTrack.events.map((step,i)=>({...step,use:i?0:uses.length,peakNo:i,start:hitAt+step.start})));
+  // Example with a fixed reserve. Leave one extra point after the last peak.
+  const reserve=keep?8:undefined;
+  const gain=keep?(10-reserve)*(events.length-1)+1:undefined;
+  return {...baseTrack,events,hitAt,hovers,reserve,gain,total:baseTrack.total+hitAt,peakAt:baseTrack.peakAt+hitAt};
+}
+
+// End the speech animation without ending the card hover (which would consume the card).
+export function hoverCutoff(track,policy){
+  if(policy!=='hide')return Infinity;
+  return track.events.find(e=>e.peakNo===1)?.start??Infinity;
+}
+
+export function playbackEp(track,time,peak,number,rise,below){
+  if(track.reserve!=null){
+    const floor=track.reserve/10;
+    if(!number)return floor+rise*(1-floor);
+    const progress=Math.min(1,(time-peak.start)/Math.max(1,peak.duration));
+    const next=number===track.events.length-1?floor+.1:1;
+    // Batch entries have no flash interval. Keep the bar at the upper end.
+    if(!peak.duration)return next;
+    return progress<.5?1-(1-floor)*progress*2:floor+(next-floor)*(progress*2-1);
+  }
+  const initial=track.hovers?.slice(0,2).reduce((v,h)=>v+.2*Math.min(1,Math.max(0,(time-h.end)/400)),.2)??.32;
+  return !number?initial+rise*((below?.8:1)-initial):1-.68*Math.max(0,1-(time-peak.start)/Math.max(peak.duration,1));
+}
+
 export function cueList(events,settings){
+  if(settings.type==='auto')return automaticCues(events,settings);
   const cues=[];
   for(const [i,step] of events.entries()){
     const prev=cues.at(-1);
-    const start=Math.max(0,step.start+(i?settings.delay:0)+(i&&settings.after?step.duration:0));
+    const peak=step.peakNo??i;
+    const start=Math.max(0,step.start+(peak?settings.delay:0)+(peak&&settings.after?step.duration:0));
     // Both views get the same random offset at equal amplitude.
     const offset=settings.jitter??0;
     const dx=offset*((step.seed%101)/50-1),dy=offset*((Math.floor(step.seed/101)%101)/50-1);
@@ -72,6 +133,24 @@ export function cueList(events,settings){
     if(prev&&settings.type!=='overlap')prev.end=Math.min(prev.end,start);
     if(settings.type==='overlap'&&i>=2)cues[i-2].end=Math.min(cues[i-2].end,start);
     cues.push({step,start,dx,dy,end:start+settings.hold,lane:settings.type==='overlap'?i%2:0});
+  }
+  return cues;
+}
+
+function automaticCues(events,s){
+  const cues=[];
+  for(const [i,step] of events.entries()){
+    const behind=s.behind&&step.f.flash===0;
+    const start=Math.max(0,step.start+((step.peakNo??i)?s.delay+(s.after?step.duration:0):0));
+    const end=s.life==='seconds'?start+s.hold:Infinity;
+    const prev=cues.at(-1);
+    if(s.join&&prev&&!prev.link&&prev.end>start&&prev.behind===behind&&prev.step.card.bubble===step.card.bubble){
+      Object.assign(prev,{link:step,joinAt:start,end});
+      continue;
+    }
+    // Count visible groups. The second lobe refreshes a group, it doesn't evict it.
+    if(s.life==='count'&&cues.length>=s.keep)cues[cues.length-s.keep].end=start;
+    cues.push({step,start,end,behind});
   }
   return cues;
 }

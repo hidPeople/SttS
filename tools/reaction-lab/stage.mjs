@@ -2,11 +2,17 @@ import {reactionPainter,reactionLayers} from '../../src/ui/reactionArt.ts';
 import {reactionLine} from '../../src/models/reactionLayout.ts';
 import {REACTION_UI as ui,REACTION_SHAPES as shapes} from '../../src/data/reactions.ts';
 import {CHARACTER_PORTRAITS as poses,DEFAULT_CHARACTER_PLACEMENT} from '../../src/data/characterPortraits.ts';
-import {RIBBON_HUD,PLAYER_STATUS_HUD_LAYOUT as hud} from '../../src/data/ui.ts';
+import {RIBBON_HUD,PLAYER_STATUS_HUD_LAYOUT as hud,PLAYER_PORTRAIT_RENDERING} from '../../src/data/ui.ts';
+import {resolvePortraitRegistry} from '../../src/models/portraitRegistry.ts';
+import {portraitBox,portraitChanges} from './poses.mjs';
+import {logBox,bounds,allowedBounds,bodyZones,layout,measure,positionAt,hoverBounds} from './placement.mjs';
 import {ENEMY_SPRITES} from '../../src/data/enemySprites.ts';
 import {VoiceVibration,liftOffset} from '../../src/models/voiceMotion.ts';
 import {ORGASM_FLASH_CYCLE_DURATION as cycle} from '../../src/models/peakTiming.ts';
 
+import {sampleCard,drawHand,drawCardGuide,handChanges,energyBox} from './hand.mjs';
+import {hoverTop,playbackEp,hoverCutoff} from './timing.mjs';
+import {ICON_HUD_LAYOUT as icons} from '../../src/data/ui.ts';
 const cache=new Map();
 function image(path){
   if(!cache.has(path)){
@@ -19,10 +25,26 @@ function image(path){
 const bg=image('image/background/Prison.png'),paper=image('ui/menu-paper.webp');
 const fog=image('image/overlay/HandBackground.png'),sprite=image('sprite/grunt_idle.png');
 const cards=['defend','countPrimes','crescentSlash','adapt','dozeOff'].map(k=>image('image/card/'+k+'_normal.png'));
+const statusImages=['Aftershocks','Horny','Aphrodisiac','Focused','BSensitivityLv1','CSensitivityLv2','VSensitivityLv3','EdgingAddiction1']
+  .map(key=>image('image/icon/fhd/Status/'+key+'.png'));
+const rubImage=image('image/card/rubOneOut_prologue.png');
+let rubCard;
 const portrait=id=>image('image/character/'+id+'.png');
-export async function loadStage(id){
-  await Promise.all([bg,paper,fog,sprite,portrait(id),...cards].map(i=>i.decode()));
+export async function loadStage(){
+  await Promise.all([bg,paper,fog,sprite,...cards,rubImage,...statusImages].map(i=>i.decode()));
   await document.fonts.load('bold 20px KeiJi').catch(()=>{});
+  rubCard=sampleCard(rubImage,label);
+}
+const {assets}=resolvePortraitRegistry(Object.fromEntries(__PORTRAITS__.map(id=>[id,id])),poses,DEFAULT_CHARACTER_PLACEMENT);
+export async function preparePortraits(track,options,fixed){
+  const changes=portraitChanges(Object.keys(assets),track.events,options,fixed);
+  const boxes=new Map();
+  await Promise.all([...new Set(changes.map(p=>p.id))].map(async id=>{
+    const p=assets[id],img=portrait(p.source);
+    await img.decode();
+    boxes.set(id,portraitBox(p,img));
+  }));
+  return changes.map(change=>({...change,...boxes.get(change.id)}));
 }
 function box(c,x,y,w,h,fill,r=6){
   c.fillStyle=fill;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
@@ -57,19 +79,27 @@ export function sceneMotion(track,cut){
     return {offset,pulse:current?Math.sin(Math.PI*t/cycle)**2:0};
   };
 }
-export function paintStage(c,time,track,pose,mode,rank,motion){
+function backdrop(c){
   c.setTransform(1.5,0,0,1.5,0,0);
   c.drawImage(bg,0,0,1280,720);
   c.fillStyle='#09061550';c.fillRect(0,0,1280,720);
+}
+export function paintStage(c,time,track,portraits,mode,rank,motion){
+  c.setTransform(1.5,0,0,1.5,0,0);
+  c.clearRect(0,0,1280,720);
   const {offset,pulse}=motion;
-  const p=poses[pose]??DEFAULT_CHARACTER_PLACEMENT,img=portrait(pose);
-  if(img.naturalWidth){
-    const h=p.displayHeight??700,w=h*img.naturalWidth/img.naturalHeight;
+  const index=portraits.findLastIndex(p=>p.at<=time);
+  const current=portraits[index],duration=PLAYER_PORTRAIT_RENDERING.transitionDuration;
+  const fade=index&&duration?Math.min(1,(time-current.at)/duration):1;
+  function show({img,x,y,width,height},alpha){
     c.save();
+    c.globalAlpha=alpha;
     if(pulse>.01)c.filter='brightness('+(1+pulse*.72)+') saturate('+(1+pulse*.88)+')';
-    c.drawImage(img,145+(p.offsetX??0)-w/2,hud.y+hud.iconSize/2+(p.offsetY??0)+offset,w,h);
+    c.drawImage(img,x,y+offset,width,height);
     c.restore();
   }
+  if(fade<1)show(portraits[index-1],Math.min(1,2-2*fade));
+  show(current,Math.min(1,2*fade));
   const enemy=ENEMY_SPRITES.grunt;
   for(const [i,x] of [777,1037].entries()){
     const f=Math.floor(time*enemy.frameRate/1000+i*5)%enemy.frameCount;
@@ -78,67 +108,202 @@ export function paintStage(c,time,track,pose,mode,rank,motion){
     label(c,'下級兵 '+(i?'B':'A'),x,182);
     bar(c,x-80,202,160,false,.84);bar(c,x-80,227,160,true,.26);
   }
-  box(c,305,334,288,141,'#0f0d1c93',10);
-  label(c,'戦闘ログ',319,361,16,'left','#d4ccd0');
   const active=track.events.filter(e=>e.start<=time);
-  active.slice(-3).forEach((e,i)=>label(c,e.f.event+'　強さ '+e.f.level,320,395+i*28,16,'left','#d5cad5'));
   c.drawImage(fog,0,494,1280,226);
   label(c,'サキュバス',23,32,21,'left');
   bar(c,26,53,273,false,.7);label(c,'HP   21 / 30',158,60);
   const peak=active.at(-1),below=mode==='below'||mode==='holdBelow';
+  const number=peak?.peakNo??Math.max(0,active.length-1);
   const travel=track.peakAt-track.tail.duration-160;
-  const rise=track.fast?Math.min(1,time/track.peakAt):time<travel?0:time<travel+160?
+  const rise=track.fast?Math.max(0,Math.min(1,(time-(track.hitAt??0))/(track.peakAt-(track.hitAt??0)))):time<travel?0:time<travel+160?
     Math.sin((time-travel)/160*Math.PI/4):Math.SQRT1_2+(1-Math.SQRT1_2)*track.tail.ease(Math.min(1,(time-travel-160)/track.tail.duration));
-  const value=active.length<=1?.32+rise*(below?.48:.68):1-.68*Math.max(0,1-(time-peak.start)/Math.max(peak.duration,1));
+  const value=playbackEp(track,time,peak,number,rise,below);
   bar(c,26,84,273,true,value,pulse);
+  if(track.reserve!=null){
+    c.fillStyle='#ffe2a8';c.fillRect(26+273*track.reserve/10-1,72,2,24);
+    label(c,'下限 '+track.reserve,316,90,15,'left','#ffe2a8');
+  }
   label(c,'EP   '+Math.round(value*10)+' / 10',158,91);
   if(mode.startsWith('hold'))label(c,'STOP',319,91,16,'center','#ff7fb4');
-  if(time<700){
-    c.save();c.globalAlpha=Math.min(1,(700-time)/220);label(c,'+'+[0,1,3,6,10,19,36,55][rank],155,429-time*.11,31,'center','#ff95d2');c.restore();
+  const age=time-(peak?.start??0);
+  if(peak&&!number&&age<700){
+    const amount=track.gain??(peak.use&&peak.use<3?2:[0,1,3,6,10,19,36,55][rank]);
+    c.save();c.globalAlpha=Math.min(1,(700-age)/220);label(c,'+'+amount,155,429-age*.11,31,'center','#ff95d2');c.restore();
   }
 }
-export function hand(c){
-  cards.forEach((img,i)=>{
-    c.save();c.translate(640+(i-2)*131,664+7*(i-2)**2);c.rotate((i-2)*.065);
+function drawLog(c,view,time){
+  box(c,logBox.left,logBox.top,logBox.right-logBox.left,logBox.bottom-logBox.top,view.logActive?'#151326f5':'#0f0d1c93',10);
+  label(c,view.logActive?'戦闘ログ　閲覧中':'戦闘ログ',319,178,16,'left','#d4ccd0');
+  const active=view.track.events.filter(e=>e.start<=time);
+  active.slice(-3).forEach((e,i)=>label(c,e.f.event+'　強さ '+e.f.level,320,395+i*28,16,'left','#d5cad5'));
+}
+function drawStatus(c,track,time,guides){
+  const index=track.events.findLastIndex(e=>e.start<=time);
+  const count=track.events[index]?.peakNo??index;
+  const size=hud.iconSize;
+  const columns=guides?Math.max(1,Math.floor(icons.statusColumns)):count>0?1:0;
+  for(let i=0;i<columns;i++){
+    const x=hud.x+i*(size+icons.gap);
+    c.drawImage(statusImages[i%statusImages.length],x-size/2,hud.y-size/2,size,size);
+    if(!i&&count>0)label(c,count,x+14,hud.y-4,14);
+  }
+}
+function hand(c,view,time){
+  function draw(i){
+    const img=cards[i];
     box(c,-74,-101,148,208,'#170d20',11);box(c,-71,-98,142,202,'#e3cbac',9);
     c.save();c.beginPath();c.roundRect(-66,-93,132,106,6);c.clip();
     const size=Math.max(132/img.naturalWidth,106/img.naturalHeight);
     c.drawImage(img,-size*img.naturalWidth/2,-40-size*img.naturalHeight/2,size*img.naturalWidth,size*img.naturalHeight);c.restore();
     label(c,['防御魔法','素数を数えて…','三日月斬り','適応','寝落ち'][i],0,40,16);
-    c.restore();
-  });
+  }
+  const {left,top,right,bottom}=energyBox;
+  box(c,left,top,right-left,bottom-top,'#182230f2',10);
+  label(c,'ENERGY',64,581,14,'left','#d8a84c');
+  label(c,'3',64,622,34,'left','#ffd36e');
+  label(c,'/ 3',89,622,24,'left','#ffd36e');
+  drawHand(c,view,time,rubCard,draw);
   box(c,1050,603,178,48,'#31283f');label(c,'ターン終了',1139,634,21);
 }
+function makeArt(ctx,cue,vertical,transparent){
+  const {card,r,seed}=cue.step;
+  const {speech,text}=reactionLine(card.bubble,r.text);
+  const cry=card.cry==='normal'?undefined:card.cry;
+  const shape=shapes[card.bubble][cry?'cry':speech?'speech':'thought'];
+  const link=cue.link&&reactionLine(card.bubble,cue.link.r.text).text;
+  return reactionPainter(ctx,[paper],card.bubble,speech,text,ui.fontSize,35,317,reactionLayers(),
+    transparent==null?shape:{...shape,transparency:transparent,textTransparency:0},undefined,ui,seed,
+    {vertical,cry,link,joinDelay:link?cue.joinAt-cue.start:undefined});
+}
+
+function drawGuides(ctx,s,poses,pose,behind,exclusion){
+  ctx.save();ctx.lineWidth=1.5;
+  const area=bounds(s,behind);
+  ctx.strokeStyle='#9bf7dc';ctx.fillStyle='#9bf7dc0c';
+  ctx.fillRect(area.left,area.top,area.right-area.left,area.bottom-area.top);
+  ctx.strokeRect(area.left,area.top,area.right-area.left,area.bottom-area.top);
+  ctx.setLineDash([5,4]);
+  const outer=allowedBounds(s,behind);
+  if(s.spillLeft||s.spillRight||s.spillTop||s.spillBottom)
+    ctx.strokeRect(outer.left,outer.top,outer.right-outer.left,outer.bottom-outer.top);
+  ctx.strokeStyle='#ffda8d';
+  ctx.strokeRect(logBox.left,logBox.top,logBox.right-logBox.left,logBox.bottom-logBox.top);
+  if(!behind)for(const {guard:g} of s.movement==='common'?poses:[pose]){
+    const current=g===pose.guard;
+    ctx.globalAlpha=current?1:.42;
+    ctx.setLineDash(current?[]:[3,4]);
+    ctx.strokeStyle='#ffaccb';ctx.fillStyle='#ffaccb1a';
+    ctx.beginPath();ctx.arc(g.face.x,g.face.y-s.faceUp,s.face,0,2*Math.PI);ctx.stroke();ctx.fill();
+    for(const e of bodyZones(g,s)){
+      ctx.beginPath();ctx.ellipse(e.x,e.y,e.rx*s.body/100,e.ry*s.body/100,e.angle,0,2*Math.PI);ctx.stroke();ctx.fill();
+    }
+    if(current)for(const p of g.parts){ctx.fillStyle='#fff';ctx.fillRect(p.x-2,p.y-2,4,4)}
+  }
+  if(exclusion&&!behind&&s.hoverPolicy!=='overlap'){
+    const {left,top,right,bottom}=exclusion;
+    ctx.globalAlpha=1;ctx.setLineDash([6,3]);
+    ctx.fillStyle='#c59aff1c';ctx.strokeStyle='#d5afff';
+    ctx.fillRect(left,top,right-left,bottom-top);
+    ctx.strokeRect(left,top,right-left,bottom-top);
+  }
+  ctx.restore();
+}
+
 export function panel(canvas){
-  const ctx=canvas.getContext('2d'),slots=[];
-  return (backdrop,cues,settings,time,vertical,guides)=>{
-    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(backdrop,0,0);ctx.scale(1.5,1.5);
-    for(const [i,cue] of cues.entries()){
-      const elapsed=time-cue.start,exit=Math.max(0,time-cue.end);
-      if(elapsed<0||exit>235)continue;
-      const slot=slots[i%4]??={layer:reactionLayers()};
-      const {card,r,seed}=cue.step;
-      const x=settings.x+settings.gap*cue.lane+cue.dx,y=settings.y+cue.lane*40+cue.dy;
-      if(slot.cue!==cue||slot.vertical!==vertical){
-        const {speech,text}=reactionLine(card.bubble,r.text);
-        const cry=card.cry==='normal'?undefined:card.cry;
-        const shape=shapes[card.bubble][cry?'cry':speech?'speech':'thought'];
-        const link=cue.link&&reactionLine(card.bubble,cue.link.r.text).text;
-        slot.art=reactionPainter(ctx,[paper],card.bubble,speech,text,ui.fontSize,35,317,slot.layer,
-          shape,undefined,ui,seed,{vertical,cry,link,joinDelay:link?cue.joinAt-cue.start:undefined});
-        slot.cue=cue;slot.vertical=vertical;
+  const ctx=canvas.getContext('2d');
+  let slots=[],previous,writing,paths,sizes,sequence,hovers=[],hands=[];
+  function prepareHovers(track,poses,vertical){
+    const right=logBox.right,bottom=hoverTop(2)-ui.cardGap,enemy=ENEMY_SPRITES.grunt;
+    const enemyLeft=777+enemy.displayWidth*(enemy.opaqueBounds.left/enemy.frameWidth-.5);
+    return (track.hovers??[]).flatMap(cue=>{
+      const line=cue.line,cache=new Map();
+      const shape=shapes[line.bubble][line.cry?'cry':line.speech?'speech':'thought'];
+      return poses.flatMap((pose,i)=>{
+        const start=Math.max(pose.at,cue.start),end=Math.min(poses[i+1]?.at??Infinity,cue.end);
+        if(start>=end)return [];
+        if(!cache.has(pose.target)){
+          const art=reactionPainter(ctx,[paper],line.bubble,line.speech,line.text,ui.fontSize,ui.thoughtLeadMs,
+            right-ui.left-5,reactionLayers(),shape,{...ui,right,bottom,enemyLeft,...pose.target},ui,cue.seed,{vertical,cry:line.cry});
+          cache.set(pose.target,{art,box:hoverBounds(art)});
+        }
+        return [{cue,start,end,...cache.get(pose.target)}];
+      });
+    });
+  }
+  function drawHover(time,cutoff){
+    const active=hovers.find(h=>h.start<cutoff&&time>=h.start&&
+      (time<h.end||h.end===h.cue.end&&time<h.end+h.art.exitMs||h.end>=cutoff&&time<cutoff+h.art.exitMs));
+    if(!active)return;
+    const {art,cue}=active,p=art.placement;
+    const end=Math.min(cue.end,cutoff);
+    const exit=Math.max(0,time-end),elapsed=Math.min(art.duration,Math.min(time,end)-cue.start);
+    if(!p.scale||elapsed<=art.wait||exit>=art.exitMs)return;
+    ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.scale,p.scale);art.draw(elapsed,exit);ctx.restore();
+  }
+  return (foreground,cues,s,time,vertical,guides,poses,view)=>{
+    const auto=s.type==='auto';
+    if(previous!==cues||writing!==vertical||sequence!==poses){
+      if(writing!==vertical||sequence!==poses){
+        hovers=prepareHovers(view.track,poses,vertical);
+        hands=handChanges(view.track.hovers);
       }
-      const art=slot.art;
-      if(elapsed<art.wait||exit>art.exitMs)continue;
-      ctx.save();ctx.translate(x,y);ctx.scale(settings.scale/100,settings.scale/100);
-      ctx.translate(-art.geometry.x,-art.geometry.y);
-      art.draw(elapsed,exit);ctx.restore();
+      slots=cues.map((cue,i)=>{
+        const last=slots[i],delay=cue.link?cue.joinAt-cue.start:0;
+        if(last&&writing===vertical&&last.step===cue.step&&last.link===cue.link&&last.delay===delay&&last.auto===auto)return last;
+        const art=makeArt(ctx,cue,vertical,s.transparent);
+        return {step:cue.step,link:cue.link,delay,auto,art,geometry:art.geometry,used:false};
+      });
+      if(auto){
+        sizes=slots.map(slot=>measure(slot.geometry,s));
+        paths=layout(cues,s,poses,sizes,hovers,hands);
+      }
+      previous=cues;writing=vertical;sequence=poses;
     }
-    hand(ctx);
-    if(guides){
+    const current=poses.findLast(p=>p.at<=time);
+    let missing=0,front=0,back=0;
+    backdrop(ctx);
+    function paint(behind){
+      for(const [i,cue] of cues.entries()){
+        if(!!cue.behind!==behind)continue;
+        const elapsed=time-cue.start,exit=Math.max(0,time-cue.end);
+        const slot=slots[i];
+        if(elapsed<0||exit>235){
+          // Release large drawing buffers when rewinding or leaving a cue.
+          if(slot.used){slot.art=null;slot.used=false}
+          continue;
+        }
+        const point=auto?positionAt(paths[i],time,s.moveMs):
+          {x:s.x+s.gap*cue.lane+cue.dx,y:s.y+cue.lane*40+cue.dy};
+        if(!point){missing++;continue}
+        const art=slot.art??=makeArt(ctx,cue,vertical,s.transparent);
+        if(auto)art.geometry.bodyAlpha=1-s.transparent/100;
+        if(elapsed<art.wait||exit>art.exitMs)continue;
+        slot.used=true;
+        if(behind)back++;else front++;
+        ctx.save();ctx.translate(point.x,point.y);ctx.scale(s.scale/100,s.scale/100);
+        ctx.translate(-art.geometry.x,-art.geometry.y);
+        art.draw(elapsed,exit);ctx.restore();
+        if(auto&&guides){
+          ctx.fillStyle='#9bf7dc';ctx.fillRect(point.x-2,point.y-2,4,4);
+        }
+      }
+    }
+    paint(true);
+    ctx.drawImage(foreground,0,0,1280,720);
+    if(!view.logActive)drawLog(ctx,view,time);
+    paint(false);
+    drawHover(time,hoverCutoff(view.track,s.hoverPolicy));
+    if(view.logActive)drawLog(ctx,view,time);
+    drawStatus(ctx,view.track,time,guides);
+    hand(ctx,view,time);
+    if(guides&&auto)drawGuides(ctx,s,poses,current,back>0,
+      s.hoverPolicy==='move'||s.hoverPolicy==='new'?hovers.find(h=>time>=h.start&&time<h.end)?.box:null);
+    if(guides)drawCardGuide(ctx,view.level,label,hands.findLast(h=>h.at<=time));
+    if(guides&&!auto){
       ctx.strokeStyle='#ffe8ac';ctx.lineWidth=1;ctx.setLineDash([7,5]);
-      for(const y of [96,485,settings.y]){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(760,y);ctx.stroke()}
-      ctx.beginPath();ctx.moveTo(settings.x,100);ctx.lineTo(settings.x,500);ctx.stroke();ctx.setLineDash([]);
+      for(const y of [96,485,s.y]){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(760,y);ctx.stroke()}
+      ctx.beginPath();ctx.moveTo(s.x,100);ctx.lineTo(s.x,500);ctx.stroke();ctx.setLineDash([]);
     }
+    return {front,back,missing};
   };
 }

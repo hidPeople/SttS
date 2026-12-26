@@ -1,21 +1,25 @@
-import {sample,timeline,cueList,variants} from './timing.mjs';
-import {loadStage,sceneMotion,paintStage,panel} from './stage.mjs';
+import {sample,cardRun,timeline,cueList,variants} from './timing.mjs';
+import {storageKey,placementPatch,savePlacements,restorePlacements} from './placement-settings.mjs';
+import {loadStage,sceneMotion,paintStage,panel,preparePortraits} from './stage.mjs';
 import {reactionStyles as styles,cryNames} from '../data-editor/public/reaction-labels.js';
 import {bands} from './rules.mjs';
 import {EP_HEART_EFFECT} from '../../src/data/epPresentation.ts';
-const $=id=>document.getElementById(id),rows=__ROWS__,voices=__VOICES__,poses=__PORTRAITS__;
+const $=id=>document.getElementById(id),rows=__ROWS__,voices=__VOICES__,poses=__PORTRAITS__,hoverPools=__HOVER_POOLS__;
 const names={normal:'通常',...cryNames};
 const panels=[...document.querySelectorAll('figure')],draw=panels.map(p=>panel(p.querySelector('canvas')));
 const scene=document.createElement('canvas');scene.width=1920;scene.height=1080;
 const ctx=scene.getContext('2d');
-const audio=new Audio(),settings=structuredClone(variants);
+const audio=new Audio();
+let snapshot;
+try{snapshot=localStorage.getItem(storageKey)}catch{saveStatus('保存不可・JSON出力推奨',true)}
+const {settings,active:initial}=restorePlacements(snapshot);
 const option=(dest,name,value)=>$(dest).add(new Option(name,value));
 bands.slice(1).forEach((label,i)=>option('rank',(i+1)+'　'+label,i+1));
 $('rank').value=5;
 option('trial','自動・本体用JSON','');
 for(const [id,name] of Object.entries(styles))option('trial',name,id);
+option('portrait','自動・プロローグ','');
 for(const name of poses)option('portrait',name.replace('Succubus_',''),name);
-$('portrait').value='Succubus_normal_idle_1';
 option('voice','なし・標準の点滅','');
 voices.forEach(({name,index},i)=>option('voice',name.replace('.mp3','')+'　#'+index,i));
 const defaultVoice=voices.findIndex(v=>v.name.startsWith('47_')&&v.climax.start-v.start>1100);
@@ -24,64 +28,168 @@ option('other','単独で表示','');
 const knobs=[['x','位置 X',100,660,1,'px'],['y','位置 Y',140,485,1,'px'],['jitter','位置の揺らぎ',0,85,1,'px'],['scale','大きさ',65,145,1,'%'],
   ['hold','表示時間',300,3000,10,'ms'],['delay','絶頂の遅延',-300,700,10,'ms'],['gap','左右の間隔',80,290,1,'px']];
 const descriptions=['次が出るときに、前の吹き出しを閉じます。','2か所を交互に使い、前の台詞を残します。','前の台詞が残っていて同じ枠が続くと、先の輪郭で2つまで連結します。違う枠は交代します。'];
-let previewStill=false,active=2,seed=32,options,track,cues=[],time=0,cut,motion,playing=false,ctrl=false,ready=false,last=0,raf,shown=-1;
+let previewStill=false,active=initial,seed=32,options,track,cues=[],time=0,cut,motion,playing=false,ctrl=false,ready=false,last=0,raf,shown=-2;
+let audioStarted=false,portraits=[],loading=0,revision=0;
 const speed=()=>Math.min(4,+$('speed').value*(ctrl?3:1));
 const seconds=t=>(t/1000).toFixed(2)+'s';
 const err=message=>$('error').textContent=message;
-function rebuildCues(){
-  if(!track)return;
-  cues=settings.map(s=>cueList(track.events,s));
+const regularCardHint=$('cardHint').textContent;
+let saveTimer,lastAuto=initial;
+function saveStatus(text,warn=false){
+  $('saveStatus').textContent=text;
+  $('saveStatus').classList.toggle('warn',warn);
+}
+function save(){
+  clearTimeout(saveTimer);saveTimer=undefined;
+  try{
+    localStorage.setItem(storageKey,savePlacements(settings,lastAuto));
+    saveStatus('自動保存済み');
+  }catch{saveStatus('保存不可・JSON出力推奨',true)}
+}
+function updateSetting(key,value,dragging=false){
+  settings[active][key]=value;
+  if(settings[active].type==='auto'){
+    if(dragging){
+      if(!saveTimer)saveStatus('保存中');
+      clearTimeout(saveTimer);saveTimer=setTimeout(save,200);
+    }else save();
+  }
+  if(key==='transparent')drawAt(time);
+  else rebuildCues(active);
+}
+window.addEventListener('pagehide',()=>{if(saveTimer)save()});
+$('exportPlacement').onclick=()=>{
+  const patch=placementPatch(settings,active);
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(patch,null,2)+'\n'],{type:'application/json'}));
+  link.download='吹き出し自動配置'+(active===3?'Ⅰ':'Ⅱ')+'-本体用.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+};
+function rebuildCues(changed){
+  if(!track||loading)return;
+  if(changed!=null)cues[changed]=cueList(track.events,settings[changed]);
+  else cues=settings.map(s=>cueList(track.events,s));
   track.originalTotal??=track.total;
-  track.total=Math.max(track.originalTotal,...cues.map(c=>c.at(-1).end+250));
+  const visible=[active,...($('other').value===''?[]:[+$('other').value])];
+  track.total=Math.max(track.originalTotal,...visible.flatMap(i=>cues[i].map(c=>Number.isFinite(c.end)?c.end+250:(c.joinAt??c.start)+2300)));
   $('scrub').max=Math.ceil(track.total);
+  $('rail').style.paddingLeft=(track.events[0].start/track.total*100)+'%';
   [...$('rail').children].forEach((mark,i)=>{
     mark.style.flex=((track.events[i+1]?.start??track.total)-track.events[i].start)+' 1 0';
   });
   drawAt(time);
 }
-function edit(){
-  $('sync').value=settings[active].after?'end':'start';
-  $('about').textContent=descriptions[active];
-  $('knobs').replaceChildren();
-  for(const [id,label,min,max,step,unit] of knobs){
-    if(id==='gap'&&active!==1)continue;
+function sliders(dest,fields){
+  $(dest).replaceChildren();
+  for(const [id,label,min,max,step,unit] of fields){
     const row=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output');
     row.className='knob';
     Object.assign(input,{type:'range',min,max,step,value:settings[active][id]});
-    output.textContent=input.value+unit;
+    const readout=()=>id==='hold'&&settings[active].type==='auto'?(+input.value/1000).toFixed(1)+' 秒':input.value+unit;
+    output.textContent=readout();
     input.oninput=()=>{
-      settings[active][id]=+input.value;output.textContent=input.value+unit;
-      rebuildCues();
+      output.textContent=readout();
+      updateSetting(id,+input.value,true);
     };
-    row.append(label,input,output);$('knobs').append(row);
+    row.append(label,input,output);$(dest).append(row);
   }
 }
+function variantName(s){
+  if(s.type!=='auto')return s.name;
+  return s.name+(s.movement==='common'?'（全立ち絵で共通）':'（立ち絵と重なったら移動）');
+}
+function refreshNames(){
+  for(const el of document.querySelectorAll('#tabs button, #other option')){
+    if(el.value!==''&&settings[+el.value].type==='auto')el.textContent=variantName(settings[+el.value]);
+  }
+  $('editing').textContent=variantName(settings[active]);
+  panels[0].querySelector('figcaption').textContent=variantName(settings[active]);
+  panels[1].querySelector('figcaption').textContent=$('other').value===''?'':variantName(settings[+$('other').value]);
+}
+function edit(){
+  const s=settings[active],auto=s.type==='auto';
+  if(auto)$('exportPlacement').textContent=(active===3?'Ⅰ':'Ⅱ')+' の本体用JSONを出力';
+  $('sync').value=s.after?'end':'start';
+  refreshNames();
+  $('about').textContent=auto?'Ⅰ・Ⅱは別々に調整できます。位置の抽選と台詞は同じ条件で比較します。':descriptions[active];
+  $('auto').hidden=$('copy').hidden=!auto;
+  sliders('knobs',knobs.filter(([id])=>auto?id==='delay':id!=='gap'||active===1));
+  if(!auto)return;
+  for(const key of ['join','behind','ignorePrevious'])$(key).checked=s[key];
+  for(const key of ['life','movement','hoverPolicy'])$(key).value=s[key];
+  $('hoverHint').textContent={
+    overlap:'「カードをホバー中」で重なりを確認できます。位置は調整しません。',
+    new:'ホバー開始後に出る組だけが紫の範囲を避けます。先に出ていた組にはホバーが重なります。',
+    move:'ホバー開始時や立ち絵の変化で重なった組を移動します。ホバー終了後も移動先に残ります。',
+    hide:'「絶頂中も次のカードをホバー」で確認できます。初回の点滅開始で吹き出しだけ閉じ、カードの拡大は続けます。'
+  }[s.hoverPolicy];
+  sliders('look',[['scale','大きさ',30,100,1,'%'],['transparent','背景の透明度',0,100,1,'%']]);
+  sliders('lifetime',s.life==='seconds'?[['hold','表示時間',300,8000,100,'ms']]:s.life==='count'?[['keep','残す個数',1,12,1,'組']]:[]);
+  sliders('travel',s.movement==='follow'||s.hoverPolicy==='move'?[['moveMs','移動時間',0,600,10,'ms']]:[]);
+  $('split').value=s.split?'split':'whole';
+  sliders('overflow',['Left','Right','Top','Bottom'].map((key,i)=>['spill'+key,'左右上下'[i]+'へ',0,90,1,'px']));
+  sliders('area',[['face','顔の半径',0,135,1,'px'],['faceUp','中心を上へ',0,110,1,'px'],['body','身体の楕円',0,160,1,'%'],['log','ログ重なり上限',0,70,1,'%'],
+    ['left','左端 X',0,120,1,'px'],['right','右端 X',185,500,1,'px'],
+    ['top','上端 Y',96,220,1,'px'],['bottom','下端 Y',305,720,1,'px']]);
+}
+for(const key of ['join','behind','life','movement','hoverPolicy','ignorePrevious'])$(key).onchange=()=>{
+  const el=$(key);
+  updateSetting(key,el.type==='checkbox'?el.checked:el.value);
+  edit();
+};
+$('split').onchange=()=>updateSetting('split',$('split').value==='split');
+$('copy').onclick=()=>{
+  const target=active===3?4:3;
+  settings[target]={...settings[active],name:variants[target].name};
+  save();
+  $('other').value=target;compare();
+};
+$('limits').ontoggle=()=>{
+  if($('limits').open){$('guides').checked=true;drawAt(time)}
+};
 function choose(index){
   const previous=active;
   active=index;
+  if(settings[active].type==='auto'){lastAuto=active;save()}
   if($('other').value===String(index))$('other').value=previous;
-  [...$('tabs').children].forEach((button,i)=>button.classList.toggle('active',i===active));
+  for(const button of $('tabs').querySelectorAll('button'))button.classList.toggle('active',+button.value===active);
   [...$('other').options].forEach(option=>option.disabled=option.value===String(active));
   edit();compare();
 }
 function compare(){
   const dual=$('other').value!=='';
   panels[1].hidden=!dual;$('frames').classList.toggle('dual',dual);
-  panels[0].querySelector('figcaption').textContent=settings[active].name;
-  panels[1].querySelector('figcaption').textContent=settings[+$('other').value].name;
-  drawAt(time);
+  refreshNames();
+  rebuildCues();
 }
-variants.forEach(({name},i)=>{
+for(const i of [3,4,0,1,2]){
+  const name=variantName(settings[i]);
+  if(i===0){
+    const label=document.createElement('span');label.className='divider';label.textContent='レガシー';$('tabs').append(label);
+  }
   const button=document.createElement('button');
-  button.textContent='ABC'[i]+'　'+name;button.onclick=()=>choose(i);$('tabs').append(button);
-  option('other',name,i);
-});
-const title=(step,i)=>i<2?step.f.event:step.r.flash===0?'一括処理':i+'回目・点滅'+step.r.flash+'回';
+  const title=i<3?'ABC'[i]+'　'+name:name;
+  button.value=i;
+  if(i<3)button.className='legacy';
+  button.textContent=title;button.onclick=()=>choose(i);$('tabs').append(button);
+  option('other',title,i);
+}
+const title=(step,i)=>step.use?'自慰 '+step.use+'枚目':(step.peakNo??i)<2?step.f.event:step.r.flash===0?'一括処理':(step.peakNo??i)+'回目・点滅'+step.r.flash+'回';
 function drawAt(t){
-  if(!ready||!track)return;
+  if(!ready||!track||loading||!portraits.length)return;
   time=Math.max(0,Math.min(track.total,t));
   $('scrub').value=time;$('time').textContent=seconds(time)+' / '+seconds(track.total);
   const current=track.events.findLastIndex(e=>e.start<=time);
+  const hover=track.hovers?.find(h=>time>=h.start&&time<h.end);
+  if(current<0&&shown!==current){
+    shown=current;
+    $('phase').textContent='1枚目をホバー';
+    $('frameName').textContent=styles[hover.line.bubble];
+    $('quote').textContent=hover.line.text;
+    for(const id of ['list','rail'])for(const el of $(id).children)el.classList.remove('on');
+    $('list').scrollLeft=0;
+  }
   if(current!==shown){
     shown=current;
     const step=track.events[current];
@@ -93,24 +201,50 @@ function drawAt(t){
     if(el.offsetLeft-list.offsetLeft<list.scrollLeft||el.offsetLeft-list.offsetLeft+el.offsetWidth>list.scrollLeft+list.clientWidth)
       list.scrollLeft=el.offsetLeft-list.offsetLeft-12;
   }
-  paintStage(ctx,time,track,$('portrait').value,options.mode,options.rank,motion(time));
-  const render=(index,i)=>draw[index](scene,cues[i],settings[i],time,$('vertical').checked,$('guides').checked);
+  const pose=portraits.findLast(p=>p.at<=time);
+  const name=pose.id.replace('Succubus_','');
+  if($('poseName').textContent!==name){
+    $('poseName').textContent=name;
+    for(const [i,b] of [...$('poses').children].entries())b.classList.toggle('current',portraits[i]===pose);
+  }
+  const fx=motion(Math.max(0,time-(track.hitAt??0)));
+  paintStage(ctx,time,track,portraits,options.mode,options.rank,fx);
+  const view={track,level:+$('hoverLevel').value,logActive:$('logActive').checked};
+  const notes=[];
+  let warn=false;
+  function render(index,i){
+    const stats=draw[index](scene,cues[i],settings[i],time,$('vertical').checked,$('guides').checked,portraits,view);
+    if(settings[i].type==='auto'){
+      notes.push(variantName(settings[i])+'　前 '+stats.front+'・背面 '+stats.back+(stats.missing?'・未配置 '+stats.missing:''));
+      if(stats.missing)warn=true;
+    }
+  }
   render(0,active);
   if(!panels[1].hidden)render(1,+$('other').value);
+  const status=$('placement');
+  status.hidden=!notes.length;
+  status.classList.toggle('warn',warn);
+  const message=name+'　／　'+notes.join('　／　')+(warn?'　サイズを下げるか表示範囲を広げてください。':'');
+  if(status.textContent!==message)status.textContent=message;
 }
 function syncAudio(){
-  audio.pause();
-  if(!playing||!cut||!$('sound').checked||time>=cut.end-cut.start)return;
+  audio.pause();audioStarted=false;
+  const local=time-(track?.hitAt??0);
+  if(!playing||!cut||!$('sound').checked||local<0||local>=cut.end-cut.start)return;
+  audioStarted=true;
   if(audio.dataset.name!==cut.name){
     audio.dataset.name=cut.name;
     audio.src='../../assets/voice/'+encodeURIComponent(cut.name);
   }
   audio.volume=+$('volume').value/100;audio.playbackRate=speed();
-  audio.currentTime=(cut.start+time)/1000;
+  audio.currentTime=(cut.start+local)/1000;
   audio.play().catch(e=>{if(e.name!=='AbortError')err('音声を再生できません。assets/voice のファイルを確認してください。')});
 }
+let resumePending=false;
 function play(value){
   if(!ready)return;
+  if(loading){resumePending=value;return}
+  if(!track&&value)return;
   cancelAnimationFrame(raf);
   if(value&&(previewStill||time>=track.total)){previewStill=false;drawAt(0)}
   playing=value;last=performance.now();
@@ -120,9 +254,11 @@ function play(value){
 }
 function tick(now){
   const t=time+Math.max(0,now-last)*speed();last=now;
+  const local=t-(track.hitAt??0);
+  if(cut&&$('sound').checked&&!audioStarted&&local>=0&&local<cut.end-cut.start)syncAudio();
   if(cut&&!audio.paused){
-    if(t>=cut.end-cut.start)audio.pause();
-    else if(!audio.seeking&&Math.abs(audio.currentTime*1000-cut.start-t)>110)audio.currentTime=(cut.start+t)/1000;
+    if(local>=cut.end-cut.start)audio.pause();
+    else if(!audio.seeking&&Math.abs(audio.currentTime*1000-cut.start-local)>110)audio.currentTime=(cut.start+local)/1000;
   }
   if(t>=track.total){
     drawAt($('loop').checked?0:track.total);
@@ -133,9 +269,10 @@ function tick(now){
 function seek(t){
   previewStill=false;drawAt(t);last=performance.now();syncAudio();
 }
-function rebuild(reset=true){
+async function rebuild(reset=true){
   if(!ready)return;
-  const resume=playing;
+  const resume=loading?resumePending:playing;
+  loading=0;
   play(false);err('');
   const mode=$('mode').value,solo=['below','holdBelow'].includes(mode);
   const peak=mode==='peak'||mode==='stored';
@@ -146,48 +283,126 @@ function rebuild(reset=true){
   if(solo&&+$('rank').value>4)$('rank').value=4;
   const states=[$('state').value,$('gag').checked?'Gagged':'',mode==='stored'?'我慢値あり':'',
     $('prime').checked&&!$('prime').disabled?'素数':''].filter(Boolean);
-  options={seed,mode,states,source:$('source').value,rank:+$('rank').value,count:+$('count').value};
+  const usingCards=$('cardRun').checked;
+  const keepHover=usingCards&&peak&&$('keepHover').checked;
+  if(keepHover&&!states.includes('Aroused'))states.push('Aroused');
+  $('cardHint').hidden=!usingCards;
+  $('source').disabled=usingCards;
+  options={seed,mode,states,keepHover,source:usingCards?'カード':$('source').value,rank:+$('rank').value,count:+$('count').value};
   cut=peak&&$('voice').value!==''?voices[+$('voice').value]:null;
   $('sound').disabled=!cut;
   $('cut').textContent=cut?'開始 '+seconds(cut.start)+'　主区間まで '+seconds(cut.climax.start-cut.start)+'　長さ '+seconds(cut.end-cut.start):'音声なし';
   const steps=sample(rows,options);
   if(!steps.length){err('現在の組み合わせには候補がありません。');return}
-  if($('trial').value)for(const step of steps)step.card.bubble=$('trial').value;
   track=timeline(steps,cut,EP_HEART_EFFECT.travelDuration,$('fast').checked);
+  $('batch').disabled=!peak;
   motion=sceneMotion(track,cut);
-  shown=-1;
-  $('list').replaceChildren();$('rail').replaceChildren();
+  if(usingCards){
+    const key=JSON.stringify([$('state').value,$('gag').checked,mode==='stored']);
+    track=cardRun(track,rows,options,hoverPools[key]);
+    $('cardHint').textContent=keepHover
+      ?'EP・下限ともに '+track.reserve+' / 10 から、1枚目で快感値 +'+track.gain+'。2枚目は最後までホバーします。増加量は回数に合わせた比較用の値で、台詞には選択中のランクを使います。'
+      :regularCardHint;
+  }
+  if($('trial').value)for(const step of track.events)step.card.bubble=$('trial').value;
+  const request=loading=++revision;
+  resumePending=resume;
+  try{
+    const result=await preparePortraits(track,options,$('portrait').value);
+    if(request!==loading)return;
+    portraits=result;
+  }catch(e){
+    if(request!==loading)return;
+    loading=0;track=null;err('立ち絵を読み込めません。'+e.message);return;
+  }
+  loading=0;
+  shown=-2;
+  $('list').replaceChildren();$('rail').replaceChildren();$('poses').replaceChildren();
+  $('poseName').textContent='';
+  if(portraits.length>1)for(const pose of portraits){
+    const button=document.createElement('button');
+    const tag=pose.id.replace('Succubus_prologue_','').replace(/_\d+$/,'');
+    const caption={idle:'通常',Aftershocks:'余韻',Aftershocksgte3:'余韻 3以上',Aftershocksgte6:'余韻 6以上'}[tag]??tag;
+    button.textContent=seconds(pose.at)+'　'+caption;
+    button.title='この立ち絵への切り替わり直前から再生';
+    button.onclick=()=>{seek(Math.max(0,pose.at-450));play(true)};
+    $('poses').append(button);
+  }
   track.events.forEach((step,i)=>{
     const item=document.createElement('button'),head=document.createElement('small'),sub=document.createElement('strong');
     head.textContent=seconds(step.start)+'　'+title(step,i);
     sub.textContent=styles[step.card.bubble]+' ・ '+names[step.card.cry];
     item.append(head,sub,step.r.text);
     const mark=document.createElement('button');
-    mark.textContent=i===0?'被快感':i===1?'初回':i;
+    mark.textContent=step.use?step.use+'枚':(step.peakNo??i)===0?'被快感':(step.peakNo??i)===1?'初回':step.peakNo??i;
     mark.title=head.textContent;
-      item.onclick=()=>{play(false);seek(step.start+Math.min(400,((track.events[i+1]?.start??track.total)-step.start)*.65))};
+    item.onclick=()=>{
+      play(false);
+      const nextHover=step.use&&track.hovers[step.use];
+      seek(nextHover?Math.min(nextHover.start+620,track.events[i+1].start-1):
+        step.start+Math.min(400,((track.events[i+1]?.start??track.total)-step.start)*.65));
+    };
     mark.onclick=()=>seek(step.start);
     $('list').append(item);$('rail').append(mark);
   });
-  if(reset){previewStill=!resume;time=resume?0:550}
-  rebuildCues();if(resume)play(true);
+  if(reset){previewStill=!resumePending;time=resumePending?0:550}
+  rebuildCues();if(resumePending)play(true);
 }
 $('play').onclick=()=>play(!playing);
 $('restart').onclick=()=>{seek(0);play(true)};
-$('reroll').onclick=()=>{seed++;rebuild();play(true)};
-$('reset').onclick=()=>{settings[active]={...variants[active]};edit();rebuildCues()};
-$('skip').onclick=()=>{if(!ready)return;const next=track.events.find(s=>s.start>time+1);seek(next?next.start+(playing?0:260):track.total)};
+$('reroll').onclick=async()=>{seed++;await rebuild();if(track&&!loading)play(true)};
+$('batch').onclick=async()=>{
+  if(!ready||loading)return;
+  if(+$('count').value<19){$('count').value=19;await rebuild()}
+  const first=track?.events.find(e=>e.f.flash===0);
+  if(first&&!loading){seek(Math.max(0,first.start-500));play(true)}
+};
+$('reset').onclick=()=>{
+  settings[active]={...variants[active]};
+  if(settings[active].type==='auto')save();
+  edit();rebuildCues();
+};
+$('skip').onclick=()=>{if(!ready||!track||loading)return;const next=track.events.find(s=>s.start>time+1);seek(next?next.start+(playing?0:next.f.flash===0?80:260):track.total)};
 for(const figure of panels)figure.onclick=$('skip').onclick;
-$('sync').onchange=()=>{settings[active].after=$('sync').value==='end';rebuildCues()};
+$('sync').onchange=()=>updateSetting('after',$('sync').value==='end');
 $('other').onchange=compare;
 $('scrub').oninput=()=>{play(false);seek(+$('scrub').value)};
 $('sound').onchange=syncAudio;
 $('volume').oninput=()=>audio.volume=+$('volume').value/100;
 $('speed').onchange=()=>audio.playbackRate=speed();
-for(const id of ['source','count','mode','state','rank','voice','gag','prime','fast'])$(id).onchange=()=>rebuild();
+for(const id of ['source','count','state','rank','voice','gag','prime','fast'])$(id).onchange=()=>rebuild();
+$('mode').onchange=()=>{
+  delete $('mode').dataset.previous;
+  if(!['peak','stored'].includes($('mode').value))$('keepHover').checked=false;
+  rebuild();
+};
 $('trial').onchange=()=>rebuild(false);
-for(const id of ['guides','vertical'])$(id).onchange=()=>drawAt(time);
-$('portrait').onchange=async()=>{await loadStage($('portrait').value);drawAt(time)};
+async function changeCardRun(){
+  const enabled=$('cardRun').checked;
+  if(enabled){$('source').dataset.previous??=$('source').value;$('source').value='カード'}
+  else{
+    $('source').value=$('source').dataset.previous??'敵行動';
+    delete $('source').dataset.previous;
+    $('keepHover').checked=false;
+  }
+  const mode=$('mode');
+  if($('keepHover').checked&&!['peak','stored'].includes(mode.value)){
+    mode.dataset.previous=mode.value;
+    mode.value='peak';
+  }else if(!$('keepHover').checked&&mode.dataset.previous){
+    mode.value=mode.dataset.previous;
+    delete mode.dataset.previous;
+  }
+  await rebuild();
+  if(enabled&&ready&&!loading&&track){seek(0);play(true)}
+}
+$('cardRun').onchange=changeCardRun;
+$('keepHover').onchange=()=>{
+  if($('keepHover').checked)$('cardRun').checked=true;
+  return changeCardRun();
+};
+for(const id of ['guides','vertical','logActive','hoverLevel'])$(id).onchange=()=>drawAt(time);
+$('portrait').onchange=()=>rebuild(false);
 window.addEventListener('keydown',e=>{
   if(e.code==='Space'&&!e.repeat&&!['INPUT','SELECT'].includes(e.target.tagName)){e.preventDefault();play(!playing)}
   if(e.key==='Control'&&!ctrl){ctrl=true;audio.playbackRate=speed()}
@@ -196,7 +411,7 @@ window.addEventListener('keyup',e=>{if(e.key==='Control'){ctrl=false;audio.playb
 window.addEventListener('blur',()=>{ctrl=false;play(false)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)play(false)});
 async function init(){
-  await loadStage($('portrait').value);
-  choose(2);ready=true;rebuild();
+  await loadStage();
+  choose(initial);ready=true;await rebuild();
 }
 init().catch(e=>{err('読み込みに失敗しました。'+e.message);console.error(e)});

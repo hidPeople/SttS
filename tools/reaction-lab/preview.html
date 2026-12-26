@@ -23,7 +23,29 @@ article{min-width:0;position:sticky;top:10px}
 aside{display:grid;gap:12px}
 section,.deck{background:#201f30;border:1px solid var(--line);border-radius:14px;overflow:hidden}
 section{padding:15px}
-nav{margin-bottom:10px}nav button{flex:1;white-space:nowrap}
+nav{margin-bottom:10px}nav button{flex:1 1 auto;white-space:nowrap}
+nav button.legacy{font-size:12px;padding:7px;flex:0 1 auto}
+nav button.legacy:not(.active){color:var(--dim);background:transparent}
+.divider{font-size:11px;letter-spacing:.05em;color:var(--dim);padding:0 2px}
+.sub{border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.sub summary{font-weight:bold;font-size:13px;color:var(--mint)}
+.knob{cursor:pointer}
+#poseName{color:var(--mint);font-size:12px;overflow-wrap:anywhere}
+#placement{padding:4px 14px;background:#191823;color:#bce9df;font-size:12px}
+#placement.warn{color:#ffcc8b}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.actions h2{margin-bottom:0}
+.actions button{font-size:12px;padding:4px 9px}
+#exportPlacement{color:var(--mint);border-color:#54877d}
+#saveStatus{font-size:12px;color:var(--mint)}
+#saveStatus.warn{color:#ffc582}
+#poses{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#poses button{font-size:12px;padding:4px 7px}
+#poses button.current{border-color:var(--mint);color:var(--mint)}
+button:disabled{opacity:.45;cursor:default}
+aside>section:first-child{order:2}
+aside>section:last-child{order:3}
+@media(min-width:1041px){aside{max-height:calc(100vh - 110px);overflow:auto;scrollbar-color:#625571 transparent;padding-right:6px}main{grid-template-columns:minmax(0,1fr) 348px}}
 .frames{display:grid;gap:2px;background:#11111a}
 .dual{grid-template-columns:1fr 1fr}
 figure{margin:0;min-width:0;position:relative}
@@ -61,7 +83,8 @@ p.hint{margin-top:6px}#error{color:#ffc582}#play{min-width:100px}
 <figure><canvas width="1920" height="1080"></canvas><figcaption></figcaption></figure>
 <figure hidden><canvas width="1920" height="1080"></canvas><figcaption></figcaption></figure>
 </div>
-<div class="strip"><div id="rail"></div><input id="scrub" aria-label="再生位置" type="range" step="1" value="0"></div>
+<div id="placement" hidden></div>
+<div class="strip"><div id="rail"></div><input id="scrub" aria-label="再生位置" type="range" step="1" value="0"><div id="poses"></div></div>
 <div class="transport">
 <button id="play">▶ 再生</button><button id="restart">最初から</button><button id="skip">次へ ▸</button>
 <span id="time"></span><select id="speed" class="push" aria-label="再生倍率"><option value=".5">0.5 倍</option><option value="1" selected>等速</option><option value="1.5">1.5 倍</option><option value="2">2 倍</option></select>
@@ -69,7 +92,12 @@ p.hint{margin-top:6px}#error{color:#ffc582}#play{min-width:100px}
 </div>
 <div id="now"><div class="row"><small id="phase"></small><small id="frameName"></small></div><div id="quote"></div></div>
 </div>
-<div class="row"><strong>台詞の流れ</strong><small>クリックでその場面へ</small><button id="reroll" class="push">再抽選</button></div>
+<div class="row"><strong>台詞の流れ</strong><button id="batch">一括から再生</button>
+<label><input type="checkbox" id="cardRun"> カードをホバー中</label>
+<label><input type="checkbox" id="keepHover"> 絶頂中も次のカードをホバー</label>
+<select id="hoverLevel" aria-label="カードの拡大率"><option value="0">小</option><option value="1">中</option><option value="2" selected>大</option></select>
+<button id="reroll" class="push">再抽選</button></div>
+<p id="cardHint" class="hint" hidden>自慰を3枚続けて使う例です。1・2枚目は非絶頂、3枚目に選択したランクと結果を使います。下の1・2枚目を押すと次のホバー中に停止します。</p>
 <div id="list"></div>
 <div class="hint">Space で再生・停止　／　Ctrl 長押しで早送り　／　画面クリックで次の場面へ</div>
 <p id="error" role="status"></p>
@@ -78,28 +106,59 @@ p.hint{margin-top:6px}#error{color:#ffc582}#play{min-width:100px}
 <section><h2>再生する場面</h2>
 <div class="grid">
 <label>被快感ランク<select id="rank"></select></label>
-<label>絶頂回数<select id="count"><option value="1">1回</option><option value="3">3回</option><option value="5" selected>5回</option><option value="11">11回・一括まで</option></select></label>
+<label>絶頂回数<select id="count"><option value="1">1回</option><option value="3">3回</option><option value="5">5回</option><option value="11">11回・一括まで</option><option value="19" selected>19回・一括10回</option></select></label>
 <label>発生元<select id="source"><option>敵行動</option><option>カード</option><option>挿入</option><option>侵入</option><option>その他</option></select></label>
 <label>結果<select id="mode"><option value="peak">絶頂</option><option value="below">非絶頂</option><option value="hold">イキ我慢発動</option><option value="holdBelow">我慢中・未発動</option><option value="stored">我慢解放絶頂</option></select></label>
 <label class="span">プレイヤーの状態<select id="state"><option value="">通常</option><option>Aroused</option><option>快楽渇望</option><option>Breathless</option><option>連続絶頂</option><option>イキ地獄</option><option>連続アクメ拷問</option><option>飢餓</option><option>極限疲労</option></select></label>
 </div>
 <div class="controls"><label><input type="checkbox" id="gag"> Gagged</label><label><input type="checkbox" id="prime" disabled> 素数</label><label><input type="checkbox" id="fast"> 点滅1回</label></div>
 </section>
-<section><h2>表示の比較</h2>
+<section><div class="actions"><h2 id="editing">表示の比較</h2><button class="push" id="copy">もう一案にコピー</button><button id="reset">初期化</button></div>
 <div class="row"><label>隣で再生</label><select id="other" class="push"></select></div>
 <p class="hint" id="about"></p>
+<div id="auto" hidden>
+<div class="actions"><button id="exportPlacement">本体用JSONを出力</button><span id="saveStatus" class="push" role="status"></span></div>
+<p class="hint">Ⅰ・Ⅱの設定と最後に選んだ案をこのブラウザに保存します。JSONには編集中の案の配置・表示設定だけを含めます。</p>
+<div id="look"></div>
+<div class="controls"><label><input type="checkbox" id="join"> 同じ枠を2つまで連結</label><label><input type="checkbox" id="behind"> 一括は背面へ</label></div>
+<label>消すタイミング<select id="life"><option value="seconds">指定秒数で消す</option><option value="count">直近の指定個数を残す</option><option value="keep">消さない</option></select></label>
+<div id="lifetime"></div>
+<p class="hint">連結は1組で数え、後の台詞から時間を計ります。背面の新しい組は立ち絵や顔を避けず、ログ左側に散らします。</p>
+<label>カードホバーの吹き出しとの重なり<select id="hoverPolicy">
+<option value="overlap">重ねる・ホバーを前面に表示</option>
+<option value="new">新しく出るリアクションだけ避ける</option>
+<option value="move">表示中のリアクションも移動して避ける</option>
+<option value="hide">絶頂開始時にホバー吹き出しを消す</option>
+</select></label>
+<p class="hint" id="hoverHint"></p>
+<label><input type="checkbox" id="ignorePrevious"> リアクション同士の重なりを気にしない</label>
+<p class="hint">一括処理の配置はどちらの設定でも変わりません。</p>
+<label>立ち絵が変わるとき<select id="movement"><option value="common">全立ち絵に共通の位置を使う</option><option value="follow">重なるときだけ移動する</option></select></label>
+<div id="travel"></div>
+<details class="sub" id="limits"><summary>表示範囲と保護エリア</summary>
+<p class="hint">緑は配置の基準、緑の点線ははみ出しの限界です。ピンクは顔と身体、黄色はログ、紫はホバー吹き出しの除外範囲です。青は今の手札を最大拡大した範囲とエナジー枠です。青の内側は常に保護します。</p>
+<label>身体の保護範囲<select id="split"><option value="whole">一括・全部位</option><option value="split">2分割・M＋B と B＋V・A・C</option></select></label>
+<div id="area"></div>
+<div class="sub"><strong>基準からのはみ出し</strong><p class="hint">まず緑の実線内で空きを探し、空きがなければ点線まで広げます。それでも置けない場合に他の吹き出しとの重なりを許します。</p><div id="overflow"></div></div>
+<p class="hint">顔の円には本体を、身体の楕円には各中心を入れません。100%は指定部位を囲む楕円です。装飾やしっぽは枠外にも描きます。条件を満たせない場合は未配置と表示します。</p>
+</details>
+</div>
+<div class="controls"><label><input type="checkbox" id="vertical" checked> 縦書き</label><label><input type="checkbox" id="guides"> 位置ガイド</label><label><input type="checkbox" id="logActive"> ログを開く</label></div>
+<div class="sub">
 <label>絶頂の台詞を出す基準<select id="sync"><option value="start">点滅開始に合わせる</option><option value="end">点滅終了に合わせる</option></select></label>
 <div id="knobs"></div>
-<div class="controls"><label><input type="checkbox" id="vertical" checked> 縦書き</label><label><input type="checkbox" id="guides"> 位置ガイド</label><button class="push" id="reset">初期化</button></div>
 <label>連結確認用の枠固定<select id="trial"></select></label>
+</div>
 </section>
 <section>
 <h2>立ち絵とボイス</h2>
 <label>立ち絵<select id="portrait"></select></label>
+<p id="poseName"></p>
+<p class="hint">自動では飢餓なしのプロローグから開始し、絶頂ごとに余韻を1つ加えて判定します。飢餓の差分は場面の状態で「飢餓」を選択してください。</p>
 <label>初回の絶頂区間<select id="voice"></select></label>
 <div class="controls"><label><input id="sound" type="checkbox"> 音声を再生</label><input aria-label="音量" style="width:46%" type="range" id="volume" min="0" max="100" value="35"></div>
 <p class="hint" id="cut"></p>
-<details><summary>比較で共通にしているもの</summary><p class="hint">枠と輪郭の判定、描画、台詞候補、音声区間と波形に連動する振動の計算はゲームと共通です。戦闘画面のHUDや手札は位置確認用の簡易表示です。絶頂回数は任意の再現例です。実戦のダメージ計算やターン処理は行いません。点滅1回は元の判定を維持したまま演出を短縮します。ボイスは初回のみで、状態や立ち絵と独立して選択できます。変更はこのページ内だけで有効です。</p></details>
+<details><summary>比較で共通にしているもの</summary><p class="hint">枠と輪郭の判定、描画、台詞候補、音声区間と波形に連動する振動の計算はゲームと共通です。戦闘画面のHUDや手札は位置確認用の簡易表示です。絶頂回数は任意の再現例です。実戦のダメージ計算やターン処理は行いません。点滅1回は元の判定を維持したまま演出を短縮します。ボイスは初回のみで、状態や立ち絵と独立して選択できます。再生する場面やボイスは保存・出力の対象外です。</p></details>
 </section>
 </aside></main>
 <script>/*APP*/</script></html>
