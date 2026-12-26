@@ -16,6 +16,8 @@ declare const __PORTRAIT_RATIOS__:Record<string,number>;
 const ratios = typeof __PORTRAIT_RATIOS__ === 'undefined' ? {} : __PORTRAIT_RATIOS__;
 const config = settings.placement;
 const lead = 35;
+// Sample a settled first half, even while the second half is still opening.
+const batchPreroll = 2600;
 const artWidth = 317;
 const bounds = reactionSurface(artWidth+95);
 const scale = config.scale/100;
@@ -33,13 +35,16 @@ type Cue = {
 type Plane = { texture:Phaser.Textures.CanvasTexture; image:Phaser.GameObjects.Image; renderedAt:number; stillUntil:number };
 type Stage = { portrait?:string; vertical:boolean; hand:number; log:Box };
 
-// The study knows the entire timeline. Battle learns about each quote only
-// when combat resolves it, so keep the paths and append only new decisions.
+type BatchLine = {line:Reaction; forecastIds:string[]; at:number};
+
+// Batch quotes are rolled by combat. Keep at most one undisplayed line so
+// we can measure a real pair before choosing its position, without rerolls.
 export class AutomaticReactions {
   private readonly planes = new Map<boolean,Plane>();
   private readonly guards = new Map<string,Guard>();
   private readonly paper:CanvasImageSource[];
   private readonly cues:Cue[] = [];
+  private pending?:BatchLine;
   private readonly freeFrames:Frame[] = [];
   private readonly width = Math.min(1280, Math.ceil(config.right + config.spillRight + 150));
   private now = 0;
@@ -64,7 +69,16 @@ export class AutomaticReactions {
   private peakStarted = false;
   get hideHover() { return config.hoverPolicy === 'hide' && this.peakStarted; }
   beginPeak() { this.peakStarted = true; }
-  endHit() { this.peakStarted = false; }
+  endHit(skipped=false) {
+    this.peakStarted = false;
+    if(skipped)this.pending=undefined;
+    else this.finishBatch();
+  }
+  finishBatch() {
+    const prior=this.pending;
+    this.pending=undefined;
+    if(prior && this.current)this.placeLine(prior.line,0,prior.forecastIds,false);
+  }
   get afterFlash() { return config.after; }
 
   private plane(behind:boolean) {
@@ -140,7 +154,8 @@ export class AutomaticReactions {
     const art = reactionPainter(cue.frame?.ctx??context,this.paper,bubble,speech,text,
       ui.fontSize,lead,artWidth,cue.layer,{...shape,transparency:config.transparent,textTransparency:0},
       undefined,ui,cue.step.seed,{vertical:this.stage!.vertical,cry,link:cue.link?.line.text,
-        joinDelay:cue.joinAt-cue.start,aim:cue.aim,automatic:true,light:!!cue.frame},context);
+        joinDelay:cue.joinAt-cue.start+(cue.behind && cue.link ? batchPreroll : 0),
+        aim:cue.aim,automatic:true,light:!!cue.frame},context);
     art.geometry.bodyAlpha = 1-config.transparent/100;
     return art;
   }
@@ -164,24 +179,46 @@ export class AutomaticReactions {
     if (this.fading !== undefined) return;
     this.syncStage();
     if (!this.current) return;
-    const forecast = [...new Set(forecastIds.map(id=>this.guard(id)))]
+    if (config.behind && config.join && flash===0) {
+      const prior=this.pending;
+      this.pending=undefined;
+      if(prior){
+        const link=prior.line.bubble===line.bubble ? {
+          line, delay:Math.max(90,Math.min(180,this.now-prior.at)), forecastIds
+        } : undefined;
+        if(this.placeLine(prior.line,0,prior.forecastIds,false,link))return;
+      }
+      this.pending={line,forecastIds,at:this.now};
+      return;
+    }
+    this.finishBatch();
+    this.placeLine(line,flash,forecastIds,initial);
+  }
+
+  // Return true only when the next line has actually been included.
+  private placeLine(line:Reaction, flash:number|null, forecastIds:string[], initial:boolean,
+    planned?:{line:Reaction;delay:number;forecastIds:string[]}) {
+    const ids=planned?[...forecastIds,...planned.forecastIds]:forecastIds;
+    const forecast = [...new Set(ids.map(id=>this.guard(id)))]
       .filter((g):g is Guard=>!!g && g!==this.current);
     const start = this.now + (flash===null ? 0 : config.delay);
     const end = config.life === 'seconds' ? start+config.hold : Infinity;
     const behind = config.behind && flash===0;
     // This is the logical count, independent of Ctrl and click-to-skip.
-    const light = flash!==null && flash<=2 && !initial;
+    const light = flash!==null && flash<=2 && (!initial || behind);
     // Separate from the combat PRNG. Rebuilding the art never rerolls its details.
     const step = {line,seed:Math.imul(++this.serial,0x9e3779b1)>>>0,f:{flash}};
     const last = this.cues[this.cues.length-1];
-    const join = config.join && last && !last.link && last.end>start &&
+    const join = !behind && config.join && last && !last.link && last.end>start &&
       last.behind===behind && last.step.line.bubble===line.bubble;
-    const build = (prev?:Cue) => {
+    const build = (prev?:Cue, next?:typeof planned) => {
       // A link keeps full quality if either half is an early reaction.
       const frame=light ? (prev ? prev.frame : this.acquireFrame()) : undefined;
       const layer=frame?.layer??(prev && !prev.frame ? prev.layer : reactionLayers());
-      const init = {step:prev?.step??step,link:prev?step:undefined,start:prev?.start??start,
-        joinAt:start,end,behind,frame,layer,aim:prev?.aim};
+      const link=next ? {line:next.line,seed:Math.imul(this.serial+1,0x9e3779b1)>>>0,f:{flash}} : prev?step:undefined;
+      const delay=next?.delay??0;
+      const init = {step:prev?.step??step,link,start:prev?.start??start,
+        joinAt:start+delay,end:end+delay,behind,frame,layer,aim:prev?.aim};
       const art = this.paint(init);
       const cue:Cue = {...init,art,size:measure(art.geometry,this.options),path:[],poses:[]};
       const origin = prev && positionAt(prev.path,this.now,config.moveMs);
@@ -206,7 +243,8 @@ export class AutomaticReactions {
       this.cues[this.cues.length-1] = pair;
       return;
     }
-    const cue = build();
+    const reserved=planned && build(undefined,planned);
+    const cue = reserved ?? build();
     if (!cue) return;
     if (config.life==='count' && this.cues.length>=config.keep) {
       const oldest=this.cues[this.cues.length-config.keep];
@@ -214,12 +252,16 @@ export class AutomaticReactions {
       this.plane(oldest.behind).stillUntil=-Infinity;
     }
     this.cues.push(cue);
+    if(reserved)this.serial++;
+    return !!reserved;
   }
 
   fade() {
+    this.pending=undefined;
     if (this.cues.length) this.fading ??= 0;
   }
   clear() {
+    this.pending=undefined;
     for (const cue of this.cues) this.releaseFrame(cue);
     this.cues.length=0;
     this.fading=undefined;
@@ -230,7 +272,7 @@ export class AutomaticReactions {
   }
 
   update(delta:number, hidden:boolean) {
-    if (!this.cues.length) return;
+    if (!this.cues.length && !this.pending) return;
     if (hidden) { this.clear(); return; }
     if (this.fading!==undefined) {
       const alpha = defeatReactionAlpha(this.fading+=delta);
@@ -289,19 +331,21 @@ export class AutomaticReactions {
           const interval=1000/(behind?15:age<lead+350?30:12);
           const offset=(cue.step.seed/4294967296)*interval;
           const next=(Math.floor((frame.painted+offset)/interval)+1)*interval-offset;
-          if (frame.painted===-Infinity || (frame.painted<cue.joinAt+settle &&
+          if (frame.painted===-Infinity || (age>=0 && frame.painted<cue.joinAt+settle &&
               (age>=settle || this.now>=next-.1))) {
             frame.ctx.clearRect(-bounds.left,-bounds.top,bounds.width+2,bounds.height+2);
-            art.draw(behind && age>=settle ? Math.max(ms,art.duration) : ms);
+            const elapsed=behind && cue.link ? ms+batchPreroll : ms;
+            art.draw(behind && age>=settle ? Math.max(elapsed,art.duration) : elapsed);
             frame.painted=this.now;
           }
           // Animate the cached bitmap, including its text, on the combat clock.
-          const t=single?Math.min(1,(ms-art.wait)/180):1;
+          const t=behind?Math.min(1,(ms-art.wait)/Math.min(180,cue.link?cue.joinAt-cue.start:180)):1;
           const moving=cue.path.length>1 && this.now<cue.path[cue.path.length-1].at+config.moveMs;
           stillUntil=Math.min(stillUntil,t<1 || moving || frame.painted<cue.joinAt+settle ? this.now : cue.end);
           const zoom=1-.32*(1-t)**3+.045*Math.sin(Math.PI*t);
-          const x=Math.round((p.x-zoom*scale*(g.x+bounds.left))*renderScale);
-          const y=Math.round((p.y-zoom*scale*(g.y+bounds.top))*renderScale);
+          const [dx,dy]=cue.size.lobes[0];
+          const x=Math.round((p.x+(1-zoom)*dx-zoom*scale*(g.x+bounds.left))*renderScale);
+          const y=Math.round((p.y+(1-zoom)*dy-zoom*scale*(g.y+bounds.top))*renderScale);
           const canvas=frame.ctx.canvas;
           c.globalAlpha=Math.min(1,t*2.5)*(1-exit/art.exitMs);
           c.drawImage(canvas,x/renderScale,y/renderScale,zoom*canvas.width/renderScale,zoom*canvas.height/renderScale);

@@ -19,7 +19,7 @@ const result=await build({entryPoints:['src/ui/automaticReactions.ts'],bundle:tr
         const v=format.vertical;
         return {wait:lead,exitMs:145,geometry:{x:0,y:0,w:v?45:90,h:v?90:45,scale:1,tail:true,speech,duration:310,
           joinX:format.link?(v?-65:40):0,joinY:format.link?(v?15:60):0},
-          draw(){ctx.last={shape,format,text};ctx.canvas&&(ctx.canvas.text=text)}};
+          draw(ms){ctx.last={shape,format,text,ms};ctx.canvas&&(ctx.canvas.text=text)}};
       }`}));
   }}]});
 const {AutomaticReactions}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
@@ -64,6 +64,7 @@ for(const vertical of [true,false]) test('live quote layout, joins and layer cha
   assert.equal(front.texture.context.last.format.joinDelay,80);
   show('third',1);
   show('batch',0);
+  ui.finishBatch();
   ui.update(100,false);
   assert.equal(ui.cues.length,3);
   assert.equal(ui.cues[1].behind,false);
@@ -86,6 +87,7 @@ test('only late repeats are cached, with the higher detail kept across a join',(
   const {ui,show}=setup();
   for(const [flash,first,light] of [[null,false,false],[1,true,false],[5,true,false],[3,false,false],[2,false,true],[1,false,true],[0,false,true]]){
     ui.show({speech:true,bubble:'cloud',text:'quote'},flash,[],first);
+    ui.finishBatch();
     ui.update(80,false);
     const cue=ui.cues[0];
     assert.equal(!!cue.frame,light);
@@ -109,6 +111,7 @@ test('batch singles animate from one raster, late repeats reuse settled ink thro
   const {ui,show}=setup();
   for(const flash of [0,2]){
     show('line',flash);
+    ui.finishBatch();
     ui.update(100,false);
     const frame=ui.cues[0].frame;
     const before=frame.ctx.canvas.draws;
@@ -151,13 +154,14 @@ test('dense batch reuses completed frames, keeps every line in order and frees b
   let uncached=0;
   for(let i=0;i<360;i++){
     if(i%6===0)show('line'+i,0,i%12?'heart':'milk');
+    if(i===354)ui.endHit();
     ui.update(1000/60,false);
     for(const cue of ui.cues){
       frames.add(cue.frame);
       const age=ui.now-cue.start;
       if(age>=cue.art.wait && ui.now<cue.end+cue.art.exitMs)uncached++;
     }
-    const stack=ui.planes.get(true).texture.context.stack??[];
+    const stack=ui.planes.get(true)?.texture.context.stack??[];
     assert.equal(new Set(stack).size,stack.length);
     for(const text of stack)displayed.add(text);
     assert.deepEqual(stack,[...stack].sort((a,b)=>Number(a.slice(4))-Number(b.slice(4))));
@@ -175,25 +179,59 @@ test('dense batch reuses completed frames, keeps every line in order and frees b
   assert.equal(ui.freeFrames.length,0);
 });
 
-test('a second batch line invalidates a cached single, a rejected join preserves it',()=>{
-  const {ui,show}=setup();
+for(const vertical of [true,false]) test('batch reserves both lobes in one search before painting, vertical='+vertical,()=>{
+  const {ui,show}=setup(vertical);
+  const place=ui.place.bind(ui);
+  let probes=0;
+  ui.place=(...args)=>{probes++;return place(...args)};
   show('first',0);
   ui.update(300,false);
-  const prior=ui.cues[0].frame;
+  assert.equal(ui.cues.length,0);
+  assert.equal(probes,0);
   show('second',0);
-  ui.update(100,false);
-  assert.equal(ui.cues[0].frame,prior);
-  assert.equal(prior.ctx.last.format.link,'second');
-  ui.clear();
-  show('new',0);
-  ui.update(100,false);
-  assert.deepEqual(ui.planes.get(true).texture.context.stack,['new']);
-  assert.equal(ui.cues[0].frame.ctx.last.format.link,undefined);
+  assert.equal(ui.cues.length,1);
+  const [cue]=ui.cues,origin=cue.path[0].point;
+  assert.equal(cue.size.lobes.length,2);
+  assert.ok(accepts(origin,cue.size,[ui.current],ui.options,true));
+  ui.update(80,false);
+  const first=cue.frame.ctx.last;
+  assert.equal(first.format.link,'second');
+  assert.ok(first.ms<first.format.joinDelay);
+  ui.update(200,false);
+  assert.ok(cue.frame.ctx.last.ms>first.format.joinDelay+35);
+  assert.equal(positionAt(cue.path,ui.now,config.moveMs),origin);
+  assert.equal(cue.path.length,1);
+  assert.equal(probes,1);
+  ui.endHit();
+  assert.equal(ui.cues.length,1);
+});
+
+test('unplaceable pair falls back to separate lines and the final single flushes once',()=>{
+  const {ui,show}=setup();
   const place=ui.place.bind(ui);
   ui.place=(cue,...args)=>cue.link?null:place(cue,...args);
+  show('new',0);
   show('separate',0);
+  ui.finishBatch();
+  ui.endHit();
   ui.update(100,false);
   assert.deepEqual(ui.planes.get(true).texture.context.stack,['new','separate']);
   assert.notEqual(ui.cues[0].frame,ui.cues[1].frame);
   assert.equal(ui.cues[0].frame.ctx.last.format.link,undefined);
+});
+
+test('batch queue ends on defeat, skip, hidden UI, clear or change of hit',()=>{
+  const {ui,show}=setup();
+  for(const stop of [()=>ui.fade(),()=>ui.endHit(true),()=>ui.update(35,true),()=>ui.clear()]){
+    show('pending',0);
+    stop();
+    ui.endHit();
+    assert.equal(ui.cues.length,0);
+  }
+  show('last',0);
+  ui.endHit();
+  show('other hit',0);
+  ui.endHit();
+  assert.deepEqual(ui.cues.map(c=>c.step.line.text),['last','other hit']);
+  assert.ok(ui.cues.every(c=>!c.link));
 });

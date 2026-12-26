@@ -6717,7 +6717,7 @@ export class BattleScene extends Phaser.Scene {
       }
     } finally {
       playback.close();
-      if (!previousPlayback) this.autoReactions?.endHit();
+      if (!previousPlayback) this.autoReactions?.endHit(playback.finished);
       this.peakPlayback = previousPlayback;
       this.quoteHit = previousHit;
       this.peakFromCard = previousSource;
@@ -6833,7 +6833,11 @@ export class BattleScene extends Phaser.Scene {
     const releasePortrait = this.beginPlayerPortraitFactor('orgasm');
     try {
       const waitForRelease = await this.registerPlayerOrgasmInCycle(0);
-      const log = () => this.addPlayerOrgasmRepeatQuote(0, waitForRelease && !this.player.hasStatus('DesperateToCum'));
+      const log = () => {
+        this.addPlayerOrgasmRepeatQuote(0, waitForRelease && !this.player.hasStatus('DesperateToCum'));
+        // The last and fatal peaks can hold a long animation with no more batch quotes.
+        if (lastHit || this.peakPlayback?.fatalPeak) this.autoReactions?.finishBatch();
+      };
       if (!waitForRelease) log();
       const baseRecoveryEp = this.nextPlayerEpRecoveryValue();
       const recovery = this.playerOrgasmRecoveryValueAfterReserveEffects(baseRecoveryEp);
