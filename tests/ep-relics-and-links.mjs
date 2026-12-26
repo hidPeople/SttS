@@ -17,7 +17,7 @@ const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, RELIC_DEFINITIONS, 
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.text === 'BattleScene');
 const names = ['showHealNumber', 'effectAmount', 'intentPlayerEpDamagePreview', 'intentEffectTotal', 'presentDefeatedEnemies', 'runPlayerActionStartHooks', 'applyEffectHpDrain', 'effectsByPriority', 'enemyIntentEffectsInExecutionOrder', 'isIntrudedStatus', 'applyEffectStatus', 'applyStatusToCombatant', 'applyStatusToCombatantWithTriggers', 'applyExclusiveStatus', 'highestStatusInGroup', 'canApplyEnemyBodyPartStatus', 'enemyHasBodyPartStatus', 'bodyPartStatusForKind', 'enemyBodyPartStatus', 'targetsEnemy', 'isEnemyTargetEffect', 'executeEffect', 'executeEffects', 'prepareRelicTrigger', 'applyRelicTriggerBatch', 'applyRelicTriggerEffects', 'runPlayerOrgasmHooks', 'applyEffectEnergyGain', 'removeStatusByEffect', 'applyEffectHpHeal', 'executeStatusTriggerEffects', 'statusTriggerEffectsForRun', 'effectTargets', 'applyEffectEpDamage', 'applyEnemyEpDamage', 'applyPlayerEpDamage', 'flushSharedEpDamage', 'queuePlayerOrgasmRelicDamage', 'withOrgasmRelicDamage', 'modifiedEnemyEpDamage', 'modifiedPlayerEpDamage', 'playerEpDamageMultiplier', 'playerNonArousalEpDamageMultiplier', 'playerSensitivityEpDamageMultiplier', 'finalEpDamage', 'epDamageMultiplierForArousal', 'isArousalStatus', 'normalizedEpDamageParts', 'startTurnCounters', 'resolveRegularPlayerOrgasm', 'resolveContinuousPlayerOrgasm', 'resolvePlayerOrgasmEffects', 'applyEffectHpDamage'];
-const methods = [...names, 'playerEpDamagePercentOfRange', 'recordEdgingEvent', 'addEpDamageBattleLog', 'startPlayerTurnRecovery', 'armEpHold', 'refreshEpHold', 'nextPlayerEpRecoveryValue', 'playerOrgasmRecoveryValueAfterReserveEffects',
+const methods = [...names, 'touchPlayerPortrait', 'playerEpDamagePercentOfRange', 'recordEdgingEvent', 'addEpDamageBattleLog', 'startPlayerTurnRecovery', 'armEpHold', 'refreshEpHold', 'nextPlayerEpRecoveryValue', 'playerOrgasmRecoveryValueAfterReserveEffects',
   'setPlayerEpReserveValue', 'statusEffectAmount', 'registerPlayerOrgasmInCycle', 'addPlayerOrgasmRepeatQuote', 'resolveFlavorLines', 'flashPlayerPeak', 'animateEpFillTo'].map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule('class Harness {' + methods + '}', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const motionServer = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
@@ -95,13 +95,64 @@ test('only normal HP healing plays the chime, while drain keeps its healing numb
   assert.equal(s.player.hp,77);
 });
 
-test('only stored EP replaces turn recovery, including the turn when the last point expires', () => {
+test('third and later body touches hand off to ordinary EP effects without touch voice, sound or quote', async () => {
+  const s = fresh(), events = [], soundCount = sounds.length;
+  s.bodyTouchCount = 2;
+  s.canTouchPlayerPortrait = () => true;
+  s.reactions = {yieldToEp: () => events.push('clear')};
+  s.voice = {play: () => assert.fail('unexpected touch audio')};
+  s.executeEffects = async ([effect], ctx) => {
+    assert.equal(s.isAnimating,true);
+    assert.equal(s.touchBubble,undefined);
+    events.push([effect.kind,effect.amount,effect.epDamageParts,ctx.flavorValues.portraitTouchBOrigin]);
+  };
+  s.presentDefeatedEnemies = async () => {};
+  await s.touchPlayerPortrait({target:'B',bOrigin:'B2'});
+  await s.touchPlayerPortrait({target:'M'});
+  assert.deepEqual(events,['clear',['epDamage',1,['B'],'B2'],'clear',['epDamage',2,['M'],undefined]]);
+  assert.equal(sounds.length,soundCount);
+  assert.equal(s.isAnimating,false);
+});
+
+test('decay uses the hold voice and original amount for narration without a second activation',async()=>{
+  const s = fresh(), events = [];
+  s.player.ep = 7;
+  s.playerEffectiveMaxEp = () => 10;
+  s.epHold = {armed:true,stored:[{amount:10,parts:['M'],multiplier:1}]};
+  s.voiceCause = () => ({});
+  let token;
+  s.voice = {play(event, cause, hit, phase) {
+    token = hit;
+    events.push([event,phase]);
+    return () => events.push('finish');
+  }};
+  s.animateEpFillTo = async (_,ep,max,owner,ms,flash,hearts,hit,recovery) => {
+    assert.equal(hit,token);
+    assert.equal(recovery,true);
+    events.push([owner,ep,max]);
+  };
+  s.playerBars.ribbon = {pulseHold:()=>events.push('pulse'),setHold:n=>events.push(n)};
+  s.addGlobalFlavorEvent = (event,ctx) => {
+    assert.equal(event,FLAVOR_EVENTS.Battle.HeldEpDecay);
+    events.push(ctx.flavorValues.heldAtLeastMax);
+  };
+  for(const amount of [10,1]){
+    s.epHold.stored[0].amount = amount;
+    await s.startPlayerTurnRecovery();
+    assert.deepEqual(events.splice(0),[['peak','hold'],['player',7,10],'pulse',amount>=10,Math.floor(amount/2),'finish']);
+    assert.equal(s.player.ep,7);
+    assert.equal(s.epHold.armed,true);
+    assert.equal(s.edgingProgress.holds,0);
+  }
+});
+
+test('only stored EP replaces turn recovery, including the turn when the last point expires', async () => {
   const s = fresh();
   const signs = [];
-  s.playerBars.ribbon = { setHold: n => signs.push(n), clearHold: () => signs.push('clear') };
+  s.playerBars.ribbon = { pulseHold(){}, setHold: n => signs.push(n), clearHold: () => signs.push('clear') };
   s.player.ep = 10;
   s.armEpHold();
-  s.startPlayerTurnRecovery();
+  await s.startPlayerTurnRecovery();
   assert.equal(s.player.ep,9);
   assert.equal(s.epHold.armed,true);
   assert.match(m.epHoldTip(s.epHold,'ja'), /蓄積した快感値：0$/);
@@ -109,8 +160,7 @@ test('only stored EP replaces turn recovery, including the turn when the last po
   s.player.energy=0;
   s.player.block=4;
   for (const total of [3,1,0]) {
-    s.startPlayerTurnRecovery();
-    s.refreshEpHold();
+    await s.startPlayerTurnRecovery();
     assert.equal(s.player.ep,9);
     assert.equal(s.player.energy,s.player.maxEnergy);
     assert.equal(s.player.block,4);
@@ -123,18 +173,19 @@ test('only stored EP replaces turn recovery, including the turn when the last po
   }
   assert.deepEqual(signs,[0,3,1,'clear']);
   assert.equal(s.epHold,undefined);
-  s.startPlayerTurnRecovery();
+  await s.startPlayerTurnRecovery();
   assert.equal(s.player.ep,8);
 });
 
-test('multiple held hits halve as one sum and keep their original stimulation details', () => {
+test('multiple held hits halve as one sum and keep their original stimulation details', async () => {
   const s = fresh();
   s.player.ep = 10;
+  s.playerBars.ribbon={pulseHold(){},setHold(){}};
   s.epHold = {armed:false,stored:[
     {amount:3,parts:['V'],multiplier:1},
     {amount:3,parts:['A'],multiplier:2},
   ]};
-  s.startPlayerTurnRecovery();
+  await s.startPlayerTurnRecovery();
   assert.equal(s.player.ep,10);
   assert.equal(hold.heldEpTotal(s.epHold),3);
   assert.deepEqual(s.epHold.stored.map(e=>e.amount),[2,1]);

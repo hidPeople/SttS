@@ -37,6 +37,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
     PlayerOrgasmRepeatQuote: 'battle.playerOrgasmRepeatQuote',
     PlayerOrgasmRepeat: 'battle.playerOrgasmRepeat',
     EnemyOrgasm: 'battle.enemyOrgasm',
+    HeldEpDecay: 'battle.heldEpDecay',
     AftershocksAfterConsumption: 'battle.aftershocksAfterConsumption',
     SensitivityLevelUp: 'battle.sensitivityLevelUp',
     PortraitSigilTouch: 'battle.portraitSigilTouch',
@@ -1788,6 +1789,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>aftershockDistance</code> | 必須 | <code>number</code> |  |
 | <code>aftershockMaxRateStacks</code> | 必須 | <code>number</code> |  |
 | <code>aftershockMaxRate</code> | 必須 | <code>number</code> |  |
+| <code>heldMaxRatePercent</code> | 必須 | <code>number</code> | 我慢値が最大EPの何%で余韻の最大頻度になるか |
 | <code>enemyConnectionDistance</code> | 必須 | <code>number</code> |  |
 | <code>connectionLeadMs</code> | 必須 | <code>number</code> |  |
 

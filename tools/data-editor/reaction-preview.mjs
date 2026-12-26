@@ -111,7 +111,7 @@ export function reactionPreview(program,root,{scenario:s={},initial=false}={}){
       ctx.selectedEnemy=ctx.triggerEnemy=preview.previewTargets.values().next().value??enemy;
   }
   const {reactionOptions,reactionLine,reactionFlags}=load('reactions');
-  const request={event,blocked,previousCardName:cards[s.previousCard]?.name,peakedThisTurn:s.peakedThisTurn,paidAftershocks:s.paidAftershocks,held:s.held,
+  const request={event,blocked,previousCardName:cards[s.previousCard]?.name,peakedThisTurn:s.peakedThisTurn,paidAftershocks:s.paidAftershocks,heldAmount:s.heldAmount??(s.held?1:0),
     willPeak:()=>!s.armed&&h.cardWillCausePlayerOrgasm(card,ctx),
     hover:()=>h.resolveFlavorLines(card.flavors['card.hover'],ctx),
     display:q=>typeof q==='string'?q:q.ja,renderLine:(bubble,q)=>({...reactionLine(bubble,q.ja),quote:q,...refs.get(q)})};

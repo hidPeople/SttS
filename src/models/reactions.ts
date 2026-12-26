@@ -1,5 +1,5 @@
 import { REACTION_UI, REACTION_ROUTES, REACTION_TABLES, SILENT_REACTION, NO_SPEECH } from '../data/reactions';
-import { evaluateConditions, playerStateValues } from './conditions';
+import { evaluateConditions, playerStateValues, statusGroupLevel } from './conditions';
 import { connectedTargets, targetOccupancyFailure } from './comboRules';
 import { FLAVOR_EVENTS, type BattleEventContext, type BattleFlavorLine, type CardCategoryRestriction,
   type ReactionFlag, type ReactionTable, type ReactionRule } from './types';
@@ -14,7 +14,7 @@ export interface ReactionInput {
   paidAftershocks?: boolean;
   peakedThisTurn?: boolean;
   previousCardName?: LocalizedText;
-  held?: boolean;
+  heldAmount?: number;
   willPeak?: () => boolean;
   hover?: () => BattleFlavorLine[];
   display?: (line: LocalizedText) => string;
@@ -77,7 +77,12 @@ export function reactionFlags(ctx: BattleEventContext, request: ReactionInput) {
     if (card.effects.some(e => e.kind === 'epHold')) flags.add('hold');
     if (card.playerStatuses.some(s => s.effect === 'Escaping')) flags.add('escape');
     if (card.enemyStatuses.some(s => s.effect === 'Charm')) flags.add('charm');
-    if (request.held) flags.add('held');
+  }
+  if (statusGroupLevel(ctx.player.statuses, 'arousal') >= 1) flags.add('arousalLevel');
+  const held = request.heldAmount ?? 0;
+  if (held > 0) {
+    flags.add('held');
+    if (held >= ctx.player.effectiveMaxEp) flags.add('heldFull');
   }
   return flags;
 }

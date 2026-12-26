@@ -147,6 +147,7 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 
 イキ我慢中も `amount` と `epDamagePercentOfRange` は保留分を含む補正後の全量で判定します。上限に達していて表示上の増加が0でも、正の快感値を受ければ反応します。極限疲労・飢餓の既存の専用反応が優先されます。
 
+- `FLAVOR_EVENTS.Battle.HeldEpDecay` はターン開始時に我慢値が半減するときの地の文です。`heldAtLeastMax` は半減前の我慢値が補正後の最大EP以上ならtrueです。新たな発動や解放には数えません。
 - `epHoldArmed` は受ける直前のイキ我慢待機中、`epHoldTriggered` は今回上限に達して我慢が発動する場合にtrueです。蓄積だけ残っている場合は両方falseです。
 - 上限へ上昇する入力では、通常の被快感ランクの行で `holdApproach` を指定したものから先に短い反応を出します。発動前用の `acting` は [quoteActing.ts](../../src/models/quoteActing.ts) の `holdApproachRole` と `holdApproachPool` を参照してください。`only` は発動前専用、`fallback` は同ランク・同じ口の状態で候補不足時に使う中立の行です。前半には成功を断言する台詞を置かず、後半の発動台詞はEPバー上限で出します。入力時点で満タンなら後半のみです。
 - イキ我慢の台詞は待機中のグループ内で、行ごとに `epHoldTriggered` を `eq true`（発動専用）または `eq false`（未発動専用）で判定します。両方で使う行ではこの条件を省きます。口の状態にかかわらず使う思考とGagged専用の候補を一緒に抽選する場合は同じグループに置き、専用行だけに `playerState` の `Gagged` 条件を付けます。

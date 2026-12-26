@@ -95,7 +95,7 @@ export function simulation(panel,edit,view,o,show){
         const player=section('プレイヤー'),stats=node('div','','rx-numbers');
         number(stats,'energy','エナジー',catalog.player.maxEnergy);number(stats,'block','ブロック');
         number(stats,'hp','HP',catalog.player.maxHp);number(stats,'ep','快感値');
-        number(stats,'maxEp','最大EP',catalog.player.maxEp,s,1);number(stats,'reserve','快感値下限');
+        number(stats,'maxEp','最大EP',catalog.player.maxEp,s,1);number(stats,'reserve','快感値下限');number(stats,'heldAmount','我慢値',s.held?1:0);
         player.append(stats,node('small','状態異常を選ぶと、下に残りターン・スタック数の入力欄が表示されます。'));
         statuses(player,'player',catalog.statuses.filter(i=>i.owners?.includes('player')));
         const extra=section('もう1体の敵・接続状態',true),other=node('div');
@@ -103,7 +103,7 @@ export function simulation(panel,edit,view,o,show){
         s.other??='';choices(extra,'other',[{id:'',label:'なし'},...catalog.enemies]);
         extra.append(other);statuses(other,'second',enemyStatuses);
         const more=section('イキ我慢・消費元・手札・感度',true),nums=node('div','','rx-numbers');
-        for(const [key,name] of Object.entries({armed:'イキ我慢待機中',held:'我慢値あり',peakedThisTurn:'このターンに絶頂',paidAftershocks:'直前の消費は絶頂余韻',empty:'山札が空',generated:'生成カードが手札にある'}))toggle(nums,key,name);
+        for(const [key,name] of Object.entries({armed:'イキ我慢待機中',peakedThisTurn:'このターンに絶頂',paidAftershocks:'直前の消費は絶頂余韻',empty:'山札が空',generated:'生成カードが手札にある'}))toggle(nums,key,name);
         number(nums,'played','使用枚数');
         for(const part of catalog.parts)number(nums,part,part+'感度',0,s.levels,0,6);
         more.append(nums);

@@ -802,7 +802,7 @@ export class BattleScene extends Phaser.Scene {
       return chooseReaction(ctx, {
         event: typeof trigger === 'string' ? trigger : 'card', previous,
         blocked, previousCardName: this.lastPlayedCardId ? CARD_DEFINITIONS[this.lastPlayedCardId]?.name : undefined,
-        held: heldEpTotal(this.epHold) > 0,
+        heldAmount: heldEpTotal(this.epHold),
         paidAftershocks: this.voiceTurn.lastEnergyAftershocks,
         peakedThisTurn: this.playerOrgasmsThisCycle > 0,
         willPeak: () => !!definition && !this.epHold?.armed && this.cardWillCausePlayerOrgasm(definition, ctx),
@@ -1118,7 +1118,7 @@ export class BattleScene extends Phaser.Scene {
     this.resetRecentOrgasmsIfNoAftershocksAtTurnStart();
     await this.startTurnCounters();
     const beforeTurnStatuses = new Map(this.player.statuses);
-    const recoveryBlocked = this.startPlayerTurnRecovery();
+    const recoveryBlocked = await this.startPlayerTurnRecovery();
     await this.notifyAutomaticStatusChanges(this.player, beforeTurnStatuses);
     this.showEnergyRecoveryBlocked(recoveryBlocked);
     this.syncPlayerEpReserveAfterTurnRecovery();
@@ -1127,18 +1127,32 @@ export class BattleScene extends Phaser.Scene {
     await this.finishPlayerTurnStart();
   }
 
-  private startPlayerTurnRecovery(): StatusEffect | undefined {
+  private async startPlayerTurnRecovery(): Promise<StatusEffect | undefined> {
     const hold = this.epHold;
-    if (hold && hold.stored.length) {
+    const amount = hold && heldEpTotal(hold);
+    if (!hold || !amount) return this.player.startTurn(false, !blocksTurnStartEpRecovery(this.player));
+
+    // Repeat the hold presentation only. No new hit, hold charge or peak.
+    const maxEp = this.playerEffectiveMaxEp();
+    const hit = Symbol();
+    const finish = this.voice?.play('peak', this.voiceCause({ source: 'system' }), hit, 'hold');
+    try {
+      await this.animateEpFillTo(this.playerBars, this.player.ep, maxEp, 'player',
+        PEAK_RISE_DURATION, false, undefined, hit, true);
+      this.playerBars.ribbon.pulseHold();
+      this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.HeldEpDecay, {
+        source: 'system', actor: this.player, flavorValues: { heldAtLeastMax: amount >= maxEp },
+      });
       // Even 1 → 0 replaces this turn's EP loss. An unused STOP alone does not.
-      resizeHeldEp(hold, Math.floor(heldEpTotal(hold) / 2));
+      resizeHeldEp(hold, Math.floor(amount / 2));
       if (!hold.stored.length && !hold.armed) {
         this.epHold = undefined;
         this.playerBars.ribbon.clearHold();
-      }
-      return this.player.startTurn(false, false);
-    }
-    return this.player.startTurn(false, !blocksTurnStartEpRecovery(this.player));
+      } else this.refreshEpHold();
+      this.syncIdleMotion?.();
+      await this.wait(HOLD_PULSE_MS);
+    } finally { finish?.(); }
+    return this.player.startTurn(false, false);
   }
 
   private showEnergyRecoveryBlocked(status?: StatusEffect): void {
@@ -1267,6 +1281,9 @@ export class BattleScene extends Phaser.Scene {
         const icon = view && this.statusIconViews.get(view.statusIcons)?.get(`Insert${part}`);
         // An activation already in progress may have battle logic waiting for its completion.
         if (icon && !this.tweens.isTweening(icon)) void this.pulseIconContainer(icon);
+      }, {
+        ratio: () => heldEpTotal(this.epHold) / Math.max(1, this.playerEffectiveMaxEp()),
+        shake: offset => this.playerBars?.ribbon.shakeHold(offset),
       });
     idleLayer.once('destroy', () => { this.syncIdleMotion = undefined; this.portraitMotion = undefined; });
     this.portraitSigil = new PortraitSigil(this, this.playerBody, () => this.currentPortraitId);
@@ -1312,19 +1329,32 @@ export class BattleScene extends Phaser.Scene {
       await this.tutorialTips.showEvent('portraitTouch');
       return;
     }
-    this.portraitTouchBusy = true;
-    const previous = hit.target === 'sigil' ? this.dormantSigilTouchCount + this.arousedSigilTouchCount : this.bodyTouchCount;
-    this.touchBubble = hit.target === 'head' ? headTouchBubble(this.battleEventContext({ source: 'system' }))
-      : previous + 1 >= REACTION_UI.touchHeartFrom ? REACTION_UI.repeated : REACTION_UI.body;
-    if (this.player.hp <= 0 || this.player.hasStatus('Fainted')) {
-      this.touchBubble = undefined;
-      this.reactions?.touch(chooseReaction(this.battleEventContext({ source: 'system' }), { event: 'portrait' }));
+    const epTouch = hit.target !== 'head' && hit.target !== 'sigil' && this.bodyTouchCount >= 2 ? hit.target : undefined;
+    if (epTouch) {
+      // The EP effect owns the reaction, audio and animation from the third hit.
+      this.reactions?.yieldToEp();
+    } else {
+      this.portraitTouchBusy = true;
+      const previous = hit.target === 'sigil' ? this.dormantSigilTouchCount + this.arousedSigilTouchCount : this.bodyTouchCount;
+      this.touchBubble = hit.target === 'head' ? headTouchBubble(this.battleEventContext({ source: 'system' }))
+        : previous + 1 >= REACTION_UI.touchHeartFrom ? REACTION_UI.repeated : REACTION_UI.body;
+      if (this.player.hp <= 0 || this.player.hasStatus('Fainted')) {
+        this.touchBubble = undefined;
+        this.reactions?.touch(chooseReaction(this.battleEventContext({ source: 'system' }), { event: 'portrait' }));
+      }
     }
     this.isAnimating = true;
-    if (hit.target !== 'sigil') playSe(hit.target === 'head' ? 'touchHead' : 'touchBody');
-    const finishVoice = this.voice?.play('touch', {['touch:' + hit.target]:1});
+    if (!epTouch && hit.target !== 'sigil') playSe(hit.target === 'head' ? 'touchHead' : 'touchBody');
+    const finishVoice = epTouch ? undefined : this.voice?.play('touch', {['touch:' + hit.target]:1});
     try {
-      if (hit.target === 'sigil') await this.touchPortraitSigil();
+      if (epTouch) {
+        this.bodyTouchCount++;
+        await this.executeEffects([makeEffect('epDamage', 'player', this.bodyTouchCount - 2, { epDamageParts: [epTouch] })],
+          this.battleEventContext({
+            source: 'system', sourceName: localize(l('Touch', 'タッチ')), actor: this.player, target: this.player,
+            flavorValues: { portraitTouchBOrigin: hit.bOrigin },
+          }));
+      } else if (hit.target === 'sigil') await this.touchPortraitSigil();
       else if (hit.target === 'head') await this.touchPortraitHead();
       else await this.touchPortraitBody(hit.target, hit.bOrigin);
       if (this.player.isDefeated) this.defeatPlayer();
@@ -1369,13 +1399,9 @@ export class BattleScene extends Phaser.Scene {
         prologueTouchDebilitated: this.prologueTouchDebilitated(),
       },
     });
-    if (count <= 2) {
-      this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PortraitBodyTouch, context);
-      const motion = count === 1 ? PORTRAIT_TOUCH.bodyShake.first : PORTRAIT_TOUCH.bodyShake.second;
-      await this.playerTrembleMotion(motion.distance, motion.duration, motion.repeat);
-      return;
-    }
-    await this.executeEffects([makeEffect('epDamage', 'player', count - 2, { epDamageParts: [part] })], context);
+    this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PortraitBodyTouch, context);
+    const motion = count === 1 ? PORTRAIT_TOUCH.bodyShake.first : PORTRAIT_TOUCH.bodyShake.second;
+    await this.playerTrembleMotion(motion.distance, motion.duration, motion.repeat);
   }
 
   private async touchPortraitHead(): Promise<void> {
@@ -6654,6 +6680,7 @@ export class BattleScene extends Phaser.Scene {
             else logHeld(remaining);
           }
           this.refreshEpHold();
+          this.syncIdleMotion?.();
           this.playerBars.ribbon.pulseHold();
           onHold?.();
           await this.wait(HOLD_PULSE_MS);
@@ -7742,7 +7769,7 @@ export class BattleScene extends Phaser.Scene {
     this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PlayerTurnStart, { source: 'system', actor: this.player });
     this.resetRecentOrgasmsIfNoAftershocksAtTurnStart();
     const beforeTurnStatuses = new Map(this.player.statuses);
-    const recoveryBlocked = this.startPlayerTurnRecovery();
+    const recoveryBlocked = await this.startPlayerTurnRecovery();
     await this.notifyAutomaticStatusChanges(this.player, beforeTurnStatuses);
     this.showEnergyRecoveryBlocked(recoveryBlocked);
     this.syncPlayerEpReserveAfterTurnRecovery();
@@ -8384,6 +8411,7 @@ export class BattleScene extends Phaser.Scene {
     preserveFlash = false,
     hearts?: EpHeartFlight & { damage: number; originKeys?: readonly string[] },
     peakHit?: symbol,
+    holdRecovery = false,
   ): Promise<void> {
     const playback = owner === 'player' ? this.peakPlayback : undefined;
     if (playback?.finished) {
@@ -8416,7 +8444,7 @@ export class BattleScene extends Phaser.Scene {
       this.tweens.killTweensOf(bars.epFill);
     }
     if (hearts) void flyEpHearts(this, hearts);
-    const contract = owner === 'player' && ep >= maxEp && !preserveFlash;
+    const contract = owner === 'player' && (holdRecovery || ep >= maxEp) && !preserveFlash;
     const hit = ep < maxEp && !preserveFlash ? hearts?.damage ?? 0 : 0;
     return new Promise((resolve) => {
       let settled = false;

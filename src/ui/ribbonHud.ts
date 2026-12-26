@@ -163,6 +163,7 @@ export class RibbonHud {
       && this.hold.maxEp === maxEp && this.hold.armed === armed) return;
     this.hold = { amount, maxEp, armed };
   }
+  shakeHold(offset: number): void { this.holdSign?.shake(offset); }
   pulseHold(): void { this.holdStart = this.clock; }
   clearHold(onRelease?: () => void): void {
     this.hold = onRelease ? { foldAt: this.clock, onRelease } : undefined;
@@ -382,9 +383,14 @@ export class RibbonHud {
       if(beat)this.idleScale=1-Math.random()*STYLE.epFlex.idleVariation;
     }
     const idle=idleCompression(beat);
+    const expansion = STYLE.epFlex.idleMax > 0 ? STYLE.epFlex.idleSpread * clamp(idle / STYLE.epFlex.idleMax) : 0;
+    if (frame.hold && 'amount' in frame.hold && frame.hold.amount > 0) {
+      // MAX leaves no room to stretch the bar. The sign still follows the same beat.
+      this.holdSign?.surface(this.clock / 1000, expansion * this.idleScale);
+    }
     const bend=frame.releaseElapsed!==undefined?ejectionBend(frame.releaseElapsed):frame.bend-idle*this.idleScale;
     // Scale after capping the width so even near MAX both movements vary together.
-    const spread=idle&&ep>floor?Math.min((1-ep)*.5,STYLE.epFlex.idleSpread*clamp(idle/STYLE.epFlex.idleMax)/w)*this.idleScale:0;
+    const spread=idle&&ep>floor?Math.min((1-ep)*.5,expansion/w)*this.idleScale:0;
     // Empty, unchanged bars have no liquid motion. Repeated HUD updates within
     // the same liquid-animation frame also reuse the uploaded texture.
     const animated=frame.visible&&ep>0;

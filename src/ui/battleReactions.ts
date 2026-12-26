@@ -75,6 +75,13 @@ export class BattleReactions {
     });
   }
 
+  yieldToEp() {
+    this.suppressPortrait = true;
+    if (this.trigger === 'peak') return;
+    this.trigger = undefined;
+    this.timer = 0;
+  }
+
   touch(line: Reaction) {
     if (this.trigger === 'peak' || this.defeatFade !== undefined) return;
     this.suppressPortrait = true;

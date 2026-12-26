@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { liquidWave } from './ribbonMotion';
 import { epHoldFill } from '../models/epHold';
 import { GAME_FONT } from './fonts';
 
@@ -29,7 +30,7 @@ export class EpHoldSign {
   private maxEp = 0;
   private armed = false;
 
-  constructor(private scene: Phaser.Scene, key: string, x: number, y: number) {
+  constructor(private scene: Phaser.Scene, key: string, x: number, private readonly y: number) {
     this.face.width = this.face.height = SIZE * SCALE;
     this.texture = scene.textures.createCanvas(key, this.face.width, this.face.height)!;
     this.image = scene.add.image(x + RADIUS - 4, y, this.texture).setScale(1 / SCALE).setDepth(5);
@@ -40,25 +41,18 @@ export class EpHoldSign {
     this.armed = armed;
     this.amount = amount;
     this.maxEp = maxEp;
+    if (!amount) this.shake(0);
     const c = this.face.getContext('2d')!;
     c.setTransform(SCALE, 0, 0, SCALE, this.face.width / 2, this.face.height / 2);
     c.clearRect(-18, -18, SIZE, SIZE);
     c.lineJoin = 'round';
     octagon(c, RADIUS);
-    c.fillStyle = '#d673a4';
-    c.fill();
+    // Cache the lettering, enamel and outlines independently of the liquid.
     c.lineWidth = 2.4;
     c.strokeStyle = '#642044';
     c.stroke();
     c.save();
     c.clip();
-    if (amount > 0) {
-      const level = RADIUS * (1 - 2 * epHoldFill(amount, maxEp));
-      c.fillStyle = '#bc095c';
-      c.fillRect(-RADIUS, level, SIZE, SIZE);
-      c.fillStyle = '#ff77af';
-      c.fillRect(-RADIUS, level, SIZE, .75);
-    }
     const sheen = c.createLinearGradient(-4, -15, 3, 15);
     sheen.addColorStop(0, '#ffffff66');
     sheen.addColorStop(.41, '#ffffff12');
@@ -83,15 +77,56 @@ export class EpHoldSign {
     };
     if (armed || !amount) label('STOP', '900 11px Arial, sans-serif', 1.6);
     if (amount) label(String(amount), `17px ${GAME_FONT}`, 2.4);
-    const out = this.texture.context;
-    out.clearRect(0, 0, this.face.width, this.face.height);
-    out.drawImage(this.face, 0, 0);
     this.image.setAlpha(1);
+    this.surface(0, 0);
+  }
+
+  shake(offset: number): void {
+    this.image.y = this.y + (this.amount > 0 ? offset : 0);
+  }
+
+  surface(time: number, lift: number): void {
+    if (this.amount < 0) return;
+    const c = this.texture.context;
+    const half = this.face.width / 2;
+    c.clearRect(0, 0, this.face.width, this.face.height);
+    c.save();
+    c.setTransform(SCALE, 0, 0, SCALE, half, half);
+    octagon(c, RADIUS);
+    c.clip();
+    c.fillStyle = '#d673a4';
+    c.fill();
+    if (this.amount > 0) {
+      const fill = epHoldFill(this.amount, this.maxEp);
+      const level = RADIUS * (1 - 2 * fill);
+      const amplitude = Math.min(1, fill * 12, (1 - fill) * 12);
+      c.beginPath();
+      c.moveTo(-RADIUS, RADIUS);
+      for (let i = 0; i <= 8; ++i) {
+        c.lineTo(RADIUS * (i / 4 - 1), level - amplitude * (liquidWave(time, i) + lift));
+      }
+      c.lineTo(RADIUS, RADIUS);
+      c.fillStyle = '#bc095c';
+      c.fill();
+      c.strokeStyle = '#ff77af';
+      c.lineWidth = .75;
+      c.stroke();
+    }
+    c.restore();
+    c.drawImage(this.face, 0, 0);
     this.texture.refresh();
   }
 
   fold(progress: number): void {
-    this.amount = -1;
+    if (this.amount !== -1) {
+      this.shake(0);
+      // Freeze the current animated face for the perspective projection.
+      const snapshot = this.face.getContext('2d')!;
+      snapshot.setTransform(1, 0, 0, 1, 0, 0);
+      snapshot.clearRect(0, 0, this.face.width, this.face.height);
+      snapshot.drawImage(this.texture.canvas, 0, 0);
+      this.amount = -1;
+    }
     const c = this.texture.context;
     const size = this.face.width;
     c.clearRect(0, 0, size, size);

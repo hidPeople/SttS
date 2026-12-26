@@ -125,17 +125,6 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       ],
     },
     {
-      when: ['Aroused'],
-      bubble: 'heart',
-      quotes: [
-        l('"My god♡"', '「淫神さまぁ♡」'),
-        { en: '"...Nnh♡"', ja: '「……んっ♡」', cry: 'loose' },
-        { en: '"That mark... It’s too much♡"', ja: '「淫紋…やばいよぉ♡」', cry: 'twitch' },
-        { en: '(Oh no... I feel so strange...♡♡)', ja: '（ダメ…変な気分……♡♡）', cry: 'loose' },
-        { en: '(You got me into this, take responsibility♡♡)', ja: '（こんなにした 責任取ってよぉ♡♡）', cry: 'waist' },
-      ],
-    },
-    {
       when: ['MultipleOrgasmsTorture'],
       bubble: 'pulse',
       quotes: [
@@ -165,6 +154,46 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       bubble: 'honey',
       quotes: [
         { en: '(Hah...♡ Hah...♡)', ja: '（はぁ…♡ はぁ…♡）', cry: 'loose' },
+      ],
+    },
+    {
+      when: ['arousalLevel'],
+      bubble: 'heart',
+      quotes: [
+        l('"My god♡"', '「淫神さまぁ♡」'),
+        { en: '"...Nnh♡"', ja: '「……んっ♡」', cry: 'loose' },
+        { en: '"That mark... It’s too much♡"', ja: '「淫紋…やばいよぉ♡」', cry: 'twitch' },
+        { en: '(Oh no... I feel so strange...♡♡)', ja: '（ダメ…変な気分……♡♡）', cry: 'loose' },
+        { en: '(You got me into this, take responsibility♡♡)', ja: '（こんなにした 責任取ってよぉ♡♡）', cry: 'waist' },
+      ],
+    },
+    {
+      when: ['heldFull'],
+      bubble: 'honey',
+      quotes: [
+        l('"Nnh♡ ...If I lose focus, I’ll come..."', '「んっ♡ …気抜いたらイきそう…」'),
+        l('"Hold it... Hold it, hold it..."', '「我慢…我慢我慢……」'),
+        l('"Don’t come... Hang in there..."', '「イっちゃだめ…耐えなきゃ……」'),
+        l('(Oh no... If I move, I might come♡♡)', '（ヤバっ… 動いたらイっちゃうかも♡♡）'),
+      ],
+      gagged: [
+        l('(Nnh♡ ...If I lose focus, I’ll come...)', '（んっ♡ …気抜いたらイきそう…）'),
+        l('(Hold it... Hold it, hold it...)', '（我慢…我慢我慢……）'),
+        l('(Don’t come... Hang in there...)', '（イっちゃだめ…耐えなきゃ……）'),
+        l('(Oh no... If I move, I might come♡♡)', '（ヤバっ… 動いたらイっちゃうかも♡♡）'),
+      ],
+    },
+    {
+      when: ['held'],
+      bubble: 'milk',
+      quotes: [
+        l('"It still... feels so good..."', '「まだ…気持ちいいの収まらない……」'),
+        l('"I just have to keep from coming..."', '「このままイかないように…」'),
+        l('"Did you see that!? I held it in!!"', '「見てた！？ちゃんと我慢したよ！！」'),
+      ],
+      gagged: [
+        l('(It still... feels so good...)', '（まだ…気持ちいいの収まらない……）'),
+        l('(I just have to keep from coming...)', '（このままイかないように…）'),
       ],
     },
     {

@@ -70,18 +70,19 @@ export async function portraitStage({o,ctx,layout,controls,background,foe,choice
     }
     const c=o.config,part=choices(['呼吸のみ','接続 V','接続 A','接続 M']);
     const stacks=slider('絶頂余韻（0で無効）',0,Math.max(20,c.aftershockMaxRateStacks),0);
+    const held=slider('我慢値（最大EP比 %）',0,Math.max(300,c.heldMaxRatePercent),0);
     const amplify=choices(['実際の移動量','動きを5倍に強調']);
     let seed=12345,key='',at,layer,enemy,motion;
     controls.append(button('間隔を再抽選',()=>{seed=Math.floor(Math.random()*2**32);restart();}));
     const makeLayer=()=>({x:0,y:0,active:true,setPosition(x,y){this.x=x;this.y=y;}});
     // Fixed simulation steps make seeking independent of the browser's frame rate.
     return {duration:()=>Math.min(60000,Math.max(10000,c.breathPeriodMs*2,c.accentMaxIntervalMs*2+1000)),draw(t){
-        const next=JSON.stringify([c,part(),stacks(),seed]);
+        const next=JSON.stringify([c,part(),stacks(),held(),seed]);
         if(key!==next||t<at){
             key=next;at=0;layer=makeLayer();enemy=makeLayer();
             let state=seed;
             motion=createPortraitMotion(c,layer,()=> 'all',p=>p===[null,'V','A','M'][part()]?enemy:undefined,stacks,()=>{},
-                ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/2**32));
+                ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/2**32),{ratio:()=>held()/100,shake:()=>{}});
         }
         while(at+10<=t){motion.update(at,10);at+=10;}
         background();

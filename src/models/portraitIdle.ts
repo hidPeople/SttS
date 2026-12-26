@@ -18,10 +18,15 @@ function connectionReach(elapsed: number): number {
   return t < .25 ? smoothStep(t / .25) : 1 - smoothStep((t - .25) / .75);
 }
 
+export interface HeldMotion {
+  ratio(): number;
+  shake(offset: number): void;
+}
+
 export function createPortraitMotion<T extends Layer>(
   motion: typeof PORTRAIT_IDLE_MOTION, layer: Layer, getMode: () => IdleMode,
   connectedEnemy: (part: Connection) => T | undefined, aftershockStacks: () => number,
-  onConnectionStart: (part: Connection, enemyLayer: T) => void, random: () => number = () => Math.random(),
+  onConnectionStart: (part: Connection, enemyLayer: T) => void, random: () => number = () => Math.random(), held?: HeldMotion,
 ) {
   const nextInterval = () => Math.max(1, motion.accentMinIntervalMs
     + random() * Math.max(0, motion.accentMaxIntervalMs - motion.accentMinIntervalMs));
@@ -30,19 +35,22 @@ export function createPortraitMotion<T extends Layer>(
   let playing: Clock<T> | undefined;
   let strength = 1;
   let running = false;
+  let heldFraction = 0;
 
   const finish = () => {
     if (playing?.enemy?.active) playing.enemy.setPosition(0, 0);
     playing = undefined;
   };
   const sync = () => {
+    heldFraction = Math.min(1, Math.max(0, held?.ratio() ?? 0) * 100 / Math.max(1, motion.heldMaxRatePercent));
+    if (!heldFraction) held?.shake(0);
     for (const accent of ['M', 'V', 'A', 'aftershock'] as const) {
       const now = accent === 'aftershock' ? aftershockTime : connectionTime;
       const enemy = accent === 'aftershock' ? undefined : connectedEnemy(accent);
       const stacks = accent === 'aftershock' ? aftershockStacks() : 0;
-      const enabled = accent === 'aftershock' ? stacks > 0 : Boolean(enemy?.active);
+      const enabled = accent === 'aftershock' ? stacks > 0 || heldFraction > 0 : Boolean(enemy?.active);
       const progress = Math.min(1, Math.max(0, stacks - 1) / Math.max(1, motion.aftershockMaxRateStacks - 1));
-      const rate = 1 + progress * (Math.max(1, motion.aftershockMaxRate) - 1);
+      const rate = 1 + Math.max(progress, accent === 'aftershock' ? heldFraction : 0) * (Math.max(1, motion.aftershockMaxRate) - 1);
       const clock = clocks.get(accent);
       if (clock && enabled && clock.enemy === enemy) {
         // Preserve the elapsed fraction and the place in the queue for overdue motions.
@@ -63,6 +71,7 @@ export function createPortraitMotion<T extends Layer>(
         breathTime = 0;
         strength = 1;
         finish();
+        held?.shake(0);
         running = false;
       }
       return;
@@ -82,6 +91,7 @@ export function createPortraitMotion<T extends Layer>(
     // Short inhale, longer exhale, then a brief rest at the bottom.
     const lift = phase < .36 ? smoothStep(phase / .36)
       : phase < .91 ? 1 - smoothStep((phase - .36) / .55) : 0;
+    let twitch = 0;
     let x = 0, y = -motion.breathHeight * lift;
     if (!playing && mode !== 'reaction' && clocks.size) {
       if (mode === 'aftershocksOnly') {
@@ -110,7 +120,8 @@ export function createPortraitMotion<T extends Layer>(
         if (beat >= beats) finish();
         else {
           const t = beat % 1;
-          y -= motion.aftershockDistance * Math.sin(2 * Math.PI * t) * (1 - t) * (beat >= 1 ? .7 : 1);
+          twitch = -motion.aftershockDistance * Math.sin(2 * Math.PI * t) * (1 - t) * (beat >= 1 ? .7 : 1);
+          y += twitch;
         }
       } else {
         const enemyDistance = motion.enemyConnectionDistance * connectionReach(accentTime) * Math.SQRT1_2;
@@ -124,6 +135,7 @@ export function createPortraitMotion<T extends Layer>(
         }
       }
     }
+    if (heldFraction) held?.shake(twitch * strength * (.45 + .55 * heldFraction));
     x *= strength;
     y *= strength;
     if (layer.x !== x || layer.y !== y) layer.setPosition(x, y);

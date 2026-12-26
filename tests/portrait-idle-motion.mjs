@@ -102,6 +102,28 @@ function setup() {
   } };
 }
 
+test('held EP twitches the sign and portrait on one clock, caps at twice max and stops at zero', () => {
+  const run = ratio => {
+    const events = new EventEmitter(), portrait = layer();
+    portrait.scene = {events};
+    let sign = 0;
+    const sync = bindPortraitIdleMotion(portrait,()=> 'all',()=>undefined,()=>0,()=>{},
+      {ratio:()=>ratio,shake:y=>{sign=y;}});
+    let elapsed = 0;
+    while (!sign && elapsed < 2100) { events.emit('update',0,10); elapsed += 10; }
+    assert.ok(sign && Math.sign(sign) === Math.sign(portrait.y));
+    if (ratio >= 2) assert.equal(sign,portrait.y);
+    ratio = 0;
+    sync();
+    events.emit('update',0,10);
+    assert.equal(sign,0);
+    assert.ok(!portrait.y);
+    return elapsed;
+  };
+  assert.equal(run(2),run(5));
+  assert.ok(run(.2)>run(1) && run(1)>run(2));
+});
+
 test('simultaneously due connections and aftershocks run in turn, with the connected enemy leading', () => {
   const { portrait, v, a, pulses, advance } = setup();
   advance(2050);

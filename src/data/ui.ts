@@ -83,6 +83,7 @@ export const PORTRAIT_IDLE_MOTION = {
   accentMinIntervalMs: 2200, accentMaxIntervalMs: 4700,
   connectionDistance: 5, aftershockDistance: 3,
   aftershockMaxRateStacks: 10, aftershockMaxRate: 3,
+  heldMaxRatePercent: 200, // 我慢値が最大EPの何%で余韻の最大頻度になるか
   enemyConnectionDistance: 6, connectionLeadMs: 100,
 };
 

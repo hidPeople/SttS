@@ -42,11 +42,14 @@ function playerStateLevel(key: PlayerState, context: BattleEventContext, parents
     const total = definition.sumStacks.reduce((sum, id) => sum + (statuses.get(id) ?? 0), 0);
     level = Math.max(level, total);
   }
-  if (definition.rankGroup) {
-    for (const [id, count] of statuses) {
-      const status = STATUS_DESCRIPTIONS[id];
-      if (count > 0 && status?.exclusiveGroup === definition.rankGroup) level = Math.max(level, status.groupRank ?? 1);
-    }
+  return definition.rankGroup ? Math.max(level, statusGroupLevel(statuses, definition.rankGroup)) : level;
+}
+
+export function statusGroupLevel(statuses: StatusHolder['statuses'], group: string): number {
+  let level = 0;
+  for (const [id, count] of statuses) {
+    const status = STATUS_DESCRIPTIONS[id];
+    if (count > 0 && status?.exclusiveGroup === group) level = Math.max(level, status.groupRank ?? 1);
   }
   return level;
 }

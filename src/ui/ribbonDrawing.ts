@@ -1,5 +1,5 @@
 import { RIBBON_HUD } from '../data/ui';
-import { clamp, mix, outletMouth, residueAlpha, rimDropPose, type RimState, type Residue, type Outlet } from './ribbonMotion';
+import { liquidWave, clamp, mix, outletMouth, residueAlpha, rimDropPose, type RimState, type Residue, type Outlet } from './ribbonMotion';
 
 export function gradient(ctx: CanvasRenderingContext2D,x: number,y: number,w: number,h: number,colors: string[],vertical=true): CanvasGradient {
   const g=ctx.createLinearGradient(x,y,vertical?x:x+w,vertical?y+h:y);
@@ -222,7 +222,7 @@ export function ribbon(ctx: CanvasRenderingContext2D,w: number,h: number,value: 
   const bleed=liquid?Math.max(0,inner)+2:0;
   ctx.fillStyle=gradient(ctx,0,-inner,w,h+2*inner,[colors[1],colors[0],colors[1]]);
   ctx.beginPath();ctx.moveTo(0,-bleed);ctx.lineTo(filled,-bleed);
-  for(let n=0;n<=8;n++)ctx.lineTo(Math.max(0,Math.min(w,filled+(liquid&&value<.998?Math.sin(time*3.4+n*.55)*1.4:0))),n*(h+2*bleed)/8-bleed);
+  for(let n=0;n<=8;n++)ctx.lineTo(Math.max(0,Math.min(w,filled+(liquid&&value<.998?liquidWave(time,n):0))),n*(h+2*bleed)/8-bleed);
   ctx.lineTo(0,h+bleed);ctx.closePath();ctx.fill();
   ctx.fillStyle=gradient(ctx,0,-inner,w,h+2*inner,[colors[2]+'a0',colors[2]+'00']);ctx.fillRect(2,1-inner,Math.max(0,filled-4),(h+2*inner)*.45);
   if(liquid){for(let i=0;i<7;i++){

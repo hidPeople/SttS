@@ -4,6 +4,8 @@ export const clamp=(n: number): number=>Math.max(0,Math.min(1,n));
 export const mix=(a: number,b: number,t: number): number=>a+(b-a)*t;
 const ease=(n: number): number=>{const t=clamp(n);return t*t*(3-2*t);};
 const flex=RIBBON_HUD.epFlex;
+// Time in seconds, sample across the liquid edge from 0 through 8.
+export const liquidWave = (time:number, sample:number) => Math.sin(time*3.4 + sample*.55)*1.4;
 export interface BaseRhythm { bpm:number; intensity:number; elapsed:number }
 
 // A band ends at the furthest point reached during its turn. New liquid

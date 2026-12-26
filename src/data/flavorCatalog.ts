@@ -1420,6 +1420,23 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
       ],
     },
   ],
+  [FLAVOR_EVENTS.Battle.HeldEpDecay]: [
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'heldAtLeastMax', value: true })],
+      lines: [
+        { kind: 'narration', text: l('{player} struggles to keep the pent-up pleasure from spilling over.', '{player}は押しとどめた快感が溢れない様必死に我慢している。') },
+        { kind: 'narration', text: l('On the verge of climax, {player} tries desperately to calm down.', '{player}は今にもイきそうな身体を何とか落ち着かせようとしている。') },
+        { kind: 'narration', text: l('{player} fights to hold on at the brink of climax.', '{player}はイきかけの身体で必死に耐えている。') },
+      ],
+    },
+    {
+      lines: [
+        { kind: 'narration', text: l('{player} hugs her trembling body.', '{player}は震える体を抱きしめている。') },
+        { kind: 'narration', text: l('{player} holds back the pleasure welling up inside her.', '{player}は溢れそうな快感を押さえつけている。') },
+        { kind: 'narration', text: l('{player} endures the lingering effects of holding back.', '{player}は我慢の余韻に耐えている。') },
+      ],
+    },
+  ],
   [FLAVOR_EVENTS.Battle.AftershocksAfterConsumption]: [
     {
       conditions: [condition('flavorValue', 'eq', { valueKey: 'playerFainted', value: true })],

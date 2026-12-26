@@ -11,7 +11,7 @@ const load=(file,names,dependencies={})=>{
  return new Function(...Object.keys(dependencies),js+';return {'+names.join(',')+'};')(...Object.values(dependencies));
 };
 const {RIBBON_HUD:STYLE}=load('src/data/ui.ts',['RIBBON_HUD']);
-const motion=load('src/ui/ribbonMotion.ts',['enemyRelease','enemyPulseTimes','createPlayerOverflow','createSoakedRim','clamp','mix','idleCompression','ejectionBend','flashBend','riseBend','damageBend','ageResidue','residueAlpha','outletMouth','stainRim','settleRim','restoreRim','rimDropPose'],{RIBBON_HUD:STYLE});
+const motion=load('src/ui/ribbonMotion.ts',['liquidWave','enemyRelease','enemyPulseTimes','createPlayerOverflow','createSoakedRim','clamp','mix','idleCompression','ejectionBend','flashBend','riseBend','damageBend','ageResidue','residueAlpha','outletMouth','stainRim','settleRim','restoreRim','rimDropPose'],{RIBBON_HUD:STYLE});
 const {peakRiseTail}=load('src/models/peakTiming.ts',['peakRiseTail']);
 class Path2D {
  curves=[];
@@ -207,6 +207,7 @@ const hudMath=Object.create(Math);
 const overflowSounds=[];
 const hold=load('src/models/epHold.ts',['HOLD_PULSE_MS','holdBend']);
 class TestSign {
+ surface(time,lift){this.lift=lift;this.time=time;}
  show(amount,maxEp,armed){this.amount=amount;this.armed=armed;}
  fold(progress){this.progress=progress;}
  setVisible(){}
@@ -228,7 +229,7 @@ test('rearming without changing the amount paints STOP behind the stored number'
    set:(obj,key,value)=>{if(key==='font')fonts.push(value);obj[key]=value;return true;}
  });
  const {EpHoldSign}=load('src/ui/epHoldSign.ts',['EpHoldSign'],{
-   GAME_FONT:'test-game-font',
+   GAME_FONT:'test-game-font',liquidWave:motion.liquidWave,
    document:{createElement:()=>({getContext:()=>ctx})},
    ...load('src/models/epHold.ts',['epHoldFill'])
  });
@@ -303,6 +304,25 @@ test('only continuous flashes can skip a twitch, rerolling once per cycle',t=>{
   random.mock.mockImplementation(()=>.9);
   hud.beginFlash(mode);assert.equal(hud.pulses,high);
  }
+});
+
+test('held liquid follows the base beat even with the EP bar pinned at MAX', t=>{
+ const beat={bpm:60,elapsed:0,intensity:100};
+ const {hud,sources,tick}=fresh(()=>false,0,()=>beat);
+ t.after(()=>hud.destroy());
+ sources.epFill.displayWidth=190;
+ hud.setHold(10,10,false);
+ tick(40);
+ assert.equal(hud.holdSign.lift,0);
+ const start=hud.holdSign.time;
+ beat.elapsed=380;
+ tick(40);
+ assert.ok(hud.holdSign.time>start);
+ assert.ok(hud.holdSign.lift>0);
+ assert.equal(calls.at(-1)[3],1);
+ beat.elapsed=1000;
+ tick(40);
+ assert.equal(hud.holdSign.lift,0);
 });
 
 test('each base beat scales both axes together, even where horizontal spread is capped',t=>{

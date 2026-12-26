@@ -60,11 +60,11 @@ test('damage, enemy EP, hold and utility select crisis before Breathless and fil
         ctx.player.statuses.clear();
         ctx.player.addStatus(status,1);
         const severe=status!=='MultipleOrgasms';
-        const pool=options(ctx,{held:true});
+        const pool=options(ctx,{heldAmount:1});
         assert.ok(pool.length>=2);
         assert.ok(pool.every(r=>r.bubble==='honey' && r.cry===(r.speech?(severe?'double':'twitch'):(severe?'lean':'waist'))),id+enemy+status);
         ctx.selectedEnemy.statuses.set('InsertM',1);
-        assert.deepEqual(options(ctx,{held:true}),pool.filter(r=>!r.speech));
+        assert.deepEqual(options(ctx,{heldAmount:1}),pool.filter(r=>!r.speech));
         ctx.selectedEnemy.statuses.clear();
       }
     }
@@ -147,7 +147,7 @@ test('enemy traits, typed damage, priorities, hold, explicit and fallback Gagged
   ctx.card={...ctx.card,epDamage:1,hpDamage:1};
   assert.equal(options(ctx)[0].bubble,'wing');
   ctx.card=m.CARD_DEFINITIONS.countPrimes;
-  assert.equal(options(ctx,{held:true})[0].bubble,'honey');
+  assert.equal(options(ctx,{heldAmount:1})[0].bubble,'honey');
   ctx.card=m.CARD_DEFINITIONS.cowgirlRiding;
   assert.equal(options(ctx,{willPeak:()=>true})[0].bubble,'heart');
   ctx.player.statuses.set('MultipleOrgasmsTorture',1);
@@ -837,13 +837,13 @@ test('hover waits, idle changes by timer or click, touch stays once, then card o
 test('stored EP overrides generic self-only pools on both rub cards and Edging',()=>{
  for(const id of ['rubOne','rubOneOut','edging']){
   const ctx=setup(id);
-  assert.equal(options(ctx,{held:true}).length,3);
+  assert.equal(options(ctx,{heldAmount:1}).length,3);
   ctx.player.addStatus('EdgingAddiction1');
-  const pool=options(ctx,{held:true});
+  const pool=options(ctx,{heldAmount:1});
   assert.equal(pool.length,2);
   assert.ok(pool.every(r=>r.bubble==='heart'&&!r.speech));
   ctx.player.addStatus('MultipleOrgasmsTorture');
-  assert.equal(options(ctx,{held:true}).length,3);
+  assert.equal(options(ctx,{heldAmount:1}).length,3);
  }
 });
 

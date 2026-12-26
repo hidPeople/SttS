@@ -110,7 +110,23 @@ test('condition priorities, peak prediction, Gagged filtering, and idle threshol
     const limit=run({},true).catalog.ui.idleIntensityBelow;
     assert.equal(run({...idle,intensity:limit}).options.length,0);
     assert.ok(run({...idle,intensity:limit-1}).options.length);
-    assert.notEqual(first({event:'portrait',ep:7}).row,first({event:'portrait',ep:8}).row);
+    assert.equal(first({event:'portrait',ep:7}).row,first({event:'portrait',ep:8}).row);
+});
+
+test('portrait hover uses actual arousal levels and splits stored EP at the effective maximum',()=>{
+    const base={event:'portrait',maxEp:10,ep:10};
+    const hover=(heldAmount,player={},enemy={})=>run({...base,heldAmount,player,enemy}).options;
+    assert.deepEqual(hover(9).map(o=>o.bubble),['milk','milk','milk']);
+    assert.deepEqual(hover(10).map(o=>o.bubble),['honey','honey','honey','honey']);
+    assert.equal(hover(10,{Aphrodisiac:2})[0].bubble,'honey');
+    assert.equal(hover(10,{Horny:1})[0].bubble,'heart');
+    assert.deepEqual(hover(10,{Horny:1,Aftershocks:10}).map(o=>o.bubble),['dizzy','honey']);
+    for (const n of [9,10]){
+        const thoughts=hover(n,{}, {IntrudedM:1});
+        assert.equal(thoughts.length,n===9?2:4);
+        assert.ok(thoughts.every(o=>!o.speech));
+    }
+    assert.deepEqual(run({event:'idle',heldAmount:10}).options,run({event:'idle'}).options);
 });
 
 test('touch duration includes the entrance and freezes an unfinished pose during exit',()=>{
@@ -124,7 +140,7 @@ test('touch duration includes the entrance and freezes an unfinished pose during
 
 test('stored pleasure and addiction select the dedicated pool in the editor',()=>{
     for (const card of ['rubOneOut','rubOne','edging']) {
-        const sample=run({card,held:true,player:{EdgingAddiction2:1}});
+        const sample=run({card,heldAmount:1,player:{EdgingAddiction2:1}});
         assert.deepEqual(sample.options.map(r=>r.bubble),['heart','heart']);
         assert.ok(sample.flags.includes('edgingAddiction'));
     }

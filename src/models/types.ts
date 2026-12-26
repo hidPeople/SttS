@@ -67,6 +67,7 @@ export const FLAVOR_EVENTS = {
     PlayerOrgasmRepeatQuote: 'battle.playerOrgasmRepeatQuote',
     PlayerOrgasmRepeat: 'battle.playerOrgasmRepeat',
     EnemyOrgasm: 'battle.enemyOrgasm',
+    HeldEpDecay: 'battle.heldEpDecay',
     AftershocksAfterConsumption: 'battle.aftershocksAfterConsumption',
     SensitivityLevelUp: 'battle.sensitivityLevelUp',
     PortraitSigilTouch: 'battle.portraitSigilTouch',
@@ -216,7 +217,7 @@ export type ReactionBubble = 'cloud' | 'wing' | 'milk' | 'heart' | 'honey' | 'me
 export type ReactionCry = 'sharp' | 'twitch' | 'double' | 'loose' | 'lean' | 'waist';
 export type ReactionFlag = PlayerState | EnemyTrait | CardCategory | 'DesperateToCum' | 'Frustrated' | 'MultipleOrgasmsTorture'
   | 'sameCardName' | 'selfOnly' | 'orgasmCrisis'
-  | 'edgingAddiction' | 'held' | 'willPeak' | 'enemyHp' | 'enemyEp' | 'selfEp' | 'hold' | 'escape' | 'charm'
+  | 'edgingAddiction' | 'arousalLevel' | 'heldFull' | 'held' | 'willPeak' | 'enemyHp' | 'enemyEp' | 'selfEp' | 'hold' | 'escape' | 'charm'
   | 'energy' | 'paidAftershocks' | 'peakedThisTurn' | 'cravingLock' | 'boundLock' | 'mouthLock' | 'connectionLock' | 'arousalLock';
 export type ReactionTable = 'heldSelf' | 'idle' | 'portrait' | 'blocked' | 'exhaustion' | 'craving' | 'remedy' | 'escape' | 'focus'
   | 'damage' | 'enemyEp' | 'bothEp' | 'selfEp' | 'hold' | 'utility' | 'physiology' | 'charm';
