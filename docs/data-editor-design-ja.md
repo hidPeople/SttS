@@ -14,7 +14,9 @@
 
 ## 戦闘の吹き出し
 
-被快感・絶頂ログ用の枠と輪郭は、研究室の本体用JSON（`src/data/reactionRules.json`）を入力とし、`src/models/reactionRules.ts` で研究室と同じ条件を評価する。BattleScene は通常の口上抽選後に quoteReaction.ts へ判定を渡し、シーンの player-quote-reaction イベントで通知する。抽選値の小数部分を再利用して戦闘乱数の消費は増やさない。表示は比較ページ内で試す。従来の専用枠、カード、タッチの表示経路は独立している。JSONの編集・同期は研究室で扱い、通常のデータ編集フォームや下書きの対象には含めない。
+被快感・絶頂ログ用の枠と輪郭は、研究室の本体用JSON（`src/data/reactionRules.json`）を入力とし、`src/models/reactionRules.ts` で研究室と同じ条件を評価する。BattleScene は通常の口上抽選後に quoteReaction.ts へ判定を渡し、シーンの player-quote-reaction イベントで通知する。抽選値の小数部分を再利用して戦闘乱数の消費は増やさない。従来の専用枠、カード、タッチの表示経路は独立している。JSONの編集・同期は研究室と戦闘再生で扱い、通常のデータ編集フォームや下書きの対象には含めない。
+
+自動配置は `src/data/reactionPlacement.json` を読み、`src/ui/automaticReactions.ts` が受信順に連結・移動・消去を管理する。立ち絵と手札の保護範囲は `src/models/reactionGuards.ts`、配置探索・移動・しっぽの向きは `src/models/reactionPlacement.mjs`、描画は reactionArt.ts を戦闘再生と共有する。再生ページでは全時刻を事前に計画できる。本体では現在の処理で選ばれ得る立ち絵を予測し、実際の切替時に再判定する。後続の同枠が届いてから連結し、配置できなければ単体で再探索する。一括処理の判定は演出上の点滅短縮に左右されない。
 
 絶頂でHPが0になる回は `Battle.PlayerOrgasmFatalQuote` の行別条件と枠・輪郭を共通フレーバーの一覧で扱う。初回・連続・一括の判定と、HP0後の `SILENT_REACTION` を一度だけ表示する制御は戦闘側が担当する。タッチやホバーの候補シミュレーターでは戦闘の進行を模擬しない。
 

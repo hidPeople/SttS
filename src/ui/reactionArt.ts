@@ -61,10 +61,10 @@ export function reactionSurface(width:number, stage=420) {
 
 // Only a partially transparent body needs a staging canvas. Composite the
 // decorations together and draw the text once, with its own entrance/exit alpha.
-const skinBuffers = new WeakMap<ReturnType<typeof reactionLayers>,Ctx>();
+const skinBuffers = new WeakMap<object,Ctx>();
 // Prepare the static layers only once, on the first frame that actually needs the body.
 export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: ReactionBubble, speech: boolean,
-    text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>, settings: ReactionShape = {}, view?:ReactionView, lengths:ReactionAppearance = view??{}, seed = 42,format:ReactionFormat={}) {
+    text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>, settings: ReactionShape = {}, view?:ReactionView, lengths:ReactionAppearance = view??{}, seed = 42,format:ReactionFormat={},scratchKey:object=layer) {
     const i = styles[bubble];
     c.font = 'bold ' + size + 'px ' + GAME_FONT;
     const padding = i === 3 ? 130 : 116;
@@ -107,12 +107,13 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
         else {
             if(g.bodyAlpha>0){
                 const {left,top,width:w,height:h}=buffer;
-                let ctx=skinBuffers.get(layer);
+                // Concurrent quotes on one plane draw sequentially and can share this scratch surface.
+                let ctx=skinBuffers.get(scratchKey);
                 if(!ctx || ctx.canvas.width!==2*w){
                     ctx=surface(2*w,2*h);
                     ctx.scale(2,2);
                     ctx.translate(left,top);
-                    skinBuffers.set(layer,ctx);
+                    skinBuffers.set(scratchKey,ctx);
                 }
                 ctx.clearRect(-left,-top,w,h);
                 draw(ctx,true,0);

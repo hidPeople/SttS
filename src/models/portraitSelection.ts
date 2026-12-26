@@ -181,8 +181,8 @@ export class PortraitSelection {
   }
 
   /** Exact winning pool for a preview, including activation-order tie breaks. */
-  previewVariants(context: PortraitContext, events: readonly string[] = []): ReadonlyArray<Readonly<Candidate>> {
-    const ordered = this.preferActivationOrder(this.matchingCandidates(context, events));
+  previewVariants(context: PortraitContext, events: readonly string[] = [], ignoreCurrentEvents = false): ReadonlyArray<Readonly<Candidate>> {
+    const ordered = this.preferActivationOrder(this.matchingCandidates(context, events, false, ignoreCurrentEvents));
     return ordered.filter(candidate => candidate.key === ordered[0]?.key);
   }
 
@@ -194,7 +194,7 @@ export class PortraitSelection {
     }))];
   }
 
-  private activeTags(context: PortraitContext, events: readonly string[] = []): Set<string> {
+  private activeTags(context: PortraitContext, events: readonly string[] = [], ignoreCurrentEvents = false): Set<string> {
     if (this.retainedStatuses.size) {
       const statuses = new Set(context.statuses), statusStacks = new Map(context.statusStacks);
       // An outer consumption scope owns the snapshot until all of its animations finish.
@@ -203,7 +203,7 @@ export class PortraitSelection {
       }
       context = { ...context, statuses, statusStacks };
     }
-    const active = new Set(['idle', ...this.active.values(), ...events]);
+    const active = new Set(['idle', ...(ignoreCurrentEvents ? [] : this.active.values()), ...events]);
     if (this.factors.states.includes('Death') && context.hpRatio <= 0) active.add('Death');
     for (const key of this.factors.states) if (context.stateLevels?.[key]) active.add(key);
     if (this.factors.interactions.includes('hover') && context.hovered) active.add('hover');
@@ -216,8 +216,8 @@ export class PortraitSelection {
     return active;
   }
 
-  private matchingCandidates(context: PortraitContext, events: readonly string[] = [], observe = false): Candidate[] {
-    const active = this.activeTags(context, events);
+  private matchingCandidates(context: PortraitContext, events: readonly string[] = [], observe = false, ignoreCurrentEvents = false): Candidate[] {
+    const active = this.activeTags(context, events, ignoreCurrentEvents);
     if (observe) this.observeActivation(active);
     let candidates: Candidate[] = [];
     for (const category of [...new Set([context.category, 'normal'])]) {

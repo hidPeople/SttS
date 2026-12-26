@@ -1,6 +1,8 @@
 import { encounterPool } from '../models/encounter';
 import { relicGrid } from '../models/relicLayout.mjs';
 import { BattleReactions } from '../ui/battleReactions';
+import { AutomaticReactions } from '../ui/automaticReactions';
+import { cardX, handCenter as HAND_CENTER_X } from '../models/reactionGuards';
 import { chooseReaction, headTouchBubble, reactionLine } from '../models/reactions';
 import { REACTION_UI, SILENT_REACTION } from '../data/reactions';
 import type { ReactionBubble } from '../models/types';
@@ -333,10 +335,6 @@ type EnemyView = {
 
 const HAND_Y = HAND_REST_Y;
 const MAX_HAND_SIZE = 10;
-const HAND_MIN_X = 260;
-const HAND_MAX_X = 950;
-const HAND_CENTER_X = (HAND_MIN_X + HAND_MAX_X) / 2;
-const HAND_CARD_GAP = 132;
 const BAR_WIDTH = 190;
 const BAR_HEIGHT = 16;
 const ORGASM_CONTINUOUS_PLAYER_HP_DAMAGE_LIMIT = 10;
@@ -453,6 +451,7 @@ export class BattleScene extends Phaser.Scene {
   private portraitHovered = false;
   private portraitTouchBusy = false;
   private reactions?: BattleReactions;
+  private autoReactions?: AutomaticReactions;
   private touchBubble?: ReactionBubble;
   private dormantSigilTouchCount = 0;
   private arousedSigilTouchCount = 0;
@@ -818,6 +817,17 @@ export class BattleScene extends Phaser.Scene {
          }
          return Number.isFinite(left)?left:undefined;
        }, () => SETTINGS_STATE.language === 'ja');
+    this.autoReactions = new AutomaticReactions(this,characterPortraitAssets,()=>({
+      portrait:this.currentPortraitId, vertical:REACTION_UI.verticalJa && SETTINGS_STATE.language==='ja',
+      hand:this.deck.hand.length,
+      log:{left:this.logPanel.x,top:this.logPanel.y,right:this.logPanel.x+this.logHitArea.width,
+        bottom:this.logPanel.y+this.logHitArea.height},
+    }),CARD_WIDTH,CARD_HEIGHT);
+    this.events.on(QUOTE_REACTION_EVENT,this.displayQuoteReaction,this);
+    this.events.once('shutdown',()=>{
+      this.events.off(QUOTE_REACTION_EVENT,this.displayQuoteReaction,this);
+      this.autoReactions=undefined;
+    });
     this.createSettingsButton();
     this.createEndTurnButton();
     this.createTutorialTips();
@@ -1399,6 +1409,31 @@ export class BattleScene extends Phaser.Scene {
     };
   }
 
+  private displayQuoteReaction(quote:ReturnType<typeof resolveQuoteReaction> & { flash:number|null; amount:number; peak:boolean }) {
+    const view=this.autoReactions, selection=this.portraitSelection;
+    if (!view || !selection || !quote.bubble || this.player.hp<=0 || this.player.hasStatus('Fainted')
+      || this.peakPlayback?.finished || this.rewinding || this.conversation) return;
+    // Preview only the current step. Do not change active factors, selection history or RNG.
+    const ctx=this.playerPortraitContext(), max=this.playerEffectiveMaxEp();
+    const ids=new Set<string>();
+    const preview=(events:string[])=>{
+      for(const candidate of selection.previewVariants(ctx,events,true)) ids.add(candidate.id);
+    };
+    if(quote.flash===null){
+      ctx.epRatio=Math.min(1,(this.player.ep+quote.amount)/max);
+      preview(['EPdamage']);
+      preview(quote.peak?['orgasm','EPdamage']:[]);
+    }else{
+      const recovery=this.playerOrgasmRecoveryValueAfterReserveEffects(this.nextPlayerEpRecoveryValue());
+      ctx.epRatio=ctx.epReserveRatio=recovery/max;
+      ctx.statuses.add('Aftershocks');
+      ctx.statusStacks=new Map(ctx.statusStacks).set('Aftershocks',(ctx.statusStacks.get('Aftershocks')??0)+1);
+      preview(['EPdamage']);
+      preview([]);
+    }
+    view.show({...reactionLine(quote.bubble,quote.text),cry:quote.cry},quote.flash,[...ids]);
+  }
+
   private refreshPlayerPortrait(): void {
     this.syncIdleMotion?.();
     if (!this.portraitSelection || !this.playerBody?.active) return;
@@ -1899,6 +1934,7 @@ export class BattleScene extends Phaser.Scene {
       pointer.event?.stopPropagation();
       if (this.logHistoryMode) return;
       this.logHistoryMode = true;
+      this.logPanel.setDepth(45);
       playSe('log');
       this.logPaper.setActive(true);
       this.logScrollOffset = 0;
@@ -1979,7 +2015,7 @@ export class BattleScene extends Phaser.Scene {
     });
 
     this.logPanel = this.add.container(x, bottom - panelHeight, [this.logPaper.image, this.logPaper.topEdge, this.logHitArea, ...this.logTextObjects, this.logScrollbar, this.logResizeHandle]);
-    this.logPanel.setDepth(45);
+    this.logPanel.setDepth(28);
     this.renderBattleLog();
 
     this.input.on('wheel', (_pointer: Phaser.Input.Pointer, _objects: Phaser.GameObjects.GameObject[], _dx: number, dy: number) => {
@@ -2011,6 +2047,7 @@ export class BattleScene extends Phaser.Scene {
 
   private closeLogHistoryMode(): void {
     this.logHistoryMode = false;
+    this.logPanel.setDepth(28);
     this.logPaper.setActive(false);
     this.logScrollOffset = 0;
     this.renderBattleLog();
@@ -3284,6 +3321,7 @@ export class BattleScene extends Phaser.Scene {
       }
       if (beforeHp > 0 && this.player.isDefeated) {
         this.reactions?.fadeOrdinary();
+        this.autoReactions?.fade();
         this.voice?.refreshBase();
         this.defeatFromCardSelfDamage = (context.source === 'card' && context.actor === this.player)
           || (this.resolvingCardSelfEpDamage && (context.source === 'status' || context.source === 'system'));
@@ -5113,11 +5151,8 @@ export class BattleScene extends Phaser.Scene {
       return positions;
     }
 
-    const totalWidth = count > 1 ? Math.min((count - 1) * HAND_CARD_GAP, HAND_MAX_X - HAND_MIN_X) : 0;
-    const gap = count > 1 ? totalWidth / (count - 1) : 0;
-    const startX = HAND_CENTER_X - totalWidth / 2;
     cards.forEach((card, index) => {
-      positions.set(card.uid, startX + index * gap);
+      positions.set(card.uid, cardX(count,index));
     });
 
     return positions;
@@ -5759,8 +5794,12 @@ export class BattleScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     this.turnOverlay?.update(delta);
+    if (this.autoReactions) {
+      if (this.player.hp<=0 || this.player.hasStatus('Fainted')) this.autoReactions.fade();
+      this.autoReactions.update(delta, this.rewinding || !!this.conversation);
+    }
     if (this.reactions) {
-      const enabled = this.isPlayerTurn && !this.player.isDefeated && !this.isGameOver && !this.conversation && !this.rewinding
+      const enabled = this.isPlayerTurn && !this.player.isDefeated && !this.isGameOver && !this.conversation && !this.rewinding && !this.autoReactions?.hideHover
         && !this.isModalOpen() && !this.logHistoryMode && !this.handSelection
         && (this.portraitTouchBusy || (!this.isAnimating && !this.handInputLocked));
       const card = this.hoveredCardUid ? this.cardViews.get(this.hoveredCardUid)?.card : undefined;
@@ -6678,6 +6717,7 @@ export class BattleScene extends Phaser.Scene {
       }
     } finally {
       playback.close();
+      if (!previousPlayback) this.autoReactions?.endHit();
       this.peakPlayback = previousPlayback;
       this.quoteHit = previousHit;
       this.peakFromCard = previousSource;
@@ -6741,14 +6781,17 @@ export class BattleScene extends Phaser.Scene {
       const recoveryEp = this.playerOrgasmRecoveryValueAfterReserveEffects(baseRecoveryEp);
 
       onExpansion?.();
-      await this.flashPlayerPeak(flashCount, recoveryEp, lastHit);
-
       const log = () => {
         const released = waitForRelease && !this.player.hasStatus('DesperateToCum');
         if (shouldLogPlayerOrgasm) this.addPlayerOrgasmLog(flashCount, orgasmIndexInDamage, released);
         else if (shouldLogRepeatQuoteOnly) this.addPlayerOrgasmRepeatQuote(flashCount, released);
       };
-      if (!waitForRelease) log();
+      // The release quote depends on status resolution. All other peak cues
+      // can start with the first flash, including the dedicated fatal line.
+      const afterFlash = this.autoReactions?.afterFlash ?? true;
+      if (!waitForRelease && !afterFlash) log();
+      await this.flashPlayerPeak(flashCount, recoveryEp, lastHit);
+      if (!waitForRelease && afterFlash) log();
 
       await this.resolvePlayerOrgasmEffects(baseRecoveryEp, [], async () => {
         this.setEpFillImmediate(this.playerBars, this.player.ep, this.playerEffectiveMaxEp(), Boolean(stopContinuousFlash));
@@ -6972,6 +7015,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private async registerPlayerOrgasmInCycle(flashCount: number): Promise<boolean> {
+    this.autoReactions?.beginPeak();
     this.playerOrgasmsThisCycle += 1;
     // 最終回の点滅延長には影響されず、通常の点滅数が1回になったら音だけ止める。
     if (this.player.relicIds.includes(PORTRAIT_SIGIL_EFFECT.requiredRelic) && this.portraitSigil?.play()) {
@@ -9826,8 +9870,9 @@ export class BattleScene extends Phaser.Scene {
           // The fractional remainder is uniform within the selected line. Don't advance combat RNG.
           const reaction = resolveQuoteReaction(line, variant?.conditions ?? [], localize(text, 'ja'),
             ctx, playerStateValues(ctx), quoteEvent, hit, roll - Math.floor(roll));
-          // Presentation hook only. Existing dedicated reactions above keep their own renderer.
-          this.events.emit(QUOTE_REACTION_EVENT, { ...reaction, text: this.localizeDisplayText(text) });
+          this.events.emit(QUOTE_REACTION_EVENT, { ...reaction, text:this.localizeDisplayText(text),
+            flash:peakQuote ? Number(context.flavorValues?.flashCount) : null,
+            amount:Number(context.flavorValues?.amount ?? 0), peak:!!context.flavorValues?.epWillPeak });
         }
       }
       this.pushBattleLog(line.kind, text, undefined, line.cry, line.bubble);

@@ -5,22 +5,11 @@ import {drawCardFrame,drawCardArtwork} from '../../src/ui/cardArtworkCanvas.ts';
 import {cardHoverPose} from '../../src/models/cardHover.ts';
 import {hoverTop} from './timing.mjs';
 
-// BattleScene.handBasePositions and createEnergyHud, in logical pixels.
-const initialCount=5,center=605;
-export const energyBox={left:24,top:552,right:156,bottom:648};
-function cardX(count,index){
-  const span=Math.min((count-1)*132,690);
-  return center-span/2+index*span/Math.max(1,count-1);
-}
+import {cardX,handCenter as center,handMasks,energyBox} from '../../src/models/reactionGuards.ts';
+export {energyBox};
+const initialCount=5;
 export function handGuard(count){
-  const masks=[energyBox];
-  if(count>0){
-    const first=cardHoverPose(cardX(count,0),count,2,h);
-    const last=cardHoverPose(cardX(count,count-1),count,2,h);
-    masks.push({left:first.x-first.scale*w/2,right:last.x+last.scale*w/2,
-      top:hoverTop(2),bottom:720});
-  }
-  return {count,masks};
+  return {count,masks:handMasks(count,w,h)};
 }
 export function handChanges(hovers=[]){
   const times=[0,...hovers.map(cue=>cue.end).filter(Number.isFinite)];

@@ -1,13 +1,8 @@
 import {PortraitSelection} from '../../src/models/portraitSelection.ts';
 import {PORTRAIT_FACTORS} from '../../src/data/portraitFactors.ts';
-import {CHARACTER_PORTRAIT_CARD_ALIASES,DEFAULT_PORTRAIT_EP_POINTS as defaults} from '../../src/data/characterPortraits.ts';
-import {PLAYER_STATUS_HUD_LAYOUT as hud} from '../../src/data/ui.ts';
-import {PLAYER_PORTRAIT} from '../../src/data/player.ts';
+import {CHARACTER_PORTRAIT_CARD_ALIASES} from '../../src/data/characterPortraits.ts';
 import {scenarioStatuses} from '../../src/models/quoteReaction.ts';
-import {enclosingEllipse} from './placement.mjs';
 import {portraitReturnAt} from './timing.mjs';
-import {touchCircles,touchRight} from '../../src/models/portraitTouch.ts';
-import {PORTRAIT_TOUCH} from '../../src/data/portraitTouch.ts';
 
 export function portraitChanges(ids,events,options,fixed){
   if(fixed)return [{id:fixed,at:0}];
@@ -41,25 +36,4 @@ export function portraitChanges(ids,events,options,fixed){
   return changes;
 }
 
-export function portraitBox(p,img){
-  const scale=PLAYER_PORTRAIT.battleScale;
-  const height=p.displayHeight*scale,width=height*img.naturalWidth/img.naturalHeight;
-  const top=hud.y+hud.iconSize/2;
-  const x=145+(p.offsetX??0)*scale-width/2,y=top+(p.offsetY??0)*scale;
-  const world=point=>({x:x+point.x*width,y:y+point.y*height});
-  const circles=touchCircles(p,world);
-  // Do not introduce a distant default point for a missing member of a
-  // partially specified group. Unconfigured groups keep their fallback.
-  const group=keys=>{
-    const points=circles.filter(c=>keys.includes(c.target));
-    return points.length?points:keys.map(key=>({x:defaults[key].x*290,y:top+defaults[key].y*(720-top)}));
-  };
-  const [face]=group(['M']);
-  const chest=group(['B']);
-  const lower=group(['C','V','A']);
-  const parts=[face,...chest,...lower];
-  const target={boundary:touchRight(circles,PORTRAIT_TOUCH.radii),mouth:circles.find(c=>c.target==='M')};
-  const split=[enclosingEllipse([face,...chest]),enclosingEllipse([...chest,...lower])];
-  const vac=enclosingEllipse(lower);
-  return {x,y,width,height,img,target,guard:{face,parts,ellipse:enclosingEllipse(parts),split,vac}};
-}
+export {portraitBox} from '../../src/models/reactionGuards.ts';
