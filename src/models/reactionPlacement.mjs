@@ -258,7 +258,10 @@ export function pick(cue,size,guards,s,others,prior,exclude,masks){
       let collision=0,near=false;
       for(const other of others){
         collision+=overlap(box,other);
-        if(!near&&overlap(rect(p,w+5,h+5),other))near=true;
+        // Remaining intersections cannot reduce the occupied area.
+        if(collision>least)break;
+        if(!near && box.left-5<other.right && box.right+5>other.left &&
+          box.top-5<other.bottom && box.bottom+5>other.top)near=true;
       }
       const cost=(near?1:0)+(prior?Math.hypot(prior.x-x,prior.y-y)/100:tie);
       if(collision<least||collision===least&&cost<score){

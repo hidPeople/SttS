@@ -1,6 +1,9 @@
 // Procedural outlines shared by the battle and the editor. Work in local pixels.
 // Only the initial paths are sampled; the animation reuses the same seed and anchors.
 const matte=true
+// Grain is identical at every size. Keeping it out of the size-keyed halftones
+// avoids rebuilding thousands of pencil strokes as a burst overflows the cache.
+let paperGrainCanvas
 const paperCache=new Map()
 const TAU=2*Math.PI
 const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-clamp(x))**3,smooth=x=>clamp(x)**2*(3-2*clamp(x))
@@ -321,33 +324,42 @@ function manga(c,x,y,r,rot,fill,edge='#541330',open=false,bend=0){
   c.restore()
 }
 
+let dotsCanvas
 function tones(c,w,h,col,grain=true){
-  const key=[w,h,col,grain].join('/')
-  if(!paperCache.has(key)){
+  if(col&&!dotsCanvas){
+    const key=[w,h,col].join('/')
+    dotsCanvas=paperCache.get(key)
+    if(!dotsCanvas){
+      const d=surface(840,820)
+      d.scale(2,2);d.translate(210,205)
+      for(let j=-34;j<35;j++)for(let k=-34;k<35;k++){
+        const x=6.25*(j+(k&1)*.5),y=6.25*k
+        const edge=Math.sqrt(.45*(x/w)**2+.94*(y/h)**2)
+        const t=smooth((edge-.24)/.77)
+        if(t>.02)spot(d,x,y,.19+t*1.54,col)
+      }
+      if(paperCache.size>6)paperCache.delete(paperCache.keys().next().value)
+      dotsCanvas=d.canvas
+      paperCache.set(key,dotsCanvas)
+    }
+  }
+  if(dotsCanvas)c.drawImage(dotsCanvas,-210,-205,420,410)
+  if(!grain)return
+  if(!paperGrainCanvas){
     const d=surface(840,820),r=random(993)
     d.scale(2,2);d.translate(210,205)
-    d.fillStyle=col
-    if(col)for(let j=-34;j<35;j++)for(let k=-34;k<35;k++){
-      const x=6.25*(j+(k&1)*.5),y=6.25*k
-      const edge=Math.sqrt(.45*(x/w)**2+.94*(y/h)**2)
-      const t=smooth((edge-.24)/.77)
-      if(t>.02)spot(d,x,y,.19+t*1.54,col)
+    for(let j=0;j<13540;j++){
+      const x=r()*420-210,y=r()*410-205
+      d.fillStyle=j%2?'#fff4e325':'#300d2913'
+      d.fillRect(x,y,.45+r()*2,.26+r()*.69)
     }
-    if(grain){
-      for(let j=0;j<13540;j++){
-        const x=r()*420-210,y=r()*410-205
-        d.fillStyle=j%2?'#fff4e325':'#300d2913'
-        d.fillRect(x,y,.45+r()*2,.26+r()*.69)
-      }
-      for(let j=0;j<830;j++){
-        const x=r()*420-210,y=r()*410-205
-        pen(d,'M'+x+' '+y+'l'+(2+9*r())+' '+(-2*r()),'#fff5df17',r()*.86+.27)
-      }
+    for(let j=0;j<830;j++){
+      const x=r()*420-210,y=r()*410-205
+      pen(d,'M'+x+' '+y+'l'+(2+9*r())+' '+(-2*r()),'#fff5df17',r()*.86+.27)
     }
-    if(paperCache.size>6)paperCache.delete(paperCache.keys().next().value)
-    paperCache.set(key,d.canvas)
+    paperGrainCanvas=d.canvas
   }
-  c.drawImage(paperCache.get(key),-210,-205,420,410)
+  c.drawImage(paperGrainCanvas,-210,-205,420,410)
 }
 // Work in local screen units. Only the top lip follows the contour, not the axis of gravity.
 function farY(p,x,h,sgn=1){
@@ -578,29 +590,31 @@ function pendants(p,w,h,kind){
     const p=comicOutline(id,w,h,seed+91*k,vertical,g.cryIndex===4)
     const x=link?(k-.5)*second[0]:0,y=link?(k-.5)*second[1]:0
     const at=theta=>border(p,theta)
-    const pts=Array.from({length:80},(_,n)=>{
-      const a=n*TAU/80,[u,v]=at(a)
-      return {u,v,a}
-    })
-    const bottom=pts.slice(10,31).sort((a,b)=>b.v-a.v)[0]
+    const bottom=i===1?Array.from({length:21},(_,n)=>{
+      const [u,v]=at((n+10)*TAU/80)
+      return {u,v}
+    }).sort((a,b)=>b.v-a.v)[0]:null
     const trace=i===4?pulsePosition(p,w,h):null
     const space=trace?2*(trace[1]-25*trace[2]+6):Infinity
     const along=Math.min(1.38*Math.max(w,h),vertical?space:Infinity)
     const across=Math.min(1.23*Math.min(w,h),vertical?Infinity:space)
     const fn=fitInk(p,phrases,fontFor(phrases,across,along,g.font))
     const mitre=at(-.79),top=at(-1.73),left=at(-2.58)
+    const mist=[0,1,2,6,7].includes(i)
     const splashes=Array.from({length:26},(_,j)=>{
       const theta=(j+(rand()-.5)*.7)*TAU/26
-      const [x,y]=at(theta)
+      // Preserve the seeded stream for the second panel, even without spray.
+      const [x,y]=mist?at(theta):[0,0]
       return {theta,x,y,size:2+rand()*5,gap:15+rand()*47,offset:rand()*190,skew:rand()-.5}
     })
     const drops=[0,2,6].includes(i)?pendants(p,w,h,i===2?'breach':i===0?'mist':'nectar'):[]
-    const gems=charms(p,w,h,seed+91*k,(i===1||i===7?23:18)*(k?.76:1),!link)
+    if(!mist)splashes.length=0
+    const gems=mist?charms(p,w,h,seed+91*k,(i===1||i===7?23:18)*(k?.76:1),!link):[]
     const flakes=Array.from({length:66},()=>[rand()*w*2-w,rand()*h*2-h,rand()*2.4+.3])
     const lowerLeft=offsetOn(p,w,h,2.31)
     const echoes=i===5||i===8?echoLines(p,k):null
     const sharp=raised?ridges(p,seed+91*k,i,k,link,i===7?gems:[mitre,lowerLeft].map(([x,y],j)=>({x,y,size:j?14:22}))):null
-    return {p,w,h,x,y,fn,phrases,splashes,mitre,top,left,drops,gems,flakes,bottom,k,trace,sharp,lowerLeft,echoes}
+    return {p,w,h,x,y,fn,phrases,splashes,mitre,top,left,drops,gems,flakes,bottom,k,trace,sharp,lowerLeft,echoes,spiralAt:i===5?at(2.37):null}
   }
   const one=unit(0),two=link?unit(1):null
   const tail=new Path2D()
@@ -725,9 +739,10 @@ function pendants(p,w,h,kind){
   }
   function outward(c,A,B){
     const {t,w,h,shake,beat,breath,phase}=A
+    const inverse=B?.matrix.inverse()
     const exterior=(x,y)=>{
       if(!B)return true
-      const v=A.matrix.transformPoint({x,y}),l=B.matrix.inverse().transformPoint(v)
+      const v=A.matrix.transformPoint({x,y}),l=inverse.transformPoint(v)
       return !probe.isPointInPath(B.p,l.x,l.y)
     }
     c.save();c.transform(A.matrix.a,A.matrix.b,A.matrix.c,A.matrix.d,A.matrix.e,A.matrix.f)
@@ -735,8 +750,8 @@ function pendants(p,w,h,kind){
     const flourish=(where,f)=>{const [x,y]=where;if(exterior(x,y)){c.save();c.translate(x,y);f();c.restore()}}
     for(const [j,p] of A.splashes.entries()){
       const {x,y,size,gap,theta:a,offset,skew}=p
-      if(!exterior(x,y))continue
       const u=clamp((t-offset-65)/(i===1?880:600)),fade=1-smooth((u-.48)*2)
+      if(!u||fade<=0||!exterior(x,y))continue
       if(i===0||i===2||i===6){
         if(i===6&&j%4)continue
         const d=gap*(.36+ease(u)*.76),r=size*fade*(i===6?.65:1)
@@ -803,7 +818,7 @@ function pendants(p,w,h,kind){
     }
     if(i===5){
       flourish(A.mitre,()=>{spiral(c,0,0,14,1)})
-      flourish(border(A.p,2.37),()=>spiral(c,0,0,12,-1))
+      flourish(A.spiralAt,()=>spiral(c,0,0,12,-1))
     }
     if(i===4){
       if(exterior(A.trace[0],A.trace[1]))heartbeatInk(c,A.trace,beat,outer,matte?'#ff7769':'#ff655e')
@@ -838,14 +853,23 @@ function pendants(p,w,h,kind){
     }
     c.restore()
   }
+  // Transparent skins and opaque text are composited separately at the same time.
+  let frameTime,first,secondPanel
   function draw(c,t,skin,alpha){
     c.save();c.lineCap='round';c.lineJoin='round'
-    const A=transform(one,t),B=two&&t>lag?transform(two,t):null
-    const P=new Path2D();P.addPath(A.p,A.matrix)
-    if(g.tail&&(!g.tailSecond||B))P.addPath(tail,g.tailSecond?B.matrix:A.matrix)
-    if(B){bridge(P,A,B);P.addPath(B.p,B.matrix)}
+    if(frameTime!==t){
+      frameTime=t
+      first=transform(one,t)
+      secondPanel=two&&t>lag?transform(two,t):null
+    }
+    const A=first,B=secondPanel
     c.globalAlpha*=smooth(A.q*2)
-    if(skin)base(c,P,A,B)
+    if(skin){
+      const P=new Path2D();P.addPath(A.p,A.matrix)
+      if(g.tail&&(!g.tailSecond||B))P.addPath(tail,g.tailSecond?B.matrix:A.matrix)
+      if(B){bridge(P,A,B);P.addPath(B.p,B.matrix)}
+      base(c,P,A,B)
+    }
     for(const u of B?[A,B]:[A]){
       if(skin)outward(c,u,u===A?B:A)
       if(!alpha)continue

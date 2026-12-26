@@ -462,6 +462,26 @@ test('ornaments vary between appearances, stay stable on redraw and point inward
   }
 });
 
+test('comic placement probes defer outline sampling and a dense burst generates paper grain once',()=>{
+  let probes=0,grainStrokes=0;
+  const document={createElement:()=>({getContext(){
+    const c=fakeCanvas(),inside=c.isPointInPath;
+    c.isPointInPath=(...args)=>{probes++;return inside(...args)};
+    c.fillRect=()=>{grainStrokes++};
+    return c;
+  }})};
+  const art=standalone('reactionArt',{document,Path2D:class {constructor(){return fakeCanvas()}},
+    GAME_FONT:'sans-serif',reactionLayout:m.reactionLayout,reactionGeometry:m.reactionGeometry});
+  const cues=Array.from({length:12},(_,i)=>art.reactionPainter(fakeCanvas(),[],'overload',true,
+    'a'.repeat(i+1),20,35,317,art.reactionLayers(),{transparency:15},undefined,{},i,{vertical:true}));
+  assert.equal(probes,0);
+  for(const cue of cues)cue.draw(300);
+  assert.ok(probes>0);
+  assert.ok(grainStrokes>0 && grainStrokes<20000);
+  const count=grainStrokes;
+  for(const cue of cues)cue.draw(340);
+  assert.equal(grainStrokes,count);
+});
 test('drawing a translucent frame keeps text independent, including fatigue designs',()=>{
   for(const style of Object.keys(m.REACTION_SHAPES))for(const speech of [false,true]){
     for(const [transparency,textTransparency,expected] of [[80,0,[.2,1]],[100,25,[.75]],[60,100,[.4]]]){

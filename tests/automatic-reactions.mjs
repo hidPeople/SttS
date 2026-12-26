@@ -9,13 +9,17 @@ const {placement:config}=JSON.parse(readFileSync('src/data/reactionPlacement.jso
 // substituted; both portrait guards and the placement search are real.
 const result=await build({entryPoints:['src/ui/automaticReactions.ts'],bundle:true,write:false,format:'esm',
   plugins:[{name:'test-painter',setup(build){
+    build.onLoad({filter:/reactionDecor\.ts$/},()=>({contents:`
+      export const surface=(width,height)=>({canvas:{width,height,draws:0},scale(){},translate(){},clearRect(){this.canvas.draws++}});
+    `}));
     build.onLoad({filter:/reactionArt\.ts$/},()=>({contents:`
       export const reactionLayers=()=>()=>{};
+      export const reactionSurface=()=>({width:532,height:596,left:24,top:64});
       export function reactionPainter(ctx,images,bubble,speech,text,font,lead,width,layer,shape,view,ui,seed,format){
         const v=format.vertical;
-        return {wait:lead,exitMs:145,geometry:{x:0,y:0,w:v?45:90,h:v?90:45,scale:1,tail:true,speech,
+        return {wait:lead,exitMs:145,geometry:{x:0,y:0,w:v?45:90,h:v?90:45,scale:1,tail:true,speech,duration:310,
           joinX:format.link?(v?-65:40):0,joinY:format.link?(v?15:60):0},
-          draw(){ctx.last={shape,format,text}}};
+          draw(){ctx.last={shape,format,text};ctx.canvas&&(ctx.canvas.text=text)}};
       }`}));
   }}]});
 const {AutomaticReactions}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
@@ -24,12 +28,13 @@ function setup(vertical=true){
   const stage={portrait:'left',vertical,hand:5,log:{left:300,top:150,right:580,bottom:498}};
   const left={textureKey:'a',displayHeight:600,epPoints:{M:{x:.32,y:.2},B1:{x:.26,y:.36},B2:{x:.38,y:.36},V:{x:.32,y:.64}}};
   const right={...left,offsetX:100};
-  const context={scale(){},save(){},restore(){},clearRect(){},translate(){}};
+  const context={scale(){},save(){},restore(){},clearRect(){this.stack=[]},translate(){},
+    drawImage(canvas){this.stack.push(canvas.text)}};
   let shutdown;
   const scene={
     events:{once(name,fn){shutdown=fn}},
     textures:{exists:()=>true,get:()=>({getSourceImage:()=>({})}),getFrame:()=>({realWidth:300,realHeight:600}),
-      createCanvas:key=>({context:{...context},refresh(){},key}),remove(){}},
+      createCanvas:key=>({context:{...context},uploads:0,refresh(){this.uploads++},key}),remove(){}},
     add:{image:()=>({setOrigin(){return this},setScale(){return this},setDepth(d){this.depth=d;return this},
       setVisible(v){this.visible=v;return this},setAlpha(a){this.alpha=a;return this}})}
   };
@@ -92,4 +97,56 @@ test('near expiry keeps its position and rewind clears all layers',()=>{
   ui.update(1,true);
   assert.equal(ui.cues.length,0);
   assert.equal(ui.planes.get(false).image.visible,false);
+});
+
+test('dense batch reuses completed frames, keeps every line in order and frees buffers',()=>{
+  const {ui,show,shutdown}=setup();
+  const frames=new Set(), displayed=new Set();
+  let uncached=0;
+  for(let i=0;i<360;i++){
+    if(i%6===0)show('line'+i,0,i%12?'heart':'milk');
+    ui.update(1000/60,false);
+    for(const cue of ui.cues){
+      frames.add(cue.frame);
+      const age=ui.now-cue.start;
+      if(age>=cue.art.wait && ui.now<cue.end+cue.art.exitMs)uncached++;
+    }
+    const stack=ui.planes.get(true).texture.context.stack??[];
+    assert.equal(new Set(stack).size,stack.length);
+    for(const text of stack)displayed.add(text);
+    assert.deepEqual(stack,[...stack].sort((a,b)=>Number(a.slice(4))-Number(b.slice(4))));
+  }
+  assert.equal(displayed.size,60);
+  const draws=[...frames].reduce((n,f)=>n+f.ctx.canvas.draws,0);
+  assert.ok(draws<uncached*.4,JSON.stringify({draws,uncached}));
+  assert.ok(ui.planes.get(true).texture.uploads<210);
+  assert.ok(frames.size<32);
+  ui.update(config.hold+300,false);
+  assert.ok(!ui.planes.get(true).image.visible);
+  assert.ok(ui.freeFrames.length<=3);
+  shutdown();
+  assert.equal(ui.freeFrames.length,0);
+});
+
+test('a second batch line invalidates a cached single, a rejected join preserves it',()=>{
+  const {ui,show}=setup();
+  show('first',0);
+  ui.update(100,false);
+  const prior=ui.cues[0].frame;
+  show('second',0);
+  ui.update(100,false);
+  assert.equal(ui.cues[0].frame,prior);
+  assert.equal(prior.ctx.last.format.link,'second');
+  ui.clear();
+  show('new',0);
+  ui.update(100,false);
+  assert.deepEqual(ui.planes.get(true).texture.context.stack,['new']);
+  assert.equal(ui.cues[0].frame.ctx.last.format.link,undefined);
+  const place=ui.place.bind(ui);
+  ui.place=(cue,...args)=>cue.link?null:place(cue,...args);
+  show('separate',0);
+  ui.update(100,false);
+  assert.deepEqual(ui.planes.get(true).texture.context.stack,['new','separate']);
+  assert.notEqual(ui.cues[0].frame,ui.cues[1].frame);
+  assert.equal(ui.cues[0].frame.ctx.last.format.link,undefined);
 });

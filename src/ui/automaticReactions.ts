@@ -8,21 +8,30 @@ import { measure, pick, positionAt, rect, speakerPlan, writingPlacement,
 import type { ReactionAim } from '../models/reactionShape';
 import type { CharacterPortraitDefinition } from '../models/types';
 import { renderScale } from '../models/renderResolution';
-import { reactionLayers, reactionPainter } from './reactionArt';
+import { reactionLayers, reactionPainter, reactionSurface } from './reactionArt';
+import { surface } from './reactionDecor';
 import { ignorePortraitHoverOcclusion } from './portraitHover';
 
 declare const __PORTRAIT_RATIOS__:Record<string,number>;
 const ratios = typeof __PORTRAIT_RATIOS__ === 'undefined' ? {} : __PORTRAIT_RATIOS__;
 const config = settings.placement;
 const lead = 35;
+const artWidth = 317;
+const bounds = reactionSurface(artWidth+95);
+const scale = config.scale/100;
+const ornamentInterval = 1000/12;
+// Keep the small back layer at its actual on-screen resolution. The padding
+// matches the painter, including artwork that extends outside the text area.
+type Frame = { ctx:CanvasRenderingContext2D; painted:number; layer:ReturnType<typeof reactionLayers> };
 let serial = 0;
 type Step = { line:Reaction; seed:number; f:{flash:number|null} };
 type Cue = {
   step:Step; link?:Step; behind:boolean; start:number; end:number; joinAt:number;
   layer:ReturnType<typeof reactionLayers>; art:ReturnType<typeof reactionPainter>;
   size:Size; path:Path; aim?:ReactionAim; poses:{at:number;guard:Guard}[];
+  frame?:Frame; speaker?:ReturnType<typeof speakerPlan>;
 };
-type Plane = { texture:Phaser.Textures.CanvasTexture; image:Phaser.GameObjects.Image };
+type Plane = { texture:Phaser.Textures.CanvasTexture; image:Phaser.GameObjects.Image; renderedAt:number };
 type Stage = { portrait?:string; vertical:boolean; hand:number; log:Box };
 
 // The study knows the entire timeline. Battle learns about each quote only
@@ -32,6 +41,7 @@ export class AutomaticReactions {
   private readonly guards = new Map<string,Guard>();
   private readonly paper:CanvasImageSource[];
   private readonly cues:Cue[] = [];
+  private readonly freeFrames:Frame[] = [];
   private readonly width = Math.min(1280, Math.ceil(config.right + config.spillRight + 150));
   private now = 0;
   private serial = 0;
@@ -46,6 +56,7 @@ export class AutomaticReactions {
     this.paper = [scene.textures.get('shared-menu-paper').getSourceImage() as HTMLImageElement];
     scene.events.once('shutdown', () => {
       this.clear();
+      this.freeFrames.length=0;
       for (const plane of this.planes.values()) scene.textures.remove(plane.texture.key);
       this.planes.clear();
     });
@@ -66,7 +77,7 @@ export class AutomaticReactions {
       // Background -20, portrait 0, inactive log 28, cards 30+, active log 45.
       const image = this.scene.add.image(0,0,texture.key).setOrigin(0,0)
         .setScale(1/renderScale).setDepth(behind ? -1 : 29).setVisible(false);
-      plane = { texture, image:ignorePortraitHoverOcclusion(image) };
+      plane = { texture, image:ignorePortraitHoverOcclusion(image), renderedAt:-Infinity };
       this.planes.set(behind,plane);
     }
     return plane;
@@ -103,15 +114,31 @@ export class AutomaticReactions {
       if (next === prior) continue;
       cue.path.push({at:this.now,point:next});
       cue.poses.push({at:this.now,guard:this.current});
+      cue.speaker=undefined;
     }
   }
 
-  private paint(cue:Pick<Cue,'step'|'link'|'start'|'joinAt'|'behind'|'layer'|'aim'>) {
+  private acquireFrame():Frame {
+    const spare=this.freeFrames.pop();
+    if (spare) return spare;
+    const frameDensity = renderScale*scale;
+    const ctx=surface(Math.ceil(bounds.width*frameDensity),Math.ceil(bounds.height*frameDensity));
+    ctx.scale(frameDensity,frameDensity);
+    ctx.translate(bounds.left,bounds.top);
+    return {ctx,painted:-Infinity,layer:reactionLayers(Math.max(1,Math.ceil(frameDensity*2)/2))};
+  }
+
+  private releaseFrame(cue:Cue) {
+    // Bound idle memory even after an exceptionally long chain.
+    if (cue.frame && this.freeFrames.length<3) this.freeFrames.push(cue.frame);
+  }
+
+  private paint(cue:Pick<Cue,'step'|'link'|'start'|'joinAt'|'behind'|'layer'|'aim'|'frame'>) {
     const { bubble,speech,text,cry } = cue.step.line;
     const shape = REACTION_SHAPES[bubble][cry ? 'cry' : speech ? 'speech' : 'thought'];
     const context = this.plane(cue.behind).texture.context;
-    const art = reactionPainter(context,this.paper,bubble,speech,text,
-      ui.fontSize,lead,317,cue.layer,{...shape,transparency:config.transparent,textTransparency:0},
+    const art = reactionPainter(cue.frame?.ctx??context,this.paper,bubble,speech,text,
+      ui.fontSize,lead,artWidth,cue.layer,{...shape,transparency:config.transparent,textTransparency:0},
       undefined,ui,cue.step.seed,{vertical:this.stage!.vertical,cry,link:cue.link?.line.text,
         joinDelay:cue.joinAt-cue.start,aim:cue.aim},context);
     art.geometry.bodyAlpha = 1-config.transparent/100;
@@ -148,8 +175,9 @@ export class AutomaticReactions {
     const join = config.join && last && !last.link && last.end>start &&
       last.behind===behind && last.step.line.bubble===line.bubble;
     const build = (prev?:Cue) => {
+      const frame=behind ? prev?.frame??this.acquireFrame() : undefined;
       const init = {step:prev?.step??step,link:prev?step:undefined,start:prev?.start??start,
-        joinAt:start,end,behind,layer:prev?.layer??reactionLayers(),aim:prev?.aim};
+        joinAt:start,end,behind,frame,layer:frame?.layer??prev?.layer??reactionLayers(),aim:prev?.aim};
       const art = this.paint(init);
       const cue:Cue = {...init,art,size:measure(art.geometry,this.options),path:[],poses:[]};
       const origin = prev && positionAt(prev.path,this.now,config.moveMs);
@@ -157,7 +185,11 @@ export class AutomaticReactions {
       const [dx,dy] = cue.size.lobes[0];
       const prior = origin ? {x:origin.x-dx,y:origin.y-dy} : null;
       const point = this.place(cue,forecast,prior);
-      if (!point) return;
+      if (!point) {
+        if (!prev) this.releaseFrame(cue);
+        return;
+      }
+      if (frame) frame.painted=-Infinity;
       cue.poses.push({at:cue.start,guard:this.current!});
       cue.path.push({at:cue.start,point:prior??point});
       if (prior && point!==prior) cue.path.push({at:start,point});
@@ -176,6 +208,7 @@ export class AutomaticReactions {
     if (this.cues.length) this.fading ??= 0;
   }
   clear() {
+    for (const cue of this.cues) this.releaseFrame(cue);
     this.cues.length=0;
     this.fading=undefined;
     for (const {image} of this.planes.values()) image.setVisible(false);
@@ -192,9 +225,15 @@ export class AutomaticReactions {
     }
     this.now += delta;
     this.syncStage();
-    while (this.cues.length && this.now>=this.cues[0].end+235) this.cues.shift();
-    for (const [behind,{texture,image}] of this.planes) {
+    while (this.cues.length && this.now>=this.cues[0].end+235) this.releaseFrame(this.cues.shift()!);
+    for (const [behind,plane] of this.planes) {
+      const {texture,image}=plane;
       const c = texture.context;
+      const busy=behind && this.cues.length>=4;
+      // Bound full texture uploads during bursts, but keep the clock and
+      // lifetime on the battle timeline. Never replay missed frames.
+      if (busy && this.now-plane.renderedAt<1000/30-.1) continue;
+      plane.renderedAt=this.now;
       let visible = false;
       for (const cue of this.cues) {
         const ms=this.now-cue.start, exit=Math.max(0,this.now-cue.end);
@@ -203,7 +242,7 @@ export class AutomaticReactions {
         if (!p) continue;
         const g=cue.art.geometry;
         if (!g.cry && (!g.speech || g.tail || cue.aim)) {
-          const speaker=speakerPlan(cue.path,cue.poses,config.moveMs,config.scale,cue.start+cue.art.wait);
+          const speaker=cue.speaker??=speakerPlan(cue.path,cue.poses,config.moveMs,config.scale,cue.start+cue.art.wait);
           if (speaker) {
             const aim=cue.aim??speaker.aim;
             const hidden=!!aim.hidden || this.now>=speaker.hideAt;
@@ -211,17 +250,38 @@ export class AutomaticReactions {
             if (!cue.aim || hidden!==aim.hidden || firstOnly!==aim.firstOnly) {
               cue.aim={...aim,hidden,firstOnly};
               cue.art=this.paint(cue);
+              if(cue.frame)cue.frame.painted=-Infinity;
             }
           }
         }
         if (!visible) c.clearRect(0,0,this.width,720);
         visible=true;
-        c.save();
-        c.translate(p.x,p.y);
-        c.scale(config.scale/100,config.scale/100);
-        c.translate(-cue.art.geometry.x,-cue.art.geometry.y);
-        cue.art.draw(ms,exit);
-        c.restore();
+        const {frame,art}=cue;
+        if (frame) {
+          // Prioritize entrances (including a newly joined half) and exits.
+          // Reuse settled frames between ornament updates. Motion and stacking
+          // are applied separately, so a cached bubble can still slide.
+          const entering=this.now-cue.joinAt<lead+Math.min(400,art.geometry.duration);
+          // Stagger the expensive redraws even for evenly spaced attacks.
+          const offset=(cue.step.seed/4294967296)*ornamentInterval;
+          const next=(Math.floor((frame.painted+offset)/ornamentInterval)+1)*ornamentInterval-offset;
+          if (!busy || entering || exit>0 || this.now>=next) {
+            frame.ctx.clearRect(-bounds.left,-bounds.top,bounds.width+2,bounds.height+2);
+            art.draw(ms,exit);
+            frame.painted=this.now;
+          }
+          const x=Math.round((p.x-scale*(art.geometry.x+bounds.left))*renderScale);
+          const y=Math.round((p.y-scale*(art.geometry.y+bounds.top))*renderScale);
+          const canvas=frame.ctx.canvas;
+          c.drawImage(canvas,x/renderScale,y/renderScale,canvas.width/renderScale,canvas.height/renderScale);
+        } else {
+          c.save();
+          c.translate(p.x,p.y);
+          c.scale(scale,scale);
+          c.translate(-art.geometry.x,-art.geometry.y);
+          art.draw(ms,exit);
+          c.restore();
+        }
       }
       if (visible) texture.refresh();
       image.setAlpha(1).setVisible(visible);

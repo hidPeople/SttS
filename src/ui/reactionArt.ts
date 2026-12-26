@@ -36,14 +36,15 @@ function paintBody(c:Ctx,p:Path2D,g:BubbleGeometry){
 }
 
 // Reuse a set of layers per visible lobe, allocating the second only for explicit links.
-export function reactionLayers() {
+export function reactionLayers(density=2) {
     const contexts: Ctx[] = [];
+    const w=470*density,h=460*density;
     return (slot: number) => {
-        const ctx = contexts[slot] ??= surface(940, 920);
+        const ctx = contexts[slot] ??= surface(w,h);
         ctx.restore();
         ctx.save();
-        ctx.clearRect(0, 0, 940, 920);
-        ctx.scale(2, 2);
+        ctx.clearRect(0, 0, w, h);
+        ctx.scale(density,density);
         ctx.translate(235, 230);
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
@@ -142,10 +143,14 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
         return half > 0 && Math.abs(px - x) <= (half + 5) * scale && Math.abs(py - y) <= (h + 30 + g.height) * scale;
     };
     if(g.comic){
-        const comic=prepareComic(i-10,geometry,rows,second?.rows,seed,{surface,paint,pen,spot,spiral,GAME_FONT});
-        if(placement)placement.font=comic.font*scale*placement.scale;
+        // Placement probes only use the dimensions. Sample the outline once
+        // the final direction is known, unless the fixed UI needs the font.
+        let prepared:ReturnType<typeof prepareComic>|undefined;
+        const prepare=()=>prepared??=prepareComic(i-10,geometry,rows,second?.rows,seed,{surface,paint,pen,spot,spiral,GAME_FONT});
+        if(placement)placement.font=prepare().font*scale*placement.scale;
         return {geometry,placement,contains,wait:g.dots.length&&!speech?0:lead,exitMs:speech||g.cry?145:235,
           duration:lead+(second?g.joinDelay:0)+Math.max(1510,g.duration),draw(ms:number,exit=0){
+            const comic=prepare();
             half=ms>lead?g.half:0;
             compose((ctx,skin,text)=>{
                 if(skin&&!speech)for(const [k,d] of g.dots.entries()){
