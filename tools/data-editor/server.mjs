@@ -29,7 +29,8 @@ import { editLiteral, numericEdits, referenceSignature } from './literal-edit.mj
 import { updateLiteralModel } from './public/field-policy.js';
 import { validateSpriteModels } from './sprite-validation.mjs';
 import { validateEventModels } from './event-validation.mjs';
-import { atomicWrite, safeFile, Transactions } from './transaction.mjs';
+import { reactionFiles, atomicWrite, safeFile, Transactions } from './transaction.mjs';
+import {kind,checkReaction,studioPage,serveStudio} from './reaction-studio.mjs';
 function marks(file){
     const draft=drafts[file];
     return draft && !file.endsWith('characterPortraits.ts')
@@ -146,7 +147,7 @@ async function seFiles() {
 async function catalog() {
     const diskProgram = programFor(root);
     const [sprites, portraits] = await Promise.all([spriteImageFiles('assets/sprite'), spriteImageFiles('assets/image/character')]);
-    return { seFiles: await seFiles(), bgmFiles: bgmFiles(root), imageFiles: await imageNames(), files: await Promise.all(dataFiles(root).map(async (file) => ({ file, dirty: !!drafts[file], conflict: drafts[file] ? hash(await fs.readFile(await safeFile(root, file), 'utf8')) !== hash(drafts[file].base) : false }))), changes: contractChanges(baseContract, contracts(diskProgram, root)), recovery,
+    return { seFiles: await seFiles(), bgmFiles: bgmFiles(root), imageFiles: await imageNames(), files: await Promise.all([...dataFiles(root),...reactionFiles].map(async (file) => ({ file, dirty: !!drafts[file], conflict: drafts[file] ? hash(await fs.readFile(await safeFile(root, file), 'utf8')) !== hash(drafts[file].base) : false }))), changes: contractChanges(baseContract, contracts(diskProgram, root)), recovery,
         assets: [...sprites, ...portraits.map(file => 'character/' + file)], refs: referenceOptions(currentProgram) };
 }
 async function imageNames(relative = '') {
@@ -260,6 +261,8 @@ const server = http.createServer(async (req, res) => {
                 ensureProgram();return json(res,await illustrationPrompts(root,currentProgram));
             }
             if (req.method === 'GET' && url.pathname === '/api/draft-pages') return json(res, draftPages(drafts));
+            if(req.method==='GET' && url.pathname==='/api/reaction-page')
+                return json(res,await studioPage(url.searchParams.get('file'),sources()));
             if (req.method === 'GET' && url.pathname === '/api/related-pages')
                 return json(res, relations(currentProgram,drafts));
             if (req.method === 'GET' && url.pathname === '/api/search-index') {
@@ -307,7 +310,11 @@ const server = http.createServer(async (req, res) => {
                 return json(res, implementationPortraitPlacement(await fs.readFile(path.join(root, 'src/data/characterPortraits.ts'), 'utf8'), url.searchParams.get('id')));
             if (req.method === 'GET' && url.pathname === '/api/file') {
                 const file = url.searchParams.get('file');
-                await safeFile(root, file);
+                const target=await safeFile(root, file);
+                if(kind(file)){
+                    const source=drafts[file]?.source??await fs.readFile(target,'utf8');
+                    return json(res,{file,source,sourceHash:hash(source),base:drafts[file]?.base,studio:kind(file),marks:[],declarations:[],issues:[],diagnostics:[]});
+                }
                 if (activeModel?.file !== file) { ensureProgram(); activeModel = analyze(currentProgram, root, file); }
                 return json(res, { ...activeModel, marks:marks(file), base: drafts[file]?.base });
             }
@@ -363,6 +370,19 @@ const server = http.createServer(async (req, res) => {
                         { placementDraft: drafts[placementFile]?.source, registerPlacement }));
                 }
                 const input = await body(req);
+                if(url.pathname==='/api/reaction-draft'){
+                    const file=input.file,target=await safeFile(root,file);
+                    const current=drafts[file]?.source??await fs.readFile(target,'utf8');
+                    if(hash(current)!==input.previousHash)throw Error('別画面で更新されました。最新の情報を取得してください。');
+                    const value=await checkReaction(file,input.value,sources());
+                    const base=drafts[file]?.base??current;
+                    const source=JSON.stringify(value)===JSON.stringify(JSON.parse(base))?base:JSON.stringify(value,null,2)+'\n';
+                    const next={...drafts,[file]:{base,source}};
+                    if(source===base)delete next[file];
+                    await atomicWrite(stateFile,JSON.stringify(next));drafts=next;programDirty=true;
+                    return json(res,{source,base,sourceHash:hash(source),dirty:!!drafts[file]});
+                }
+                if(kind(input.file)&&['/api/analyze','/api/literal'].includes(url.pathname))throw Error('吹き出し専用タブで操作してください。');
                 if (url.pathname === '/api/portrait-rename') {
                     if (typeof input.fromName !== 'string') throw Error('未登録素材を選択してください。');
                     const { importBranch } = await import('./portrait-branches.mjs');
@@ -449,6 +469,16 @@ const server = http.createServer(async (req, res) => {
                     refresh();
                     return json(res, await catalog());
                 }
+                if(['/api/validate','/api/apply'].includes(url.pathname)){
+                    const dependent=['reactions','cards','flavorCatalog'].some(id=>drafts['src/data/'+id+'.ts']);
+                    for(const file of reactionFiles){
+                        if(!drafts[file]&&!(dependent&&kind(file)==='rules'))continue;
+                        const saved=JSON.parse(drafts[file]?.source??await fs.readFile(path.join(root,file),'utf8'));
+                        if(!drafts[file]&&!saved.overrides?.length)continue;
+                        const checked=await checkReaction(file,saved,sources());
+                        if(JSON.stringify(checked.overrides)!==JSON.stringify(saved.overrides))throw Error('専用台詞が変更されています。吹き出しルールで参照先を再確認してください。');
+                    }
+                }
                 if (url.pathname === '/api/validate') {
                     refresh();
                     return json(res, { diagnostics: preflight() });
@@ -476,6 +506,11 @@ const server = http.createServer(async (req, res) => {
         }
         if (req.method !== 'GET')
             return json(res, { error: '未対応の操作です。' }, 405);
+        if(await serveStudio(root,url,res))return;
+        if(url.pathname==='/data/reactionPlacement.json'){
+            res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});
+            res.end('export default '+await fs.readFile(path.join(root,'src/data/reactionPlacement.json'),'utf8'));return;
+        }
         // Browser equivalents of the JSON and asset imports used by the shared crayon renderer.
         if (['/assets/ui/crayon-strokes.json','/assets/ui/end-turn-brush.json'].includes(url.pathname)) {
             const data = JSON.parse(await fs.readFile(path.join(root,url.pathname),'utf8'));
@@ -636,6 +671,7 @@ const server = http.createServer(async (req, res) => {
         allowed['/selection-glow-preview.js'] = ['selection-glow-preview.js', 'text/javascript'];
         allowed['/portrait-anchors.js'] = ['portrait-anchors.js', 'text/javascript'];
         allowed['/portrait-branches.js'] = ['portrait-branches.js', 'text/javascript'];
+        allowed['/reaction-studio.js'] = ['reaction-studio.js', 'text/javascript'];
         allowed['/editor-session.js'] = ['editor-session.js', 'text/javascript'];
         if (!allowed[url.pathname])
             return json(res, { error: 'Not found' }, 404);

@@ -12,7 +12,7 @@ import {VoiceVibration,liftOffset} from '../../src/models/voiceMotion.ts';
 import {ORGASM_FLASH_CYCLE_DURATION as cycle} from '../../src/models/peakTiming.ts';
 
 import {sampleCard,drawHand,drawCardGuide,handChanges,energyBox} from './hand.mjs';
-import {hoverTop,playbackEp,hoverCutoff} from './timing.mjs';
+import {hoverTop,playbackEp,hoverCutoff,defeatPlayback} from './timing.mjs';
 import {ICON_HUD_LAYOUT as icons} from '../../src/data/ui.ts';
 const cache=new Map();
 function image(path){
@@ -173,15 +173,21 @@ function hand(c,view,time){
   drawHand(c,view,time,rubCard,draw);
   box(c,1050,603,178,48,'#31283f');label(c,'ターン終了',1139,634,21);
 }
-function makeArt(ctx,cue,vertical,transparent,aim){
+import { lightArt,frameMs,settleMs } from '../../src/models/reactionTuning.mjs';
+function light(s,cue){
+  const use=step=>lightArt(s,step.f.flash,step.r.event==='初回絶頂',cue.behind);
+  return s.type==='auto' && use(cue.step) && (!cue.link||use(cue.link));
+}
+function makeArt(ctx,cue,vertical,s,aim){
+  const transparent=s.transparent;
   const {card,r,seed}=cue.step;
   const {speech,text}=reactionLine(card.bubble,r.text);
   const cry=card.cry==='normal'?undefined:card.cry;
   const shape=shapes[card.bubble][cry?'cry':speech?'speech':'thought'];
   const link=cue.link&&reactionLine(card.bubble,cue.link.r.text).text;
-  return reactionPainter(ctx,[paper],card.bubble,speech,text,ui.fontSize,35,317,reactionLayers(),
+  return reactionPainter(ctx,[paper],card.bubble,speech,text,ui.fontSize,s.leadMs??35,317,reactionLayers(),
     transparent==null?shape:{...shape,transparency:transparent,textTransparency:0},undefined,ui,seed,
-    {vertical,cry,link,aim,joinDelay:link?cue.joinAt-cue.start:undefined});
+    {automatic:s.type==="auto",light:light(s,cue),vertical,cry,link,aim,joinDelay:link?cue.joinAt-cue.start:undefined});
 }
 
 function drawGuides(ctx,s,poses,pose,behind,exclusion){
@@ -265,19 +271,29 @@ export function panel(canvas){
     const auto=s.type==='auto';
     if(auto)s=writingPlacement(s,vertical);
     if(previous!==cues||writing!==vertical||sequence!==poses){
+      const timing={...view.track};
+      defeatPlayback(timing,ui,s.handoffMs);
+      fixed=prepareHovers(timing.fixed,poses,vertical);
       if(writing!==vertical||sequence!==poses){
         hovers=prepareHovers(view.track.hovers,poses,vertical);
-        fixed=prepareHovers(view.track.fixed,poses,vertical);
+
         hands=handChanges(view.track.hovers);
       }
       slots=cues.map((cue,i)=>{
         const last=slots[i],delay=cue.link?cue.joinAt-cue.start:0;
-        if(last&&writing===vertical&&last.step===cue.step&&last.link===cue.link&&last.delay===delay&&last.auto===auto)return last;
-        const art=makeArt(ctx,cue,vertical,s.transparent);
-        return {step:cue.step,link:cue.link,delay,auto,art,geometry:art.geometry,wait:art.wait,used:false};
+        const key=[s.leadMs,s.transparent,light(s,cue),cue.behind].join('/');
+        if(last&&last.key===key&&writing===vertical&&last.step===cue.step&&last.link===cue.link&&last.delay===delay&&last.auto===auto)return last;
+        const art=makeArt(ctx,cue,vertical,s);
+        return {key,step:cue.step,link:cue.link,delay,auto,art,geometry:art.geometry,wait:art.wait,used:false};
       });
       if(auto){
-        sizes=slots.map(slot=>measure(slot.geometry,s));
+        sizes=slots.map(({geometry:g},i)=>{
+          const cue=cues[i];
+          if(!cue.link && cue.chance && cue.chance!=='none'){
+            cue.pair=measure({w:g.w,h:g.h,joinX:g.pairX,joinY:g.pairY,scale:g.project(g.width,g.height,true).scale},s);
+          }
+          return measure(g,s);
+        });
         paths=layout(cues,s,poses,sizes,hovers,hands);
         moves=moveCount(paths);
         for(const [i,slot] of slots.entries()){
@@ -294,7 +310,7 @@ export function panel(canvas){
     const guideFrames=[];
     backdrop(ctx);
     const zeroAt=view.track.zeroAt??Infinity;
-    const alpha=defeatReactionAlpha(time-zeroAt);
+    const alpha=defeatReactionAlpha(time-zeroAt,s.defeatFadeMs);
     function paint(behind,time){
       for(const [i,cue] of cues.entries()){
         if(!!cue.behind!==behind)continue;
@@ -314,25 +330,39 @@ export function panel(canvas){
         if(slot.hidden!==hidden||slot.firstOnly!==firstOnly){
           slot.art=null;slot.hidden=hidden;slot.firstOnly=firstOnly;
         }
-        const art=slot.art??=makeArt(ctx,cue,vertical,s.transparent,speaker&&{...speaker.aim,hidden,firstOnly});
+        const art=slot.art??=makeArt(ctx,cue,vertical,s,speaker&&{...speaker.aim,hidden,firstOnly});
         if(auto)art.geometry.bodyAlpha=1-s.transparent/100;
         if(elapsed<art.wait||exit>art.exitMs)continue;
         slot.used=true;
         if(behind)back++;else front++;
         ctx.save();ctx.translate(point.x,point.y);ctx.scale(s.scale/100,s.scale/100);
         ctx.translate(-art.geometry.x,-art.geometry.y);
-        drawBubble(art,elapsed,exit,alpha);ctx.restore();
+        let sample=elapsed;
+        if(light(s,cue)){
+          const age=time-(cue.joinAt??cue.start),interval=frameMs(s,behind,age);
+          const stop=settleMs(s,behind,!cue.link,art.geometry.duration);
+          sample=age>=stop?Math.max(stop+elapsed-age,art.duration):elapsed-Math.max(0,age)%interval;
+          if(behind){
+            const f=Math.min(1,(elapsed-art.wait)/Math.min(s.batchRiseMs,cue.link?cue.joinAt-cue.start:s.batchRiseMs));
+            const z=1-.32*(1-f)**3+.045*Math.sin(Math.PI*f);
+            const [x,y]=sizes[i].lobes[0],g=art.geometry;
+            ctx.translate((1-z)*(g.x+x*100/s.scale),(1-z)*(g.y+y*100/s.scale));ctx.scale(z,z);
+          }
+        }
+        drawBubble(art,sample,exit,alpha);ctx.restore();
         if(auto&&guides){
           guideFrames.push({point,frames:protectedFrames(sizes[i],s,cue)});
         }
       }
     }
-    paint(true,Math.min(time,zeroAt));
+    const batchTime=auto && cues.length>=s.busyCount && cues.some(c=>c.behind&&c.start<=time&&time<=c.end)
+      ? Math.floor(time*s.batchFps/1000)*1000/s.batchFps : time;
+    paint(true,Math.min(batchTime,zeroAt));
     ctx.drawImage(foreground,0,0,1280,720);
     if(!view.logActive)drawLog(ctx,view,time);
     paint(false,Math.min(time,zeroAt));
     const takeover=view.track.fixed?.[0].start??Infinity;
-    const hoverAlpha=defeatReactionAlpha(time-takeover);
+    const hoverAlpha=defeatReactionAlpha(time-takeover,s.defeatFadeMs);
     if(hoverAlpha)drawHover(hovers,Math.min(time,takeover),hoverCutoff(view.track,s.hoverPolicy),hoverAlpha);
     if(time>=takeover)drawHover(fixed,time,Infinity);
     if(view.gain)drawGain(ctx,view.gain);

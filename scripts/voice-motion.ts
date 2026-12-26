@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { ffmpeg, writeOnce } from './voice-media.mjs';
+import { ffmpeg, projectRoot, voiceCache, writeOnce } from './voice-media.mjs';
 import { EP_HEART_EFFECT } from '../src/data/epPresentation';
 import {
   extraPeakCycle, peakRiseTail, ORGASM_BASE_FLASH_COUNT, ORGASM_FLASH_CYCLE_DURATION,
@@ -15,7 +15,7 @@ const delay = EP_HEART_EFFECT.travelDuration;
 const samplesPerMs = 16;
 const version = createHash('sha256');
 for (const file of ['scripts/voice-motion.ts', 'src/models/voiceMotion.ts', 'src/models/peakTiming.ts']) {
-  version.update(fs.readFileSync(file));
+  version.update(fs.readFileSync(path.join(projectRoot, file)));
 }
 const revision = version.digest('hex');
 
@@ -26,7 +26,7 @@ export function attachMotion(file: string, sha: string, cuts: PeakCut[]) {
   const key = createHash('sha256').update(JSON.stringify([
     revision, delay, file, sha, stat.size, stat.mtimeMs, cuts,
   ])).digest('hex').slice(0, 24);
-  const target = path.resolve('node_modules/.cache/stts-voice/motion', key + '.json');
+  const target = path.join(voiceCache, 'motion', key + '.json');
   if (!fs.existsSync(target)) {
     const buffer = ffmpeg(['-i', file, '-ac', '1', '-ar', '16000', '-f', 'f32le', 'pipe:1'],
       undefined, 64 * 1024 * 1024);

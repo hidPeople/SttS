@@ -1,3 +1,4 @@
+import { configureFlavors } from '../models/reactionOverrides';
 import { FLAVOR_EVENTS, type BattleFlavorEntry, type BattleFlavorEvent, type BattleFlavorSet } from '../models/types';
 import { text as l } from '../models/localization';
 import { condition } from './effectBuilders';
@@ -1676,3 +1677,5 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
 export function globalFlavorEntries(event: BattleFlavorEvent): BattleFlavorEntry[] {
   return GLOBAL_FLAVORS[event] ?? [];
 }
+
+configureFlavors(GLOBAL_FLAVORS);

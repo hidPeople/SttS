@@ -118,6 +118,97 @@
     },
     {
       "name": "",
+      "out": "overload",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "飢餓"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "band",
+          "<=",
+          1
+        ],
+        [
+          "state",
+          "=",
+          "絶頂直前"
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "gasp",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "飢餓"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "band",
+          "<=",
+          1
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "pulse",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "飢餓"
+        ],
+        [
+          "event",
+          "=",
+          [
+            "初回絶頂",
+            "連続絶頂"
+          ]
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
+      "out": "rupture",
+      "when": [
+        [
+          "scenario",
+          "=",
+          "極限疲労"
+        ],
+        [
+          "event",
+          "=",
+          "被快感"
+        ],
+        [
+          "band",
+          ">=",
+          3
+        ]
+      ],
+      "enabled": true
+    },
+    {
+      "name": "",
       "out": "dizzy",
       "when": [
         [
@@ -454,97 +545,6 @@
           "level",
           "<=",
           2
-        ]
-      ],
-      "enabled": true
-    },
-    {
-      "name": "",
-      "out": "overload",
-      "when": [
-        [
-          "state",
-          "=",
-          "飢餓"
-        ],
-        [
-          "event",
-          "=",
-          "被快感"
-        ],
-        [
-          "band",
-          "<=",
-          1
-        ],
-        [
-          "state",
-          "=",
-          "絶頂直前"
-        ]
-      ],
-      "enabled": true
-    },
-    {
-      "name": "",
-      "out": "gasp",
-      "when": [
-        [
-          "state",
-          "=",
-          "飢餓"
-        ],
-        [
-          "event",
-          "=",
-          "被快感"
-        ],
-        [
-          "band",
-          "<=",
-          1
-        ]
-      ],
-      "enabled": true
-    },
-    {
-      "name": "",
-      "out": "pulse",
-      "when": [
-        [
-          "state",
-          "=",
-          "飢餓"
-        ],
-        [
-          "event",
-          "=",
-          [
-            "初回絶頂",
-            "連続絶頂"
-          ]
-        ]
-      ],
-      "enabled": true
-    },
-    {
-      "name": "",
-      "out": "rupture",
-      "when": [
-        [
-          "state",
-          "=",
-          "極限疲労"
-        ],
-        [
-          "event",
-          "=",
-          "被快感"
-        ],
-        [
-          "band",
-          ">=",
-          3
         ]
       ],
       "enabled": true

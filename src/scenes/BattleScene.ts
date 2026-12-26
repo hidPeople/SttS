@@ -819,7 +819,7 @@ export class BattleScene extends Phaser.Scene {
        }, () => SETTINGS_STATE.language === 'ja');
     this.autoReactions = new AutomaticReactions(this,characterPortraitAssets,()=>({
       portrait:this.currentPortraitId, vertical:REACTION_UI.verticalJa && SETTINGS_STATE.language==='ja',
-      hand:this.deck.hand.length,
+      hand:this.deck.hand.length, hover:this.reactions?.hoverBox,
       log:{left:this.logPanel.x,top:this.logPanel.y,right:this.logPanel.x+this.logHitArea.width,
         bottom:this.logPanel.y+this.logHitArea.height},
     }),CARD_WIDTH,CARD_HEIGHT);
@@ -9884,7 +9884,7 @@ export class BattleScene extends Phaser.Scene {
       if (kind === 'quote' && this.player.hp <= 0) {
         if (peakQuote && !this.shownDefeatedSilence) {
           this.shownDefeatedSilence = true;
-          this.showPeakQuote(SILENT_REACTION.bubble, SILENT_REACTION.quotes[0]);
+          this.showPeakQuote(SILENT_REACTION.bubble, SILENT_REACTION.quotes[0], SILENT_REACTION.cry);
         }
         continue;
       }

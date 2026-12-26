@@ -8,12 +8,13 @@ export async function atomicWrite(file, text) {
     await fs.writeFile(temporary, text);
     await fs.rename(temporary, file);
 }
+export const reactionFiles = ['src/data/reactionRules.json','src/data/reactionPlacement.json'];
 export async function safeFile(root, relative) {
-    if (typeof relative !== 'string' || !(relative === 'src/models/types.ts' || /^src\/data\/(?:[\w-]+\/)*[\w-]+\.ts$/.test(relative)))
+    if (typeof relative !== 'string' || !(reactionFiles.includes(relative) || relative === 'src/models/types.ts' || /^src\/data\/(?:[\w-]+\/)*[\w-]+\.ts$/.test(relative)))
         throw Error('src/data と対応する src/models/types.ts だけを編集できます。');
     const realRoot = await fs.realpath(root), realFile = await fs.realpath(path.resolve(root, relative));
     const resolvedRelative = path.relative(realRoot, realFile).replaceAll('\\', '/');
-    if (!(resolvedRelative === 'src/models/types.ts' || /^src\/data\/(?:[\w-]+\/)*[\w-]+\.ts$/.test(resolvedRelative)))
+    if (!(reactionFiles.includes(resolvedRelative) && resolvedRelative===relative || resolvedRelative === 'src/models/types.ts' || /^src\/data\/(?:[\w-]+\/)*[\w-]+\.ts$/.test(resolvedRelative)))
         throw Error('編集対象が許可されたデータ領域外を参照しています。');
     return realFile;
 }

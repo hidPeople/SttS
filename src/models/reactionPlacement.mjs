@@ -280,12 +280,12 @@ export function pick(cue,size,guards,s,others,prior,exclude,masks,hint){
       // current result, so only check the extra footprint for contenders.
       if(collision>least || (collision===least && cost>=score))continue;
       if(roomForPair){
-        if(!roomForPair(x,y))cost+=hint.chance==='certain'?2:0.85;
+        if(!roomForPair(x,y))cost+=hint.chance==='certain'?s.certainPenalty:s.possiblePenalty;
       }else if(hint?.chance==='none'){
         // Leave wide open space for a later pair. A mild preference for an
         // existing edge keeps single quotes distributed across the stage.
         const margin=Math.min(box.left-area.left,area.right-box.right,box.top-area.top,area.bottom-box.bottom);
-        cost+=tie*Math.min(1,margin/Math.max(w,h,1))*.5;
+        cost+=tie*Math.min(1,margin/Math.max(w,h,1))*s.singlePenalty;
       }
       if(collision<least||collision===least&&cost<score){
         least=collision;score=cost;best=p;

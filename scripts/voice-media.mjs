@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync, spawn } from 'node:child_process';
 
@@ -8,9 +9,11 @@ const pieceMs = 4000, leadMs = 60, rate = 48000, channels = 2;
 const bytesPerMs = rate * channels * 2 / 1000;
 const waveWidth = 252;
 const opusArgs = ['-map','0:a:0','-ar',String(rate),'-ac',String(channels),'-c:a','libopus','-b:a','128k','-f','ogg','pipe:1'];
-const cache = path.resolve('node_modules/.cache/stts-voice');
-const mapFile = path.resolve('src/data/voiceSilence.json');
-const sourceDir = path.resolve('assets/voice');
+// The editor and Vite share one cache even when launched in different directories.
+export const projectRoot = fileURLToPath(new URL('../', import.meta.url));
+export const voiceCache = path.join(projectRoot, 'node_modules/.cache/stts-voice');
+const mapFile = path.join(projectRoot, 'src/data/voiceSilence.json');
+const sourceDir = path.join(projectRoot, 'assets/voice');
 
 export function ffmpeg(args, input, maxBuffer) {
   const run = spawnSync('ffmpeg', ['-v', 'error', '-nostdin', ...args], {input, maxBuffer, windowsHide:true});
@@ -41,7 +44,7 @@ function bounds(track, part) {
   return [Math.max(0,index * pieceMs - leadMs), Math.min(track.duration,(index+1) * pieceMs + leadMs)];
 }
 function prepare(track, part, pcm) {
-  const file = path.join(cache, track.key, part);
+  const file = path.join(voiceCache, track.key, part);
   if (fs.existsSync(file)) return file;
   if (part === 'wave.bin') {
     writeOnce(file, envelope(pcm));
@@ -55,7 +58,7 @@ function prepare(track, part, pcm) {
 
 // A fresh dev checkout prepares only the requested piece. Keep Vite responsive while FFmpeg runs.
 async function prepareDev(track, part, signal) {
-  const file = path.join(cache,track.key,part);
+  const file = path.join(voiceCache,track.key,part);
   if (fs.existsSync(file)) return file;
   const wave = part === 'wave.bin';
   const [from,to] = wave ? [0,track.duration] : bounds(track,part);
@@ -108,7 +111,7 @@ export function voiceMediaPlugin() {
           let pcm;
           const parts = ['wave.bin', ...Array.from({length:Math.ceil(track.duration / pieceMs)}, (_,i) => i+'.ogg')];
           for (const part of parts) {
-            if (!fs.existsSync(path.join(cache,key,part))) pcm ??= decodeTrack(track);
+            if (!fs.existsSync(path.join(voiceCache,key,part))) pcm ??= decodeTrack(track);
             const fileName = 'assets/voice/' + key + '/' + part;
             this.emitFile({type:'asset', fileName, source:fs.readFileSync(prepare(track,part,pcm))});
           }

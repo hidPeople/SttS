@@ -25,6 +25,14 @@ function placement(index,source){
   return values;
 }
 
+export function studioPlacements({initial,applied}){
+  const view=(config,name)=>({...structuredClone(config.placement),name,type:'auto'});
+  return {settings:[view(initial,'編集中'),view(applied,'本体')],active:0};
+}
+export function studioPlacementPatch({type,name,...placement}){
+  return {format:'stts-reaction-placement',version:1,placement};
+}
+
 export function placementPatch(settings,active){
   if(!automatic.includes(active))throw Error('自動配置を選んでください。');
   return {format:'stts-reaction-placement',version:1,placement:placement(active,settings[active])};

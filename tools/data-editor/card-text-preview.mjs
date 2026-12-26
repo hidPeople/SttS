@@ -48,7 +48,7 @@ export function value(node) {
 const compiled=new Map(), catalogs=new WeakMap();
 const permitted=new Set(['types','localization','descriptionValues','descriptionReferences','passiveEffects',
   'triggerTips','statusConsumption','statusCountUnit','effectValue','damageTrace','epHold','relicRules',
-  'cardTactics','reactions','reactionLayout','gameText','tipTerms','cardDescription','Combatants','enemySprites','statusRuntime','conditions','comboRules','statusRestrictions','intentTips','intentPools','soundEffects','effectBuilders']);
+  'cardTactics','reactions','reactionOverrides','reactionLayout','gameText','tipTerms','cardDescription','Combatants','enemySprites','statusRuntime','conditions','comboRules','statusRestrictions','intentTips','intentPools','soundEffects','effectBuilders']);
 function implementation(root,name) {
   const file=path.join(root,'src',['cardCategories','intentPools','soundEffects','effectBuilders','statuses'].includes(name)?'data':'models',name+'.ts');
   const stamp=fs.statSync(file).mtimeMs;
@@ -96,6 +96,10 @@ export function renderer(program,root,group,entry,node) {
     const name=path.basename(id);
     if(id.startsWith('../data/')&&Object.hasOwn(sources,name))return sources[name];
     if(modules.has(name))return modules.get(name);
+    if(id==='../data/reactionPlacement.json'||id==='../data/reactionRules.json'){
+      const file=path.join(root,'src/data',name);
+      return {default:JSON.parse(program.getSourceFile(file)?.text??fs.readFileSync(file,'utf8'))};
+    }
     if(!permitted.has(name))throw Error('未対応のプレビュー依存先 '+name);
     const mod={};modules.set(name,mod);
     implementation(root,name)(mod,load);

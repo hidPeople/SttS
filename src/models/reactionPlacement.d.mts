@@ -19,3 +19,5 @@ export type JoinHint = {anchor:true} | {chance:JoinChance; pair?:Size};
 export function pick(cue:Cue,size:Size,guards:Guard[],s:Placement,others:Box[],prior:Point|null,exclude:Box|null,masks:Box[],hint?:JoinHint):Point|null;
 export function positionAt(path:Path,time:number,duration:number):Point|undefined;
 export function speakerPlan(path:Path,poses:{at:number;guard:Guard}[],duration:number,scale:number,visibleAt:number):{aim:ReactionAim;hideAt:number}|undefined;
+
+export function hoverBounds(art:unknown):Box|null;

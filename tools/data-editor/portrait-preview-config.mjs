@@ -129,6 +129,7 @@ export function portraitPreviewConfig(program, root) {
     const [hpX,hpY]=args(call('createHud','this.createHudBars'),0,2);
     const faintOffset=value(find(method('playerVisualY'),ts.isConditionalExpression).whenTrue,bindings);
     const handPose=find(source('src/ui/cardMotion.ts'),n=>ts.isFunctionDeclaration(n)&&n.name?.text==='handPose');
+    const {handCenter,handGap,handMaxSpan}=variables(source('src/models/reactionGuards.ts'));
     const curve=value(find(handPose,n=>ts.isReturnStatement(n)).expression,{...bindings,offset:1});
     const clamp=find(handPose,n=>ts.isCallExpression(n));
     const bendRange=value(clamp.arguments[0].right,bindings);
@@ -142,7 +143,7 @@ export function portraitPreviewConfig(program, root) {
         hp:{x:hpX,y:hpY,width:bindings.BAR_WIDTH,height:bindings.BAR_HEIGHT},
         epOffset: value(find(method('createHudBars'),n=>ts.isVariableDeclaration(n)&&n.name.getText(scene)==='epY').initializer,{...bindings,y:0}),
         statuses:bindings.PLAYER_STATUS_HUD_LAYOUT,relics:bindings.RELIC_HUD_LAYOUT,icons:bindings.ICON_HUD_LAYOUT,
-        hand:{y:bindings.HAND_REST_Y,minX:bindings.HAND_MIN_X,maxX:bindings.HAND_MAX_X,centerX:bindings.HAND_CENTER_X,gap:bindings.HAND_CARD_GAP,width:bindings.CARD_WIDTH,height:bindings.CARD_HEIGHT,bendRange,bendY:curve.y-bindings.HAND_REST_Y,bendAngle:curve.angle},
+        hand:{y:bindings.HAND_REST_Y,minX:handCenter-handMaxSpan/2,maxX:handCenter+handMaxSpan/2,centerX:handCenter,gap:handGap,width:bindings.CARD_WIDTH,height:bindings.CARD_HEIGHT,bendRange,bendY:curve.y-bindings.HAND_REST_Y,bendAngle:curve.angle},
     };
     function check(o,at='配置') { for(const [k,v] of Object.entries(o)) {
         if(v===undefined||typeof v==='number'&&!Number.isFinite(v)) throw Error(`立ち絵プレビュー: ${at}.${k} を本体ソースから取得できません。portrait-preview-config.mjsの対応を確認してください。`);

@@ -1,5 +1,7 @@
 import type Phaser from 'phaser';
+// 正本はこのJSON。コンフィグツールの「吹き出し配置」で下書きを適用すると更新される。
 import settings from '../data/reactionPlacement.json';
+import { canJoin, batchDelay, lightArt, settleMs, frameMs } from '../models/reactionTuning.mjs';
 import { REACTION_SHAPES, REACTION_UI as ui } from '../data/reactions';
 import { handMasks, portraitBox } from '../models/reactionGuards';
 import { defeatReactionAlpha, type Reaction } from '../models/reactionLayout';
@@ -16,7 +18,7 @@ import { ignorePortraitHoverOcclusion } from './portraitHover';
 declare const __PORTRAIT_RATIOS__:Record<string,number>;
 const ratios = typeof __PORTRAIT_RATIOS__ === 'undefined' ? {} : __PORTRAIT_RATIOS__;
 const config = settings.placement;
-const lead = 35;
+const lead = config.leadMs;
 // Sample a settled first half, even while the second half is still opening.
 const batchPreroll = 2600;
 const artWidth = 317;
@@ -34,7 +36,7 @@ type Cue = {
   frame?:Frame; speaker?:ReturnType<typeof speakerPlan>;
 };
 type Plane = { texture:Phaser.Textures.CanvasTexture; image:Phaser.GameObjects.Image; renderedAt:number; stillUntil:number };
-type Stage = { portrait?:string; vertical:boolean; hand:number; log:Box };
+type Stage = { portrait?:string; vertical:boolean; hand:number; hover?:Box|null; log:Box };
 
 type BatchLine = {line:Reaction; forecastIds:string[]; at:number};
 
@@ -115,6 +117,7 @@ export class AutomaticReactions {
     const stage = this.readStage(), old = this.stage;
     if (old && old.vertical !== stage.vertical) this.clear();
     if (old && this.current && old.portrait === stage.portrait && old.vertical === stage.vertical &&
+        (config.hoverPolicy!=='move' && config.hoverPolicy!=='new' || old.hover?.top===stage.hover?.top && old.hover?.left===stage.hover?.left && old.hover?.bottom===stage.hover?.bottom && old.hover?.right===stage.hover?.right) &&
         old.hand === stage.hand && old.log.top === stage.log.top && old.log.bottom === stage.log.bottom) return;
     this.stage = stage;
     this.options = writingPlacement({...config,logBox:stage.log},stage.vertical);
@@ -122,7 +125,7 @@ export class AutomaticReactions {
     this.current = this.guard(stage.portrait);
     if (!this.current) return;
     for (const cue of this.cues) {
-      if (cue.end-this.now < config.stillMs) continue;
+      if ((config.movement==='common' && config.hoverPolicy!=='move') || (config.movement==='forecast' && cue.end-this.now < config.stillMs)) continue;
       const prior = cue.path[cue.path.length-1]?.point;
       const next = this.place(cue,[],prior);
       if (next === prior) continue;
@@ -164,12 +167,14 @@ export class AutomaticReactions {
   private place(cue:Cue, forecast:Guard[], prior:Point|null, hint?:JoinHint) {
     const boxes:Box[] = [];
     if (cue.behind || !config.ignorePrevious) for (const other of this.cues) {
-      if (other.step === cue.step || other.behind !== cue.behind || other.end+180 <= this.now) continue;
+      if (other.step === cue.step || other.behind !== cue.behind || other.end+config.avoidExitMs <= this.now) continue;
       const p = other.path[other.path.length-1]?.point;
       if (p) boxes.push(rect(p,other.size.w,other.size.h));
     }
-    const find = (guards:Guard[]) => pick(cue,cue.size,guards,this.options,boxes,prior,null,this.masks,hint);
-    if (forecast.length) {
+    const exclude = !cue.behind && (config.hoverPolicy==='move' || config.hoverPolicy==='new' && !prior)
+      ? this.stage?.hover??null : null;
+    const find = (guards:Guard[]) => pick(cue,cue.size,guards,this.options,boxes,prior,exclude,this.masks,hint);
+    if (config.movement!=='follow' && forecast.length) {
       const point = find([this.current!,...forecast]);
       if (point) return point;
     }
@@ -180,12 +185,12 @@ export class AutomaticReactions {
     if (this.fading !== undefined) return;
     this.syncStage();
     if (!this.current) return;
-    if (config.behind && config.join && flash===0) {
+    if (config.behind && canJoin(config,0,true) && flash===0) {
       const prior=this.pending;
       this.pending=undefined;
       if(prior){
-        const link=prior.line.bubble===line.bubble ? {
-          line, delay:Math.max(90,Math.min(180,this.now-prior.at)), forecastIds
+        const link=prior.line.bubble===line.bubble && canJoin(config,this.now-prior.at,true) ? {
+          line, delay:batchDelay(config,this.now-prior.at), forecastIds
         } : undefined;
         if(this.placeLine(prior.line,0,prior.forecastIds,false,link))return;
       }
@@ -206,11 +211,11 @@ export class AutomaticReactions {
     const end = config.life === 'seconds' ? start+config.hold : Infinity;
     const behind = config.behind && flash===0;
     // This is the logical count, independent of Ctrl and click-to-skip.
-    const light = flash!==null && flash<=2 && (!initial || behind);
+    const light = lightArt(config,flash,initial,behind);
     // Separate from the combat PRNG. Rebuilding the art never rerolls its details.
     const step = {line,seed:Math.imul(++this.serial,0x9e3779b1)>>>0,f:{flash}};
     const last = this.cues[this.cues.length-1];
-    const join = !behind && config.join && last && !last.link && last.end>start &&
+    const join = !behind && last && canJoin(config,start-last.start,false,last.step.f.flash,flash) && !last.link && last.end>start &&
       last.behind===behind && last.step.line.bubble===line.bubble;
     const build = (prev?:Cue, next?:typeof planned) => {
       // A link keeps full quality if either half is an early reaction.
@@ -228,7 +233,7 @@ export class AutomaticReactions {
       const prior = origin ? {x:origin.x-dx,y:origin.y-dy} : null;
       let hint:JoinHint|undefined;
       if(prev)hint={anchor:true};
-      else if(!behind && config.join){
+      else if(!behind && config.predictJoin && canJoin(config,0,false,flash,1)){
         hint={chance};
         if(chance!=='none'){
           // Estimate with the same text length and fitted scale. No extra
@@ -301,10 +306,10 @@ export class AutomaticReactions {
       if (this.now<plane.stillUntil) continue;
       const {texture,image}=plane;
       const c = texture.context;
-      const busy=behind && this.cues.length>=4;
+      const busy=behind && this.cues.length>=config.busyCount;
       // Bound full texture uploads during bursts, but keep the clock and
       // lifetime on the battle timeline. Never replay missed frames.
-      if (busy && this.now-plane.renderedAt<1000/30-.1 && this.cues.some(c=>c.behind)) continue;
+      if (busy && this.now-plane.renderedAt<1000/config.batchFps-.1 && this.cues.some(c=>c.behind)) continue;
       plane.renderedAt=this.now;
       let stillUntil=Infinity;
       let visible = false;
@@ -339,8 +344,8 @@ export class AutomaticReactions {
           // its second lobe without making the first one reappear.
           const age=this.now-cue.joinAt;
           const single=behind && !cue.link;
-          const settle=behind ? (single?0:lead+290) : lead+Math.max(1200,g.duration);
-          const interval=1000/(behind?15:age<lead+350?30:12);
+          const settle=settleMs(config,behind,single,g.duration);
+          const interval=frameMs(config,behind,age);
           const offset=(cue.step.seed/4294967296)*interval;
           const next=(Math.floor((frame.painted+offset)/interval)+1)*interval-offset;
           if (frame.painted===-Infinity || (age>=0 && frame.painted<cue.joinAt+settle &&
@@ -351,7 +356,7 @@ export class AutomaticReactions {
             frame.painted=this.now;
           }
           // Animate the cached bitmap, including its text, on the combat clock.
-          const t=behind?Math.min(1,(ms-art.wait)/Math.min(180,cue.link?cue.joinAt-cue.start:180)):1;
+          const t=behind?Math.min(1,(ms-art.wait)/Math.min(config.batchRiseMs,cue.link?cue.joinAt-cue.start:config.batchRiseMs)):1;
           const moving=cue.path.length>1 && this.now<cue.path[cue.path.length-1].at+config.moveMs;
           stillUntil=Math.min(stillUntil,t<1 || moving || frame.painted<cue.joinAt+settle ? this.now : cue.end);
           const zoom=1-.32*(1-t)**3+.045*Math.sin(Math.PI*t);

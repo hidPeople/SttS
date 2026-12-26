@@ -119,7 +119,7 @@
     "ReactionBubble": "export type ReactionBubble = 'cloud' | 'wing' | 'milk' | 'heart' | 'honey' | 'memo' | 'pant' | 'dizzy' | 'pulse' | 'splash' | 'avalanche' | 'breach' | 'overload' | 'rupture' | 'bleed' | 'nectar' | 'burst' | 'gasp';",
     "ReactionFlag": "export type ReactionFlag = PlayerState | EnemyTrait | CardCategory | 'DesperateToCum' | 'Frustrated' | 'MultipleOrgasmsTorture' | 'sameCardName' | 'selfOnly' | 'orgasmCrisis' | 'edgingAddiction' | 'held' | 'willPeak' | 'enemyHp' | 'enemyEp' | 'selfEp' | 'hold' | 'escape' | 'charm' | 'energy' | 'paidAftershocks' | 'peakedThisTurn' | 'cravingLock' | 'boundLock' | 'mouthLock' | 'connectionLock' | 'arousalLock';",
     "ReactionTable": "export type ReactionTable = 'heldSelf' | 'idle' | 'portrait' | 'blocked' | 'exhaustion' | 'craving' | 'remedy' | 'escape' | 'focus' | 'damage' | 'enemyEp' | 'bothEp' | 'selfEp' | 'hold' | 'utility' | 'physiology' | 'charm';",
-    "ReactionQuote": "export type ReactionQuote = string | { en: string; ja: string; cry?: ReactionCry | 'normal' };",
+    "ReactionQuote": "export type ReactionQuote = string | { en: string; ja: string; bubble?: ReactionBubble; cry?: ReactionCry | 'normal' };",
     "ReactionRule": "export interface ReactionRule { pool?: string; // 同じ抽選グループの一致行をまとめる cry?: ReactionCry; // しっぽを付けない輪郭 link?: LocalizedText; // 同じ枠を連結する続きの台詞 when?: ReactionFlag[]; conditions?: ConditionDefinition[]; bubble: ReactionBubble; quotes: ReactionQuote[]; gagged?: ReactionQuote[]; }",
     "ReactionRoute": "export interface ReactionRoute { when: ReactionFlag[]; tables: ReactionTable[]; }",
     "ReactionCry": "export type ReactionCry = 'sharp' | 'twitch' | 'double' | 'loose' | 'lean' | 'waist';",

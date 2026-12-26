@@ -198,6 +198,10 @@
 | --- | --- | --- | --- |
 | <code>acting</code> | 任意 | <code>QuoteActing[]</code> |  |
 | <code>epOutcome</code> | 任意 | <code>'peak' &#124; 'below'</code> | 未指定は両方で使う |
+| <code>holdApproach</code> | 任意 | <code>オブジェクト（下位項目参照）</code> |  |
+| <code>holdApproach.acting</code> | 親を設定時必須 | <code>QuoteActing[]</code> |  |
+| <code>holdApproach.only</code> | 任意 | <code>boolean</code> |  |
+| <code>holdApproach.fallback</code> | 任意 | <code>boolean</code> |  |
 | <code>bubble</code> | 任意 | <code>ReactionBubble</code> | カードホバー・立ち絵タッチの枠。引用符は台詞、丸括弧は思考。 |
 | <code>cry</code> | 任意 | <code>ReactionCry</code> |  |
 | <code>link</code> | 任意 | <code>LocalizedText</code> |  |
@@ -263,9 +267,9 @@
 
 定義: [src/models/types.ts](../../src/models/types.ts) ／ [使い方](editor.md)
 
-関連する型: [ReactionCry](reference-types.md#reactioncry)
+関連する型: [ReactionBubble](reference-types.md#reactionbubble) / [ReactionCry](reference-types.md#reactioncry)
 
-<code>string &#124; { en: string; ja: string; cry?: ReactionCry &#124; 'normal'; }</code>
+<code>string &#124; { en: string; ja: string; bubble?: ReactionBubble; cry?: ReactionCry &#124; 'normal'; }</code>
 
 ## ReactionRule
 

@@ -1,6 +1,6 @@
 import {sample,cardRun,timeline,cueList,variants,defeatPlayback} from './timing.mjs';
 import {REACTION_UI} from '../../src/data/reactions.ts';
-import {storageKey,placementPatch,savePlacements,restorePlacements} from './placement-settings.mjs';
+import {studioPlacements,studioPlacementPatch,storageKey,placementPatch,savePlacements,restorePlacements} from './placement-settings.mjs';
 import {loadStage,sceneMotion,paintStage,panel,preparePortraits} from './stage.mjs';
 import {reactionStyles as styles,cryNames} from '../data-editor/public/reaction-labels.js';
 import {bands} from './rules.mjs';
@@ -12,12 +12,14 @@ const scene=document.createElement('canvas');scene.width=1920;scene.height=1080;
 const ctx=scene.getContext('2d');
 const audio=new Audio();
 let snapshot;
-try{snapshot=localStorage.getItem(storageKey)}catch{saveStatus('保存不可・JSON出力推奨',true)}
-const {settings,active:initial}=restorePlacements(snapshot);
+import { switches,tuningFields } from '../../src/models/reactionTuning.mjs';
+const host=__STUDIO__?window.frameElement.reactionStudio:null;
+if(!__STUDIO__)try{snapshot=localStorage.getItem(storageKey)}catch{saveStatus('保存不可・JSON出力推奨',true)}
+const {settings,active:initial}=__STUDIO__?studioPlacements(host):restorePlacements(snapshot);
 const option=(dest,name,value)=>$(dest).add(new Option(name,value));
 bands.slice(1).forEach((label,i)=>option('rank',(i+1)+'　'+label,i+1));
 $('rank').value=5;
-option('trial','自動・本体用JSON','');
+option('trial',__STUDIO__?'自動・吹き出しルール':'自動・本体用JSON','');
 for(const [id,name] of Object.entries(styles))option('trial',name,id);
 option('portrait','自動・プロローグ','');
 for(const name of poses)option('portrait',name.replace('Succubus_',''),name);
@@ -25,7 +27,7 @@ option('voice','なし・標準の点滅','');
 voices.forEach(({name,index},i)=>option('voice',name.replace('.mp3','')+'　#'+index,i));
 const defaultVoice=voices.findIndex(v=>v.name.startsWith('47_')&&v.climax.start-v.start>1100);
 if(defaultVoice>=0)$('voice').value=defaultVoice;
-option('other','単独で表示','');
+option('other',__STUDIO__?'編集中のみ':'単独で表示','');
 const knobs=[['x','位置 X',100,660,1,'px'],['y','位置 Y',140,485,1,'px'],['jitter','位置の揺らぎ',0,85,1,'px'],['scale','大きさ',65,145,1,'%'],
   ['hold','表示時間',300,3000,10,'ms'],['delay','絶頂の遅延',-300,700,10,'ms'],['gap','左右の間隔',80,290,1,'px']];
 const descriptions=['次が出るときに、前の吹き出しを閉じます。','2か所を交互に使い、前の台詞を残します。','前の台詞が残っていて同じ枠が続くと、先の輪郭で2つまで連結します。違う枠は交代します。'];
@@ -36,13 +38,15 @@ const seconds=t=>(t/1000).toFixed(2)+'s';
 const err=message=>$('error').textContent=message;
 const regularCardHint=$('cardHint').textContent;
 let saveTimer,lastAuto=initial;
+if(__STUDIO__)host.connect(()=>studioPlacementPatch(settings[active]));
 function saveStatus(text,warn=false){
   $('saveStatus').textContent=text;
   $('saveStatus').classList.toggle('warn',warn);
 }
 function save(){
   clearTimeout(saveTimer);saveTimer=undefined;
-  try{
+  if(__STUDIO__)host.changed();
+  else try{
     localStorage.setItem(storageKey,savePlacements(settings,lastAuto));
     saveStatus('自動保存済み');
   }catch{saveStatus('保存不可・JSON出力推奨',true)}
@@ -50,7 +54,8 @@ function save(){
 function updateSetting(key,value,dragging=false){
   settings[active][key]=value;
   if(settings[active].type==='auto'){
-    if(dragging){
+    if(__STUDIO__)host.changed();
+    else if(dragging){
       if(!saveTimer)saveStatus('保存中');
       clearTimeout(saveTimer);saveTimer=setTimeout(save,200);
     }else save();
@@ -59,7 +64,7 @@ function updateSetting(key,value,dragging=false){
   else rebuildCues(active);
 }
 window.addEventListener('pagehide',()=>{if(saveTimer)save()});
-$('exportPlacement').onclick=()=>{
+if(!__STUDIO__)$('exportPlacement').onclick=()=>{
   const patch=placementPatch(settings,active);
   const link=document.createElement('a');
   link.href=URL.createObjectURL(new Blob([JSON.stringify(patch,null,2)+'\n'],{type:'application/json'}));
@@ -69,10 +74,9 @@ $('exportPlacement').onclick=()=>{
 };
 function rebuildCues(changed){
   if(!track||loading)return;
-  if(changed!=null)cues[changed]=cueList(track.events,settings[changed]);
-  else cues=settings.map(s=>cueList(track.events,s));
-  track.originalTotal??=track.total;
   const visible=[active,...($('other').value===''?[]:[+$('other').value])];
+  for(const i of visible)if(changed==null||i===changed)cues[i]=cueList(track.events,settings[i]);
+  track.originalTotal??=track.total;
   track.total=track.fixed?track.originalTotal:Math.max(track.originalTotal,...visible.flatMap(i=>cues[i].map(c=>Number.isFinite(c.end)?c.end+250:(c.joinAt??c.start)+2300)));
   $('scrub').max=Math.ceil(track.total);
   $('rail').style.paddingLeft=(track.events[0].start/track.total*100)+'%';
@@ -101,14 +105,14 @@ function variantName(s){
   return s.name+{common:'（全立ち絵で共通）',follow:'（立ち絵と重なったら移動）',forecast:'（処理ごとに先読み）'}[s.movement];
 }
 function refreshNames(){
-  for(const el of document.querySelectorAll('#tabs button, #other option')){
+  if(!__STUDIO__)for(const el of document.querySelectorAll('#tabs button, #other option')){
     if(el.value!==''&&settings[+el.value].type==='auto')el.textContent=variantName(settings[+el.value]);
   }
   $('editing').textContent=variantName(settings[active]);
   panels[0].querySelector('figcaption').textContent=variantName(settings[active]);
   panels[1].querySelector('figcaption').textContent=$('other').value===''?'':variantName(settings[+$('other').value]);
 }
-const placementCheckboxes=['join','behind','behindUsesSpill','behindSameRight','behindIgnoreLog','ignorePrevious'];
+const placementCheckboxes=[...switches,'join','behind','behindUsesSpill','behindSameRight','behindIgnoreLog','ignorePrevious'];
 function showBodyControls(){
   if(settings[active].type!=='auto')return;
   const vertical=$('vertical').checked;
@@ -119,11 +123,13 @@ function showBodyControls(){
 }
 function edit(){
   const s=settings[active],auto=s.type==='auto';
-  if(auto)$('exportPlacement').textContent=(active===3?'Ⅰ':'Ⅱ')+' の本体用JSONを出力';
+  if(!__STUDIO__&&auto)$('exportPlacement').textContent=(active===3?'Ⅰ':'Ⅱ')+' の本体用JSONを出力';
   $('sync').value=s.after?'end':'start';
   refreshNames();
-  $('about').textContent=auto?'Ⅰ・Ⅱは別々に調整できます。位置の抽選と台詞は同じ条件で比較します。':descriptions[active];
-  $('auto').hidden=$('copy').hidden=!auto;
+  $('about').textContent=__STUDIO__?'「本体と並べて比較」では同じ台詞・立ち絵・抽選値で配置と表示設定の差を確認できます。':
+    auto?'Ⅰ・Ⅱは別々に調整できます。位置の抽選と台詞は同じ条件で比較します。':descriptions[active];
+  $('auto').hidden=!auto;
+  if(!__STUDIO__)$('copy').hidden=!auto;
   sliders('knobs',knobs.filter(([id])=>auto?id==='delay':id!=='gap'||active===1));
   if(!auto)return;
   for(const key of placementCheckboxes)$(key).checked=s[key];
@@ -140,6 +146,9 @@ function edit(){
   const travel=s.movement!=='common'||s.hoverPolicy==='move'?[['moveMs','移動時間',0,600,10,'ms']]:[];
   if(s.movement==='forecast')travel.push(['stillMs','移動の下限',0,1500,50,'ms']);
   sliders('travel',travel);
+  sliders('joinControls',tuningFields.slice(0,6));
+  sliders('times',tuningFields.slice(6,11));
+  sliders('quality',tuningFields.slice(11));
   $('split').value=s.split?'split':'whole';
   $('horizontalBody').value=s.horizontalBody;
   showBodyControls();
@@ -155,7 +164,7 @@ for(const key of [...placementCheckboxes,'life','movement','hoverPolicy','horizo
   edit();
 };
 $('split').onchange=()=>updateSetting('split',$('split').value==='split');
-$('copy').onclick=()=>{
+if(!__STUDIO__)$('copy').onclick=()=>{
   const target=active===3?4:3;
   settings[target]={...settings[active],name:variants[target].name};
   save();
@@ -179,7 +188,8 @@ function compare(){
   refreshNames();
   rebuildCues();
 }
-for(const i of [3,4,0,1,2]){
+if(__STUDIO__)option('other','本体と並べて比較',1);
+else for(const i of [3,4,0,1,2]){
   const name=variantName(settings[i]);
   if(i===0){
     const label=document.createElement('span');label.className='divider';label.textContent='レガシー';$('tabs').append(label);
@@ -384,7 +394,10 @@ $('batch').onclick=async()=>{
   if(first&&!loading){seek(Math.max(0,first.start-500));play(true)}
 };
 $('reset').onclick=()=>{
-  settings[active]={...variants[active]};
+  if(__STUDIO__){
+    if(!confirm('編集中の配置と表示設定をすべて本体の値に戻しますか？'))return;
+    settings[active]={...structuredClone(settings[1]),name:'編集中'};
+  }else settings[active]={...variants[active]};
   if(settings[active].type==='auto')save();
   edit();rebuildCues();
 };
@@ -439,6 +452,7 @@ window.addEventListener('blur',()=>{ctrl=false;play(false)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)play(false)});
 async function init(){
   await loadStage();
-  choose(initial);ready=true;await rebuild();
+  if(__STUDIO__){edit();compare()}else choose(initial);
+  ready=true;await rebuild();
 }
 init().catch(e=>{err('読み込みに失敗しました。'+e.message);console.error(e)});

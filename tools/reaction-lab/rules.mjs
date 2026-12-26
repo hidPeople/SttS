@@ -84,21 +84,24 @@ function validCondition([field,op,value]){
   return value.length>0&&new Set(value).size===value.length&&value.every(v=>
     typeof def==='number'?Number.isInteger(v)&&v>=0&&v<=def:def.includes(v));
 }
-export function valid(s,styles,cry){
+export function validPlan(p,styles,cry){
   const validRank=r=>Array.isArray(r)&&new Set(r).size===r.length&&r.every(b=>Object.hasOwn(styles,b));
   const levels=(p,k)=>{
     const buckets=p.levels?.[k],ops=p.bounds?.[k];
     return Array.isArray(buckets)&&buckets.length===(k==='peak'?peakLabels.length:7)&&buckets.every(validRank)
       &&Array.isArray(ops)&&ops.length===buckets.length&&ops.every(op=>op==='>='||op==='<=');
   };
+  return (p.special==null||typeof p.special==='object'&&!Array.isArray(p.special)&&Object.values(p.special).every(x=>Object.hasOwn(styles,x.bubble)&&Object.hasOwn(cry,x.cry)))&&
+      [0,1,2,3].includes(p.kind)&&typeof p.name==='string'&&validRank(p.ep)&&validRank(p.peak)&&levels(p,"ep")&&levels(p,"peak")&&['contour','style'].every(k=>
+      Array.isArray(p[k])&&p[k].every(r=>typeof r.name==='string'&&typeof r.enabled==='boolean'&&Object.hasOwn(k==='style'?styles:cry,r.out)
+        &&Array.isArray(r.when)&&r.when.every(validCondition)));
+}
+export function valid(s,styles,cry){
   const index=i=>Number.isInteger(i)&&!!s.plans[i];
   return Array.isArray(s?.plans)&&s.plans.length>=2&&index(s.index)&&index(s.other)&&s.index!==s.other&&
     (Array.isArray(s.scene)?s.scene.every(x=>fields.scenario[1].includes(x)):fields.scenario[1].includes(s.scene))
     &&[s.triggerBand,s.reviewBand].every(n=>n==null||Number.isInteger(n)&&n>=1&&n<=7)
-    &&s.plans.every(p=>(p.special==null||typeof p.special==='object'&&!Array.isArray(p.special)&&Object.values(p.special).every(x=>Object.hasOwn(styles,x.bubble)&&Object.hasOwn(cry,x.cry)))&&
-      [0,1,2,3].includes(p.kind)&&typeof p.name==='string'&&validRank(p.ep)&&validRank(p.peak)&&levels(p,"ep")&&levels(p,"peak")&&['contour','style'].every(k=>
-      Array.isArray(p[k])&&p[k].every(r=>typeof r.name==='string'&&typeof r.enabled==='boolean'&&Object.hasOwn(k==='style'?styles:cry,r.out)
-        &&Array.isArray(r.when)&&r.when.every(validCondition))));
+    &&s.plans.every(p=>validPlan(p,styles,cry));
 }
 const mode=s=>['mode','=',s],state=s=>['state','=',s],event=s=>['event','=',s],word=s=>['contains','=',s];
 const min=(k,n)=>[k,'>=',n],max=(k,n)=>[k,'<=',n],low=n=>max('level',n),high=n=>min('level',n);
@@ -285,9 +288,9 @@ export function gamePatch({ep,peak,levels,bounds,contour,style,special={}},inven
   const byKey=new Map(inventory.map(r=>[r.fixed.key,r]));
   const overrides=Object.entries(special).map(([key,{bubble,cry}])=>{
     const row=byKey.get(key);
-    if(!row)throw Error('現在の定義にない専用枠があります。全案をJSON保存して確認してください。');
+    if(!row)throw Error('現在の定義にない専用枠があります。参照先の台詞と発生条件を確認してください。');
     const {file,scope,condition,text,gag,fixed}=row;
-    return {key,file,scope,condition,text,gag,original:{bubble:fixed.bubble,cry:fixed.cry},bubble,cry};
+    return {slot:row.slot,key,file,scope,condition,text,gag,original:{bubble:fixed.bubble,cry:fixed.cry},bubble,cry};
   });
   const multiple=[...style,...contour].some(rule=>rule.when.some(([, ,v])=>Array.isArray(v)));
   const extended=style.some((rule,i)=>sameConditions(rule,style[i-1]))||
@@ -303,4 +306,24 @@ export function importPatch(raw,state,inventory){
   const imported={name:'本体用JSON',kind:0,ep,peak,levels,bounds,style,contour,
     special:Object.fromEntries(overrides.map(({key,bubble,cry})=>[key,{bubble,cry}]))};
   return {...state,plans:[...state.plans,imported],other:state.index,index:state.plans.length};
+}
+
+// The editor owns one mutable ruleset. Keep a separate snapshot for comparison,
+// including when both bindings initially point at the same JSON.
+export function studioRules({applied,initial,reportMissing},inventory){
+  const known=new Set(inventory.map(row=>row.fixed.key));
+  const read=(raw,name)=>{
+    const patch=structuredClone(raw);
+    const missing=patch.overrides.filter(o=>!known.has(o.key));
+    if(missing.length){
+      if(name==='編集中')reportMissing(missing);
+      patch.overrides=patch.overrides.filter(o=>known.has(o.key));
+    }
+    const [plan]=importPatch(patch,{plans:[]},inventory).plans;
+    return {...plan,name};
+  };
+  return {plans:[read(initial,'編集中'),read(applied,'本体')],index:0,other:1,scene:'追加なし',autoRuleNames:true};
+}
+export function outputChanged({a,b}){
+  return a.cry!==b.cry||a.bubble!==b.bubble;
 }

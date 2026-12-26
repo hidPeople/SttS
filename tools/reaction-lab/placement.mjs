@@ -24,7 +24,7 @@ export function layout(cues,s,poses,sizes,hovers=[],hands=[]){
     for(const [i,cue] of cues.entries()){
       if(cue.start>=(changes[j+1]??Infinity)||cue.end+235<at)continue;
       const batch=cue.behind||cue.step.f?.flash===0;
-      const boxes=!batch&&s.ignorePrevious?[]:placed.filter(o=>o.behind===cue.behind&&o.end+180>cue.start);
+      const boxes=!batch&&s.ignorePrevious?[]:placed.filter(o=>o.behind===cue.behind&&o.end+s.avoidExitMs>cue.start);
       const path=paths[i],prior=path.at(-1)?.point;
       const size=sizes[i],start=Math.max(cue.start,at);
       const exclude=avoid&&!batch?hovers.find(h=>h.start<=start&&start<h.end)?.box:null;
@@ -34,7 +34,8 @@ export function layout(cues,s,poses,sizes,hovers=[],hands=[]){
       // Keep an already valid position. Look ahead only when choosing a new
       // position, and fall back to the current pose if no common space exists.
       const now=s.movement==='common'?guards:[pose.guard];
-      const find=zones=>pick(cue,size,zones,s,boxes,prior,exclude,masks);
+      const hint=!prior&&!cue.link&&cue.chance?{chance:cue.chance,pair:cue.pair}:undefined;
+      const find=zones=>pick(cue,size,zones,s,boxes,prior,exclude,masks,hint);
       let point;
       if(stay)point=prior;
       else if(forecast&&cue.lookUntil>start){

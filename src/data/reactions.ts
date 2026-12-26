@@ -1,3 +1,4 @@
+import { configureFixed } from '../models/reactionOverrides';
 import type { ReactionBubble, ReactionRoute, ReactionRule, ReactionTable } from '../models/types';
 import { text as l } from '../models/localization';
 
@@ -1180,3 +1181,5 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
     },
   ],
 };
+
+configureFixed({SILENT_REACTION:[SILENT_REACTION],NO_SPEECH:[NO_SPEECH],...REACTION_TABLES});

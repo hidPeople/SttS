@@ -117,7 +117,7 @@ export function paletteOrder(styles,saved){
 
 // Illustrate one complete countdown. Rank alone cannot determine the number of
 // peaks, so run through five single flashes and show two examples of the batch.
-export function sequence(rows,plans,rank,scenario,gag,trial='',random=Math.random,source='敵行動',batchCount=2,below=false){
+export function sequence(rows,plans,rank,scenario,gag,trial='',random=Math.random,source='敵行動',batchCount=2,below=false,includeReview=true){
   const stages=[['被快感',null,1750],['初回絶頂',null,1850],
     ...[4,3,2,1,1,1,1,1,...Array(batchCount).fill(0)].map(n=>['連続絶頂',n,n===0?980:950+155*n])];
   const start=player([...stateList(scenario),...(gag?['Gagged']:[])],source);
@@ -149,7 +149,7 @@ export function sequence(rows,plans,rank,scenario,gag,trial='',random=Math.rando
     const current=Array.isArray(scenario)||index>=5?person.states:scenario;
     const f=features(r,current,rank),draw=random();
     const [a,b]=plans.map(p=>classify(p,f,draw));
-    const cards=[{...a,cry:r.review??"normal"},a,b].map(o=>({bubble:trial||o.bubble,cry:o.cry}));
+    const cards=(includeReview?[{...a,cry:r.review??"normal"},a,b]:[a,b]).map(o=>({bubble:trial||o.bubble,cry:o.cry}));
     const step={r,f,cards,duration,at:elapsed,seed:Math.floor(random()*100000)};
     elapsed+=duration;
     return step;

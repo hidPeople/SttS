@@ -7,14 +7,14 @@ export function tabGroup(id){
     if(['portrait','characterPortraits','portraitFactors','portraitTouch','enemySprites','sprites'].includes(id))return 'images';
     if(['voice','bgm','soundEffects','voices','baseVoice'].includes(id))return 'audio';
     if(/ui$|Presentation$|Tips$|Appearance$|Text$/i.test(id))return 'ui';
-    if(['conversations','eventBattles','flavorCatalog','reactions'].includes(id))return 'story';
+    if(['conversations','eventBattles','flavorCatalog','reactions','reactionRules','reactionPlacement'].includes(id))return 'story';
     return 'rules';
 }
 export function orderedTabs(files,{favorites=[],order=[]}={}){
     const priority=new Map(order.map((k,i)=>[k,i]));
     const tabs=[];
     for(const f of files){
-        const id=f.file.split('/').at(-1).replace(/\.ts$/,'');
+        const id=f.file.split('/').at(-1).replace(/\.(?:ts|json)$/,'');
         tabs.push({...f,id});
         if(extra[id])tabs.push({id:extra[id]});
     }

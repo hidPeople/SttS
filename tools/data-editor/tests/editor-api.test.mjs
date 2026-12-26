@@ -35,6 +35,8 @@ test('portrait numeric saves, explicit validation and no-build apply work throug
     for(const name of ['crayon-strokes.json','end-turn-brush.json','crayon-coverage.webp','menu-paper.webp'])
         await fs.copyFile(path.join(repo,'assets/ui',name),path.join(root,'assets/ui',name));
     await fs.mkdir(tool, { recursive: true });
+    // The editor imports the study builder without regenerating the standalone HTML.
+    await fs.cp(path.join(repo,'tools/reaction-lab'),path.join(root,'tools/reaction-lab'),{recursive:true});
     await fs.mkdir(path.join(root,'docs'),{recursive:true});
     const promptFile=path.join(root,'docs/illustration-prompts.md');
     await fs.writeFile(promptFile,'## 通常カード\n\n## プロローグ専用カード\n\n## 通常イベントスチル\n\n## プロローグイベントスチル\n');

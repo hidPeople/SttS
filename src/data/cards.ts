@@ -1,3 +1,4 @@
+import { configureFlavors } from '../models/reactionOverrides';
 import { FLAVOR_EVENTS, type CardDefinition } from '../models/types';
 import { text as l } from '../models/localization';
 import { condition, defineCard, defineCardRegistry, effect } from './effectBuilders';
@@ -3303,3 +3304,5 @@ export const CARD_DEFINITIONS: Record<string, CardDefinition> = defineCardRegist
 export function createDeckDefinitions(cardIds: string[]): CardDefinition[] {
   return cardIds.map((id) => CARD_DEFINITIONS[id]);
 }
+
+configureFlavors(undefined,CARD_DEFINITIONS);

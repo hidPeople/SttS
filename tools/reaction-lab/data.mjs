@@ -18,12 +18,28 @@ export const layoutConstants={name:'layout-constants',setup(ctx){
       (key==='CARD_HEIGHT'&&s.startsWith('export const CARD_WIDTH '))).join('\n')
   }));
 }};
-const parse=file=>ts.createSourceFile(file,read('src/data/'+file),ts.ScriptTarget.Latest,true);
+const parse=(file,sources={})=>ts.createSourceFile(file,sources["src/data/"+file]??read('src/data/'+file),ts.ScriptTarget.Latest,true);
 const prop=(obj,key)=>obj?.properties?.find(p=>p.name?.text===key)?.initializer;
 const definition=(source,key)=>source.statements.flatMap(s=>s.declarationList?.declarations??[]).find(d=>d.name.text===key).initializer;
 const lineOf=node=>node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line+1;
 const ja=node=>node?.arguments?.[1]?.text??prop(node,'ja')?.text;
-export const stateNames=()=>Object.fromEntries(definition(parse('playerStates.ts'),'PLAYER_STATE_CONDITIONS').properties.map(p=>
+// The editor may preview unsaved geometry, but draft TypeScript must never execute.
+export function reactionAppearance(sources){
+  const source=parse('reactions.ts',sources);
+  function literal(node){
+    if(ts.isAsExpression(node)||ts.isParenthesizedExpression(node)||ts.isSatisfiesExpression(node))return literal(node.expression);
+    if(ts.isStringLiteralLike(node))return node.text;
+    if(ts.isNumericLiteral(node))return Number(node.text);
+    if(node.kind===ts.SyntaxKind.TrueKeyword)return true;
+    if(node.kind===ts.SyntaxKind.FalseKeyword)return false;
+    if(ts.isPrefixUnaryExpression(node)&&node.operator===ts.SyntaxKind.MinusToken)return -literal(node.operand);
+    if(ts.isArrayLiteralExpression(node))return node.elements.map(literal);
+    if(ts.isObjectLiteralExpression(node))return Object.fromEntries(node.properties.map(p=>[p.name.text,literal(p.initializer)]));
+    throw Error('吹き出し形状の値を読み取れません。'+node.getText(source));
+  }
+  return ['REACTION_UI','REACTION_SHAPES'].map(k=>'export const '+k+'='+JSON.stringify(literal(definition(source,k)))+';').join('\n');
+}
+export const stateNames=(sources={})=>Object.fromEntries(definition(parse('playerStates.ts',sources),'PLAYER_STATE_CONDITIONS').properties.map(p=>
   [p.name.text,ja(prop(p.initializer.expression??p.initializer,'name'))]));
 function checks(nodes){
   return nodes.map(c=>{
@@ -42,8 +58,8 @@ const groupLabels={PlayerOrgasmFatalQuote:'HP0直前',SILENT_REACTION:'HP0後・
   escape:'脱出',focus:'集中',damage:'ダメージ',enemyEp:'敵の快感値',bothEp:'双方の快感値',heldSelf:'我慢値あり',
   selfEp:'自身の快感値',hold:'イキ我慢',utility:'補助',physiology:'生理',charm:'誘惑'};
 // Resolve overrides by definition, conditions and text. Adding unrelated lines must not shift the keys.
-export function dedicated(){
-  const list=[],seen=new Map();
+export function dedicated(sources={}){
+  const list=[],seen=new Map(),slots=new Map();
   function add(node,scope,condition,text,bubble,cry='normal',gag=false,requirement=''){
     if(!text||!scope||!bubble)throw Error('Unknown fixed reaction at '+lineOf(node));
     const file=node.getSourceFile().fileName;
@@ -52,9 +68,11 @@ export function dedicated(){
     seen.set(hash,n+1);
     const key=scope+'-'+hash+(n?'-'+n:'');
     const category=groupLabels[scope]??scope;
-    list.push({file,scope,category,condition,requirement,id:50000+list.length,row:lineOf(node),text,gag,event:category,state:'一般',fixed:{key,bubble,cry}});
+    const group=JSON.stringify([file,scope,text]),slot=slots.get(group)??0;
+    slots.set(group,slot+1);
+    list.push({slot,file,scope,category,condition,requirement,id:50000+list.length,row:lineOf(node),text,gag,event:category,state:'一般',fixed:{key,bubble,cry}});
   }
-  const reactions=parse('reactions.ts');
+  const reactions=parse('reactions.ts',sources);
   function collect(rule,scope){
     const when=prop(rule,'when')?.elements.map(x=>x.text)??[];
     for(const kind of ['quotes','gagged'])for(const q of prop(rule,kind)?.elements??[]){
@@ -87,16 +105,16 @@ export function dedicated(){
       }
       ts.forEachChild(node,child=>visit(child,scope,conditions));
     }
-    visit(parse(file),'',[]);
+    visit(parse(file,sources),'',[]);
   }
   return list;
 }
 
 // Review headings are labels only. Resolve the old links by event, text and occurrence,
 // and reject ambiguous edits instead of relying on an offset in the TypeScript file.
-export function dataset(special=dedicated()){
+export function dataset(special=dedicated(),sources={},editor=false){
   const approaches=[];
-  const source=ts.createSourceFile('flavorCatalog.ts',read('src/data/flavorCatalog.ts'),ts.ScriptTarget.Latest,true);
+  const source=ts.createSourceFile('flavorCatalog.ts',sources['src/data/flavorCatalog.ts']??read('src/data/flavorCatalog.ts'),ts.ScriptTarget.Latest,true);
   const table=source.statements.flatMap(s=>s.declarationList?.declarations??[]).find(d=>d.name.text==='GLOBAL_FLAVORS').initializer;
   const prop=(obj,key)=>obj.properties.find(p=>p.name.text===key)?.initializer;
   const rows=[];
@@ -172,6 +190,8 @@ export function dataset(special=dedicated()){
       }
     }
   }
+  // Editor rows follow the live definitions, independent of the historical review.
+  if(editor)return rows.concat(approaches).map((r,i)=>({...r,id:i+1}));
   const queue=new Map();
   let label;
   for(const line of read('docs/outputs/reaction-cry-review.md').split('## 参考　被快感と絶頂のログ')[1].split(/\r?\n/)){
@@ -189,7 +209,7 @@ export function dataset(special=dedicated()){
     if(!list?.length||!list[0].review||list.some(i=>i.review!==list[0].review))throw Error('Review mismatch at '+r.row);
     Object.assign(r,list.sort((a,b)=>a.id-b.id).shift());
   }
-  if(rows.filter(r=>r.review).length!==283||new Set(rows.map(r=>r.id)).size!==rows.length||[...queue.values()].some(q=>q.length))throw Error('Expected 283 reviewed definitions');
+  if((rows.filter(r=>r.review).length!==283||new Set(rows.map(r=>r.id)).size!==rows.length||[...queue.values()].some(q=>q.length)))throw Error('Expected 283 reviewed definitions');
   // Keep the original review IDs intact. A reused line has a separate registration for this phase.
   return rows.concat(approaches.map((r,i)=>({...r,id:20000+i})));
 }

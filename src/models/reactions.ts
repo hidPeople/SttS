@@ -122,7 +122,7 @@ export function reactionOptions(ctx: BattleEventContext, request: ReactionInput)
     return permitted(selected.flatMap(rule => {
       const explicit = rule.gagged || rule.when?.includes('Gagged');
       const lines = muted && rule.gagged ? rule.gagged : rule.quotes;
-      return lines.map(t => format(render(rule.bubble, t), rule, t)).filter(r => !muted || explicit || !r.speech);
+      return lines.map(t => format(render(typeof t==="object"?t.bubble??rule.bubble:rule.bubble, t), rule, t)).filter(r => !muted || explicit || !r.speech);
     }));
   }
   return single(NO_SPEECH);

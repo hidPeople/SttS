@@ -16,7 +16,7 @@
 
 ## 戦闘の吹き出し
 
-被快感・絶頂ログ用の枠と輪郭は、研究室の本体用JSON（`src/data/reactionRules.json`）を入力とし、`src/models/reactionRules.ts` で研究室と同じ条件を評価する。BattleScene は通常の口上抽選後に quoteReaction.ts へ判定を渡し、シーンの player-quote-reaction イベントで通知する。抽選値の小数部分を再利用して戦闘乱数の消費は増やさない。従来の専用枠、カード、タッチの表示経路は独立している。JSONの編集・同期は研究室と戦闘再生で扱い、通常のデータ編集フォームや下書きの対象には含めない。
+被快感・絶頂ログ用の枠と輪郭は、研究室の本体用JSON（`src/data/reactionRules.json`）を入力とし、`src/models/reactionRules.ts` で研究室と同じ条件を評価する。BattleScene は通常の口上抽選後に quoteReaction.ts へ判定を渡し、シーンの player-quote-reaction イベントで通知する。抽選値の小数部分を再利用して戦闘乱数の消費は増やさない。従来の専用枠、カード、タッチの表示経路は独立している。JSONの編集・同期は吹き出しルールと吹き出し配置の専用フォームから共通の下書きへ渡す。
 
 自動配置は `src/data/reactionPlacement.json` を読み、`src/ui/automaticReactions.ts` が受信順に連結・移動・消去を管理する。立ち絵と手札の保護範囲は `src/models/reactionGuards.ts`、配置探索・移動・しっぽの向きは `src/models/reactionPlacement.mjs`、描画は reactionArt.ts を戦闘再生と共有する。再生ページでは全時刻を事前に計画できる。本体では現在の処理で選ばれ得る立ち絵を予測し、実際の切替時に再判定する。後続の同枠が届いてから連結し、配置できなければ単体で再探索する。一括処理の判定は演出上の点滅短縮に左右されない。
 
@@ -49,6 +49,10 @@ portraitTouch.ts でタッチ判定の候補と半径を共有し、吹き出し
 reaction-editor.js は reactions.ts の表示設定・経路・条件表を編集中のモデルから読み、同じノードへ変更を書き戻す。経路と表を相互参照し、構造変更には型から生成したフォームを使う。reactionLayout.ts の台詞・思考判定と reactionArt.ts の描画を本体と共有し、素材とフォントは初回に読み込む。見本の表示や再生だけでは下書きを変更しない。カード個別の card.hover は既存のフレーバー表を使い、行ごとの bubble と conditions も表示する。枠候補は ReactionBubble 型を正とし、翻訳のないキーはそのまま表示する。
 
 本体は BattleScene が通常のカード使用判定、対象、快感値予測、タッチのログを渡す。models/reactions.ts が表示候補を選び、ui/battleReactions.ts が切り替えと表示寿命を管理する。抽選は戦闘乱数から独立させる。ui/reactionArt.ts は本体が必要になった時だけ素材と文字を合成する。セーブには直近のエナジー消費が余韻によるものかを voiceTurn に保持し、表示中の吹き出しそのものは保存しない。
+
+自動リアクションの正本は `src/data/reactionRules.json` と `src/data/reactionPlacement.json`。前者は quoteReaction.ts と reactionOverrides.ts、後者は automaticReactions.ts と reactionLayout.ts が直接読み込む。専用枠は台詞のキーを定義と照合し、ファイル・イベントまたは表・日本語原文・同文中の位置で割り当てる。台詞の抽選順や戦闘乱数は変更しない。
+
+ツールではこの2ファイルに限って通常の下書き・競合検出・バックアップ・復元にJSONを通す。プレビューの値は上部の適用または明示的な下書き反映で検証し、ビルド省略時も形式を検証する。吹き出しルールと吹き出し配置は reaction-lab/build.mjs の renderStudy で要求時にメモリ上に生成する。保存版HTML、過去の採点資料、独立版のブラウザ保存や初期案に依存しない。親画面が読み込んだ本体と下書きを分離し、編集側だけを保存する。ルール比較は同一の台詞と抽選値、配置比較は同一の再生条件と枠・輪郭で行い、参照する台詞や枠の設定は保存済み下書きを優先する。
 
 比較ページの自動配置では reaction-lab/placement.mjs の speakerPlan が初出時のM部位と配置経路から向きと非表示時刻を決める。stage.mjs は再生時刻に応じた aim を共通の reactionPainter に渡す。文字組みと配置を確定した後で aimFreeReaction がしっぽ・丸だけを調整する。カードホバー、形状編集、レガシー案では aim を渡さない。
 

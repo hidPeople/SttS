@@ -1,3 +1,4 @@
+import { hoverBounds } from '../models/reactionPlacement.mjs';
 import type Phaser from 'phaser';
 import type { ReactionTarget } from '../models/reactionShape';
 import { REACTION_SHAPES, REACTION_UI as ui } from '../data/reactions';
@@ -15,6 +16,9 @@ let serial = 0;
 
 export class BattleReactions {
   static readonly depth = 46;
+  get hoverBox(){
+    return typeof this.trigger==='object' && this.art?.placement ? hoverBounds(this.art) : null;
+  }
   private readonly texture: Phaser.Textures.CanvasTexture;
   private readonly image: Phaser.GameObjects.Image;
   private readonly materials: CanvasImageSource[];

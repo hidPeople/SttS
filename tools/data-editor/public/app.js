@@ -31,6 +31,8 @@ import { restoreCardArtworkSource, updateCardArtworkSource } from './card-artwor
 import { referenceFieldRule, referenceKey } from './reference-fields.js';
 import { spriteValues as readSpriteValues, literal } from './sprite-values.js';
 import { labels, explain } from './help.js';
+import { mountStudy } from './reaction-studio.js';
+Object.assign(labels,{reactionRules:'吹き出しルール',reactionPlacement:'吹き出し配置'});
 import { textGroups } from './text-studio.js';
 import { installPageSearch } from './page-search.js';
 import { createSpriteChecker } from './sprite-checker.js';
@@ -51,6 +53,8 @@ let promptTab,voiceTab, frameTab, releaseConversation, activeStudio;
 const rawForms = new Set();
 function closeConversation(){
     session.preview=undefined;
+    document.getElementById('reaction-study')?.remove();
+    document.querySelector('main').classList.remove('study-mode');
     activeStudio?.dispose();activeStudio=undefined;
     releaseConversation?.();releaseConversation=undefined;
     document.querySelector('main').classList.remove('cv-mode','cv-code');
@@ -80,7 +84,7 @@ function updateWriteLock() {
     writeLocked.clear();
     $('source').readOnly = busy || (codeNeedsRefresh && !codeDirty);
     if (!busy) return;
-    for (const control of document.querySelectorAll('main button, main input, main select, main textarea, main canvas, main .timing-edit, header .actions button, #discard')) {
+    for (const control of document.querySelectorAll('main iframe, main button, main input, main select, main textarea, main canvas, main .timing-edit, header .actions button, #discard')) {
         if (control.dataset.navigation === 'true' || control.id === 'search' || control.id === 'source' || control.closest('legend') || control.closest('.portrait-zoom-controls')) continue;
         control.inert = true;writeLocked.add(control);
     }
@@ -937,7 +941,7 @@ $('draft-list').onclick=async()=>{
         for(const page of pages){
             const {file,declaration,key,kind}=page;
             if(file!==last){
-                const stem=file.split('/').at(-1).replace(/\.ts$/,'');
+                const stem=file.split('/').at(-1).replace(/\.(?:ts|json)$/,'');
                 box.append(element('strong',(labels[stem]??stem)+' · '+file));
                 last=file;
             }
@@ -990,7 +994,7 @@ function renderTabs(reveal){
     $('draft-list').textContent=dirty?'下書き '+dirty+'ファイル':'下書き一覧';
     $('draft-list').classList.toggle('has-changes',dirty>0);
     const active=!$('prompts').hidden?'prompts':!$('portrait-branches').hidden?'portrait':
-        !$('voice-review').hidden?'voice':!$('background-frames').hidden?'background':file?.split('/').at(-1).replace(/\.ts$/,'');
+        !$('voice-review').hidden?'voice':!$('background-frames').hidden?'background':file?.split('/').at(-1).replace(/\.(?:ts|json)$/,'');
     drawTabs(catalog.files,preferences,active,labels,prompts,missing,reveal);
 }
 async function openPrompts(position){
@@ -1212,6 +1216,16 @@ function renderDrift() { const box = $('drift'); box.replaceChildren(); const re
     box.append(d);
 } }
 function render() {
+    if(model.studio){
+        closeConversation();
+        document.querySelector('main').classList.remove('checker-mode');
+        $('form').replaceChildren();
+        $('declarations').replaceChildren();
+        spriteChecker?.setActive(false);bgmPreview?.dispose();selectionGlowPreview?.dispose();
+        codeDirty=false;renderTabs(true);
+        mountStudy(model,{api,registerPreview,notice,renderTabs,navigationButton,load,catalog});
+        return;
+    }
     const result=preservePortraitMenuScroll(renderContent);
     if(!document.body.classList.contains('branch-tab'))related.show(currentPage());
     return result;
@@ -1873,6 +1887,7 @@ installPageSearch({
     api, getCatalog:()=>catalog,button:navigationButton,open:openSearchPage,
     special:{
         'イラストプロンプト':openPrompts,'背景・スチル':openBackgroundFrames,'ボイス試聴':openVoiceReview,'立ち絵の派生':openPortraitBranches,
+        '吹き出しルール':()=>load('src/data/reactionRules.json'),'吹き出し配置':()=>load('src/data/reactionPlacement.json'),
         '素材用スプライトチェッカー':()=>openSearchPage({file:'src/data/sprites.ts',declaration:SPRITE_CHECKER,entry:null}),
     },
 });

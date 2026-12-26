@@ -9,8 +9,10 @@ import { cardHoverPose } from './cardHover';
 
 export const energyBox={left:24,top:552,right:156,bottom:648};
 export const handCenter=605;
+export const handGap=132;
+export const handMaxSpan=690;
 export function cardX(count:number,index:number){
-  const span=Math.min((count-1)*132,690);
+  const span=Math.min((count-1)*handGap,handMaxSpan);
   return handCenter-span/2+index*span/Math.max(1,count-1);
 }
 export function handMasks(count:number,w:number,h:number){

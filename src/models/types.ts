@@ -220,7 +220,7 @@ export type ReactionFlag = PlayerState | EnemyTrait | CardCategory | 'DesperateT
   | 'energy' | 'paidAftershocks' | 'peakedThisTurn' | 'cravingLock' | 'boundLock' | 'mouthLock' | 'connectionLock' | 'arousalLock';
 export type ReactionTable = 'heldSelf' | 'idle' | 'portrait' | 'blocked' | 'exhaustion' | 'craving' | 'remedy' | 'escape' | 'focus'
   | 'damage' | 'enemyEp' | 'bothEp' | 'selfEp' | 'hold' | 'utility' | 'physiology' | 'charm';
-export type ReactionQuote = string | { en: string; ja: string; cry?: ReactionCry | 'normal' };
+export type ReactionQuote = string | { en: string; ja: string; bubble?: ReactionBubble; cry?: ReactionCry | 'normal' };
 export interface ReactionRule {
   pool?: string; // 同じ抽選グループの一致行をまとめる
   cry?: ReactionCry; // しっぽを付けない輪郭

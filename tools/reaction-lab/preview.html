@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>吹き出し研究室 / 戦闘再生</title>
+<title>吹き出し配置 / 戦闘再生</title>
 <style>
 @font-face{font-family:KeiJi;src:url('../../assets/font/Kei_Ji-P.ttf')}
 *{box-sizing:border-box}
@@ -74,10 +74,19 @@ p.hint{margin-top:6px}#error{color:#ffc582}#play{min-width:100px}
 @media(max-width:1040px){main{grid-template-columns:1fr}aside{grid-template-columns:repeat(auto-fit,minmax(275px,1fr))}article{position:static}}
 @media(max-width:700px){main,header{padding:9px}.dual{grid-template-columns:1fr}nav button{font-size:12px;padding:6px}}
 </style>
+<!-- standalone -->
 <header><b>STTS　/　REACTIONS</b><h1>戦闘再生</h1><small>被快感から連続絶頂まで</small><a class="push" href="reaction-rule-lab.html">条件の研究室 ↗</a></header>
+<!-- studio -->
+<header><h1>吹き出し配置</h1><small>右側の設定を変更すると再生中の画面に反映します。</small>
+<label class="push">表示 <select id="other" aria-label="表示方法"></select></label></header>
+<!-- end -->
 <main>
 <article>
+<!-- standalone -->
 <nav id="tabs"></nav>
+<!-- studio -->
+
+<!-- end -->
 <div class="deck">
 <div class="frames" id="frames">
 <figure><canvas width="1920" height="1080"></canvas><figcaption></figcaption></figure>
@@ -115,12 +124,20 @@ p.hint{margin-top:6px}#error{color:#ffc582}#play{min-width:100px}
 <label><input type="checkbox" id="defeat"> 終盤にHPが0になる</label>
 <p class="hint">最後から2回目の点滅終了でHPを0にします。専用台詞と次の1回の無言だけはホバーと同じ位置・大きさです。1回のみなら専用台詞までです。</p>
 </section>
+<!-- standalone -->
 <section><div class="actions"><h2 id="editing">表示の比較</h2><button class="push" id="copy">もう一案にコピー</button><button id="reset">初期化</button></div>
 <div class="row"><label>隣で再生</label><select id="other" class="push"></select></div>
+<!-- studio -->
+<section><div class="actions"><h2 id="editing"></h2><button class="push" id="reset">本体の配置に戻す</button></div>
+<!-- end -->
 <p class="hint" id="about"></p>
 <div id="auto" hidden>
+<!-- standalone -->
 <div class="actions"><button id="exportPlacement">本体用JSONを出力</button><span id="saveStatus" class="push" role="status"></span></div>
 <p class="hint">Ⅰ・Ⅱの設定と最後に選んだ案をこのブラウザに保存します。JSONには編集中の案の配置・表示設定だけを含めます。</p>
+<!-- studio -->
+
+<!-- end -->
 <div id="look"></div>
 <div class="controls"><label><input type="checkbox" id="join"> 同じ枠を2つまで連結</label><label><input type="checkbox" id="behind"> 一括は背面へ</label></div>
 <label>消すタイミング<select id="life"><option value="seconds">指定秒数で消す</option><option value="count">直近の指定個数を残す</option><option value="keep">消さない</option></select></label>
@@ -138,6 +155,19 @@ p.hint{margin-top:6px}#error{color:#ffc582}#play{min-width:100px}
 <label>立ち絵が変わるとき<select id="movement"><option value="common">全立ち絵に共通の位置を使う</option><option value="follow">重なるときだけ移動する</option><option value="forecast">処理ごとに先読みし、重なるときだけ移動</option></select></label>
 <p class="hint" id="forecastHint" hidden>被快感は初回絶頂の開始まで、絶頂はその回の終了までの立ち絵を先読みします。連結時は後の台詞までを含めます。残り表示時間が「移動の下限」未満なら、動かずその場で消えます。</p>
 <div id="travel"></div>
+<details><summary>連結と位置の先読み</summary>
+<label><input type="checkbox" id="joinHits">被快感どうし</label>
+<label><input type="checkbox" id="joinAcross">被快感と絶頂</label>
+<label><input type="checkbox" id="joinPeaks">絶頂どうし</label>
+<label><input type="checkbox" id="batchJoin">背面でも連結</label>
+<label><input type="checkbox" id="predictJoin">連結を予測して場所を譲る</label>
+<p>表示中の同じ枠を最大2つまで連結。優先度が高いほど、広い空間をペアに残します。</p>
+<div id="joinControls"></div></details>
+<details><summary>登場・退場と専用台詞</summary><div id="times"></div></details>
+<details><summary>軽量化と更新頻度</summary>
+<label><input type="checkbox" id="keepInitial">初回絶頂の画質を維持</label>
+<p>スキップ前の点滅回数で判定。−1で無効、0で一括処理のみ。fpsは1秒あたりの更新上限。比較画面の描画負荷は本体と異なります。</p>
+<div id="quality"></div></details>
 <details class="sub" id="limits"><summary>表示範囲と保護エリア</summary>
 <p class="hint">緑は配置の基準、緑の点線ははみ出しの限界です。ピンクは顔と身体、黄色はログ、紫はホバー吹き出しの除外範囲です。青は今の手札を最大拡大した範囲とエナジー枠です。青の内側は常に保護します。</p>
 <div id="verticalGuard"><label>身体の保護範囲（縦書き）<select id="split"><option value="whole">一括・全部位</option><option value="split">2分割・M＋B と B＋V・A・C</option></select></label></div>

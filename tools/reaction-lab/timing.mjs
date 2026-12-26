@@ -1,7 +1,7 @@
 import { sequence } from './study.mjs';
 import { HOLD_PULSE_MS } from '../../src/models/epHold.ts';
 import { player,drawPool } from './simulation.mjs';
-import { quoteRules } from '../../src/models/quoteReaction.ts';
+import { quoteRules,peakJoinChance,scenarioStatuses } from '../../src/models/quoteReaction.ts';
 import { classify,features } from '../../src/models/reactionRules.ts';
 import {cardHoverPose} from '../../src/models/cardHover.ts';
 import {reactionLine,peakHandoffMs} from '../../src/models/reactionLayout.ts';
@@ -14,14 +14,17 @@ export const hoverTop=level=>{
   const pose=cardHoverPose(0,1,level,CARD_HEIGHT);
   return pose.y-CARD_HEIGHT*pose.scale/2;
 };
+import basePlacement from '../../src/data/reactionPlacement.json';
+import { canJoin,batchDelay,tuningKeys } from '../../src/models/reactionTuning.mjs';
 const automatic={
+  ...Object.fromEntries(tuningKeys.map(k=>[k,basePlacement.placement[k]])),
   type:'auto',scale:50,transparent:0,join:true,life:'seconds',hold:2200,keep:3,delay:0,after:false,
   left:0,right:378,top:hud.y+hud.iconSize/2,bottom:720,face:55,body:100,horizontalBodyScale:100,log:49,behind:true,moveMs:180,
   faceUp:0,split:false,horizontalBody:'overlapVac',bodyGuard:90,batchBodyGuard:75,behindUsesSpill:true,behindSameRight:true,behindIgnoreLog:true,
   spillLeft:0,spillRight:0,spillTop:0,spillBottom:0,
   hoverPolicy:'overlap',ignorePrevious:false,stillMs:500,
 };
-export const variants=[
+export const variants=typeof __STUDIO__!=='undefined'&&__STUDIO__?[]:[
   {name:'定位置で交代',type:'replace',jitter:0,hold:1480,delay:0,gap:0,x:344,y:287,scale:100},
   {name:'左右に残す',type:'overlap',jitter:24,hold:1950,delay:0,gap:175,x:296,y:283,scale:95},
   {name:'同じ枠を連結',type:'join',jitter:0,hold:1710,delay:0,gap:0,x:337,y:290,scale:100},
@@ -59,14 +62,14 @@ export function sample(rows,{seed,rank,states,source,count,mode,defeatSilence}){
 
 // The comparison scene has no HP simulation. Use the end of the fatal flash
 // as the damage instant, even when a batch line begins at the start of the flash.
-export function defeatPlayback(track,ui){
+export function defeatPlayback(track,ui,handoffMs){
   const fatal=track.events.find(e=>e.priority==='fatal');
   if(!fatal)return;
   track.zeroAt=fatal.start+fatal.duration;
   const quoteAt=e=>e.start+(e.f.flash===0?0:e.duration);
   const first=quoteAt(fatal);
   track.fixed=track.events.filter(e=>e.priority).map(e=>{
-    const start=e===fatal?first:Math.max(quoteAt(e),first+peakHandoffMs(ui.thoughtLeadMs));
+    const start=e===fatal?first:Math.max(quoteAt(e),first+peakHandoffMs(ui.thoughtLeadMs,handoffMs));
     const line={...reactionLine(e.card.bubble,e.r.text),cry:e.card.cry==='normal'?undefined:e.card.cry};
     return {line,start,end:start+ui.touchMs,seed:e.seed};
   });
@@ -198,13 +201,23 @@ function automaticCues(events,s){
     const end=s.life==='seconds'?start+s.hold:Infinity;
     const lookUntil=forecastEnd(events,i);
     const prev=cues.at(-1);
-    if(s.join&&prev&&!prev.link&&prev.end>start&&prev.behind===behind&&prev.step.card.bubble===step.card.bubble){
-      Object.assign(prev,{link:step,joinAt:start,end,lookUntil});
+    if(prev && canJoin(s,start-prev.start,behind,prev.step.f.flash,step.f.flash)&&!prev.link&&prev.end>start&&prev.behind===behind&&prev.step.card.bubble===step.card.bubble){
+      const joinAt=behind?prev.start+batchDelay(s,start-prev.start):start;
+      Object.assign(prev,{link:step,joinAt,end:end+(joinAt-start),lookUntil});
       continue;
     }
     // Count visible groups. The second lobe refreshes a group, it doesn't evict it.
     if(s.life==='count'&&cues.length>=s.keep)cues[cues.length-s.keep].end=start;
-    cues.push({step,start,end,behind,lookUntil});
+    const next=events[i+1];
+    const cue={step,start,end,behind,lookUntil};
+    if(s.predictJoin && !behind && canJoin(s,0,false,step.f.flash,1)){
+      const chain=['MultipleOrgasmsTorture','OrgasmsHell','MultipleOrgasms'].find(id=>next?.f.scenario?.includes(scenarioStatuses[id]));
+      cue.chance=next?.f.flash&&!next.priority?peakJoinChance(step.card.bubble,{
+        first:step.f.flash==null,flash:next.f.flash,rank:next.f.triggerBand??step.f.band??1,chain,
+        stored:!!next.f.scenario?.includes('我慢値あり'),mayRelease:chain==='MultipleOrgasms'
+      }):'none';
+    }
+    cues.push(cue);
   }
   return cues;
 }

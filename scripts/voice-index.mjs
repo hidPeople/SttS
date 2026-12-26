@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { voiceSegments } from '../src/models/voiceSegments.mjs';
 
@@ -23,7 +24,8 @@ export function buildVoiceIndex(map, reviews) {
 }
 
 export function voiceIndexPlugin(attachMotion) {
-  const files = ['src/data/voiceSilence.json', 'src/data/voiceReview.json'].map(f => path.resolve(f));
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const files = ['src/data/voiceSilence.json', 'src/data/voiceReview.json'].map(f => path.join(root, f));
   const id = '\0virtual:voice-index';
   let building = false;
   return { name: 'reviewed-voice-index',
@@ -36,7 +38,7 @@ export function voiceIndexPlugin(attachMotion) {
       const index = buildVoiceIndex(map, reviews);
       for (const [name, track] of Object.entries(index)) {
         if (!track.peaks.length) continue;
-        const file = path.resolve('assets/voice', name);
+        const file = path.join(root, 'assets/voice', name);
         if (!fs.existsSync(file)) continue;
         this.addWatchFile(file);
         try {

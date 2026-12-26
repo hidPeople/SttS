@@ -17,6 +17,8 @@ function prepare(program,root){
   const {cards,relics,statuses,sources,load}=renderer(program,root,'REACTION_TABLES',null,{});
   const refs=new WeakMap();
   const reactions=sources.reactions=Object.fromEntries(read('reactions').filter(d=>d.exported).map(d=>[d.name,value(d.node)]));
+  const overrides=load('reactionOverrides');
+  overrides.configureFixed({SILENT_REACTION:[reactions.SILENT_REACTION],NO_SPEECH:[reactions.NO_SPEECH],...reactions.REACTION_TABLES});
   function register(rule,group,entry=null,row=0){
     [...rule.quotes,...rule.gagged??[]].forEach((q,slot)=>refs.set(q,{group,entry,row,slot}));
   }
@@ -35,6 +37,7 @@ function prepare(program,root){
     });
     cards[key]={...defineCard(cards[key]),id:key,flavors:{'card.hover':pool}};
   }
+  overrides.configureFlavors(undefined,cards);
   const {FLAVOR_EVENTS,EFFECT_TIMINGS,EP_DAMAGE_PARTS}=load('types');
   const statusNodes=read('statuses').find(d=>d.name==='STATUS_DESCRIPTIONS').node;
   for(const [id,status] of Object.entries(statuses)){

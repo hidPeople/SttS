@@ -1,3 +1,4 @@
+// 正本はこのJSON。コンフィグツールの「吹き出しルール」で下書きを適用すると更新される。
 import settings from '../data/reactionRules.json';
 import { actingPool, holdApproachRole, quoteRole, EP_QUOTE_LIMITS } from './quoteActing';
 import { choicesOf, classify, features, frameIndices, matches, placementLevel, resolveLevel, stateKey,
@@ -7,7 +8,10 @@ import { FLAVOR_EVENTS, type BattleFlavorLine, type BattleEventContext, type Con
   type ReactionBubble, type ReactionCry } from './types';
 
 // Validate the JSON against the same schema as the lab at build/test time.
-function parseRules(rows:typeof settings.style | typeof settings.contour):QuoteRulePlan['style']{
+// Use the schema even when both arrays in a saved plan happen to be empty.
+type RuleValue = string | number;
+type StoredRule = {name:string;enabled:boolean;out:string;when:(RuleValue|RuleValue[])[][]};
+function parseRules(rows:StoredRule[]):QuoteRulePlan['style']{
   return rows.map(row=>({...row, when:row.when.map(([key,op,value])=>{
     if(typeof key!=='string'||typeof op!=='string'||value==null)throw Error('Invalid quote rule: '+row.name);
     return [key,op,value];

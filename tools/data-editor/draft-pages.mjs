@@ -23,6 +23,7 @@ export function draftPages(drafts) {
     const pages=[];
     for(const [file,{source,base}] of Object.entries(drafts)){
         if(source===base)continue;
+        if(file.endsWith('.json')){pages.push({file,kind:'ファイル変更'});continue;}
         const old=snapshot(file,base),current=snapshot(file,source);
         const start=pages.length;
         for(const declaration of new Set([...current.keys(),...old.keys()])){
