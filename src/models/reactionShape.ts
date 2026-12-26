@@ -19,7 +19,8 @@ export const bounded = (v:number|undefined, min:number, max:number, fallback:num
 
 // Mouth offset from a freely placed bubble's center, in painter coordinates.
 export type ReactionAim = { right:boolean; x:number; y:number; hidden?:boolean; firstOnly?:boolean };
-export type ReactionFormat = { vertical?:boolean; cry?:ReactionCry; link?:string; joinDelay?:number; aim?:ReactionAim };
+export type ReactionFormat = { vertical?:boolean; cry?:ReactionCry; link?:string; joinDelay?:number; aim?:ReactionAim;
+  automatic?:boolean; light?:boolean };
 // Coordinates are local to the reaction strip. The dots precede the body at x=90.
 export type ReactionLengths = { thoughtLength?:number; bodyToMiddle?:number; middleToSmall?:number; speechLength?:number };
 export type ReactionAppearance = ReactionLengths & { thoughtTransparency?:number; speechTransparency?:number; thoughtTextTransparency?:number; speechTextTransparency?:number; thoughtFollow?:number; speechFollow?:number };
@@ -88,6 +89,7 @@ export function reactionGeometry(i:number, speech:boolean, rows:number, font:num
   const tailRight=!!format.aim?.right&&!cry;
   const tailSecond=!!format.link&&!format.aim?.firstOnly&&vertical!==tailRight;
   return {tailRight,tailSecond,joinDelay:format.joinDelay??445,vertical,cry,cryIndex,comic,stageHeight,joinX,joinY,seed:0,second:undefined as string[]|undefined,bodyAlpha:reactionAlpha(speech,input,lengths),textAlpha:reactionAlpha(speech,input,lengths,true),style:index,strokeWidth,dotStroke,speech,a,b,w,h,half,width,height,outline,tail,originalTail,upper,lower,length,tip:lift,curve,cornerX,cornerY,lobes,swell,
+    automatic:!!format.automatic,light:!!format.light,
     textX:cx,textY:cy,duration,ranges,dots:cry?[]:thoughtDots(i,input.dots,lengths),input};
 }
 export type BubbleGeometry = ReturnType<typeof reactionGeometry>;

@@ -466,7 +466,7 @@ function ridges(p,seed,kind,k,linked,icons){
     const path=new Path2D()
     for(let j=0;j<n;j++){
       const [x,y,w,phase]=weights[j]
-      const push=kind===4?.13+.98*beat:kind===7?
+      const push=!w?0:kind===4?.13+.98*beat:kind===7?
         .24+.83*Math.exp(-(((t-143-22*Math.sin(phase))/94)**2))+.31*beat:
         .22+shake*(.6+.29*Math.sin(t*.038+phase))
       const s=1+w*push
@@ -683,7 +683,8 @@ function pendants(p,w,h,kind){
       for(const dir of [-1,1]){
         c.save();c.translate((4+shake*7)*dir,dir*(-3-shake*2))
         c.globalAlpha*=matte?.32:.58
-        c.filter='blur('+(i===3?1+6*shake:9)+'px)'
+        if(!g.light)c.filter='blur('+(i===3?1+6*shake:9)+'px)'
+        else c.globalAlpha*=.55
         paint(c,P,i===5?'#e4bdeb':null,matte?(dir===1?berry:lip):dir===1?(i===3?'#fc418e':'#bd6aa6'):(i===3?'#d76cfe':'#5fede7'),5)
         c.restore()
       }
@@ -691,7 +692,7 @@ function pendants(p,w,h,kind){
     // Paint the union over the marks to hide inner arcs at joins and the tail.
     drawEchoes(c,A)
     if(B)drawEchoes(c,B)
-    c.shadowColor=i===4&&!matte?'#ec2c35a8':'#19092088'
+    c.shadowColor=g.light?'transparent':i===4&&!matte?'#ec2c35a8':'#19092088'
     c.shadowBlur=matte?5:i===4?10+22*beat:10;c.shadowOffsetY=matte?4:7
     stroke(c,P,outer,slim?9:raised?11:13)
     c.shadowColor='transparent';c.shadowOffsetY=0
@@ -855,6 +856,20 @@ function pendants(p,w,h,kind){
   }
   // Transparent skins and opaque text are composited separately at the same time.
   let frameTime,first,secondPanel
+  // Only the offset of the hazy ink changes. Filter a whole line group once
+  // instead of filtering every vertical glyph separately on every frame.
+  function softInk(c,u){
+    const W=Math.ceil(u.w+36),H=Math.ceil(u.h+36)
+    if(!u.haze){
+      const mask=surface(W*2,H*2),blur=surface(W*2,H*2)
+      mask.translate(W,H)
+      write(mask,u.phrases,u.fn,i===5?'#b25a9e':'#ff539b',vertical,GAME_FONT)
+      blur.filter='blur('+(i===5?5:3)+'px)'
+      blur.drawImage(mask.canvas,0,0)
+      u.haze=blur.canvas
+    }
+    c.drawImage(u.haze,-W,-H)
+  }
   function draw(c,t,skin,alpha){
     c.save();c.lineCap='round';c.lineJoin='round'
     if(frameTime!==t){
@@ -877,10 +892,15 @@ function pendants(p,w,h,kind){
       c.save();c.transform(a,b,cc,d,e,f)
       c.translate(g.textX,g.textY)
       c.globalAlpha*=alpha*smooth((u.q-.17)*2.8)
-      if(i===3||i===5){
+      if((i===3||i===5)&&!g.light){
         c.save();c.translate(i===5?-3:6*u.shake,3)
-        c.filter='blur('+(i===5?5:3)+'px)';c.globalAlpha*=.54
-        write(c,u.phrases,u.fn,i===5?'#b25a9e':'#ff539b',vertical,GAME_FONT);c.restore()
+        c.globalAlpha*=.54
+        if(g.automatic)softInk(c,u.k?two:one)
+        else{
+          c.filter='blur('+(i===5?5:3)+'px)'
+          write(c,u.phrases,u.fn,i===5?'#b25a9e':'#ff539b',vertical,GAME_FONT)
+        }
+        c.restore()
       }
       if(i===4)c.translate(0,-6)
       write(c,u.phrases,u.fn,ink,vertical,GAME_FONT,!soft)

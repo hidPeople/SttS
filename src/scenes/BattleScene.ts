@@ -1431,7 +1431,7 @@ export class BattleScene extends Phaser.Scene {
       preview(['EPdamage']);
       preview([]);
     }
-    view.show({...reactionLine(quote.bubble,quote.text),cry:quote.cry},quote.flash,[...ids]);
+    view.show({...reactionLine(quote.bubble,quote.text),cry:quote.cry},quote.flash,[...ids],quote.event==='初回絶頂');
   }
 
   private refreshPlayerPortrait(): void {

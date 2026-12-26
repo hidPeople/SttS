@@ -82,6 +82,52 @@ for(const vertical of [true,false]) test('live quote layout, joins and layer cha
   assert.equal(ui.planes.size,0);
 });
 
+test('only late repeats are cached, with the higher detail kept across a join',()=>{
+  const {ui,show}=setup();
+  for(const [flash,first,light] of [[null,false,false],[1,true,false],[5,true,false],[3,false,false],[2,false,true],[1,false,true],[0,false,true]]){
+    ui.show({speech:true,bubble:'cloud',text:'quote'},flash,[],first);
+    ui.update(80,false);
+    const cue=ui.cues[0];
+    assert.equal(!!cue.frame,light);
+    const ctx=cue.frame?.ctx??ui.planes.get(false).texture.context;
+    assert.equal(ctx.last.format.light,light);
+    assert.equal(ctx.last.format.automatic,true);
+    ui.clear();
+  }
+  for(const [a,b] of [[3,2],[1,null],[2,1]]){
+    show('one',a);
+    ui.update(80,false);
+    show('two',b);
+    ui.update(80,false);
+    assert.equal(ui.cues.length,1);
+    assert.equal(!!ui.cues[0].frame,a===2);
+    ui.clear();
+  }
+});
+
+test('batch singles animate from one raster, late repeats reuse settled ink through exit',()=>{
+  const {ui,show}=setup();
+  for(const flash of [0,2]){
+    show('line',flash);
+    ui.update(100,false);
+    const frame=ui.cues[0].frame;
+    const before=frame.ctx.canvas.draws;
+    for(let i=0;i<15;i++)ui.update(100,false);
+    const settled=frame.ctx.canvas.draws;
+    assert.equal(before===settled,flash===0);
+    const plane=ui.planes.get(flash===0);
+    const uploads=plane.texture.uploads;
+    ui.update(100,false);
+    assert.equal(plane.texture.uploads,uploads);
+    ui.update(config.hold-1600,false);
+    assert.ok(plane.texture.uploads>uploads);
+    assert.equal(frame.ctx.canvas.draws,settled);
+    assert.ok(ui.planes.get(flash===0).image.visible);
+    ui.update(250,false);
+    assert.ok(!ui.planes.get(flash===0).image.visible);
+  }
+});
+
 test('near expiry keeps its position and rewind clears all layers',()=>{
   const {ui,show,stage}=setup();
   show('short');
@@ -118,7 +164,8 @@ test('dense batch reuses completed frames, keeps every line in order and frees b
   }
   assert.equal(displayed.size,60);
   const draws=[...frames].reduce((n,f)=>n+f.ctx.canvas.draws,0);
-  assert.ok(draws<uncached*.4,JSON.stringify({draws,uncached}));
+  assert.ok(draws<=displayed.size,JSON.stringify({draws,uncached}));
+  assert.ok(draws<uncached*.02,JSON.stringify({draws,uncached}));
   assert.ok(ui.planes.get(true).texture.uploads<210);
   assert.ok(frames.size<32);
   ui.update(config.hold+300,false);
@@ -131,7 +178,7 @@ test('dense batch reuses completed frames, keeps every line in order and frees b
 test('a second batch line invalidates a cached single, a rejected join preserves it',()=>{
   const {ui,show}=setup();
   show('first',0);
-  ui.update(100,false);
+  ui.update(300,false);
   const prior=ui.cues[0].frame;
   show('second',0);
   ui.update(100,false);

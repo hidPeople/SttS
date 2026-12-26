@@ -62,7 +62,7 @@ export function reactionSurface(width:number, stage=420) {
 
 // Only a partially transparent body needs a staging canvas. Composite the
 // decorations together and draw the text once, with its own entrance/exit alpha.
-const skinBuffers = new WeakMap<object,Ctx>();
+const skinBuffers = new WeakMap<object,Map<number,Ctx>>();
 // Prepare the static layers only once, on the first frame that actually needs the body.
 export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: ReactionBubble, speech: boolean,
     text: string, size: number, lead: number, width: number, layer: ReturnType<typeof reactionLayers>, settings: ReactionShape = {}, view?:ReactionView, lengths:ReactionAppearance = view??{}, seed = 42,format:ReactionFormat={},scratchKey:object=layer) {
@@ -109,12 +109,17 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
             if(g.bodyAlpha>0){
                 const {left,top,width:w,height:h}=buffer;
                 // Concurrent quotes on one plane draw sequentially and can share this scratch surface.
-                let ctx=skinBuffers.get(scratchKey);
-                if(!ctx || ctx.canvas.width!==2*w){
-                    ctx=surface(2*w,2*h);
-                    ctx.scale(2,2);
+                // Automatic quotes are shown at 60% scale. Keep oversampling for
+                // foreground ink and separate slots so mixed bursts never resize a canvas.
+                const density=g.light?1:g.automatic?1.5:2;
+                let buffers=skinBuffers.get(scratchKey);
+                if(!buffers)skinBuffers.set(scratchKey,buffers=new Map());
+                let ctx=buffers.get(density);
+                if(!ctx || ctx.canvas.width!==Math.ceil(density*w) || ctx.canvas.height!==Math.ceil(density*h)){
+                    ctx=surface(Math.ceil(density*w),Math.ceil(density*h));
+                    ctx.scale(density,density);
                     ctx.translate(left,top);
-                    skinBuffers.set(scratchKey,ctx);
+                    buffers.set(density,ctx);
                 }
                 ctx.clearRect(-left,-top,w,h);
                 draw(ctx,true,0);
@@ -172,7 +177,7 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
         const outlines:Path2D[]=[];
         const pieces=[rows,second.rows].map((lines,k)=>{
             const attached=k===(g.tailSecond?1:0);
-            const part={...g,second:undefined,seed:seed+k*182,tail:g.tail&&attached,dots:k?[]:g.dots.map(d=>({...d,y:d.y+g.joinY*scale/2}))};
+            const part={...geometry,second:undefined,seed:seed+k*182,tail:g.tail&&attached,dots:k?[]:g.dots.map(d=>({...d,y:d.y+g.joinY*scale/2}))};
             outlines.push(classicPath(part,i));
             const cache=(slot:number)=>layer(k*3+slot);
             let ordinary:ReturnType<typeof body>|undefined, tired:ReturnType<typeof weary>|undefined;
@@ -214,7 +219,7 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
     if (i >= 6) {
         let layers: ReturnType<typeof weary> | undefined;
         return { geometry, placement, contains, wait: speech||g.cry ? lead : 0, exitMs: speech||g.cry ? 145 : 235, duration: lead + g.duration, draw(ms: number, exit = 0) {
-            if (ms > lead) layers ??= weary(i - 6, rows, font, g, speech, layer);
+            if (ms > lead) layers ??= weary(i - 6, rows, font, geometry, speech, layer);
             half = layers?.half ?? 0;
             compose((ctx,skin,text)=>tiredFrame(ctx, layers, i - 6, ms, speech, lead, x, y, scale, exit,g,skin,text,placement?.clip));
         }};
@@ -222,7 +227,7 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
     const duration = g.duration;
     let layers: ReturnType<typeof body> | undefined;
     return { geometry, placement, contains, wait: speech||g.cry ? lead : 0, exitMs: speech||g.cry ? 145 : 235, duration: lead + (i >= 2 && i <= 4 ? Math.max(1930, duration + 390) : duration), draw(ms: number, exit = 0) {
-        if (ms > lead) layers ??= body(i, rows, font, g, images, layer, seed);
+        if (ms > lead) layers ??= body(i, rows, font, geometry, images, layer, seed);
         half = layers?.half ?? 0;
         compose((ctx,skin,text)=>frame(ctx, layers, i, ms, speech, lead, x, y, scale, duration, exit,g,skin,text,placement?.clip));
     }};
@@ -401,7 +406,27 @@ function classicPath(g:BubbleGeometry,i:number,rng=random(92)){
     return p;
 }
 
-function body(i: number, rows: string[], fs: number, g: BubbleGeometry, images: CanvasImageSource[], layer: ReturnType<typeof reactionLayers>, seed: number, linked?:Path2D) {
+// The skin is immutable. Bake its shadow at the final quote scale once, before
+// the body is rotated or used a second time for the dizzy afterimage.
+let shadowMask:Ctx|undefined;
+function cacheShadow(c:Ctx,g:BubbleGeometry & {scale:number},color:string,blur:number) {
+    if (!g.automatic || g.light) return;
+    const m=shadowMask??=surface(470,460);
+    m.clearRect(0,0,470,460);
+    m.drawImage(c.canvas,0,0,470,460);
+    m.globalCompositeOperation='source-in';
+    m.fillStyle=color;
+    m.fillRect(0,0,470,460);
+    m.globalCompositeOperation='source-over';
+    c.save();
+    c.setTransform(1,0,0,1,0,0);
+    c.globalCompositeOperation='destination-over';
+    const ratio=c.canvas.width/470/(g.scale*1.5);
+    c.filter='blur('+blur*ratio*.5+'px)';
+    c.drawImage(m.canvas,0,4*ratio,c.canvas.width,c.canvas.height);
+    c.restore();
+}
+function body(i: number, rows: string[], fs: number, g: BubbleGeometry & {scale:number}, images: CanvasImageSource[], layer: ReturnType<typeof reactionLayers>, seed: number, linked?:Path2D) {
     const c = layer(linked?1:0);
     const {a,b}=g;
     let ink = '#3c293d', half = a, angle = 0, textY = 0, margin = 16;
@@ -487,6 +512,7 @@ function body(i: number, rows: string[], fs: number, g: BubbleGeometry, images: 
     text.translate(g.textX, textY+g.textY);
     text.rotate(angle);
     textShape(text, rows, fs, g.input.ink??ink,g);
+    if(!linked)cacheShadow(c,g,'rgba(21,11,31,.45)',6);
     return { skin: c.canvas, text: text.canvas, half, pour, margin, p, angle };
 }
 const fills = ['#fff8e9', '#48213e', '#fff3e4', '#ffaccd', '#351c30', '#ffebca'];
@@ -537,7 +563,7 @@ function spiral(c: Ctx, x: number, y: number, r: number, sign: number) {
     paint(c, p, null, '#241b3c', 5);
     paint(c, p, null, '#f0dbff', 2);
 }
-function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech: boolean, layer: ReturnType<typeof reactionLayers>, linked?:Path2D) {
+function weary(i: number, rows: string[], fs: number, g: BubbleGeometry & {scale:number}, speech: boolean, layer: ReturnType<typeof reactionLayers>, linked?:Path2D) {
     const text = layer(1), c = linked?text:layer(0), accent = linked?text:layer(2);
     const {w,h}=g;
     const rand = random(337 + i), p = linked ?? outline(g,i);
@@ -612,6 +638,7 @@ function weary(i: number, rows: string[], fs: number, g: BubbleGeometry, speech:
     }
     text.translate(g.textX,g.textY);
     textShape(text, rows, fs, g.input.ink??ink,g);
+    if(!linked)cacheShadow(c,g,'#190c22a3',5);
     return { skin: c.canvas, text: text.canvas, accent: accent.canvas, half: w, margin: 36, tilt, h, crack, p, angle:0 };
 }
 // Freeze the entrance pose on release. Only the closing transform moves, even mid-bounce.
@@ -654,7 +681,7 @@ function panel(c:Ctx, linked:Panel[]|undefined, art:{p:Path2D;angle:number},
         draw(body,text,opacity);
         c.restore();
     }
-    if(!linked){
+    if(!linked || !skin){
         c.save();
         render(skin,textAlpha,closeBody(c,anchor,exit));
         c.restore();
@@ -671,7 +698,7 @@ function panel(c:Ctx, linked:Panel[]|undefined, art:{p:Path2D;angle:number},
 function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: number, speech: boolean, enter: number, x: number, y: number, scale: number, dur: number, exit: number, g: BubbleGeometry, skin:boolean, textAlpha:number, boundary=0, linked?:Panel[]) {
     const gap = Math.max(1, enter / Math.max(1,g.dots.length)), t = clamp((ms - enter) / dur);
     c.save();
-    c.shadowColor = 'rgba(21,11,31,.45)';
+    c.shadowColor = g.light?'transparent':'rgba(21,11,31,.45)';
     c.shadowBlur = 6;
     c.shadowOffsetY = 4;
     if (skin && !speech)
@@ -694,6 +721,7 @@ function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: 
         panel(c,linked,art,px,y+dy,angle,scale*stretch,scale*sy*growth,y,exit,skin,textAlpha,
           (skin,textAlpha,opacity)=>{
             c.globalAlpha = opacity * smooth(t * 4.7);
+            if(g.automatic)c.shadowColor='transparent';
             if(skin)c.drawImage(art.skin, -235, -230, 470, 460);
             c.shadowColor = 'transparent';
             if(skin)art.pour?.(c, ms - enter);
@@ -713,7 +741,7 @@ function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number
     c.save();
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    c.shadowColor = '#190c22a3';
+    c.shadowColor = g.light?'transparent':'#190c22a3';
     c.shadowBlur = 5;
     c.shadowOffsetY = 4;
     if (skin && !speech)
@@ -770,6 +798,7 @@ function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number
           (skin,textAlpha,opacity)=>{
             const alpha = opacity * smooth(t / inTime * 1.58);
             const draw = (img: HTMLCanvasElement, ox = 0, oy = 0) => c.drawImage(img, -235 + ox, -230 + oy, 470, 460);
+            if(g.automatic)c.shadowColor='transparent';
             if (skin && i === 2) {
                 c.globalAlpha = .29 * alpha * Math.abs(dizzy);
                 draw(art.skin, -18 * dizzy, 7 * dizzy);
@@ -777,7 +806,7 @@ function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number
             c.globalAlpha = alpha;
             if(skin)draw(art.skin);
             c.shadowColor = 'transparent';
-            if (i === 3) {
+            if (i === 3 && !g.light) {
                 c.shadowColor = '#ff443b';
                 c.shadowBlur = 18 * beat;
                 c.shadowOffsetY = 0;

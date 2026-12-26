@@ -56,8 +56,9 @@ export function prepareJoin(geometry, outlines, images, delay, helpers) {
  // The inner stroke belongs to the whole silhouette. Cover the inside of
  // each inset lobe only after all three outlines have been stroked.
  function cloudSeam(c,g,parts,paths,s){
-  const buf=g.cloudInk??=surface(1024,1024)
-  buf.setTransform(2,0,0,2,0,0);buf.clearRect(0,0,512,512)
+  const d=g.light?1:2
+  const buf=g.cloudInk??=surface(512*d,512*d)
+  buf.setTransform(d,0,0,d,0,0);buf.clearRect(0,0,512,512)
   buf.lineJoin='round';buf.lineCap='round'
   const rings=parts.map(({m,art})=>{
     const ring=new Path2D(),sx=1-5/g.w,sy=1-5/g.h
@@ -87,7 +88,8 @@ export function prepareJoin(geometry, outlines, images, delay, helpers) {
     b.fillStyle='#ffe6ed0a'
     for(let j=-34;j<=34;j++)b.fillRect(j*11-2,-H,3+((j+50)*7)%5,2*H)
     b.beginPath()
-    for(let row=-46;row<=46;row++)for(let col=-58;col<=58;col++){
+    const rows=Math.ceil(H/6.25),cols=Math.ceil(W/6.25)+1
+    for(let row=-rows;row<=rows;row++)for(let col=-cols;col<=cols;col++){
       const x=6.25*(col+(row&1)*.5),y=row*6.25
       const axis=vertical?Math.abs(x/joinX):Math.abs(y/joinY)
       const weight=smooth((axis-.24)/.21)
@@ -100,8 +102,9 @@ export function prepareJoin(geometry, outlines, images, delay, helpers) {
     b.fillStyle='#ea849e50';b.fill()
     g.print=b.canvas
   }
-  const mask=g.printMask??=surface(1024,1024)
-  mask.setTransform(2,0,0,2,0,0);mask.clearRect(0,0,512,512)
+  const d=g.light?1:2
+  const mask=g.printMask??=surface(512*d,512*d)
+  mask.setTransform(d,0,0,d,0,0);mask.clearRect(0,0,512,512)
   for(const path of paths)paint(mask,path,'#fff')
   mask.globalCompositeOperation='source-in'
   mask.drawImage(g.print,g.x-W*s,g.y-H*s,2*W*s,2*H*s)

@@ -19,8 +19,7 @@ const lead = 35;
 const artWidth = 317;
 const bounds = reactionSurface(artWidth+95);
 const scale = config.scale/100;
-const ornamentInterval = 1000/12;
-// Keep the small back layer at its actual on-screen resolution. The padding
+// Keep late quotes at their actual on-screen resolution. The padding
 // matches the painter, including artwork that extends outside the text area.
 type Frame = { ctx:CanvasRenderingContext2D; painted:number; layer:ReturnType<typeof reactionLayers> };
 let serial = 0;
@@ -31,7 +30,7 @@ type Cue = {
   size:Size; path:Path; aim?:ReactionAim; poses:{at:number;guard:Guard}[];
   frame?:Frame; speaker?:ReturnType<typeof speakerPlan>;
 };
-type Plane = { texture:Phaser.Textures.CanvasTexture; image:Phaser.GameObjects.Image; renderedAt:number };
+type Plane = { texture:Phaser.Textures.CanvasTexture; image:Phaser.GameObjects.Image; renderedAt:number; stillUntil:number };
 type Stage = { portrait?:string; vertical:boolean; hand:number; log:Box };
 
 // The study knows the entire timeline. Battle learns about each quote only
@@ -77,7 +76,7 @@ export class AutomaticReactions {
       // Background -20, portrait 0, inactive log 28, cards 30+, active log 45.
       const image = this.scene.add.image(0,0,texture.key).setOrigin(0,0)
         .setScale(1/renderScale).setDepth(behind ? -1 : 29).setVisible(false);
-      plane = { texture, image:ignorePortraitHoverOcclusion(image), renderedAt:-Infinity };
+      plane = { texture, image:ignorePortraitHoverOcclusion(image), renderedAt:-Infinity, stillUntil:-Infinity };
       this.planes.set(behind,plane);
     }
     return plane;
@@ -113,6 +112,7 @@ export class AutomaticReactions {
       const next = this.place(cue,[],prior);
       if (next === prior) continue;
       cue.path.push({at:this.now,point:next});
+      this.plane(cue.behind).stillUntil=-Infinity;
       cue.poses.push({at:this.now,guard:this.current});
       cue.speaker=undefined;
     }
@@ -140,7 +140,7 @@ export class AutomaticReactions {
     const art = reactionPainter(cue.frame?.ctx??context,this.paper,bubble,speech,text,
       ui.fontSize,lead,artWidth,cue.layer,{...shape,transparency:config.transparent,textTransparency:0},
       undefined,ui,cue.step.seed,{vertical:this.stage!.vertical,cry,link:cue.link?.line.text,
-        joinDelay:cue.joinAt-cue.start,aim:cue.aim},context);
+        joinDelay:cue.joinAt-cue.start,aim:cue.aim,automatic:true,light:!!cue.frame},context);
     art.geometry.bodyAlpha = 1-config.transparent/100;
     return art;
   }
@@ -160,7 +160,7 @@ export class AutomaticReactions {
     return find([this.current!]);
   }
 
-  show(line:Reaction, flash:number|null, forecastIds:string[]) {
+  show(line:Reaction, flash:number|null, forecastIds:string[], initial=false) {
     if (this.fading !== undefined) return;
     this.syncStage();
     if (!this.current) return;
@@ -169,15 +169,19 @@ export class AutomaticReactions {
     const start = this.now + (flash===null ? 0 : config.delay);
     const end = config.life === 'seconds' ? start+config.hold : Infinity;
     const behind = config.behind && flash===0;
+    // This is the logical count, independent of Ctrl and click-to-skip.
+    const light = flash!==null && flash<=2 && !initial;
     // Separate from the combat PRNG. Rebuilding the art never rerolls its details.
     const step = {line,seed:Math.imul(++this.serial,0x9e3779b1)>>>0,f:{flash}};
     const last = this.cues[this.cues.length-1];
     const join = config.join && last && !last.link && last.end>start &&
       last.behind===behind && last.step.line.bubble===line.bubble;
     const build = (prev?:Cue) => {
-      const frame=behind ? prev?.frame??this.acquireFrame() : undefined;
+      // A link keeps full quality if either half is an early reaction.
+      const frame=light ? (prev ? prev.frame : this.acquireFrame()) : undefined;
+      const layer=frame?.layer??(prev && !prev.frame ? prev.layer : reactionLayers());
       const init = {step:prev?.step??step,link:prev?step:undefined,start:prev?.start??start,
-        joinAt:start,end,behind,frame,layer:frame?.layer??prev?.layer??reactionLayers(),aim:prev?.aim};
+        joinAt:start,end,behind,frame,layer,aim:prev?.aim};
       const art = this.paint(init);
       const cue:Cue = {...init,art,size:measure(art.geometry,this.options),path:[],poses:[]};
       const origin = prev && positionAt(prev.path,this.now,config.moveMs);
@@ -190,17 +194,25 @@ export class AutomaticReactions {
         return;
       }
       if (frame) frame.painted=-Infinity;
+      this.plane(behind).stillUntil=-Infinity;
       cue.poses.push({at:cue.start,guard:this.current!});
       cue.path.push({at:cue.start,point:prior??point});
       if (prior && point!==prior) cue.path.push({at:start,point});
       return cue;
     };
     const pair = join && build(last);
-    if (pair) { this.cues[this.cues.length-1] = pair; return; }
+    if (pair) {
+      if(last.frame!==pair.frame)this.releaseFrame(last);
+      this.cues[this.cues.length-1] = pair;
+      return;
+    }
     const cue = build();
     if (!cue) return;
-    if (config.life==='count' && this.cues.length>=config.keep)
-      this.cues[this.cues.length-config.keep].end=start;
+    if (config.life==='count' && this.cues.length>=config.keep) {
+      const oldest=this.cues[this.cues.length-config.keep];
+      oldest.end=start;
+      this.plane(oldest.behind).stillUntil=-Infinity;
+    }
     this.cues.push(cue);
   }
 
@@ -211,7 +223,10 @@ export class AutomaticReactions {
     for (const cue of this.cues) this.releaseFrame(cue);
     this.cues.length=0;
     this.fading=undefined;
-    for (const {image} of this.planes.values()) image.setVisible(false);
+    for (const plane of this.planes.values()) {
+      plane.renderedAt=plane.stillUntil=-Infinity;
+      plane.image.setVisible(false);
+    }
   }
 
   update(delta:number, hidden:boolean) {
@@ -227,17 +242,25 @@ export class AutomaticReactions {
     this.syncStage();
     while (this.cues.length && this.now>=this.cues[0].end+235) this.releaseFrame(this.cues.shift()!);
     for (const [behind,plane] of this.planes) {
+      // Reuse the Phaser texture itself while every visible bitmap is still.
+      // New quotes, joins and position changes explicitly wake their plane.
+      if (this.now<plane.stillUntil) continue;
       const {texture,image}=plane;
       const c = texture.context;
       const busy=behind && this.cues.length>=4;
       // Bound full texture uploads during bursts, but keep the clock and
       // lifetime on the battle timeline. Never replay missed frames.
-      if (busy && this.now-plane.renderedAt<1000/30-.1) continue;
+      if (busy && this.now-plane.renderedAt<1000/30-.1 && this.cues.some(c=>c.behind)) continue;
       plane.renderedAt=this.now;
+      let stillUntil=Infinity;
       let visible = false;
       for (const cue of this.cues) {
         const ms=this.now-cue.start, exit=Math.max(0,this.now-cue.end);
-        if (cue.behind!==behind || ms<cue.art.wait || exit>=cue.art.exitMs) continue;
+        if (cue.behind!==behind || exit>=cue.art.exitMs) continue;
+        if (ms<cue.art.wait) {
+          stillUntil=Math.min(stillUntil,cue.start+cue.art.wait);
+          continue;
+        }
         const p=positionAt(cue.path,this.now,config.moveMs);
         if (!p) continue;
         const g=cue.art.geometry;
@@ -258,23 +281,33 @@ export class AutomaticReactions {
         visible=true;
         const {frame,art}=cue;
         if (frame) {
-          // Prioritize entrances (including a newly joined half) and exits.
-          // Reuse settled frames between ornament updates. Motion and stacking
-          // are applied separately, so a cached bubble can still slide.
-          const entering=this.now-cue.joinAt<lead+Math.min(400,art.geometry.duration);
-          // Stagger the expensive redraws even for evenly spaced attacks.
-          const offset=(cue.step.seed/4294967296)*ornamentInterval;
-          const next=(Math.floor((frame.painted+offset)/ornamentInterval)+1)*ornamentInterval-offset;
-          if (!busy || entering || exit>0 || this.now>=next) {
+          // A batch single only needs one rasterization. A join still grows
+          // its second lobe without making the first one reappear.
+          const age=this.now-cue.joinAt;
+          const single=behind && !cue.link;
+          const settle=behind ? (single?0:lead+290) : lead+Math.max(1200,g.duration);
+          const interval=1000/(behind?15:age<lead+350?30:12);
+          const offset=(cue.step.seed/4294967296)*interval;
+          const next=(Math.floor((frame.painted+offset)/interval)+1)*interval-offset;
+          if (frame.painted===-Infinity || (frame.painted<cue.joinAt+settle &&
+              (age>=settle || this.now>=next-.1))) {
             frame.ctx.clearRect(-bounds.left,-bounds.top,bounds.width+2,bounds.height+2);
-            art.draw(ms,exit);
+            art.draw(behind && age>=settle ? Math.max(ms,art.duration) : ms);
             frame.painted=this.now;
           }
-          const x=Math.round((p.x-scale*(art.geometry.x+bounds.left))*renderScale);
-          const y=Math.round((p.y-scale*(art.geometry.y+bounds.top))*renderScale);
+          // Animate the cached bitmap, including its text, on the combat clock.
+          const t=single?Math.min(1,(ms-art.wait)/180):1;
+          const moving=cue.path.length>1 && this.now<cue.path[cue.path.length-1].at+config.moveMs;
+          stillUntil=Math.min(stillUntil,t<1 || moving || frame.painted<cue.joinAt+settle ? this.now : cue.end);
+          const zoom=1-.32*(1-t)**3+.045*Math.sin(Math.PI*t);
+          const x=Math.round((p.x-zoom*scale*(g.x+bounds.left))*renderScale);
+          const y=Math.round((p.y-zoom*scale*(g.y+bounds.top))*renderScale);
           const canvas=frame.ctx.canvas;
-          c.drawImage(canvas,x/renderScale,y/renderScale,canvas.width/renderScale,canvas.height/renderScale);
+          c.globalAlpha=Math.min(1,t*2.5)*(1-exit/art.exitMs);
+          c.drawImage(canvas,x/renderScale,y/renderScale,zoom*canvas.width/renderScale,zoom*canvas.height/renderScale);
+          c.globalAlpha=1;
         } else {
+          stillUntil=this.now;
           c.save();
           c.translate(p.x,p.y);
           c.scale(scale,scale);
@@ -283,6 +316,7 @@ export class AutomaticReactions {
           c.restore();
         }
       }
+      plane.stillUntil=stillUntil;
       if (visible) texture.refresh();
       image.setAlpha(1).setVisible(visible);
     }
