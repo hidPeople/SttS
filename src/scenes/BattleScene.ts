@@ -1548,7 +1548,7 @@ export class BattleScene extends Phaser.Scene {
       bar.on('pointerover', () => hitArea.emit('pointerover'));
     }
     const statusIcons = this.add.container(x - BAR_WIDTH / 2 + 2, layout?.statusY ?? this.enemyStatusIconY(enemy, y, bottomLift));
-    statusIcons.setDepth(25);
+    statusIcons.setDepth(BattleReactions.depth + 1);
     const intentText = this.add.container(x, layout?.intentY ?? y - 110);
     intentText.on('pointerout', () => this.tooltipHover.leaveSource(intentText));
     onPrimaryClick(intentText, () => {
@@ -2093,7 +2093,7 @@ export class BattleScene extends Phaser.Scene {
 
   private createStatusIconAreas(): void {
     this.playerStatusIcons = this.add.container(PLAYER_STATUS_HUD_LAYOUT.x, PLAYER_STATUS_HUD_LAYOUT.y);
-    this.playerStatusIcons.setDepth(25);
+    this.playerStatusIcons.setDepth(BattleReactions.depth + 1);
 
   }
 
@@ -3283,6 +3283,7 @@ export class BattleScene extends Phaser.Scene {
         }
       }
       if (beforeHp > 0 && this.player.isDefeated) {
+        this.reactions?.fadeOrdinary();
         this.voice?.refreshBase();
         this.defeatFromCardSelfDamage = (context.source === 'card' && context.actor === this.player)
           || (this.resolvingCardSelfEpDamage && (context.source === 'status' || context.source === 'system'));
@@ -5759,7 +5760,7 @@ export class BattleScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     this.turnOverlay?.update(delta);
     if (this.reactions) {
-      const enabled = this.isPlayerTurn && !this.isGameOver && !this.conversation && !this.rewinding
+      const enabled = this.isPlayerTurn && !this.player.isDefeated && !this.isGameOver && !this.conversation && !this.rewinding
         && !this.isModalOpen() && !this.logHistoryMode && !this.handSelection
         && (this.portraitTouchBusy || (!this.isAnimating && !this.handInputLocked));
       const card = this.hoveredCardUid ? this.cardViews.get(this.hoveredCardUid)?.card : undefined;
@@ -9286,6 +9287,17 @@ export class BattleScene extends Phaser.Scene {
     this.isGameOver = true;
     this.isAnimating = true;
     this.setEndTurnEnabled(false);
+    const showDefeat = () => {
+      this.showResult('DEFEAT', 0x9c2d39);
+      this.time.delayedCall(850, () => {
+        this.scene.start('DefeatEventScene', {
+          conversationId,
+          eventBattleId: conversationId ? eventBattleId : undefined,
+          conversationContext,
+          completion: 'title',
+        });
+      });
+    };
     this.tweens.add({
       targets: this.playerArea,
       alpha: 0.25,
@@ -9293,15 +9305,9 @@ export class BattleScene extends Phaser.Scene {
       duration: 550,
       ease: 'Sine.easeIn',
       onComplete: () => {
-        this.showResult('DEFEAT', 0x9c2d39);
-        this.time.delayedCall(850, () => {
-          this.scene.start('DefeatEventScene', {
-            conversationId,
-            eventBattleId: conversationId ? eventBattleId : undefined,
-            conversationContext,
-            completion: 'title',
-          });
-        });
+        const remaining = this.reactions?.peakReadTimeLeft ?? 0;
+        if (remaining > 0) this.time.delayedCall(remaining, showDefeat);
+        else showDefeat();
       },
     });
   }

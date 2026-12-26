@@ -1,11 +1,11 @@
 import {reactionPainter,reactionLayers} from '../../src/ui/reactionArt.ts';
-import {reactionLine} from '../../src/models/reactionLayout.ts';
+import {reactionLine,defeatReactionAlpha} from '../../src/models/reactionLayout.ts';
 import {REACTION_UI as ui,REACTION_SHAPES as shapes} from '../../src/data/reactions.ts';
 import {CHARACTER_PORTRAITS as poses,DEFAULT_CHARACTER_PLACEMENT} from '../../src/data/characterPortraits.ts';
 import {RIBBON_HUD,PLAYER_STATUS_HUD_LAYOUT as hud,PLAYER_PORTRAIT_RENDERING} from '../../src/data/ui.ts';
 import {resolvePortraitRegistry} from '../../src/models/portraitRegistry.ts';
 import {portraitBox,portraitChanges} from './poses.mjs';
-import {logBox,bounds,allowedBounds,bodyZones,layout,measure,positionAt,hoverBounds} from './placement.mjs';
+import {logBox,placementAreas,bodyZones,protectedFrames,layout,measure,positionAt,hoverBounds,moveCount,forecastPoses,speakerPlan} from './placement.mjs';
 import {ENEMY_SPRITES} from '../../src/data/enemySprites.ts';
 import {VoiceVibration,liftOffset} from '../../src/models/voiceMotion.ts';
 import {ORGASM_FLASH_CYCLE_DURATION as cycle} from '../../src/models/peakTiming.ts';
@@ -111,7 +111,8 @@ export function paintStage(c,time,track,portraits,mode,rank,motion){
   const active=track.events.filter(e=>e.start<=time);
   c.drawImage(fog,0,494,1280,226);
   label(c,'サキュバス',23,32,21,'left');
-  bar(c,26,53,273,false,.7);label(c,'HP   21 / 30',158,60);
+  const defeated=time>=track.zeroAt;
+  bar(c,26,53,273,false,defeated?0:.7);label(c,defeated?'HP   0 / 30':'HP   21 / 30',158,60);
   const peak=active.at(-1),below=mode==='below'||mode==='holdBelow';
   const number=peak?.peakNo??Math.max(0,active.length-1);
   const travel=track.peakAt-track.tail.duration-160;
@@ -128,8 +129,13 @@ export function paintStage(c,time,track,portraits,mode,rank,motion){
   const age=time-(peak?.start??0);
   if(peak&&!number&&age<700){
     const amount=track.gain??(peak.use&&peak.use<3?2:[0,1,3,6,10,19,36,55][rank]);
-    c.save();c.globalAlpha=Math.min(1,(700-age)/220);label(c,'+'+amount,155,429-age*.11,31,'center','#ff95d2');c.restore();
+    return {amount,age};
   }
+}
+function drawGain(c,{amount,age}){
+  c.save();c.globalAlpha=Math.min(1,(700-age)/220);
+  label(c,'+'+amount,155,429-age*.11,31,'center','#ff95d2');
+  c.restore();
 }
 function drawLog(c,view,time){
   box(c,logBox.left,logBox.top,logBox.right-logBox.left,logBox.bottom-logBox.top,view.logActive?'#151326f5':'#0f0d1c93',10);
@@ -165,7 +171,7 @@ function hand(c,view,time){
   drawHand(c,view,time,rubCard,draw);
   box(c,1050,603,178,48,'#31283f');label(c,'ターン終了',1139,634,21);
 }
-function makeArt(ctx,cue,vertical,transparent){
+function makeArt(ctx,cue,vertical,transparent,aim){
   const {card,r,seed}=cue.step;
   const {speech,text}=reactionLine(card.bubble,r.text);
   const cry=card.cry==='normal'?undefined:card.cry;
@@ -173,27 +179,28 @@ function makeArt(ctx,cue,vertical,transparent){
   const link=cue.link&&reactionLine(card.bubble,cue.link.r.text).text;
   return reactionPainter(ctx,[paper],card.bubble,speech,text,ui.fontSize,35,317,reactionLayers(),
     transparent==null?shape:{...shape,transparency:transparent,textTransparency:0},undefined,ui,seed,
-    {vertical,cry,link,joinDelay:link?cue.joinAt-cue.start:undefined});
+    {vertical,cry,link,aim,joinDelay:link?cue.joinAt-cue.start:undefined});
 }
 
 function drawGuides(ctx,s,poses,pose,behind,exclusion){
   ctx.save();ctx.lineWidth=1.5;
-  const area=bounds(s,behind);
+  const [area,outer]=placementAreas(s,behind);
   ctx.strokeStyle='#9bf7dc';ctx.fillStyle='#9bf7dc0c';
   ctx.fillRect(area.left,area.top,area.right-area.left,area.bottom-area.top);
   ctx.strokeRect(area.left,area.top,area.right-area.left,area.bottom-area.top);
   ctx.setLineDash([5,4]);
-  const outer=allowedBounds(s,behind);
-  if(s.spillLeft||s.spillRight||s.spillTop||s.spillBottom)
+  if(outer)
     ctx.strokeRect(outer.left,outer.top,outer.right-outer.left,outer.bottom-outer.top);
   ctx.strokeStyle='#ffda8d';
   ctx.strokeRect(logBox.left,logBox.top,logBox.right-logBox.left,logBox.bottom-logBox.top);
-  if(!behind)for(const {guard:g} of s.movement==='common'?poses:[pose]){
+  for(const {guard:g} of s.movement==='follow'?[pose]:poses){
     const current=g===pose.guard;
     ctx.globalAlpha=current?1:.42;
     ctx.setLineDash(current?[]:[3,4]);
     ctx.strokeStyle='#ffaccb';ctx.fillStyle='#ffaccb1a';
-    ctx.beginPath();ctx.arc(g.face.x,g.face.y-s.faceUp,s.face,0,2*Math.PI);ctx.stroke();ctx.fill();
+    if(!behind){
+      ctx.beginPath();ctx.arc(g.face.x,g.face.y-s.faceUp,s.face,0,2*Math.PI);ctx.stroke();ctx.fill();
+    }
     for(const e of bodyZones(g,s)){
       ctx.beginPath();ctx.ellipse(e.x,e.y,e.rx*s.body/100,e.ry*s.body/100,e.angle,0,2*Math.PI);ctx.stroke();ctx.fill();
     }
@@ -211,11 +218,11 @@ function drawGuides(ctx,s,poses,pose,behind,exclusion){
 
 export function panel(canvas){
   const ctx=canvas.getContext('2d');
-  let slots=[],previous,writing,paths,sizes,sequence,hovers=[],hands=[];
-  function prepareHovers(track,poses,vertical){
+  let slots=[],previous,writing,paths,sizes,sequence,hovers=[],fixed=[],hands=[],moves=0;
+  function prepareHovers(lines,poses,vertical){
     const right=logBox.right,bottom=hoverTop(2)-ui.cardGap,enemy=ENEMY_SPRITES.grunt;
     const enemyLeft=777+enemy.displayWidth*(enemy.opaqueBounds.left/enemy.frameWidth-.5);
-    return (track.hovers??[]).flatMap(cue=>{
+    return (lines??[]).flatMap(cue=>{
       const line=cue.line,cache=new Map();
       const shape=shapes[line.bubble][line.cry?'cry':line.speech?'speech':'thought'];
       return poses.flatMap((pose,i)=>{
@@ -230,44 +237,61 @@ export function panel(canvas){
       });
     });
   }
-  function drawHover(time,cutoff){
-    const active=hovers.find(h=>h.start<cutoff&&time>=h.start&&
+  function drawBubble(art,elapsed,exit,alpha){
+    const g=art.geometry,{bodyAlpha,textAlpha}=g;
+    g.bodyAlpha*=alpha;g.textAlpha*=alpha;
+    art.draw(elapsed,exit);
+    g.bodyAlpha=bodyAlpha;g.textAlpha=textAlpha;
+  }
+  function drawHover(lines,time,cutoff,alpha=1){
+    const active=lines.findLast(h=>h.start<cutoff&&time>=h.start&&
       (time<h.end||h.end===h.cue.end&&time<h.end+h.art.exitMs||h.end>=cutoff&&time<cutoff+h.art.exitMs));
     if(!active)return;
     const {art,cue}=active,p=art.placement;
     const end=Math.min(cue.end,cutoff);
     const exit=Math.max(0,time-end),elapsed=Math.min(art.duration,Math.min(time,end)-cue.start);
     if(!p.scale||elapsed<=art.wait||exit>=art.exitMs)return;
-    ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.scale,p.scale);art.draw(elapsed,exit);ctx.restore();
+    ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.scale,p.scale);drawBubble(art,elapsed,exit,alpha);ctx.restore();
   }
   return (foreground,cues,s,time,vertical,guides,poses,view)=>{
     const auto=s.type==='auto';
     if(previous!==cues||writing!==vertical||sequence!==poses){
       if(writing!==vertical||sequence!==poses){
-        hovers=prepareHovers(view.track,poses,vertical);
+        hovers=prepareHovers(view.track.hovers,poses,vertical);
+        fixed=prepareHovers(view.track.fixed,poses,vertical);
         hands=handChanges(view.track.hovers);
       }
       slots=cues.map((cue,i)=>{
         const last=slots[i],delay=cue.link?cue.joinAt-cue.start:0;
         if(last&&writing===vertical&&last.step===cue.step&&last.link===cue.link&&last.delay===delay&&last.auto===auto)return last;
         const art=makeArt(ctx,cue,vertical,s.transparent);
-        return {step:cue.step,link:cue.link,delay,auto,art,geometry:art.geometry,used:false};
+        return {step:cue.step,link:cue.link,delay,auto,art,geometry:art.geometry,wait:art.wait,used:false};
       });
       if(auto){
         sizes=slots.map(slot=>measure(slot.geometry,s));
         paths=layout(cues,s,poses,sizes,hovers,hands);
+        moves=moveCount(paths);
+        for(const [i,slot] of slots.entries()){
+          const g=slot.geometry;
+          if(g.cry||g.speech&&!g.tail)continue;
+          slot.speaker=speakerPlan(paths[i],poses,s.moveMs,s.scale,cues[i].start+slot.wait);
+          slot.art=null;
+        }
       }
       previous=cues;writing=vertical;sequence=poses;
     }
     const current=poses.findLast(p=>p.at<=time);
     let missing=0,front=0,back=0;
+    const guideFrames=[];
     backdrop(ctx);
-    function paint(behind){
+    const zeroAt=view.track.zeroAt??Infinity;
+    const alpha=defeatReactionAlpha(time-zeroAt);
+    function paint(behind,time){
       for(const [i,cue] of cues.entries()){
         if(!!cue.behind!==behind)continue;
         const elapsed=time-cue.start,exit=Math.max(0,time-cue.end);
         const slot=slots[i];
-        if(elapsed<0||exit>235){
+        if(!alpha||elapsed<0||exit>235){
           // Release large drawing buffers when rewinding or leaving a cue.
           if(slot.used){slot.art=null;slot.used=false}
           continue;
@@ -275,35 +299,60 @@ export function panel(canvas){
         const point=auto?positionAt(paths[i],time,s.moveMs):
           {x:s.x+s.gap*cue.lane+cue.dx,y:s.y+cue.lane*40+cue.dy};
         if(!point){missing++;continue}
-        const art=slot.art??=makeArt(ctx,cue,vertical,s.transparent);
+        const speaker=slot.speaker;
+        const hidden=speaker&&time>=speaker.hideAt;
+        const firstOnly=speaker&&cue.link&&vertical!==speaker.aim.right&&time<cue.joinAt+slot.wait;
+        if(slot.hidden!==hidden||slot.firstOnly!==firstOnly){
+          slot.art=null;slot.hidden=hidden;slot.firstOnly=firstOnly;
+        }
+        const art=slot.art??=makeArt(ctx,cue,vertical,s.transparent,speaker&&{...speaker.aim,hidden,firstOnly});
         if(auto)art.geometry.bodyAlpha=1-s.transparent/100;
         if(elapsed<art.wait||exit>art.exitMs)continue;
         slot.used=true;
         if(behind)back++;else front++;
         ctx.save();ctx.translate(point.x,point.y);ctx.scale(s.scale/100,s.scale/100);
         ctx.translate(-art.geometry.x,-art.geometry.y);
-        art.draw(elapsed,exit);ctx.restore();
+        drawBubble(art,elapsed,exit,alpha);ctx.restore();
         if(auto&&guides){
-          ctx.fillStyle='#9bf7dc';ctx.fillRect(point.x-2,point.y-2,4,4);
+          guideFrames.push({point,frames:protectedFrames(sizes[i],s,cue)});
         }
       }
     }
-    paint(true);
+    paint(true,Math.min(time,zeroAt));
     ctx.drawImage(foreground,0,0,1280,720);
     if(!view.logActive)drawLog(ctx,view,time);
-    paint(false);
-    drawHover(time,hoverCutoff(view.track,s.hoverPolicy));
+    paint(false,Math.min(time,zeroAt));
+    const takeover=view.track.fixed?.[0].start??Infinity;
+    const hoverAlpha=defeatReactionAlpha(time-takeover);
+    if(hoverAlpha)drawHover(hovers,Math.min(time,takeover),hoverCutoff(view.track,s.hoverPolicy),hoverAlpha);
+    if(time>=takeover)drawHover(fixed,time,Infinity);
+    if(view.gain)drawGain(ctx,view.gain);
     if(view.logActive)drawLog(ctx,view,time);
     drawStatus(ctx,view.track,time,guides);
     hand(ctx,view,time);
-    if(guides&&auto)drawGuides(ctx,s,poses,current,back>0,
-      s.hoverPolicy==='move'||s.hoverPolicy==='new'?hovers.find(h=>time>=h.start&&time<h.end)?.box:null);
+    if(guides&&auto){
+      const cue=cues.findLast(c=>c.start<=time&&time<c.end);
+      const shown=s.movement==='forecast'?(cue?forecastPoses(poses,time,cue):[current]):poses;
+      drawGuides(ctx,s,shown,current,cues.some(c=>c.behind&&c.start<=time&&time<=c.end+235),
+        s.hoverPolicy==='move'||s.hoverPolicy==='new'?hovers.find(h=>time>=h.start&&time<h.end)?.box:null);
+      ctx.save();ctx.lineWidth=1.5;ctx.setLineDash([4,3]);
+      ctx.strokeStyle=ctx.fillStyle='#8deaff';
+      for(const {point,frames} of guideFrames){
+        for(const {x,y,w,h,r} of frames){
+          const cx=point.x+x,cy=point.y+y;
+          ctx.fillRect(cx-2,cy-2,4,4);
+          if(!r)continue;
+          ctx.beginPath();ctx.roundRect(cx-w,cy-h,w*2,h*2,r);ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
     if(guides)drawCardGuide(ctx,view.level,label,hands.findLast(h=>h.at<=time));
     if(guides&&!auto){
       ctx.strokeStyle='#ffe8ac';ctx.lineWidth=1;ctx.setLineDash([7,5]);
       for(const y of [96,485,s.y]){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(760,y);ctx.stroke()}
       ctx.beginPath();ctx.moveTo(s.x,100);ctx.lineTo(s.x,500);ctx.stroke();ctx.setLineDash([]);
     }
-    return {front,back,missing};
+    return {front,back,missing,moves};
   };
 }

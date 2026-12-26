@@ -3,6 +3,7 @@ import { player,drawPool } from './simulation.mjs';
 import { quoteRules } from '../../src/models/quoteReaction.ts';
 import { classify,features } from '../../src/models/reactionRules.ts';
 import {cardHoverPose} from '../../src/models/cardHover.ts';
+import {reactionLine,peakHandoffMs} from '../../src/models/reactionLayout.ts';
 import {CARD_HEIGHT} from '../../src/ui/cardPresentation.ts';
 import {PLAYER_STATUS_HUD_LAYOUT as hud} from '../../src/data/ui.ts';
 import { ORGASM_BASE_FLASH_COUNT as base, ORGASM_FLASH_CYCLE_DURATION as cycle,
@@ -15,8 +16,9 @@ export const hoverTop=level=>{
 const automatic={
   type:'auto',scale:50,transparent:0,join:true,life:'seconds',hold:2200,keep:3,delay:0,after:false,
   left:0,right:378,top:hud.y+hud.iconSize/2,bottom:720,face:55,body:100,log:49,behind:true,moveMs:180,
-  faceUp:0,split:false,spillLeft:0,spillRight:0,spillTop:0,spillBottom:0,
-  hoverPolicy:'overlap',ignorePrevious:false,
+  faceUp:0,split:false,bodyGuard:90,batchBodyGuard:75,behindUsesSpill:true,behindSameRight:true,behindIgnoreLog:true,
+  spillLeft:0,spillRight:0,spillTop:0,spillBottom:0,
+  hoverPolicy:'overlap',ignorePrevious:false,stillMs:500,
 };
 export const variants=[
   {name:'定位置で交代',type:'replace',jitter:0,hold:1480,delay:0,gap:0,x:344,y:287,scale:100},
@@ -25,7 +27,7 @@ export const variants=[
   {...automatic,name:'自動配置 Ⅰ',movement:'common'},
   {...automatic,name:'自動配置 Ⅱ',movement:'follow'},
 ];
-export function sample(rows,{seed,rank,states,source,count,mode}){
+export function sample(rows,{seed,rank,states,source,count,mode,defeatSilence}){
   let n=seed;
   const rng=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
   const scene=[...states];
@@ -37,8 +39,38 @@ export function sample(rows,{seed,rank,states,source,count,mode}){
     const r=pool[Math.floor(rng()*pool.length)],f=features(r,player(scene,source).states,rank);
     return [{r,f,seed,card:classify(quoteRules,f,rng())}];
   }
-  return sequence(rows,[quoteRules,quoteRules],rank,scene,false,'',rng,source,Math.max(2,count-9))
+  const steps=sequence(rows,[quoteRules,quoteRules],rank,scene,false,'',rng,source,Math.max(2,count-9))
     .slice(0,count+1).map(({r,f,seed,cards})=>({r,f,seed,card:cards[1]}));
+  if(defeatSilence&&steps.length>1){
+    const i=Math.max(1,steps.length-2);
+    const fatal=steps[i],pool=drawPool(rows,player(fatal.f.scenario,source),{event:'HP0直前',source});
+    // Preserve the original flash/pose sequence; these lines bypass automatic style selection.
+    const fixed=(step,row,priority)=>{
+      step.priority=priority;
+      step.r={...step.r,text:row.text};
+      step.card={...row.fixed};
+    };
+    fixed(fatal,pool[Math.floor(rng()*pool.length)],'fatal');
+    if(steps[i+1])fixed(steps[i+1],defeatSilence,'silent');
+  }
+  return steps;
+}
+
+// The comparison scene has no HP simulation. Use the end of the fatal flash
+// as the damage instant, even when a batch line begins at the start of the flash.
+export function defeatPlayback(track,ui){
+  const fatal=track.events.find(e=>e.priority==='fatal');
+  if(!fatal)return;
+  track.zeroAt=fatal.start+fatal.duration;
+  const quoteAt=e=>e.start+(e.f.flash===0?0:e.duration);
+  const first=quoteAt(fatal);
+  track.fixed=track.events.filter(e=>e.priority).map(e=>{
+    const start=e===fatal?first:Math.max(quoteAt(e),first+peakHandoffMs(ui.thoughtLeadMs));
+    const line={...reactionLine(e.card.bubble,e.r.text),cry:e.card.cry==='normal'?undefined:e.card.cry};
+    return {line,start,end:start+ui.touchMs,seed:e.seed};
+  });
+  if(track.fixed.length>1)track.fixed[0].end=Math.min(track.fixed[0].end,track.fixed[1].start);
+  track.total=Math.max(track.total,track.fixed.at(-1).end+300);
 }
 
 // One local time axis for the two canvases, cut playback, EP markers and scrubbing.
@@ -52,7 +84,7 @@ export function timeline(steps,cut,travel,fast=false){
     const first=i===1,last=i===steps.length-1;
     const flash=first?base:item.f.flash;
     const start=i?at:0;
-    const cycles=i?(fast?1:first||last?base:flash):0;
+    const cycles=i?(fast?1:first||last||item.priority==='fatal'?base:flash):0;
     let duration=cycles*cycle;
     if(first&&cut&&!fast){
       const end=cut.climax.end-cut.start;
@@ -118,6 +150,7 @@ export function cueList(events,settings){
   if(settings.type==='auto')return automaticCues(events,settings);
   const cues=[];
   for(const [i,step] of events.entries()){
+    if(step.priority)break;
     const prev=cues.at(-1);
     const peak=step.peakNo??i;
     const start=Math.max(0,step.start+(peak?settings.delay:0)+(peak&&settings.after?step.duration:0));
@@ -137,20 +170,36 @@ export function cueList(events,settings){
   return cues;
 }
 
+export function portraitReturnAt(events,i){
+  const step=events[i];
+  const at=step.start+((step.peakNo??i)?step.duration:650);
+  return at>step.start&&at<(events[i+1]?.start??Infinity)?at:step.start;
+}
+
+// Bound the forecast by the action timeline, not the caption's display delay.
+// A hit can lead directly to the first peak, but never to the next card use.
+function forecastEnd(events,i){
+  const step=events[i],next=events[i+1];
+  if((step.peakNo??i)===0&&next&&(next.peakNo??i+1)===1)return next.start;
+  return portraitReturnAt(events,i);
+}
+
 function automaticCues(events,s){
   const cues=[];
   for(const [i,step] of events.entries()){
+    if(step.priority)break;
     const behind=s.behind&&step.f.flash===0;
     const start=Math.max(0,step.start+((step.peakNo??i)?s.delay+(s.after?step.duration:0):0));
     const end=s.life==='seconds'?start+s.hold:Infinity;
+    const lookUntil=forecastEnd(events,i);
     const prev=cues.at(-1);
     if(s.join&&prev&&!prev.link&&prev.end>start&&prev.behind===behind&&prev.step.card.bubble===step.card.bubble){
-      Object.assign(prev,{link:step,joinAt:start,end});
+      Object.assign(prev,{link:step,joinAt:start,end,lookUntil});
       continue;
     }
     // Count visible groups. The second lobe refreshes a group, it doesn't evict it.
     if(s.life==='count'&&cues.length>=s.keep)cues[cues.length-s.keep].end=start;
-    cues.push({step,start,end,behind});
+    cues.push({step,start,end,behind,lookUntil});
   }
   return cues;
 }

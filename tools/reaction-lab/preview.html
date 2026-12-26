@@ -112,6 +112,8 @@ p.hint{margin-top:6px}#error{color:#ffc582}#play{min-width:100px}
 <label class="span">プレイヤーの状態<select id="state"><option value="">通常</option><option>Aroused</option><option>快楽渇望</option><option>Breathless</option><option>連続絶頂</option><option>イキ地獄</option><option>連続アクメ拷問</option><option>飢餓</option><option>極限疲労</option></select></label>
 </div>
 <div class="controls"><label><input type="checkbox" id="gag"> Gagged</label><label><input type="checkbox" id="prime" disabled> 素数</label><label><input type="checkbox" id="fast"> 点滅1回</label></div>
+<label><input type="checkbox" id="defeat"> 終盤にHPが0になる</label>
+<p class="hint">最後から2回目の点滅終了でHPを0にします。専用台詞と次の1回の無言だけはホバーと同じ位置・大きさです。1回のみなら専用台詞までです。</p>
 </section>
 <section><div class="actions"><h2 id="editing">表示の比較</h2><button class="push" id="copy">もう一案にコピー</button><button id="reset">初期化</button></div>
 <div class="row"><label>隣で再生</label><select id="other" class="push"></select></div>
@@ -123,7 +125,7 @@ p.hint{margin-top:6px}#error{color:#ffc582}#play{min-width:100px}
 <div class="controls"><label><input type="checkbox" id="join"> 同じ枠を2つまで連結</label><label><input type="checkbox" id="behind"> 一括は背面へ</label></div>
 <label>消すタイミング<select id="life"><option value="seconds">指定秒数で消す</option><option value="count">直近の指定個数を残す</option><option value="keep">消さない</option></select></label>
 <div id="lifetime"></div>
-<p class="hint">連結は1組で数え、後の台詞から時間を計ります。背面の新しい組は立ち絵や顔を避けず、ログ左側に散らします。</p>
+<p class="hint">連結は1組で数え、後の台詞から時間を計ります。背面では身体の楕円を避け、顔の円は避けません。背面の右端と抽選範囲は「表示範囲と保護エリア」で変更できます。</p>
 <label>カードホバーの吹き出しとの重なり<select id="hoverPolicy">
 <option value="overlap">重ねる・ホバーを前面に表示</option>
 <option value="new">新しく出るリアクションだけ避ける</option>
@@ -133,14 +135,27 @@ p.hint{margin-top:6px}#error{color:#ffc582}#play{min-width:100px}
 <p class="hint" id="hoverHint"></p>
 <label><input type="checkbox" id="ignorePrevious"> リアクション同士の重なりを気にしない</label>
 <p class="hint">一括処理の配置はどちらの設定でも変わりません。</p>
-<label>立ち絵が変わるとき<select id="movement"><option value="common">全立ち絵に共通の位置を使う</option><option value="follow">重なるときだけ移動する</option></select></label>
+<label>立ち絵が変わるとき<select id="movement"><option value="common">全立ち絵に共通の位置を使う</option><option value="follow">重なるときだけ移動する</option><option value="forecast">処理ごとに先読みし、重なるときだけ移動</option></select></label>
+<p class="hint" id="forecastHint" hidden>被快感は初回絶頂の開始まで、絶頂はその回の終了までの立ち絵を先読みします。連結時は後の台詞までを含めます。残り表示時間が「移動の下限」未満なら、動かずその場で消えます。</p>
 <div id="travel"></div>
 <details class="sub" id="limits"><summary>表示範囲と保護エリア</summary>
 <p class="hint">緑は配置の基準、緑の点線ははみ出しの限界です。ピンクは顔と身体、黄色はログ、紫はホバー吹き出しの除外範囲です。青は今の手札を最大拡大した範囲とエナジー枠です。青の内側は常に保護します。</p>
 <label>身体の保護範囲<select id="split"><option value="whole">一括・全部位</option><option value="split">2分割・M＋B と B＋V・A・C</option></select></label>
+<div id="bodySize"></div>
+<div class="sub"><strong>吹き出し本体の保護率</strong>
+<p class="hint">水色の点線が身体の楕円を避ける範囲です。0%は中心だけ、100%は枠本体の幅・高さ全体です。一括処理では前面でも一括用の値を使います。</p>
+<div id="bodyGuardSliders"></div></div>
 <div id="area"></div>
-<div class="sub"><strong>基準からのはみ出し</strong><p class="hint">まず緑の実線内で空きを探し、空きがなければ点線まで広げます。それでも置けない場合に他の吹き出しとの重なりを許します。</p><div id="overflow"></div></div>
-<p class="hint">顔の円には本体を、身体の楕円には各中心を入れません。100%は指定部位を囲む楕円です。装飾やしっぽは枠外にも描きます。条件を満たせない場合は未配置と表示します。</p>
+<p class="hint">ログ重なり上限は、吹き出しを囲む長方形のうち、黄色のログ枠に重なってよい面積の割合です。連結時は2つで1組として計算します。</p>
+<label><input type="checkbox" id="behindIgnoreLog"> 背面ではログ重なり上限を無効にする</label>
+<p class="hint">オンなら背面はログと完全に重なる位置も候補になります。前面には常に上限を適用します。</p>
+<label><input type="checkbox" id="behindSameRight"> 背面でも前面と同じ右端を使う</label>
+<p class="hint">オフでは背面の右端をログ左端（X 300）までに制限します。右へのはみ出しはそこから加算します。</p>
+<div class="sub"><strong>基準からのはみ出し</strong>
+<label><input type="checkbox" id="behindUsesSpill"> 背面では最初からはみ出し範囲も使う</label>
+<p class="hint">オンにすると背面では下の指定分だけ緑の実線を広げ、全域から抽選します。前面とオフ時は実線内を優先し、空きがないときだけ点線まで広げます。四辺がすべて0pxなら差はありません。</p>
+<div id="overflow"></div></div>
+<p class="hint">身体の楕円は100%で指定部位を囲み、0%で保護を解除します。顔の円には枠本体を入れません。装飾やしっぽは判定に含めません。条件を満たせない場合は未配置と表示します。</p>
 </details>
 </div>
 <div class="controls"><label><input type="checkbox" id="vertical" checked> 縦書き</label><label><input type="checkbox" id="guides"> 位置ガイド</label><label><input type="checkbox" id="logActive"> ログを開く</label></div>

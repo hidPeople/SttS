@@ -4,7 +4,7 @@ import {build} from 'esbuild';
 import {fileURLToPath} from 'node:url';
 import {here, dataset, dedicated,stateNames, read,layoutConstants} from './data.mjs';
 import fs from 'node:fs';
-import {accepts,ellipseDistance,enclosingEllipse,layout,measure,positionAt,hoverBounds} from './placement.mjs';
+import {accepts,ellipseDistance,enclosingEllipse,layout,measure,positionAt,hoverBounds,moveCount,forecastPoses,speakerPlan,placementAreas,protectedFrames} from './placement.mjs';
 import {reactionStyles,cryNames} from '../data-editor/public/reaction-labels.js';
 
 const {outputFiles:[compiled]}=await build({
@@ -18,13 +18,53 @@ const {outputFiles:[studyBundle]}=await build({
   stdin:{resolveDir:fileURLToPath(here),contents:"export * from './tools/reaction-lab/hand.mjs'; export * from './tools/reaction-lab/timing.mjs'; export * from './tools/reaction-lab/placement-settings.mjs'"},
   define:{'import.meta.url':JSON.stringify(import.meta.url)},bundle:true,format:'esm',write:false
 });
-const {handLayout,handChanges,handGuard,hoverCutoff,hoverTop,cardRun,playbackEp,placementPatch,savePlacements,restorePlacements}=await import('data:text/javascript;base64,'+Buffer.from(studyBundle.contents).toString('base64'));
+const {handLayout,handChanges,handGuard,hoverCutoff,hoverTop,cardRun,playbackEp,defeatPlayback,placementPatch,savePlacements,restorePlacements}=await import('data:text/javascript;base64,'+Buffer.from(studyBundle.contents).toString('base64'));
+test('HP zero reserves the regular hover slot for the fatal line and just one later silent thought',()=>{
+  const defeatSilence=dedicated().find(r=>r.scope==='SILENT_REACTION');
+  for(const count of [1,3,19])for(const fast of [false,true]){
+    const options={seed:32,rank:5,states:[],mode:'peak',source:'敵行動',count,defeatSilence};
+    const track=timeline(sample(rows,options),null,300,fast);
+    defeatPlayback(track,{thoughtLeadMs:190,touchMs:3000});
+    const fatal=track.events.find(e=>e.priority==='fatal');
+    assert.equal(track.zeroAt,fatal.start+fatal.duration);
+    assert.equal(track.fixed.length,count===1?1:2);
+    assert.ok(track.fixed[0].line.bubble);
+    if(count>1){
+      const [first,second]=track.fixed;
+      assert.ok(second.start-first.start>=640);
+      assert.equal(second.line.bubble,'dizzy');
+      assert.equal(second.line.speech,false);
+      assert.equal(second.line.text,'…………。');
+    }
+    for(const s of variants)assert.ok(cueList(track.events,s).every(c=>!c.step.priority&&!c.link?.priority));
+    assert.ok(portraitChanges(Object.keys(CHARACTER_PORTRAITS),track.events,options).length);
+  }
+});
+test('tail aim is fixed at first appearance, and a crossing permanently ends it',()=>{
+  const pose=(at,x,y)=>({at,target:{mouth:{x,y}}});
+  const poses=[pose(0,150,180),pose(200,160,260)];
+  const point=(at,x)=>({at,point:{x,y:300}});
+  const path=[point(0,80)];
+  const plan=()=>speakerPlan(path,poses,200,50,35);
+  assert.deepEqual(plan(),{aim:{right:true,x:140,y:-240},hideAt:Infinity});
+  path.push(point(300,100));
+  assert.equal(plan().hideAt,Infinity);
+  path.push(point(600,220),point(1200,80));
+  assert.equal(plan().hideAt,700);
+  assert.equal(speakerPlan(path,poses,0,50,35).hideAt,600);
+  assert.equal(speakerPlan([point(0,220),point(600,100)],poses,200,50,0).hideAt,700);
+  assert.equal(speakerPlan([point(0,80)],[...poses,pose(700,20,200)],200,50,35).hideAt,Infinity);
+  assert.equal(speakerPlan([],poses,200,50,35),undefined);
+  const late=speakerPlan([{at:0,point:null},point(500,260)],poses,200,100,0);
+  assert.deepEqual(late.aim,{right:false,x:-100,y:-40});
+});
 test('playback retains both automatic plans and exports only the edited placement',()=>{
   const {settings,active}=restorePlacements(null);
   assert.equal(active,3);
   settings[0].scale=122;
-  Object.assign(settings[3],{movement:'follow',transparent:44,hoverPolicy:'hide',life:'count',keep:5});
-  Object.assign(settings[4],{movement:'common',after:true,delay:-40,split:true,spillLeft:17,scale:30,moveMs:0});
+  for(const s of settings.slice(3))assert.ok(s.behindSameRight&&s.behindUsesSpill&&s.behindIgnoreLog);
+  Object.assign(settings[3],{movement:'follow',transparent:44,hoverPolicy:'hide',life:'count',keep:5,behindSameRight:false,behindIgnoreLog:false});
+  Object.assign(settings[4],{movement:'forecast',stillMs:350,after:true,delay:-40,split:true,spillLeft:17,scale:30,moveMs:0,bodyGuard:0,batchBodyGuard:96,behindUsesSpill:false});
   for(const index of [3,4]){
     const restored=restorePlacements(savePlacements(settings,index));
     assert.equal(restored.active,index);
@@ -91,6 +131,61 @@ test('placement uses unoccupied space inside the base first, then spill, then ov
   assert.deepEqual(run({spillRight:59})[1],{x:89,y:230});
   // A wider base leaves room for the third frame regardless of the two earlier draws.
   assert.deepEqual(run({right:320}),run({right:320,spillRight:60,spillTop:20}));
+});
+test('back layer samples the entire expanded area from the first placement, even with room inside',()=>{
+  const size={w:30,h:30,centers:[[0,0]]};
+  const s={...variants[3],body:0,face:0,left:60,right:120,top:200,bottom:260,spillLeft:60,spillRight:60};
+  const run=(seed,behind,options={})=>layout([{start:0,end:1000,behind,step:{seed,f:{flash:0}}}],
+    {...s,...options},[{at:0,guard:{}}],[size])[0][0].point.x;
+  assert.equal(s.behindUsesSpill,true);
+  assert.deepEqual(placementAreas(s,true),[{left:0,right:180,top:200,bottom:260}]);
+  const all=new Set();
+  for(let seed=1;seed<=128;seed++){
+    const x=run(seed,true);
+    assert.equal(x,run(seed,true,{left:0,right:180,spillLeft:0,spillRight:0}));
+    assert.equal(run(seed,false),90);
+    assert.equal(run(seed,true,{behindUsesSpill:false}),90);
+    all.add(x);
+  }
+  assert.ok(all.has(90)&&Math.min(...all)<90&&Math.max(...all)>90);
+});
+test('only back-layer frames may ignore the log limit, including on previously saved plans',()=>{
+  const {settings}=restorePlacements(JSON.stringify({plans:[{log:0},{log:30}]}));
+  const size={w:30,h:30,centers:[[0,0]]};
+  for(const s of settings.slice(3)){
+    const run=(behind,options={})=>layout([{start:0,end:1000,behind,step:{seed:1,f:{flash:0}}}],
+      {...s,left:310,right:370,top:200,bottom:260,body:0,face:0,...options},[{at:0,guard:{}}],[size])[0][0].point;
+    assert.deepEqual(run(true),{x:340,y:230});
+    assert.equal(run(false),null);
+    assert.equal(run(true,{behindIgnoreLog:false}),null);
+    assert.equal(run(true,{behindSameRight:false}),null);
+  }
+});
+test('back layer log edge cap is independent of the spill order and shared log area limit',()=>{
+  const size={w:50,h:30,centers:[[0,0]]};
+  for(const behindUsesSpill of [false,true]){
+    const shared={...variants[3],behindUsesSpill,spillRight:15,log:49,behindIgnoreLog:false};
+    const s={...shared,behindSameRight:false};
+    assert.equal(placementAreas(s,true).at(-1).right,315);
+    assert.equal(placementAreas(shared,true).at(-1).right,s.right+15);
+    assert.ok(!accepts({x:300,y:600},size,[],s,true));
+    assert.ok(accepts({x:300,y:600},size,[],shared,true));
+    for(const behind of [false,true]){
+      assert.ok(accepts({x:299,y:300},size,[],shared,behind));
+      assert.ok(!accepts({x:300,y:300},size,[],shared,behind));
+      // 60% of the width but only half of the height overlaps the log.
+      assert.ok(accepts({x:310,y:498},size,[],{...shared,log:30},behind));
+      assert.ok(!accepts({x:310,y:498},size,[],{...shared,log:29},behind));
+    }
+  }
+});
+test('body protection rounds the corners without shrinking the horizontal or vertical span',()=>{
+  const s={...variants[3],bodyGuard:100,face:0},size={w:50,h:75,centers:[[0,0]]};
+  const frame=protectedFrames(size,s,{})[0];
+  assert.deepEqual(frame,{x:0,y:0,w:50,h:75,r:35});
+  const fits=(x,y)=>accepts({x:100,y:300},size,[{ellipse:{x:100+x,y:300+y,rx:1,ry:1,cos:1,sin:0}}],s);
+  assert.ok(fits(41,66));
+  assert.ok(!fits(39,64)&&!fits(50,0)&&!fits(0,75));
 });
 test('second card stays hovered from before the first peak through batch and extended playback',()=>{
   for(const mode of ['peak','stored'])for(const fast of [true,false])for(const count of [1,3,5,11,19]){
@@ -188,6 +283,41 @@ test('prologue automatic portrait path and common guards use real asset coordina
     }
   }
 });
+test('forecast ends with the relevant action even with early, delayed or linked quotes',()=>{
+  const events=[0,1000,2300,3500,4700].map((start,i)=>({
+    start,peakNo:Math.max(0,i-1),duration:i<2?0:600,card:{bubble:'heart'},f:{flash:null},
+  }));
+  const s={...variants[4],movement:'forecast',delay:-200,join:false};
+  const cues=cueList(events,s);
+  assert.deepEqual(cues.map(c=>c.lookUntil),[650,2300,2900,4100,5300]);
+  const poses=[0,650,1000,1650,2300,2900,3500,4100].map(at=>({at}));
+  const at=i=>forecastPoses(poses,cues[i].start,cues[i]).map(p=>p.at);
+  assert.deepEqual(at(0),[0,650]);
+  assert.deepEqual(at(1),[1000,1650,2300]);
+  assert.deepEqual(at(2),[1650,2300,2900]);
+  const late=cueList(events,{...s,after:true,delay:100})[2];
+  assert.deepEqual(forecastPoses(poses,late.start,late).map(p=>p.at),[2900]);
+  const linked=cueList(events,{...s,join:true});
+  assert.equal(linked[1].lookUntil,4100);
+  assert.deepEqual(forecastPoses(poses,linked[1].start,linked[1]).map(p=>p.at),[1650,2300,2900,3500,4100]);
+});
+test('forecast avoids a future pose, then follows later collisions except below 500 ms',()=>{
+  const settings={...variants[4],movement:'forecast',face:40,body:0};
+  const poses=[{at:0,guard:{face:{x:0,y:0}}}];
+  const sizes=[{w:24,h:25,centers:[[0,0]]}];
+  const run=(lookUntil,end,s=settings)=>layout([{step:{seed:73},start:0,lookUntil,end}],s,poses,sizes);
+  const initial=run(800,2000)[0][0].point;
+  poses.push({at:800,guard:{face:initial}});
+  const planned=run(800,2000);
+  assert.notDeepEqual(planned[0][0].point,initial);
+  assert.equal(moveCount(planned),0);
+  assert.equal(moveCount(run(800,2000,{...settings,movement:'follow'})),1);
+  assert.equal(moveCount(run(799,1300)),1);
+  assert.equal(moveCount(run(799,1299)),0);
+  assert.equal(moveCount(run(799,Infinity)),1);
+  assert.equal(moveCount(run(799,1299,{...settings,stillMs:0})),1);
+  assert.deepEqual(positionAt(run(799,1299)[0],1350,180),initial);
+});
 test('automatic groups expire by time, count or never, without linking across depth changes',()=>{
   const steps=[0,1,2,3,4].map((i)=>({card:{bubble:'milk'},start:i*500,f:{flash:i>=3?0:1}}));
   const s=variants[3];
@@ -203,6 +333,53 @@ test('automatic groups expire by time, count or never, without linking across de
   assert.equal(cueList(steps,{...s,hold:300}).length,5);
   assert.equal(cueList(steps,s)[0].end,500+s.hold);
 });
+test('body protection scales the frame independently of spill, pose mode and the batch layer',()=>{
+  const guard={face:{x:0,y:0},ellipse:{x:100,y:300,rx:60,ry:110,cos:1,sin:0}};
+  const size={w:50,h:75,centers:[[0,0]]};
+  for(const s of variants.slice(3)){
+    assert.equal(s.bodyGuard,90);
+    assert.equal(s.batchBodyGuard,75);
+    const valid=(x,extra={},behind=false)=>accepts({x,y:300},size,[guard],{...s,...extra},behind);
+    assert.ok(!valid(161,{spillRight:70}));
+    assert.ok(valid(161,{bodyGuard:0}));
+    assert.ok(!valid(205));
+    assert.ok(valid(206));
+    assert.ok(!valid(209,{bodyGuard:100}));
+    assert.ok(!valid(197,{},true));
+    assert.ok(valid(198,{},true));
+    const run=(flash,behind)=>layout([{start:0,end:900,step:{seed:1,f:{flash}},behind}],
+      {...s,left:150,right:250,top:225,bottom:375},[{at:0,guard}],[size])[0][0].point;
+    assert.equal(run(1,false),null);
+    for(const behind of [true,false])assert.deepEqual(run(0,behind),{x:200,y:300});
+  }
+});
+test('rotated body zones exclude both linked frames, including their edges',()=>{
+  const guard={ellipse:{x:100,y:260,rx:75,ry:12,cos:Math.SQRT1_2,sin:Math.SQRT1_2}};
+  const s={...variants[3],face:0,scale:50};
+  const size=measure({w:55,h:75,scale:1,joinX:-100,joinY:40},s);
+  const point={x:195,y:291};
+  assert.ok(accepts(point,size,[guard],{...s,bodyGuard:0}));
+  assert.ok(!accepts(point,size,[guard],s));
+  assert.ok(accepts({...point,x:220},size,[guard],s));
+});
+test('at 0% batch groups skip the face circle but protect body zones and each linked center',()=>{
+  const zone=(x,y)=>({x,y,rx:20,ry:35,cos:1,sin:0});
+  const guard={face:{x:145,y:200},ellipse:zone(145,300),split:[zone(145,250),zone(145,350)]};
+  const size={w:40,h:45,centers:[[0,0]]};
+  const ok=(x,y,options={},frame=size)=>accepts({x,y},frame,[guard],{...variants[3],batchBodyGuard:0,...options},true);
+  assert.ok(ok(145,200));
+  assert.ok(!ok(145,300));
+  assert.ok(ok(145,300,{body:0}));
+  assert.ok(ok(170,300));
+  assert.ok(!ok(170,300,{body:150}));
+  assert.ok(!ok(170,300,{}, {...size,centers:[[0,0],[-25,0],[25,0]]}));
+  assert.ok(ok(145,300,{split:true}));
+  for(const y of [250,350])assert.ok(!ok(145,y,{split:true}));
+  const cue={start:0,end:1000,behind:true,step:{seed:1,f:{flash:0}}};
+  const s={...variants[3],left:105,right:185,top:255,bottom:345};
+  // No placement is preferable to relaxing the body guard as a last resort.
+  assert.equal(layout([cue],s,[{at:0,guard}],[size])[0][0].point,null);
+});
 test('guard edges, joined centers, log allowance and movement across a pose change',()=>{
   const ellipse=enclosingEllipse([{x:52,y:270},{x:120,y:290},{x:136,y:330}]);
   const s=variants[4],size={w:50,h:45,centers:[[0,0],[-30,0],[30,0]]};
@@ -210,7 +387,8 @@ test('guard edges, joined centers, log allowance and movement across a pose chan
   assert.ok(!accepts({x:180,y:205},size,[guard],s));
   assert.ok(!accepts({x:300,y:240},size,[],s));
   assert.ok(accepts({x:299,y:240},size,[],s));
-  assert.ok(!accepts({x:299,y:240},size,[],s,true));
+  assert.ok(accepts({x:299,y:240},size,[],s,true));
+  assert.ok(!accepts({x:299,y:240},size,[],{...s,behindSameRight:false},true));
   assert.ok(accepts({x:160,y:198},size,[guard],s,true));
   const cues=[{start:0,end:2000,step:{seed:328}}],poses=[{at:0,guard}];
   const first=layout(cues,s,poses,[size])[0][0].point;

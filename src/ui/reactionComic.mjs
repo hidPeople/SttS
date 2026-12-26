@@ -269,7 +269,8 @@ function flight(x,skew,u){
 export function prepareComic(i,g,rows,secondRows,seedValue,helpers){
 const {surface,paint,pen,spot,spiral,GAME_FONT}=helpers
 const probe=surface(1,1)
-const speech=g.tail,vertical=g.vertical,thought=!g.speech&&!g.cry
+// Keep the same space in the decoration pattern when only the tail disappears.
+const speech=g.speech&&!g.cry&&g.outline!=='paper',vertical=g.vertical,thought=!g.speech&&!g.cry
 function fitInk(p,rows,size){
   const extent=Math.max(...rows.map(s=>reactionCells(s,vertical)))*(vertical?1.035:1)
   const measure=rows.length*1.27-.26
@@ -436,7 +437,7 @@ function ridges(p,seed,kind,k,linked,icons){
     const [x,y]=pts[idx]
     const linkSide=linked&&(k?-1:1)*(vertical?(-x*1.65+y):(.95*x+y))>58
     const heart=icons.some(d=>Math.hypot(x-d.x,y-d.y)<d.size*1.26)
-    const block=linkSide||heart||speech&&x<0&&Math.abs(y)<26||kind===4&&y>0&&Math.abs(x)<40
+    const block=linkSide||heart||speech&&(g.tailRight?x>0:x<0)&&Math.abs(y)<26||kind===4&&y>0&&Math.abs(x)<40
     return {s:lengths[idx],a:step*(.27+.14*r()),b:step*(.25+.15*r()),rise:block?0:(9+21*r())*(k?.75:1)*(Math.abs(y)>112?.64:1),phase:r()*TAU}
   })
   const weights=pts.map(([x,y],j)=>{
@@ -528,7 +529,7 @@ function echoLines(p,k){
       const start=(j+.5+shift)*step-span/2
       const a=lengths.findIndex(v=>v>=start),b=lengths.findIndex(v=>v>=start+span)
       const [x,y]=pts[a],[X,Y]=pts[b%n],d=Math.hypot(X-x,Y-y)
-      if(speech&&x<0&&Math.abs(y)<28)break
+      if(speech&&(g.tailRight?x>0:x<0)&&Math.abs(y)<28)break
       if(d<1||d<.965*(lengths[b]-lengths[a]))continue
       const path=new Path2D()
       path.moveTo(x,y)
@@ -603,10 +604,13 @@ function pendants(p,w,h,kind){
   }
   const one=unit(0),two=link?unit(1):null
   const tail=new Path2D()
-  const tx=-one.w,ty=g.tip
-  tail.moveTo(tx*.56,g.lower+3)
-  tail.quadraticCurveTo(tx+g.curve,g.lower,tx-g.length,ty)
-  tail.quadraticCurveTo(tx-g.curve,g.upper,tx*.56,g.upper-3);tail.closePath()
+  // Reverse traversal as well as X so the tail and body keep the same winding.
+  const tx=g.tailRight?one.w:-one.w,ty=g.tip
+  const start=g.tailRight?g.upper:g.lower,end=g.tailRight?g.lower:g.upper
+  const dir=g.tailRight?1:-1
+  tail.moveTo(tx*.56,start-dir*3)
+  tail.quadraticCurveTo(tx+g.curve,start,tx+dir*g.length,ty)
+  tail.quadraticCurveTo(tx-g.curve,end,tx*.56,end+dir*3);tail.closePath()
   const lag=g.joinDelay??445
   const stroke=(c,p,col,w)=>paint(c,p,null,col,w)
   const sin=Math.sin,cos=Math.cos
@@ -838,7 +842,7 @@ function pendants(p,w,h,kind){
     c.save();c.lineCap='round';c.lineJoin='round'
     const A=transform(one,t),B=two&&t>lag?transform(two,t):null
     const P=new Path2D();P.addPath(A.p,A.matrix)
-    if(speech&&(!vertical||!two||B))P.addPath(tail,vertical&&B?B.matrix:A.matrix)
+    if(g.tail&&(!g.tailSecond||B))P.addPath(tail,g.tailSecond?B.matrix:A.matrix)
     if(B){bridge(P,A,B);P.addPath(B.p,B.matrix)}
     c.globalAlpha*=smooth(A.q*2)
     if(skin)base(c,P,A,B)

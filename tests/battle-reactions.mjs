@@ -187,7 +187,7 @@ function standalone(file, dependencies) {
         translate(x,y){this.e=x;this.f=y;return this}
         rotate(){return this} scale(){return this} inverse(){return this} transformPoint(pt){return pt}
       });
-    dependencies={...dependencies,...standalone('reactionDecor',dependencies),...comic};
+    dependencies={aimFreeReaction:m.aimFreeReaction,...dependencies,...standalone('reactionDecor',dependencies),...comic};
   }
   const src=fs.readFileSync('src/ui/'+file+'.ts','utf8').replace(/^import [^;]+;/gm,'');
   const js=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
@@ -202,6 +202,42 @@ function fakeCanvas() {
 }
 const painter=standalone('reactionArt',{document:{createElement:()=>({getContext:fakeCanvas})},
   Path2D:class {constructor(){return fakeCanvas()}},GAME_FONT:'sans-serif',reactionLayout:m.reactionLayout,reactionGeometry:m.reactionGeometry,placeReaction:m.placeReaction,reactionStretch:m.reactionStretch});
+
+test('free bubbles aim only their tail or dots on either side and can drop them without reflow',()=>{
+  for(const [id,forms] of Object.entries(m.REACTION_SHAPES))for(const vertical of [true,false]){
+    for(const speech of [true,false])for(const link of [undefined,'次の行']){
+      const shape=speech?forms.speech:forms.thought;
+      const make=aim=>painter.reactionPainter(fakeCanvas(),[{},{}],id,speech,'テスト',20,35,317,
+        painter.reactionLayers(),shape,undefined,m.REACTION_UI,7,{vertical,aim,link});
+      const baseline=make().geometry;
+      for(const right of [true,false]){
+        const aim={right,x:right?380:-380,y:-180};
+        const art=make(aim),g=art.geometry;
+        assert.equal(g.tailSecond,!!link&&vertical!==right);
+        if(speech){
+          assert.equal(g.tail,id!=='memo');
+          if(g.tail)assert.ok(g.tip<0);
+        }else{
+          assert.ok(g.dots.length);
+          for(const d of g.dots)assert.equal(d.x>g.x,right);
+        }
+        const hidden=make({...aim,hidden:true});
+        assert.equal(hidden.geometry.tail,false);
+        assert.equal(hidden.geometry.dots.length,0);
+        for(const a of [art,hidden]){
+          assert.deepEqual(a.geometry.rows,baseline.rows);
+          for(const key of ['x','y','scale','w','h'])assert.equal(a.geometry[key],baseline[key]);
+          a.draw(a.duration);
+        }
+        if(link){
+          const first=make({...aim,firstOnly:true});
+          assert.equal(first.geometry.tailSecond,false);
+          first.draw(200);
+        }
+      }
+    }
+  }
+});
 
 test('all skins keep the same columns, fit the HUD and render linked cries without a tail',()=>{
   const ui=m.REACTION_UI, view={...ui,right:580,bottom:395,boundary:292};
@@ -721,6 +757,7 @@ test('transparent skins composite the whole margin in short, vertical and linked
 test('hover waits, idle changes by timer or click, touch stays once, then card overrides',()=>{
   const ui={...m.REACTION_UI,speechTransparency:35,thoughtTransparency:100,thoughtTextTransparency:100};
   const {BattleReactions}=standalone('battleReactions',{...painter,reactionAlpha:m.reactionAlpha,ui,REACTION_SHAPES:m.REACTION_SHAPES,reactionPlacement:m.reactionPlacement,renderScale:1.5,
+    defeatFadeMs:m.defeatFadeMs,defeatReactionAlpha:m.defeatReactionAlpha,peakHandoffMs:m.peakHandoffMs,
     cardHoverPose:()=>({y:512,scale:1.5}),ignorePortraitHoverOcclusion:x=>x,onPrimaryClick:(x,f)=>x.click=f});
   let draws=0;
   const image={setOrigin(){return this},setScale(){return this},setDepth(){return this},
@@ -760,6 +797,21 @@ test('hover waits, idle changes by timer or click, touch stays once, then card o
   r.touch({...line,link:'続き'});tick(800);
   assert.deepEqual(r.art.geometry.second,['続き']);
   r.touch({...line,bubble:'wing'});assert.equal(r.line.link,undefined);
+  const during=ms=>r.update(ms,false,card,undefined,true,false,up);
+  tick(500);r.fadeOrdinary();during(80);
+  assert.equal(r.peakReadTimeLeft,0);
+  assert.equal(image.alpha,.5);assert.equal(image.visible,true);
+  during(80);assert.equal(image.visible,false);
+  r.touch(line);tick(500);
+  r.peak({...line,text:'直前'});r.fadeOrdinary();
+  r.peak({...line,text:'無言',bubble:'dizzy'});r.touch(line);
+  assert.equal(r.peakReadTimeLeft,160+640*2);
+  during(80);assert.equal(image.alpha,.5);during(80);
+  during(450);assert.equal(r.line.text,'直前');assert.equal(image.alpha,1);
+  during(190);assert.equal(r.line.text,'無言');
+  assert.equal(r.peakReadTimeLeft,640);
+  during(ui.touchMs);during(500);assert.equal(image.visible,false);
+  assert.equal(r.peakReadTimeLeft,0);
 });
 
 test('stored EP overrides generic self-only pools on both rub cards and Edging',()=>{

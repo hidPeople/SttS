@@ -17,10 +17,12 @@ export type ReactionShapes = Record<ReactionBubble, { speech: ReactionShape; tho
 export const bounded = (v:number|undefined, min:number, max:number, fallback:number) =>
   Math.max(min,Math.min(max,Number.isFinite(v) ? v! : fallback));
 
-export type ReactionFormat = { vertical?:boolean; cry?:ReactionCry; link?:string; joinDelay?:number };
+// Mouth offset from a freely placed bubble's center, in painter coordinates.
+export type ReactionAim = { right:boolean; x:number; y:number; hidden?:boolean; firstOnly?:boolean };
+export type ReactionFormat = { vertical?:boolean; cry?:ReactionCry; link?:string; joinDelay?:number; aim?:ReactionAim };
 // Coordinates are local to the reaction strip. The dots precede the body at x=90.
 export type ReactionLengths = { thoughtLength?:number; bodyToMiddle?:number; middleToSmall?:number; speechLength?:number };
-export type ReactionAppearance = ReactionLengths & { thoughtTransparency?:number; speechTransparency?:number; thoughtTextTransparency?:number; speechTextTransparency?:number };
+export type ReactionAppearance = ReactionLengths & { thoughtTransparency?:number; speechTransparency?:number; thoughtTextTransparency?:number; speechTextTransparency?:number; thoughtFollow?:number; speechFollow?:number };
 export function reactionAlpha(speech:boolean, shape:ReactionShape={}, defaults:ReactionAppearance={}, text=false) {
   const shared=text ? (speech?defaults.speechTextTransparency:defaults.thoughtTextTransparency) : speech?defaults.speechTransparency:defaults.thoughtTransparency;
   return (100-bounded(text?shape.textTransparency:shape.transparency,0,100,bounded(shared,0,100,0)))/100;
@@ -83,7 +85,9 @@ export function reactionGeometry(i:number, speech:boolean, rows:number, font:num
   const strokeWidth=[2,3.5,3,3.5,4.5,1,2,0,8,4.5][i];
   const joinX=format.link?(vertical?-w*1.65:w*.6):0;
   const joinY=format.link?(vertical?h*.36:h*1.6):0;
-  return {joinDelay:format.joinDelay??445,vertical,cry,cryIndex,comic,stageHeight,joinX,joinY,seed:0,second:undefined as string[]|undefined,bodyAlpha:reactionAlpha(speech,input,lengths),textAlpha:reactionAlpha(speech,input,lengths,true),style:index,strokeWidth,dotStroke,speech,a,b,w,h,half,width,height,outline,tail,originalTail,upper,lower,length,tip:lift,curve,cornerX,cornerY,lobes,swell,
+  const tailRight=!!format.aim?.right&&!cry;
+  const tailSecond=!!format.link&&!format.aim?.firstOnly&&vertical!==tailRight;
+  return {tailRight,tailSecond,joinDelay:format.joinDelay??445,vertical,cry,cryIndex,comic,stageHeight,joinX,joinY,seed:0,second:undefined as string[]|undefined,bodyAlpha:reactionAlpha(speech,input,lengths),textAlpha:reactionAlpha(speech,input,lengths,true),style:index,strokeWidth,dotStroke,speech,a,b,w,h,half,width,height,outline,tail,originalTail,upper,lower,length,tip:lift,curve,cornerX,cornerY,lobes,swell,
     textX:cx,textY:cy,duration,ranges,dots:cry?[]:thoughtDots(i,input.dots,lengths),input};
 }
 export type BubbleGeometry = ReturnType<typeof reactionGeometry>;
@@ -95,6 +99,34 @@ export type ReactionView = ReactionTarget & ReactionAppearance & {
   left:number; right:number; bottom:number; touchGap:number; thoughtFollow:number; speechFollow:number;
 };
 type Layout = BubbleGeometry & Point & {scale:number; font:number};
+
+// Apply after text layout. Tail placement must not affect the fitted size or
+// line breaks, including when the same frame is rebuilt without a tail.
+export function aimFreeReaction(g:Layout,aim:ReactionAim,defaults:ReactionAppearance){
+  if(aim.hidden){g.tail=false;g.dots=[];return}
+  if(g.cry||g.speech&&!g.tail)return;
+  const side=g.tailRight?1:-1, offset=g.tailSecond ? .5 : -.5;
+  const weight=bounded(g.input.follow??(g.speech?defaults.speechFollow:defaults.thoughtFollow),0,100,0)/100;
+  const anchorX=(g.joinX*offset+side*g.w)*g.scale;
+  const anchorY=g.joinY*offset*g.scale;
+  const dx=Math.max(1,side*(aim.x-anchorX));
+  const dy=aim.y-anchorY;
+  if(g.tail){
+    const mid=(g.upper+g.lower)/2;
+    const slope=bounded((dy-mid*g.scale)/dx,-1.65,1.65,0);
+    const reach=Math.min(g.length,90/Math.max(.01,Math.abs(slope)));
+    g.length+=(reach-g.length)*weight;
+    g.tip+=(mid+reach*slope-g.tip)*weight;
+    if(weight)g.originalTail=false;
+  }else{
+    const slope=bounded(dy/dx,-1.35,1.35,0);
+    for(const d of g.dots){
+      const distance=90-d.x;
+      d.x=g.x+anchorX+side*distance;
+      d.y=anchorY+d.y*(1-weight)+distance*slope*weight;
+    }
+  }
+}
 
 // The texture includes transparent room for the entrance animation. Position
 // the resting outline, keeping the original text layout and bottom anchor.

@@ -5,6 +5,7 @@ import { cardHoverPose } from '../models/cardHover';
 import { renderScale } from '../models/renderResolution';
 import type { CardInstance } from '../models/types';
 import type { Reaction } from '../models/reactions';
+import { defeatFadeMs, defeatReactionAlpha, peakHandoffMs } from '../models/reactionLayout';
 import { reactionLayers, reactionPainter, reactionSurface } from './reactionArt';
 import { ignorePortraitHoverOcclusion } from './portraitHover';
 import { onPrimaryClick } from './pointerActions';
@@ -13,6 +14,7 @@ type Trigger = 'portrait' | 'idle' | CardInstance;
 let serial = 0;
 
 export class BattleReactions {
+  static readonly depth = 46;
   private readonly texture: Phaser.Textures.CanvasTexture;
   private readonly image: Phaser.GameObjects.Image;
   private readonly materials: CanvasImageSource[];
@@ -24,7 +26,8 @@ export class BattleReactions {
   private exit = 0;
   private timer = 0;
   private trigger?: Trigger | 'touch' | 'peak';
-  private nextPeak?: Reaction;
+  private readonly pendingPeaks: Reaction[] = [];
+  private defeatFade?: number;
   private lastText?: string;
   private target?: object;
   private suppressPortrait = false;
@@ -48,7 +51,7 @@ export class BattleReactions {
     this.texture = scene.textures.createCanvas('battle-reaction-' + serial++, bounds.width*renderScale, bounds.height*renderScale)!;
     this.texture.context.scale(renderScale, renderScale);
     this.image = ignorePortraitHoverOcclusion(scene.add.image(x, bottom, this.texture.key)
-      .setOrigin(bounds.left/bounds.width,bounds.anchorY/bounds.height).setScale(1 / renderScale).setDepth(46).setVisible(false),
+      .setOrigin(bounds.left/bounds.width,bounds.anchorY/bounds.height).setScale(1 / renderScale).setDepth(BattleReactions.depth).setVisible(false),
       (px, py) => {
         const p=this.art?.placement;
         return this.trigger !== 'idle'||!p?.scale||!this.art?.contains((px-p.x)/p.scale,(py-bottom)/p.scale+this.art.geometry.stageHeight);
@@ -69,14 +72,36 @@ export class BattleReactions {
   }
 
   touch(line: Reaction) {
+    if (this.trigger === 'peak' || this.defeatFade !== undefined) return;
     this.suppressPortrait = true;
     this.show('touch', line);
   }
 
   peak(line: Reaction) {
-    // A skipped burst can reach the next peak in the same frame.
-    if (this.trigger === 'peak') this.nextPeak = line;
+    // The fatal line can arrive just before the damage, and the silent thought
+    // in the same frame. Neither should erase a pending line during the fade.
+    if (this.trigger !== 'peak' && this.image.visible) this.fadeOrdinary();
+    if (this.trigger === 'peak' || this.defeatFade !== undefined) this.pendingPeaks.push(line);
     else this.show('peak', line);
+  }
+
+  fadeOrdinary() {
+    // The fatal line and the silent thought own the regular hover slot.
+    // Freeze any other visible frame, including a card already closing.
+    if (this.trigger === 'peak' || this.defeatFade !== undefined) return;
+    this.trigger = undefined;
+    this.art = undefined;
+    this.timer = 0;
+    if (this.image.visible) this.defeatFade = 0;
+  }
+
+  // Only the result banner waits. Combat and the player's collapse keep moving.
+  get peakReadTimeLeft(): number {
+    const minimum = peakHandoffMs(ui.thoughtLeadMs);
+    const current = this.trigger === 'peak' ? Math.max(0, minimum - this.timer) : 0;
+    if (!this.pendingPeaks.length) return current;
+    const fade = this.defeatFade === undefined ? 0 : Math.max(0, defeatFadeMs - this.defeatFade);
+    return fade + current + minimum * this.pendingPeaks.length;
   }
 
   private align(line:Reaction) {
@@ -109,16 +134,25 @@ export class BattleReactions {
     portrait: boolean, idleAllowed: boolean, upTime: number, allowPeak = true) {
     const pressed = this.upTime !== upTime;
     this.upTime = upTime;
+    if (this.defeatFade !== undefined) {
+      this.defeatFade += delta;
+      this.image.alpha = defeatReactionAlpha(this.defeatFade);
+      if (allowPeak && this.image.alpha > 0) return;
+      this.image.setVisible(false);
+      this.defeatFade = undefined;
+      if (!allowPeak) this.pendingPeaks.length = 0;
+      const pending = this.pendingPeaks.shift();
+      if (pending) this.show('peak',pending);
+    }
     if (!portrait && this.trigger !== 'touch') this.suppressPortrait = false;
     this.timer += delta;
     if (this.trigger === 'peak' && allowPeak) {
       // Finish independently of turn input locks, without delaying combat or defeat.
-      if (this.nextPeak && this.timer >= ui.thoughtLeadMs + 450) {
-        this.show('peak', this.nextPeak);
-        this.nextPeak = undefined;
-      } else if (this.timer >= ui.touchMs && !this.nextPeak) this.trigger = undefined;
+      if (this.pendingPeaks.length && this.timer >= peakHandoffMs(ui.thoughtLeadMs)) {
+        this.show('peak', this.pendingPeaks.shift()!);
+      } else if (this.timer >= ui.touchMs && !this.pendingPeaks.length) this.trigger = undefined;
     } else if (!enabled) {
-      this.nextPeak = undefined;
+      this.pendingPeaks.length = 0;
       this.timer = 0;
       if (typeof this.trigger !== 'object' && !this.exit) {
         this.trigger = this.art = undefined;

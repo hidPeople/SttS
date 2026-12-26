@@ -1,4 +1,5 @@
-import {sample,cardRun,timeline,cueList,variants} from './timing.mjs';
+import {sample,cardRun,timeline,cueList,variants,defeatPlayback} from './timing.mjs';
+import {REACTION_UI} from '../../src/data/reactions.ts';
 import {storageKey,placementPatch,savePlacements,restorePlacements} from './placement-settings.mjs';
 import {loadStage,sceneMotion,paintStage,panel,preparePortraits} from './stage.mjs';
 import {reactionStyles as styles,cryNames} from '../data-editor/public/reaction-labels.js';
@@ -72,7 +73,7 @@ function rebuildCues(changed){
   else cues=settings.map(s=>cueList(track.events,s));
   track.originalTotal??=track.total;
   const visible=[active,...($('other').value===''?[]:[+$('other').value])];
-  track.total=Math.max(track.originalTotal,...visible.flatMap(i=>cues[i].map(c=>Number.isFinite(c.end)?c.end+250:(c.joinAt??c.start)+2300)));
+  track.total=track.fixed?track.originalTotal:Math.max(track.originalTotal,...visible.flatMap(i=>cues[i].map(c=>Number.isFinite(c.end)?c.end+250:(c.joinAt??c.start)+2300)));
   $('scrub').max=Math.ceil(track.total);
   $('rail').style.paddingLeft=(track.events[0].start/track.total*100)+'%';
   [...$('rail').children].forEach((mark,i)=>{
@@ -97,7 +98,7 @@ function sliders(dest,fields){
 }
 function variantName(s){
   if(s.type!=='auto')return s.name;
-  return s.name+(s.movement==='common'?'（全立ち絵で共通）':'（立ち絵と重なったら移動）');
+  return s.name+{common:'（全立ち絵で共通）',follow:'（立ち絵と重なったら移動）',forecast:'（処理ごとに先読み）'}[s.movement];
 }
 function refreshNames(){
   for(const el of document.querySelectorAll('#tabs button, #other option')){
@@ -107,6 +108,7 @@ function refreshNames(){
   panels[0].querySelector('figcaption').textContent=variantName(settings[active]);
   panels[1].querySelector('figcaption').textContent=$('other').value===''?'':variantName(settings[+$('other').value]);
 }
+const placementCheckboxes=['join','behind','behindUsesSpill','behindSameRight','behindIgnoreLog','ignorePrevious'];
 function edit(){
   const s=settings[active],auto=s.type==='auto';
   if(auto)$('exportPlacement').textContent=(active===3?'Ⅰ':'Ⅱ')+' の本体用JSONを出力';
@@ -116,7 +118,7 @@ function edit(){
   $('auto').hidden=$('copy').hidden=!auto;
   sliders('knobs',knobs.filter(([id])=>auto?id==='delay':id!=='gap'||active===1));
   if(!auto)return;
-  for(const key of ['join','behind','ignorePrevious'])$(key).checked=s[key];
+  for(const key of placementCheckboxes)$(key).checked=s[key];
   for(const key of ['life','movement','hoverPolicy'])$(key).value=s[key];
   $('hoverHint').textContent={
     overlap:'「カードをホバー中」で重なりを確認できます。位置は調整しません。',
@@ -126,14 +128,19 @@ function edit(){
   }[s.hoverPolicy];
   sliders('look',[['scale','大きさ',30,100,1,'%'],['transparent','背景の透明度',0,100,1,'%']]);
   sliders('lifetime',s.life==='seconds'?[['hold','表示時間',300,8000,100,'ms']]:s.life==='count'?[['keep','残す個数',1,12,1,'組']]:[]);
-  sliders('travel',s.movement==='follow'||s.hoverPolicy==='move'?[['moveMs','移動時間',0,600,10,'ms']]:[]);
+  $('forecastHint').hidden=s.movement!=='forecast';
+  const travel=s.movement!=='common'||s.hoverPolicy==='move'?[['moveMs','移動時間',0,600,10,'ms']]:[];
+  if(s.movement==='forecast')travel.push(['stillMs','移動の下限',0,1500,50,'ms']);
+  sliders('travel',travel);
   $('split').value=s.split?'split':'whole';
   sliders('overflow',['Left','Right','Top','Bottom'].map((key,i)=>['spill'+key,'左右上下'[i]+'へ',0,90,1,'px']));
-  sliders('area',[['face','顔の半径',0,135,1,'px'],['faceUp','中心を上へ',0,110,1,'px'],['body','身体の楕円',0,160,1,'%'],['log','ログ重なり上限',0,70,1,'%'],
+  sliders('bodySize',[['body','身体の楕円',0,160,1,'%']]);
+  sliders('bodyGuardSliders',[['bodyGuard','通常時',0,100,1,'%'],['batchBodyGuard','一括処理時',0,100,1,'%']]);
+  sliders('area',[['face','顔の半径',0,135,1,'px'],['faceUp','中心を上へ',0,110,1,'px'],['log','ログ重なり上限',0,70,1,'%'],
     ['left','左端 X',0,120,1,'px'],['right','右端 X',185,500,1,'px'],
     ['top','上端 Y',96,220,1,'px'],['bottom','下端 Y',305,720,1,'px']]);
 }
-for(const key of ['join','behind','life','movement','hoverPolicy','ignorePrevious'])$(key).onchange=()=>{
+for(const key of [...placementCheckboxes,'life','movement','hoverPolicy'])$(key).onchange=()=>{
   const el=$(key);
   updateSetting(key,el.type==='checkbox'?el.checked:el.value);
   edit();
@@ -175,7 +182,8 @@ for(const i of [3,4,0,1,2]){
   button.textContent=title;button.onclick=()=>choose(i);$('tabs').append(button);
   option('other',title,i);
 }
-const title=(step,i)=>step.use?'自慰 '+step.use+'枚目':(step.peakNo??i)<2?step.f.event:step.r.flash===0?'一括処理':(step.peakNo??i)+'回目・点滅'+step.r.flash+'回';
+const title=(step,i)=>step.priority==='fatal'?'HP0直前':step.priority==='silent'?'HP0後・無言':
+  step.use?'自慰 '+step.use+'枚目':(step.peakNo??i)<2?step.f.event:step.r.flash===0?'一括処理':(step.peakNo??i)+'回目・点滅'+step.r.flash+'回';
 function drawAt(t){
   if(!ready||!track||loading||!portraits.length)return;
   time=Math.max(0,Math.min(track.total,t));
@@ -193,7 +201,7 @@ function drawAt(t){
   if(current!==shown){
     shown=current;
     const step=track.events[current];
-    $('phase').textContent=title(step,current)+'　強さ '+step.f.level;
+    $('phase').textContent=title(step,current)+(step.priority?'　専用枠':'　強さ '+step.f.level);
     $('frameName').textContent=styles[step.card.bubble]+'　'+names[step.card.cry];
     $('quote').textContent=step.r.text;
     for(const id of ['list','rail'])[...$(id).children].forEach((el,i)=>el.classList.toggle('on',i===current));
@@ -208,14 +216,14 @@ function drawAt(t){
     for(const [i,b] of [...$('poses').children].entries())b.classList.toggle('current',portraits[i]===pose);
   }
   const fx=motion(Math.max(0,time-(track.hitAt??0)));
-  paintStage(ctx,time,track,portraits,options.mode,options.rank,fx);
-  const view={track,level:+$('hoverLevel').value,logActive:$('logActive').checked};
+  const gain=paintStage(ctx,time,track,portraits,options.mode,options.rank,fx);
+  const view={track,gain,level:+$('hoverLevel').value,logActive:$('logActive').checked};
   const notes=[];
   let warn=false;
   function render(index,i){
     const stats=draw[index](scene,cues[i],settings[i],time,$('vertical').checked,$('guides').checked,portraits,view);
     if(settings[i].type==='auto'){
-      notes.push(variantName(settings[i])+'　前 '+stats.front+'・背面 '+stats.back+(stats.missing?'・未配置 '+stats.missing:''));
+      notes.push(variantName(settings[i])+'　前 '+stats.front+'・背面 '+stats.back+'・全編の移動 '+stats.moves+'回'+(stats.missing?'・未配置 '+stats.missing:''));
       if(stats.missing)warn=true;
     }
   }
@@ -278,6 +286,7 @@ async function rebuild(reset=true){
   const peak=mode==='peak'||mode==='stored';
   $('prime').disabled=!mode.startsWith('hold');
   $('count').disabled=!peak;
+  $('defeat').disabled=!peak;
   $('voice').disabled=!peak;
   for(const o of $('rank').options)o.disabled=solo&&+o.value>4;
   if(solo&&+$('rank').value>4)$('rank').value=4;
@@ -289,6 +298,7 @@ async function rebuild(reset=true){
   $('cardHint').hidden=!usingCards;
   $('source').disabled=usingCards;
   options={seed,mode,states,keepHover,source:usingCards?'カード':$('source').value,rank:+$('rank').value,count:+$('count').value};
+  if(peak&&$('defeat').checked)options.defeatSilence=__SILENT__;
   cut=peak&&$('voice').value!==''?voices[+$('voice').value]:null;
   $('sound').disabled=!cut;
   $('cut').textContent=cut?'開始 '+seconds(cut.start)+'　主区間まで '+seconds(cut.climax.start-cut.start)+'　長さ '+seconds(cut.end-cut.start):'音声なし';
@@ -304,7 +314,8 @@ async function rebuild(reset=true){
       ?'EP・下限ともに '+track.reserve+' / 10 から、1枚目で快感値 +'+track.gain+'。2枚目は最後までホバーします。増加量は回数に合わせた比較用の値で、台詞には選択中のランクを使います。'
       :regularCardHint;
   }
-  if($('trial').value)for(const step of track.events)step.card.bubble=$('trial').value;
+  defeatPlayback(track,REACTION_UI);
+  if($('trial').value)for(const step of track.events)if(!step.priority)step.card.bubble=$('trial').value;
   const request=loading=++revision;
   resumePending=resume;
   try{
@@ -338,6 +349,11 @@ async function rebuild(reset=true){
     mark.title=head.textContent;
     item.onclick=()=>{
       play(false);
+      if(step.priority){
+        const fixed=step.priority==='fatal'?track.fixed[0]:track.fixed[1];
+        seek(fixed.start+REACTION_UI.thoughtLeadMs+350);
+        return;
+      }
       const nextHover=step.use&&track.hovers[step.use];
       seek(nextHover?Math.min(nextHover.start+620,track.events[i+1].start-1):
         step.start+Math.min(400,((track.events[i+1]?.start??track.total)-step.start)*.65));
@@ -370,7 +386,7 @@ $('scrub').oninput=()=>{play(false);seek(+$('scrub').value)};
 $('sound').onchange=syncAudio;
 $('volume').oninput=()=>audio.volume=+$('volume').value/100;
 $('speed').onchange=()=>audio.playbackRate=speed();
-for(const id of ['source','count','state','rank','voice','gag','prime','fast'])$(id).onchange=()=>rebuild();
+for(const id of ['source','count','state','rank','voice','gag','prime','fast','defeat'])$(id).onchange=()=>rebuild();
 $('mode').onchange=()=>{
   delete $('mode').dataset.previous;
   if(!['peak','stored'].includes($('mode').value))$('keepHover').checked=false;

@@ -4,7 +4,7 @@ export const storageKey='stts-reaction-playback-v1';
 const automatic=variants.flatMap((s,i)=>s.type==='auto'?[i]:[]);
 const choices={
   life:['seconds','count','keep'],
-  movement:['common','follow'],
+  movement:['common','follow','forecast'],
   hoverPolicy:['overlap','new','move','hide'],
 };
 

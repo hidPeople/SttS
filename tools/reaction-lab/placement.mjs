@@ -26,12 +26,18 @@ export function ellipseDistance({x,y},e){
 }
 
 export function bounds(s,behind){
-  return behind?{...s,right:Math.min(s.right,logBox.left)}:s;
+  return behind&&!s.behindSameRight?{...s,right:Math.min(s.right,logBox.left)}:s;
 }
 export function allowedBounds(s,behind){
   const b=bounds(s,behind);
   return {left:b.left-s.spillLeft,right:b.right+s.spillRight,
     top:b.top-s.spillTop,bottom:b.bottom+s.spillBottom};
+}
+// The guide and the search share the first pass (solid) and optional fallback.
+export function placementAreas(s,behind){
+  const outer=allowedBounds(s,behind);
+  const spill=s.spillLeft||s.spillRight||s.spillTop||s.spillBottom;
+  return !spill||(behind&&s.behindUsesSpill)?[outer]:[bounds(s,behind),outer];
 }
 export function bodyZones(guard,s){
   return s.split&&guard.split?guard.split:[guard.ellipse];
@@ -62,23 +68,72 @@ export function hoverBounds({geometry:g,placement:p}){
   }
   return {left:p.edge-4,right:p.x+g.x*p.scale+(g.w+pad+g.strokeWidth)*k+4,top:top-4,bottom:bottom+4};
 }
-export function accepts(center,size,guards,s,behind=false,area=allowedBounds(s,behind)){
+// Round the body guard more than the face guard, keeping the same spans.
+// A front-layer pair may span the start of a batch.
+export function protectedFrames(size,s,cue){
+  if(!s.body)return [];
+  const lobe=size.lobe??size;
+  const frames=(size.lobes??size.centers).map(([x,y],i)=>{
+    const step=i===1&&cue.link?cue.link:cue.step;
+    const batch=cue.behind||step?.f?.flash===0;
+    const k=clamp(batch?s.batchBodyGuard:s.bodyGuard,0,100)/100;
+    const w=lobe.w*k,h=lobe.h*k;
+    return {x,y,w,h,r:Math.min(w,h)*.7};
+  });
+  if(size.lobes?.length>1)frames.push({x:0,y:0,w:0,h:0,r:0});
+  return frames;
+}
+
+// Precompute separating-axis limits once per search, not per grid point.
+// A finite set of axes is conservative: it can reject a near miss, never
+// accept a penetration. Test the common horizontal/vertical cases first.
+const axes=Array.from({length:24},(_,i)=>{
+  const a=(i%2*12+(i>>1))*Math.PI/24;
+  return [Math.cos(a),Math.sin(a)];
+});
+function bodyCheck(size,guards,s,cue){
+  const checks=[];
+  for(const frame of protectedFrames(size,s,cue)){
+    const {x,y,w,h,r}=frame;
+    for(const guard of guards)for(const e of bodyZones(guard,s)){
+      if(!w&&!h){
+        checks.push(p=>ellipseDistance({x:p.x+x,y:p.y+y},e)>s.body/100+1e-8);
+        continue;
+      }
+      const limits=axes.map(([a,b])=>{
+        const ellipse=Math.hypot(e.rx*(a*e.cos+b*e.sin),e.ry*(b*e.cos-a*e.sin))*s.body/100;
+        return ellipse+Math.abs(a)*(w-r)+Math.abs(b)*(h-r)+r;
+      });
+      checks.push(p=>{
+        const dx=p.x+x-e.x,dy=p.y+y-e.y;
+        for(let i=0;i<axes.length;i++){
+          if(Math.abs(axes[i][0]*dx+axes[i][1]*dy)>limits[i]+1e-8)return true;
+        }
+        return false;
+      });
+    }
+  }
+  return p=>{
+    for(const check of checks)if(!check(p))return false;
+    return true;
+  };
+}
+export function accepts(center,size,guards,s,behind=false,area=allowedBounds(s,behind),clear=bodyCheck(size,guards,s,{behind})){
   const {w,h}=size,box=rect(center,w,h);
   if(center.x<0)return false;
   if(box.left<area.left||box.top<area.top||box.right>area.right||box.bottom>area.bottom)return false;
-  if(overlap(box,logBox)>4*w*h*s.log/100)return false;
-  if(behind)return true;
+  if(!(behind&&s.behindIgnoreLog)&&overlap(box,logBox)>4*w*h*s.log/100)return false;
   // Check both halves of a linked frame, including before the second half opens.
+  if(!clear(center))return false;
   return guards.every(guard=>{
     const {face}=guard;
-    if(s.face>0)for(const [x,y] of size.lobes??[[0,0]]){
+    if(!behind&&s.face>0)for(const [x,y] of size.lobes??[[0,0]]){
       const lobe=size.lobe??size,r=Math.min(lobe.w,lobe.h)*.5;
       const dx=Math.max(0,Math.abs(face.x-center.x-x)-lobe.w+r);
       const dy=Math.max(0,Math.abs(face.y-s.faceUp-center.y-y)-lobe.h+r);
       if(dx*dx+dy*dy<(s.face+r)**2)return false;
     }
-    return !s.body||bodyZones(guard,s).every(ellipse=>size.centers.every(([x,y])=>
-      ellipseDistance({x:center.x+x,y:center.y+y},ellipse)>s.body/100+1e-8));
+    return true;
   });
 }
 
@@ -103,8 +158,9 @@ function axisCandidates(lo,hi,half,edges,a,b){
 }
 function pick(cue,size,guards,s,others,prior,exclude,masks){
   const {w,h}=size;
-  const inner=bounds(s,cue.behind),outer=allowedBounds(s,cue.behind);
-  const valid=(p,box)=>!masks.some(mask=>overlap(box,mask)>0)&&accepts(p,size,guards,s,cue.behind,outer);
+  const areas=placementAreas(s,cue.behind),first=areas[0],outer=areas.at(-1);
+  const clear=bodyCheck(size,guards,s,cue);
+  const valid=(p,box)=>!masks.some(mask=>overlap(box,mask)>0)&&accepts(p,size,guards,s,cue.behind,outer,clear);
   if(prior){
     const box=rect(prior,w,h);
     if(valid(prior,box)&&(s.hoverPolicy!=='move'||!exclude||!overlap(box,exclude)))return prior;
@@ -114,14 +170,13 @@ function pick(cue,size,guards,s,others,prior,exclude,masks){
   const edges=[...masks,...others];
   if(exclude)edges.push(exclude);
   let best=null,score=Infinity,least=Infinity;
-  const spill=s.spillLeft||s.spillRight||s.spillTop||s.spillBottom;
-  for(const area of spill?[inner,outer]:[inner]){
+  for(const area of areas){
     if(area.right-area.left<2*w||area.bottom-area.top<2*h)continue;
     const xs=axisCandidates(area.left+w,area.right-w,w,edges,'left','right');
     const ys=axisCandidates(area.top+h,area.bottom-h,h,edges,'top','bottom');
     for(const x of xs)for(const y of ys){
       const p={x,y},box=rect(p,w,h);
-      if(area===outer&&box.left>=inner.left&&box.top>=inner.top&&box.right<=inner.right&&box.bottom<=inner.bottom)continue;
+      if(area!==first&&box.left>=first.left&&box.top>=first.top&&box.right<=first.right&&box.bottom<=first.bottom)continue;
       const tie=random();
       if((exclude&&overlap(box,exclude))||!valid(p,box))continue;
       let collision=0,near=false;
@@ -137,6 +192,11 @@ function pick(cue,size,guards,s,others,prior,exclude,masks){
     if(least===0)return best;
   }
   return best;
+}
+
+export function forecastPoses(poses,start,cue){
+  const last=Math.min(cue.lookUntil,cue.end);
+  return [poses.findLast(p=>p.at<=start),...poses.filter(p=>p.at>start&&p.at<=last)];
 }
 
 export function layout(cues,s,poses,sizes,hovers=[],hands=[]){
@@ -161,12 +221,29 @@ export function layout(cues,s,poses,sizes,hovers=[],hands=[]){
       const path=paths[i],prior=path.at(-1)?.point;
       const size=sizes[i],start=Math.max(cue.start,at);
       const exclude=avoid&&!batch?hovers.find(h=>h.start<=start&&start<h.end)?.box:null;
-      const point=pick(cue,size,s.movement==='common'?guards:[pose.guard],s,boxes,prior,exclude,masks);
+      const forecast=s.movement==='forecast';
+      const remaining=cue.end-start;
+      const stay=forecast&&prior&&(remaining<=0||remaining<s.stillMs);
+      // Keep an already valid position. Look ahead only when choosing a new
+      // position, and fall back to the current pose if no common space exists.
+      const now=s.movement==='common'?guards:[pose.guard];
+      const find=zones=>pick(cue,size,zones,s,boxes,prior,exclude,masks);
+      let point;
+      if(stay)point=prior;
+      else if(forecast&&cue.lookUntil>start){
+        const planned=forecastPoses(poses,start,cue);
+        if(prior)point=find(now);
+        if(planned.length>1&&(!prior||point!==prior))point=find(planned.map(p=>p.guard))??point;
+        if(!prior&&!point)point=find(now);
+      }else point=find(now);
       if(point!==prior)path.push({at:start,point});
       if(point)placed.push({...rect(point,size.w,size.h),behind:cue.behind,end:cue.end});
     }
   }
   return paths;
+}
+export function moveCount(paths){
+  return paths.reduce((total,path)=>total+path.filter((step,i)=>step.point&&path[i-1]?.point).length,0);
 }
 export function positionAt(path,time,duration){
   let p;
@@ -177,4 +254,42 @@ export function positionAt(path,time,duration){
     p={x:p.x+(point.x-p.x)*k,y:p.y+(point.y-p.y)*k};
   }
   return p;
+}
+
+// Work from the planned motion so seeking or skipping a frame cannot bring
+// back a tail that has already crossed the speaker.
+export function speakerPlan(path,poses,duration,scale,visibleAt){
+  const first=path.find(p=>p.point&&p.at>=visibleAt);
+  const start=positionAt(path,visibleAt,duration)?visibleAt:first?.at;
+  if(start==null)return;
+  const mouthAt=t=>{
+    const pose=poses.findLast(p=>p.at<=t);
+    return pose.target?.mouth??pose.guard.face;
+  };
+  const origin=positionAt(path,start,duration),mouth=mouthAt(start);
+  const right=origin.x<mouth.x;
+  const aim={right,x:(mouth.x-origin.x)*100/scale,y:(mouth.y-origin.y)*100/scale};
+  const side=right?1:-1;
+  let hideAt=Infinity;
+  for(const [i,step] of path.entries()){
+    if(!step.point||i===0||step.at+duration<start)continue;
+    const from=Math.max(start,step.at);
+    const before=duration?positionAt(path,from,duration):path[i-1].point;
+    const axis=mouthAt(from).x;
+    if(!before){
+      if((step.point.x-axis)*side>0)hideAt=from;
+    }else if((before.x-axis)*side<=0&&(step.point.x-axis)*side>0){
+      let lo=from,hi=Math.min(step.at+duration,path[i+1]?.at??Infinity);
+      const end=positionAt(path,hi,duration);
+      if(!end||(end.x-axis)*side<0)continue;
+      while(hi-lo>.01){
+        const mid=(lo+hi)/2;
+        if((positionAt(path,mid,duration).x-axis)*side>=0)hi=mid;
+        else lo=mid;
+      }
+      hideAt=hi;
+    }
+    if(Number.isFinite(hideAt))break;
+  }
+  return {aim,hideAt};
 }

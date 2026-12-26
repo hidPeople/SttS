@@ -52,4 +52,5 @@ const {outputFiles:[hover]}=await build({absWorkingDir:fileURLToPath(here),entry
   }}]});
 const {pools}=await import('data:text/javascript;base64,'+Buffer.from(hover.contents).toString('base64'));
 await page('preview.mjs','preview.html','reaction-playback.html',{__VOICES__:JSON.stringify(voices),
+  __SILENT__:JSON.stringify(fixed.find(r=>r.scope==='SILENT_REACTION')),
   __PORTRAITS__:JSON.stringify(portraits),__HOVER_POOLS__:JSON.stringify(pools)});

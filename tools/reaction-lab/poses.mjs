@@ -5,6 +5,7 @@ import {PLAYER_STATUS_HUD_LAYOUT as hud} from '../../src/data/ui.ts';
 import {PLAYER_PORTRAIT} from '../../src/data/player.ts';
 import {scenarioStatuses} from '../../src/models/quoteReaction.ts';
 import {enclosingEllipse} from './placement.mjs';
+import {portraitReturnAt} from './timing.mjs';
 import {touchCircles,touchRight} from '../../src/models/portraitTouch.ts';
 import {PORTRAIT_TOUCH} from '../../src/data/portraitTouch.ts';
 
@@ -21,7 +22,7 @@ export function portraitChanges(ids,events,options,fixed){
     const context={playerId:'Succubus',category:'prologue',statuses,relics:new Set(),
       stateLevels:{Desire:states.includes('Desire')?1:0},statusStacks:new Map([['Aftershocks',index]]),
       hasInserted:options.source==='挿入',hasIntruded:options.source==='侵入',
-      hpRatio:.7,epReserveRatio:options.keepHover?.8:0,
+      hpRatio:e.priority==='silent'?0:.7,epReserveRatio:options.keepHover?.8:0,
       epRatio:index?1:options.keepHover?.8:states.includes('Aroused')?1:.32};
     const record=at=>{
       const id=selection.select(context);
@@ -33,8 +34,9 @@ export function portraitChanges(ids,events,options,fixed){
     const end=selection.begin(index?'orgasm':'EPdamage');
     record(e.start);
     end();
-    const at=e.start+(index?e.duration:650);
-    if(at>e.start&&at<(events[i+1]?.start??Infinity))record(at);
+    if(e.priority==='fatal')context.hpRatio=0;
+    const at=e.priority==='fatal'?e.start+e.duration:portraitReturnAt(events,i);
+    if(at>e.start)record(at);
   }
   return changes;
 }

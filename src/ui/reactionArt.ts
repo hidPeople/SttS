@@ -3,7 +3,7 @@ import { prepareComic, comicOutline, hasUpperLobe, reactionCells, write } from '
 import type { ReactionFormat } from '../models/reactionShape';
 import type { ReactionBubble } from '../models/types';
 import { reactionLayout } from '../models/reactionLayout';
-import { reactionGeometry, reactionStretch, placeReaction, type ReactionView, type ReactionAppearance, type ReactionShape, type BubbleGeometry } from '../models/reactionShape';
+import { aimFreeReaction, reactionGeometry, reactionStretch, placeReaction, type ReactionView, type ReactionAppearance, type ReactionShape, type BubbleGeometry } from '../models/reactionShape';
 import { GAME_FONT } from './fonts';
 import {
     type Ctx, TAU, clamp, smooth, ease, surface, paint, pen, spot, heart, random,
@@ -97,7 +97,8 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
     let half = 0;
     const geometry=Object.assign(g,{rows,font,scale,x,y,project});
     const placement=view?placeReaction(geometry,view):undefined;
-    if(second&&!speech)for(const d of g.dots)d.y+=(g.vertical?1:-1)*g.joinY*scale/2;
+    if(format.aim)aimFreeReaction(geometry,format.aim,lengths);
+    else if(second&&!speech)for(const d of g.dots)d.y+=(g.vertical?1:-1)*g.joinY*scale/2;
     const buffer=reactionSurface(width+95);
     // Keep the same paint margins at every opacity. Reuse the full-height
     // buffer when switching between short, vertical and joined layouts.
@@ -132,8 +133,9 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
                 dy<=Math.max(tip.y,root.y+(g.lower-g.upper)*scale*k/2)+2)return true;
         }
         if(!placement && g.tail && half){
-            const root=x-(Math.abs(g.joinX)/2+g.w)*scale,cy=y+(g.vertical?1:-1)*g.joinY*scale/2;
-            if(px>=root-g.length*scale&&px<=root&&py>=cy+Math.min(g.upper,g.tip)*scale&&py<=cy+Math.max(g.lower,g.tip)*scale)return true;
+            const side=g.tailRight?1:-1,offset=g.tailSecond ? .5 : -.5;
+            const root=x+(offset*g.joinX+side*g.w)*scale,cy=y+offset*g.joinY*scale;
+            if((px-root)*side>=0&&(px-root)*side<=g.length*scale&&py>=cy+Math.min(g.upper,g.tip)*scale&&py<=cy+Math.max(g.lower,g.tip)*scale)return true;
         }
         if(half && (g.vertical||second||g.comic||g.cry))return Math.abs(px-x)<=(g.w+Math.abs(g.joinX)/2+7)*scale&&Math.abs(py-y)<=(g.h+Math.abs(g.joinY)/2+8)*scale;
         return half > 0 && Math.abs(px - x) <= (half + 5) * scale && Math.abs(py - y) <= (h + 30 + g.height) * scale;
@@ -163,8 +165,8 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
         const delay=g.joinDelay;
         const outlines:Path2D[]=[];
         const pieces=[rows,second.rows].map((lines,k)=>{
-            const left=k===(g.vertical?1:0);
-            const part={...g,second:undefined,seed:seed+k*182,tail:g.tail&&left,dots:k?[]:g.dots.map(d=>({...d,y:d.y+g.joinY*scale/2}))};
+            const attached=k===(g.tailSecond?1:0);
+            const part={...g,second:undefined,seed:seed+k*182,tail:g.tail&&attached,dots:k?[]:g.dots.map(d=>({...d,y:d.y+g.joinY*scale/2}))};
             outlines.push(classicPath(part,i));
             const cache=(slot:number)=>layer(k*3+slot);
             let ordinary:ReturnType<typeof body>|undefined, tired:ReturnType<typeof weary>|undefined;
@@ -278,6 +280,13 @@ function shapedTail(p:Path2D,g:BubbleGeometry,reverse:boolean){
     }
 }
 function outline(g:BubbleGeometry,i:number) {
+    // Reflect only the frame path. Lettering, light, drops and ornaments
+    // continue to be drawn in their original coordinate system.
+    if(g.tailRight&&g.tail){
+        const path=new Path2D();
+        path.addPath(outline({...g,tailRight:false},i),{a:-1,d:1});
+        return path;
+    }
     if(g.cry)return comicOutline(g.cryIndex,g.w,g.h,g.seed,g.vertical);
     const {w,h,length,tip:lift,upper,lower,curve,tail}=g;
     if(g.outline==='cloud')return oval(w,h,g.lobes,i===1?142:17,g.swell);
@@ -666,7 +675,7 @@ function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: 
             const xx = d.x, yy = y + d.y;
             c.save();c.translate(0,yy);c.scale(1,d.aspect);c.translate(0,-yy);
             const r = d.radius * (v + .25 * Math.sin(u * TAU) * u);
-            dot(c, i, Math.max(boundary+r+g.dotStroke/2,xx - 9 * (1 - v)), yy + (i >= 2 ? 14 : 6) * (1 - v), r * remaining, smooth(u * 2) * remaining, g.dotStroke);
+            dot(c, i, Math.max(boundary+r+g.dotStroke/2,xx + (g.tailRight?9:-9) * (1 - v)), yy + (i >= 2 ? 14 : 6) * (1 - v), r * remaining, smooth(u * 2) * remaining, g.dotStroke);
             c.restore();
         }
     if (t > 0 && art && exit < 145) {
@@ -675,7 +684,7 @@ function frame(c: Ctx, art: ReturnType<typeof body> | undefined, i: number, ms: 
         const horizontal = i === 4 ? ease(t * 1.6) : growth;
         const stretch = linked ? sx * horizontal : Math.min(sx * horizontal, reactionStretch(art.half,art.margin,x,scale));
         const lean = (1 - Math.min(stretch, 1)) * (speech ? art.half + 26 : art.half * (i === 4 ? 1 : .62)) * scale;
-        const px=guardTip(g,boundary,x-lean,scale*stretch,scale*sy*growth,angle);
+        const px=guardTip(g,boundary,x+(g.tailRight?lean:-lean),scale*stretch,scale*sy*growth,angle);
         panel(c,linked,art,px,y+dy,angle,scale*stretch,scale*sy*growth,y,exit,skin,textAlpha,
           (skin,textAlpha,opacity)=>{
             c.globalAlpha = opacity * smooth(t * 4.7);
@@ -709,7 +718,7 @@ function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number
             c.save();
             const remaining = dotRemaining(exit, j, !!art);
             c.globalAlpha = remaining * smooth(a * 1.7);
-            c.translate(Math.max(boundary+d.radius*rise+g.dotStroke/2,d.x - 7 * (1 - rise) + (i === 2 ? dizzy * 5 : 0)), y + d.y + 10 * (1 - rise) + (i === 1 ? 8 * j : 0));
+            c.translate(Math.max(boundary+d.radius*rise+g.dotStroke/2,d.x + (g.tailRight?7:-7) * (1 - rise) + (i === 2 ? dizzy * 5 : 0)), y + d.y + 10 * (1 - rise) + (i === 1 ? 8 * j : 0));
             c.scale(remaining, remaining*d.aspect);
             const r = d.radius * rise;
             if (i === 1)
@@ -749,7 +758,7 @@ function tiredFrame(c: Ctx, art: ReturnType<typeof weary> | undefined, i: number
             sy += .091 * beat;
         }
         const grow = .61 + .39 * appear;
-        const cx=x+dx-(1-grow)*(art.half+20)*scale;
+        const cx=x+dx+(g.tailRight?1:-1)*(1-grow)*(art.half+20)*scale;
         const px=guardTip(g,boundary,cx,scale*sx*grow,scale*sy*(.5+.5*appear),tilt);
         panel(c,linked,art,px,y+dy,tilt,scale*sx*grow,scale*sy*(.5+.5*appear),y,exit,skin,textAlpha,
           (skin,textAlpha,opacity)=>{
