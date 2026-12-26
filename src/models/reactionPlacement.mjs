@@ -232,15 +232,27 @@ function axisCandidates(lo,hi,half,edges,a,b){
   }
   return values;
 }
-export function pick(cue,size,guards,s,others,prior,exclude,masks){
+export function pick(cue,size,guards,s,others,prior,exclude,masks,hint){
   const {w,h}=size;
   const areas=placementAreas(s,cue.behind),first=areas[0],outer=areas.at(-1);
   const clear=bodyCheck(size,guards,s,cue);
   const valid=(p,box)=>!masks.some(mask=>overlap(box,mask)>0)&&accepts(p,size,guards,s,cue.behind,outer,clear);
   if(prior){
     const box=rect(prior,w,h);
-    if(valid(prior,box)&&(s.hoverPolicy!=='move'||!exclude||!overlap(box,exclude)))return prior;
+    if(valid(prior,box)&&(s.hoverPolicy!=='move'||!exclude||!overlap(box,exclude)) &&
+       (!hint?.anchor||!others.some(other=>overlap(box,other))))return prior;
   }
+  // Joining an already visible quote is an exact fit test, never a new search.
+  if(hint?.anchor)return null;
+  const pair=hint?.pair;
+  const clearPair=pair && bodyCheck(pair,guards,s,cue);
+  const roomForPair=pair && ((x,y)=>{
+    const center={x:x-pair.lobes[0][0],y:y-pair.lobes[0][1]};
+    const box=rect(center,pair.w,pair.h);
+    return accepts(center,pair,guards,s,false,outer,clearPair) &&
+      !masks.some(m=>overlap(m,box)) && !others.some(b=>overlap(b,box)) &&
+      (!exclude||!overlap(box,exclude));
+  });
   let seed=cue.step.seed;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const edges=[...masks,...others];
@@ -263,7 +275,18 @@ export function pick(cue,size,guards,s,others,prior,exclude,masks){
         if(!near && box.left-5<other.right && box.right+5>other.left &&
           box.top-5<other.bottom && box.bottom+5>other.top)near=true;
       }
-      const cost=(near?1:0)+(prior?Math.hypot(prior.x-x,prior.y-y)/100:tie);
+      let cost=(near?1:0)+(prior?Math.hypot(prior.x-x,prior.y-y)/100:tie);
+      // All penalties are nonnegative. Most candidates cannot improve the
+      // current result, so only check the extra footprint for contenders.
+      if(collision>least || (collision===least && cost>=score))continue;
+      if(roomForPair){
+        if(!roomForPair(x,y))cost+=hint.chance==='certain'?2:0.85;
+      }else if(hint?.chance==='none'){
+        // Leave wide open space for a later pair. A mild preference for an
+        // existing edge keeps single quotes distributed across the stage.
+        const margin=Math.min(box.left-area.left,area.right-box.right,box.top-area.top,area.bottom-box.bottom);
+        cost+=tie*Math.min(1,margin/Math.max(w,h,1))*.5;
+      }
       if(collision<least||collision===least&&cost<score){
         least=collision;score=cost;best=p;
       }

@@ -85,11 +85,11 @@ export function reactionPainter(c: Ctx, images: CanvasImageSource[], bubble: Rea
     // inside than the puff outlines at the height of the middle dot.
     const alignDots = !g.cry && !speech && (i === 0 || i === 1) && g.dots.length > 0;
     const bodyAnchor = alignDots ? g.w - (g.outline === 'cloud' ? 5 : 0) : g.half;
-    const project = (dw:number,dh:number) => {
-        const wide=g.vertical||!!second||!!g.cry||g.comic;
-        const halfWidth=bodyAnchor+dw-g.width+Math.abs(g.joinX)*(1+(dw-g.width)/g.w)/2;
-        const halfHeight=(g.h+dh-g.height)*(1+g.joinY/(2*g.h));
-        const scale = wide?Math.min(1,Math.max(1,width-24)/(2*halfWidth+30), (stage-68)/(halfHeight*2.36))
+    const project = (dw:number,dh:number,pair=false) => {
+        const wide=pair||g.vertical||!!second||!!g.cry||g.comic;
+        const halfWidth=bodyAnchor+dw-g.width+Math.abs(pair?g.pairX:g.joinX)*(1+(dw-g.width)/g.w)/2;
+        const halfHeight=(g.h+dh-g.height)*(1+(pair?g.pairY:g.joinY)/(2*g.h));
+        const scale = wide?Math.min(1,Math.max(1,width-24)/(2*halfWidth+30), ((pair?g.pairHeight:stage)-68)/(halfHeight*2.36))
           :Math.min(1, width / (lineWidth + padding + Math.max(0,dw)*2));
         const y = wide?stage-(halfHeight+(g.cry||g.comic?g.h*.18+21:Math.max(24,g.swell+10)))*scale:stage - (h + Math.max(0,dh) + (i === 3 ? 91 : i === 1 || i === 8 ? 70 : 63)) * scale;
         return {scale,y,x:90+halfWidth*scale};

@@ -113,12 +113,12 @@ import { ENCOUNTER_RULES, ENEMY_AFTERSHOCKS_OVERLOAD, ENEMY_DEFINITIONS, ENEMY_O
 import { ENEMY_SPRITES } from '../data/enemySprites';
 import { DAMAGE_SPRITE_EFFECTS } from '../data/sprites';
 import { preloadSprites, ensureSprites, createSpriteAnimations, playSpriteEffect } from '../ui/sprites';
-import { resolveQuoteReaction, QUOTE_REACTION_EVENT, rankOfHit } from '../models/quoteReaction';
+import { peakJoinChance, resolveQuoteReaction, QUOTE_REACTION_EVENT, rankOfHit } from '../models/quoteReaction';
 import { actingPool, epQuoteValues, quoteRole } from '../models/quoteActing';
 import { globalFlavorEntries } from '../data/flavorCatalog';
 import { PLAYER_DEFINITION, PLAYER_PORTRAIT, TURN_START_DRAW_COUNT, TURN_START_EP_RECOVERY } from '../data/player';
 import { RELIC_DEFINITIONS } from '../data/relics';
-import { chainStatusToApply, fatalChainPeak, OrgasmPresentation } from '../models/orgasmPresentation';
+import { chainStatusToApply, fatalChainPeak, nextChainStatus, OrgasmPresentation } from '../models/orgasmPresentation';
 import { idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, relicTextReplacements, isOrgasmIntervalDue, relicStatusConsumptionBonus } from '../models/relicRules';
 import { relatedTipCards, relicTipDescription, type InlineTip } from '../models/tipTerms';
 import { intentTipDescription, type ChanceRule, type IntentEffectPreview } from '../models/intentTips';
@@ -365,7 +365,7 @@ export class BattleScene extends Phaser.Scene {
   private rewinding = false;
   private peakPlayback?: PeakPlayback;
   private peakFromCard = false;
-  private quoteHit?: { rank: number; stored: boolean };
+  private quoteHit?: { rank: number; stored: boolean; nextFlash?:number };
   private previousActingQuote?: string;
   private shownDefeatedSilence = false;
   private readonly beginSkip = (voiceWait = false, listen = true) => new PresentationSkip(this,
@@ -1431,7 +1431,15 @@ export class BattleScene extends Phaser.Scene {
       preview(['EPdamage']);
       preview([]);
     }
-    view.show({...reactionLine(quote.bubble,quote.text),cry:quote.cry},quote.flash,[...ids],quote.event==='初回絶頂');
+    const first=quote.flash===null;
+    const flash=first ? (quote.peak ? this.playerOrgasmNextFlashCount : undefined) : this.quoteHit?.nextFlash;
+    const chain=flash ? nextChainStatus(this.player,this.playerOrgasmsThisCycle+1) : undefined;
+    const chance=flash && quote.flash!==0 ? peakJoinChance(quote.bubble,{
+      first,flash,chain,rank:first ? quote.level : this.quoteHit!.rank,
+      stored:first ? heldEpTotal(this.epHold)>0 : this.quoteHit!.stored,
+      mayRelease:chain==='MultipleOrgasms' && !this.player.hasStatus('MultipleOrgasms') && this.player.hasStatus('DesperateToCum')
+    }) : 'none';
+    view.show({...reactionLine(quote.bubble,quote.text),cry:quote.cry},quote.flash,[...ids],quote.event==='初回絶頂',chance);
   }
 
   private refreshPlayerPortrait(): void {
@@ -6681,6 +6689,9 @@ export class BattleScene extends Phaser.Scene {
         if (flashCount <= 1) {
           loggedOneFlashOrgasmInDamage = true;
         }
+        // The next batch belongs to the rear plane. Visual skips never change this countdown.
+        this.quoteHit.nextFlash=lastPeak || fatal || oneFlashOrgasmsInDamage>=ORGASM_CONTINUOUS_ONE_FLASH_THRESHOLD
+          ? undefined : Math.max(1,flashCount-1);
         await this.resolveRegularPlayerOrgasm(
           flashCount,
           regularOrgasmsInDamage,

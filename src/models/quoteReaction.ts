@@ -1,6 +1,8 @@
 import settings from '../data/reactionRules.json';
 import { actingPool, quoteRole, EP_QUOTE_LIMITS } from './quoteActing';
-import { classify, features, stateKey, type QuoteRegistration, type QuoteRulePlan } from './reactionRules';
+import { choicesOf, classify, features, frameIndices, matches, placementLevel, resolveLevel, stateKey,
+  type QuoteRegistration, type QuoteRulePlan } from './reactionRules';
+import { PLAYER_STATE_CONDITIONS } from '../data/playerStates';
 import { FLAVOR_EVENTS, type BattleFlavorLine, type BattleEventContext, type ConditionDefinition, type StatusEffect,
   type ReactionBubble, type ReactionCry } from './types';
 
@@ -20,6 +22,60 @@ export const scenarioStatuses = {
   MultipleOrgasms:'連続絶頂', Horny:'ムラムラ', InHeat:'火照り', Frustrated:'快楽焦燥',
   Starvation:'飢餓', ExtremeFatigue:'極限疲労', Fainted:'失神',
 } satisfies Partial<Record<StatusEffect,string>>;
+
+type Chain = 'MultipleOrgasms'|'OrgasmsHell'|'MultipleOrgasmsTorture';
+type NextPeak = {first:boolean; flash:number; rank:number; stored:boolean; chain?:Chain; mayRelease:boolean};
+export type JoinChance = 'none'|'possible'|'certain';
+
+// Resolve only predicates known before the next line is rolled. Text, acting
+// role and other undecided conditions can add candidates but cannot block
+// lower rules. A guaranteed match ends the search after its whole random group.
+export function createPeakForecast(plan:QuoteRulePlan) {
+  const cache=new Map<string,Set<string>>();
+  const knownKeys=new Set(['event','level','band','triggerBand','flash','base','outcome']);
+  const chainLabels:string[]=[scenarioStatuses.MultipleOrgasmsTorture,scenarioStatuses.OrgasmsHell,scenarioStatuses.MultipleOrgasms];
+  function candidates({flash,rank,chain,stored}:NextPeak,first:boolean) {
+    const key=[first,flash,rank,chain,stored].join('/');
+    const prior=cache.get(key);
+    if(prior)return prior;
+    const active:string[]=chain?[scenarioStatuses[chain]]:[];
+    if(chain && PLAYER_STATE_CONDITIONS.Breathless.anyOf.some(row=>row.length===1 &&
+      row[0].kind==='status' && row[0].operator==='has' && row[0].statuses?.includes(chain)))active.push('Breathless');
+    const f=features({event:first?'初回絶頂':'連続絶頂',flash,state:'',text:'',
+      outcome:quoteOutcome(false,true,false,stored,!first)},active,rank);
+    const pool=new Set<string>();
+    cache.set(key,pool);
+    for(const [i,rule] of plan.style.entries()){
+      if(!rule.enabled || !plan.peak.includes(rule.out))continue;
+      let definite=true;
+      const viable=rule.when.every(test=>{
+        const [field,,value]=test;
+        if(knownKeys.has(field))return matches(f,test);
+        if(field==='scenario' && choicesOf(value).every(v=>v==='HP 0' || v==='失神' ||
+          chainLabels.includes(String(v)) || active.includes(String(v))))return matches(f,test);
+        definite=false;
+        return true;
+      });
+      if(!viable)continue;
+      pool.add(rule.out);
+      if(definite){
+        for(const j of frameIndices(plan.style,i,plan.peak))pool.add(plan.style[j].out);
+        return pool;
+      }
+    }
+    const slot=resolveLevel(plan,'peak',placementLevel(f));
+    if(slot)for(const id of plan.levels.peak[slot-1])if(plan.peak.includes(id))pool.add(id);
+    return pool;
+  }
+  return (bubble:string,next:NextPeak):JoinChance=>{
+    if(!plan.peak.includes(bubble))return 'none';
+    const pools=[candidates(next,next.first)];
+    if(!next.first && next.mayRelease)pools.push(candidates(next,true));
+    if(!pools.some(p=>p.has(bubble)))return 'none';
+    return pools.every(p=>p.size===1 && p.has(bubble))?'certain':'possible';
+  };
+}
+export const peakJoinChance=createPeakForecast(quoteRules);
 
 export function quoteOutcome(ep:boolean, reached:boolean, armed:boolean, stored:boolean, repeat:boolean){
   if(ep && armed)return reached?'イキ我慢発動':'イキ我慢未発動';

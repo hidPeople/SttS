@@ -1,5 +1,6 @@
 import type settings from '../data/reactionPlacement.json';
 import type { ReactionAim } from './reactionShape';
+import type { JoinChance } from './quoteReaction';
 
 export type Point = { x:number; y:number };
 export type Box = { left:number; right:number; top:number; bottom:number };
@@ -14,6 +15,7 @@ export function enclosingEllipse(points:Point[]):Ellipse;
 export function writingPlacement(s:Placement,vertical:boolean):Placement;
 export function measure(g:{w:number;h:number;scale:number;joinX:number;joinY:number},s:Placement):Size;
 export function rect(p:Point,w:number,h:number):Box;
-export function pick(cue:Cue,size:Size,guards:Guard[],s:Placement,others:Box[],prior:Point|null,exclude:Box|null,masks:Box[]):Point|null;
+export type JoinHint = {anchor:true} | {chance:JoinChance; pair?:Size};
+export function pick(cue:Cue,size:Size,guards:Guard[],s:Placement,others:Box[],prior:Point|null,exclude:Box|null,masks:Box[],hint?:JoinHint):Point|null;
 export function positionAt(path:Path,time:number,duration:number):Point|undefined;
 export function speakerPlan(path:Path,poses:{at:number;guard:Guard}[],duration:number,scale:number,visibleAt:number):{aim:ReactionAim;hideAt:number}|undefined;

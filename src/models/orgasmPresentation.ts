@@ -11,10 +11,14 @@ export function chainStatusToApply(player: Player, count: number) {
   if (count >= 5) return 'MultipleOrgasms';
 }
 
+export function nextChainStatus(player: Player, count: number) {
+  return chainStatusToApply(player, count)
+    ?? (['MultipleOrgasmsTorture', 'OrgasmsHell', 'MultipleOrgasms'] as const).find(id => player.hasStatus(id));
+}
+
 export function fatalChainPeak(player: Player, count: number, amount: (effect: EffectDefinition) => number) {
   if (player.hp <= 0) return false;
-  const status = chainStatusToApply(player, count)
-    ?? (['MultipleOrgasmsTorture', 'OrgasmsHell', 'MultipleOrgasms'] as const).find(id => player.hasStatus(id));
+  const status = nextChainStatus(player, count);
   if (!status) return false;
   let damage = 0;
   for (const trigger of statusTriggersForTiming(status, EFFECT_TIMINGS.PlayerOrgasm)) {

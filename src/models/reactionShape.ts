@@ -46,7 +46,8 @@ export function thoughtDots(i:number, dots?:ThoughtDot[], lengths:ReactionLength
 export function reactionGeometry(i:number, speech:boolean, rows:number, font:number, lineWidth:number, input:ReactionShape={}, lengths:ReactionAppearance={}, format:ReactionFormat={}) {
   const vertical=!!format.vertical,cry=format.cry,comic=i>=10;
   const cryIndex=['sharp','twitch','double','loose','lean','waist'].indexOf(cry??'');
-  const stageHeight=vertical||format.link||comic||cry?420:240;
+  const pairHeight=420;
+  const stageHeight=vertical||format.link||comic||cry?pairHeight:240;
   const index=i;
   if(comic)i=2;
   const tired=i>=6;
@@ -84,12 +85,12 @@ export function reactionGeometry(i:number, speech:boolean, rows:number, font:num
   const duration=limit('duration',input.duration,100,2500,comic?([1,3,5,6,8].includes(index-10)?310:205):[330,335,395,550,330,450][i]??1190);
   const dotStroke=1.9;
   const strokeWidth=[2,3.5,3,3.5,4.5,1,2,0,8,4.5][i];
-  const joinX=format.link?(vertical?-w*1.65:w*.6):0;
-  const joinY=format.link?(vertical?h*.36:h*1.6):0;
+  const pairX=vertical?-w*1.65:w*.6,pairY=vertical?h*.36:h*1.6;
+  const joinX=format.link?pairX:0,joinY=format.link?pairY:0;
   const tailRight=!!format.aim?.right&&!cry;
   const tailSecond=!!format.link&&!format.aim?.firstOnly&&vertical!==tailRight;
   return {tailRight,tailSecond,joinDelay:format.joinDelay??445,vertical,cry,cryIndex,comic,stageHeight,joinX,joinY,seed:0,second:undefined as string[]|undefined,bodyAlpha:reactionAlpha(speech,input,lengths),textAlpha:reactionAlpha(speech,input,lengths,true),style:index,strokeWidth,dotStroke,speech,a,b,w,h,half,width,height,outline,tail,originalTail,upper,lower,length,tip:lift,curve,cornerX,cornerY,lobes,swell,
-    automatic:!!format.automatic,light:!!format.light,
+    pairX,pairY,pairHeight,automatic:!!format.automatic,light:!!format.light,
     textX:cx,textY:cy,duration,ranges,dots:cry?[]:thoughtDots(i,input.dots,lengths),input};
 }
 export type BubbleGeometry = ReturnType<typeof reactionGeometry>;

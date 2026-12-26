@@ -7,7 +7,10 @@ import { accepts, positionAt } from '../src/models/reactionPlacement.mjs';
 const {placement:config}=JSON.parse(readFileSync('src/data/reactionPlacement.json','utf8'));
 // Exercise the live scheduler without a WebGL context. Only the painter is
 // substituted; both portrait guards and the placement search are real.
-const result=await build({entryPoints:['src/ui/automaticReactions.ts'],bundle:true,write:false,format:'esm',
+const result=await build({stdin:{resolveDir:process.cwd(),contents:`
+  export * from './src/ui/automaticReactions.ts';
+  export * from './src/models/quoteReaction.ts';
+`},bundle:true,write:false,format:'esm',
   plugins:[{name:'test-painter',setup(build){
     build.onLoad({filter:/reactionDecor\.ts$/},()=>({contents:`
       export const surface=(width,height)=>({canvas:{width,height,draws:0},scale(){},translate(){},clearRect(){this.canvas.draws++}});
@@ -17,12 +20,41 @@ const result=await build({entryPoints:['src/ui/automaticReactions.ts'],bundle:tr
       export const reactionSurface=()=>({width:532,height:596,left:24,top:64});
       export function reactionPainter(ctx,images,bubble,speech,text,font,lead,width,layer,shape,view,ui,seed,format){
         const v=format.vertical;
-        return {wait:lead,exitMs:145,geometry:{x:0,y:0,w:v?45:90,h:v?90:45,scale:1,tail:true,speech,duration:310,
+        return {wait:lead,exitMs:145,geometry:{x:0,y:0,w:format.link==='oversize'?330:v?45:90,h:v?90:45,scale:1,tail:true,speech,duration:310,
+          pairX:v?-65:40,pairY:v?15:60,project:()=>({scale:1}),
           joinX:format.link?(v?-65:40):0,joinY:format.link?(v?15:60):0},
           draw(ms){ctx.last={shape,format,text,ms};ctx.canvas&&(ctx.canvas.text=text)}};
       }`}));
   }}]});
-const {AutomaticReactions}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
+const {AutomaticReactions,peakJoinChance,createPeakForecast,quoteRules}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
+
+test('forecast respects enabled styles, event, first-peak override and adjacent random rules',()=>{
+  const first={first:true,flash:5,rank:6,stored:false,mayRelease:false};
+  const repeat={...first,first:false,flash:3,chain:'MultipleOrgasmsTorture'};
+  for(const id of ['milk','cloud','dizzy','pant','heart']){
+    assert.equal(peakJoinChance(id,{...first,rank:1}),'none');
+  }
+  assert.equal(peakJoinChance('overload',first),'certain');
+  assert.equal(peakJoinChance('burst',first),'none');
+  assert.equal(peakJoinChance('overload',repeat),'possible');
+  assert.equal(peakJoinChance('rupture',repeat),'possible');
+  assert.equal(peakJoinChance('overload',{...repeat,chain:'OrgasmsHell'}),'certain');
+  assert.equal(peakJoinChance('burst',{...repeat,chain:'MultipleOrgasms'}),'certain');
+  assert.equal(peakJoinChance('burst',{...repeat,chain:'MultipleOrgasms',mayRelease:true}),'possible');
+});
+
+test('unknown text retains the fallback, disabled and inactive rules never reserve space',()=>{
+  const next={first:false,flash:4,rank:2,stored:false,mayRelease:false};
+  const plan={...quoteRules,peak:['heart','milk','honey'],levels:{...quoteRules.levels,peak:[[],['heart'],['milk'],[],[]]},
+    style:[{enabled:false,when:[],out:'milk'},{enabled:true,when:[],out:'pulse'},
+      {enabled:true,when:[['contains','=','word']],out:'honey'}]};
+  const predict=createPeakForecast(plan);
+  assert.equal(predict('pulse',next),'none');
+  assert.equal(predict('honey',next),'possible');
+  assert.equal(predict('heart',next),'possible');
+  assert.equal(predict('milk',next),'none');
+  assert.equal(predict('milk',{...next,flash:3}),'possible');
+});
 
 function setup(vertical=true){
   const stage={portrait:'left',vertical,hand:5,log:{left:300,top:150,right:580,bottom:498}};
@@ -39,13 +71,13 @@ function setup(vertical=true){
       setVisible(v){this.visible=v;return this},setAlpha(a){this.alpha=a;return this}})}
   };
   const ui=new AutomaticReactions(scene,{left,right},()=>({...stage}),160,220);
-  const show=(text,flash=null,bubble='cloud',forecast=[])=>ui.show({speech:true,bubble,text},flash,forecast);
+  const show=(text,flash=null,bubble='cloud',forecast=[],chance='none')=>ui.show({speech:true,bubble,text},flash,forecast,false,chance);
   return {ui,show,stage,shutdown};
 }
 
 for(const vertical of [true,false]) test('live quote layout, joins and layer changes, vertical='+vertical,()=>{
   const {ui,show,shutdown}=setup(vertical);
-  show('one',null,'cloud',['right']);
+  show('one',null,'cloud',['right'],'certain');
   ui.update(80,false);
   const front=ui.planes.get(false);
   assert.equal(front.image.visible,true);
@@ -62,6 +94,10 @@ for(const vertical of [true,false]) test('live quote layout, joins and layer cha
   assert.equal(ui.cues.length,1);
   assert.equal(front.texture.context.last.format.link,'two');
   assert.equal(front.texture.context.last.format.joinDelay,80);
+  const pair=ui.cues[0],center=positionAt(pair.path,ui.now,config.moveMs);
+  const [dx,dy]=pair.size.lobes[0];
+  assert.equal(pair.path.length,1);
+  assert.ok(Math.hypot(center.x+dx-point.x,center.y+dy-point.y)<1e-6);
   show('third',1);
   show('batch',0);
   ui.finishBatch();
@@ -83,6 +119,21 @@ for(const vertical of [true,false]) test('live quote layout, joins and layer cha
   assert.equal(ui.planes.size,0);
 });
 
+for(const vertical of [true,false])test('unexpected length keeps the visible original and places the second independently, vertical='+vertical,()=>{
+  const {ui,show}=setup(vertical);
+  show('single',null,'heart',[],'possible');
+  ui.update(100,false);
+  const original=ui.cues[0],path=structuredClone(original.path);
+  assert.equal(ui.planes.get(false).texture.context.last.text,'single');
+  show('oversize',5,'heart');
+  ui.update(200,false);
+  assert.equal(ui.cues.length,2);
+  assert.equal(ui.cues[0],original);
+  assert.deepEqual(original.path,path);
+  assert.equal(original.link,undefined);
+  assert.equal(ui.cues[1].step.line.text,'oversize');
+});
+
 test('only late repeats are cached, with the higher detail kept across a join',()=>{
   const {ui,show}=setup();
   for(const [flash,first,light] of [[null,false,false],[1,true,false],[5,true,false],[3,false,false],[2,false,true],[1,false,true],[0,false,true]]){
@@ -97,7 +148,7 @@ test('only late repeats are cached, with the higher detail kept across a join',(
     ui.clear();
   }
   for(const [a,b] of [[3,2],[1,null],[2,1]]){
-    show('one',a);
+    show('one',a,'cloud',[],'certain');
     ui.update(80,false);
     show('two',b);
     ui.update(80,false);

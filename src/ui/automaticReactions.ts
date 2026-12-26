@@ -4,7 +4,8 @@ import { REACTION_SHAPES, REACTION_UI as ui } from '../data/reactions';
 import { handMasks, portraitBox } from '../models/reactionGuards';
 import { defeatReactionAlpha, type Reaction } from '../models/reactionLayout';
 import { measure, pick, positionAt, rect, speakerPlan, writingPlacement,
-  type Box, type Guard, type Path, type Placement, type Point, type Size } from '../models/reactionPlacement.mjs';
+  type Box, type Guard, type JoinHint, type Path, type Placement, type Point, type Size } from '../models/reactionPlacement.mjs';
+import type { JoinChance } from '../models/quoteReaction';
 import type { ReactionAim } from '../models/reactionShape';
 import type { CharacterPortraitDefinition } from '../models/types';
 import { renderScale } from '../models/renderResolution';
@@ -160,14 +161,14 @@ export class AutomaticReactions {
     return art;
   }
 
-  private place(cue:Cue, forecast:Guard[], prior:Point|null) {
+  private place(cue:Cue, forecast:Guard[], prior:Point|null, hint?:JoinHint) {
     const boxes:Box[] = [];
     if (cue.behind || !config.ignorePrevious) for (const other of this.cues) {
       if (other.step === cue.step || other.behind !== cue.behind || other.end+180 <= this.now) continue;
       const p = other.path[other.path.length-1]?.point;
       if (p) boxes.push(rect(p,other.size.w,other.size.h));
     }
-    const find = (guards:Guard[]) => pick(cue,cue.size,guards,this.options,boxes,prior,null,this.masks);
+    const find = (guards:Guard[]) => pick(cue,cue.size,guards,this.options,boxes,prior,null,this.masks,hint);
     if (forecast.length) {
       const point = find([this.current!,...forecast]);
       if (point) return point;
@@ -175,7 +176,7 @@ export class AutomaticReactions {
     return find([this.current!]);
   }
 
-  show(line:Reaction, flash:number|null, forecastIds:string[], initial=false) {
+  show(line:Reaction, flash:number|null, forecastIds:string[], initial=false, chance:JoinChance='none') {
     if (this.fading !== undefined) return;
     this.syncStage();
     if (!this.current) return;
@@ -192,12 +193,12 @@ export class AutomaticReactions {
       return;
     }
     this.finishBatch();
-    this.placeLine(line,flash,forecastIds,initial);
+    this.placeLine(line,flash,forecastIds,initial,undefined,chance);
   }
 
   // Return true only when the next line has actually been included.
   private placeLine(line:Reaction, flash:number|null, forecastIds:string[], initial:boolean,
-    planned?:{line:Reaction;delay:number;forecastIds:string[]}) {
+    planned?:{line:Reaction;delay:number;forecastIds:string[]},chance:JoinChance='none') {
     const ids=planned?[...forecastIds,...planned.forecastIds]:forecastIds;
     const forecast = [...new Set(ids.map(id=>this.guard(id)))]
       .filter((g):g is Guard=>!!g && g!==this.current);
@@ -221,11 +222,23 @@ export class AutomaticReactions {
         joinAt:start+delay,end:end+delay,behind,frame,layer,aim:prev?.aim};
       const art = this.paint(init);
       const cue:Cue = {...init,art,size:measure(art.geometry,this.options),path:[],poses:[]};
-      const origin = prev && positionAt(prev.path,this.now,config.moveMs);
+      const origin = prev && (positionAt(prev.path,this.now,config.moveMs)??prev.path[prev.path.length-1]?.point);
       // Preserve the first lobe's current centre when growing a pair.
       const [dx,dy] = cue.size.lobes[0];
       const prior = origin ? {x:origin.x-dx,y:origin.y-dy} : null;
-      const point = this.place(cue,forecast,prior);
+      let hint:JoinHint|undefined;
+      if(prev)hint={anchor:true};
+      else if(!behind && config.join){
+        hint={chance};
+        if(chance!=='none'){
+          // Estimate with the same text length and fitted scale. No extra
+          // painter, layout pass, canvas allocation or battle random draw.
+          const g=art.geometry;
+          hint.pair=measure({w:g.w,h:g.h,joinX:g.pairX,joinY:g.pairY,
+            scale:g.project(g.width,g.height,true).scale},this.options);
+        }
+      }
+      const point = this.place(cue,forecast,prior,hint);
       if (!point) {
         if (!prev) this.releaseFrame(cue);
         return;
@@ -233,8 +246,7 @@ export class AutomaticReactions {
       if (frame) frame.painted=-Infinity;
       this.plane(behind).stillUntil=-Infinity;
       cue.poses.push({at:cue.start,guard:this.current!});
-      cue.path.push({at:cue.start,point:prior??point});
-      if (prior && point!==prior) cue.path.push({at:start,point});
+      cue.path.push({at:cue.start,point});
       return cue;
     };
     const pair = join && build(last);
