@@ -1,9 +1,10 @@
 import { draftBadge } from './draft-badge.js';
 import { shapeEditor, sharedControl, followMode, lengthKeys, lengthHint, transparencyKeys, transparencyHint } from './reaction-shape-editor.js';
+import { reactionList } from './reaction-list.js';
 import { simulation } from './reaction-simulation.js';
 import { literal,portraitValues,spriteValues } from './sprite-values.js';
 import { child, lineText, patchFields } from './conversation-fields.js';
-import { reactionGroups, reactionStyles, reactionTables, reactionSettings, reactionWhen, cryNames } from './reaction-labels.js';
+import { reactionGroups, reactionStyles, reactionTables, reactionSettings, reactionWhen, cryNames, touchEvents } from './reaction-labels.js';
 
 import { arraySource, sourceValue } from './source-format.js';
 
@@ -207,9 +208,10 @@ export function reactionEditor(form,o){
     const panel=el('div','','rule-panel rx'),edit=el('div','','rule-inputs'),view=el('div','','rule-output');
     panel.append(edit,view);form.append(panel);
     const sections=el('div','','cv-strip');
-    const simulate=!!o.position?.simulate;
+    const all=!!o.position?.allLines,simulate=all||!!o.position?.simulate;
     let disposeSimulation,selectedLine,placement;
-    sections.append(button('条件から抽選',()=>goGroup(tableGroup,null,{simulate:true}),simulate));
+    sections.append(button('全特殊吹き出し台詞一覧',()=>goGroup(tableGroup,null,{allLines:true}),all));
+    sections.append(button('条件から抽選',()=>goGroup(tableGroup,null,{simulate:true}),simulate&&!all));
     for(const [name,label] of Object.entries(reactionGroups)){
         sections.append(button(label,()=>goGroup(name),!simulate&&group===name));
     }
@@ -271,7 +273,7 @@ export function reactionEditor(form,o){
     const language=button('English',()=>{lang=lang==='ja'?'en':'ja';language.textContent=lang==='ja'?'English':'日本語';play(false);});
     const adjust=button('この文で形状調整',()=>{
         if(!art)return;
-        const style=theme??get(field)??'cloud';
+        const style=theme??get(child(current,'bubble'))??get(field)??'cloud';
         const line=art.reactionLine(style,sampleLine()??'');
         goGroup('REACTION_SHAPES',style,{style,previewSeed,...format(),mode:format().cry?'cry':line.speech?'speech':'thought',sample:line.text,
             together:context,portrait:placement?.portrait,enemySample:placement?.enemySample,enemyCount:placement?.enemyCount,fainted:placement?.fainted,borders:guides.checked});
@@ -290,7 +292,7 @@ export function reactionEditor(form,o){
         if(!art||disposed)return;
         if(simulate&&!selectedLine){stage.hidden=true;range.hidden=true;tools.hidden=true;info.hidden=true;title.hidden=true;return;}
         stage.hidden=range.hidden=tools.hidden=info.hidden=title.hidden=false;
-        const style=theme??get(field)??'cloud';
+        const style=theme??get(child(current,'bubble'))??get(field)??'cloud';
         const line=art.reactionLine(style,sampleLine()??'');
         const speech=line.speech,options=format();
         const lead=Math.max(0,setting('thoughtLeadMs'));
@@ -306,7 +308,7 @@ export function reactionEditor(form,o){
         const ctx=stage.getContext('2d');ctx.scale(ratio,ratio);
         const shape=design?.[style]?.[options.cry?'cry':speech?'speech':'thought'];
         const painter=art.reactionPainter(ctx,art.images,style,speech,line.text,setting('fontSize'),lead,Math.max(1,width-95),layers,shape,frameView,defaults,previewSeed,options);
-        const touch=group===settings;
+        const touch=group===settings||!!selectedLine?.touch;
         if(touch){
             for(const [key,control] of followControls)control.box.classList.toggle('is-preview',followMode(key)===(speech?'speech':'thought'));
             const override=design?.[style]?.[speech?'speech':'thought']?.follow;
@@ -369,7 +371,8 @@ export function reactionEditor(form,o){
     if(simulate){
         panel.classList.add('rx-simulation');
         strip.remove();palette.previousElementSibling.remove();palette.remove();apply.remove();
-        disposeSimulation=simulation(panel,edit,view,o,(r,animate=false)=>{
+        disposeSimulation=(all?reactionList:simulation)(panel,edit,view,o,(r,animate=false)=>{
+            if(all){testCry.value='';testLink.value='';}
             selectedLine=r;theme=r?.bubble;play(animate);
         });
     } else if(group===settings){
@@ -484,6 +487,10 @@ export function reactionEditor(form,o){
             for(const {key:id,node} of tables.entries){
                 const b=button(reactionTables[id]??id,()=>goGroup(group,id),id===key);
                 b.title=id;strip.append(draftBadge(b,node));
+                if(id==='portrait')for(const {entry:event,label} of Object.values(touchEvents)){
+                    const link=button(label+' ↗',()=>o.goFlavor(event));
+                    link.title='共通フレーバーで条件と台詞を編集';strip.append(link);
+                }
             }
             strip.querySelector('.primary')?.scrollIntoView({block:'nearest',inline:'nearest'});
             const links=el('div','','cv-line');

@@ -1,4 +1,4 @@
-import {reactionGroups,reactionStyles,reactionTables,flags,cryNames} from './reaction-labels.js';
+import {reactionGroups,reactionStyles,reactionTables,flags,cryNames,touchEvents} from './reaction-labels.js';
 
 function node(tag,text='',cls=''){
     const n=document.createElement(tag);n.className=cls;n.textContent=text;return n;
@@ -6,15 +6,15 @@ function node(tag,text='',cls=''){
 function button(text,click){
     const b=node('button',text);b.type='button';b.onclick=click;return b;
 }
-const triggers={card:'カードホバー',portrait:'立ち絵ホバー',idle:'放置'};
+const triggers={card:'カードホバー',portrait:'立ち絵ホバー',idle:'放置',...Object.fromEntries(Object.entries(touchEvents).map(([k,v])=>[k,v.label]))};
 const rows=obj=>Object.entries(obj).map(([id,label])=>({id,label}));
 const label=(items,id)=>items.find(item=>item.id===id)?.label??id;
-const sourceName=r=>r.group==='CARD_DEFINITIONS'?'カード固有':r.group==='REACTION_TABLES'?
+const sourceName=r=>r.group==='GLOBAL_FLAVORS'?'共通フレーバー · 条件 '+(r.row+1):r.group==='CARD_DEFINITIONS'?'カード固有':r.group==='REACTION_TABLES'?
     (reactionTables[r.entry]??r.entry)+' · '+(r.row+1)+'行目':reactionGroups[r.group];
 
 // All inputs here describe an imaginary battle. They never write to a game data file.
 export function simulation(panel,edit,view,o,show){
-    const initial=()=>({event:'card',target:'grunt',player:{},enemy:{},second:{},relic:{},levels:{}});
+    const initial=()=>({event:'card',battle:'normal',part:'B',target:'grunt',player:{},enemy:{},second:{},relic:{},levels:{}});
     let s=structuredClone(o.position?.scenario??initial()),selected=o.position?.selected??0,catalog,ticket=0,timer;
     const inputs=node('div'),result=node('div','','rx-results'),summary=node('div','','rx-summary');
     const reset=button('条件をリセット',()=>{s=initial();controls();change();});
@@ -82,6 +82,22 @@ export function simulation(panel,edit,view,o,show){
         }
         const header=node('div','','cv-line');header.append(node('strong','反応を試す'),reset);inputs.append(header);
         choices(inputs,'event',rows(triggers));
+        const touch=section('タッチ条件'),counts=node('div','','rx-numbers');
+        number(counts,'touchCount','今回の回数',1,s,1);
+        touch.append(counts);
+        s.battle??='normal';s.part??='B';
+        choices(touch,'battle',rows({normal:'通常',prologue:'プロローグ'}));
+        const prologue=node('div','','rx-numbers');
+        number(prologue,'turn','ターン',1,s,1);
+        toggle(prologue,'tipsPending','未表示のタッチTipsあり');
+        const part=node('div'),sigil=node('div'),otherCounts=node('div','','rx-numbers');
+        choices(part,'part',catalog.parts.map(id=>({id,label:id})));
+        part.append(node('small','部位間で回数を共有します。3回目からは通常の被快感処理です。'));
+        number(otherCounts,'otherTouches','もう一方の累計',0);
+        sigil.append(node('small','発情状態の有無で回数を別に数えます。今回と反対の状態で触れた回数も既定枠の切り替えに使います。'),otherCounts);
+        touch.append(prologue,part,sigil);
+        const go=button('共通フレーバーの条件を編集 ↗',()=>o.goFlavor(touchEvents[s.event].entry));
+        touch.append(go);
         const cards=section('手札');choices(cards,'card',catalog.cards,true);
         const previous=section('直前に使ったカード',true);
         previous.open=!!s.previousCard;
@@ -110,6 +126,8 @@ export function simulation(panel,edit,view,o,show){
         const relics=section('レリック',true);relics.open=Object.keys(s.relic).length>0;
         statuses(relics,'relic',catalog.relics);
         function sync(){
+            touch.hidden=!Object.hasOwn(touchEvents,s.event);
+            prologue.hidden=s.battle!=='prologue';part.hidden=s.event!=='body';sigil.hidden=s.event!=='sigil';
             cards.hidden=previous.hidden=more.hidden=s.event!=='card';idle.hidden=s.event!=='idle';other.hidden=!s.other;
             updates.forEach(fn=>fn());
         }
@@ -122,7 +140,7 @@ export function simulation(panel,edit,view,o,show){
         summary.replaceChildren(header,node('div',card+(redirected?'自動対象 → ':'対象 ')+target),
             node('small',data.flags.map(key=>flags[key]??key).join(' · ')));
         result.replaceChildren();
-        if(!options.length){result.append(node('p','指標が放置反応の上限に達しています。'));show(null);return;}
+        if(!options.length){result.append(node('p',data.message??'指標が放置反応の上限に達しています。'));show(null);return;}
         const buttons=[];
         function select(i,animate){
             selected=i;
@@ -143,7 +161,8 @@ export function simulation(panel,edit,view,o,show){
             buttons.push(b);
             item.append(b);
             if(r.group)item.append(button('編集 ↗',()=>{
-                if(r.group==='CARD_DEFINITIONS')o.goCard(r.entry,label(catalog.cards,r.entry),r.start);
+                if(r.group==='GLOBAL_FLAVORS')o.goFlavor(r.entry,r.row,r.slot);
+                else if(r.group==='CARD_DEFINITIONS')o.goCard(r.entry,label(catalog.cards,r.entry),r.start);
                 else o.goGroup(r.group,r.entry,{row:r.row,slot:r.slot});
             }));
             result.append(item);

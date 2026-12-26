@@ -1,3 +1,4 @@
+import {reactionSections,reactionChanges} from '../public/reaction-list.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
@@ -144,4 +145,60 @@ test('stored pleasure and addiction select the dedicated pool in the editor',()=
         assert.deepEqual(sample.options.map(r=>r.bubble),['heart','heart']);
         assert.ok(sample.flags.includes('edgingAddiction'));
     }
+});
+
+test('touch candidates keep exact flavor addresses and head priority for held, breathless, aroused and muted variants',()=>{
+    function head(scenario){
+        const {options}=run({event:'head',...scenario});
+        for(const [slot,o] of options.entries()){
+            assert.equal(o.group,'GLOBAL_FLAVORS');
+            assert.equal(o.entry,'battle.portraitHeadTouch');
+            assert.equal(o.slot,slot);
+            assert.equal(o.row,options[0].row);
+            assert.ok(o.start>0);
+        }
+        return options.map(o=>o.quote.ja);
+    }
+    const muted={enemy:{InsertM:1}},excited={ep:8,maxEp:10},held={heldAmount:1,...excited};
+    assert.deepEqual(head(held),['「…だめっ♡」','「んっ…」']);
+    assert.deepEqual(head({player:{MultipleOrgasms:1},...muted}),['（…だめっ♡）','「んっ…」']);
+    assert.deepEqual(head(excited),['「……ぁあ♡」','「んっ…♡」']);
+    assert.deepEqual(head({...muted,...excited}),['（…なんか…♡）','「んっ…♡」']);
+    assert.deepEqual(head({...held,touchCount:2}),['「…今イくの我慢してるからっ♡」','「まっ、今ダメっ…♡」']);
+    assert.deepEqual(head({...held,...muted,touchCount:4}),['（…今イきそうなのにっ♡）','（だめ…からだ、響いて…♡）']);
+    assert.deepEqual(head({armed:true}),head({}));
+    assert.notDeepEqual(head({enemy:{InsertV:1},...held}),head(held));
+    assert.equal(run({event:'sigil',player:{TurnedOn:1}}).options[0].entry,'battle.portraitSigilTouch');
+    assert.equal(run({event:'body',part:'M',touchCount:2}).options[0].entry,'battle.portraitBodyTouch');
+    assert.match(run({event:'body',touchCount:4}).message,/\+2/);
+    assert.match(run({event:'head',battle:'prologue',tipsPending:true,turn:2}).message,/Tips/);
+    assert.ok(run({event:'head',battle:'prologue',tipsPending:true,turn:3}).options.length);
+});
+test('live index writes by slot in the real draft, retains untouched entries, and round trips through the simulator',()=>{
+    const models=p=>['reactions','flavorCatalog','cards'].map(name=>analyze(p,root,'src/data/'+name+'.ts'));
+    const sections=reactionSections(...models(program)),get=k=>sections.find(s=>s.key===k);
+    assert.deepEqual(reactionChanges(sections),[]);
+    const before=get('portrait').rows.map(r=>r.label);
+    assert.ok(before.indexOf('息も絶え絶え')<before.indexOf('欲情Lv1以上'));
+    assert.ok(before.indexOf('欲情Lv1以上')<before.indexOf('我慢値が最大EP以上'));
+    const selected=run({event:'head',heldAmount:1}).options[1];
+    const line=get('head').rows[selected.row].lines[selected.slot];
+    assert.equal(line.edit.start,selected.start);
+    line.values={bubble:'wing',cry:'sharp'};
+    const idle=get('idle').rows;
+    idle[0].lines[0].values.bubble='splash';
+    idle.unshift(idle.pop());
+    get('card-defend').rows[0].lines[1].values.bubble='gasp';
+    const drafts=Object.fromEntries(reactionChanges(sections).map(c=>[c.target.file,c.source]));
+    assert.equal(Object.keys(drafts).length,3);
+    const updated=programFor(root,drafts,program);
+    const actual=reactionPreview(updated,root,{scenario:{event:'head',heldAmount:1}}).options;
+    assert.equal(actual[1].bubble,'wing');
+    assert.equal(actual[1].cry,'sharp');
+    assert.equal(actual[0].bubble,run({event:'head',heldAmount:1}).options[0].bubble);
+    const result=reactionSections(...models(updated));
+    const rows=k=>result.find(s=>s.key===k).rows;
+    assert.equal(rows('idle')[1].lines[0].initial.bubble,'splash');
+    assert.equal(rows('card-defend')[0].lines[1].initial.bubble,'gasp');
+    for(const s of sections)assert.deepEqual(rows(s.key).flatMap(r=>r.lines.map(l=>l.quote)),s.rows.flatMap(r=>r.lines.map(l=>l.quote)));
 });

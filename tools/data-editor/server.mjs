@@ -657,7 +657,7 @@ const server = http.createServer(async (req, res) => {
         allowed['/conversation-audio.js'] = ['conversation-audio.js','text/javascript'];
         allowed['/voice-review.js'] = ['voice-review.js', 'text/javascript'];
         allowed['/voice-segments.js'] = ['voice-segments.js', 'text/javascript'];
-        for (const name of ['reaction-editor.js','reaction-labels.js','reaction-simulation.js','reaction-shape-editor.js']) allowed['/'+name]=[name,'text/javascript'];
+        for (const name of ['reaction-editor.js','reaction-list.js','reaction-labels.js','reaction-simulation.js','reaction-shape-editor.js']) allowed['/'+name]=[name,'text/javascript'];
         allowed['/text-studio.js'] = ['text-studio.js', 'text/javascript'];
         allowed['/inspection.js'] = ['inspection.js','text/javascript'];
         allowed['/inspection-stage.js'] = ['inspection-stage.js','text/javascript'];

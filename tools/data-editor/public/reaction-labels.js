@@ -3,6 +3,11 @@ export const reactionGroups = {
     REACTION_TABLES:'場面別の反応', REACTION_ROUTES:'カードの判定順', REACTION_UI:'位置・時間・タッチ', REACTION_SHAPES:'形状・しっぽ',
     SILENT_REACTION:'失神時', NO_SPEECH:'発話できない時の代替',
 };
+export const touchEvents={
+    head:{label:'頭タッチ',entry:'battle.portraitHeadTouch'},
+    sigil:{label:'淫紋タッチ',entry:'battle.portraitSigilTouch'},
+    body:{label:'部位タッチ',entry:'battle.portraitBodyTouch'},
+};
 export const reactionTables = {
     idle:'放置', portrait:'立ち絵ホバー', blocked:'使用不可', exhaustion:'疲弊時の共通反応', craving:'快楽渇望',
     remedy:'対処・自身に快感値',escape:'脱出',focus:'対処・その他',damage:'敵にダメージ',

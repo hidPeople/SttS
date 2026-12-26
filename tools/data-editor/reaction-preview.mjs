@@ -1,6 +1,7 @@
 import {renderer,value} from './card-text-preview.mjs';
 import {scene} from './enemy-preview.mjs';
 import {analyze} from './schema.mjs';
+import {touchEvents} from './public/reaction-labels.js';
 
 const methods=['cardPlayerEpDamagePreview','cardWillCausePlayerOrgasm','modifiedPlayerEpDamageForCard',
   'cardEffectsInExecutionOrder','effectTargets','cardPlayBlockReason','cardPrimaryTargetEnemy',
@@ -75,12 +76,34 @@ function prepare(program,root){
     ...load('cardTactics'),...load('relicRules'),...load('conditions'),Enemy,Player,EFFECT_TIMINGS,SETTINGS_STATE:{language:'ja'},
     localize:t=>t?.ja,Phaser:{Math:{Clamp:(v,a,b)=>Math.max(a,Math.min(b,v))}},
     cardDescriptionLines:load('cardDescription').cardDescriptionLines};
-  return {cards,statuses,refs,enemies,catalog,bindings,load};
+  // The common flavor file is large. Only read it when a touch is actually tried.
+  let touches;
+  function touchData(){
+    if(touches)return touches;
+    const source=read('flavorCatalog').find(d=>d.name==='GLOBAL_FLAVORS').node;
+    const flavors={};
+    for(const {entry} of Object.values(touchEvents)){
+      const event=member(source,entry);
+      flavors[entry]=value(event)??[];
+      flavors[entry].forEach((block,row)=>{
+        const n=event.items[row];
+        (block.lines??[block]).forEach((line,slot)=>{
+          const item=member(n,'lines')?.items[slot]??n;
+          refs.set(line.text,{group:'GLOBAL_FLAVORS',entry,row,slot,start:item.start});
+        });
+      });
+    }
+    overrides.configureFlavors(flavors);
+    const tips=value(read('tutorialTips').find(d=>d.name==='TUTORIAL_TIPS').node)
+      .filter(t=>t.event==='portraitTouch'&&t.battleId==='prologue');
+    return touches={flavors,tips};
+  }
+  return {cards,statuses,refs,enemies,catalog,bindings,load,touchData};
 }
 
 export function reactionPreview(program,root,{scenario:s={},initial=false}={}){
   if(!cache.has(program))cache.set(program,prepare(program,root));
-  const {cards,statuses,refs,enemies:defs,catalog,bindings,load}=cache.get(program);
+  const {cards,statuses,refs,enemies:defs,catalog,bindings,load,touchData}=cache.get(program);
   const {Player,Enemy}=bindings;
   const player=new Player({...catalog.player,relics:catalog.relics.filter(r=>s.relic?.[r.id]).map(r=>r.id),maxEp:s.maxEp??catalog.player.maxEp});
   const makeEnemy=id=>new Enemy(defs[catalog.enemies.find(d=>d.id===id)?.id??catalog.enemies[0].id],()=>0);
@@ -115,13 +138,35 @@ export function reactionPreview(program,root,{scenario:s={},initial=false}={}){
     willPeak:()=>!s.armed&&h.cardWillCausePlayerOrgasm(card,ctx),
     hover:()=>h.resolveFlavorLines(card.flavors['card.hover'],ctx),
     display:q=>typeof q==='string'?q:q.ja,renderLine:(bubble,q)=>({...reactionLine(bubble,q.ja),quote:q,...refs.get(q)})};
-  const options=event==='idle'&&(s.intensity??0)>=catalog.ui.idleIntensityBelow?[]:reactionOptions(ctx,request);
+  let options,message;
+  if(Object.hasOwn(touchEvents,event)){
+    const {entry}=touchEvents[event],{flavors,tips}=touchData();
+    const {portraitTouchValues,headTouchBubble}=load('reactions');
+    const count=Math.max(1,Math.floor(s.touchCount||1)),turn=s.turn||1,prologue=s.battle==='prologue';
+    const target=event==='body'?s.part||'B':event;
+    const flavorValues=portraitTouchValues(ctx,target,count,prologue,turn,request.heldAmount);
+    if(prologue && s.tipsPending && tips.some(t=>t.untilTurn==null||turn<=t.untilTurn)){
+      options=[];message='チュートリアルTipsを優先します。タッチ回数は進みません。';
+    }else if(event==='body'&&count>2){
+      options=[];message='3回目以降は通常の被快感処理です。今回の補正前の快感値は +'+(count-2)+'。タッチ専用の台詞はありません。';
+    }else if(player.hp<=0||player.hasStatus('Fainted')){
+      options=reactionOptions(ctx,{...request,event:'portrait'});
+    }else{
+      const total=count+(event==='sigil'?s.otherTouches??0:0);
+      const frame=event==='head'?headTouchBubble(ctx):total>=catalog.ui.touchHeartFrom?catalog.ui.repeated:catalog.ui.body;
+      options=h.resolveFlavorLines(flavors[entry],{...ctx,flavorValues}).filter(l=>l.kind==='quote').map(l=>({
+        ...request.renderLine(l.bubble??frame,l.text),cry:l.cry
+      }));
+      if(!options.length)message='条件に一致する台詞はありません。';
+    }
+    options.forEach(r=>{r.touch=true;});
+  }else options=event==='idle'&&(s.intensity??0)>=catalog.ui.idleIntensityBelow?[]:reactionOptions(ctx,request);
   if(options.some(r=>r.link)){
     const en=reactionOptions(ctx,{...request,display:q=>typeof q==='string'?q:q.en});
     options.forEach((r,i)=>{if(r.link)r.linkQuote={ja:r.link,en:en[i]?.link};});
   }
   const {maxHp,maxEp,maxEnergy}=catalog.player;
-  return {catalog:initial?{...catalog,player:{maxHp,maxEp,maxEnergy}}:undefined,options,flags:[...reactionFlags(ctx,request)],
+  return {message,catalog:initial?{...catalog,player:{maxHp,maxEp,maxEnergy}}:undefined,options,flags:[...reactionFlags(ctx,request)],
     blocked:!!card&&(!!request.blocked||player.energy<card.cost),target:ctx.selectedEnemy.definition.name.ja,
     redirected:enemy!==ctx.selectedEnemy};
 }

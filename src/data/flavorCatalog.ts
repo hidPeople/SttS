@@ -357,10 +357,45 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
       ],
     },
     {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'touchCount', value: 1 }), condition('flavorValue', 'eq', { valueKey: 'touchHeldOrBreathless', value: true }), condition('playerState', 'has', { playerState: 'Gagged' })],
+      lines: [
+        { kind: 'quote', text: l('(...Don’t♡)', '（…だめっ♡）') },
+        { kind: 'quote', text: l('"Nnh..."', '「んっ…」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'touchCount', value: 1 }), condition('flavorValue', 'eq', { valueKey: 'touchHeldOrBreathless', value: true })],
+      lines: [
+        { kind: 'quote', text: l('"...Don’t♡"', '「…だめっ♡」') },
+        { kind: 'quote', text: l('"Nnh..."', '「んっ…」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'touchCount', value: 1 }), condition('playerState', 'has', { playerState: 'Aroused' }), condition('playerState', 'has', { playerState: 'Gagged' })],
+      lines: [
+        { kind: 'quote', text: l('(...Something feels...♡)', '（…なんか…♡）') },
+        { kind: 'quote', text: l('"Nnh...♡"', '「んっ…♡」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'eq', { valueKey: 'touchCount', value: 1 }), condition('playerState', 'has', { playerState: 'Aroused' })],
+      lines: [
+        { kind: 'quote', text: l('"...Aah♡"', '「……ぁあ♡」') },
+        { kind: 'quote', text: l('"Nnh...♡"', '「んっ…♡」') },
+      ],
+    },
+    {
       conditions: [condition('flavorValue', 'eq', { valueKey: 'touchCount', value: 1 })],
       lines: [
         { kind: 'quote', text: l('"...?"', '「……？」') },
         { kind: 'quote', text: l('"Hm?"', '「ん？」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'gte', { valueKey: 'touchCount', value: 2 }), condition('flavorValue', 'eq', { valueKey: 'touchHeld', value: true }), condition('playerState', 'has', { playerState: 'Gagged' })],
+      lines: [
+        { kind: 'quote', text: l('(I’m about to come...♡)', '（…今イきそうなのにっ♡）') },
+        { kind: 'quote', text: l('(No... I can feel that all over...♡)', '（だめ…からだ、響いて…♡）') },
       ],
     },
     {
@@ -375,6 +410,13 @@ export const GLOBAL_FLAVORS: BattleFlavorSet = {
       lines: [
         { kind: 'quote', cry: 'sharp', text: l('"Hah♡ hah♡"', '「はっ♡ はっ♡」') },
         { kind: 'quote', cry: 'loose', text: l('"Hah... hah... hah..."', '「はぁ…はぁ…はぁっ」') },
+      ],
+    },
+    {
+      conditions: [condition('flavorValue', 'gte', { valueKey: 'touchCount', value: 2 }), condition('flavorValue', 'eq', { valueKey: 'touchHeld', value: true })],
+      lines: [
+        { kind: 'quote', text: l('"...I’m trying not to come right now♡"', '「…今イくの我慢してるからっ♡」') },
+        { kind: 'quote', text: l('"Wait, not now...♡"', '「まっ、今ダメっ…♡」') },
       ],
     },
     {

@@ -247,7 +247,8 @@ function objectText(n, entries) { return objectSource(n, entries); }
 function rawEntries(n) { return n.entries.map(e => ({ ...e, raw: model.source.slice(e.start, e.end) })); }
 function arrayText(items, n) { return arraySource(items, n, model.source); }
 function renderAfterWrite() {
-    const position=declaration==='REACTION_SHAPES'?activeStudio?.position?.():undefined;
+    const state=declaration==='REACTION_SHAPES'||declaration==='REACTION_TABLES'?activeStudio?.position?.():undefined;
+    const position=declaration==='REACTION_SHAPES'||state?.allLines?state:undefined;
     if(!position)return render();
     const previous=restoringPage;
     try{restoringPage={position};render();}finally{restoringPage=previous;}
@@ -1271,6 +1272,17 @@ function renderContent() {
         toolbar.append(navigationButton('TypeScript',()=>main.classList.toggle('cv-code'),'mode-control',true));
         const options={model,node:n,group:declaration,entry,catalog,api,chooseAddition,registerPreview,position:restoringPage?.position,changed:()=>recordPage(),changeEntry,
             rememberPreview:()=>recordPage(true),
+            saveList:async({changes})=>{
+                const own=changes.find(c=>c.target.file===file);
+                for(const {target,source} of changes)if(target.file!==file)await saveSource(source,undefined,target);
+                if(own)await saveSource(own.source,undefined,own.target);
+                else renderAfterWrite();
+            },
+            goFlavor:(entry,row,slot)=>navigate(()=>{
+                rawForms.delete('GLOBAL_FLAVORS:index');
+                return openPage({file:'src/data/flavorCatalog.ts',declaration:'GLOBAL_FLAVORS',entry,
+                    position:row==null?undefined:{flavorRow:row,slot}});
+            }),
             goCard:(id,name,line)=>navigate(()=>goToDefinition({file:'src/data/cards.ts',declaration:'CARD_DEFINITIONS',entry:id,name,hover:true,line})),
             goGroup:(name,key=null,position)=>navigate(()=>{declaration=name;entry=key;rememberExpanded(file,name,true);focused=null;fullFile=false;
                 const previous=restoringPage;

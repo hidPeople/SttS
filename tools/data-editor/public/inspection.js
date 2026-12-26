@@ -4,7 +4,7 @@ import {el,button} from './presentation-canvas.js';
 import {child,lineText} from './conversation-fields.js';
 import {soundClips,playClips} from './sound-library.js';
 import {createBgmPreview} from './bgm-preview.js';
-import {reactionStyles,cryNames} from './reaction-labels.js';
+import {reactionStyles,cryNames,touchEvents} from './reaction-labels.js';
 
 const filters=new Map(),voiceTrial={};
 const listGroups=new Set(['VOICE_TRACKS','BASE_VOICE_PROFILES','SE_MIX','GLOBAL_FLAVORS','PLAYER_STATE_CONDITIONS','EVENT_BATTLES','ENEMY_TRAIT_REACTIONS',
@@ -61,7 +61,7 @@ function navigation(o,rows){
     filter.type='search';filter.placeholder='名前・ID・条件・本文で絞り込み';
     const buttons=rows.map(({key,node},i)=>{
         const excerpt=o.group==='GLOBAL_FLAVORS'?jp(child(child(node.items?.[0],'lines')?.items?.[0],'text'))?.slice(0,24):null;
-        const caption=excerpt??o.catalog.refs[keysFor[o.group]]?.find(r=>r.key===key)?.label??jp(child(unwrap(node),'name'))??node.value?.name??
+        const caption=Object.values(touchEvents).find(t=>t.entry===key)?.label??excerpt??o.catalog.refs[keysFor[o.group]]?.find(r=>r.key===key)?.label??jp(child(unwrap(node),'name'))??node.value?.name??
             child(node,'part')?.value??child(node,'material')?.value??pageNames[o.group]?.[key]??key;
         const b=button(caption,()=>o.selectEntry(key));b.classList.toggle('primary',key===o.selected);
         b.append(el('small',caption===key?'›':key));list.append(b);
@@ -83,6 +83,19 @@ function editor(o){
         if(!active)return;
         const title=el('strong','編集中　'+(child(active.node,'part')?.value??child(active.node,'material')?.value??active.key));
         o.edit.append(title,o.detail(active.node,active.key));
+        if(o.group==='GLOBAL_FLAVORS' && Number.isInteger(o.position?.flavorRow)){
+            const block=active.node.items[o.position.flavorRow];
+            const target=child(block,'lines')?.items[o.position.slot]??block;
+            const field=o.edit.querySelector('.field[data-start="'+target?.start+'"]');
+            if(field)requestAnimationFrame(()=>{
+                if(!o.alive())return;
+                for(let parent=field.parentElement;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;
+                field.scrollIntoView({block:'center'});
+                field.classList.add('definition-highlight');
+                field.querySelector('[aria-label="ja"]')?.focus({preventScroll:true});
+                setTimeout(()=>field.classList.remove('definition-highlight'),2500);
+            });
+        }
     }else{
         if(o.entry!==null)o.edit.append(button('全項目を編集',()=>o.selectEntry(null)));
         const target=o.entry===null?o.root:o.node;

@@ -47,7 +47,7 @@ export function visualEditor(host,o) {
         if(!dead)await presentationStudio(ctx);
     });
     start(context).catch(e=>{if(!dead)view.append(el('p',e.message+'　詳細フォームでも編集できます。'));});
-    return {update,preview:(n,value)=>context.preview?.(n,value),dispose(){dead=true;cleanup.forEach(fn=>fn());}};
+    return {update,position:()=>o.position?.flavorRow!=null?o.position:undefined,preview:(n,value)=>context.preview?.(n,value),dispose(){dead=true;cleanup.forEach(fn=>fn());}};
 }
 
 async function handBackgroundView({root,config,edit,view,api,number,save,cleanup,alive}){

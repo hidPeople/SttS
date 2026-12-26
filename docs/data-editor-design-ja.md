@@ -16,6 +16,10 @@
 
 ## 戦闘の吹き出し
 
+reaction-list.js は reactions.ts、flavorCatalog.ts の立ち絵タッチ、cards.ts の card.hover の構文木から一覧を構成する。アーカイブの転記や一覧専用の台詞データは使わない。表示用の絞り込みと並び順は保存対象外。条件の移動は同じ配列内、枠と輪郭の上書きは選択した候補内に限定し、共通の下書き保存経路で元ファイルごとに反映する。
+
+タッチ試行では reaction-preview.mjs が共通フレーバーを必要時に読み、portraitTouchValues と本体の resolveFlavorLines を経由する。候補にイベント、条件行、候補位置を保持して編集先を決める。同じ文章が別の条件に登録されていても区別する。
+
 被快感・絶頂ログ用の枠と輪郭は、研究室の本体用JSON（`src/data/reactionRules.json`）を入力とし、`src/models/reactionRules.ts` で研究室と同じ条件を評価する。BattleScene は通常の口上抽選後に quoteReaction.ts へ判定を渡し、シーンの player-quote-reaction イベントで通知する。抽選値の小数部分を再利用して戦闘乱数の消費は増やさない。立ち絵の部位タッチは2回目まで専用、3回目からは通常の被快感経路を使う。候補確認は我慢値の実数を `heldAmount` で本体の `reactionFlags` に渡す。待機モーションの試演では最大EPに対する割合を `createPortraitMotion` に渡し、余韻と同じ時計で振動を確認できる。JSONの編集・同期は吹き出しルールと吹き出し配置の専用フォームから共通の下書きへ渡す。
 
 自動配置は `src/data/reactionPlacement.json` を読み、`src/ui/automaticReactions.ts` が受信順に連結・移動・消去を管理する。立ち絵と手札の保護範囲は `src/models/reactionGuards.ts`、配置探索・移動・しっぽの向きは `src/models/reactionPlacement.mjs`、描画は reactionArt.ts を戦闘再生と共有する。再生ページでは全時刻を事前に計画できる。本体では現在の処理で選ばれ得る立ち絵を予測し、実際の切替時に再判定する。後続の同枠が届いてから連結し、配置できなければ単体で再探索する。一括処理の判定は演出上の点滅短縮に左右されない。

@@ -180,7 +180,7 @@ Seductionでは、発情系列（Horny/InHeat/Frustrated/DesperateToCum）とAft
 
 GaggedかつBreathlessなら「発声の制約＋短さ」を併せて扱います。Breathless中はArousedが成立しません。欲情Lvそのものを指定する条件とは区別してください。優先度は候補の並び順で表します。
 
-立ち絵タッチのquoteでは `bubble` と `cry` で枠と輪郭を個別指定できます。頭・部位タッチのプロローグ判定には `prologueTouch` を使います。部位タッチの専用台詞は2回目までで、3回目からは通常の被快感台詞を使います。
+立ち絵タッチのquoteでは `bubble` と `cry` で枠と輪郭を個別指定できます。頭タッチの我慢値判定は src/models/reactions.ts の `portraitTouchValues` を参照します。`touchHeld` は我慢値が正、`touchHeldOrBreathless` は我慢値が正または息も絶え絶えです。待機中だけでは我慢値ありに該当しません。頭・部位タッチのプロローグ判定には `prologueTouch` を使います。部位タッチの専用台詞は2回目までで、3回目からは通常の被快感台詞を使います。
 
 BodyPartStatusの数値比較はスタック合計ではありません。AとVの両方が必要ならparts:['A','V']のhas1個ではなく、parts:['A']とparts:['V']のhasを2条件に分けます。Mが占有されていることと「今の攻撃部位がM」は別です。後者をGaggedで代用できません。
 

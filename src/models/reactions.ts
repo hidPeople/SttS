@@ -23,6 +23,19 @@ export interface ReactionInput {
   previous?: string;
 }
 
+/** Values shared by the battle and the editor. Counts start at one for each target family. */
+export function portraitTouchValues(ctx: BattleEventContext, target: string, touchCount: number,
+  prologue: boolean, turn: number, heldAmount: number) {
+  if (target === 'sigil') return {touchCount, sigilAroused: ctx.player.hasStatus('TurnedOn')};
+  const common = {
+    touchCount, prologueTouch: prologue,
+    prologueTouchDebilitated: prologue && (ctx.player.hasStatus('ExtremeFatigue') || ctx.player.hasStatus('Starvation')),
+  };
+  if (target !== 'head') return {...common, touchPartIsM: target === 'M'};
+  return {...common, prologueBeforeTurn3: prologue && turn < 3,
+    touchHeld: heldAmount > 0, touchHeldOrBreathless: heldAmount > 0 || !!playerStateValues(ctx).Breathless};
+}
+
 export function headTouchBubble(ctx: BattleEventContext) {
   const states = playerStateValues(ctx);
   return states.Breathless || states.Aroused ? REACTION_UI.headExcited : REACTION_UI.head;

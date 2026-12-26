@@ -3,7 +3,7 @@ import { relicGrid } from '../models/relicLayout.mjs';
 import { BattleReactions } from '../ui/battleReactions';
 import { AutomaticReactions } from '../ui/automaticReactions';
 import { cardX, handCenter as HAND_CENTER_X } from '../models/reactionGuards';
-import { chooseReaction, headTouchBubble, reactionLine } from '../models/reactions';
+import { chooseReaction, headTouchBubble, portraitTouchValues, reactionLine } from '../models/reactions';
 import { REACTION_UI, SILENT_REACTION } from '../data/reactions';
 import type { ReactionBubble } from '../models/types';
 import { logical } from '../models/renderResolution';
@@ -1318,9 +1318,9 @@ export class BattleScene extends Phaser.Scene {
       && !this.isModalOpen() && !this.conversation && !this.tutorialTips?.active;
   }
 
-  private prologueTouchDebilitated(): boolean {
-    return RUN_STATE.eventBattleId === 'prologue'
-      && (this.player.hasStatus('ExtremeFatigue') || this.player.hasStatus('Starvation'));
+  private touchValues(target: PortraitTouchHit['target'], count: number) {
+    return portraitTouchValues(this.battleEventContext({source: 'system'}), target, count,
+      RUN_STATE.eventBattleId === 'prologue', this.statusRuntime.turn, heldEpTotal(this.epHold));
   }
 
   private async touchPlayerPortrait(hit: PortraitTouchHit): Promise<void> {
@@ -1391,13 +1391,7 @@ export class BattleScene extends Phaser.Scene {
     const count = ++this.bodyTouchCount;
     const context = this.battleEventContext({
       source: 'system', sourceName: localize(l('Touch', 'タッチ')), actor: this.player, target: this.player,
-      flavorValues: {
-        touchCount: count,
-        prologueTouch: RUN_STATE.eventBattleId === 'prologue',
-        touchPartIsM: part === 'M',
-        portraitTouchBOrigin: bOrigin,
-        prologueTouchDebilitated: this.prologueTouchDebilitated(),
-      },
+      flavorValues: { ...this.touchValues(part, count), portraitTouchBOrigin: bOrigin },
     });
     this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PortraitBodyTouch, context);
     const motion = count === 1 ? PORTRAIT_TOUCH.bodyShake.first : PORTRAIT_TOUCH.bodyShake.second;
@@ -1408,12 +1402,7 @@ export class BattleScene extends Phaser.Scene {
     const count = ++this.headTouchCount;
     this.addGlobalFlavorEvent(FLAVOR_EVENTS.Battle.PortraitHeadTouch, {
       source: 'system', sourceName: localize(l('Touch', 'タッチ')), actor: this.player, target: this.player,
-      flavorValues: {
-        touchCount: count,
-        prologueTouch: RUN_STATE.eventBattleId === 'prologue',
-        prologueBeforeTurn3: RUN_STATE.eventBattleId === 'prologue' && this.statusRuntime.turn < 3,
-        prologueTouchDebilitated: this.prologueTouchDebilitated(),
-      },
+      flavorValues: this.touchValues('head', count),
     });
     await this.playerHeadTouchMotion();
   }
