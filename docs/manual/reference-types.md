@@ -255,7 +255,7 @@
 
 関連する型: [PlayerState](reference-types.md#playerstate) / [EnemyTrait](reference-types.md#enemytrait) / [CardCategory](reference-types.md#cardcategory)
 
-<code>PlayerState &#124; EnemyTrait &#124; CardCategory &#124; 'DesperateToCum' &#124; 'Frustrated' &#124; 'MultipleOrgasmsTorture' &#124; 'sameCardName' &#124; 'selfOnly' &#124; 'orgasmCrisis' &#124; 'edgingAddiction' &#124; 'arousalLevel' &#124; 'heldFull' &#124; 'held' &#124; 'willPeak' &#124; 'enemyHp' &#124; 'enemyEp' &#124; 'selfEp' &#124; 'hold' &#124; 'escape' &#124; 'charm' &#124; 'energy' &#124; 'paidAftershocks' &#124; 'peakedThisTurn' &#124; 'cravingLock' &#124; 'boundLock' &#124; 'mouthLock' &#124; 'connectionLock' &#124; 'arousalLock'</code>
+<code>PlayerState &#124; EnemyTrait &#124; CardCategory &#124; 'DesperateToCum' &#124; 'Frustrated' &#124; 'MultipleOrgasmsTorture' &#124; 'sameCardName' &#124; 'selfOnly' &#124; 'orgasmCrisis' &#124; 'prologue' &#124; 'Starvation' &#124; 'OrgasmsHell' &#124; 'InHeat' &#124; 'Horny' &#124; 'mildDesire' &#124; 'vaConnected' &#124; 'vaInserted' &#124; 'maleInsert' &#124; 'defensiveInsert' &#124; 'intrusion' &#124; 'slimeIntrusion' &#124; 'defensiveConnection' &#124; 'edgingAddiction' &#124; 'arousalLevel' &#124; 'heldFull' &#124; 'held' &#124; 'willPeak' &#124; 'enemyHp' &#124; 'enemyEp' &#124; 'selfEp' &#124; 'hold' &#124; 'escape' &#124; 'charm' &#124; 'energy' &#124; 'paidAftershocks' &#124; 'peakedThisTurn' &#124; 'cravingLock' &#124; 'boundLock' &#124; 'mouthLock' &#124; 'connectionLock' &#124; 'arousalLock'</code>
 
 ## ReactionTable
 
@@ -279,6 +279,7 @@
 
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
+| <code>idleFor</code> | 任意 | <code>string[]</code> | 待機時、このうちいずれかの基本グループが選ばれた場合だけ追加抽選 |
 | <code>pool</code> | 任意 | <code>string</code> | 同じ抽選グループの一致行をまとめる |
 | <code>cry</code> | 任意 | <code>ReactionCry</code> | しっぽを付けない輪郭 |
 | <code>link</code> | 任意 | <code>LocalizedText</code> | 同じ枠を連結する続きの台詞 |

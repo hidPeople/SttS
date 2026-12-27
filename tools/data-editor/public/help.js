@@ -11,7 +11,7 @@ export const help = {
     Aroused: '興奮状態のTips。{stateConditions} はプレイヤー状態条件の Aroused から生成します。',
     REACTION_UI: '思考の丸と台詞の待ち時間、表示位置、タッチ回数ごとの枠を調整します。',
     REACTION_ROUTES: '使用可能なカードの専用反応がないとき、上から最初に一致する経路を使います。最後の空条件は共通反応です。',
-    REACTION_TABLES: '各表の上から条件が合う行を探し、候補を抽選します。放置は全行、立ち絵ホバーは同じ優先度の行をまとめます。',
+    REACTION_TABLES: '各表の上から条件が合う行を探し、候補を抽選します。待機は最初の基本グループと該当する追加行、立ち絵ホバーは同じ優先度の行をまとめます。',
     SILENT_REACTION: '失神中、他の抽選より先に使う思考です。',
     NO_SPEECH: '口が塞がっていて、思考候補も専用指定もない場合の反応です。',
     touchGap:'部位タッチの円の右端と吹き出しの輪郭の間隔。0で接し、負にすると重なります。頭の画像は含みません。',
@@ -30,8 +30,8 @@ export const help = {
     speechFollow:'台詞の先端と途中の曲線をMへ向ける共通の重み（0～100%）。固有値やしっぽなしの形状は対象外です。',
     thoughtLeadMs: '小丸から本体までの時間（ms）。台詞も同じ時間待ってから表示します。',
     touchMs: 'クリック後の表示時間（ms）。同じ位置でホバーに戻りません。',
-    idleMs: '放置から表示までと自動で次の候補に切り替える間隔（ms）。',
-    idleIntensityBelow: 'ベースボイスの指標がこの値未満なら放置反応を表示します。',
+    idleMs: '待機・表示時間（ms）。専用状態では表示のたびに同じ時間休みます。',
+    idleIntensityBelow: 'この指標以上で通常の待機台詞を休み、専用状態では思考だけを抽選します。',
     cardGap: '最大拡大カードの上端から吹き出し下端までの余白（px）。',
     touchHeartFrom: 'タッチ専用の枠を切り替える回数です。部位タッチの3回目以降は快感値のルールを使います。',
     bubble: '吹き出しの種類。カードでは card.hover の quote に設定します。',
@@ -557,6 +557,8 @@ const ribbonHelp = {
     betweenEjections: '敵の1回目と2回目の放出の間に残す収縮の振幅（0～1）。',
 };
 export function explain(key, schema, property, declaration, caption=key) {
+    if(declaration==='REACTION_TABLES' && key==='pool')return '基本グループ名。同じ名前の一致行を一緒に抽選します。待機の追加先にも使います。';
+    if(key==='idleFor')return '待機専用の追加先。指定した基本グループのどれかが選ばれ、この行の条件も成立すると候補に加わります。';
     if(declaration==='GLOBAL_FLAVORS' && key==='only')return '発動前専用。通常の被快感の抽選から外します。';
     if(declaration==='GLOBAL_FLAVORS' && key==='fallback')return '発動前の候補がない場合に同じランク・口の状態で使う中立の反応。';
     if(declaration==='GLOBAL_FLAVORS' && key==='only')return '発動前専用。通常の被快感の抽選から外します。';

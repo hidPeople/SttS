@@ -21,7 +21,8 @@ function prepare(program,root){
   const overrides=load('reactionOverrides');
   overrides.configureFixed({SILENT_REACTION:[reactions.SILENT_REACTION],NO_SPEECH:[reactions.NO_SPEECH],...reactions.REACTION_TABLES});
   function register(rule,group,entry=null,row=0){
-    [...rule.quotes,...rule.gagged??[]].forEach((q,slot)=>refs.set(q,{group,entry,row,slot}));
+    const idle=entry==='idle'?{idleFor:rule.idleFor,when:rule.when}:{};
+    [...rule.quotes,...rule.gagged??[]].forEach((q,slot)=>refs.set(q,{group,entry,row,slot,...idle}));
   }
   for(const [key,rows] of Object.entries(reactions.REACTION_TABLES))rows.forEach((r,i)=>register(r,'REACTION_TABLES',key,i));
   for(const id of ['SILENT_REACTION','NO_SPEECH'])register(reactions[id],id);
@@ -133,12 +134,14 @@ export function reactionPreview(program,root,{scenario:s={},initial=false}={}){
     if(preview.automaticTargeting&&!preview.previewTargets.has(enemy))
       ctx.selectedEnemy=ctx.triggerEnemy=preview.previewTargets.values().next().value??enemy;
   }
-  const {reactionOptions,reactionLine,reactionFlags}=load('reactions');
+  const {reactionOptions,reactionLine,reactionFlags,idleReactionPool}=load('reactions');
   const request={event,blocked,previousCardName:cards[s.previousCard]?.name,peakedThisTurn:s.peakedThisTurn,paidAftershocks:s.paidAftershocks,heldAmount:s.heldAmount??(s.held?1:0),
+    prologue:s.battle==='prologue',turn:s.turn??1,beforeConversation:s.beforeConversation,
+    continuous:s.continuous,intensity:s.intensity,
     willPeak:()=>!s.armed&&h.cardWillCausePlayerOrgasm(card,ctx),
     hover:()=>h.resolveFlavorLines(card.flavors['card.hover'],ctx),
     display:q=>typeof q==='string'?q:q.ja,renderLine:(bubble,q)=>({...reactionLine(bubble,q.ja),quote:q,...refs.get(q)})};
-  let options,message;
+  let options,message,idle;
   if(Object.hasOwn(touchEvents,event)){
     const {entry}=touchEvents[event],{flavors,tips}=touchData();
     const {portraitTouchValues,headTouchBubble}=load('reactions');
@@ -160,13 +163,17 @@ export function reactionPreview(program,root,{scenario:s={},initial=false}={}){
       if(!options.length)message='条件に一致する台詞はありません。';
     }
     options.forEach(r=>{r.touch=true;});
-  }else options=event==='idle'&&(s.intensity??0)>=catalog.ui.idleIntensityBelow?[]:reactionOptions(ctx,request);
+  }else if(event==='idle'){
+    const pool=idleReactionPool(ctx,request);
+    ({options,message}=pool);
+    idle={group:pool.group,excluded:pool.excluded,rest:pool.rest};
+  }else options=reactionOptions(ctx,request);
   if(options.some(r=>r.link)){
     const en=reactionOptions(ctx,{...request,display:q=>typeof q==='string'?q:q.en});
     options.forEach((r,i)=>{if(r.link)r.linkQuote={ja:r.link,en:en[i]?.link};});
   }
   const {maxHp,maxEp,maxEnergy}=catalog.player;
-  return {message,catalog:initial?{...catalog,player:{maxHp,maxEp,maxEnergy}}:undefined,options,flags:[...reactionFlags(ctx,request)],
+  return {message,idle,catalog:initial?{...catalog,player:{maxHp,maxEp,maxEnergy}}:undefined,options,flags:[...reactionFlags(ctx,request)],
     blocked:!!card&&(!!request.blocked||player.energy<card.cost),target:ctx.selectedEnemy.definition.name.ja,
     redirected:enemy!==ctx.selectedEnemy};
 }

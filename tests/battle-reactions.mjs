@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import fs from 'node:fs';
+import {IdleDraw} from '../src/models/idleDraw.mjs';
 import {reactionCells,write} from '../src/ui/reactionComic.mjs';
 import ts from 'typescript';
 import {shapeHandles,projectedAxis,shapeSource,shapePreview} from '../tools/data-editor/public/reaction-shape-editor.js';
@@ -124,10 +125,12 @@ test('fainting overrides all triggers, idle filters speech and portrait pools bo
   ctx.player.statuses.set('Aftershocks',10);
   assert.deepEqual(options(ctx,{event:'portrait'}).map(x=>x.bubble),['dizzy','honey']);
   ctx.player.statuses.set('Fainted',1);
-  for (const event of ['idle','portrait','card']) assert.equal(options(ctx,{event})[0].text,'…………。');
+  assert.deepEqual(options(ctx,{event:'idle'}),[]);
+  for (const event of ['portrait','card']) assert.equal(options(ctx,{event})[0].text,'…………。');
   ctx.player.statuses.delete('Fainted');
   ctx.player.hp=0;
-  for (const event of ['idle','portrait','card']) assert.deepEqual(options(ctx,{event}),[{bubble:'dizzy',speech:false,text:'…………。'}]);
+  assert.deepEqual(options(ctx,{event:'idle'}),[]);
+  for (const event of ['portrait','card']) assert.deepEqual(options(ctx,{event}),[{bubble:'dizzy',speech:false,text:'…………。'}]);
 });
 test('blocked before card-specific hover before normal, with energy attribution', () => {
   const ctx=setup('dozeOff');
@@ -174,11 +177,12 @@ test('all routes have data, bilingual quotes respect line count and minimum size
       }
     }
   }
-  assert.equal(styles.size,9);
+  for (const style of styles) assert.ok(m.REACTION_SHAPES[style],style);
 });
 
 // Test drawing commands and lifecycle without a browser, pixel reads or screenshots.
 function standalone(file, dependencies) {
+  if(file==='battleReactions')dependencies={...dependencies,IdleDraw};
   if(file==='reactionArt'){
     const src=['reactionComic','reactionJoin'].map(id=>fs.readFileSync('src/ui/'+id+'.mjs','utf8')).join('\n').replace(/export function/g,'function');
     const comic=new Function('Path2D','DOMMatrix',src+';return {prepareComic,comicOutline,hasUpperLobe,reactionCells,write,prepareJoin}')(dependencies.Path2D,
@@ -746,7 +750,8 @@ test('paint past the card guide without shifting the body or its idle click area
     const scene={textures:{get:()=>({getSourceImage:()=>({})}),createCanvas:(_,w,h)=>{
       size=[w,h];return {context:ctx,refresh(){}};
     }},add:{image:()=>image},events:{once(){}}};
-    const r=new BattleReactions(scene,200,580,()=>({bubble:'milk',speech:true,text:'あいうえお かきくけこ'}));
+    const line={bubble:'milk',speech:true,text:'あいうえお かきくけこ'};
+    const r=new BattleReactions(scene,200,580,()=>line,()=>({options:[line]}));
     const tick=ms=>r.update(ms,true,undefined,undefined,false,true,0);
     tick(ui.idleMs);tick(600);
     const g=r.art.geometry;
@@ -785,7 +790,10 @@ test('hover waits, idle changes by timer or click, touch stays once, then card o
   const scene={textures:{get:()=>({getSourceImage:()=>({})}),createCanvas:()=>({context:fakeCanvas(),refresh(){draws++}})},
     add:{image:()=>image},events:{once(){}}};
   const picks=[],line={text:'例',bubble:'cloud',speech:true};
-  const r=new BattleReactions(scene,200,580,t=>{picks.push(t);return line});
+  const pool={options:[line,{...line,text:'別'}],rest:false};
+  const r=new BattleReactions(scene,200,580,t=>{picks.push(t);return line},()=>pool);
+  const next=r.idleDraw.next.bind(r.idleDraw);
+  r.idleDraw.next=options=>{picks.push('idle');return next(options)};
   let up=0;
   const tick=(ms,c,hover=false,idle=true)=>r.update(ms,true,c,undefined,hover,idle,up);
   tick(14999); assert.equal(picks.length,0);
@@ -832,6 +840,30 @@ test('hover waits, idle changes by timer or click, touch stays once, then card o
   assert.equal(r.peakReadTimeLeft,640);
   during(ui.touchMs);during(500);assert.equal(image.visible,false);
   assert.equal(r.peakReadTimeLeft,0);
+  pool.rest=true;
+  tick(1,undefined,false,false);tick(15000);assert.equal(r.trigger,'idle');
+  tick(5000);const first=r.line.text;
+  image.click({upTime:++up});assert.notEqual(r.line.text,first);
+  tick(14999);assert.equal(r.trigger,'idle');
+  tick(1);assert.equal(r.trigger,undefined);
+  tick(14999);assert.equal(r.trigger,undefined);
+  tick(1);assert.equal(r.trigger,'idle');
+  pool.options=[r.line];
+  const n=picks.length;
+  image.click({upTime:++up});tick(15000);tick(15000);
+  assert.equal(picks.length,n);
+  assert.equal(r.trigger,undefined);
+});
+
+test('idle draws exhaust the pool and avoid recent text after changing conditions',()=>{
+  const draw=new IdleDraw(), lines=['a','b','c','d'].map(text=>({text}));
+  const cycle=()=>lines.map(()=>draw.next(lines,()=>0).text);
+  const a=cycle(),b=cycle();
+  assert.equal(new Set(a).size,4);
+  assert.equal(new Set(b).size,4);
+  assert.notEqual(a.at(-1),b[0]);
+  const changed=lines.filter(line=>line.text!==b[0]);
+  assert.ok(!b.slice(-2).includes(draw.next(changed,()=>0).text));
 });
 
 test('stored EP overrides generic self-only pools on both rub cards and Edging',()=>{

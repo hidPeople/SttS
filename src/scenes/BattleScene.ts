@@ -3,7 +3,7 @@ import { relicGrid } from '../models/relicLayout.mjs';
 import { BattleReactions } from '../ui/battleReactions';
 import { AutomaticReactions } from '../ui/automaticReactions';
 import { cardX, handCenter as HAND_CENTER_X } from '../models/reactionGuards';
-import { chooseReaction, headTouchBubble, portraitTouchValues, reactionLine } from '../models/reactions';
+import { chooseReaction, idleReactionPool, headTouchBubble, portraitTouchValues, reactionLine } from '../models/reactions';
 import { REACTION_UI, SILENT_REACTION } from '../data/reactions';
 import type { ReactionBubble } from '../models/types';
 import { logical } from '../models/renderResolution';
@@ -787,7 +787,7 @@ export class BattleScene extends Phaser.Scene {
     this.turnOverlay = createHandBackground(this, handSmokePipeline(this), this.resumeState?.isPlayerTurn === false);
     this.createHud();
     this.touchBubble = undefined;
-    this.reactions = new BattleReactions(this, CARD_HEIGHT, this.logPanel.x + this.logHitArea.width, (trigger, previous) => {
+    this.reactions = new BattleReactions(this, CARD_HEIGHT, this.logPanel.x + this.logHitArea.width, trigger => {
       const card = typeof trigger === 'string' ? undefined : trigger;
       const definition = card?.definition;
       const preview = card && this.cardViews.get(card.uid);
@@ -800,7 +800,7 @@ export class BattleScene extends Phaser.Scene {
         selectedEnemy, triggerEnemy: selectedEnemy, status: definition.purgeStatus,
       } : { source: 'system' });
       return chooseReaction(ctx, {
-        event: typeof trigger === 'string' ? trigger : 'card', previous,
+        event: typeof trigger === 'string' ? trigger : 'card',
         blocked, previousCardName: this.lastPlayedCardId ? CARD_DEFINITIONS[this.lastPlayedCardId]?.name : undefined,
         heldAmount: heldEpTotal(this.epHold),
         paidAftershocks: this.voiceTurn.lastEnergyAftershocks,
@@ -808,6 +808,15 @@ export class BattleScene extends Phaser.Scene {
         willPeak: () => !!definition && !this.epHold?.armed && this.cardWillCausePlayerOrgasm(definition, ctx),
         hover: () => this.resolveFlavorLines(definition?.flavors?.[FLAVOR_EVENTS.Card.Hover], ctx),
         display: text => this.localizeDisplayText(text, ctx),
+      });
+    }, () => {
+      const ctx = this.battleEventContext({source:'system'});
+      return idleReactionPool(ctx, {
+        event:'idle', prologue:RUN_STATE.eventBattleId === 'prologue', turn:this.statusRuntime.turn,
+        beforeConversation:this.statusRuntime.turn === 3 && RUN_STATE.eventBattleId === 'prologue' &&
+          EVENT_BATTLES.prologue.beforeDrawEvents?.some((e,i) => e.conversationId === 'prologueTurn3' && !this.completedTurnEvents.has(i)),
+        heldAmount:heldEpTotal(this.epHold), continuous:this.voiceTurn.continuous,
+        intensity:this.voice?.reactionIntensity ?? 0, display:text => this.localizeDisplayText(text, ctx),
       });
     }, () => portraitReactionTarget(this.playerBody,this.currentPortraitId,PORTRAIT_TOUCH.radii),
        () => this.currentPortraitId, () => {
@@ -1200,11 +1209,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private async startTurnCounters(): Promise<void> {
-    if (this.voice) {
-      this.voice.endAction();
-      this.voiceTurn = {paid:0, hpDamage:0, continuous: TURN_START_VOICE_STATUSES
-        .find(status => this.player.hasStatus(status))};
-    }
+    this.voice?.endAction();
+    this.voiceTurn = {paid:0, hpDamage:0, continuous: TURN_START_VOICE_STATUSES
+      .find(status => this.player.hasStatus(status))};
     this.overlayStatusesThisTurn = new Set();
     this.lastPortraitCardId = undefined;
     this.refreshPlayerPortrait();
@@ -5839,7 +5846,7 @@ export class BattleScene extends Phaser.Scene {
         && (this.portraitTouchBusy || (!this.isAnimating && !this.handInputLocked));
       const card = this.hoveredCardUid ? this.cardViews.get(this.hoveredCardUid)?.card : undefined;
       this.reactions.update(delta, enabled, card, this.enemy, this.portraitHovered,
-        !this.statusTooltip?.visible && !this.portraitTouchBusy && (this.voice?.reactionIntensity ?? 0) < REACTION_UI.idleIntensityBelow,
+        !this.statusTooltip?.visible && !this.portraitTouchBusy && !this.player.hasStatus('Fainted'),
         this.input.activePointer.upTime, !this.rewinding && !this.conversation);
     }
     if (!this.endTurnQueued && !this.queuedCards.length) return;

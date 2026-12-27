@@ -22,10 +22,13 @@ export const reactionSettings = {
     thoughtTextTransparency:'思考の文字の透明度（%）',speechTextTransparency:'台詞の文字の透明度（%）',
     thoughtLength:'思考の全体長（%）', bodyToMiddle:'本体から中丸（px）', middleToSmall:'中丸から小丸（px）', speechLength:'台詞の基準長（px）', thoughtFollow:'思考の自動追尾（%）', speechFollow:'台詞の自動追尾（%）',
     thoughtLeadMs:'本体が出るまで（ms）', fontSize:'文字サイズ（px）', left:'部位未設定時の左端（px）', cardGap:'手札との間隔（px）',
-    idleMs:'放置と再抽選の間隔（ms）', idleIntensityBelow:'放置する声の指標（未満）', touchMs:'タッチの表示時間（ms）',
+    idleMs:'放置の待ち時間・表示時間（ms）', idleIntensityBelow:'通常枠・発話を休むボイス指標（以上）', touchMs:'タッチの表示時間（ms）',
     touchHeartFrom:'繰り返しに切り替える回数', head:'頭', headExcited:'頭（息も絶え絶え・興奮状態）', body:'刺激部位・淫紋', repeated:'繰り返し',
 };
 export const flags={
+    prologue:'プロローグ会話後',Starvation:'飢餓',OrgasmsHell:'イキ地獄',InHeat:'火照り',Horny:'ムラムラ',mildDesire:'ムラムラ・火照り',
+    vaConnected:'挿入・侵入（V/A）',vaInserted:'挿入（V/A）',maleInsert:'男性型に挿入中（機械を除く）',
+    defensiveInsert:'機械・非男性型と挿入中',intrusion:'侵入（V/A）',slimeIntrusion:'スライム系の侵入（V/A）',defensiveConnection:'機械・非男性型と挿入中、または侵入中',
     Invasion:'侵襲',Desire:'欲求',Infestation:'寄生合計',BoundOrConnected:'拘束・接続中',attack:'攻撃',lust:'欲情',caress:'愛撫',noMotion:'不動',skill:'スキル',
     Aroused:'興奮状態',Gagged:'口が塞がっている',Battered:'満身創痍',Breathless:'息も絶え絶え',
     DesperateToCum:'快楽渇望',Frustrated:'快楽焦燥',MultipleOrgasmsTorture:'連続アクメ拷問',
@@ -36,5 +39,12 @@ export const flags={
     peakedThisTurn:'このターンに絶頂',paidAftershocks:'余韻で消費',cravingLock:'快楽渇望で不可',boundLock:'拘束で不可',mouthLock:'口が使えない',
     connectionLock:'部位・拘束条件が不一致',arousalLock:'興奮条件が不一致',
 };
-export const reactionWhen = row => (row?.entries?.find(e=>e.key==='when')?.node.items??[])
-    .map(n=>flags[n.value]??n.value).join(' ＋ ') || '指定なし';
+export const idleHelp='最初に成立する基本グループを選び、同じグループの一致行と、対象グループに該当する追加行を一緒に抽選します。追加行の順序は確率に影響しません。通常は最後に置いてください。';
+export function reactionWhen(row,idle=false){
+    const field=k=>row?.entries?.find(e=>e.key===k)?.node;
+    const when=field('when')?.items.map(n=>flags[n.value]??n.value).join(' ＋ ');
+    if(!idle)return when||'指定なし';
+    const groups=field('idleFor')?.items.map(n=>n.value).join('／');
+    const label=groups?'追加・'+groups:'基本・'+(field('pool')?.value??'通常');
+    return when&&when!==field('pool')?.value?label+' ＋ '+when:label;
+}

@@ -4,7 +4,7 @@ import { reactionList } from './reaction-list.js';
 import { simulation } from './reaction-simulation.js';
 import { literal,portraitValues,spriteValues } from './sprite-values.js';
 import { child, lineText, patchFields } from './conversation-fields.js';
-import { reactionGroups, reactionStyles, reactionTables, reactionSettings, reactionWhen, cryNames, touchEvents } from './reaction-labels.js';
+import { reactionGroups, reactionStyles, reactionTables, reactionSettings, reactionWhen, idleHelp, cryNames, touchEvents } from './reaction-labels.js';
 
 import { arraySource, sourceValue } from './source-format.js';
 
@@ -498,7 +498,7 @@ export function reactionEditor(form,o){
                 if(items(route,'tables').some(n=>n.value===key))
                     links.append(button('判定 '+routeLabel(route,i),()=>goGroup(routeGroup,String(i))));
             });
-            edit.append(links,el('small',key==='idle'?'全行の候補から抽選':key==='portrait'?'先頭で一致した条件と同じ行をまとめて抽選':'最初の一致行から抽選。同じ抽選グループに属する一致行も候補になります。'));
+            edit.append(links,el('small',key==='idle'?idleHelp:key==='portrait'?'先頭で一致した条件と同じ行をまとめて抽選':'最初の一致行から抽選。同じ抽選グループに属する一致行も候補になります。'));
         }else edit.append(el('p',group==='SILENT_REACTION'?'失神中はほかの反応に優先します。':'口が塞がっていて使える候補がない場合に表示します。'));
         const search=el('input'),list=el('div','','rx-list'),body=el('div'),choices=el('div','','rx-choices');
         search.type='search';search.placeholder='条件・枠名・日英の本文を検索';
@@ -516,9 +516,9 @@ export function reactionEditor(form,o){
                 const pool=quotes(row),label=reactionStyles[get(child(row,'bubble'))];
                 const match=n=>[text(n),get(lineText(n).en)].join(' ').toLowerCase().includes(query);
                 const found=pool.findIndex(({n})=>match(n));
-                if(found<0&&![reactionWhen(row),label].join(' ').toLowerCase().includes(query))return;
+                if(found<0&&![reactionWhen(row,key==='idle'),label].join(' ').toLowerCase().includes(query))return;
                 const b=button('',()=>select(i,Math.max(0,found)),i===index);
-                b.append(el('strong',(i+1)+'  '+reactionWhen(row)),el('small',label+' · '+pool.length+'件'+(child(row,'pool')?' · '+child(row,'pool').value:'')),el('span',text(pool[Math.max(0,found)]?.n)||'候補なし'));
+                b.append(el('strong',(i+1)+'  '+reactionWhen(row,key==='idle')),el('small',label+' · '+pool.length+'件'+(child(row,'pool')?' · '+child(row,'pool').value:'')),el('span',text(pool[Math.max(0,found)]?.n)||'候補なし'));
                 list.append(draftBadge(b,row));
             });
             list.scrollTop=top;
@@ -561,8 +561,9 @@ export function reactionEditor(form,o){
             const selected=pool[j]??pool[0];current=selected?.n;
             if(!current)sample='（……）';
             rowList();choices.replaceChildren();editor.replaceChildren();
-            body.replaceChildren(el('h4',(i+1)+' · '+reactionWhen(row)),choices,editor);
-            if(isTable&&!child(row,'gagged')&&!items(row,'when').some(n=>n.value==='Gagged'))
+            body.replaceChildren(el('h4',(i+1)+' · '+reactionWhen(row,key==='idle')),choices,editor);
+            if(key==='idle')body.append(el('small','口が塞がっている時は思考のみ。候補が空の時は表示しません。'));
+            else if(isTable&&!child(row,'gagged')&&!items(row,'when').some(n=>n.value==='Gagged'))
                 body.append(el('small','口が塞がっている時は思考のみ。候補がなければ代替の反応を使います。'));
             for(const [choice,{n,kind}] of pool.entries()){
                 const b=button(poolLabel(kind)+'   '+text(n),()=>select(i,choice),current===n);
@@ -597,7 +598,7 @@ export function reactionEditor(form,o){
                 box.append(item);editor.prepend(box);
             }
             body.append(el('small','「台詞」 / （思考）  ·  英語は "..." / (...)  ·  候補ごとの輪郭を優先します'),
-                details(row,String(i),'条件・候補・嬌声（cry）・続きの文（link）・抽選グループ（pool）'));
+                details(row,String(i),'条件・候補・嬌声（cry）・続きの文（link）・抽選グループ（pool）・待機の追加先（idleFor）'));
             if(isTable)body.append(details(child(tables,key),key,'判定行の追加・削除と並べ替え'));
             choices.querySelector('.primary')?.scrollIntoView({block:'nearest'});
             play(false);
@@ -606,7 +607,7 @@ export function reactionEditor(form,o){
         refresh=()=>{
             rowList();
             const heading=body.querySelector('h4');
-            if(heading)heading.textContent=(index+1)+' · '+reactionWhen(rows[index]);
+            if(heading)heading.textContent=(index+1)+' · '+reactionWhen(rows[index],key==='idle');
             for(const input of editor.querySelectorAll('textarea')){
                 if(input!==document.activeElement)input.value=get(lineText(current)[input.lang])??'';
             }

@@ -1,7 +1,7 @@
 import {child,lineText,patchFields} from './conversation-fields.js';
 import {literal} from './sprite-values.js';
 import {arraySource,sourceValue} from './source-format.js';
-import {touchEvents,flags,reactionGroups,reactionTables,reactionWhen,reactionStyles,cryNames} from './reaction-labels.js';
+import {touchEvents,flags,reactionGroups,reactionTables,reactionWhen,reactionStyles,cryNames,idleHelp} from './reaction-labels.js';
 import {previewDraft} from './editor-session.js';
 
 const unwrap=n=>n?.kind==='wrap'?unwrap(n.inner):n;
@@ -34,7 +34,7 @@ export function reactionSections(model,flavors,cards){
         const fixed=kind==='fixed',flavor=kind==='touch'||kind==='card';
         const section={target,key,title,array,kind,entry,rows:[]};
         for(const [index,node] of (fixed?[array]:array.items).entries()){
-            const when=child(node,'when')?reactionWhen(node):'';
+            const when=key==='idle'?reactionWhen(node,true):child(node,'when')?reactionWhen(node):'';
             const label=[when,conditions(node)].filter(Boolean).join(' ＋ ')||'指定なし';
             const row={index,node,label,pool:read(node,'pool'),lines:[]};
             function line(origin,slot,gagged=false){
@@ -192,12 +192,12 @@ export function reactionList(panel,edit,view,o,show){
                 if(state.sort)rows.sort((a,b)=>sortKey(a.lines[0]).localeCompare(sortKey(b.lines[0]),'ja'));
                 fragment.append(el('h4',s.title+'　'+rows.reduce((n,v)=>n+v.lines.length,0)+'件'));
                 if(s.kind==='card'&&s.array.items.every(n=>!child(n,'lines')))fragment.append(el('small','条件を満たした全候補から抽選します。'));
-                if(s.key==='idle')fragment.append(el('small','全行から抽選。並び替えても優先度は変わりません。'));
+                if(s.key==='idle')fragment.append(el('small',idleHelp));
                 if(s.key==='portrait')fragment.append(el('small','先頭で一致した条件と同じ条件の行、または同じ抽選グループをまとめて抽選します。'));
                 if(s.key==='body')fragment.append(el('small','3回目以降は被快感側に移ります。'));
                 for(const {r,i,lines} of rows){
                     const group=el('div','','rx-block'),heading=el('div','','rx-priority');
-                    heading.append(el('strong',(i+1)+'. '+r.label+(r.pool?' ・ 同時抽選 '+r.pool:'')));
+                    heading.append(el('strong',(i+1)+'. '+r.label+(s.key!=='idle'&&r.pool?' ・ 同時抽選 '+r.pool:'')));
                     if(!search&&!state.sort&&s.rows.length>1){
                         const move=(from,to)=>{
                             if(from===to)return;

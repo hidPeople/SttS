@@ -76,9 +76,555 @@ export const REACTION_ROUTES: ReactionRoute[] = [
   { when: [], tables: ['utility'] },
 ];
 
-// 各表の先頭から一致する行を選ぶ。idle は全行、portrait は同じ優先度の行をまとめて抽選。
+// 各表の先頭から一致する行を選ぶ。idle は先頭の一致グループと該当する idleFor の追加分、portrait は同じ優先度の行をまとめて抽選。
 export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
   idle: [
+    {
+      pool: '飢餓', when: ['Starvation'], bubble: 'bleed',
+      quotes: [
+        { en: '"What do I do...?"', ja: '「どうすれば……」', cry: 'loose' },
+        { en: '"...I’ve lost my voice..."', ja: '「……声、出ない……」', cry: 'waist' },
+        { en: '"Ngh... I can’t fall yet..."', ja: '「っ……まだ、倒れられない……」', cry: 'sharp' },
+        { en: '(Water... I’m so thirsty...)', ja: '（水……喉が渇いて……）', cry: 'loose' },
+        { en: '(I have to get some energy... somehow...)', ja: '（何とかして……精力をもらわないと……）' },
+        { en: '(If I close my eyes... I might never open them again...)', ja: '（目を閉じたら……もう開かない気がする……）', cry: 'waist' },
+        { en: '(Am I... still here...?)', ja: '（あたし……まだ、ここにいる……？）', cry: 'lean' },
+      ],
+    },
+    {
+      idleFor: ['飢餓'], when: ['prologue'], bubble: 'bleed',
+      quotes: [
+        { en: '"Is that... my god...?"', ja: '「淫神さま……なの……？」' },
+        { en: '"...Can you still hear me...?"', ja: '「……まだ、聞こえてる……？」', cry: 'loose' },
+        { en: '(That voice... I didn’t dream it, did I...?)', ja: '（あの声……夢じゃ、ないよね……？）', cry: 'loose' },
+        { en: '(Do I want power...? Of course I do...!)', ja: '（力が欲しいかって……欲しいよ……！）', cry: 'waist' },
+        { en: '(...That mist... like in the story...?)', ja: '（……霧……おとぎ話の、あの……？）' },
+      ],
+    },
+    {
+      pool: '満身創痍', when: ['Battered'], bubble: 'pulse',
+      quotes: [
+        { en: '"Come on, knees... do as I say...!"', ja: '「っ……膝、言うこときいてよ……！」', cry: 'twitch' },
+        { en: '"I’m standing... See? Still standing..."', ja: '「た、立ってる……ちゃんと、立ってるって……」', bubble: 'dizzy', cry: 'waist' },
+        { en: '"Hah... everything’s gone dark..."', ja: '「はぁっ……目の前、真っ暗……」', bubble: 'dizzy', cry: 'lean' },
+        { en: '"...No. I won’t let it end here...!"', ja: '「……やだ。ここで終わるの、やだ……！」', cry: 'sharp' },
+        { en: '(My legs... no strength left...)', ja: '（足に……力、入んない……）', bubble: 'gasp', cry: 'waist' },
+        { en: '(If I sit down... I’ll never get back up...)', ja: '（座ったら最後だ……もう立てない……）', cry: 'loose' },
+        { en: '(...Huh? How long have I been holding my breath...?)', ja: '（……あれ？ いつから息、止めてた……？）', bubble: 'bleed', cry: 'waist' },
+        { en: '(Hands, quit shaking... just for a second!)', ja: '（手、震えるなっ……今だけでいいから！）', cry: 'waist' },
+        { en: '(I haven’t... lost yet...!)', ja: '（まだ……あたし、負けてない……！）', bubble: 'wing' },
+      ],
+    },
+    {
+      pool: '連続アクメ拷問', when: ['MultipleOrgasmsTorture'], bubble: 'bleed',
+      quotes: [
+        { en: '"Ngh... how many...? I’ve lost count..."', ja: '「もぉ゛……何回……っ、数えらんない……」', cry: 'lean' },
+        { en: '"Hah, hah... air... can’t breathe...!"', ja: '「はっ、はっ……息っ……吸えな……！」', bubble: 'gasp', cry: 'lean' },
+        { en: '"Did I... just black out...?"', ja: '「あたし……今、気ぃ失ってた……？」', bubble: 'dizzy', cry: 'waist' },
+        { en: '"No, my eyes are open... why can’t I see...?"', ja: '「やだ、目が……開けてるのに、見えな……」', cry: 'lean' },
+        { en: '"Ahh... I can’t stay on my feet..."', ja: '「あ゛……もう、立ってるの、むり……っ」', bubble: 'pulse', cry: 'lean' },
+        { en: '"...Hey... can you hear me...?"', ja: '「……ねぇ……あたしの声、聞こえてる……？」', bubble: 'gasp', cry: 'waist' },
+        { en: '(It’s stopped... why am I still jerking...?!)', ja: '（止まってるのに……まだ身体が跳ねるっ……！）', bubble: 'overload', cry: 'lean' },
+        { en: '(How much of that... do I even remember...?)', ja: '（あたし……どこまで、ちゃんと覚えてる……？）', cry: 'waist' },
+        { en: '(I’m breathing... but it’s nowhere near enough...!)', ja: '（息っ……吸ってるのに、全然足りない……！）', bubble: 'gasp', cry: 'lean' },
+        { en: '(...One finger... I can’t even move that...?)', ja: '（……指、一本……それすら動かせないの……？）', bubble: 'pulse', cry: 'waist' },
+        { en: '(Oh no... I’m slipping away again...)', ja: '（やだ……また、意識……飛んじゃう……）', cry: 'lean' },
+        { en: '(I’m so far... past my limit...)', ja: '（もうとっくに……限界、超えてるよぉ……）', bubble: 'overload', cry: 'lean' },
+        { en: '(...Keep my eyes open... keep them...)', ja: '（……目、閉じちゃダメ……閉じちゃ……）', bubble: 'dizzy', cry: 'lean' },
+      ],
+    },
+    {
+      pool: 'イキ地獄', when: ['OrgasmsHell'], bubble: 'overload',
+      quotes: [
+        { en: '"I just came... and again, and again..."', ja: '「イったばっかりなのに……また、何回も……っ」', cry: 'waist' },
+        { en: '"E-enough... just stop for a bit..."', ja: '「も、もういいっ……少し、止まってて……」', bubble: 'pulse', cry: 'twitch' },
+        { en: '"Hah... the floor’s swaying...!"', ja: '「はぁっ……床、ぐらぐらする……！」', bubble: 'dizzy', cry: 'twitch' },
+        { en: '"...How do I breathe properly again...?"', ja: '「……ちゃんと息するの、どうやるんだっけ……？」', bubble: 'bleed', cry: 'waist' },
+        { en: '"Hoo... hoo... I can’t get it back..."', ja: '「ふーっ……ふーっ……だめ、戻んない……」', bubble: 'gasp', cry: 'waist' },
+        { en: '(The next one hits before it’s over... I can’t think...)', ja: '（ひとつ終わる前に、次が来て……頭、ぐちゃぐちゃ……）', cry: 'lean' },
+        { en: '(...Huh? Am I standing up...?)', ja: '（……あれ？ あたし、今立ってる……？）', bubble: 'dizzy', cry: 'waist' },
+        { en: '(It’s finally quiet... right...?)', ja: '（やっと静かに……なった、よね……？）', bubble: 'bleed', cry: 'loose' },
+        { en: '(So many times... how could my body take that...?!)', ja: '（あんなに何度も……身体、もつわけないよ……！）', bubble: 'pulse', cry: 'waist' },
+        { en: '(It’s going black around the edges...)', ja: '（視界の端、黒くなってきた……）', bubble: 'dizzy', cry: 'lean' },
+        { en: '(My heartbeat’s ringing in my ears...)', ja: '（心臓の音、耳の中まで響いてる……）', bubble: 'rupture', cry: 'waist' },
+      ],
+    },
+    {
+      pool: '息も絶え絶え', when: ['Breathless'], bubble: 'pant',
+      quotes: [
+        { en: '"Hah... hah... wait a little longer..."', ja: '「はぁっ……はぁっ……まだ、待って……」', cry: 'waist' },
+        { en: '"At least... let me catch my breath..."', ja: '「っ……息くらい、整えさせてよぉ……」', bubble: 'gasp', cry: 'sharp' },
+        { en: '"My legs... they’re shaking so hard...!"', ja: '「もう……足、がくがくなんだけど……！」', bubble: 'dizzy', cry: 'loose' },
+        { en: '"Eek... th-that startled me... another shiver..."', ja: '「ひゃっ……び、びっくりした……また震えた……」', cry: 'sharp' },
+        { en: '"Phew... maybe now... no, not yet..."', ja: '「ふぅ……今なら……ううん、まだ無理っ……」', bubble: 'gasp', cry: 'waist' },
+        { en: '(Slowly... in, out... once more...)', ja: '（ゆっくり……吸って、吐いて……もう一回……）' },
+        { en: '(One wrong move... my knees might buckle again...)', ja: '（力入れたら……また膝、抜けそう……）', bubble: 'dizzy', cry: 'loose' },
+        { en: '(...Too winded to think straight...)', ja: '（……息が上がって、考えがまとまんない……）', bubble: 'bleed', cry: 'waist' },
+        { en: '(I’ve come plenty already... still shaking...)', ja: '（もういっぱいイったってば……まだ震えてる……）', bubble: 'overload', cry: 'waist' },
+        { en: '(My heart’s still pounding...)', ja: '（まだ、胸がどきどきしてる……）', bubble: 'pulse', cry: 'loose' },
+      ],
+    },
+    {
+      pool: '我慢値多め', when: ['heldFull'], bubble: 'honey',
+      quotes: [
+        { en: '"Ngh♡ If I slip I’ll come..."', ja: '「んっ♡ …気抜いたらイきそう…」', cry: 'waist' },
+        { en: '"Hold it... hold it, hold it..."', ja: '「我慢…我慢我慢……」' },
+        { en: '"Can’t come... gotta hold on..."', ja: '「イっちゃだめ…耐えなきゃ……」', bubble: 'pulse', cry: 'sharp' },
+        { en: '"Wait... just breathing is enough...♡"', ja: '「ちょっ……息するだけで……っ♡」', bubble: 'nectar', cry: 'waist' },
+        { en: '"I won’t move... please, settle down..."', ja: '「もう……動かないからっ……お願い、収まってぇ……」', bubble: 'gasp', cry: 'waist' },
+        { en: '(Oh no... if I move I might come♡♡)', ja: '（ヤバっ… 動いたらイっちゃうかも♡♡）', cry: 'waist' },
+        { en: '(Just keeping still... takes everything...!)', ja: '（じっとしてるだけで……精いっぱい……！）', bubble: 'pulse', cry: 'loose' },
+        { en: '(If anyone spoke to me now... that alone...)', ja: '（今、誰かに声かけられたら……それだけでっ……）', cry: 'waist' },
+        { en: '(No, no... just a little longer...!)', ja: '（だめだめっ……あと、ちょっとだけ……！）', bubble: 'heart', cry: 'waist' },
+        { en: '(Holding my breath... only makes it worse...)', ja: '（息止めたら……よけい苦しいっ……）', bubble: 'pant', cry: 'loose' },
+        { en: '(...That was close...♡)', ja: '（……今の、危なかったぁ……♡）', bubble: 'nectar', cry: 'loose' },
+      ],
+    },
+    {
+      pool: '我慢値少なめ', when: ['held'], bubble: 'nectar',
+      quotes: [
+        { en: '"It still... feels too good..."', ja: '「まだ…気持ちいいの収まらない……」', cry: 'loose' },
+        { en: '"Just don’t come..."', ja: '「このままイかないように…」', bubble: 'milk', cry: 'loose' },
+        { en: '"Phew... all right... oh, maybe not yet..."', ja: '「ふぅ……よしっ……あ、まだダメかも……」', bubble: 'milk' },
+        { en: '"Mm... I’m okay. I’m holding on..."', ja: '「ん……大丈夫。あたし、我慢できてる……」', bubble: 'cloud' },
+        { en: '"Little by little... yeah, little by little..."', ja: '「少しずつ……うん、少しずつね……」', bubble: 'pant', cry: 'loose' },
+        { en: '(Just until... I calm down a little...)', ja: '（もう少し……落ち着くまで……）', bubble: 'milk', cry: 'loose' },
+        { en: '(...Think of nothing. Nothing at all...)', ja: '（……何も考えない。なーんにも……）', bubble: 'cloud' },
+        { en: '(As soon as I forget, it creeps back...♡)', ja: '（忘れた頃に、またじわって来る……♡）', cry: 'waist' },
+        { en: '(Better catch my breath... while I can...)', ja: '（今のうちに……息、整えとこ……）', bubble: 'pant' },
+        { en: '(Maybe I’m better at this than I thought...?)', ja: '（あたし、意外と我慢強いんじゃ……？）', bubble: 'wing' },
+      ],
+    },
+    {
+      pool: '快楽渇望', when: ['DesperateToCum'], bubble: 'burst',
+      quotes: [
+        { en: '"I can’t wait♡ Hey, I know you hear me!"', ja: '「もう待てないっ♡ ……ねぇ、聞こえてるでしょおっ！」', cry: 'twitch' },
+        { en: '"I’ll do anything... please, one more time♡♡"', ja: '「あたし、何でもするから……お願い、もう一回っ♡♡」', bubble: 'heart', cry: 'lean' },
+        { en: '"We can think later... I want it now!"', ja: '「考えるの、あとでいいじゃんっ……今がいいのぉ……！」', bubble: 'avalanche', cry: 'twitch' },
+        { en: '"H-hey... even if you tell me no, I...♡"', ja: '「ね、ねぇ……ダメって言われても、あたし……っ♡」', bubble: 'nectar', cry: 'waist' },
+        { en: '"That’s it... I’m going first, okay?!"', ja: '「もういいっ……あたしから、行っちゃうよっ！？」', bubble: 'wing', cry: 'twitch' },
+        { en: '"I’ll wait, I will... I can’t after all♡♡"', ja: '「待つ、待つから……っ、やっぱ無理ぃ……♡♡」', bubble: 'breach', cry: 'twitch' },
+        { en: '(I should run... why? I want more...♡)', ja: '（逃げなきゃ……って、何で？ もっと欲しいのに……♡）', bubble: 'bleed', cry: 'waist' },
+        { en: '(Oh no... was I about to beg...?)', ja: '（だめ……今、あたし、お願いしようとした……？）', bubble: 'milk', cry: 'loose' },
+        { en: '(Anything... just hurry... hurry...!)', ja: '（何でもいいから、早く……早くぅ……！）', bubble: 'avalanche', cry: 'lean' },
+        { en: '(...Maybe I’ll go ahead on my own...♡)', ja: '（……もう、勝手にやっちゃおうかな……♡）', bubble: 'wing' },
+        { en: '(Hold back... why should I have to?!)', ja: '（我慢なんて……何でしなきゃいけないのっ！？）', bubble: 'heart', cry: 'waist' },
+        { en: '(It’s all I can think about... fine by me♡♡)', ja: '（頭の中、そればっかり……もう、それでいいや……♡♡）', bubble: 'avalanche', cry: 'lean' },
+        { en: '(...Was I always this impatient...?)', ja: '（……あたし、こんなに待てない子だったっけ……？）', bubble: 'heart', cry: 'loose' },
+      ],
+    },
+    {
+      pool: '快楽焦燥', when: ['Frustrated'], bubble: 'heart',
+      quotes: [
+        { en: '"Ugh... sitting still is worse...!"', ja: '「もぉっ……じっとしてる方が、つらいってぇ……！」', cry: 'twitch' },
+        { en: '"Hey, just a little... just a little bit♡"', ja: '「ねぇ、ちょっとだけ……ちょっとだけでいいからぁ♡」', bubble: 'milk', cry: 'waist' },
+        { en: '"Oh, come on! I can’t get anything done!"', ja: '「あぁもうっ！ 気になって、何にも手につかないっ」', bubble: 'wing', cry: 'sharp' },
+        { en: '"...How long do I have to wait...?"', ja: '「……あたし、いつまで待てばいいのぉ……？」', cry: 'loose' },
+        { en: '"I can hold back... I can, but...!"', ja: '「我慢できるもん……っ、できる、けどぉ……！」', bubble: 'honey', cry: 'waist' },
+        { en: '(Calm down... come on, calm down...!)', ja: '（落ち着け……落ち着けってば、あたしっ……！）', bubble: 'pulse', cry: 'loose' },
+        { en: '(Not yet? ...Now? ...Still no...?)', ja: '（まだ？ ……もういい？ ……まだぁ……？）', bubble: 'milk', cry: 'waist' },
+        { en: '(Just a little... no one would notice, right?♡)', ja: '（今なら、ちょっとくらい……バレないよね？♡）', bubble: 'wing' },
+        { en: '(I can’t distract myself much longer...)', ja: '（気をそらすの、もう限界かも……）', bubble: 'gasp', cry: 'loose' },
+        { en: '(The less I think about it, the more I want it...)', ja: '（考えないようにするほど、欲しくなる……っ）', cry: 'waist' },
+        { en: '(Ugh... quit getting your hopes up, girl...!)', ja: '（もうっ……勝手に期待しないでよ、あたし……！）', bubble: 'milk', cry: 'loose' },
+      ],
+    },
+    {
+      pool: '火照り', when: ['InHeat'], bubble: 'milk',
+      quotes: [
+        { en: '"...Hot! Even my cheeks are burning..."', ja: '「……あつっ。ほっぺまで熱いよぉ……」', cry: 'loose' },
+        { en: '"Hey... am I making a weird face...?"', ja: '「ね、あたし今……変な顔してない……？」' },
+        { en: '"Hoo...♡ Pretend you didn’t hear that!"', ja: '「ふぅ……っ♡ ……今の、聞かなかったことにして！」', bubble: 'splash', cry: 'sharp' },
+        { en: '"N-no... it’s just hot in here!"', ja: '「ち、ちがうってば……暑いだけっ！」', bubble: 'wing', cry: 'sharp' },
+        { en: '(Fanning myself isn’t helping at all...)', ja: '（手であおいでも、全然涼しくならない……）' },
+        { en: '(Even my neck’s hot... am I blushing...?)', ja: '（首まで熱い……赤くなってるかな……）', cry: 'loose' },
+        { en: '(Mm... thinking about it makes it worse...♡)', ja: '（んっ……意識すると、余計に……♡）', bubble: 'nectar', cry: 'loose' },
+        { en: '(...Why am I grinning?!)', ja: '（……何であたし、にやけてんの！？）', bubble: 'wing' },
+        { en: '(...Deep breath. Don’t make any funny noises...)', ja: '（……深呼吸。変な声、出さないように……）', bubble: 'pant' },
+      ],
+    },
+    {
+      pool: 'ムラムラ', when: ['Horny'], bubble: 'cloud',
+      quotes: [
+        { en: '"Hmm... I feel restless..."', ja: '「んー……何か、そわそわする……」', cry: 'loose' },
+        { en: '"...Hehe. Oh, it’s nothing!"', ja: '「……えへへ。や、何でもないよっ」', bubble: 'milk' },
+        { en: '"I might be a little distracted..."', ja: '「あたし、ちょっと気が散ってるかも……」' },
+        { en: '"...Pull yourself together, girl!"', ja: '「……もぉ、しっかりしろっ、あたし！」', bubble: 'wing', cry: 'sharp' },
+        { en: '(...What was I just thinking about...?)', ja: '（……今、何考えてたの、あたし……？）', bubble: 'bleed', cry: 'loose' },
+        { en: '(It’s in my head... probably...)', ja: '（気のせい、気のせいっ……たぶん……）' },
+        { en: '(Think about something else. Let’s see...)', ja: '（ほかのこと考えよ。えーっと……）', cry: 'loose' },
+        { en: '(...Just a little wouldn’t hurt, would it...♡)', ja: '（……ちょっとだけなら、いいかなぁ……♡）', bubble: 'milk', cry: 'loose' },
+        { en: '(Focus! ...On what, again...?)', ja: '（集中っ！ ……って、何にだっけ……？）', bubble: 'wing' },
+      ],
+    },
+    {
+      pool: '接続', when: ['defensiveInsert'], bubble: 'pant',
+      quotes: [
+        { en: '"...I can barely move like this..."', ja: '「……これじゃ、身動き取れないよ……」', cry: 'loose' },
+        { en: '"Ngh... I’m stuck..."', ja: '「んっ……抜けない……」', bubble: 'gasp', cry: 'loose' },
+        { en: '"Hey, how do I get away?!"', ja: '「ねぇ、どうやって離れたらいいのっ？」', bubble: 'cloud', cry: 'sharp' },
+        { en: '"Come on... stay still for a second..."', ja: '「もうっ……少しは大人しくしててよぉ……」', bubble: 'milk', cry: 'loose' },
+        { en: '(I’m trying not to move...)', ja: '（動かないようにしてるのに……）', cry: 'loose' },
+        { en: '(How do I get loose...?)', ja: '（どうやって、離れよう……）', bubble: 'cloud' },
+        { en: '(Now’s my chance... nice and slow...)', ja: '（今のうちに……そーっと……）', bubble: 'cloud', cry: 'loose' },
+        { en: '(If I move, they’ll notice too...)', ja: '（こっちが動いたら、向こうも気づくよね……）', bubble: 'wing' },
+        { en: '(Even staying still, I can’t ignore it...!)', ja: '（じっとしてても、気になる……！）', bubble: 'milk', cry: 'loose' },
+      ],
+    },
+    {
+      pool: '接続', when: ['maleInsert'], bubble: 'wing',
+      quotes: [
+        { en: '"Hehe, making that face already?"', ja: '「ふふっ、もうそんな顔しちゃうの？」' },
+        { en: '"Hey, do you like it rougher?♡"', ja: '「ね、もっと激しい方が好き？♡」', bubble: 'milk' },
+        { en: '"Watch me, my god! I’ll make him come in no time♡"', ja: '「淫神さま、見ててねっ！ すぐイかせちゃうから♡」', cry: 'sharp' },
+        { en: '"Oh my, giving up already?"', ja: '「あれれ～？ もう降参しちゃう～？」', cry: 'loose' },
+        { en: '"I haven’t even gotten serious yet♡"', ja: '「まだ本気出してないんだけどな～♡」', bubble: 'milk', cry: 'loose' },
+        { en: '"Let’s see, how many more seconds can you last?"', ja: '「さぁて、あと何秒もつかなっ？」' },
+        { en: '(Right, let’s finish him off and take his energy!)', ja: '（よしっ、さっさとイかせて 精力もらっちゃお！）' },
+        { en: '(A little harder... or maybe slower?)', ja: '（もうちょっと激しく……んー、逆にゆっくりかな？）', bubble: 'cloud' },
+        { en: '(...That face! So that’s what he likes♡)', ja: '（……今の顔！ そっか、あれがいいんだ♡）', bubble: 'milk' },
+        { en: '(Let’s stop right here... hehe, it’s working♡)', ja: '（ここで一回、止まってみよ。……ふふっ、効いてる♡）' },
+        { en: '(With my skills, this’ll be over in a flash!)', ja: '（あたしにかかれば、こんなの一瞬よっ！）' },
+        { en: '(...Huh? He should’ve finished by now...)', ja: '（……あれ？ とっくにイってるはずなんだけど……）', bubble: 'cloud', cry: 'loose' },
+        { en: '(Okay, next one’s the winner! ...Probably!)', ja: '（よーし、次で決める！ ……たぶん！）' },
+        { en: '(If I finish him off now, I win♡)', ja: '（今のうちに決めちゃえば、あたしの勝ちっ♡）' },
+        { en: '(I’m a genius... can’t wait to tell everyone!)', ja: '（あたしってば天才かも……帰ったら自慢しよっと！）', bubble: 'cloud' },
+        { en: '(Act tough all you want... it’s all over your face♡)', ja: '（強がっちゃってぇ……顔に出てるってば♡）', bubble: 'milk', cry: 'loose' },
+      ],
+    },
+    {
+      pool: '接続', when: ['intrusion'], bubble: 'pant',
+      quotes: [
+        { en: '"Ugh... it’s still in there..."', ja: '「うぅ……まだ中にいる……」', cry: 'waist' },
+        { en: '"Wait... that moved, didn’t it?!"', ja: '「ちょっと……今、動いたよねっ！？」', bubble: 'dizzy', cry: 'sharp' },
+        { en: '"Come on... get out already...!"', ja: '「もぉ……早く出てってよぉ……！」', cry: 'sharp' },
+        { en: '"...Ew, this feels awful..."', ja: '「……やだ、気持ち悪い……」', bubble: 'gasp', cry: 'waist' },
+        { en: '(Maybe I can get it out now...)', ja: '（今のうちに、出せないかな……）', bubble: 'cloud' },
+        { en: '(...It moved again...!)', ja: '（……また動いた……！）', bubble: 'dizzy', cry: 'loose' },
+        { en: '(No... how long is it staying there...?)', ja: '（やだ……これ、いつまでいるの……？）', cry: 'loose' },
+        { en: '(I can feel it even more when it’s quiet...)', ja: '（静かになると、余計にわかる……）', bubble: 'bleed', cry: 'loose' },
+        { en: '(Ugh... just thinking about it gives me chills...)', ja: '（うぅ……考えたら鳥肌立ってきた……）', bubble: 'gasp', cry: 'waist' },
+      ],
+    },
+    {
+      pool: '口が塞がっている', when: ['Gagged'], bubble: 'pant',
+      quotes: [
+        { en: '(...You can’t hear me, can you...?)', ja: '（……声、届かないよね……）', cry: 'loose' },
+        { en: '(Could I signal with my eyes...?)', ja: '（目で合図したら、わかるかな……？）', bubble: 'cloud' },
+        { en: '(Mmph! ...Come on, notice me!)', ja: '（んーっ！ ……もう、気づいてよぉ！）', bubble: 'wing' },
+        { en: '(...I have so much to say...)', ja: '（……言いたいこと、いっぱいあるのに……）', bubble: 'cloud', cry: 'loose' },
+        { en: '(Slowly, through my nose... phew...)', ja: '（鼻で、ゆっくり……ふぅ……）', cry: 'loose' },
+        { en: '(...Can’t I at least free my mouth...?)', ja: '（……何とか、口だけでも自由にならないかな……？）', bubble: 'cloud' },
+        { en: '(Please, look this way...!)', ja: '（お願い、こっち見て……！）', bubble: 'gasp', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['満身創痍'], when: ['orgasmCrisis'], bubble: 'dizzy',
+      quotes: [
+        { en: '"Am I... still standing...?"', ja: '「あたし……まだ、倒れてない……？」', cry: 'waist' },
+        { en: '"Everything’s gone black... so many times..."', ja: '「もう……何回も、目の前……真っ暗に……」', bubble: 'bleed', cry: 'lean' },
+        { en: '(My body... gave out ages ago...)', ja: '（身体が……とっくに、ついていけてない……）', bubble: 'pulse', cry: 'lean' },
+        { en: '(One more... I really won’t last...!)', ja: '（もう一回なんて……ほんとに、もたない……！）', bubble: 'rupture', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['満身創痍'], when: ['vaConnected'], bubble: 'gasp',
+      quotes: [
+        { en: '"I want to get away... but I’m too weak..."', ja: '「離れたいのに……力、入んない……」', cry: 'waist' },
+        { en: '(I need to run... but my legs...)', ja: '（逃げなきゃ……なのに、足が……）', bubble: 'dizzy', cry: 'waist' },
+        { en: '(No strength left to push back...)', ja: '（もう、押し返す力も……）', bubble: 'pulse', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['満身創痍'], when: ['held'], bubble: 'pulse',
+      quotes: [
+        { en: '"Just holding on... I might fall..."', ja: '「こらえるだけで……倒れそう……っ」', cry: 'waist' },
+        { en: '(Where am I supposed to find the strength...?)', ja: '（これ以上、どこに力入れろっていうの……）', bubble: 'gasp', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['連続アクメ拷問'], when: ['vaInserted'], bubble: 'gasp',
+      quotes: [
+        { en: '"P-please... pull out... I can’t stand..."', ja: '「も、もう……抜いて……っ、立てな……」', cry: 'lean' },
+        { en: '"...If you pull out... I might fall..."', ja: '「……抜けたら、あたし……倒れるかも……」', bubble: 'dizzy', cry: 'waist' },
+        { en: '(Still connected...? I can’t feel...)', ja: '（まだ繋がってる……？ 感覚、もう……）', bubble: 'bleed', cry: 'lean' },
+        { en: '(Gotta get away... where are my feet...?)', ja: '（離れなきゃ……でも、足、どこに……？）', bubble: 'dizzy', cry: 'lean' },
+      ],
+    },
+    {
+      idleFor: ['連続アクメ拷問'], when: ['intrusion'], bubble: 'bleed',
+      quotes: [
+        { en: '"Still... there...? No way..."', ja: '「まだ……いるの……？ うそ……」', cry: 'waist' },
+        { en: '"Please... get out already..."', ja: '「お願い……もう、出てって……っ」', bubble: 'gasp', cry: 'lean' },
+        { en: '(Every time it moves... I nearly black out...!)', ja: '（中のが動くたび……意識、飛びそう……！）', bubble: 'overload', cry: 'lean' },
+        { en: '(Get out... I don’t want anything in there...)', ja: '（出てって……もう、何にも入っててほしくない……）', bubble: 'pant', cry: 'lean' },
+      ],
+    },
+    {
+      idleFor: ['連続アクメ拷問'], when: ['held'], bubble: 'pulse',
+      quotes: [
+        { en: '"I have nothing left to hold on with..."', ja: '「もぉ゛……こらえる力、残ってないよぉ……」', cry: 'lean' },
+        { en: '(If I black out... I can’t hold...)', ja: '（気、失ったら……我慢、できな……）', bubble: 'bleed', cry: 'lean' },
+        { en: '(Please... just for now... stop shaking...!)', ja: '（お願い、今だけ……震え、止まって……！）', bubble: 'rupture', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['イキ地獄'], when: ['vaInserted'], bubble: 'pulse',
+      quotes: [
+        { en: '"No, don’t move...! Pull out..."', ja: '「や、もう動かないで……っ！ 抜いてよぉ……」', cry: 'twitch' },
+        { en: '(If they move now... it’ll start again...!)', ja: '（今、動かれたら……また、あれが……！）', bubble: 'overload', cry: 'waist' },
+        { en: '(Please... come loose... I can’t...)', ja: '（お願い……抜けて……もう無理……）', bubble: 'gasp', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['イキ地獄'], when: ['intrusion'], bubble: 'gasp',
+      quotes: [
+        { en: '"Still in there... I hate this...!"', ja: '「まだ中で……っ、もうやだぁ……！」', cry: 'twitch' },
+        { en: '(After coming so many times, it’s still in there...)', ja: '（あれだけイったのに、まだ出てってくれない……）', bubble: 'overload', cry: 'waist' },
+        { en: '(...I’m scared it’ll move again...)', ja: '（……また動くの、怖い……）', bubble: 'dizzy', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['イキ地獄'], when: ['held'], bubble: 'overload',
+      quotes: [
+        { en: '"After all that... I still have to hold back...?"', ja: '「何回もイったのに……まだ、我慢しなきゃ……？」', cry: 'waist' },
+        { en: '(No more... absolutely no more...!)', ja: '（もう、これ以上は……絶対、ダメ……！）', bubble: 'pulse', cry: 'waist' },
+        { en: '(...If I relax, it won’t stop again...)', ja: '（……力抜いたら、また止まらなくなる……）', bubble: 'honey', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['息も絶え絶え'], when: ['vaInserted'], bubble: 'pant',
+      quotes: [
+        { en: '"Pull out... let me catch my breath..."', ja: '「一回……抜いてぇ……息、整えるから……」', cry: 'waist' },
+        { en: '(I can’t get my breath back like this...)', ja: '（このままじゃ、息……戻んないよぉ……）', bubble: 'gasp', cry: 'waist' },
+        { en: '(If I could just get away for a bit...)', ja: '（ちょっとでも離れられたら……）', cry: 'loose' },
+      ],
+    },
+    {
+      idleFor: ['息も絶え絶え'], when: ['intrusion'], bubble: 'gasp',
+      quotes: [
+        { en: '"...Ugh, don’t... don’t move now...!"', ja: '「……うっ、今はっ……動かないで……！」', cry: 'sharp' },
+        { en: '(Every breath reminds me it’s in there...)', ja: '（息吸うたびに、中のが気になる……）', bubble: 'pant', cry: 'loose' },
+        { en: '(Please... get out while you can...)', ja: '（今のうちに出てってよ……お願い……）', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['息も絶え絶え'], when: ['held'], bubble: 'pant',
+      quotes: [
+        { en: '"Hah... I keep holding my breath to hold back...!"', ja: '「はぁっ……我慢するのに、息止めちゃう……！」', cry: 'sharp' },
+        { en: '(...I need air. But if I relax...)', ja: '（……息しなきゃ。でも、力抜いたら……っ）', bubble: 'gasp', cry: 'waist' },
+        { en: '(Slowly... I can still hold on...)', ja: '（ゆっくり……まだ、我慢できるから……）', bubble: 'honey', cry: 'loose' },
+      ],
+    },
+    {
+      idleFor: ['連続アクメ拷問', 'イキ地獄', '息も絶え絶え'], when: ['Gagged'], bubble: 'gasp',
+      quotes: [
+        { en: '(Hah... through my nose... I can’t...!)', ja: '（はっ……鼻から……吸え、ないっ……！）', cry: 'lean' },
+        { en: '(Can’t even speak... how can I ask for help...)', ja: '（声も……出せないのに……どうやって、助け……）', bubble: 'bleed', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['我慢値多め'], when: ['vaInserted'], bubble: 'pulse',
+      quotes: [
+        { en: '(If either of us moves... I can’t hold on...!)', ja: '（このままじゃ……どっちが動いても耐えられない……！）', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['我慢値多め'], when: ['defensiveInsert'], bubble: 'honey',
+      quotes: [
+        { en: '"Ngh, pull out...! Wait, don’t move now!"', ja: '「んっ、抜いて……！ ……あっ、今動かしたらダメっ！」', cry: 'twitch' },
+      ],
+    },
+    {
+      idleFor: ['我慢値多め'], when: ['defensiveInsert'], bubble: 'heart',
+      quotes: [
+        { en: '(Please... even the slightest move...♡)', ja: '（お願いっ……ちょっとでも動いたら……♡）', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['我慢値多め'], when: ['intrusion'], bubble: 'splash',
+      quotes: [
+        { en: '"W-why are you moving in there now...?!"', ja: '「な、何で今、中で動くのぉっ……！」', cry: 'twitch' },
+        { en: '(I’m keeping so still...!)', ja: '（こっちはじっとしてるのにっ……！）', bubble: 'honey', cry: 'waist' },
+        { en: '(Just for now... stay still in there...!)', ja: '（今だけでいいから……中で大人しくしてて……！）', bubble: 'pant', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['我慢値多め'], when: ['maleInsert'], bubble: 'wing',
+      quotes: [
+        { en: '"I-I’m still fine! How about you?!"', ja: '「あ、あたしはまだ平気だもんっ！ そっちは！？」', cry: 'twitch' },
+        { en: '(First... I just have to make him come first!)', ja: '（先に……先にイかせればいいんだっ！）', bubble: 'honey', cry: 'waist' },
+        { en: '(One more chance... I can’t last much longer...!)', ja: '（あと一回で決めなきゃ……あたしがもたないっ……！）', bubble: 'pulse', cry: 'waist' },
+        { en: '(Better stop for now... I’ll call it teasing!)', ja: '（今は止まっとこ……焦らしてるってことにしよっ！）' },
+      ],
+    },
+    {
+      idleFor: ['我慢値少なめ'], when: ['defensiveInsert'], bubble: 'milk',
+      quotes: [
+        { en: '"Phew... can we ease apart, nice and slow...?"', ja: '「ふぅ……このまま、そーっと離れられない……？」', cry: 'loose' },
+        { en: '(Until it’s out... hold on, hold on...)', ja: '（抜けるまで……我慢、我慢……）', bubble: 'honey' },
+        { en: '(If I don’t move... I’ll be okay, right...?)', ja: '（動かなければ……何とかなる、よね……？）', cry: 'loose' },
+      ],
+    },
+    {
+      idleFor: ['我慢値少なめ'], when: ['intrusion'], bubble: 'wing',
+      quotes: [
+        { en: '"Hey... I was finally calming down...!"', ja: '「ちょっとぉ……せっかく落ち着いてきたのに……！」', cry: 'sharp' },
+        { en: '(...Did it move? I imagined that, right...?)', ja: '（……今、中で動いた？ 気のせいだよね……？）', bubble: 'dizzy', cry: 'loose' },
+        { en: '(Can’t it tell I’m holding on...?)', ja: '（こらえてるの、わかんないのかな……）', bubble: 'pant', cry: 'loose' },
+      ],
+    },
+    {
+      idleFor: ['我慢値少なめ'], when: ['maleInsert'], bubble: 'wing',
+      quotes: [
+        { en: '"Hehe, wanna see who can hold out longer?"', ja: '「ふふっ、どっちが長く我慢できるか 勝負する？」' },
+        { en: '(At this rate... yeah, I’ve got more to spare!)', ja: '（このくらいなら……うん、あたしの方が余裕あるっ！）', bubble: 'cloud' },
+        { en: '(If I suddenly go harder... who’ll come first...?)', ja: '（ここで急に激しくしたら……先にイくの、どっちだろ……？）', bubble: 'milk', cry: 'loose' },
+        { en: '(Once I calm down, I’ll end this in one go. Right!)', ja: '（落ち着いたら一気に決めよ。……よしっ！）', bubble: 'honey' },
+      ],
+    },
+    {
+      idleFor: ['快楽渇望'], when: ['defensiveInsert'], bubble: 'burst',
+      quotes: [
+        { en: '"Hey, why’d you stop...? I can’t wait♡"', ja: '「ねぇ、何で止まってるの……待てないってばぁっ♡」', cry: 'twitch' },
+        { en: '"Move... please...!"', ja: '「動いてよぉ……もう、お願いっ……！」', bubble: 'heart', cry: 'waist' },
+        { en: '(...Maybe I could move first...♡)', ja: '（……こっちから動いたら、ダメかな……♡）', bubble: 'wing' },
+        { en: '(I can’t make myself want to leave...)', ja: '（離れなきゃって……思えないよぉ……）', bubble: 'nectar', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['快楽渇望'], when: ['intrusion'], bubble: 'wing',
+      quotes: [
+        { en: '"N-no! I want YOU out of there!"', ja: '「ちっ、違うっ！ あんたには早く出てってほしいのっ！」', cry: 'twitch' },
+        { en: '(No matter how badly I want it... not this!)', ja: '（いくらあたしが我慢できなくたって……これはイヤっ！）', bubble: 'bleed', cry: 'waist' },
+        { en: '(Get it out... I want to do things my way...!)', ja: '（もうっ、今すぐ追い出して……あたしの好きにしたいのにぃ……！）', bubble: 'pant', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['快楽渇望'], when: ['maleInsert'], bubble: 'burst',
+      quotes: [
+        { en: '"I’m going first♡ I can’t wait!"', ja: '「もぉっ、あたしからいっちゃうよっ♡ 待てないもん！」', cry: 'twitch' },
+        { en: '(I should finish him off... but just a little longer...♡)', ja: '（早くイかせなきゃ……でも、もうちょっとだけ……♡）', bubble: 'heart', cry: 'waist' },
+        { en: '(Let’s go harder♡ Because I want to!)', ja: '（もっと激しくしよっ♡ ……あたしがそうしたいの！）', bubble: 'avalanche', cry: 'waist' },
+        { en: '(Even if I come first... I’ll make him catch up♡)', ja: '（あたしが先でも……すぐ追いつかせればいいよねっ♡）', bubble: 'wing' },
+      ],
+    },
+    {
+      idleFor: ['快楽焦燥'], when: ['defensiveInsert'], bubble: 'heart',
+      quotes: [
+        { en: '"Making me wait like this... no fair...!"', ja: '「そのまま待つとか……ずるいってぇ……！」', cry: 'sharp' },
+        { en: '(I’m the only one getting restless... ugh!)', ja: '（こっちばっかり、そわそわして……もうっ！）', bubble: 'milk', cry: 'loose' },
+        { en: '(Will they move...? Why am I hoping they will?!)', ja: '（動くかな……？ ……って、期待してどうすんのっ！）', bubble: 'wing' },
+      ],
+    },
+    {
+      idleFor: ['快楽焦燥'], when: ['intrusion'], bubble: 'pant',
+      quotes: [
+        { en: '"It’s even harder to ignore when it’s quiet...!"', ja: '「静かになると……よけい気になるんだけどっ……！」', cry: 'sharp' },
+        { en: '(When will it move again...?)', ja: '（次、いつ動くんだろ……）', bubble: 'bleed', cry: 'loose' },
+        { en: '(Ugh... it won’t leave if I just wait...)', ja: '（やだ……じっと待ってたって、出てってくれないよね……）', bubble: 'gasp', cry: 'loose' },
+      ],
+    },
+    {
+      idleFor: ['快楽焦燥'], when: ['maleInsert'], bubble: 'wing',
+      quotes: [
+        { en: '"Hey, still not yet? I’m done waiting for you!"', ja: '「ねぇ、まだぁ？ あたし、もう待ってあげないよっ！」', cry: 'sharp' },
+        { en: '(I meant to tease him... why am I more impatient?!)', ja: '（焦らすつもりだったのに……あたしの方が焦ってない！？）', bubble: 'milk', cry: 'loose' },
+        { en: '(This is taking forever... faster next time!)', ja: '（じれったいなぁ……次、もうちょっと速くしちゃえ！）' },
+        { en: '(I want to finish him off... why am I so restless...?)', ja: '（早くイかせたいのにっ……何であたしがそわそわしてんのぉ……）', bubble: 'heart', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['火照り', 'ムラムラ'], when: ['defensiveInsert'], bubble: 'milk',
+      quotes: [
+        { en: '"Mm... don’t look at my face..."', ja: '「んっ……顔、見ないでよぉ……」', cry: 'loose' },
+        { en: '(...Just thinking we’re connected makes me blush...)', ja: '（……繋がってるって考えただけで、顔、熱っ……）', bubble: 'nectar', cry: 'loose' },
+        { en: '(I should hurry and get away... right...?)', ja: '（早く離れなきゃ……だよね……？）', bubble: 'cloud' },
+      ],
+    },
+    {
+      idleFor: ['火照り', 'ムラムラ'], when: ['intrusion'], bubble: 'gasp',
+      quotes: [
+        { en: '"...Ugh, did that thing just move...?"', ja: '「……うっ、中のやつ……今、動いた……？」', cry: 'loose' },
+        { en: '(It’s gross, but I can’t ignore it...)', ja: '（気持ち悪いのに、気になってしょうがない……）', bubble: 'milk', cry: 'loose' },
+        { en: '(Don’t think about it... oh, I can’t...!)', ja: '（意識しちゃダメ……あぁもう、無理っ……）', bubble: 'bleed', cry: 'loose' },
+      ],
+    },
+    {
+      idleFor: ['火照り', 'ムラムラ'], when: ['maleInsert'], bubble: 'milk',
+      quotes: [
+        { en: '"Hey, you like that, don’t you? ...You’re blushing♡"', ja: '「ねっ、こういうの好きでしょ？ ……顔、赤いよっ♡」' },
+        { en: '(...He can’t tell I’m blushing too, right?)', ja: '（……あたしまで赤くなってるの、バレてないよね？）', cry: 'loose' },
+        { en: '(Let’s try that again... his reaction’s so funny♡)', ja: '（今の、もう一回やってみよっ。……反応が面白いんだもん♡）', bubble: 'wing' },
+        { en: '(Hehe, that’s what a succubus can do!)', ja: '（ふふんっ、これがサキュバスの実力よ！）', bubble: 'wing' },
+      ],
+    },
+    {
+      idleFor: ['我慢値多め', '我慢値少なめ'], when: ['mildDesire'], bubble: 'milk',
+      quotes: [
+        { en: '"...Why am I grinning when I’m holding back...♡"', ja: '「……我慢してるのに、何でにやけちゃうのぉ……♡」', cry: 'loose' },
+        { en: '(Funny... holding back makes me notice it more...)', ja: '（変だな……我慢してると、余計、気になって……）', bubble: 'nectar', cry: 'loose' },
+        { en: '(So hot... was holding back always like this...?)', ja: '（身体、熱っ……我慢するのって、こんなだっけ……？）', bubble: 'honey', cry: 'loose' },
+      ],
+    },
+    {
+      idleFor: ['我慢値多め', '我慢値少なめ'], when: ['Frustrated'], bubble: 'heart',
+      quotes: [
+        { en: '"Ugh... I promised myself I’d hold back...!"', ja: '「もうっ……我慢するって決めたのにぃ……！」', cry: 'sharp' },
+        { en: '"Hey, how many seconds...? How long is enough?"', ja: '「ねぇ、あと何秒？ ……何秒ならいいのっ？」', bubble: 'wing', cry: 'twitch' },
+        { en: '(...Just a little longer. How many times now?!)', ja: '（……あとちょっと。あとちょっとって何回目よっ！）', bubble: 'honey', cry: 'waist' },
+        { en: '(I want someone to tell me it’s okay...♡)', ja: '（あたし、早くいいよって言ってほしいんだ……♡）', bubble: 'milk', cry: 'loose' },
+      ],
+    },
+    {
+      idleFor: ['我慢値多め', '我慢値少なめ'], when: ['DesperateToCum'], bubble: 'breach',
+      quotes: [
+        { en: '"I’ll hold back... I will... I don’t want to♡♡"', ja: '「我慢するっ……するから……っ、やっぱやだぁっ♡♡」', cry: 'twitch' },
+        { en: '"Tell me I can stop... right now...!"', ja: '「もういいって言ってよぉ……今すぐぅ……！」', bubble: 'heart', cry: 'lean' },
+        { en: '(...Why am I holding back? That’s enough♡)', ja: '（……あたし、何で我慢してるの？ もういいじゃんっ♡）', bubble: 'avalanche', cry: 'waist' },
+        { en: '(Not next time... next... no, right now...!)', ja: '（次は我慢しない……次……ううん、今、もうっ……！）', bubble: 'heart', cry: 'lean' },
+        { en: '(Please, someone... decide for me...♡)', ja: '（お願い、誰か……あたしの代わりに決めてぇ……♡）', bubble: 'nectar', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['我慢値多め', '我慢値少なめ'], when: ['Gagged'], bubble: 'pant',
+      quotes: [
+        { en: '(Mmph... I want to say I’m holding on...!)', ja: '（んんっ……我慢してるって、伝えたいのに……！）', cry: 'waist' },
+        { en: '(...Don’t hold my breath. Slowly, through my nose...)', ja: '（……息、詰めちゃダメ。鼻で、ゆっくり……）', bubble: 'gasp', cry: 'loose' },
+      ],
+    },
+    {
+      idleFor: ['快楽渇望', '快楽焦燥'], when: ['Gagged'], bubble: 'heart',
+      quotes: [
+        { en: '(Mmph! ...I can’t wait anymore!)', ja: '（んんっ！ ……もう、待てないってばぁ！）', cry: 'waist' },
+        { en: '(I can’t say it... please notice...♡)', ja: '（言えないよぉ……気づいてよぉ……♡）', bubble: 'nectar', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['接続'], when: ['slimeIntrusion'], bubble: 'gasp',
+      quotes: [
+        { en: '"Ew... still so slimy..."', ja: '「うぇ……まだあのぬるぬるが……」', cry: 'waist' },
+        { en: '"Ugh... just thinking about it gives me chills...!"', ja: '「やだっ……考えたら、ぞわってしたぁ……！」', bubble: 'dizzy', cry: 'sharp' },
+        { en: '(That awful slime is inside me...)', ja: '（あの気持ち悪いスライムが体の中に…）', bubble: 'bleed', cry: 'waist' },
+        { en: '(Ugh... how do I get that thing out...?)', ja: '（うぅ……あれ、どうやって追い出すの……？）', bubble: 'pant', cry: 'loose' },
+        { en: '(I can barely look at it... and it’s in there...!)', ja: '（見た目だけでも無理なのに……それが、中に……！）', cry: 'waist' },
+      ],
+    },
+    {
+      idleFor: ['接続'], when: ['defensiveConnection', 'Gagged'], bubble: 'pant',
+      quotes: [
+        { en: '(Ngh... I can’t tell them to let go...!)', ja: '（んっ……離してって、言えない……！）', cry: 'waist' },
+        { en: '(Please... look at my eyes. Notice me...!)', ja: '（お願い……目、見て。気づいてよぉ……！）', bubble: 'gasp', cry: 'loose' },
+      ],
+    },
+    {
+      idleFor: ['接続'], when: ['maleInsert', 'Gagged'], bubble: 'wing',
+      quotes: [
+        { en: '(Even if I can’t talk, this is easy!)', ja: '（喋れなくたって、これくらい余裕だもんっ！）' },
+        { en: '(Hehe... all that just from meeting my eyes♡)', ja: '（ふふっ……目が合っただけで、そんな顔するんだ♡）', bubble: 'milk' },
+      ],
+    },
+    // 通常時のヒントと雑談
     {
       bubble: 'memo',
       quotes: [
@@ -92,7 +638,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
       quotes: [
         l('(Sometimes I feel a touch... What is that?)', '（たまに触られてる感じするんだけど、あれってなんだろ？）'),
         l('(I feel like I could do anything right now!)', '（あたし、今なら何でもできそう！）'),
-        l('(Power’s welling up... Wait till everyone hears about this!)', '（力が湧いてくる……ここを出たらみんなに　自慢しなきゃっ！）'),
+        { en: '(Power’s welling up... Wait till everyone hears about this!)', ja: '（力が湧いてくる……ここを出たらみんなに　自慢しなきゃっ！）', bubble: 'wing' },
         l('"Hey, my god... Are you there?"', '「ねぇ、淫神様……いる？」'),
         l('"What should I do next?"', '「次はなにを すればいいの？」'),
         l('"Where does that pink smoke come from?"', '「そのピンクの煙って どこから出してるの？」'),
@@ -101,7 +647,7 @@ export const REACTION_TABLES: Record<ReactionTable, ReactionRule[]> = {
     {
       bubble: 'milk',
       quotes: [
-        l('(If only I could stop that constant ache in my womb...)', '（ずっと子宮が疼くのだけ何とかならないかな……）'),
+        { en: '(If only I could stop that constant ache in my womb...)', ja: '（ずっと子宮が疼くのだけ何とかならないかな……）', cry: 'loose' },
       ],
     },
   ],

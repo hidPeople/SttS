@@ -21,6 +21,11 @@ export interface ReactionInput {
   /** Editors can retain the original localized entry even for identical lines. */
   renderLine?: (bubble: Reaction['bubble'], line: LocalizedText) => Reaction;
   previous?: string;
+  prologue?: boolean;
+  turn?: number;
+  beforeConversation?: boolean;
+  continuous?: string;
+  intensity?: number;
 }
 
 /** Values shared by the battle and the editor. Counts start at one for each target family. */
@@ -75,7 +80,34 @@ export function reactionFlags(ctx: BattleEventContext, request: ReactionInput) {
     if (ctx.player.hasStatus(id)) flags.add(id);
   }
   if (flags.has('MultipleOrgasmsTorture') || ctx.player.hasStatus('OrgasmsHell')) flags.add('orgasmCrisis');
-  for (const trait of ctx.selectedEnemy?.definition.traits ?? []) flags.add(trait);
+  if (request.event === 'idle') {
+    if (request.prologue) flags.add('prologue');
+    for (const id of ['Starvation','Horny','InHeat','OrgasmsHell'] as const)
+      if (ctx.player.hasStatus(id)) flags.add(id);
+    if (flags.has('Horny') || flags.has('InHeat')) flags.add('mildDesire');
+    // Keep the turn-start voice state for idle lines only, even after recovery.
+    const prior = request.continuous;
+    if (prior === 'MultipleOrgasmsTorture' || prior === 'OrgasmsHell') {
+      flags.add(prior);
+      flags.add('orgasmCrisis');
+    }
+    if (prior === 'MultipleOrgasms' || flags.has('orgasmCrisis')) flags.add('Breathless');
+    for (const enemy of ctx.enemies) {
+      if (enemy.isDefeated) continue;
+      const {traits, id} = enemy.definition;
+      if (enemy.hasStatus('InsertV') || enemy.hasStatus('InsertA')) {
+        flags.add('vaConnected');
+        flags.add('vaInserted');
+        flags.add(traits?.includes('male') && !traits.includes('sexToy') ? 'maleInsert' : 'defensiveInsert');
+      }
+      if (enemy.hasStatus('IntrudedV') || enemy.hasStatus('IntrudedA')) {
+        flags.add('vaConnected');
+        flags.add('intrusion');
+        if (['slime','slimeColony','aphrodisiacSlime'].includes(id)) flags.add('slimeIntrusion');
+      }
+    }
+    if (flags.has('intrusion') || flags.has('defensiveInsert')) flags.add('defensiveConnection');
+  } else for (const trait of ctx.selectedEnemy?.definition.traits ?? []) flags.add(trait);
   const card = ctx.card;
   if (card) {
     // Compare base names in one language, independent of UI language and situational display names.
@@ -100,7 +132,7 @@ export function reactionFlags(ctx: BattleEventContext, request: ReactionInput) {
   return flags;
 }
 
-export function reactionOptions(ctx: BattleEventContext, request: ReactionInput): Reaction[] {
+function reactionRenderer(request: ReactionInput) {
   const display = request.display ?? localize;
   const render = request.renderLine ?? ((bubble, line) => reactionLine(bubble, display(line)));
   const format = (r: Reaction, rule: Pick<ReactionRule,'cry'|'link'>, quote?: ReactionRule['quotes'][number]) => {
@@ -109,6 +141,44 @@ export function reactionOptions(ctx: BattleEventContext, request: ReactionInput)
     if (rule.link) r.link = reactionLine(r.bubble, display(rule.link)).text;
     return r;
   };
+  return {format,render};
+}
+
+export function idleReactionPool(ctx: BattleEventContext, request: ReactionInput) {
+  const options: Reaction[] = [], excluded: Reaction[] = [];
+  const silent = (message:string) => ({options, excluded, group:'', message, rest:false});
+  if (ctx.player.hp <= 0 || ctx.player.hasStatus('Fainted')) return silent('HP 0・失神中は待機台詞を表示しません。');
+  if (request.prologue && ((request.turn ?? 1) < 3 || (request.turn === 3 && request.beforeConversation)))
+    return silent('プロローグ3ターン目の会話終了まで待機台詞は出ません。');
+
+  const flags = reactionFlags(ctx, request);
+  const matches = (r:ReactionRule) => (!r.when || r.when.every(k => flags.has(k))) && evaluateConditions(r.conditions, ctx);
+  const base = REACTION_TABLES.idle.filter(r => !r.idleFor && matches(r));
+  if (!base.length) return silent('一致する基本候補がありません。');
+  const pool = base[0].pool;
+  const selected = base.filter(r => r.pool === pool);
+  if (pool) selected.push(...REACTION_TABLES.idle.filter(r => r.idleFor?.includes(pool) && matches(r)));
+  const high = (request.intensity ?? 0) >= REACTION_UI.idleIntensityBelow;
+  const gagged = flags.has('Gagged');
+  const {format,render} = reactionRenderer(request);
+  const seen = new Set<string>();
+  for (const rule of selected) {
+    for (const quote of gagged && rule.gagged ? rule.gagged : rule.quotes) {
+      const line = format(render(typeof quote === 'object' ? quote.bubble ?? rule.bubble : rule.bubble, quote), rule, quote);
+      if (seen.has(line.text)) continue;
+      seen.add(line.text);
+      const skip = (high && !pool) || ((high || gagged) && line.speech);
+      (skip ? excluded : options).push(line);
+    }
+  }
+  const message = high && !pool ? '通常のヒントはボイス指標が下がるまで休止します。'
+    : gagged || high ? '思考のみ抽選' : '';
+  return {options, excluded, group:pool ?? '通常', message, rest:!!pool};
+}
+
+export function reactionOptions(ctx: BattleEventContext, request: ReactionInput): Reaction[] {
+  if (request.event === 'idle') return idleReactionPool(ctx, request).options;
+  const {format,render} = reactionRenderer(request);
   const single = (rule: ReactionRule) => [rule.quotes.length ? format(render(rule.bubble, rule.quotes[0]), rule, rule.quotes[0]) : reactionLine(rule.bubble, '（……。）')];
   if (ctx.player.hp <= 0 || ctx.player.hasStatus('Fainted')) return single(SILENT_REACTION);
   const flags = reactionFlags(ctx, request);
@@ -135,7 +205,7 @@ export function reactionOptions(ctx: BattleEventContext, request: ReactionInput)
   for (const table of tables) {
     const rows = REACTION_TABLES[table].filter(row => matches(row.when) && evaluateConditions(row.conditions, ctx));
     if (!rows.length) continue;
-    const selected = table === 'idle' ? rows : rows[0].pool ? rows.filter(r => r.pool === rows[0].pool)
+    const selected = rows[0].pool ? rows.filter(r => r.pool === rows[0].pool)
       : table === 'portrait' ? rows.filter(r => !r.pool && r.when?.join() === rows[0].when?.join()) : [rows[0]];
     return permitted(selected.flatMap(rule => {
       const explicit = rule.gagged || rule.when?.includes('Gagged');

@@ -1143,6 +1143,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>idleFor</code> | 任意 | <code>string[] &#124; undefined</code> | 待機時、このうちいずれかの基本グループが選ばれた場合だけ追加抽選 |
 | <code>pool</code> | 任意 | <code>string &#124; undefined</code> | 同じ抽選グループの一致行をまとめる |
 | <code>cry</code> | 任意 | <code>ReactionCry &#124; undefined</code> | しっぽを付けない輪郭 |
 | <code>link</code> | 任意 | <code>LocalizedText &#124; undefined</code> | 同じ枠を連結する続きの台詞 |
@@ -1156,6 +1157,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |
+| <code>idleFor</code> | 任意 | <code>string[] &#124; undefined</code> | 待機時、このうちいずれかの基本グループが選ばれた場合だけ追加抽選 |
 | <code>pool</code> | 任意 | <code>string &#124; undefined</code> | 同じ抽選グループの一致行をまとめる |
 | <code>cry</code> | 任意 | <code>ReactionCry &#124; undefined</code> | しっぽを付けない輪郭 |
 | <code>link</code> | 任意 | <code>LocalizedText &#124; undefined</code> | 同じ枠を連結する続きの台詞 |
@@ -1523,6 +1525,7 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>sigil</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>honey</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>splash</code> | 任意 | <code>Mix &#124; undefined</code> |  |
+| <code>slimeIntrusion</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>timeAbility</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>rewindClock</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>titleNeon</code> | 任意 | <code>Mix &#124; undefined</code> |  |
@@ -1617,7 +1620,6 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>deepGurgle</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>risingSwirl</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>muffledPush</code> | 任意 | <code>Mix &#124; undefined</code> |  |
-| <code>slimeIntrusion</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>slimeInfestation</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 | <code>slimeWet</code> | 任意 | <code>Mix &#124; undefined</code> |  |
 

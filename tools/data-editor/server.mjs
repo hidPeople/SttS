@@ -650,6 +650,7 @@ const server = http.createServer(async (req, res) => {
         allowed['/bgm-preview.js'] = ['bgm-preview.js', 'text/javascript'];
         allowed['/background-frames.js'] = ['background-frames.js', 'text/javascript'];
         allowed['/src/models/presentationMath.mjs'] = ['../../../src/models/presentationMath.mjs','text/javascript'];
+        allowed['/src/models/idleDraw.mjs'] = ['../../../src/models/idleDraw.mjs','text/javascript'];
         allowed['/src/models/relicLayout.mjs'] = ['../../../src/models/relicLayout.mjs','text/javascript'];
         allowed['/src/models/handBackground.mjs'] = ['../../../src/models/handBackground.mjs', 'text/javascript'];
         allowed['/src/models/backgroundFrame.mjs'] = ['../../../src/models/backgroundFrame.mjs', 'text/javascript'];

@@ -1,3 +1,4 @@
+import {IdleDraw} from '../../../src/models/idleDraw.mjs';
 import {reactionGroups,reactionStyles,reactionTables,flags,cryNames,touchEvents} from './reaction-labels.js';
 
 function node(tag,text='',cls=''){
@@ -6,7 +7,7 @@ function node(tag,text='',cls=''){
 function button(text,click){
     const b=node('button',text);b.type='button';b.onclick=click;return b;
 }
-const triggers={card:'カードホバー',portrait:'立ち絵ホバー',idle:'放置',...Object.fromEntries(Object.entries(touchEvents).map(([k,v])=>[k,v.label]))};
+const triggers={card:'カードホバー',portrait:'立ち絵ホバー',idle:'待機（放置）',...Object.fromEntries(Object.entries(touchEvents).map(([k,v])=>[k,v.label]))};
 const rows=obj=>Object.entries(obj).map(([id,label])=>({id,label}));
 const label=(items,id)=>items.find(item=>item.id===id)?.label??id;
 const sourceName=r=>r.group==='GLOBAL_FLAVORS'?'共通フレーバー · 条件 '+(r.row+1):r.group==='CARD_DEFINITIONS'?'カード固有':r.group==='REACTION_TABLES'?
@@ -16,8 +17,9 @@ const sourceName=r=>r.group==='GLOBAL_FLAVORS'?'共通フレーバー · 条件 
 export function simulation(panel,edit,view,o,show){
     const initial=()=>({event:'card',battle:'normal',part:'B',target:'grunt',player:{},enemy:{},second:{},relic:{},levels:{}});
     let s=structuredClone(o.position?.scenario??initial()),selected=o.position?.selected??0,catalog,ticket=0,timer;
+    let draw=new IdleDraw();
     const inputs=node('div'),result=node('div','','rx-results'),summary=node('div','','rx-summary');
-    const reset=button('条件をリセット',()=>{s=initial();controls();change();});
+    const reset=button('条件をリセット',()=>{s=initial();draw=new IdleDraw();controls();change();});
     edit.append(inputs);view.prepend(summary);view.append(result);
     panel.location=()=>({simulate:true,scenario:structuredClone(s),selected});
     function change(){
@@ -51,7 +53,7 @@ export function simulation(panel,edit,view,o,show){
         function number(box,key,name,def=0,obj=s,min=0,max=9999){
             const field=node('label',name),input=node('input');
             input.type='number';input.min=min;input.max=max;input.value=obj[key]??def;
-            input.oninput=()=>{if(input.value!==''&&input.validity.valid){obj[key]=Number(input.value);change();}};
+            input.oninput=()=>{if(input.value!==''&&input.validity.valid){obj[key]=Number(input.value);if(key==='turn')sync();change();}};
             input.onchange=()=>{input.value=obj[key]??def;};
             field.append(input);box.append(field);
         }
@@ -86,16 +88,19 @@ export function simulation(panel,edit,view,o,show){
         number(counts,'touchCount','今回の回数',1,s,1);
         touch.append(counts);
         s.battle??='normal';s.part??='B';
-        choices(touch,'battle',rows({normal:'通常',prologue:'プロローグ'}));
+        const battle=section('戦闘区分');
+        choices(battle,'battle',rows({normal:'通常',prologue:'プロローグ'}));
         const prologue=node('div','','rx-numbers');
         number(prologue,'turn','ターン',1,s,1);
-        toggle(prologue,'tipsPending','未表示のタッチTipsあり');
+        battle.append(prologue);
+        const tips=node('div');prologue.append(tips);
+        toggle(tips,'tipsPending','未表示のタッチTipsあり');
         const part=node('div'),sigil=node('div'),otherCounts=node('div','','rx-numbers');
         choices(part,'part',catalog.parts.map(id=>({id,label:id})));
         part.append(node('small','部位間で回数を共有します。3回目からは通常の被快感処理です。'));
         number(otherCounts,'otherTouches','もう一方の累計',0);
         sigil.append(node('small','発情状態の有無で回数を別に数えます。今回と反対の状態で触れた回数も既定枠の切り替えに使います。'),otherCounts);
-        touch.append(prologue,part,sigil);
+        touch.append(part,sigil);
         const go=button('共通フレーバーの条件を編集 ↗',()=>o.goFlavor(touchEvents[s.event].entry));
         touch.append(go);
         const cards=section('手札');choices(cards,'card',catalog.cards,true);
@@ -104,7 +109,12 @@ export function simulation(panel,edit,view,o,show){
         s.previousCard??='';choices(previous,'previousCard',[{id:'',label:'なし'},...catalog.cards],true);
         const idle=section('放置条件'),idleFields=node('div','','rx-numbers');
         number(idleFields,'intensity','ベースボイス指標');
-        idle.append(idleFields,node('small',catalog.ui.idleMs/1000+'秒放置・指標 '+catalog.ui.idleIntensityBelow+' 未満で表示'));
+        const before=node('div');
+        toggle(before,'beforeConversation','3ターン目の会話終了前');
+        idle.append(before,idleFields,node('small','ターン開始時の連続絶頂系（解除済みも含む）。現在の状態とのうち強い方を使います。'));
+        s.continuous??='';
+        choices(idle,'continuous',rows({'':'なし',MultipleOrgasms:'連続絶頂',OrgasmsHell:'イキ地獄',MultipleOrgasmsTorture:'連続アクメ拷問'}));
+        idle.append(node('small','指標 '+catalog.ui.idleIntensityBelow+' 以上では通常枠を休み、専用枠は思考のみ。口が塞がっている時も思考のみです。'));
         const enemy=section('選択中の敵');choices(enemy,'target',catalog.enemies);
         const enemyStatuses=catalog.statuses.filter(i=>i.owners?.includes('enemy'));
         statuses(enemy,'enemy',enemyStatuses);
@@ -127,6 +137,8 @@ export function simulation(panel,edit,view,o,show){
         statuses(relics,'relic',catalog.relics);
         function sync(){
             touch.hidden=!Object.hasOwn(touchEvents,s.event);
+            battle.hidden=touch.hidden&&s.event!=='idle';tips.hidden=touch.hidden;
+            before.hidden=s.battle!=='prologue'||s.turn!==3;
             prologue.hidden=s.battle!=='prologue';part.hidden=s.event!=='body';sigil.hidden=s.event!=='sigil';
             cards.hidden=previous.hidden=more.hidden=s.event!=='card';idle.hidden=s.event!=='idle';other.hidden=!s.other;
             updates.forEach(fn=>fn());
@@ -137,10 +149,22 @@ export function simulation(panel,edit,view,o,show){
         const {options,target,redirected,blocked}=data;
         const header=node('strong',triggers[s.event]+'　抽選候補 '+options.length+'件');
         const card=s.event==='card'?label(catalog.cards,s.card)+'（'+(blocked?'使用不可':'使用可')+'） / ':'';
-        summary.replaceChildren(header,node('div',card+(redirected?'自動対象 → ':'対象 ')+target),
+        summary.replaceChildren(header,node('div',data.idle?'基本グループ　'+(data.idle.group||'なし'):card+(redirected?'自動対象 → ':'対象 ')+target),
             node('small',data.flags.map(key=>flags[key]??key).join(' · ')));
         result.replaceChildren();
-        if(!options.length){result.append(node('p',data.message??'指標が放置反応の上限に達しています。'));show(null);return;}
+        if(data.idle){
+            const {rest,excluded}=data.idle,seconds=catalog.ui.idleMs/1000;
+            const extras=options.filter(r=>r.idleFor).length;
+            if(options.length)result.append(node('strong','基本 '+(options.length-extras)+'件 ＋ 追加 '+extras+'件'),
+                node('small',seconds+'秒後に表示。'+(rest?seconds+'秒で消え、再び待ちます。':'同じ間隔で次の台詞へ。')+' 一巡まで重複しません。'));
+            if(data.message)result.append(node('p',data.message));
+            if(excluded.length){
+                const list=node('details');list.append(node('summary','発話制限・指標で除外　'+excluded.length+'件'));
+                for(const r of excluded)list.append(button(r.quote?.ja??r.text,()=>o.goGroup(r.group,r.entry,{row:r.row,slot:r.slot})));
+                result.append(list);
+            }
+        }
+        if(!options.length){if(!data.message||!data.idle)result.append(node('p',data.message||'候補がありません。'));show(null);return;}
         const buttons=[];
         function select(i,animate){
             selected=i;
@@ -150,14 +174,15 @@ export function simulation(panel,edit,view,o,show){
         }
         const bar=node('div','','cv-line');
         bar.append(button('▶ 抽選する',()=>{
-            const pool=options.map((_,i)=>i).filter(i=>s.event!=='idle'||options[i].text!==options[selected].text);
-            select(pool[Math.floor(Math.random()*pool.length)]??0,true);
+            select(data.idle?options.indexOf(draw.next(options)):Math.floor(Math.random()*options.length),true);
         }),node('small','本文を押すと個別に再生できます。'));
         result.append(bar);
         options.forEach((r,i)=>{
+            if(data.idle&&(i===0||!!options[i-1].idleFor!==!!r.idleFor))
+                result.append(node('strong',r.idleFor?'追加候補':'基本候補'));
             const item=node('div','','rx-result');
             const b=button('',()=>select(i,true));
-            b.append(node('small',sourceName(r)+'　'+reactionStyles[r.bubble]+' / '+(r.speech?'台詞':'思考')+(r.cry?' / '+cryNames[r.cry]:'')),node('span',r.quote?.ja??r.text));
+            b.append(node('small',(r.when?.length?r.when.map(k=>flags[k]??k).join(' ＋ ')+' · ':'')+sourceName(r)+'　'+reactionStyles[r.bubble]+' / '+(r.speech?'台詞':'思考')+(r.cry?' / '+cryNames[r.cry]:'')),node('span',r.quote?.ja??r.text));
             buttons.push(b);
             item.append(b);
             if(r.group)item.append(button('編集 ↗',()=>{

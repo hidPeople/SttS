@@ -217,12 +217,15 @@ export type ReactionBubble = 'cloud' | 'wing' | 'milk' | 'heart' | 'honey' | 'me
 export type ReactionCry = 'sharp' | 'twitch' | 'double' | 'loose' | 'lean' | 'waist';
 export type ReactionFlag = PlayerState | EnemyTrait | CardCategory | 'DesperateToCum' | 'Frustrated' | 'MultipleOrgasmsTorture'
   | 'sameCardName' | 'selfOnly' | 'orgasmCrisis'
+  | 'prologue' | 'Starvation' | 'OrgasmsHell' | 'InHeat' | 'Horny' | 'mildDesire'
+  | 'vaConnected' | 'vaInserted' | 'maleInsert' | 'defensiveInsert' | 'intrusion' | 'slimeIntrusion' | 'defensiveConnection'
   | 'edgingAddiction' | 'arousalLevel' | 'heldFull' | 'held' | 'willPeak' | 'enemyHp' | 'enemyEp' | 'selfEp' | 'hold' | 'escape' | 'charm'
   | 'energy' | 'paidAftershocks' | 'peakedThisTurn' | 'cravingLock' | 'boundLock' | 'mouthLock' | 'connectionLock' | 'arousalLock';
 export type ReactionTable = 'heldSelf' | 'idle' | 'portrait' | 'blocked' | 'exhaustion' | 'craving' | 'remedy' | 'escape' | 'focus'
   | 'damage' | 'enemyEp' | 'bothEp' | 'selfEp' | 'hold' | 'utility' | 'physiology' | 'charm';
 export type ReactionQuote = string | { en: string; ja: string; bubble?: ReactionBubble; cry?: ReactionCry | 'normal' };
 export interface ReactionRule {
+  idleFor?: string[]; // 待機時、このうちいずれかの基本グループが選ばれた場合だけ追加抽選
   pool?: string; // 同じ抽選グループの一致行をまとめる
   cry?: ReactionCry; // しっぽを付けない輪郭
   link?: LocalizedText; // 同じ枠を連結する続きの台詞

@@ -534,7 +534,7 @@ function field(n, key, context = {}, property, depth = 0) {
     if (n.callee === 'condition' && ['has', 'notHas'].includes(n.args[1]?.value)) wrap.classList.add('condition-presence');
     if (n.requiredByLogic) property = { ...property, optional: false };
     const title = element('div', undefined, 'field-label');
-    const fieldLabels = { bubble: '吹き出し', thoughtLeadMs:'本体までの待ち時間（ms）', idleMs:'放置時間（ms）', idleIntensityBelow:'放置反応の指標上限（未満）', touchMs:'タッチ表示時間（ms）', touchHeartFrom:'枠を切り替える回数', quotes:'通常候補', gagged:'口が塞がっている時', kind: '種類', target: '対象', amount: '数値', operator: '判定', relicId: 'レリック', status: '状態異常', value: '比較値', en: '英語 (en)', ja: '日本語 (ja)', text: 'テキスト文', flavors: 'フレーバー', conditions: '条件', displayNameRules: '条件付きカード名', enemyTrait: '敵の性質', enemyTraits: '敵の性質（複数）', parts: '対象部位', bodyPartStatusKinds: '状態種別', playerState: 'プレイヤー状態' };
+    const fieldLabels = { bubble: '吹き出し', thoughtLeadMs:'本体までの待ち時間（ms）', idleMs:'放置時間（ms）', idleIntensityBelow:'通常枠・発話を休む指標（以上）', idleFor:'待機時に追加する基本グループ', touchMs:'タッチ表示時間（ms）', touchHeartFrom:'枠を切り替える回数', quotes:'通常候補', gagged:'口が塞がっている時', kind: '種類', target: '対象', amount: '数値', operator: '判定', relicId: 'レリック', status: '状態異常', value: '比較値', en: '英語 (en)', ja: '日本語 (ja)', text: 'テキスト文', flavors: 'フレーバー', conditions: '条件', displayNameRules: '条件付きカード名', enemyTrait: '敵の性質', enemyTraits: '敵の性質（複数）', parts: '対象部位', bodyPartStatusKinds: '状態種別', playerState: 'プレイヤー状態' };
     const portraitLabel = declaration === 'PORTRAIT_FACTORS'
         ? ({ priority: '優先順', type: '分類', ...groupNames })[key] : undefined;
     title.append(element('span', portraitLabel ?? fieldLabels[key] ?? entryTitle(declaration,key,outlineTitle(key),catalog.refs)));

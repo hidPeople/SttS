@@ -5,7 +5,8 @@ import { REACTION_SHAPES, REACTION_UI as ui } from '../data/reactions';
 import { cardHoverPose } from '../models/cardHover';
 import { renderScale } from '../models/renderResolution';
 import type { CardInstance } from '../models/types';
-import type { Reaction } from '../models/reactions';
+import { IdleDraw } from '../models/idleDraw.mjs';
+import type { Reaction, idleReactionPool } from '../models/reactions';
 import { defeatFadeMs, defeatReactionAlpha, peakHandoffMs } from '../models/reactionLayout';
 import { reactionLayers, reactionPainter, reactionSurface } from './reactionArt';
 import { ignorePortraitHoverOcclusion } from './portraitHover';
@@ -32,7 +33,9 @@ export class BattleReactions {
   private trigger?: Trigger | 'touch' | 'peak';
   private readonly pendingPeaks: Reaction[] = [];
   private defeatFade?: number;
-  private lastText?: string;
+  private readonly idleDraw = new IdleDraw();
+  private idle?: ReturnType<typeof idleReactionPool>;
+  private idleCheck = 0;
   private target?: object;
   private suppressPortrait = false;
   private upTime = 0;
@@ -43,7 +46,8 @@ export class BattleReactions {
   private readonly bottom: number;
 
   constructor(scene: Phaser.Scene, cardHeight: number, private logRight: number,
-    private choose: (trigger: Trigger, previous?: string) => Reaction,
+    private choose: (trigger: Exclude<Trigger,'idle'>) => Reaction,
+    private getIdle: () => ReturnType<typeof idleReactionPool>,
     private touchTarget?: () => ReactionTarget, private portrait?: () => string|undefined,
     private enemyBoundary?: () => number|undefined, private japanese:()=>boolean=()=>false) {
     const x = ui.left - 90;
@@ -67,12 +71,22 @@ export class BattleReactions {
       if (this.trigger !== 'idle') return;
       event?.stopPropagation();
       this.upTime = pointer.upTime;
-      this.show('idle', this.choose('idle', this.lastText));
+      const pool = this.getIdle();
+      if (pool.options.length !== 1 || pool.options[0].text !== this.line?.text) this.advanceIdle(pool);
     });
     scene.events.once('shutdown', () => {
       this.art = undefined;
       scene.textures.remove(this.texture.key);
     });
+  }
+
+  private advanceIdle(pool: ReturnType<typeof idleReactionPool>) {
+    this.idle = pool;
+    if (pool.options.length) this.show('idle', this.idleDraw.next(pool.options));
+    else {
+      this.trigger = undefined;
+      this.timer = 0;
+    }
   }
 
   yieldToEp() {
@@ -136,7 +150,6 @@ export class BattleReactions {
     this.line=line;
     this.align(line);
     this.trigger = trigger;
-    this.lastText = line.text;
     this.timer = this.elapsed = this.exit = 0;
     this.image.setVisible(false);
   }
@@ -157,6 +170,7 @@ export class BattleReactions {
     }
     if (!portrait && this.trigger !== 'touch') this.suppressPortrait = false;
     this.timer += delta;
+    if (!enabled || card || portrait || !idleAllowed || pressed) this.idle = undefined;
     if (this.trigger === 'peak' && allowPeak) {
       // Finish independently of turn input locks, without delaying combat or defeat.
       if (this.pendingPeaks.length && this.timer >= peakHandoffMs(ui.thoughtLeadMs)) {
@@ -184,8 +198,27 @@ export class BattleReactions {
       if ((this.trigger && this.trigger !== 'idle') || !idleAllowed || pressed || portrait) {
         this.trigger = undefined;
         this.timer = 0;
-      } else if (this.timer >= ui.idleMs) {
-        this.show('idle', this.choose('idle', this.lastText));
+      } else {
+        // Check eligibility during quiet frames only, not on every render.
+        this.idleCheck -= delta;
+        if (!this.idle || this.idleCheck <= 0 || this.timer >= ui.idleMs) {
+          const previous = this.idle;
+          const pool = this.idle = this.getIdle();
+          this.idleCheck = 200;
+          const visible = this.trigger === 'idle';
+          if (!pool.options.length || (previous && !previous.options.length) ||
+              (visible && (previous?.group !== pool.group || !pool.options.some(r => r.text === this.line?.text)))) {
+            this.trigger = undefined;
+            this.timer = 0;
+          } else if (this.timer >= ui.idleMs) {
+            if (visible && (pool.rest || pool.options.length === 1)) {
+              this.trigger = undefined;
+              this.timer = 0;
+            } else if (pool.options.length === 1 && this.line?.text === pool.options[0].text && previous) {
+              this.timer = 0;
+            } else this.advanceIdle(pool);
+          }
+        }
       }
     }
     if (!this.art) return;

@@ -109,9 +109,49 @@ test('condition priorities, peak prediction, Gagged filtering, and idle threshol
     const idle={event:'idle',enemy:{IntrudedM:1}};
     assert.ok(run(idle).options.every(q=>!q.speech));
     const limit=run({},true).catalog.ui.idleIntensityBelow;
-    assert.equal(run({...idle,intensity:limit}).options.length,0);
+    assert.equal(run({...idle,intensity:limit}).options.length,7);
+    assert.equal(run({event:'idle',intensity:limit}).options.length,0);
     assert.ok(run({...idle,intensity:limit-1}).options.length);
     assert.equal(first({event:'portrait',ep:7}).row,first({event:'portrait',ep:8}).row);
+});
+
+test('idle preview follows the reviewed condition matrix and preserves links to each draft line',()=>{
+    function check(count,s={},group){
+        const {options,idle}=run({event:'idle',target:'grunt',maxEp:10,...s});
+        assert.equal(options.length,count,JSON.stringify(s)+' → '+idle.group+' '+options.length);
+        if(group)assert.equal(idle.group,group);
+        assert.equal(new Set(options.map(o=>o.text)).size,count);
+        assert.ok(options.every(o=>o.entry==='idle'&&Number.isInteger(o.slot)&&Number.isInteger(o.row)));
+        if(s.intensity>=22||s.enemy?.InsertM)assert.ok(options.every(r=>!r.speech));
+        return options;
+    }
+    const hunger={battle:'prologue',turn:3,player:{Starvation:1,ExtremeFatigue:1},intensity:22};
+    check(0,{...hunger,turn:2});
+    check(0,{...hunger,beforeConversation:true});
+    assert.equal(check(7,hunger,'飢餓').filter(o=>o.idleFor).length,3);
+    check(4,{...hunger,battle:'normal'});
+    const torture={continuous:'MultipleOrgasmsTorture',enemy:{InsertV:1},intensity:22};
+    check(9,torture,'連続アクメ拷問');
+    check(11,{...torture,enemy:{InsertV:1,InsertM:1}});
+    check(0,{...torture,player:{Fainted:1}});
+    check(0,{hp:0});
+    check(6,{continuous:'OrgasmsHell',player:{DesperateToCum:1},intensity:22},'イキ地獄');
+    check(13,{continuous:'OrgasmsHell',player:{MultipleOrgasmsTorture:1}},'連続アクメ拷問');
+    check(10,{continuous:'MultipleOrgasms'},'息も絶え絶え');
+    check(10,{player:{Aftershocks:10}},'息も絶え絶え');
+    check(8,{heldAmount:10,player:{Horny:1},intensity:22});
+    check(7,{heldAmount:5,player:{Horny:1},intensity:22});
+    check(15,{heldAmount:10,enemy:{InsertV:1},other:'slime',second:{IntrudedA:1},player:{DesperateToCum:1},intensity:22});
+    check(17,{heldAmount:5,enemy:{IntrudedA:1},player:{Frustrated:1}});
+    check(10,{heldAmount:0,armed:true,ep:9},'通常');
+    check(0,{heldAmount:0,armed:true,ep:9,intensity:22});
+    check(16,{enemy:{InsertV:1}});
+    check(10,{enemy:{InsertV:1},intensity:22});
+    check(12,{enemy:{InsertV:1,InsertM:1}});
+    check(8,{enemy:{InsertA:1},player:{InHeat:1},intensity:22});
+    check(5,{other:'ForcedOrgasmMachine',second:{InsertV:1},intensity:22});
+    check(18,{enemy:{InsertV:1},other:'slime',second:{IntrudedA:1},intensity:22});
+    check(8,{target:'slime',enemy:{IntrudedV:1},intensity:22});
 });
 
 test('portrait hover uses actual arousal levels and splits stored EP at the effective maximum',()=>{
@@ -127,7 +167,7 @@ test('portrait hover uses actual arousal levels and splits stored EP at the effe
         assert.equal(thoughts.length,n===9?2:4);
         assert.ok(thoughts.every(o=>!o.speech));
     }
-    assert.deepEqual(run({event:'idle',heldAmount:10}).options,run({event:'idle'}).options);
+    assert.equal(run({event:'idle',heldAmount:10,maxEp:10}).idle.group,'我慢値多め');
 });
 
 test('touch duration includes the entrance and freezes an unfinished pose during exit',()=>{
@@ -186,12 +226,43 @@ test('live index writes by slot in the real draft, retains untouched entries, an
     assert.equal(line.edit.start,selected.start);
     line.values={bubble:'wing',cry:'sharp'};
     const idle=get('idle').rows;
+    const all=new Set(idle.flatMap(row=>row.lines.map(l=>l.quote.ja)));
+    assert.equal(all.size,285);
+    const reached=new Set();
+    for(const status of ['', 'Starvation','ExtremeFatigue','MultipleOrgasmsTorture','OrgasmsHell',
+        'MultipleOrgasms','Horny','InHeat','Frustrated','DesperateToCum']){
+        for(const heldAmount of [0,5,10]){
+            for(const enemy of [{},{InsertM:1},{InsertV:1},{InsertV:1,InsertM:1}]){
+                for(const target of ['grunt','ForcedOrgasmMachine']){
+                    const player=status?{[status]:1}:{};
+                    if(status==='ExtremeFatigue')player.OrgasmsHell=1;
+                    const s={event:'idle',battle:'prologue',turn:3,player,target,enemy,heldAmount,maxEp:10,
+                        ...(enemy.InsertV?{other:'slime',second:{IntrudedA:1}}:{})};
+                    for(const r of run(s).options){
+                        const line=idle[r.row].lines[r.slot];
+                        assert.equal(line.quote.ja,r.quote.ja);
+                        assert.equal(line.values.bubble??line.fallback,r.bubble);
+                        assert.equal(line.values.cry,r.cry);
+                        reached.add(r.quote.ja);
+                    }
+                }
+            }
+        }
+    }
+    assert.deepEqual([...all].filter(t=>!reached.has(t)),[]);
+    const scenario={event:'idle',target:'grunt',enemy:{InsertV:1},heldAmount:10,maxEp:10};
+    const extra=run(scenario).options.find(r=>r.when?.includes('maleInsert'));
+    assert.match(idle[extra.row].label,/追加・我慢値多め/);
+    idle[extra.row].lines[extra.slot].values={bubble:'gasp',cry:'lean'};
     idle[0].lines[0].values.bubble='splash';
-    idle.unshift(idle.pop());
+    idle.unshift(idle.splice(1,1)[0]); // Moving an extra row must not change its parent.
     get('card-defend').rows[0].lines[1].values.bubble='gasp';
     const drafts=Object.fromEntries(reactionChanges(sections).map(c=>[c.target.file,c.source]));
     assert.equal(Object.keys(drafts).length,3);
     const updated=programFor(root,drafts,program);
+    const changed=reactionPreview(updated,root,{scenario}).options.find(r=>r.text===extra.text);
+    assert.equal(changed.bubble,'gasp');
+    assert.equal(changed.cry,'lean');
     const actual=reactionPreview(updated,root,{scenario:{event:'head',heldAmount:1}}).options;
     assert.equal(actual[1].bubble,'wing');
     assert.equal(actual[1].cry,'sharp');

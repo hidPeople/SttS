@@ -4,6 +4,8 @@
 
 立ち絵タッチやカードのホバー反応も扱う依頼では、`src/models/types.ts` の `BattleFlavorLine` と `ReactionCry` を参照します。台詞か思考かは本文の括弧で決まります。既存行の文章を調整するときはその行の `cry` を保ち、通常のログに輪郭は追加しません。共通反応の候補は `src/data/reactions.ts` の `REACTION_TABLES` と `src/models/types.ts` の `ReactionQuote` を参照してください。
 
+待機台詞の追加時は `src/data/reactions.ts` の `REACTION_TABLES.idle`、`src/models/types.ts` の `ReactionRule`、`src/models/reactions.ts` の `idleReactionPool` を確認します。基本グループは `pool`、組み合わせで足す候補は `idleFor` で既存のグループ名を参照します。発話制限があっても使える思考を含め、台詞ごとに枠と輪郭を選びます。
+
 ## 標準出力
 
 カード・敵行動・状態・効果等の入力オブジェクトへ貼り付ける、`flavors: { ... },` 全体を必ず出します。`lines`やイベント項目だけを単独の成果物にしません。本文は非露骨な範囲で書きます。
