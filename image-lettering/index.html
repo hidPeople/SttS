@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="session" content="__TOKEN__" />
+    <title>Lettering Studio</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 32 32">
+          <path fill="currentColor" d="M4 4Q1 4 1 9V22Q1 26 6 26H9V31L17 26H26Q31 26 31 21V9Q31 4 26 4Z" />
+          <path fill="none" stroke="#152325" stroke-width="2.8" d="M9 10V20H17M14 11H24M19 11V21" /></svg
+        >Lettering <i>Studio</i>
+      </div>
+      <button id="projects">作品を開く ▾</button><span id="saved" role="status">準備中</span>
+      <button id="save" title="今すぐ保存 (Ctrl+S)">保存</button>
+      <b class="sep"></b><button id="undo" title="元に戻す (Ctrl+Z)">↶</button
+      ><button id="redo" title="やり直す (Ctrl+Y)">↷</button>
+      <div class="push"></div>
+      <select id="lang" title="言語"></select
+      ><button id="scripts">文章 JSON</button> <button id="batch">一括編集</button
+      ><button class="primary" id="export">画像を書き出す ↗</button>
+    </header>
+    <main>
+      <aside id="library">
+        <div class="head">
+          <strong>画像</strong><span id="amount"></span>
+          <div class="push"></div>
+          <button id="add">＋ 追加</button>
+        </div>
+        <div class="pad">
+          <button class="full" id="folder">フォルダを読み込む</button>
+          <label><input type="checkbox" id="deep" checked /> サブフォルダを含む</label>
+          <input id="search" type="search" placeholder="画像名を検索" />
+          <div class="thumb-options" aria-label="サムネイル表示">
+            <button id="rawThumbs" aria-pressed="false">原画</button>
+            <button id="editedThumbs" aria-pressed="true">完成版</button>
+            <label><input type="checkbox" id="largeThumbs" />拡大</label>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" id="all" /> すべて</label>
+            <div class="push"></div>
+            <button id="alerts">要確認</button>
+          </div>
+        </div>
+        <div id="pages"></div>
+        <footer>
+          <span id="checked">0枚選択</span>
+          <div class="push"></div>
+          <button id="prevOrder">↑</button><button id="nextOrder">↓</button><button id="remove">外す</button>
+        </footer>
+      </aside>
+      <div class="divider" id="ld"></div>
+      <article>
+        <div class="bar">
+          <button id="back">‹</button><strong id="pageName">キャンバス</strong><button id="next">›</button>
+          <div class="push"></div>
+          <button id="fit">全体</button><button id="minus">−</button><output id="zoom">100%</output
+          ><button id="plus">＋</button>
+        </div>
+        <div id="viewport">
+          <div id="paper" hidden>
+            <canvas id="base"></canvas><canvas id="letters"></canvas
+            ><svg xmlns="http://www.w3.org/2000/svg" id="guides"></svg>
+          </div>
+          <div id="empty">
+            <svg width="168" height="120" viewBox="0 0 168 120">
+              <g transform="rotate(-9 62 69)" stroke="#90a1ca" stroke-width="2.2" fill="#242b3c">
+                <rect x="15" y="30" width="103" height="74" rx="10" />
+                <circle cx="40" cy="52" r="8" />
+                <path d="M17 92L49 70 65 81 91 59 116 83" />
+              </g>
+              <path
+                d="M83 12H134Q154 12 154 34V48Q154 66 137 66H110L94 80V66H83Q68 66 68 50V29Q68 12 83 12"
+                fill="#8de5c1"
+              />
+              <path stroke="#1b3132" stroke-width="5" stroke-linecap="round" d="M88 34H133M88 46H118" />
+            </svg>
+            <h2>画像をここにドロップ</h2>
+            <p>フォルダごと追加できます。原画像は変更しません。</p>
+            <div class="row">
+              <button id="sample">サンプルで試す</button><button class="primary" id="pick">画像を選択</button>
+            </div>
+            <small>PNG ・ JPEG ・ WebP ・ AVIF ・ BMP</small>
+          </div>
+        </div>
+        <div id="warnings"></div>
+        <footer>
+          <span id="size"></span>
+          <div class="push"></div>
+          <label><input type="checkbox" id="show" checked /> 吹き出し</label
+          ><label><input type="checkbox" id="guide" checked /> ガイド</label
+          ><button id="compare" title="押している間、加工前を表示">原画比較 Space</button>
+        </footer>
+      </article>
+      <div class="divider" id="rd"></div>
+      <aside id="inspector">
+        <nav id="tabs"></nav>
+        <div id="controls"></div>
+      </aside>
+    </main>
+    <dialog id="modal">
+      <form id="form">
+        <div id="dialogBody"></div>
+        <div id="error" role="alert"></div>
+        <div class="row end">
+          <button type="button" id="cancel">閉じる</button
+          ><button class="primary" type="submit" id="ok">決定</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <div id="busy" hidden>
+      <div>
+        <progress></progress>
+        <p></p>
+      </div>
+    </div>
+    <div id="drop" hidden>画像・フォントを作品に追加</div>
+    <input id="files" type="file" hidden multiple /><input id="dirs" type="file" webkitdirectory multiple hidden />
+    <script type="module" src="/src/app.mjs"></script>
+  </body>
+</html>
