@@ -4,11 +4,13 @@
 
 生成した制作資料は `docs/outputs/` にまとめています。[立ち絵制作表](outputs/portrait-planning-01a07e92/立ち絵制作表.xlsx)
 
+本体の設定を変更する場合は、データ編集ツールの[戦闘の吹き出し](manual/editor.md#戦闘の吹き出し)と[吹き出しルール・配置](manual/editor.md#吹き出しルールと吹き出し配置)を使います。以下のHTMLと振り分け表は比較用に残した資料です。
+
 [吹き出し研究室](outputs/reaction-rule-lab.html) では、[前回のレビュー](outputs/reaction-cry-review.md) と被快感・絶頂の自動振り分け案を比較できます。HTMLをブラウザで直接開けます。ゲーム本体への書き込みはありません。口上の追加後は `node tools/reaction-lab/build.mjs` で資料を再生成します。未評価の行は採点から除きます。
 
 [吹き出しの戦闘再生](outputs/reaction-playback.html) は本体に取り込んだ設定で表示方法を比べます。右の「隣で再生」で自動配置Ⅰ・Ⅱを並べ、プロローグの立ち絵に合わせて大きさや位置、残し方を調整できます。「一括から再生」で立ち絵の背面へ回る場面も試せます。従来案はレガシーA～Cから選択できます。音声は初期状態ではオフです。研究室と同じコマンドで両ページを更新します。
 
-[被快感・絶頂の演じ分け案](outputs/reaction-acting-plan.md) と [既存283件の振り分け表](outputs/reaction-acting-lines.md) で、状態ごとの候補と採用条件を確認できます。
+[被快感・絶頂の演じ分け案](outputs/reaction-acting-plan.md) と [当時の283件の振り分け表](outputs/reaction-acting-lines.md) は、状態ごとの候補と採用条件を検討したときの記録です。
 
 ## ユーザーズマニュアル
 
@@ -49,11 +51,11 @@
 | [ユーザー設定設計](user-settings-design-ja.md) | 端末設定の保存・検証、進捗セーブとの分離、配布先の保存アダプター |
 | [音声設計](audio-design-ja.md) | 選曲・ループ・音量・非アクティブ休止・exe出力境界 |
 | [ベースボイスの設計・更新手順](voice-intensity-catalog-ja.md) ／ [試聴カタログ](outputs/voice-intensity-proposal.html) | 状態やゲージの重み、音源の指数、変更前後の試聴、採用時の旧版保存 |
-| [ランセーブ設計](run-save-design-ja.md) | 100枠の進捗セーブ、画面別スナップショット、ロードと戦闘再開 |
+| [ランセーブ設計](run-save-design-ja.md) | 通常・敗北各100枠の進捗セーブ、画面別スナップショット、ロードと戦闘再開 |
 | [UI描画設計](ui-style-ja.md) | クレヨン、Tips、表示レイヤ、演出 |
 | [データ編集ツール設計](data-editor-design-ja.md) | スキーマ抽出、ソース編集、適用トランザクション |
 
-[未実装・拡張候補](data-driven-todo-ja.md) と [完了記録](data-driven-done-archive-ja.md) は仕様書ではありません。完了記録の過去の記述を現在の設定方法として使用しないでください。
+[未実装・拡張候補](data-driven-todo-ja.md) と [完了記録](archive/data-driven-completed.md) は仕様書ではありません。完了記録の過去の記述を現在の設定方法として使用しないでください。
 
 [フレーバーテキストのレビュー完了記録](archive/flavor-review-2026-10-16.txt)には、2026年10月18日までの修正・現状維持の合意と検証結果を保存しています。
 

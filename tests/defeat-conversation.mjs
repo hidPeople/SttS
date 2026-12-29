@@ -25,6 +25,13 @@ test('every regular enemy resolves to its own playable Extra event; event-only e
   }
 });
 
+test('the generic defeat stays playable as a fallback but is excluded from Extra and its unlock-all list', () => {
+  const fallback = normalDefeatConversation(encounter(), false);
+  assert.equal(fallback, 'defeatDefault');
+  assert.ok(CONVERSATIONS[fallback].length > 0);
+  assert.ok(!galleryEvents().some(event => event.conversationId === fallback));
+});
+
 test('highest surviving threat wins regardless of order; ties honor formation order', () => {
   const grunt = enemy('grunt'), slime = enemy('slime'), dead = enemy('slimeColony', true);
   for (const group of [[grunt, slime, dead], [dead, slime, grunt]]) {

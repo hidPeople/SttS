@@ -474,7 +474,7 @@ export const CONVERSATION_EVENTS: Record<string, ConversationEventMetadata> = {
       'キャパ越えのアクメ地獄で脳みそが壊れてしまった。身体が常に快感を欲している。'),
     defeatStatuses: [{ effect: 'Horny', stacks: 1, defeatMark: true }],
   },
-  defeatDefault: { title: l('Defeat', '敗北'), category: 'normal', gallery: true, thumbnail: 'background/Prison.png' },
+  defeatDefault: { title: l('Defeat', '敗北'), category: 'normal', gallery: false, thumbnail: 'background/Prison.png' },
 };
 
 /** Add cause → dialogue ID entries here as defeat variants are introduced. */
