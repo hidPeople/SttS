@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スライムの水音 ｜ 低さとこもりの聴き比べ</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff5f5;color:#163c49;font:14px/1.45 "Yu Gothic UI",Meiryo,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:8px;border:1px solid #cadadb;background:white;padding:7px 12px;font-weight:600}
+button:hover,button:focus-visible{border-color:#148679;background:#f1fffc}
+button[aria-pressed=true]{background:#126965;border-color:#126965;color:white}
+input{accent-color:#208e84}label,.bar,header,nav,.between{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.between{justify-content:space-between}
+header{background:#133948;color:white;padding:16px 2vw}
+header button{color:#17434b}header small{color:#acd7d4}
+h1,h2,p{margin:0}h1{font-size:21px}h2{font-size:17px}
+main{padding:0 2vw 40px}
+#head{position:sticky;z-index:3;top:0;background:#eff5f5;padding-top:10px}
+nav button,.bar button{font-size:13px;padding:6px 10px}
+nav{overflow:auto;flex-wrap:nowrap;padding-bottom:7px}
+nav button{white-space:nowrap}
+input[type=search]{min-width:120px;width:200px;padding:6px 10px;border:1px solid #bed1d1;border-radius:7px}
+#playing{font-size:13px;color:#016562;font-weight:600}
+#count,small{font-size:12px;color:#57727b}
+.grid{display:grid;grid-template-columns:minmax(170px,1.12fr) repeat(4,minmax(0,1fr));gap:8px}
+.columns{padding:9px 0 6px;align-items:center;border-bottom:1px solid #cbdddd}
+.columns b{font-size:15px;color:var(--ink)}
+.columns small{display:block}
+.group{margin:14px 0 6px;display:flex;align-items:center;gap:10px}
+.group::after{content:'';height:1px;background:#cfdddd;flex:1}
+.row{padding:5px;margin:0 -5px;border-radius:12px}
+.row.active{background:#cde8e5}
+.name{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.name button{font-size:12px;padding:6px 7px;white-space:nowrap}
+.name b{font-size:14px;display:block}
+.c0{--ink:#566e82;--bg:#e6edf3}
+.c1{--ink:#1761a0;--bg:#dbedff}
+.c2{--ink:#057266;--bg:#d5f6ed}
+.c3{--ink:#70489c;--bg:#f2e5ff}
+.cell{display:flex;align-items:stretch;background:white;border-radius:10px;border:1px solid #d1dfe1;overflow:hidden}
+.cell:hover,.cell.live{border-color:var(--ink);background:var(--bg)}
+.cell.live{box-shadow:0 0 0 1px var(--ink)}
+.cell button{border:0;background:transparent}
+.cell .play{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:9px;color:var(--ink)}
+.play svg{height:36px;width:100%;min-width:0;opacity:.84}
+.cell .star{color:#7c919a;font-size:19px;padding:3px 7px}
+.cell .star[aria-pressed=true]{color:#ac6300;background:#fff2c4}
+.cell .star:hover{background:#fff6da}
+#warning{color:#9d320f}
+dialog{width:min(95vw,660px);border:none;border-radius:14px;color:#163c49}
+dialog::backdrop{background:#0f293bb0}
+textarea{display:block;width:100%;height:50vh;margin:14px 0;padding:10px;border-color:#ccdadc}
+@media(max-width:820px){.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.name{grid-column:1/-1;padding:0 4px}.columns>div:first-child,.columns small,.guide{display:none}.columns b{font-size:12px}.name b{display:inline;margin-right:10px}.cell .play{gap:4px;padding:6px}.cell .star{padding:2px 4px}.row{margin:0}.play svg{height:27px}}
+</style>
+<header>
+  <div><h1>スライムの水音　低さとこもり</h1><small>元音 48 ＋ 新作 144　／　同じ行はすべて同じ長さ・同じタイミング</small></div>
+  <div class="bar"><label>試聴音量<input id="volume" type="range" value="55" min="0" max="100"><output id="level">55%</output></label><button id="share">候補をコピー</button></div>
+</header>
+<main>
+  <div id="head">
+    <nav id="groups" aria-label="用途を絞り込む"></nav>
+    <div class="between">
+      <div class="bar">
+        <input type="search" id="search" placeholder="音名・用途を検索" aria-label="音名・用途を検索">
+        <button id="only" aria-pressed="false">★ 0</button>
+        <label><input type="checkbox" id="ab">元音と続けて再生</label>
+        <span id="count"></span>
+      </div>
+      <div class="bar"><span id="playing" role="status"></span><button id="stop">■ 停止</button></div>
+    </div>
+    <p id="warning" role="alert"></p>
+    <div class="grid columns">
+      <div><b>音名</b><small class="guide">↑↓ で移動　Esc で停止</small></div>
+      <div class="c0"><b>0　元音</b><small>前回の水音</small></div>
+      <div class="c1"><b>1　低め</b><small>飛沫を残して低く</small></div>
+      <div class="c2"><b>2　こもり</b><small>膜越しの柔らかい響き</small></div>
+      <div class="c3"><b>3　低め＋こもり</b><small>水の奥で沈む響き</small></div>
+    </div>
+  </div>
+  <div id="list"></div>
+</main>
+<dialog id="summary">
+  <div class="between"><h2>★を付けた候補</h2><button id="close">閉じる</button></div>
+  <textarea id="result" readonly aria-label="選択した音源"></textarea>
+  <div class="between"><span id="hint"></span><button id="copy">コピー</button></div>
+</dialog>
+<script>
+'use strict';
+const {modes,rows}=/*AUDIO*/;
+const $=id=>document.getElementById(id);
+const key='stts.water-depth.v1';
+let group='',only=false,visible=[],selected,active,ctx,master,serial=0,sources=[],frame;
+const picks=new Set(),cache=new Map();
+try{for(const id of JSON.parse(localStorage.getItem(key)||'[]'))picks.add(id)}catch{}
+function button(label,fn){
+  const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b;
+}
+function pressed(b,state){b.setAttribute('aria-pressed',String(state))}
+function stop(){
+  serial++;
+  cancelAnimationFrame(frame);
+  for(const s of sources)s.stop();
+  sources=[];
+  active?.classList.remove('live');active=null;
+  $('playing').textContent='';
+}
+function decoded(take){
+  if(!cache.has(take.code)){
+    const bytes=Uint8Array.from(atob(take.src),c=>c.charCodeAt(0));
+    cache.set(take.code,ctx.decodeAudioData(bytes.buffer).catch(e=>{cache.delete(take.code);throw e}));
+  }
+  return cache.get(take.code);
+}
+function select(row){
+  if(selected)$(selected.key)?.classList.remove('active');
+  selected=row;
+  if(row)$(row.key).classList.add('active');
+}
+async function play(row,index){
+  stop();select(row);
+  const ticket=serial;
+  const sequence=index===undefined?[0,1,2,3]:index && $('ab').checked?[0,index]:[index];
+  try{
+    if(!ctx){
+      ctx=new AudioContext();master=ctx.createGain();
+      master.gain.value=$('volume').value/100;master.connect(ctx.destination);
+    }
+    await ctx.resume();
+    const tracks=await Promise.all(sequence.map(i=>decoded(row.audio[i])));
+    if(ticket!==serial)return;
+    let at=ctx.currentTime+.018;
+    const schedule=tracks.map((track,j)=>{
+      const start=at,end=start+track.duration;
+      const s=ctx.createBufferSource();s.buffer=track;s.connect(master);s.start(start);sources.push(s);
+      at=end+.24;
+      return {start,end,i:sequence[j]};
+    });
+    function tick(){
+      if(ticket!==serial)return;
+      const now=ctx.currentTime;
+      if(now>=schedule.at(-1).end){stop();return}
+      const item=schedule.find(s=>s.start<=now && now<s.end);
+      const cell=item && $(row.audio[item.i].code);
+      if(active!==cell){
+        active?.classList.remove('live');active=cell;
+        active?.classList.add('live');
+        $('playing').textContent=item?row.title+' ／ '+modes[item.i].name:'';
+      }
+      frame=requestAnimationFrame(tick);
+    }
+    tick();
+  }catch(e){if(ticket===serial){stop();$('warning').textContent='再生できませんでした。'+e.message}}
+}
+function count(){
+  $('only').textContent='★ '+picks.size+' 件';pressed($('only'),only);
+  $('count').textContent=visible.length+' / '+rows.length+' 行';
+}
+function render(){
+  stop();
+  $('groups').replaceChildren(...['',...new Set(rows.map(r=>r.group))].map(g=>{
+    const b=button(g||'すべて',()=>{group=g;render();window.scrollTo(0,0)});pressed(b,g===group);return b;
+  }));
+  const query=$('search').value.trim().toLowerCase();
+  visible=rows.filter(r=>(!group||r.group===group) && (r.title+r.group+r.key).toLowerCase().includes(query)
+    && (!only||r.audio.some(t=>picks.has(t.code))));
+  const list=$('list');list.replaceChildren();
+  if(!visible.length)list.textContent='該当する音がありません。絞り込みを変更してください。';
+  let last;
+  for(const row of visible){
+    if(last!==row.group){
+      const h=document.createElement('h2');h.textContent=row.group;h.className='group';list.append(h);last=row.group;
+    }
+    const div=document.createElement('div');div.className='grid row';div.id=row.key;
+    const name=document.createElement('div');name.className='name';
+    const title=document.createElement('div');
+    title.innerHTML='<b>'+row.title+'</b><small>'+row.key.at(-1)+'　'+row.ms+' ms</small>';
+    name.append(title,button('▶ 4音',()=>play(row)));div.append(name);
+    row.audio.forEach((take,i)=>{
+      const cell=document.createElement('div');cell.id=take.code;cell.className='cell c'+i;
+      const label=row.title+' ／ '+modes[i].name;
+      const b=button('▶',()=>play(row,i));b.className='play';b.title=label;b.setAttribute('aria-label',label+'を再生');
+      const path=take.wave.map((v,k)=>'M'+(2*k+1)+' '+(101-v)+'v'+(v*2)).join('');
+      b.innerHTML+='<svg aria-hidden="true" viewBox="0 0 144 202" preserveAspectRatio="none"><path d="'+path+'" stroke="currentColor" stroke-width="1.4"/></svg>';
+      const star=button('',()=>{
+        if(picks.has(take.code))picks.delete(take.code);else picks.add(take.code);
+        try{localStorage.setItem(key,JSON.stringify([...picks]))}catch{$('warning').textContent='保存できません。閉じる前に候補をコピーしてください。'}
+        if(only&&!row.audio.some(t=>picks.has(t.code)))render();else{update();count()}
+      });
+      function update(){star.textContent=picks.has(take.code)?'★':'☆';pressed(star,picks.has(take.code))}
+      star.className='star';star.setAttribute('aria-label',label+'を候補にする');update();
+      cell.append(b,star);div.append(cell);
+    });
+    list.append(div);
+  }
+  select(visible.includes(selected)?selected:visible[0]);count();
+}
+$('volume').oninput=e=>{
+  $('level').textContent=e.target.value+'%';
+  if(master)master.gain.setTargetAtTime(e.target.value/100,ctx.currentTime,.008);
+};
+$('only').onclick=()=>{only=!only;render();window.scrollTo(0,0)};
+$('search').oninput=render;
+$('stop').onclick=stop;
+$('share').onclick=()=>{
+  $('result').value=rows.flatMap(r=>r.audio.flatMap((t,i)=>picks.has(t.code)?[r.group+' '+r.key.at(-1)+'　'+r.title+' ／ '+modes[i].name]:[])).join('\n');
+  $('hint').textContent=picks.size+'件を選択中';$('copy').disabled=!picks.size;$('summary').showModal();
+};
+$('close').onclick=()=>$('summary').close();
+$('copy').onclick=async()=>{
+  $('result').select();
+  try{await navigator.clipboard.writeText($('result').value);$('hint').textContent='コピーしました。'}
+  catch{$('hint').textContent='Ctrl+C でコピーしてください。'}
+};
+document.addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||$('summary').open)return;
+  if(e.key==='Escape'){stop();return}
+  if(e.target.matches('input,textarea')||!selected)return;
+  if(/^[0-3]$/.test(e.key))play(selected,Number(e.key));
+  if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+    e.preventDefault();stop();
+    const i=visible.indexOf(selected)+(e.key==='ArrowUp'?-1:1);
+    if(!visible[i])return;
+    select(visible[i]);
+    const box=$(selected.key).getBoundingClientRect(),top=$('head').getBoundingClientRect().bottom;
+    if(box.top<top)window.scrollBy(0,box.top-top-8);
+    else if(box.bottom>innerHeight)window.scrollBy(0,box.bottom-innerHeight+8);
+  }
+});
+render();
+</script>
+</html>

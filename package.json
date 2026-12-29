@@ -1,0 +1,30 @@
+{
+  "name": "stts-battle-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=4 \"tests/*.mjs\" \"tools/data-editor/tests/*.test.mjs\" \"tools/ui-competition/*.test.mjs\"",
+    "pretest": "npm run voice:catalog -- --check",
+    "test:battle-browser": "node scripts/test-battle-browser.mjs",
+    "test:editor": "node --test --test-concurrency=4 \"tools/data-editor/tests/*.test.mjs\"",
+    "dev": "vite --host 127.0.0.1",
+    "voice:catalog": "node scripts/sync-base-voice-catalog.mjs",
+    "predev": "npm run voice:catalog",
+    "prebuild": "npm run voice:catalog",
+    "build": "tsc && vite build",
+    "release:windows": "node scripts/release-windows.mjs",
+    "gallery-thumbnails": "node tools/generate-gallery-thumbnails.mjs",
+    "gallery-thumbnails:check": "node tools/generate-gallery-thumbnails.mjs --check"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.12.5",
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.6",
+    "sharp": "^0.35.5",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

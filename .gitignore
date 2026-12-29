@@ -178,3 +178,24 @@ static/thumbnails/*
 
 # VS Code settings:
 *.code-workspace
+
+# Node / Vite
+node_modules/
+
+# Local game media. Bundled UI artwork and fonts stay versioned.
+/assets/image/
+/assets/bgm/
+/assets/sprite/
+/assets/voice/
+/assets/se/
+/docs/outputs/voice-cooldown/
+/docs/outputs/voice-cooldown.html
+
+# Windows release outputs and Tauri build cache
+/windows-releases/
+/src-tauri/target/
+/src-tauri/gen/
+
+
+# Codex
+.codex-work

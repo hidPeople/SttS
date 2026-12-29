@@ -1,0 +1,14 @@
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #111315;
+  font-family: var(--game-font, Arial, "Yu Gothic", sans-serif);
+}
+
+canvas {
+  display: block;
+}

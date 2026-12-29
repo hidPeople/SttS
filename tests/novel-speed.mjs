@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import ts from 'typescript';
+import EventEmitter from 'eventemitter3';
+test('battle skip consumes only the active primary click and Ctrl only ends voice waits',async()=>{
+ const source=fs.readFileSync('src/ui/presentationSkip.ts','utf8').replace(/^import .*$/gm,'').replaceAll('export class','class');
+ const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
+ let ctrl=false, allowed=false, finished=0, removed=0;
+ const [Skip,Playback]=new Function('isControlKeyHeld',js+';return [PresentationSkip,PeakPlayback];')(()=>ctrl);
+ const canvas=new EventTarget(),scene={events:new EventEmitter(),game:{canvas,scene:{getScenes:()=>[scene]}},
+   time:{delayedCall:()=>({remove(){removed++;}})}};
+ const click=button=>canvas.dispatchEvent(Object.assign(new Event('pointerdown',{cancelable:true}),{button}));
+ const phase=new Skip(scene,()=>allowed,false);
+ const tween=Object.assign(new EventEmitter(),{complete(){finished++;this.emit('complete');}});
+ phase.track(tween);
+ const waiting=phase.wait(90);
+ ctrl=true;scene.events.emit('preupdate');
+ assert.equal(click(0),true);
+ allowed=true;assert.equal(click(2),true);
+ assert.equal(phase.skipped,false);
+ assert.equal(click(0),false);
+ await waiting;
+ assert.equal(finished,1);assert.equal(removed,1);
+ assert.equal(click(0),true);
+ assert.equal(new Skip(scene,()=>true,true).skipped,true);
+ ctrl=false;
+ const tail=new Skip(scene,()=>true,true);
+ tail.track(tween);tween.complete();
+ ctrl=true;scene.events.emit('preupdate');
+ assert.equal(tail.skipped,true);assert.equal(finished,2);
+ assert.equal(scene.events.listenerCount('preupdate'),0);
+ const hit=new Playback((voice=false,listen=true)=>new Skip(scene,()=>allowed,voice,listen));
+ hit.enter(false,false);
+ assert.equal(hit.phase(true).skipped,true); // Ctrl does not count as a click.
+ ctrl=false;
+ const first=hit.phase();
+ assert.equal(click(0),false);assert.equal(first.skipped,true);assert.equal(hit.single,false);
+ hit.enter(false,false);
+ assert.equal(click(0),false);assert.equal(hit.single,true); // Between two phases.
+ hit.enter(false,true);
+ assert.equal(hit.full,true);assert.equal(hit.single,false);
+ assert.equal(click(0),false);assert.equal(hit.single,true);
+ hit.enter(true,false);
+ const batch=hit.phase();
+ assert.equal(click(0),false);assert.equal(batch.skipped,true);
+ assert.equal(hit.finished,true);assert.equal(hit.phase().skipped,true);
+ hit.close();
+ assert.equal(click(0),true);
+ new Skip(scene,()=>true,false);
+ scene.events.emit('shutdown');assert.equal(click(0),true);
+});
+
+test('button skip and Ctrl share 2x speed without stacking and release cleanly',()=>{
+ const source=fs.readFileSync('src/ui/gameSpeed.ts','utf8').replace(/export /g,'');
+ const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.ESNext}}).outputText.replace('export {};','');
+ const win=new EventTarget(),doc=new EventTarget();
+ const {installGameSpeed,setSceneFastForward,isControlKeyHeld}=new Function('window','document',js+';return {installGameSpeed,setSceneFastForward,isControlKeyHeld};')(win,doc);
+ const scene={tweens:{timeScale:1},events:new EventEmitter()},deltas=[];
+ const game={events:new EventEmitter(),scene:{getScenes:()=>[scene],update:(_time,delta)=>deltas.push(delta)}};
+ const original=game.scene.update;installGameSpeed(game);
+ game.scene.update(0,10);assert.equal(deltas.at(-1),10);
+ setSceneFastForward(scene,true);game.scene.update(0,10);assert.equal(deltas.at(-1),20);assert.equal(scene.tweens.timeScale,2);
+ const key=new Event('keydown');Object.assign(key,{key:'Control',code:'ControlLeft'});win.dispatchEvent(key);
+ assert.equal(isControlKeyHeld(['ControlLeft','ControlRight']),true);
+ assert.equal(isControlKeyHeld(['ControlRight']),false);
+ game.scene.update(0,10);assert.equal(deltas.at(-1),20);assert.equal(scene.tweens.timeScale,2);
+ setSceneFastForward(scene,false);win.dispatchEvent(new Event('blur'));game.scene.update(0,10);assert.equal(deltas.at(-1),10);assert.equal(scene.tweens.timeScale,1);
+ assert.equal(isControlKeyHeld(['ControlLeft','ControlRight']),false);
+ win.dispatchEvent(key);scene.events.emit('shutdown');assert.equal(isControlKeyHeld(['ControlLeft']),true);
+ game.events.emit('destroy');assert.equal(game.scene.update,original);
+ assert.equal(isControlKeyHeld(['ControlLeft']),false);
+});

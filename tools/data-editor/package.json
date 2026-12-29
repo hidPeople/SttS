@@ -1,0 +1,6 @@
+{
+  "name": "stts-data-editor",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node launch.mjs", "test": "npm --prefix ../.. run test:editor" }
+}

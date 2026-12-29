@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {promptCatalog,applyPrompts} from '../illustration-prompts.mjs';
+import {changedStarts} from '../draft-pages.mjs';
+import {mediaItems} from '../public/media-picker.js';
+test('inserting a page does not mark following unchanged pages; nested literal changes reach the owner',()=>{
+    const a="const data={ id:[{p:1},{p:2}] };", b=a.replace('{p:1}','{p:0},{p:1}');
+    const marked=changedStarts('demo.ts',a,b);
+    assert.ok(marked.includes(b.indexOf('{p:0}')));
+    assert.ok(!marked.includes(b.indexOf('{p:2}')));
+    const changed=a.replace('p:2','p:3');
+    assert.ok(changedStarts('demo.ts',a,changed).includes(a.indexOf('{p:2}')));
+    assert.deepEqual(changedStarts('demo.ts',a,a),[]);
+});
+test('Markdown patch preserves unrelated lines and CRLF, groups new stills, rejects stale edits',()=>{
+    const doc='## 通常カード\r\n保護\r\n## 通常イベントスチル\r\n\r\n## 追加用の雛形\r\n末尾';
+    const targets=['a','b'].map(id=>({name:'タイトル',section:'通常イベントスチル',id:'scene',file:'event/'+id+'.png'}));
+    const c=promptCatalog(doc,targets);
+    const patch={revision:c.revision,changes:Object.fromEntries(c.rows.map(r=>[r.key,'例文']))};
+    const text=applyPrompts(doc,c,patch);
+    assert.equal(text.match(/### タイトル/g).length,1);assert.ok(text.endsWith('末尾'));
+    assert.ok(text.includes('保護\r\n'));assert.doesNotMatch(text,/(?<!\r)\n/);
+    const next=promptCatalog(text,targets);
+    assert.equal(next.rows.length,2);assert.ok(next.rows.every(r=>!r.missing));
+    assert.throws(()=>applyPrompts(text,next,patch),/外部/);
+    const edit=body=>applyPrompts(text,next,{revision:next.revision,changes:{[next.rows[0].key]:body}});
+    assert.equal(edit('編集'),text.replace('例文','編集'));
+    assert.throws(()=>edit('\x60\x60\x60'),/コード枠/);
+});
+test('media selector resolves indexed choices, portrait identifiers and BGM while leaving ordinary fields alone',()=>{
+    const c={refs:{characterSprites:[{key:'p',assetFile:'p.png'}],soundEffects:[{key:'a'},{key:'b'}]},assets:[],imageFiles:[],bgmFiles:['Song.mp3']};
+    const options=(label,...keys)=>mediaItems({getAttribute:()=>label,dataset:{},options:keys.map((key,i)=>({value:String(i),dataset:{key}}))},c);
+    assert.equal(options('BGM','Song')[0].file,'Song.mp3');
+    assert.equal(options('','p')[0].file,'character/p.png');
+    assert.equal(options('','a','b')[0].type,'effect');
+    assert.equal(options('cardId','a','b','c','d'),undefined);
+    c.refs.effectSprites=[{key:'a',assetFile:'strike.png'}];
+    assert.equal(options('attackAttribute','a','b')[0].file,'strike.png');
+    assert.equal(options('','player','enemy'),undefined);
+});

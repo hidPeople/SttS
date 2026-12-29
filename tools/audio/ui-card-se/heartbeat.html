@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鼓動の聴き比べ</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#16151c;color:#f8f0ef;font:15px/1.6 system-ui,"Yu Gothic UI",sans-serif}
+main{width:min(1080px,94%);margin:3vh auto}
+header,.bar,.tabs,.volume,.transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.bar{justify-content:space-between}
+h1{font-size:clamp(24px,4vw,34px);margin:0;letter-spacing:.05em}
+p,small{color:#b9b4bf;margin:6px 0 20px}small{font-size:13px}
+button{border:1px solid #504853;border-radius:9px;background:#29252f;color:inherit;cursor:pointer;font:inherit;padding:8px 16px}
+button:hover,button:focus-visible{border-color:#f8aec3;background:#39303d}
+[aria-pressed=true],#all{background:#ffbed0;color:#351b28;border-color:#ffbed0;font-weight:700}
+#all:hover{background:#ffd3df}
+input{accent-color:#f7b0c8;width:110px}
+.bar{margin:16px 0}
+.take{display:grid;align-items:center;text-align:left;gap:8px;width:100%}
+.take.playing{border-color:#f6b0c8;background:#392834;box-shadow:inset 4px 0 #f6b0c8}
+.take b{background:#413542;color:#ffcada;border-radius:50%;height:40px;width:40px;display:grid;place-items:center;font-size:18px}
+canvas{width:100%;height:52px;display:block}
+.icon{color:#ffbed0}
+#status{color:#ffdca8;font-size:14px}
+.matrix{display:grid;grid-template-columns:minmax(180px,1.14fr) repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 16px}
+.matrix button{padding:9px 12px;min-width:0}
+.matrix button strong,.matrix button small{display:block;margin:0}
+.matrix .series{background:#211f28;border-color:#443d4e;text-align:left}
+.matrix .series:hover{background:#37303c;border-color:#ffbed0}
+.series strong{color:#ffcada}
+.matrix .column{text-align:center}
+.matrix .column strong{color:#ffdca8}
+.matrix .take{grid-template-columns:46px minmax(0,1fr) 16px;gap:10px}
+.matrix .take canvas{height:46px;min-width:0}
+.matrix .take b{font-size:14px;height:30px;width:46px;border-radius:6px}
+.matrix .base{background:#232631;border-color:#65708c}
+.matrix .base b{background:#38425d;color:#dce4ff}
+.matrix .take.playing{background:#48323e;border-color:#ffbed0}
+.matrix .take:hover{border-color:#ffbed0}
+@media(max-width:930px){
+.matrix .take{display:flex;flex-direction:column;justify-content:center;gap:3px}
+.matrix .take canvas{height:32px}.matrix .icon{display:none}
+}
+@media(max-width:740px){
+.matrix{grid-template-columns:1.55fr repeat(3,minmax(0,1fr));gap:4px}
+.matrix button{font-size:12px;padding:6px 3px}
+.matrix .take{display:flex;flex-direction:column;justify-content:center;gap:3px}
+.matrix .take canvas{height:29px}.matrix .icon{display:none}
+.matrix .series small{font-size:11px;line-height:1.35}
+.matrix .take b{height:22px;width:40px;font-size:12px}
+}
+</style>
+<main>
+<header><h1>D++　心音の重なり</h1><label class="volume">試聴音量 <input id="volume" type="range" min="0" max="100" value="55"><output id="pct">55%</output></label></header>
+<p>青い行のD案が本体の音です。縦に聴くと心音の重なり、横に聴くと二拍の間隔を比較できます。</p>
+<div class="bar">
+<div class="tabs" role="group" aria-label="再生モード">
+<button aria-pressed="true">淫紋タッチ ×1.65</button><button aria-pressed="false">鼓動の余韻</button><button aria-pressed="false">沈む鼓動</button>
+</div>
+<div class="transport"><button id="all">▶ 180msで5案を聴く</button><button id="pair">▶ 基準とDを聴く</button><button id="stop">■ 停止</button></div>
+</div>
+<div class="matrix" id="matrix"></div>
+<div class="bar"><span id="status" role="status">見出しの ▶ で行・列を順番に再生します。</span><small>0 で基準　1〜4 で A〜D　↑↓ 音色　←→ 間隔　Esc 停止</small></div>
+<small>「基準とDを聴く」のDは、最後に選んだ案に切り替わります。波形は冒頭の350msです。縦線が二拍目の開始位置です。</small>
+</main>
+<script>
+const {rate,takes,tails,grid,gaps}=/*DATA*/;
+const $=id=>document.getElementById(id),tabs=[...document.querySelectorAll('.tabs button')];
+const rows=[],labels=['基準','A','B','C','D'];
+let selected=[0,1],candidate=4;
+let mode=0,ctx,master,source,timer,version=0;
+const key=()=>mode===2?'black':'sigil';
+function volume(){
+  $('pct').textContent=$('volume').value+'%';
+  if(master)master.gain.value=Number($('volume').value)/100*(mode===0?1.65:1);
+}
+function stop(){
+  version++;clearTimeout(timer);
+  if(source){source.onended=null;source.stop();source=null}
+  rows.forEach(r=>r.button.classList.remove('playing'));
+  $('status').textContent='停止中';
+}
+function showWave(row){
+  const {canvas,i,base}=row,g=canvas.getContext('2d'),pcm=takes[i][key()];
+  const w=canvas.width,h=canvas.height,step=rate*.35/w;
+  g.clearRect(0,0,w,h);
+  g.fillStyle='#665765';g.fillRect(0,h/2,w,1);
+  for(let x=0;x<w;x++){
+    let m=0;
+    for(let j=Math.floor(x*step);j<(x+1)*step;j++)m=Math.max(m,Math.abs(pcm[j]));
+    g.fillStyle=x<290/350*w?(base?'#b4c6f5':'#f3a6c1'):'#968897';
+    g.fillRect(x,h/2-m*h*.92,1,2*m*h*.92);
+  }
+  g.fillStyle='#ffda96';g.fillRect(takes[i].gap/350*w,0,2,h);
+}
+function launch(sequence){
+  stop();
+  const id=version;
+  if(!ctx){ctx=new AudioContext();master=ctx.createGain();master.connect(ctx.destination)}
+  volume();
+  ctx.resume().then(()=>{
+    if(id!==version)return;
+    const play=n=>{
+      if(id!==version)return;
+      const {button,i,label,position}=sequence[n];
+      const t=takes[i];
+      selected=position;
+      if(position[0])candidate=position[0];
+      $('all').textContent='▶ '+t.gap+'msで5案を聴く';
+      $('pair').textContent='▶ 基準と'+labels[candidate]+'を聴く';
+      const data=t[key()],b=ctx.createBuffer(1,data.length,rate);
+      b.copyToChannel(data,0);source=ctx.createBufferSource();source.buffer=b;source.connect(master);
+      button.classList.add('playing');
+      $('status').textContent='再生中　'+label+'　'+t.name+'　'+t.gap+' ms';
+      source.onended=()=>{
+        if(id!==version)return;
+        button.classList.remove('playing');source=null;
+        if(n+1<sequence.length)timer=setTimeout(()=>play(n+1),1350-1000*b.duration);
+        else $('status').textContent='再生終了　'+t.name;
+      };
+      source.start();
+    };
+    play(0);
+  }).catch(()=>{$('status').textContent='音声を開始できませんでした。もう一度押してください。'});
+}
+const decode=data=>Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+for(const k of ['sigil','black']){
+  const tail=decode(tails[k]);
+  for(const t of takes){
+    const head=decode(t[k]),bytes=new Uint8Array(head.length+tail.length);
+    bytes.set(head);bytes.set(tail,head.length);
+    const view=new DataView(bytes.buffer);
+    t[k]=Float32Array.from({length:bytes.length/2},(_,j)=>view.getInt16(2*j,true)/32768);
+  }
+}
+function cell(i,label,position){
+  const t=takes[i],button=document.createElement('button'),base=position[0]===4;
+  button.className='take'+(base?' base':'');
+  button.setAttribute('aria-label',label+' '+t.name+' '+t.gap+'ms');
+  button.innerHTML='<b>'+label+'</b><canvas width="800" height="120"></canvas><span class="icon">▶</span>';
+  const row={i,label,button,position,base,canvas:button.querySelector('canvas')};
+  button.onclick=()=>launch([row]);
+  rows.push(row);showWave(row);
+  $('matrix').append(button);
+  return row;
+}
+function series(name,detail,action,column=false){
+  const button=document.createElement('button');
+  button.className='series'+(column?' column':'');
+  button.innerHTML='<strong>▶ '+name+'</strong><small>'+detail+'</small>';
+  button.onclick=action;$('matrix').append(button);
+}
+series('全'+grid.flat().length+'案','上の行から順に',()=>launch(matrix.flat()));
+gaps.forEach((ms,c)=>series(ms+' ms','基準＋4案',()=>launch(matrix.map(row=>row[c])),true));
+const matrix=grid.map((row,r)=>{
+  const t=takes[row[0]];
+  series(labels[r]+'　'+t.name,t.detail,()=>launch(matrix[r]));
+  return row.map((i,c)=>cell(i,labels[r],[r,c]));
+});
+
+tabs.forEach((tab,i)=>tab.onclick=()=>{
+  stop();mode=i;tabs.forEach((btn,j)=>btn.setAttribute('aria-pressed',String(j===i)));
+  rows.forEach(showWave);$('status').textContent=tab.textContent;
+});
+$('volume').oninput=volume;$('all').onclick=()=>launch(matrix.map(row=>row[selected[1]]));$('stop').onclick=stop;
+$('pair').onclick=()=>launch([matrix[0][selected[1]],matrix[candidate][selected[1]]]);
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
+  if(e.key==='Escape')stop();
+  if(/^[0-4]$/.test(e.key))launch([matrix[Number(e.key)][selected[1]]]);
+  if(e.target===$('volume'))return;
+  const delta={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];
+  if(delta){
+    e.preventDefault();
+    const [r,c]=selected;
+    launch([matrix[(r+delta[0]+matrix.length)%matrix.length][(c+delta[1]+gaps.length)%gaps.length]]);
+  }
+});
+</script>
+</html>
