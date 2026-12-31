@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { GAME_FONT } from '../ui/fonts';
 import { RibbonHud } from '../ui/ribbonHud';
+import { HoverTooltip } from '../ui/hoverTooltip';
+import { vitalTip } from '../ui/vitalTips';
 import { TipPanel } from '../ui/tipPanel';
 import { createDataIcon } from '../ui/dataIcon';
 import { RELIC_HUD_LAYOUT as R, PLAYER_STATUS_HUD_LAYOUT as S, ICON_HUD_LAYOUT as I } from '../data/ui';
@@ -22,18 +24,25 @@ export function mapHud(scene:Phaser.Scene,effects:MapEffects){
     consumptionBonus:(status:StatusEffect)=>relicStatusConsumptionBonus(p,status),
   });
   const tooltip=new TipPanel(scene,context).setDepth(6500);
+  const hover=new HoverTooltip(scene,()=>tooltip.hide(),()=>tooltip);
   const icons=scene.add.container().setDepth(10);
   const tip=(icon:Phaser.GameObjects.GameObject,text:()=>string,x:number,y:number)=>{
-    icon.on('pointerover',()=>{tooltip.show(text());tooltip.place(x,y+22);});
-    icon.on('pointerout',()=>tooltip.hide());
+    hover.bind(icon,()=>{tooltip.show(text());tooltip.place(x,y+22);});
   };
-  const bar=(y:number,color:number)=>scene.add.rectangle(28,y,190,16,color).setOrigin(0,.5).setAlpha(0);
+  const bar=(y:number,color:number)=>scene.add.rectangle(28,y,190,16,color,0).setOrigin(0,.5).setInteractive({useHandCursor:true});
   const fill=(y:number,color:number)=>new Phaser.GameObjects.Rectangle(scene,28,y,190,16,color).setOrigin(0,.5);
   const hpBg=bar(52,0x17351f),hpFill=fill(52,0x39b769);
   const epBg=bar(79,0x3a1730),epFill=fill(79,0xf14694),epReserveFill=fill(79,0x98345c);
   const text=(y:number)=>scene.add.text(123,y,'',{fontFamily:GAME_FONT,fontSize:15,fontStyle:'bold',stroke:'#25152a',strokeThickness:3}).setOrigin(.5).setDepth(6);
   const hp=text(52),ep=text(79);
-  text(25).setText(localize(p.definition.name));
+  const name=text(25);
+  const bars={hpBg,epBg,hasEp:true};
+  for(const [kind,hit] of [['hp',hpBg],['ep',epBg]] as const){
+    hover.bind(hit,()=>{
+      tooltip.show(vitalTip(p,kind,p.effectiveMaxEp,effects.run.playerEpReserveValue));
+      tooltip.place(hit.x,hit.y+14);
+    });
+  }
   const setEp=(v:number,max:number)=>{
     epFill.setScale(v/max,1);
     epReserveFill.setScale(effects.run.playerEpReserveValue/max,1);
@@ -44,13 +53,14 @@ export function mapHud(scene:Phaser.Scene,effects:MapEffects){
   setEp(p.ep,p.effectiveMaxEp);
   const ribbon=new RibbonHud(scene,{hpBg,hpFill,epBg,epFill,epReserveFill},true);
   const refresh=()=>{
+    name.setText(localize(p.definition.name));
     hpFill.setScale(p.hp/p.maxHp,1);
     hpFill.setFillStyle(p.hp<p.maxHp/3?0xd94a56:0x39b769);
     ribbon.setVitals(p.hp,p.maxHp,0,false,false);
     hp.setText('HP  '+p.hp+' / '+p.maxHp);
     setEp(p.ep,p.effectiveMaxEp);
     icons.removeAll(true);
-    tooltip.hide();
+    hover.refreshVisible();
     const grid=relicGrid(R,I.gap);
     p.relicIds.forEach((id,i)=>{
       const def=RELIC_DEFINITIONS[id],pos=grid.offset(i);
@@ -61,9 +71,9 @@ export function mapHud(scene:Phaser.Scene,effects:MapEffects){
     [...p.statuses].forEach(([id,stacks],i)=>{
       const {group,icon}=createDataIcon(scene,'Status',id,STATUS_DESCRIPTIONS[id],S.iconSize,{stacks,defeatMark:hasDefeatMark(id,effects.run)});
       icons.add(group.setPosition(S.x+(i%I.statusColumns)*(S.iconSize+I.gap),S.y+Math.floor(i/I.statusColumns)*(S.iconSize+I.statusRowGap)));
-      tip(icon,()=>cardTermDescription(id,false,undefined,'player'),group.x,group.y);
+      tip(icon,()=>cardTermDescription(id,context().carryBlock,undefined,'player',context().consumptionBonus),group.x,group.y);
     });
   };
   refresh();
-  return {ribbon,refresh,setEp,tooltip,epFill,context};
+  return {ribbon,refresh,setEp,tooltip,epFill,context,hover,bars};
 }

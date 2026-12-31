@@ -7,6 +7,7 @@ import {createServer} from 'vite';
 const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
 const {onBackdropClick,onPrimaryClick,emitPrimaryClick,installPointerBack,pointerActionHandled,markPointerActionHandled}=await server.ssrLoadModule('/src/ui/pointerActions.ts');
 const {menuScope,openMenuPage,closeMenuPage}=await server.ssrLoadModule('/src/ui/menuPage.ts');
+const {openRunHelp}=await server.ssrLoadModule('/src/ui/runHelp.ts');
 const {openMenuConfirmation}=await server.ssrLoadModule('/src/ui/menuConfirmation.ts');
 await server.close();
 
@@ -53,7 +54,7 @@ function sceneClass(name) {
  const cls=source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text===name);
  const methods=cls.members.filter(n=>['goBack','isModalOpen','showConfirmDialog','showHelpPage'].includes(n.name?.getText(source))).map(n=>n.getText(source)).join('\n');
  const code=ts.transpileModule(`class Harness {${methods}}`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
- const deps={playSe:()=>{},emitPrimaryClick,openMenuConfirmation,openMenuPage,closeMenuPage,onPrimaryClick,
+ const deps={playSe:()=>{},isNavigationInProgress:()=>false,openRunHelp,emitPrimaryClick,openMenuConfirmation,openMenuPage,closeMenuPage,onPrimaryClick,
   GAME_FONT:'',SETTINGS_STATE:{language:'ja'},TURN_START_EP_RECOVERY:1,TURN_START_DRAW_COUNT:5,
   cardTermDescription:()=>'',RUN_STATE:{relicIds:[]}};
  return new Function(...Object.keys(deps),code+';return Harness;')(...Object.values(deps));
@@ -74,7 +75,7 @@ test('Escape and right-click back follow the modal cancel action before closing 
 
 
 test('help and confirmations preserve settings and restore its input scope on every back path',()=>{
- for(const name of ['BattleScene','RewardScene','DefeatEventScene']){
+ for(const name of ['BattleScene','RewardScene','DefeatEventScene','MapScene']){
   const Harness=sceneClass(name),h=new Harness(),actions=[];
   const control=()=>Object.assign(new EventEmitter(),{
    setInteractive(){return this;},setStrokeStyle(){return this;},setOrigin(){return this;},
@@ -84,7 +85,7 @@ test('help and confirmations preserve settings and restore its input scope on ev
   h.modalOverlay=menu;
   h.uiText=en=>en;
   h.centerStyle=h.centerTextStyle=()=>({});
-  h.player={relicIds:[]};
+  h.player={relicIds:[]};h.effects={player:h.player};h.hideModal=()=>actions.push('close settings');
   h.modalBack=()=>actions.push('close settings');
   h.add={rectangle:control,text:control,container:()=>Object.assign(new EventEmitter(),{
    children:[],add(children){this.children.push(...[children].flat());},

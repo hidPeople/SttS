@@ -13,7 +13,7 @@ import type { ReactionBubble } from '../models/types';
 import { logical } from '../models/renderResolution';
 import { edgingRule, isRubCard, recordEdging, type EdgingProgress } from '../models/edging';
 import { heldEpTotal, resizeHeldEp, holdExcess, releasedEp, HOLD_PULSE_MS, type EpHold, type EpPortion } from '../models/epHold';
-import { closeMenuPage, openMenuPage } from '../ui/menuPage';
+import { closeMenuPage } from '../ui/menuPage';
 import { openMenuConfirmation } from '../ui/menuConfirmation';
 import { isNavigationInProgress, startScreen } from '../ui/navigation';
 import { playTurnRewind, retryWithRewind } from '../ui/turnRewind';
@@ -25,7 +25,9 @@ import { passiveCardEpBonus } from '../models/passiveEffects';
 import { STATUS_TIP_COLOR, TipPanel } from '../ui/tipPanel';
 import { BattleLogPaper } from '../ui/battleLogPaper';
 import { battleBgm } from '../models/bgm';
-import { openAudioSettings } from '../ui/audioSettings';
+import { populateRunSettings, runMenuButton } from '../ui/runSettings';
+import { openRunHelp } from '../ui/runHelp';
+import { vitalTip } from '../ui/vitalTips';
 import { BGM } from '../platform/bgm';
 import { ComboRelics, connectedTargets, connectedParts, canRepeatSequence, canCopyCard, targetOccupancyFailure, type ComboEvent, type ComboAction } from '../models/comboRules';
 import { CardTacticsOverlay, type InspectionPose } from '../ui/cardTactics';
@@ -120,7 +122,7 @@ import { preloadSprites, ensureSprites, createSpriteAnimations, playSpriteEffect
 import { peakJoinChance, resolveQuoteReaction, QUOTE_REACTION_EVENT, rankOfHit } from '../models/quoteReaction';
 import { actingPool, epQuoteValues, holdApproachPool, holdApproachRole, quoteRole } from '../models/quoteActing';
 import { globalFlavorEntries } from '../data/flavorCatalog';
-import { PLAYER_DEFINITION, PLAYER_PORTRAIT, TURN_START_DRAW_COUNT, TURN_START_EP_RECOVERY } from '../data/player';
+import { PLAYER_DEFINITION, PLAYER_PORTRAIT, TURN_START_DRAW_COUNT } from '../data/player';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { chainStatusToApply, fatalChainPeak, nextChainStatus, OrgasmPresentation } from '../models/orgasmPresentation';
 import { idleOrgasmRelicApplications, relicEpDamageTakenMultiplier, relicTextReplacements, isOrgasmIntervalDue, relicStatusConsumptionBonus } from '../models/relicRules';
@@ -135,7 +137,7 @@ import { Deck } from '../models/Deck';
 import { enemyBottomLift, enemyDisplayScale, enemyRestLeft, enemySlot } from '../models/enemyLayout';
 import { resolveEnemySpriteKey } from '../models/enemySprites';
 import { localizeGameText as localize } from '../models/gameText';
-import { SETTINGS_STATE, text as l, toggleLanguage, type Language, type LocalizedText } from '../models/localization';
+import { SETTINGS_STATE, text as l, type Language, type LocalizedText } from '../models/localization';
 import { RUN_STATE, previousEncounter, currentEncounterThreat, resetRunState, saveRunVitals, setCurrentEncounterEnemyIds, type SavedBattleLogEntry } from '../models/RunState';
 import { hasDefeatMark, defeatMarkTip } from '../models/defeat';
 import { snapshotRunState, restoreRunState, sensitivityLevelForProgress } from '../models/RunState';
@@ -4341,29 +4343,10 @@ export class BattleScene extends Phaser.Scene {
 
   private showBarTooltip(owner: 'player' | 'enemy', bar: 'hp' | 'ep', x: number, y: number, enemy?: Enemy): void {
     const combatant = owner === 'player' ? this.player : enemy ?? this.enemy;
-    const isJapanese = SETTINGS_STATE.language === 'ja';
-    const ownerName = owner === 'player'
-      ? this.uiText('Player', 'プレイヤー')
-      : this.combatantDisplayName(combatant);
-    const name = `${ownerName} ${bar === 'hp' ? 'HP' : 'EP'}`;
     const maxEp = owner === 'player' ? this.playerEffectiveMaxEp() : combatant.maxEp;
-    const value = bar === 'hp' ? `${combatant.hp}/${combatant.maxHp}` : `${combatant.ep}/${maxEp}`;
-    const step = Math.max(1, Math.floor(maxEp * 0.1));
-    const tips = bar === 'hp'
-      ? this.uiText('Health. Damage reduces HP. At 0 HP, you are defeated.', '体力。ダメージを受けると減少し、HPが0になると倒れる。')
-      : owner === 'player' ? this.uiText(
-        `Pleasure. Stimulation raises EP. Pleasure -${TURN_START_EP_RECOVERY} at turn start. At maximum EP, you reach orgasm. Each orgasm raises the Pleasure floor by ${step}.`,
-        `快感値。快感を受けると上昇し、毎ターン開始時に-${TURN_START_EP_RECOVERY}される。上限に達するとイってしまう。イく度に下限が+${step}上昇する。`)
-        : this.uiText('Pleasure. Stimulation raises EP. At maximum EP, this enemy reaches orgasm.', '快感値。快感を受けると上昇し、上限に達するとイってしまう。');
-    const reserve = owner === 'player' && bar === 'ep'
-      ? `\n${isJapanese ? '快感値下限' : 'Pleasure floor'}: ${this.playerEpReserveValue}/${this.playerEffectiveMaxEp()}`
-      : '';
-    const orgasms = owner === 'player' && bar === 'ep'
-      ? `\n${isJapanese ? '絶頂回数' : 'Orgasms'}: ${this.player.orgasmCount}`
-      : '';
-
+    const name = owner === 'enemy' ? this.combatantDisplayName(combatant) : undefined;
     this.clearStatusTooltipSource();
-    this.showStatusTooltipText(`${name}: ${value}${reserve}${orgasms}\n${tips}`, x, y);
+    this.showStatusTooltipText(vitalTip(combatant, bar, maxEp, this.playerEpReserveValue, name), x, y);
   }
 
   private createEnergyHud(): void {
@@ -4452,59 +4435,28 @@ export class BattleScene extends Phaser.Scene {
     this.modalBack = () => this.hideModal();
     this.hidePileOverlay();
     this.modalOverlay.removeAll(true);
-    const shade = this.createMenuShade(0.55);
-    onPrimaryClick(shade, () => { playSe('back'); this.hideModal(); });
-    const panel = this.add.rectangle(640, 360, 500, 610, 0x242a33, 0.98);
-    panel.setStrokeStyle(3, 0x758195, 0.9);
-    panel.setInteractive();
-    onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
-    const title = this.add.text(640, 86, this.uiText('Settings', '設定'), {
-      fontFamily: GAME_FONT,
-      fontSize: '30px',
-      fontStyle: 'bold',
-      color: '#f8fafc',
+    const buttons = populateRunSettings(this.modalOverlay, {
+      shade: this.createMenuShade(0.55),
+      stats: createPortraitMenuStats(this, this.playerBody, this.playerArea, () => this.currentPortraitId,
+        this.player, part => this.currentPlayerSensitivityLevel(part), PORTRAIT_SCREEN_REGION, SETTINGS_STATE.language === 'ja'),
+      close: () => this.hideModal(),
+      refreshLanguage: () => { this.refreshLocalizedText(); this.showSettingsMenu(); },
+      saves: saveMenuActions(this, () => this.hideModal(), () => this.showSettingsMenu()),
+      saveReady: this.canCaptureBattleSave(),
+      restart: {
+        enabled: this.hasBattleAutoSave(),
+        action: () => this.showConfirmDialog(
+          l('Restart battle from the beginning?', '戦闘をはじめからやり直します。よろしいですか？'),
+          () => this.restartBattle()),
+      },
+      help: () => this.showHelpPage(),
+      returnToTitle: () => this.showConfirmDialog(l('Return to title?', 'タイトルに戻ります。よろしいですか？'), () => this.returnToTitle()),
     });
-    title.setOrigin(0.5);
-
-    const language = this.createModalButton(640, 148, 360, 42, this.languageButtonText(), () => {
-      toggleLanguage();
-      this.refreshLocalizedText();
-      this.showSettingsMenu();
-    });
-    const saveReady = this.canCaptureBattleSave();
-    const saves = saveMenuActions(this, () => this.hideModal(), () => this.showSettingsMenu());
-    const save = this.createModalButton(640, 198, 360, 42, this.uiText('Save', 'セーブ'), saves.save, saveReady);
-    const saveQuit = this.createModalButton(640, 248, 360, 42, this.uiText('Save and Quit', 'セーブして終了'), saves.saveQuit, saveReady);
-    this.saveMenuButtons = [save, saveQuit];
-    const load = this.createModalButton(640, 298, 360, 42, this.uiText('Load', 'ロード'), saves.load);
-    const restart = this.createModalButton(640, 348, 360, 42, this.uiText('Restart Battle', '戦闘をはじめからやり直す'), () => {
-      this.showConfirmDialog(
-        l('Restart battle from the beginning?', '戦闘をはじめからやり直します。よろしいですか？'),
-        () => this.restartBattle(),
-      );
-    }, this.hasBattleAutoSave());
-    this.restartMenuButton = restart;
-    const help = this.createModalButton(640, 398, 360, 42, this.uiText('Help', 'ヘルプ'), () => this.showHelpPage());
-    const audio = this.createModalButton(640, 448, 360, 42, this.uiText('Audio & Display', '音量・画面設定'), () => openAudioSettings(this.modalOverlay));
-    const titleButton = this.createModalButton(640, 498, 360, 42, this.uiText('Return to Title', 'タイトルに戻る'), () => {
-      this.showConfirmDialog(
-        l('Return to title?', 'タイトルに戻ります。よろしいですか？'),
-        () => this.returnToTitle(),
-      );
-    });
-    const close = this.createModalButton(640, 560, 180, 38, this.uiText('Close', '閉じる'), () => this.hideModal(), true, 'back');
-
-    const stats = createPortraitMenuStats(this, this.playerBody, this.playerArea, () => this.currentPortraitId,
-      this.player, part => this.currentPlayerSensitivityLevel(part), PORTRAIT_SCREEN_REGION, SETTINGS_STATE.language === 'ja');
-    this.modalOverlay.add([shade, stats, panel, title, language, save, saveQuit, load, restart, help, audio, titleButton, close]);
+    this.saveMenuButtons = buttons.saves;
+    this.restartMenuButton = buttons.restart;
     // DEBUG_MODE_START
     appendDebugSettingsButtons(this, this.modalOverlay);
     // DEBUG_MODE_END
-    this.modalOverlay.setVisible(true);
-  }
-
-  private languageButtonText(): string {
-    return SETTINGS_STATE.language === 'ja' ? 'Language / 表示言語: 日本語' : 'Language / 表示言語: English';
   }
 
   private uiText(en: string, ja: string): string {
@@ -4512,7 +4464,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private showConfirmDialog(message: LocalizedText, onConfirm: () => void): void {
-    openMenuConfirmation(this.modalOverlay, message, onConfirm, this.createModalButton.bind(this));
+    openMenuConfirmation(this.modalOverlay, message, onConfirm, this.createModalButton);
   }
 
   private refreshLocalizedText(): void {
@@ -4532,106 +4484,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private showHelpPage(): void {
-    openMenuPage(this.modalOverlay, (page, close) => {
-      const panel = this.add.rectangle(640, 360, 820, 560, 0x242a33, 0.98);
-      panel.setStrokeStyle(3, 0x758195, 0.9);
-      panel.setInteractive();
-      onPrimaryClick(panel, (pointer: Phaser.Input.Pointer) => pointer.event?.stopPropagation());
-      const title = this.add.text(640, 115, this.uiText('Help', 'ヘルプ'), {
-        fontFamily: GAME_FONT,
-        fontSize: '32px',
-        fontStyle: 'bold',
-        color: '#f8fafc',
-      });
-      title.setOrigin(0.5);
-
-      const helpText = this.add.text(
-        275,
-        160,
-        SETTINGS_STATE.language === 'ja'
-          ? [
-              'プレイヤーHP：体力。0になると敗北する。',
-              `プレイヤーEP：快感値。通常はターン開始時に-${TURN_START_EP_RECOVERY}。最大値に達すると絶頂し、絶頂余韻が付く。`,
-              'エナジー：カード使用に消費する。コスト0のカードはエナジー0でも使用できる。',
-              cardTermDescription('block', this.player.relicIds.includes('livingClothes'), 'ja'),
-              '',
-              '敵HP：敵の体力。全ての敵HPを0にすると勝利。',
-              '敵EP：快感値。最大値に達するとイかせることができる。',
-              'バフ/デバフ：同じ状態はスタック可能。発動時に1スタック消費されるものがある。',
-              cardTermDescription('Charm', false, 'ja'),
-              cardTermDescription('Aftershocks', false, 'ja', undefined, status => relicStatusConsumptionBonus(this.player, status)),
-              '',
-              `山札：通常はターン開始時に${TURN_START_DRAW_COUNT}枚引く。山札が空になると、捨て札をシャッフルして山札に戻す。`,
-            ]
-          : [
-              'Player HP: Your health. If it reaches 0, you lose.',
-              `Player EP normally drops by ${TURN_START_EP_RECOVERY} at turn start. Reaching maximum EP causes an orgasm and applies Orgasm Aftershocks.`,
-              'Energy: Spent to play cards. Cards with cost 0 can be played with 0 energy.',
-              cardTermDescription('block', this.player.relicIds.includes('livingClothes'), 'en'),
-              '',
-              'Enemy HP: Enemy health. If all enemies reach 0 HP, you win.',
-              'Enemy EP: Enemy Pleasure. If it reaches max, orgasm effects trigger.',
-              'Buffs/Debuffs: The same status can stack. One stack may be consumed when that status takes effect.',
-              cardTermDescription('Charm', false, 'en'),
-              cardTermDescription('Aftershocks', false, 'en', undefined, status => relicStatusConsumptionBonus(this.player, status)),
-              '',
-              `Draw pile: Normally, you draw ${TURN_START_DRAW_COUNT} cards at turn start. When the draw pile runs out, shuffle the discard pile back in.`,
-            ],
-        {
-          fontFamily: GAME_FONT,
-          fontSize: '18px',
-          color: '#e5edf7',
-          wordWrap: { width: 730, useAdvancedWrap: true },
-          lineSpacing: 7,
-        },
-      );
-
-      const back = this.createModalButton(640, 610, 220, 42, this.uiText('Back', '戻る'), close, true, 'back');
-      page.add([panel, title, helpText, back]);
-    });
+    openRunHelp(this.modalOverlay, this.player, this.createModalButton);
   }
 
-  private createModalButton(
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    labelText: string,
-    onClick: () => void,
-    enabled = true,
-    sound: 'confirm' | 'back' = 'confirm',
-  ): Phaser.GameObjects.Container {
-    const button = this.add.container(x, y);
-    const bg = new CrayonPatch(this, 0, 0, width, height, enabled ? CRAYON_COLORS.button : 0x383e48, 1, { surface: 'button' });
-    bg.setStrokeStyle(2, 0x9ba8ba, enabled ? 0.9 : 0.4);
-    const label = this.add.text(0, 0, labelText, {
-      fontFamily: GAME_FONT,
-      fontSize: '18px',
-      fontStyle: 'bold',
-      color: enabled ? '#f8fafc' : '#747d89',
-    });
-    label.setOrigin(0.5);
-    bg.setInteractive({ useHandCursor: true });
-    bg.on('pointerover', () => { if (enabled) bg.setHoverColor(CRAYON_COLORS.hover); });
-    bg.on('pointerout', () => bg.setHoverColor());
-    onButtonClick(bg, (pointer: Phaser.Input.Pointer) => {
-      pointer.event?.stopPropagation();
-      onClick();
-    }, sound, () => enabled);
-    KeyboardNavigation.for(this).register(bg, { group: 'buttons', enabled: () => enabled });
-    if (!enabled) bg.disableInteractive();
-    button.setData('setEnabled', (next: boolean) => {
-      if (enabled === next || !bg.active) return;
-      enabled = next;
-      bg.setHoverColor();
-      bg.setFillStyle(enabled ? CRAYON_COLORS.button : 0x383e48);
-      bg.setStrokeStyle(2, 0x9ba8ba, enabled ? 0.9 : 0.4);
-      label.setColor(enabled ? '#f8fafc' : '#747d89');
-      if (enabled) bg.setInteractive({ useHandCursor: true }); else bg.disableInteractive();
-    });
-    button.add([bg, label]);
-    return button;
-  }
+  private createModalButton = runMenuButton.bind(null, this);
 
   public currentPlayerPortraitId(): string | undefined { return this.currentPortraitId; }
 

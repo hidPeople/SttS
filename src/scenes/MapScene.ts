@@ -13,7 +13,7 @@ import { RUN_STATE as run, snapshotRunState, previousEncounter, setCurrentEncoun
 import { RUN_SAVES } from '../models/runSaves';
 import { reportStorageError } from '../models/storageErrors';
 import { logical } from '../models/renderResolution';
-import { localize, SETTINGS_STATE, toggleLanguage } from '../models/localization';
+import { localize, SETTINGS_STATE, text as l, type LocalizedText } from '../models/localization';
 import { here, resolveTile, gate, leaveSide, newJourney, advance, mapConfig, projection, mainBoss, type Journey } from '../map/run';
 import { visible } from '../map/graph.mjs';
 import { MapEffects, type Rise } from '../map/effects';
@@ -25,20 +25,22 @@ import { playSe } from '../platform/soundEffects';
 import { populatePileBrowser } from '../ui/pileBrowser';
 import { ConversationWindow } from '../ui/conversation';
 import { preloadConversationGraphite } from '../ui/conversationGraphite';
-import { HoverTooltip } from '../ui/hoverTooltip';
 import { localizeGameText } from '../models/gameText';
 import { relatedTip, relatedTipCards } from '../models/tipTerms';
 import { GAME_FONT } from '../ui/fonts';
 import { CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
 import { isControlKeyHeld } from '../ui/gameSpeed';
 import { KeyboardNavigation } from '../ui/keyboardNavigation';
-import { installPointerBack, onButtonClick, pointerActionHandled } from '../ui/pointerActions';
+import { emitPrimaryClick, installPointerBack, onBackdropClick, onButtonClick, pointerActionHandled } from '../ui/pointerActions';
 import { isNavigationInProgress, startScreen } from '../ui/navigation';
-import { openAudioSettings } from '../ui/audioSettings';
+import { settingsButton } from '../ui/menuButton';
+import { populateRunSettings, runMenuButton } from '../ui/runSettings';
+import { openRunHelp } from '../ui/runHelp';
+import { openMenuConfirmation } from '../ui/menuConfirmation';
 import { closeMenuPage } from '../ui/menuPage';
 import { captureSavePreview } from '../ui/savePreview';
 // DEBUG_MODE_START
-import { appendMapDebugButtons, shouldSkipMapBattle } from '../debug/debugMode';
+import { appendMapDebugButtons, installMapDebugBarControls, shouldSkipMapBattle } from '../debug/debugMode';
 // DEBUG_MODE_END
 import { saveMenuActions } from './SaveLoadScene';
 
@@ -60,11 +62,12 @@ export class MapScene extends Phaser.Scene {
   private hud!:ReturnType<typeof mapHud>;
   private voice!:BattleVoice;
   private panel!:Group;
-  private menu!:Group;
+  private modalOverlay!:Group;
   private tools!:Group;
   private busy=true;
   private dialogue=false;
-  private deckHover!:HoverTooltip;
+  private settingsButtonBg?:CrayonPatch;
+  private boardConfig!:ReturnType<typeof mapConfig>;
   private back?:()=>void;
   private revision=0;
   private get stage(){return MAP_STAGES[run.stage];}
@@ -85,12 +88,12 @@ export class MapScene extends Phaser.Scene {
     this.effects=new MapEffects(run,this.rise);
     if(fresh)this.effects.timing(T.MapStageStart);
     this.voice=new BattleVoice(()=>this.effects.voiceFacts());
-    this.board=theatre(this.game.canvas,sheet,this.route,mapConfig(this.stage),MAP_CUES,MAP_DISPLAY,isControlKeyHeld);
+    this.boardConfig=mapConfig(this.stage);
+    this.board=theatre(this.game.canvas,sheet,this.route,this.boardConfig,MAP_CUES,MAP_DISPLAY,isControlKeyHeld);
     this.hud=mapHud(this,this.effects);
-    this.deckHover=new HoverTooltip(this,()=>this.hud.tooltip.hide(),()=>this.hud.tooltip);
     this.panel=this.add.container().setDepth(100);
     this.tools=this.add.container().setDepth(500);
-    this.menu=this.add.container().setDepth(7000).setVisible(false);
+    this.modalOverlay=this.add.container().setDepth(7000).setVisible(false);
     this.bindInput();
     this.events.once('shutdown',RUN_SAVES.setCaptureProvider(()=>this.capture()));
     this.events.once('shutdown',()=>{this.revision++;this.voice.dispose();this.board.destroy();});
@@ -142,7 +145,10 @@ export class MapScene extends Phaser.Scene {
     else if(j.phase==='event')this.eventChoice();
     else if(j.phase==='clear')this.choices(ui('踏破しました！','Stage clear!'),[[ui('タイトルへ','Title'),()=>startScreen(this,'TitleScene',{})]]);
     else this.rest();
-    this.button(this.tools,1220,28,102,ui('設定','Settings'),()=>this.settings());
+    const settings=settingsButton(this,ui('設定','Settings'),()=>this.showSettingsMenu(),'settings',
+      ()=>!this.busy&&!this.modalOverlay.visible);
+    this.settingsButtonBg=settings.bg;
+    this.tools.add(settings.root);
     if(auto){
       const rev=++this.revision,save=this.capture();
       void captureSavePreview(this).then(image=>{
@@ -153,19 +159,18 @@ export class MapScene extends Phaser.Scene {
   private lock(){
     this.busy=true;this.back=undefined;
     this.panel.removeAll(true);this.tools.removeAll(true);
-    this.hud.tooltip.hide();
+    this.hud.hover.cancel();
   }
   private bindInput(){
-    const free=()=>!this.busy&&!this.menu.visible&&!this.panel.length&&this.j.phase==='move'&&!isNavigationInProgress(this.game);
-    const back=()=>{
-      if(this.busy||isNavigationInProgress(this.game))return;
-      if(this.menu.visible){if(!closeMenuPage(this.menu))this.closeSettings();return;}
-      if(this.back){this.back();return;}
-      if(this.board.survey.active){this.board.survey.close();return;}
-      this.settings();
-    };
-    installPointerBack(this,()=>{if(this.dialogue)return false;back();return true;});
-    KeyboardNavigation.for(this).configure({scope:()=>this.menu.visible?this.menu:this.back?this.panel:undefined,escape:back});
+    const free=()=>!this.busy&&!this.modalOverlay.visible&&!this.panel.length&&this.j.phase==='move'&&!isNavigationInProgress(this.game);
+    // DEBUG_MODE_START
+    installMapDebugBarControls(this,this.effects,this.hud.bars,()=>!free(),this.hud.refresh);
+    // DEBUG_MODE_END
+    installPointerBack(this,()=>{if(this.dialogue)return false;this.goBack();return true;});
+    KeyboardNavigation.for(this).configure({
+      scope:()=>this.modalOverlay.visible?this.modalOverlay:this.back?this.panel:undefined,
+      escape:()=>this.goBack(),
+    });
     this.input.keyboard?.on('keydown',(e:KeyboardEvent)=>{
       if(!free()||e.repeat||!/^([123])$/.test(e.key))return;
       const edge=here(this.j).edges[Number(e.key)-1];
@@ -279,6 +284,7 @@ export class MapScene extends Phaser.Scene {
     resolveTile(this.j);this.stable();
   }
   private rest(){
+    this.back=undefined;
     const f=this.effects,c=MAP_REST;
     const done:Choice=[ui('休憩を終える','Finish'),()=>this.finishRest()];
     const calm:Choice=[ui('身体を鎮める','Calm down')+'    '+ui('絶頂するまで','Until climax'),async()=>{
@@ -294,7 +300,10 @@ export class MapScene extends Phaser.Scene {
         this.message(ok?ui('異物を一つ掻き出した。','Removed one parasite.'):ui('異物を取り出せなかった。','Failed to remove a parasite.'),
           ()=>f.canPurge('V')||f.canPurge('A')?this.stable():this.finishRest());
       },f.canPurge(part)];
-    const parts=()=>this.choices(ui('異物を掻き出す','Remove a parasite'),[purge('V'),purge('A'),this.j.phase==='purge'?done:[ui('戻る','Back'),()=>this.rest()]]);
+    const parts=()=>{
+      this.back=this.j.phase==='purge'?undefined:()=>this.rest();
+      this.choices(ui('異物を掻き出す','Remove a parasite'),[purge('V'),purge('A'),this.back?[ui('戻る','Back'),this.back]:done]);
+    };
     if(this.j.phase==='calm')this.choices(ui('身体を鎮める','Calm down'),[calm,done]);
     else if(this.j.phase==='purge')parts();
     else this.choices(ui('休憩','Rest'),[
@@ -348,14 +357,15 @@ export class MapScene extends Phaser.Scene {
     bg.setInteractive({useHandCursor:true});
     bg.on('pointerover',()=>bg.setHoverColor(CRAYON_COLORS.hover));
     bg.on('pointerout',()=>bg.setHoverColor());
-    onButtonClick(bg,()=>action(),'confirm',()=>!this.busy&&(!this.menu.visible||root===this.menu));
+    onButtonClick(bg,()=>action(),'confirm',()=>!this.busy&&(!this.modalOverlay.visible||root===this.modalOverlay));
     KeyboardNavigation.for(this).register(bg);
     return bg;
   }
   private box(root:Group,w:number,h:number,title:string){
     root.removeAll(true);
-    root.add([this.add.rectangle(640,360,1280,720,0x100b21,.46).setInteractive(),
-      new CrayonPatch(this,640,360,w,h,0x261c31,.97),this.label(640,400-h/2,title,24)]);
+    const shade=this.add.rectangle(640,360,1280,720,0x100b21,.46).setInteractive();
+    if(this.back)onBackdropClick(shade,this.back);
+    root.add([shade,new CrayonPatch(this,640,360,w,h,0x261c31,.97).setInteractive(),this.label(640,400-h/2,title,24)]);
   }
   private choices(title:string,options:Choice[],caption=''){
     const h=140+options.length*54;
@@ -376,11 +386,11 @@ export class MapScene extends Phaser.Scene {
   private deck(edit:boolean){
     this.tools.setVisible(false);
     this.panel.removeAll(true);
-    this.hud.tooltip.hide();
+    this.hud.hover.cancel();
     const context=this.hud.context;
     const limit=Math.min(MAP_REST.removeCards,run.deckIds.length-1);
     const close=()=>{
-      this.deckHover.cancel();
+      this.hud.hover.cancel();
       this.tweens.killTweensOf(this.panel);
       this.panel.setAlpha(1);
     };
@@ -393,9 +403,9 @@ export class MapScene extends Phaser.Scene {
         ui('所持カード一覧・表示順はドロー順とは異なります','All cards · display order is not draw order'),
       close:this.back,
       localize:text=>localizeGameText(text,undefined,undefined,context().consumptionBonus),
-      hover:this.deckHover,
+      hover:this.hud.hover,
       tips:view=>({
-        enabled:()=>!this.menu.visible,
+        enabled:()=>!this.modalOverlay.visible,
         describe:term=>relatedTip(term,context()),
         visible:()=>tip.visible&&owner===view,
         show:(text,bounds,term)=>{
@@ -411,6 +421,7 @@ export class MapScene extends Phaser.Scene {
   }
   private overview(){
     this.tools.setVisible(false);
+    this.hud.hover.cancel();
     this.back=()=>this.stable(false);
     this.box(this.panel,1170,566,ui('全体図','Overview'));
     const j=this.j,g=j.graphs[j.key],c=mapConfig(this.stage),lines=this.add.graphics();
@@ -437,27 +448,41 @@ export class MapScene extends Phaser.Scene {
     }
     this.button(this.panel,640,599,160,ui('閉じる','Close'),this.back);
   }
-  private closeSettings(){this.menu.setVisible(false).removeAll(true);}
-  private settings(){
-    this.menu.setVisible(true);
-    this.hud.tooltip.hide();
-    this.box(this.menu,490,514,ui('設定','Settings'));
-    const saves=saveMenuActions(this,()=>this.closeSettings(),()=>this.settings());
-    const choices:Choice[]=[
-      [ui('言語  日本語','Language  English'),()=>{toggleLanguage();this.scene.restart({loaded:true});}],
-      [ui('セーブ','Save'),saves.save],[ui('セーブして終了','Save and Quit'),saves.saveQuit],
-      [ui('ロード','Load'),saves.load,RUN_SAVES.list().length>0],
-      [ui('音量・画面設定','Audio & Display'),()=>openAudioSettings(this.menu)],
-      [ui('タイトルに戻る','Return to Title'),()=>{
-        this.box(this.menu,490,260,ui('タイトルに戻りますか？','Return to Title?'));
-        this.button(this.menu,640,350,320,ui('戻る','Yes'),()=>startScreen(this,'TitleScene',{}));
-        this.button(this.menu,640,411,320,ui('キャンセル','Cancel'),()=>this.settings());
-      }],
-      [ui('閉じる','Close'),()=>this.closeSettings()],
-    ];
-    choices.forEach(([s,f,ok],i)=>this.button(this.menu,640,204+i*55,365,s,f,ok));
+  private goBack(){
+    if(this.busy||isNavigationInProgress(this.game))return;
+    if(this.modalOverlay.visible){
+      playSe('back');
+      if(!closeMenuPage(this.modalOverlay))this.hideModal();
+    }else if(this.back){playSe('back');this.back();}
+    else if(this.board.survey.active)this.board.survey.close();
+    else if(this.settingsButtonBg?.input?.enabled)emitPrimaryClick(this.settingsButtonBg);
+  }
+  private createModalButton=runMenuButton.bind(null,this);
+  private showHelpPage(){
+    openRunHelp(this.modalOverlay,this.effects.player,this.createModalButton);
+  }
+  private showConfirmDialog(message:LocalizedText,onConfirm:()=>void){
+    openMenuConfirmation(this.modalOverlay,message,onConfirm,this.createModalButton);
+  }
+  private hideModal(){this.modalOverlay.setVisible(false).removeAll(true);}
+  private showSettingsMenu(){
+    this.modalOverlay.removeAll(true);
+    this.hud.hover.cancel();
+    this.board.focus(null);
+    populateRunSettings(this.modalOverlay,{
+      close:()=>this.hideModal(),
+      refreshLanguage:()=>{
+        Object.assign(this.boardConfig,mapConfig(this.stage));
+        this.stable(false);
+        this.showSettingsMenu();
+      },
+      saves:saveMenuActions(this,()=>this.hideModal(),()=>this.showSettingsMenu()),
+      help:()=>this.showHelpPage(),
+      returnToTitle:()=>this.showConfirmDialog(l('Return to title?','タイトルに戻ります。よろしいですか？'),
+        ()=>startScreen(this,'TitleScene',{})),
+    });
     // DEBUG_MODE_START
-    appendMapDebugButtons(this,this.menu,this.effects,()=>{
+    appendMapDebugButtons(this,this.modalOverlay,this.effects,()=>{
       this.hud.refresh();
       if(['rest','calm','purge'].includes(this.j.phase))this.rest();
     });

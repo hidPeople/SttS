@@ -855,6 +855,7 @@ test('another release does not cancel the previous delayed reaction',()=>{
 
 test('map EP starts at the saved fill, with no residue beyond it until the level actually rises',()=>{
  class Rect extends Shape{
+   setInteractive(){this.input={enabled:true};return this;}
    setScale(v){this.scaleX=v;this.displayWidth=this.width*v;return this;}
    setAlpha(){return this;}
    setFillStyle(){return this;}
@@ -862,7 +863,7 @@ test('map EP starts at the saved fill, with no residue beyond it until the level
  const text=()=>Object.assign(new Shape(),{setText(){return this;}});
  const {mapHud}=load('src/map/hud.ts',['mapHud'],{
    Phaser:{GameObjects:{Rectangle:Rect}}, RibbonHud, GAME_FONT:'test',
-   TipPanel:class extends Shape{hide(){}},localize:()=>'',relicGrid:()=>({}),R:{},I:{}
+   HoverTooltip:class {bind(){} refreshVisible(){}},TipPanel:class extends Shape{hide(){}},localize:()=>'',relicGrid:()=>({}),R:{},I:{}
  });
  for(const ep of [0,4]){
    const {scene,hud,tick}=fresh();
@@ -870,6 +871,7 @@ test('map EP starts at the saved fill, with no residue beyond it until the level
    Object.assign(scene.add,{text,rectangle:()=>new Rect(),container:()=>Object.assign(new Shape(),{removeAll:noop})});
    const player={hp:20,maxHp:20,ep,effectiveMaxEp:10,definition:{},statuses:new Map(),relicIds:[]};
    const map=mapHud(scene,{player,run:{playerEpReserveValue:ep/2}});
+   assert.ok(map.bars.hpBg.input.enabled&&map.bars.epBg.input.enabled);
    tick(16);
    assert.equal(map.ribbon.snapshotResidue().wet,ep/10);
    assert.equal(map.ribbon.epFrame.floor,ep/20);

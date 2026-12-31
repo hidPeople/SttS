@@ -4,7 +4,7 @@ import { GAME_FONT } from './fonts';
 import { openMenuPage } from './menuPage';
 import type { ButtonSound } from './pointerActions';
 
-type MakeButton = (
+export type MakeButton = (
   x: number, y: number, width: number, height: number, label: string,
   action: () => void, enabled?: boolean, sound?: Exclude<ButtonSound, 'menu'>,
 ) => Phaser.GameObjects.Container;

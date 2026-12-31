@@ -13,7 +13,7 @@ try {
   }
 } finally { await server.close(); }
 const source = ts.createSourceFile('debugMode.ts', fs.readFileSync('src/debug/debugMode.ts', 'utf8'), ts.ScriptTarget.Latest, true);
-const names = ['shouldSkipMapBattle', 'mapPlayerPanel', 'clampPlayerAfterStatChange', 'appendMapDebugButtons', 'installDebugTurnRewind', 'installTitleDebugSequence', 'installDebugBarControls', 'setPlayerEpForDebug', 'setPlayerEpFloorForDebug', 'setPlayerEpReserveForDebug',
+const names = ['shouldSkipMapBattle', 'mapPlayerPanel', 'clampPlayerAfterStatChange', 'appendMapDebugButtons', 'installMapDebugBarControls', 'installDebugTurnRewind', 'installTitleDebugSequence', 'installDebugBarControls', 'setPlayerEpForDebug', 'setPlayerEpFloorForDebug', 'setPlayerEpReserveForDebug',
   'edgingStatRows', 'statRow', 'heldEpTotal', 'armEpHoldForDebug', 'setHeldEpForDebug',
   'toggleArousalMarkForDebug', 'selectDebugStat', 'syncSensitivityForDebug', 'setSensitivityLevelForDebug', 'sensitivityLevelForDebug', 'setMutableNumber',
   'applyStrongDebugPreset', 'applySensitivityDebugPreset', 'addAllRelicsForDebug', 'refreshBattleScene', 'refreshRelicsForDebug', 'createDebugPanel'];
@@ -84,6 +84,47 @@ test('map debug player edits sync the run without a battle, keep the map HP floo
     panel.updateHud();
     assert.equal(updates, 1);
   } finally { enabled = previous; }
+});
+
+test('map bars share single/double click rules, sync the run and block delayed edits behind a menu', t => {
+  const previous = enabled;
+  t.after(() => {enabled = previous;});
+  t.mock.timers.enable({apis:['setTimeout']});
+  const run = deps.createInitialRunState(), effects = new deps.MapEffects(run);
+  const scene = {input:new EventEmitter(),events:new EventEmitter()};
+  const bar = () => ({width:190,visible:true,input:{localX:0}});
+  const bars = {hpBg:bar(),epBg:bar(),hasEp:true};
+  let blocked = false, updates = 0;
+  const install = () => api.installMapDebugBarControls(scene,effects,bars,()=>blocked,()=>updates++);
+  enabled = false;
+  install();
+  assert.equal(scene.input.listenerCount('gameobjectdown'),0);
+  enabled = true;
+  install();
+  const click = (bar,x) => {
+    const pointer={id:1,downTime:12,button:0};
+    scene.input.emit('gameobjectdown',pointer,bar);
+    bar.input.localX=x;
+    scene.input.emit('gameobjectup',pointer,bar);
+  };
+  click(bars.hpBg,0);
+  assert.equal(run.playerHp,1);
+  click(bars.hpBg,95);
+  assert.equal(run.playerHp,Math.ceil(effects.player.maxHp/2));
+  click(bars.epBg,190);
+  t.mock.timers.tick(401);
+  assert.equal(run.playerEp,effects.player.effectiveMaxEp);
+  click(bars.epBg,95);click(bars.epBg,95);
+  assert.equal(run.playerEpReserveValue,Math.ceil(effects.player.effectiveMaxEp/2));
+  assert.equal(run.playerEp,effects.player.effectiveMaxEp);
+  click(bars.epBg,0);
+  blocked=true;
+  t.mock.timers.tick(401);
+  click(bars.hpBg,0);
+  assert.equal(updates,4);
+  assert.equal(run.playerEp,effects.player.effectiveMaxEp);
+  scene.events.emit('shutdown');
+  assert.equal(scene.input.listenerCount('gameobjectdown'),0);
 });
 
 test('title debug command ends in B, A and rejects the old A, B ending', () => {

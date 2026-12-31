@@ -113,9 +113,28 @@ export function installDebugTurnRewind(scene: Phaser.Scene & { rewindTurn(): boo
   scene.events.once('shutdown', () => window.removeEventListener('keydown', onKey, true));
 }
 
+type BarDebugScene = Pick<Phaser.Scene, 'input' | 'events'> & Record<string, any>;
 type DebugBars = { hpBg: Phaser.GameObjects.Rectangle; epBg: Phaser.GameObjects.Rectangle; hasEp: boolean };
 
-export function installDebugBarControls(scene: DebugScene): void {
+export function installMapDebugBarControls(scene: Phaser.Scene, effects: MapEffects, bars: DebugBars,
+  blocked: () => boolean, refresh: () => void): void {
+  if (!isDebugMode()) return;
+  const { player, run } = effects;
+  installDebugBarControls({
+    input: scene.input, events: scene.events, player, playerBars: bars, enemyViews: [],
+    isModalOpen: blocked,
+    playerEffectiveMaxEp: () => player.effectiveMaxEp,
+    get playerEpReserveValue() { return run.playerEpReserveValue; },
+    set playerEpReserveValue(value: number) { run.playerEpReserveValue = value; },
+    updateHud() {
+      player.hp = Math.max(1, player.hp);
+      effects.sync();
+      refresh();
+    },
+  });
+}
+
+export function installDebugBarControls(scene: BarDebugScene): void {
   if (!isDebugMode()) return;
   // Use the existing interactive Tips backgrounds, including bars recreated by enemy edits.
   let press: { bar: Phaser.GameObjects.Rectangle; pointer: number; time: number } | undefined;
@@ -1251,19 +1270,19 @@ function setHeldEpForDebug(scene: PlayerDebugScene, value: number): void {
   }
 }
 
-function setPlayerEpForDebug(scene: PlayerDebugScene, value: number): void {
+function setPlayerEpForDebug(scene: PlayerDebugScene | BarDebugScene, value: number): void {
   const ep = Phaser.Math.Clamp(value, 0, scene.playerEffectiveMaxEp());
   scene.player.ep = ep;
   if (scene.playerEpReserveValue > ep) setPlayerEpReserveForDebug(scene, ep);
 }
 
-function setPlayerEpFloorForDebug(scene: PlayerDebugScene, value: number): void {
+function setPlayerEpFloorForDebug(scene: PlayerDebugScene | BarDebugScene, value: number): void {
   const floor = Phaser.Math.Clamp(value, 0, scene.playerEffectiveMaxEp());
   scene.player.ep = Math.max(scene.player.ep, floor);
   setPlayerEpReserveForDebug(scene, floor);
 }
 
-function setPlayerEpReserveForDebug(scene: PlayerDebugScene, value: number): void {
+function setPlayerEpReserveForDebug(scene: PlayerDebugScene | BarDebugScene, value: number): void {
   const maxEp = scene.playerEffectiveMaxEp();
   const clamped = Phaser.Math.Clamp(value, 0, maxEp);
   if (typeof scene.setPlayerEpReserveValue === 'function') {
