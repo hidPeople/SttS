@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
+import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {pose,legAngles,cutPaper,transforms} from '../tools/map-simulator/walker/rig.mjs';
 import {unit,resting,routeSteps,gaitAt,footPose} from '../tools/map-simulator/walker/sequence.mjs';
@@ -11,7 +12,7 @@ import {loadModule,gameData,page} from '../tools/map-simulator/build.mjs';
 
 const {createRun}=await loadModule('simulation.mjs');
 const {snapshot,modes}=await loadModule('projection.mjs');
-const {layout,landscape,walkFrame,feeders,roadArt}=await loadModule('stage.mjs');
+const {layout,landscape,walkFrame,feeders,roadArt,setFocus}=await loadModule('stage.mjs');
 const {unselectedOpacity,nearTileOpacity,tracks,scrollSteps,scrollFrame}=await loadModule('scroll-route.mjs');
 const game=await gameData();
 test('map player keeps its contact and layers the unmirrored far hand behind both legs',async()=>{
@@ -187,5 +188,38 @@ test('every clickable option corresponds to a reachable edge through full runs',
       }
       assert.ok(run.act(choices[view.phase==='move'?i%choices.length:0].id));
     }
+  }
+});
+
+test('animated dashes stop at the next choice unless hovering a reachable continuation',()=>{
+  const plan=layout('gallows',snapshot(sample(),defaults)), choice=plan.view.options[0];
+  const roads=plan.roads.map(({from,to,layer})=>({from,to,depth:String(layer),history:''}));
+  roads.push({from:'past',to:plan.view.origin,depth:'-1',history:'taken'});
+  const groups=roads.map(dataset=>({dataset,style:{},classList:{toggle(name,on){this[name]=on;}}}));
+  const root={querySelectorAll:()=>groups};
+  const flowing=()=>groups.filter(g=>g.classList.flow).map(g=>g.dataset);
+  setFocus(root,plan,null,3);
+  const next=roads.filter(r=>r.depth==='0');
+  assert.equal(next.length,3);
+  assert.deepEqual(flowing(),next);
+  setFocus(root,plan,choice.id,3);
+  assert.ok(flowing().some(r=>r.from===choice.id));
+  assert.ok(flowing().every(r=>r.depth==='0'?r.to===choice.id:choice.route.includes(r.from)&&choice.route.includes(r.to)));
+  setFocus(root,plan,null,3,1);
+  assert.deepEqual(flowing(),next);
+  plan.view.phase='rest';
+  setFocus(root,plan,null,3);
+  assert.equal(flowing().length,0);
+  assert.doesNotMatch(landscape(plan),/animate attributeName="stroke-dashoffset"/);
+});
+test('stone study keeps its three independent material choices outside the regular theatre',async()=>{
+  const html=await page(true,true);
+  assert.doesNotThrow(()=>new Function(html.split('<script>')[1].split('</script>')[0]));
+  for(const key of ['石畳の吊り牢','崩れ岩の洞穴','石造りの獄廊','cave.png'])assert.ok(html.includes(key));
+  assert.ok(!(await page(true)).includes('cave.png'));
+  const image='assets/image/map/studies/cave.png';
+  if(existsSync(image)){
+    const sheet=await sharp(image).metadata();
+    assert.deepEqual([sheet.width,sheet.height],[1254,1254]);
   }
 });

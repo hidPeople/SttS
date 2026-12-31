@@ -18,9 +18,9 @@ export async function gameData(){
   // A fixed giant is a stand-in for a future boss definition.
   return {enemies,rules:ENCOUNTER_RULES,stage:1,maxHp:p.maxHp,energy:p.maxEnergy,boss:['slimeColony']};
 }
-export async function page(theatre=false){
+export async function page(theatre=false,stone=false){
   const data=await gameData();
-  const result=await build({absWorkingDir:dir,entryPoints:[theatre?'theatre.mjs':'app.mjs'],write:false,format:'iife',bundle:true,
+  const result=await build({absWorkingDir:dir,entryPoints:[stone?'stone-study.mjs':theatre?'theatre.mjs':'app.mjs'],write:false,format:'iife',bundle:true,
     charset:'utf8',target:'es2022',define:{
       __GAME__:JSON.stringify(data),__THEATRE__:JSON.stringify(theatre),
       __BRUSH__:JSON.stringify(theatre?'data:image/webp;base64,'+(await readFile(new URL('../../assets/ui/crayon-coverage.webp',here))).toString('base64'):'')
@@ -29,14 +29,19 @@ export async function page(theatre=false){
   if(theatre){
     html=html.replace('探索マップ・シミュレーター','探索マップ・美術比較').replace('<body>','<body class="showcase">'+await read('theatre.html'));
     css+='\n'+await read('theatre.css');
+    if(stone){
+      html=html.replace('探索マップ・美術比較','第一層 ｜ 石牢の地形比較');
+      css+='\n'+await read('stone-study.css');
+    }
   }
   return html.replace('/* styles */',()=>css)
     .replace('/* app */',()=>result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'));
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  const theatre=process.argv.includes('--theatre');
-  const file='../../docs/outputs/'+(theatre?'map-theatre':'map-simulator')+'.html';
-  const html=await page(theatre);
+  const stone=process.argv.includes('--stone');
+  const theatre=stone||process.argv.includes('--theatre');
+  const file='../../docs/outputs/'+(stone?'map-stone':theatre?'map-theatre':'map-simulator')+'.html';
+  const html=await page(theatre,stone);
   if(process.argv.includes('--check')){
     if(html.replaceAll('\r','')!==(await read(file)).replaceAll('\r','')) throw Error('マップシミュレーターを再生成してください。');
   } else await writeFile(new URL(file,here),html);

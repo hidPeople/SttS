@@ -32,7 +32,13 @@ function roadSurface(mode,line,width){
 // Incoming ends have a local origin. Full historical roads have two ends.
 function roadMasks(){
   const base=unselectedOpacity/nearTileOpacity;
-  return `<radialGradient id="approach" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="200">
+  return `<style>
+      @keyframes route-flow {to {stroke-dashoffset:-46}}
+      .road-art > .shine {opacity:0}
+      .road-art.flow > .shine {opacity:1;animation:route-flow 1s linear infinite}
+      .road-art.flow > path:nth-child(4) {opacity:0}
+    </style>
+    <radialGradient id="approach" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="200">
       <stop offset=".25" stop-color="white"/>
       <stop offset="1" stop-color="white" stop-opacity="${base}"/>
     </radialGradient>
@@ -53,7 +59,7 @@ export function roadArt({layer,arc,road,point,from,to,history},mode){
   const width=roadWidth(mode,layer),line=segment(arc),sign=layer>0?.55:1;
   return `<g class="focusable road-art" data-from="${from}" data-to="${to}" data-depth="${layer}" data-history="${history??''}" stroke-linecap="round" fill="none"${history==='skipped'?' mask="url(#past-road)"':''}>
     ${roadSurface(mode,line,width)}
-    <path class="shine" d="${line}" stroke="#fff1be" stroke-width="${width*.23}" stroke-dasharray="8 15"><animate attributeName="stroke-dashoffset" values="0;-46" dur="1s" repeatCount="indefinite"/></path>
+    <path class="shine" d="${line}" stroke="#fff1be" stroke-width="${width*.23}" stroke-dasharray="8 15"/>
     ${road?`<g transform="translate(${point.x} ${point.y}) scale(${sign})">
       <path d="M-23 0L0-24L23 0L0 23Z" fill="#902946" stroke="#ffd995" stroke-width="3"/>
       <path d="M0-11V2M0 10V11" stroke="#ffebbf" stroke-width="5"/></g>`:''}
@@ -117,9 +123,13 @@ export function setFocus(root,plan,id,amount,travel=0){
   for(const group of root.querySelectorAll('.focusable')){
     const {depth,place,from,to,history}=group.dataset;
     const d=Math.max(0,+depth-(place?1:0)-travel);
-    if(d>=3||group.style.display==='none')continue;
+    const hidden=d>=3||group.style.display==='none';
     const near=!history&&(place?+depth===1:+depth===0);
     const keep=history?history==='taken':!tile || (place?tile.route.includes(place):tile.route.includes(to)&&(near||tile.route.includes(from)));
+    // Only the next step flows by default. Hover extends the trail along
+    // reachable edges, never along an incoming branch at a merge.
+    if(!place)group.classList.toggle('flow',!hidden && plan.view.phase==='move' && !history && keep && (near||!!tile));
+    if(hidden)continue;
     const blur=keep?amount*d*.18:amount;
     const alpha=1-.13*clamp(d)-(place?.31:0)*clamp(d-1);
     group.classList.toggle('lit',!!tile && keep && near);

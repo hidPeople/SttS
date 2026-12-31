@@ -25,7 +25,6 @@ export function mapHud(scene:Phaser.Scene,effects:MapEffects){
   const fill=(y:number,color:number)=>new Phaser.GameObjects.Rectangle(scene,28,y,190,16,color).setOrigin(0,.5);
   const hpBg=bar(52,0x17351f),hpFill=fill(52,0x39b769);
   const epBg=bar(79,0x3a1730),epFill=fill(79,0xf14694),epReserveFill=fill(79,0x98345c);
-  const ribbon=new RibbonHud(scene,{hpBg,hpFill,epBg,epFill,epReserveFill},true);
   const text=(y:number)=>scene.add.text(123,y,'',{fontFamily:GAME_FONT,fontSize:15,fontStyle:'bold',stroke:'#25152a',strokeThickness:3}).setOrigin(.5).setDepth(6);
   const hp=text(52),ep=text(79);
   text(25).setText(localize(p.definition.name));
@@ -34,6 +33,10 @@ export function mapHud(scene:Phaser.Scene,effects:MapEffects){
     epReserveFill.setScale(effects.run.playerEpReserveValue/max,1);
     ep.setText('EP  '+Math.round(v)+' / '+max);
   };
+  // RibbonHud samples the highest fill from its first frame, including construction.
+  hpFill.setScale(p.hp/p.maxHp,1);
+  setEp(p.ep,p.effectiveMaxEp);
+  const ribbon=new RibbonHud(scene,{hpBg,hpFill,epBg,epFill,epReserveFill},true);
   const refresh=()=>{
     hpFill.setScale(p.hp/p.maxHp,1);
     hpFill.setFillStyle(p.hp<p.maxHp/3?0xd94a56:0x39b769);

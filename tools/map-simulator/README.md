@@ -59,3 +59,9 @@ node tools/map-simulator/build.mjs --theatre
 node tools/map-simulator/build.mjs
 node --test tests/map-simulator.mjs tests/map-theatre.mjs tests/prison-map.mjs tests/map-preview.mjs
 ```
+
+## 第一層の石牢比較
+
+[地形比較](../../docs/outputs/map-stone.html) は緋の吊り牢の同じ経路で道・足場・奥壁を個別に切り替えます。A～C は組み合わせ例です。ステージ設定には保存しません。歩行後に「移動を再生」で同じ動きを比較できます。
+
+`node tools/map-simulator/build.mjs --stone` で生成し、同じコマンドに `--check` を足すと更新漏れを検出します。比較用の原画は Git 管理外の `assets/image/map/studies/cave.png`（1254 × 1254）に置きます。上から牢壁、岩盤、石畳です。[制作プロンプト](cave.prompt.txt) も参照してください。
