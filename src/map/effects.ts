@@ -33,7 +33,7 @@ export class MapEffects {
   constructor(readonly run:RunState, private rise:Rise=async()=>{}) {
     this.player=restoredPlayer(run);
   }
-  private sync() {
+  sync() {
     const p=this.player;
     this.run.playerHp=Math.max(1,p.hp);
     this.run.playerEp=p.ep;

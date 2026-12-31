@@ -85,6 +85,29 @@ function setup(presentation = NOVEL_PRESENTATION, battle = false, id = 'sample',
   return {c,scene,tweens,sounds,complete:()=>tweens.at(-1).onComplete()};
 }
 
+test('map narration opens a text-only page and cancels its automatic close when dismissed', async () => {
+  const h = setup(null);
+  h.c.cancel();
+  const {scene,sounds,tweens} = h;
+  let timeout, removed = false;
+  scene.time = {delayedCall(ms, fn) {
+    assert.equal(ms, 800);
+    timeout = fn;
+    return {remove() { removed = true; }};
+  }};
+  const start = tweens.length;
+  const result = h.c.constructor.narration(scene, {ja:'ひと休み',en:'Rest'}, 800);
+  assert.equal(tweens.length, start + 1);
+  assert.equal(timeout, undefined);
+  h.complete();
+  timeout();
+  h.complete();
+  assert.equal(await result, true);
+  assert.equal(removed, true);
+  assert.deepEqual(sounds, []);
+  assert.equal(scene.backgroundTransitions, undefined);
+});
+
 test('defeat retry uses the linked opening, never an unrelated save or the post-defeat run', () => {
   const calls = [];
   const saves = {};

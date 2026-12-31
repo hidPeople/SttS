@@ -62,6 +62,20 @@ export function preloadConversationAssets(scene: Phaser.Scene, conversationIds: 
 
 /** A modal page sequence; neither the battle nor input callbacks need to know its page count. */
 export class ConversationWindow {
+  /** One in-place page without a story ID, BGM change, portrait or scene transition. */
+  static narration(scene: Phaser.Scene, text: ConversationPage['text'], dismissMs?: number) {
+    let timer: Phaser.Time.TimerEvent | undefined;
+    const dialogue = new ConversationWindow(scene, '', undefined, undefined, undefined, 0, undefined, undefined, false, {
+      text, allowSkip: true,
+      opened: () => {
+        if (dismissMs !== undefined) timer = scene.time.delayedCall(dismissMs, () => {
+          if (!dialogue.hidden && !dialogue.log) dialogue.next();
+        });
+      },
+    });
+    return dialogue.finished.finally(() => timer?.remove(false));
+  }
+
   readonly root: Phaser.GameObjects.Container;
   readonly finished: Promise<boolean>;
   private finish!: (completed: boolean) => void;
@@ -106,7 +120,7 @@ export class ConversationWindow {
   private hidden = false;
 
   constructor(private scene: Phaser.Scene, readonly id: string, private blocked: () => boolean = () => false, private originalPortrait?: Phaser.GameObjects.Container, private presentation?: ConversationPresentation, initialPage = 0, context?: ConversationContext, initialBgm?: BgmSelection, private keepBackdrop = false,
-    private epilogue?: { text: ConversationPage['text']; opened: () => void }) {
+    private epilogue?: { text: ConversationPage['text']; opened: () => void; allowSkip?: boolean }) {
     this.previousMusic = BGM.state.id;
     this.pages = epilogue ? [{ speaker: 'narration', text: epilogue.text }] : selectConversationPages(CONVERSATIONS[id] ?? [], context);
     this.index = Math.max(0, Math.min(this.pages.length - 1, initialPage));
@@ -152,7 +166,7 @@ export class ConversationWindow {
         return true;
       },
       action: action => this.action(action),
-      skip: () => { if (!this.epilogue && !this.hidden && !this.log) this.next(); },
+      skip: () => { if (!this.skipLocked && !this.hidden && !this.log) this.next(); },
       scrollLog: delta => { if (!this.log) return false; this.log.scroll(delta); return true; },
       scrollControl: (pointer, delta) => this.surface.scrollOpacity(pointer, delta),
     });
@@ -175,15 +189,17 @@ export class ConversationWindow {
 
   private setPlaybackMode(mode: NovelPlaybackMode): void {
     if (mode !== 'off' && (!this.ready || this.done || this.blocked())) return;
-    if (mode === 'skip' && this.epilogue) return;
+    if (mode === 'skip' && this.skipLocked) return;
     this.playback.setMode(mode);
     this.syncSkip();
     setSceneFastForward(this.scene, mode === 'skip');
     this.surface.setPlayback(mode, 0);
   }
 
+  private get skipLocked() { return !!this.epilogue && !this.epilogue.allowSkip; }
+
   private syncSkip(): void {
-    const skip = !this.done && !this.epilogue && (this.playback.mode === 'skip' || !!this.controls.skipping);
+    const skip = !this.done && !this.skipLocked && (this.playback.mode === 'skip' || !!this.controls.skipping);
     if (this.skipping === skip) return;
     this.skipping = skip;
     if (!skip) return;

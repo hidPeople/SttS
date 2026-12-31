@@ -22,6 +22,12 @@ import { mapHud } from '../map/hud';
 import { BGM } from '../platform/bgm';
 import { BattleVoice } from '../platform/battleVoice';
 import { playSe } from '../platform/soundEffects';
+import { populatePileBrowser } from '../ui/pileBrowser';
+import { ConversationWindow } from '../ui/conversation';
+import { preloadConversationGraphite } from '../ui/conversationGraphite';
+import { HoverTooltip } from '../ui/hoverTooltip';
+import { localizeGameText } from '../models/gameText';
+import { relatedTip, relatedTipCards } from '../models/tipTerms';
 import { GAME_FONT } from '../ui/fonts';
 import { CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
 import { isControlKeyHeld } from '../ui/gameSpeed';
@@ -31,6 +37,9 @@ import { isNavigationInProgress, startScreen } from '../ui/navigation';
 import { openAudioSettings } from '../ui/audioSettings';
 import { closeMenuPage } from '../ui/menuPage';
 import { captureSavePreview } from '../ui/savePreview';
+// DEBUG_MODE_START
+import { appendMapDebugButtons, shouldSkipMapBattle } from '../debug/debugMode';
+// DEBUG_MODE_END
 import { saveMenuActions } from './SaveLoadScene';
 
 const ui=(ja:string,en:string)=>SETTINGS_STATE.language==='ja'?ja:en;
@@ -54,12 +63,17 @@ export class MapScene extends Phaser.Scene {
   private menu!:Group;
   private tools!:Group;
   private busy=true;
+  private dialogue=false;
+  private deckHover!:HoverTooltip;
   private back?:()=>void;
   private revision=0;
   private get stage(){return MAP_STAGES[run.stage];}
   private route=()=>projection(this.j,run.stage);
 
+  preload(){preloadConversationGraphite(this);}
+
   create(data:Data={}){
+    this.dialogue=false;
     this.busy=true;this.back=undefined;
     RUN_SAVES.invalidateRetry();
     const fresh=!run.map;
@@ -73,6 +87,7 @@ export class MapScene extends Phaser.Scene {
     this.voice=new BattleVoice(()=>this.effects.voiceFacts());
     this.board=theatre(this.game.canvas,sheet,this.route,mapConfig(this.stage),MAP_CUES,MAP_DISPLAY,isControlKeyHeld);
     this.hud=mapHud(this,this.effects);
+    this.deckHover=new HoverTooltip(this,()=>this.hud.tooltip.hide(),()=>this.hud.tooltip);
     this.panel=this.add.container().setDepth(100);
     this.tools=this.add.container().setDepth(500);
     this.menu=this.add.container().setDepth(7000).setVisible(false);
@@ -149,8 +164,8 @@ export class MapScene extends Phaser.Scene {
       if(this.board.survey.active){this.board.survey.close();return;}
       this.settings();
     };
-    installPointerBack(this,()=>{back();return true;});
-    KeyboardNavigation.for(this).configure({scope:()=>this.menu.visible?this.menu:undefined,escape:back});
+    installPointerBack(this,()=>{if(this.dialogue)return false;back();return true;});
+    KeyboardNavigation.for(this).configure({scope:()=>this.menu.visible?this.menu:this.back?this.panel:undefined,escape:back});
     this.input.keyboard?.on('keydown',(e:KeyboardEvent)=>{
       if(!free()||e.repeat||!/^([123])$/.test(e.key))return;
       const edge=here(this.j).edges[Number(e.key)-1];
@@ -184,7 +199,10 @@ export class MapScene extends Phaser.Scene {
     this.lock();playSe('confirm');
     advance(this.j,id);
     const n=here(this.j);
-    if(n.kind==='battle')this.chooseTeam();
+    // DEBUG_MODE_START
+    if(shouldSkipMapBattle(n.kind))resolveTile(this.j);
+    // DEBUG_MODE_END
+    if(n.kind==='battle'&&this.j.phase==='fight')this.chooseTeam();
     await this.board.walk(id,edge.trap?()=>this.trap(edge.trap!):undefined);
     this.effects.timing(T.MapMove);
     if(n.kind==='exit'){await this.returnFromSide(true);return;}
@@ -214,9 +232,8 @@ export class MapScene extends Phaser.Scene {
   }
   private async trap(id:string){
     const trap=MAP_TRAPS[id];
-    const text=this.label(640,604,localize(trap.name)+'   '+effectText(trap.effect),23).setDepth(600);
     await this.effects.apply(trap.effect);this.hud.refresh();
-    await this.delay(800);text.destroy();
+    await this.narrate(localize(trap.name)+'   '+effectText(trap.effect),800);
   }
   private novel(id?:string){
     if(!id)return false;
@@ -346,39 +363,51 @@ export class MapScene extends Phaser.Scene {
     if(caption)this.panel.add(this.label(640,431-h/2,caption,16));
     options.forEach(([name,action,enabled],i)=>this.button(this.panel,640,478-h/2+i*54,490,name,action,enabled));
   }
-  private message(s:string,next:()=>void){
-    this.busy=false;
-    this.back=()=>{};
-    this.panel.removeAll(true);
-    this.panel.add(new CrayonPatch(this,640,570,940,132,0x23182e,.98));
-    this.panel.add(this.label(640,550,s,21));
-    this.button(this.panel,640,600,160,ui('次へ','Next'),next);
+  private async narrate(text:string,dismissMs?:number){
+    this.lock();
+    this.dialogue=true;
+    const completed=await ConversationWindow.narration(this,text,dismissMs);
+    if(completed)this.dialogue=false;
+    return completed;
   }
-  private deck(edit:boolean,selected=new Set<number>(),page=0){
+  private message(text:string,next:()=>void){
+    void this.narrate(text).then(completed=>{if(completed)next();});
+  }
+  private deck(edit:boolean){
     this.tools.setVisible(false);
+    this.panel.removeAll(true);
     this.hud.tooltip.hide();
+    const context=this.hud.context;
     const limit=Math.min(MAP_REST.removeCards,run.deckIds.length-1);
-    const close=()=>this.stable(false);
-    this.back=close;
-    this.box(this.panel,940,590,edit?ui('削除するカードを選択','Select cards to remove')+'   '+selected.size+' / '+limit:ui('デッキ','Deck'));
-    const first=page*24;
-    run.deckIds.slice(first,first+24).forEach((id,i)=>{
-      const n=i+first,x=355+i%3*285,y=166+Math.floor(i/3)*52;
-      const b=this.button(this.panel,x,y,265,(selected.has(n)?'✓  ':'')+localize(CARD_DEFINITIONS[id].name),()=>{
-        if(!edit)return;
-        if(selected.has(n))selected.delete(n);else if(selected.size<limit)selected.add(n);
-        this.deck(edit,selected,page);
-      });
-      b.on('pointerover',()=>{this.hud.tooltip.showCard(id);this.hud.tooltip.place(x+102,y);});
-      b.on('pointerout',()=>this.hud.tooltip.hide());
+    const close=()=>{
+      this.deckHover.cancel();
+      this.tweens.killTweensOf(this.panel);
+      this.panel.setAlpha(1);
+    };
+    this.back=()=>{close();this.stable(false);};
+    const tip=this.hud.tooltip;
+    let owner:Group|undefined;
+    populatePileBrowser(this,this.panel,run.deckIds.map((id,index)=>({uid:'deck-'+index,definition:CARD_DEFINITIONS[id]})),{
+      title:edit?ui('持ち物を整理する','Organize deck'):ui('デッキ','Deck'),
+      subtitle:edit?ui('削除するカードを選択してください。もう一度選ぶと解除します。','Select cards to remove. Select again to deselect.'):
+        ui('所持カード一覧・表示順はドロー順とは異なります','All cards · display order is not draw order'),
+      close:this.back,
+      localize:text=>localizeGameText(text,undefined,undefined,context().consumptionBonus),
+      hover:this.deckHover,
+      tips:view=>({
+        enabled:()=>!this.menu.visible,
+        describe:term=>relatedTip(term,context()),
+        visible:()=>tip.visible&&owner===view,
+        show:(text,bounds,term)=>{
+          owner=view;
+          tip.show(text,relatedTipCards(term),undefined,undefined,term);
+          tip.place(bounds.centerX-tip.width/2,bounds.top-4,true);
+        },
+      }),
+      removal:edit?{limit,confirm:indices=>{
+        if(this.effects.remove(indices)){close();this.finishRest();}
+      }}:undefined,
     });
-    this.button(this.panel,268,599,115,ui('戻る','Back'),close);
-    this.button(this.panel,501,599,78,'◀',()=>this.deck(edit,selected,page-1),page>0);
-    this.panel.add(this.label(640,599,(page+1)+' / '+Math.ceil(run.deckIds.length/24)));
-    this.button(this.panel,770,599,78,'▶',()=>this.deck(edit,selected,page+1),first+24<run.deckIds.length);
-    if(edit)this.button(this.panel,986,599,190,ui('選択したカードを削除','Remove selected'),()=>{
-      if(this.effects.remove([...selected]))this.finishRest();
-    },selected.size>0);
   }
   private overview(){
     this.tools.setVisible(false);
@@ -427,5 +456,11 @@ export class MapScene extends Phaser.Scene {
       [ui('閉じる','Close'),()=>this.closeSettings()],
     ];
     choices.forEach(([s,f,ok],i)=>this.button(this.menu,640,204+i*55,365,s,f,ok));
+    // DEBUG_MODE_START
+    appendMapDebugButtons(this,this.menu,this.effects,()=>{
+      this.hud.refresh();
+      if(['rest','calm','purge'].includes(this.j.phase))this.rest();
+    });
+    // DEBUG_MODE_END
   }
 }

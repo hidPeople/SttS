@@ -101,7 +101,7 @@ import { bindCardTermHover } from '../ui/cardTermHover';
 import { renderCardText } from '../ui/cardText';
 import { CARD_WIDTH, CARD_HEIGHT, createCardShell, fitCardName } from '../ui/cardPresentation';
 import { HAND_REST_Y, handPose, flyCard, cardBurst } from '../ui/cardMotion';
-import { populatePileBrowser } from '../ui/pileBrowser';
+import { createPilePreview, populatePileBrowser } from '../ui/pileBrowser';
 import { HoverTooltip } from '../ui/hoverTooltip';
 import { setPunctuationAwareWordWrap, TOOLTIP_LAYOUT } from '../ui/textLayout';
 import { BODY_PART_TOKENS, bodyPartDefaultName, bodyPartName, bodyPartStatPart, isBodyPartToken, type BodyPartNameLevel, type BodyPartToken } from '../data/bodyParts';
@@ -2117,20 +2117,18 @@ export class BattleScene extends Phaser.Scene {
           ? this.uiText('Removed cards · do not return to the draw pile this battle', 'この戦闘で除外・消滅したカード・山札には戻りません')
           : this.uiText('Used cards · shuffled into the draw pile when it runs out', '使用済みカード・山札がなくなるとシャッフルして戻ります'),
       close: () => this.hidePileOverlay(),
-      preview: (card, x, y, scale) => this.createCardPreview(cardInstanceDefinition(card), x, y, scale),
-      bindTips: (view, hit, pointerInView) => {
-        bindCardTermHover(this, view.getData('cardDescription'), this.tooltipHover, {
-          enabled: () => this.pileOverlay.visible && !this.modalOverlay.visible && pointerInView()
-            && Boolean(hit.input?.enabled) && hit.getBounds().contains(logical(this.input.activePointer.x), logical(this.input.activePointer.y)),
-          describe: (term) => this.cardTermDescription(term),
-          visible: () => this.statusTooltip.visible && this.statusTooltipOwner === view,
-          show: (text, bounds, term) => {
-            this.clearStatusTooltipSource();
-            this.statusTooltipOwner = view;
-            this.showStatusTooltipText(text, bounds.centerX - TOOLTIP_LAYOUT.maxWidth / 2, bounds.top - 4, true, term);
-          },
-        });
-      },
+      localize: text => this.localizeDisplayText(text),
+      hover: this.tooltipHover,
+      tips: view => ({
+        enabled: () => !this.modalOverlay.visible,
+        describe: term => this.cardTermDescription(term),
+        visible: () => this.statusTooltip.visible && this.statusTooltipOwner === view,
+        show: (text, bounds, term) => {
+          this.clearStatusTooltipSource();
+          this.statusTooltipOwner = view;
+          this.showStatusTooltipText(text, bounds.centerX - TOOLTIP_LAYOUT.maxWidth / 2, bounds.top - 4, true, term);
+        },
+      }),
     });
   }
 
@@ -2142,10 +2140,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createCardPreview(definition: CardDefinition, x: number, y: number, scale: number): Phaser.GameObjects.Container {
-    const { container, description } = createCardShell(this, definition, this.localizeDisplayText(definition.name));
-    container.setPosition(x, y).setScale(scale);
-    this.renderCardEffectText(description, cardDescriptionLines(definition));
-    return container;
+    return createPilePreview(this, definition, x, y, scale, text => this.localizeDisplayText(text));
   }
 
   private createStatusIconAreas(): void {

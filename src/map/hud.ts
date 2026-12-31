@@ -8,6 +8,8 @@ import { relicGrid } from '../models/relicLayout.mjs';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { cardTermDescription } from '../models/cardDescription';
+import { relicStatusConsumptionBonus } from '../models/relicRules';
+import type { StatusEffect } from '../models/types';
 import { relicTipDescription } from '../models/tipTerms';
 import { hasDefeatMark } from '../models/defeat';
 import type { MapEffects } from './effects';
@@ -15,7 +17,11 @@ import { localize } from '../models/localization';
 
 export function mapHud(scene:Phaser.Scene,effects:MapEffects){
   const p=effects.player;
-  const tooltip=new TipPanel(scene).setDepth(6500);
+  const context=()=>({
+    orgasms:p.orgasmCount,carryBlock:p.relicIds.includes('livingClothes'),
+    consumptionBonus:(status:StatusEffect)=>relicStatusConsumptionBonus(p,status),
+  });
+  const tooltip=new TipPanel(scene,context).setDepth(6500);
   const icons=scene.add.container().setDepth(10);
   const tip=(icon:Phaser.GameObjects.GameObject,text:()=>string,x:number,y:number)=>{
     icon.on('pointerover',()=>{tooltip.show(text());tooltip.place(x,y+22);});
@@ -59,5 +65,5 @@ export function mapHud(scene:Phaser.Scene,effects:MapEffects){
     });
   };
   refresh();
-  return {ribbon,refresh,setEp,tooltip,epFill};
+  return {ribbon,refresh,setEp,tooltip,epFill,context};
 }

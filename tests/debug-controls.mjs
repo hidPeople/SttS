@@ -8,12 +8,12 @@ import { createServer } from 'vite';
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const deps = {};
 try {
-  for (const module of ['data/statuses', 'models/RunState', 'models/epHold', 'models/edging', 'data/relics', 'data/player', 'models/Combatants', 'models/types', 'models/userSettings', 'ui/pointerActions']) {
+  for (const module of ['data/statuses', 'models/RunState', 'models/epHold', 'models/edging', 'data/relics', 'data/player', 'models/Combatants', 'models/types', 'models/userSettings', 'ui/pointerActions', 'map/effects']) {
     Object.assign(deps, await server.ssrLoadModule(`/src/${module}.ts`));
   }
 } finally { await server.close(); }
 const source = ts.createSourceFile('debugMode.ts', fs.readFileSync('src/debug/debugMode.ts', 'utf8'), ts.ScriptTarget.Latest, true);
-const names = ['installDebugTurnRewind', 'installTitleDebugSequence', 'installDebugBarControls', 'setPlayerEpForDebug', 'setPlayerEpFloorForDebug', 'setPlayerEpReserveForDebug',
+const names = ['shouldSkipMapBattle', 'mapPlayerPanel', 'clampPlayerAfterStatChange', 'appendMapDebugButtons', 'installDebugTurnRewind', 'installTitleDebugSequence', 'installDebugBarControls', 'setPlayerEpForDebug', 'setPlayerEpFloorForDebug', 'setPlayerEpReserveForDebug',
   'edgingStatRows', 'statRow', 'heldEpTotal', 'armEpHoldForDebug', 'setHeldEpForDebug',
   'toggleArousalMarkForDebug', 'selectDebugStat', 'syncSensitivityForDebug', 'setSensitivityLevelForDebug', 'sensitivityLevelForDebug', 'setMutableNumber',
   'applyStrongDebugPreset', 'applySensitivityDebugPreset', 'addAllRelicsForDebug', 'refreshBattleScene', 'refreshRelicsForDebug', 'createDebugPanel'];
@@ -24,7 +24,7 @@ let enabled = true;
 const run = { relicIds: [], playerSensitivityBonus: deps.createInitialRunState().playerSensitivityBonus };
 deps.Phaser = { Math: { Clamp: (value, min, max) => Math.max(min, Math.min(max, value)) } };
 Object.assign(deps, { playSe() {}, isDebugMode: () => enabled, RUN_STATE: run, GAME_FONT: 'test', showSettingsMenuFromDebug: scene => scene.showSettingsMenu() });
-const debugState = { enabled: false };
+const debugState = { enabled: false, skipMapBattles: false };
 Object.assign(deps, { DEBUG_FEATURES_AVAILABLE: true, DEBUG_STATE: debugState, showDebugActivated() {} });
 const keys = new EventEmitter();
 deps.window = {addEventListener:(type,fn,capture)=>{assert.equal(capture,true);keys.on(type,fn);},
@@ -36,6 +36,55 @@ const player = () => new deps.Player(deps.PLAYER_DEFINITION);
 const scene = () => ({ player: player() });
 const selection = () => ({ selectedIds: new Set(), entries: new Map(['a', 'b', 'c', 'd', 'e', 'f'].map(id => [id, { setSelected() {} }])) });
 const selected = state => [...state.selectedIds].sort();
+
+test('map debug skip is session only, applies to ordinary battles and is inert outside debug', () => {
+  const previous = enabled;
+  try {
+    enabled = true;
+    assert.equal(api.shouldSkipMapBattle('battle'), false);
+    debugState.skipMapBattles = true;
+    assert.equal(api.shouldSkipMapBattle('battle'), true);
+    for (const kind of ['event', 'boss', 'trap', 'gate', 'rest']) assert.equal(api.shouldSkipMapBattle(kind), false);
+    enabled = false;
+    assert.equal(api.shouldSkipMapBattle('battle'), false);
+    assert.doesNotThrow(() => api.appendMapDebugButtons(null, null, null, null));
+  } finally { enabled = previous; debugState.skipMapBattles = false; }
+});
+
+test('map debug player edits sync the run without a battle, keep the map HP floor and clean up on dismissal', () => {
+  const previous = enabled;
+  try {
+    enabled = true;
+    const {MapEffects} = deps;
+    const state = deps.createInitialRunState();
+    const effects = new MapEffects(state), page = new EventEmitter();
+    let updates = 0, cleaned = 0;
+    page.active = true;
+    page.getData = key => key === 'debugCleanup' ? () => cleaned++ : undefined;
+    const panel = api.mapPlayerPanel({}, page, () => {}, effects, () => updates++);
+    assert.equal(updates, 0);
+    assert.equal(state.edgingProgress, undefined);
+    panel.player.hp = 0;
+    panel.player.addStatus('TurnedOn', 1);
+    api.setPlayerEpFloorForDebug(panel, 4);
+    panel.edgingProgress.releases = 7;
+    panel.player.epDamageByPart.V = 81;
+    panel.updateHud();
+    const restored = new MapEffects(state).player;
+    assert.equal(restored.hp, 1);
+    assert.equal(restored.ep, 4);
+    assert.equal(state.playerEpReserveValue, 4);
+    assert.equal(restored.epDamageByPart.V, 81);
+    assert.ok(restored.hasStatus('TurnedOn'));
+    assert.equal(state.edgingProgress.releases, 7);
+    assert.equal(updates, 1);
+    page.emit('destroy');
+    assert.equal(cleaned, 1);
+    page.active = false;
+    panel.updateHud();
+    assert.equal(updates, 1);
+  } finally { enabled = previous; }
+});
 
 test('title debug command ends in B, A and rejects the old A, B ending', () => {
   let press;

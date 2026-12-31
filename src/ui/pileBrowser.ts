@@ -6,18 +6,44 @@ import { GAME_FONT } from './fonts';
 import { CrayonPatch, CRAYON_COLORS } from './crayon';
 import { KeyboardNavigation } from './keyboardNavigation';
 import Phaser from 'phaser';
-import { CARD_HEIGHT, CARD_WIDTH } from './cardPresentation';
+import { CARD_HEIGHT, CARD_WIDTH, createCardShell } from './cardPresentation';
 import { CARD_INSPECTION } from '../data/ui';
 import { compareCardCategories } from '../models/cardOrder';
 import { localizeGameText } from '../models/gameText';
 import { SETTINGS_STATE } from '../models/localization';
-import type { CardInstance } from '../models/types';
+import type { CardDefinition, CardInstance } from '../models/types';
+import type { LocalizedText } from '../models/localization';
+import { cardDescriptionLines } from '../models/cardDescription';
+import { cardInstanceDefinition } from '../models/cardTactics';
+import { renderCardText } from './cardText';
+import { battleLogColor } from './battleLogStyle';
+import { bindCardTermHover } from './cardTermHover';
+import type { HoverTooltip } from './hoverTooltip';
+
+type Localizer = (text: LocalizedText) => string;
+export function createPilePreview(scene: Phaser.Scene, definition: CardDefinition, x: number, y: number, scale: number, localize: Localizer) {
+  const { container, description } = createCardShell(scene, definition, localize(definition.name));
+  renderCardText(scene, description, cardDescriptionLines(definition).map(line =>
+    line.map(segment => ({ ...segment, text: localize(segment.text) }))), battleLogColor('status'));
+  return container.setPosition(x, y).setScale(scale);
+}
 
 export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObjects.Container, cards: CardInstance[], options: {
   title: string; subtitle: string; close: () => void;
-  preview: (card: CardInstance, x: number, y: number, scale: number) => Phaser.GameObjects.Container;
-  bindTips: (view: Phaser.GameObjects.Container, hit: Phaser.GameObjects.Rectangle, pointerInView: () => boolean) => void;
+  localize: Localizer;
+  hover: HoverTooltip;
+  tips: (view: Phaser.GameObjects.Container) => Parameters<typeof bindCardTermHover>[3];
+  removal?: { limit: number; confirm: (indices: number[]) => void };
 }): void {
+  const previewCard = (card: CardInstance, x: number, y: number, size: number) =>
+    createPilePreview(scene, cardInstanceDefinition(card), x, y, size, options.localize);
+  const bindTips = (view: Phaser.GameObjects.Container, hit: Phaser.GameObjects.Rectangle, inView: () => boolean) => {
+    const tips = options.tips(view);
+    bindCardTermHover(scene, view.getData('cardDescription'), options.hover, {
+      ...tips, enabled: () => host.visible && tips.enabled() && inView() && Boolean(hit.input?.enabled)
+        && hit.getBounds().contains(logical(scene.input.activePointer.x), logical(scene.input.activePointer.y)),
+    });
+  };
   const ja = SETTINGS_STATE.language === 'ja';
   const navigation = KeyboardNavigation.for(scene);
   const viewport = new Phaser.Geom.Rectangle(88, 143, 800, 490);
@@ -43,11 +69,11 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
   host.add([shade, panel, heading, subtitle, divider, grid, detail, detailTitle, track, thumb]);
   const showDetail = (card: CardInstance) => {
     detail.removeAll(true);
-    const preview = options.preview(card, CARD_INSPECTION.detailX, CARD_INSPECTION.detailY, CARD_INSPECTION.detailScale);
+    const preview = previewCard(card, CARD_INSPECTION.detailX, CARD_INSPECTION.detailY, CARD_INSPECTION.detailScale);
     const hit = scene.add.rectangle(0, 0, CARD_WIDTH, CARD_HEIGHT, 0xffffff, 0).setInteractive();
     preview.add(hit);
     detail.add(preview);
-    options.bindTips(preview, hit, () => true);
+    bindTips(preview, hit, () => true);
     detail.add(scene.add.text(CARD_INSPECTION.detailX, CARD_INSPECTION.detailY + CARD_HEIGHT * CARD_INSPECTION.detailScale / 2 + 25, localizeGameText(card.definition.name), {
       fontFamily: GAME_FONT, fontSize: '15px', color: '#eee1cb', align: 'center', wordWrap: { width: 270, useAdvancedWrap: true },
     }).setOrigin(0.5));
@@ -64,13 +90,19 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
     }
     thumb.setY(viewport.y + (maxScroll ? scrollY / maxScroll : 0) * (viewport.height - thumbHeight));
   };
+  // Identity follows the original deck entry, even for duplicates and after sorting.
+  const selected = new Set<CardInstance>();
+  const removal = options.removal;
+  const updateSelection: Array<() => void> = [];
+  let refreshConfirm = () => {};
   const render = () => {
+    updateSelection.length = 0;
     grid.removeAll(true);
     views.length = 0;
     ordered.forEach((card, index) => {
       const x = viewport.x + ((index % columns) + 0.5) * viewport.width / columns;
       const y = viewport.y + rowHeight / 2 + Math.floor(index / columns) * rowHeight;
-      const view = options.preview(card, x, y, scale);
+      const view = previewCard(card, x, y, scale);
       const hit = scene.add.rectangle(0, 0, CARD_WIDTH, CARD_HEIGHT, 0xffffff, 0);
       // A geometry mask clips rendering only; clip hit testing as well.
       hit.setInteractive(new Phaser.Geom.Rectangle(0, 0, CARD_WIDTH, CARD_HEIGHT), (area: Phaser.Geom.Rectangle, x: number, y: number) => (
@@ -80,10 +112,29 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
       view.add(hit);
       grid.add(view);
       views.push({ view, hit, y });
-      options.bindTips(view, hit, () => view.visible && viewport.contains(logical(scene.input.activePointer.x), logical(scene.input.activePointer.y)));
-      hit.on('pointerover', () => { hit.setStrokeStyle(2, 0xffe2ac); showDetail(card); });
-      hit.on('pointerout', () => hit.setStrokeStyle(0));
-      onPrimaryClick(hit, () => showDetail(card));
+      bindTips(view, hit, () => view.visible && viewport.contains(logical(scene.input.activePointer.x), logical(scene.input.activePointer.y)));
+      let over = false;
+      const check = removal && scene.add.text(CARD_WIDTH / 2 - 7, -CARD_HEIGHT / 2 + 7, ' ✓ ', {
+        fontFamily: GAME_FONT, fontSize: 22, color: '#241623', backgroundColor: '#ffcf7e',
+      }).setOrigin(1, 0);
+      if (check) view.add(check);
+      const refresh = () => {
+        const picked = selected.has(card);
+        check?.setVisible(picked);
+        hit.setStrokeStyle(picked ? 5 : over ? 2 : 0, picked ? 0xffcf7e : 0xffe2ac);
+        if (removal) view.setAlpha(picked || selected.size < removal.limit ? 1 : .56);
+      };
+      updateSelection.push(refresh);
+      refresh();
+      hit.on('pointerover', () => { over = true; refresh(); showDetail(card); });
+      hit.on('pointerout', () => { over = false; refresh(); });
+      onPrimaryClick(hit, () => {
+        showDetail(card);
+        if (!removal) return;
+        if (!selected.delete(card) && selected.size < removal.limit) selected.add(card);
+        updateSelection.forEach(update => update());
+        refreshConfirm();
+      });
       navigation.register(hit, { group: 'pile-card', clip: viewport, reveal: () => {
         const top = y - CARD_HEIGHT * scale / 2, bottom = y + CARD_HEIGHT * scale / 2;
         if (top - scrollY < viewport.top) scrollTo(top - viewport.top);
@@ -101,6 +152,7 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
     onButtonClick(bg, click, click === options.close ? 'back' : 'confirm');
     navigation.register(bg, { group: 'pile-buttons' });
     host.add([bg, text]);
+    return { bg, text };
   };
   const sortLabel = scene.add.text(682, 107, ja ? '並び順：標準' : 'ORDER: DEFAULT', { fontFamily: GAME_FONT, fontSize: '11px', color: '#a4afbf' });
   host.add(sortLabel);
@@ -123,6 +175,18 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
     render();
   });
   button(1145, 110, ja ? '閉じる  ×' : 'Close  ×', options.close);
+  if (removal) {
+    const { bg, text } = button(535, 215, '', () => {
+      if (selected.size) removal.confirm(cards.flatMap((card, i) => selected.has(card) ? [i] : []));
+    });
+    refreshConfirm = () => {
+      text.setText((ja ? '選択したカードを削除' : 'Remove selected') + '  ' + selected.size + ' / ' + removal.limit);
+      if (bg.input) bg.input.enabled = selected.size > 0;
+      bg.setAlpha(selected.size ? 1 : .45);
+      text.setAlpha(selected.size ? 1 : .6);
+    };
+    refreshConfirm();
+  }
   const key = (event: KeyboardEvent) => {
     if (event.key === 'Home') scrollTo(0);
     else if (event.key === 'End') scrollTo(maxScroll);
@@ -149,6 +213,7 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
     scene.input.off('pointermove', move);
     scene.input.off('pointerup', release);
     scene.input.off('gameout', release);
+    navigation.clearScopeMove(host);
     grid.clearMask();
     mask.destroy();
     clip.destroy();

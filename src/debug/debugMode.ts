@@ -17,18 +17,26 @@ import { RUN_STATE, sensitivityLevelForProgress, MAX_ENCOUNTER_ENEMIES, setCurre
 import { EP_DAMAGE_PARTS, type CardDefinition, type CardInstance, type EpDamagePart, type StatusEffect, type StatusOwner } from '../models/types';
 
 // DEBUG_MODE_START
+import { openMenuPage } from '../ui/menuPage';
+import type { MapEffects } from '../map/effects';
 // Debug-only code is isolated in this file. Runtime entry points must also check
 // DEBUG_FEATURES_AVAILABLE and DEBUG_STATE.enabled before mutating game state.
 export const DEBUG_FEATURES_AVAILABLE = true;
 
 export const DEBUG_STATE = {
   enabled: import.meta.env.MODE !== 'windows-release',
+  skipMapBattles: false,
   encounterThreatOverride: undefined as number | undefined,
 };
 
 const enemyLoadsInProgress = new WeakSet<Phaser.Scene>();
 
 type DebugScene = Phaser.Scene & Record<string, any>;
+// Player panels need only scene factories/input plus the combatant bindings.
+type PlayerDebugScene = Pick<Phaser.Scene, 'add' | 'make' | 'input'> & Record<string, any> & {
+  modalBack?: () => void;
+  mapOnly?: boolean;
+};
 type DebugTarget = {
   id: string;
   label: string;
@@ -221,6 +229,63 @@ export function appendDebugSettingsButtons(scene: DebugScene, modalOverlay: Phas
   modalOverlay.add(buttons);
 }
 
+/** Session-only. Do not override bosses or battles initiated by an event choice. */
+export function shouldSkipMapBattle(kind: string): boolean {
+  return isDebugMode() && DEBUG_STATE.skipMapBattles && kind === 'battle';
+}
+
+function mapPlayerPanel(scene: Phaser.Scene, page: Phaser.GameObjects.Container, back: () => void,
+  effects: MapEffects, onEdit: () => void): PlayerDebugScene {
+  const { player, run } = effects;
+  const edgingProgress = { holds: 0, releases: 0, cardHolds: 0, ...run.edgingProgress };
+  const panel = {
+    add: scene.add, make: scene.make, input: scene.input,
+    mapOnly: true, modalOverlay: page, showSettingsMenu: back,
+    createMenuShade: (alpha: number) => scene.add.rectangle(640, 360, 1280, 720, 0x050607, alpha).setInteractive(),
+    enemies: [], player, edgingProgress,
+    playerEffectiveMaxEp: () => player.effectiveMaxEp,
+    get playerEpReserveValue() { return run.playerEpReserveValue; },
+    set playerEpReserveValue(value: number) { run.playerEpReserveValue = value; },
+    updateHud() {
+      if (!isDebugMode() || !page.active) return;
+      clampPlayerAfterStatChange(panel);
+      player.hp = Math.max(1, player.hp);
+      run.playerEpReserveValue = Math.min(player.ep, run.playerEpReserveValue);
+      if (edgingProgress.releases || edgingProgress.cardHolds || run.edgingProgress) run.edgingProgress = { ...edgingProgress };
+      effects.sync();
+      onEdit();
+    },
+  };
+  // Escape/right-click destroys the menu page without passing through its back button.
+  page.once('destroy', () => page.getData('debugCleanup')?.());
+  return panel;
+}
+
+export function appendMapDebugButtons(scene: Phaser.Scene, menu: Phaser.GameObjects.Container,
+  effects: MapEffects, onEdit: () => void): void {
+  if (!isDebugMode()) return;
+  const open = (show: (panel: PlayerDebugScene) => void) => {
+    if (!isDebugMode()) return;
+    openMenuPage(menu, (page, back) => {
+      if (!isDebugMode()) { back(); return; }
+      show(mapPlayerPanel(scene, page, back, effects, onEdit));
+    });
+  };
+  const toggle = () => createDebugButton(scene, 1020, 408, 240, 50, '戦闘マスをスキップ', () => {
+    if (!isDebugMode()) return;
+    DEBUG_STATE.skipMapBattles = !DEBUG_STATE.skipMapBattles;
+    checkbox.destroy();
+    checkbox = toggle();
+    menu.add(checkbox);
+  }, { checkbox: true, checked: DEBUG_STATE.skipMapBattles });
+  let checkbox = toggle();
+  menu.add([
+    createDebugButton(scene, 1020, 308, 240, 50, 'DEBUG: 能力値操作', () => open(showStatsDebugPanel)),
+    createDebugButton(scene, 1020, 358, 240, 50, 'DEBUG: 状態異常操作', () => open(showStatusDebugPanel)),
+    checkbox,
+  ]);
+}
+
 function showDebugActivated(scene: Phaser.Scene): void {
   const text = scene.add.text(640, 500, 'DEBUG MODE ENABLED', {
     fontFamily: GAME_FONT,
@@ -297,12 +362,13 @@ function edgingStatRows(progress: EdgingProgress): DebugStatRow[] {
   ];
 }
 
-function showStatsDebugPanel(scene: DebugScene): void {
+function showStatsDebugPanel(scene: PlayerDebugScene): void {
   const overlay = resetOverlay(scene);
   const { shade, panel, title, back } = createDebugPanel(scene, 'DEBUG: 能力値操作', 940, 650);
   overlay.add([shade, panel, title]);
   const scrollArea = createDebugScrollArea(scene, overlay, 250, 128, 780, 497);
   overlay.add(scene.add.text(285, 105, 'Ctrl: 複数選択　Shift: 範囲選択　Ctrl+Shift: 範囲追加', debugTextStyle(14)));
+  if (scene.mapOnly) overlay.add(scene.add.text(690, 105, '最大HP・最大EPの変更はマップ滞在中のみ', debugTextStyle(14)));
   const player = scene.player;
   const holdRow = statRow('我慢値', () => heldEpTotal(scene.epHold), value => setHeldEpForDebug(scene, value));
   const rows = [
@@ -314,13 +380,15 @@ function showStatsDebugPanel(scene: DebugScene): void {
       }
       player.hp = Phaser.Math.Clamp(nextHp, 0, player.maxHp);
     }),
-    statRow('Block', () => player.block, (value) => { player.block = Math.max(0, value); }),
+    ...(scene.mapOnly ? [] : [statRow('Block', () => player.block, (value) => { player.block = Math.max(0, value); })]),
     statRow('最大EP', () => player.maxEp, (value) => setMutableNumber(player, 'maxEp', Math.max(1, value))),
     statRow('現在EP', () => player.ep, (value) => setPlayerEpForDebug(scene, value)),
     statRow('快感値下限', () => scene.playerEpReserveValue, (value) => setPlayerEpFloorForDebug(scene, value)),
-    holdRow,
-    statRow('最大エナジー', () => player.maxEnergy, (value) => setMutableNumber(player, 'maxEnergy', Math.max(0, value))),
-    statRow('現在エナジー', () => player.energy, (value) => { player.energy = Math.max(0, value); }),
+    ...(scene.mapOnly ? [] : [
+      holdRow,
+      statRow('最大エナジー', () => player.maxEnergy, (value) => setMutableNumber(player, 'maxEnergy', Math.max(0, value))),
+      statRow('現在エナジー', () => player.energy, (value) => { player.energy = Math.max(0, value); }),
+    ]),
     statRow('累計絶頂回数（感度倍率用）', () => player.orgasmCount, (value) => {
       player.orgasmCount = Math.max(0, Math.floor(value));
     }),
@@ -368,7 +436,7 @@ function showStatsDebugPanel(scene: DebugScene): void {
 // A mark added to an already capped level must not lower it on an immediate undo.
 const cappedArousalMarks = new WeakSet<Player>();
 
-function toggleArousalMarkForDebug(scene: DebugScene): void {
+function toggleArousalMarkForDebug(scene: PlayerDebugScene): void {
   if (!isDebugMode()) return;
   const player: Player = scene.player;
   const enabled = !player.arousalMark;
@@ -397,7 +465,7 @@ function toggleArousalMarkForDebug(scene: DebugScene): void {
   refreshBattleScene(scene);
 }
 
-function showStatusDebugPanel(scene: DebugScene, targetId = 'player'): void {
+function showStatusDebugPanel(scene: PlayerDebugScene, targetId = 'player'): void {
   const overlay = resetOverlay(scene);
   const { shade, panel, title, back } = createDebugPanel(scene, 'DEBUG: 状態異常操作', 980, 620);
   overlay.add([shade, panel, title]);
@@ -687,7 +755,7 @@ function showDebugButtonDenied(scene: DebugScene, button: Phaser.GameObjects.Con
   });
 }
 
-function createDebugPanel(scene: DebugScene, label: string, width: number, height: number, parent = showSettingsMenuFromDebug): {
+function createDebugPanel<T extends PlayerDebugScene>(scene: T, label: string, width: number, height: number, parent: (scene: T) => void = showSettingsMenuFromDebug): {
   shade: Phaser.GameObjects.Rectangle;
   panel: Phaser.GameObjects.Rectangle;
   title: Phaser.GameObjects.Text;
@@ -711,7 +779,7 @@ function createDebugPanel(scene: DebugScene, label: string, width: number, heigh
 }
 
 function createDebugScrollArea(
-  scene: DebugScene,
+  scene: PlayerDebugScene,
   overlay: Phaser.GameObjects.Container,
   x: number,
   y: number,
@@ -805,7 +873,7 @@ function createDebugScrollArea(
 }
 
 function createDebugNumberInput(
-  scene: DebugScene,
+  scene: PlayerDebugScene,
   overlay: Phaser.GameObjects.Container,
   x: number,
   y: number,
@@ -871,7 +939,7 @@ function createDebugNumberInput(
     }
 
     void navigator.clipboard?.readText().then((text) => {
-      if (debugStatSelectionState(overlay).primaryId !== id) {
+      if (!overlay.active || !isDebugMode() || debugStatSelectionState(overlay).primaryId !== id) {
         return;
       }
       const pasted = text.trim();
@@ -959,7 +1027,7 @@ function selectedDebugStatEntries(
 }
 
 function applyDebugStatDelta(
-  scene: DebugScene,
+  scene: PlayerDebugScene,
   overlay: Phaser.GameObjects.Container,
   rowId: string,
   row: DebugStatRow,
@@ -975,7 +1043,7 @@ function applyDebugStatDelta(
 }
 
 function applyDebugStatValueToSelection(
-  scene: DebugScene,
+  scene: PlayerDebugScene,
   overlay: Phaser.GameObjects.Container,
   value: number,
   _rerender: () => void,
@@ -995,7 +1063,7 @@ function refreshDebugStatInputs(overlay: Phaser.GameObjects.Container): void {
 }
 
 function createDebugButton(
-  scene: DebugScene,
+  scene: PlayerDebugScene,
   x: number,
   y: number,
   width: number,
@@ -1050,7 +1118,7 @@ function statRow(label: string, value: () => number, set: (value: number) => voi
   return { label, value, set };
 }
 
-function resetOverlay(scene: DebugScene): Phaser.GameObjects.Container {
+function resetOverlay(scene: PlayerDebugScene): Phaser.GameObjects.Container {
   const overlay = scene.modalOverlay as Phaser.GameObjects.Container;
   const cleanup = overlay.getData('debugCleanup') as (() => void) | undefined;
   cleanup?.();
@@ -1059,12 +1127,12 @@ function resetOverlay(scene: DebugScene): Phaser.GameObjects.Container {
   return overlay;
 }
 
-function showSettingsMenuFromDebug(scene: DebugScene): void {
+function showSettingsMenuFromDebug(scene: PlayerDebugScene): void {
   resetOverlay(scene);
   scene.showSettingsMenu();
 }
 
-function refreshBattleScene(scene: DebugScene): void {
+function refreshBattleScene(scene: PlayerDebugScene): void {
   scene.updateHud?.();
   scene.renderHand?.();
   scene.refreshHandCardUsabilities?.();
@@ -1145,7 +1213,7 @@ function destroyEnemyViews(scene: DebugScene): void {
   scene.enemyViews = [];
 }
 
-function clampPlayerAfterStatChange(scene: DebugScene): void {
+function clampPlayerAfterStatChange(scene: PlayerDebugScene): void {
   const player = scene.player;
   player.hp = Phaser.Math.Clamp(player.hp, 0, player.maxHp);
   player.ep = Phaser.Math.Clamp(player.ep, 0, scene.playerEffectiveMaxEp());
@@ -1157,14 +1225,14 @@ function setMutableNumber(target: Record<string, number>, key: string, value: nu
   target[key] = value;
 }
 
-function armEpHoldForDebug(scene: DebugScene): void {
+function armEpHoldForDebug(scene: PlayerDebugScene): void {
   // STOP always starts a fresh test, even when there was already a stored amount.
   scene.epHold = undefined;
   scene.armEpHold();
   refreshBattleScene(scene);
 }
 
-function setHeldEpForDebug(scene: DebugScene, value: number): void {
+function setHeldEpForDebug(scene: PlayerDebugScene, value: number): void {
   if (!Number.isFinite(value)) return;
   const amount = Math.max(0, Math.floor(value));
   if (!amount) {
@@ -1183,19 +1251,19 @@ function setHeldEpForDebug(scene: DebugScene, value: number): void {
   }
 }
 
-function setPlayerEpForDebug(scene: DebugScene, value: number): void {
+function setPlayerEpForDebug(scene: PlayerDebugScene, value: number): void {
   const ep = Phaser.Math.Clamp(value, 0, scene.playerEffectiveMaxEp());
   scene.player.ep = ep;
   if (scene.playerEpReserveValue > ep) setPlayerEpReserveForDebug(scene, ep);
 }
 
-function setPlayerEpFloorForDebug(scene: DebugScene, value: number): void {
+function setPlayerEpFloorForDebug(scene: PlayerDebugScene, value: number): void {
   const floor = Phaser.Math.Clamp(value, 0, scene.playerEffectiveMaxEp());
   scene.player.ep = Math.max(scene.player.ep, floor);
   setPlayerEpReserveForDebug(scene, floor);
 }
 
-function setPlayerEpReserveForDebug(scene: DebugScene, value: number): void {
+function setPlayerEpReserveForDebug(scene: PlayerDebugScene, value: number): void {
   const maxEp = scene.playerEffectiveMaxEp();
   const clamped = Phaser.Math.Clamp(value, 0, maxEp);
   if (typeof scene.setPlayerEpReserveValue === 'function') {
@@ -1206,7 +1274,7 @@ function setPlayerEpReserveForDebug(scene: DebugScene, value: number): void {
   scene.playerEpReserveValue = clamped;
 }
 
-function debugTargets(scene: DebugScene): DebugTarget[] {
+function debugTargets(scene: PlayerDebugScene): DebugTarget[] {
   const enemyNames = enemyDebugDisplayNames(scene);
   return [
     { id: 'player', label: 'Player', value: scene.player, owner: 'player', disabled: false },
@@ -1302,7 +1370,7 @@ function addAllRelicsForDebug(scene: DebugScene): void {
   refreshRelicsForDebug(scene);
 }
 
-function enemyDebugDisplayNames(scene: DebugScene): string[] {
+function enemyDebugDisplayNames(scene: PlayerDebugScene): string[] {
   if (typeof scene.enemyDisplayNames === 'function') {
     return scene.enemyDisplayNames(scene.enemies);
   }
