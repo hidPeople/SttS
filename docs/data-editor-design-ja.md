@@ -414,4 +414,4 @@ BattleFlavorLine.acting は任意の列挙値配列、epOutcome は任意の2択
 
 ## マップ
 
-[map-fields.js](../tools/data-editor/public/map-fields.js) が宣言から設定と敵候補を読み、[map-preview.js](../tools/data-editor/public/map-preview.js) が独立した進行状態を保持する。地形、編成予測、痕跡、歩行は src/map を直接配信し、プレビュー専用の戦闘処理は持たない。[map-validation.mjs](../tools/data-editor/map-validation.mjs) で数値範囲、参照先、階層循環、編成、複数シードの生成を検査する。詳細は[利用手順](manual/editor.md#マップ脇道休憩)を参照。
+[map-fields.js](../tools/data-editor/public/map-fields.js) が宣言から設定と敵候補を読み、[map-preview.js](../tools/data-editor/public/map-preview.js) が独立した進行状態を保持する。地形、編成予測、痕跡、歩行は src/map を直接配信し、洞穴の原画と歩行素材は共通の mountLandscape に渡す。プレビュー専用の戦闘処理は持たない。[map-validation.mjs](../tools/data-editor/map-validation.mjs) で数値範囲、参照先、階層循環、編成、複数シードの生成を検査する。詳細は[利用手順](manual/editor.md#マップ脇道休憩)を参照。

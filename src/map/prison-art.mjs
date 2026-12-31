@@ -1,19 +1,26 @@
+import {barShadows,ledge,wall as rockWall} from './stone.mjs';
 import {at,use,path,star,copies,chain,gradient} from './paper-art.mjs';
 
 // The names of motifs are drawing recipes. Colours and layer speeds are independent.
 // Travel is the number of logical pixels scrolled per depth. All motifs repeat horizontally.
-export const stageThemes={1:'gallows',2:'flood'};
+export const stageThemes={1:'cave',2:'flood'};
 export const themes={
   cells:{name:'月光の独房',sky:['#101a35','#526395','#b0cbdf','#554065'],ink:'#19182f',wall:'#383457',
     trim:'#706b93',light:'#beeaff',fire:'#ffb875',road:['#493853','#ac8b91','#ffdfbc'],
     floor:'masonry',planes:[['windows',29],['gallery',72],['bars',155],['ivy',428]]},
-  gallows:{name:'緋の吊り牢',sky:['#250f28','#702644','#fa955e','#432041'],ink:'#230f26',wall:'#56223d',
+  gallows:{name:'城への道',sky:['#250f28','#702644','#fa955e','#432041'],ink:'#230f26',wall:'#56223d',
     trim:'#ac5351',light:'#ffcb7c',fire:'#ff784a',road:['#341b30','#92444b','#ffd48a'],
     floor:'iron',planes:[['furnace',34],['bridge',76],['cages',163],['hooks',492]]},
   flood:{name:'毒霧の水牢',sky:['#102237','#145051','#63b7a8','#274569'],ink:'#111e32',wall:'#21414e',
     trim:'#518384',light:'#acf6c3',fire:'#ed96d7',road:['#22364c','#588789','#c8f9ce'],
     floor:'raft',planes:[['drain',24],['pipes',59],['water',119],['reeds',443]]}
 };
+// The material study can mix the same three surfaces independently.
+export function cavern(road=1,floor=2,depth=2){
+  return {...themes.gallows,name:'石牢の洞穴',stone:{road,floor,depth},
+    planes:depth===2?[['cavern',34],['ledge',76],['shadows',163],['braziers',492]]:themes.gallows.planes};
+}
+themes.cave=cavern();
 const span=960;
 const tile=(name,body)=>`<g id="tile-${name}">${body}</g>`;
 const rect=(x,y,w,h,color,r=0)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${color}"/>`;
@@ -71,12 +78,21 @@ function motif(key,t){
     case 'bars':return chain(0,5,480,0,111)+chain(480,0,960,5,176)+
       copies(2,i=>at(i*480+240,132+i*65,1.42,use('lantern')))+rect(0,568,960,152,ink)+
       copies(12,i=>path('M'+i*80+' 568l-100 152','none',wall,4))+rect(0,567,960,5,trim);
-    case 'furnace':return copies(6,i=>at(80+i*160,242+(i%3)*50,1.4,`<g color="${wall}">${use(i%2?'keep':'tower')}</g>`+
+    case 'cavern':return rockWall(2);
+    case 'ledge':return ledge;
+    case 'shadows':return barShadows();
+    case 'braziers':{
+      const fire='<ellipse cy="-46" rx="231" ry="194" fill="url(#firelight)"/>'+flames(t);
+      return path('M0 702Q160 663 311 697T640 689Q790 641 960 702V740H0Z',ink)+
+        at(160,714,.9,fire)+at(826,730,.84,fire);
+    }
+    case 'furnace':if(t.stone?.depth)return rockWall(t.stone.depth);
+      return copies(6,i=>at(80+i*160,242+(i%3)*50,1.4,`<g color="${wall}">${use(i%2?'keep':'tower')}</g>`+
       rect(-9,16,16,130,light)+halo(0,137,75,fire)))+rect(0,500,960,230,ink);
     case 'bridge':return copies(4,i=>at(i*240,350,1,
       path('M0 0H240V370H214V132C214 47 26 47 26 132V370H0Z',wall)+
       path('M0 7H240M20 352V129C20 33 220 33 220 129V352','none',ink,11)+
-      at(0,-52,1,grid(240,52,9,wall))+rect(0,-53,240,6,wall)+at(120,9,.61,flames(t))));
+      at(0,-52,1,grid(240,52,9,wall))+rect(0,-53,240,6,wall)+at(120,9,.61,flames(t))))+(t.stone?.depth===3?ledge:'');
     case 'cages':return chain(0,40,490,-20,102)+chain(490,-20,960,40,66)+
       copies(4,i=>at(110+i*234,[321,195,404,256][i],[1,.7,1.22,.88][i],cage(t),i%2?4:-4))+
       copies(49,i=>disc((i*83)%960,170+(i*37)%521,1+i%3,light));
@@ -99,15 +115,25 @@ function motif(key,t){
     default:throw Error('Unknown paper layer '+key);
   }
 }
-export function scenery(t,side,depth){
+export function scenery(t,side,depthIndex){
   const defs=gradient('dusk',...t.sky)+gradient('pool',t.trim,t.wall,t.ink)+
     `<radialGradient id="torch"><stop stop-color="${t.light}" stop-opacity=".72"/><stop offset="1" stop-color="${t.fire}" stop-opacity="0"/></radialGradient>`+
     t.planes.map(([key])=>tile(key,motif(key,t))).join('');
-  const layers=t.planes.map(([key,d])=>`<g data-scroll="${d}" transform="translate(${offset(depth,d)} 0)">
-    ${copies(5,i=>`<use href="#tile-${key}" x="${(i-1)*span}"/>`)}</g>`);
+  const layers=t.planes.map(([key,d])=>{
+    const depth=t.stone?.depth;
+    const mirror=key==='cavern'||(key==='furnace'&&depth===1);
+    const period=mirror?span*2:span;
+    const opacity=depth?({76:.85,163:[1,.56,1,.36][depth],492:depth===2?.95:.74}[d]??1):1;
+    return `<g data-scroll="${d}" data-period="${period}" opacity="${opacity}" transform="translate(${offset(depthIndex,d,period)} 0)">
+      ${copies(mirror?6:5,i=>{
+        const x=(i-1)*span;
+        const flip=mirror&&i%2===0?` transform="translate(${2*x+span} 0) scale(-1 1)"`:'';
+        return `<use href="#tile-${key}" x="${x}"${flip}/>`;
+      })}</g>`;
+  });
   const tint={pit:'#c13728',vault:'#843fca',well:'#23ceea',mire:'#779c30'}[side];
   return {back:`<defs>${defs}</defs>${rect(0,0,1280,720,'url(#dusk)')}${layers.slice(0,-1).join('')}
     ${tint?`<rect width="1280" height="720" fill="${tint}" opacity=".28"/>`:''}
     <rect width="1280" height="720" fill="url(#shade)"/>`,front:layers.at(-1)};
 }
-export const offset=(depth,travel)=>-(depth*travel%span);
+export const offset=(depth,travel,period=span)=>-(depth*travel%period);

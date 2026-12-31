@@ -29,7 +29,7 @@ export interface MapSide {
 }
 export interface MapStage {
   name: Label;
-  theme: 'gallows' | 'flood';
+  theme: 'cave' | 'gallows' | 'flood';
   boss: string[];
   sideBoss: string[];
   bossRewards: boolean;
@@ -75,7 +75,7 @@ export interface MapStage {
 // 通常戦だけが危険度を使う。ボスは編成を直接指定。next を省略すると最終階。
 export const MAP_STAGES: Record<number, MapStage> = {
   1: {
-    name: { ja: '緋の吊り牢', en: 'Crimson Gaol' }, theme: 'gallows',
+    name: { ja: '石牢の洞穴', en: 'Cavern Gaol' }, theme: 'cave',
     boss: ['slimeColony'], sideBoss: ['slimeColony'], bossRewards: true,
     depth: 12, width: 4, forks: 3, branching: 47, branchHelp: 80,
     minimum: 4, streak: 3, battle: 50, event: 25, rest: 15, trap: 10,

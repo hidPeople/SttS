@@ -1,6 +1,7 @@
 import { peakRiseTail } from '../models/peakTiming';
 import { EP_HEART_EFFECT } from '../data/epPresentation';
 import Phaser from 'phaser';
+import atlas from '../../assets/image/map/studies/cave.png?url';
 import sheet from '../../assets/sprite/map/steps.webp?inline';
 import { MAP_STAGES, MAP_REST, MAP_SIDES, MAP_EVENTS, MAP_TRAPS, MAP_CUES, MAP_DISPLAY, type MapEffect } from '../data/map';
 import { bodyPartDefaultName } from '../data/bodyParts';
@@ -89,7 +90,7 @@ export class MapScene extends Phaser.Scene {
     if(fresh)this.effects.timing(T.MapStageStart);
     this.voice=new BattleVoice(()=>this.effects.voiceFacts());
     this.boardConfig=mapConfig(this.stage);
-    this.board=theatre(this.game.canvas,sheet,this.route,this.boardConfig,MAP_CUES,MAP_DISPLAY,isControlKeyHeld);
+    this.board=theatre(this.game.canvas,{walker:sheet,atlas},this.route,this.boardConfig,MAP_CUES,MAP_DISPLAY,isControlKeyHeld);
     this.hud=mapHud(this,this.effects);
     this.panel=this.add.container().setDepth(100);
     this.tools=this.add.container().setDepth(500);

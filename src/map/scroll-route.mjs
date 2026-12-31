@@ -1,4 +1,5 @@
 import {curve,along,segment} from './projection.mjs';
+import {pavingTransform} from './stone.mjs';
 import {offset} from './prison-art.mjs';
 import {followRoad} from './walker.mjs';
 import {routeSteps,gaitAt,footPose} from './walker/sequence.mjs';
@@ -61,8 +62,8 @@ function tint(el,alpha,blur){
   el.style.opacity=alpha;
   el.style.filter=blur>.05?'blur('+blur.toFixed(1)+'px)':'none';
 }
-export function scrollRoute(root,before,after,speed,blur,onEnd,{pageArt,setFocus,landscape}){
-  if(root.displayed!==before.view)root.innerHTML=landscape(before);
+export function scrollRoute(root,before,after,speed,blur,onEnd,{pageArt,setFocus,mountLandscape}){
+  if(root.displayed!==before.view)mountLandscape(root,before);
   const current=root.querySelector('.world'),actor=root.querySelector('.actor');
   const next=document.createElementNS('http://www.w3.org/2000/svg','g');
   next.innerHTML=pageArt(after);
@@ -94,7 +95,8 @@ export function scrollRoute(root,before,after,speed,blur,onEnd,{pageArt,setFocus
     return {el,from,to,l,r,paths:Array.from(el.children).slice(0,5),sign:sign||added,added,
       selected:route.includes(to)&&(from===start||route.includes(from)),enter:!old,leave:!fresh};
   });
-  const planes=Array.from(root.querySelectorAll('[data-scroll]'),el=>({el,d:+el.dataset.scroll}));
+  const paving=root.querySelector('[data-paving]');
+  const planes=Array.from(root.querySelectorAll('[data-scroll]'),el=>({el,d:+el.dataset.scroll,period:+el.dataset.period}));
   const classic=Array.from(root.querySelectorAll('[data-plane]'),el=>({el,d:+el.dataset.plane}));
   let clock=performance.now(),elapsed=0,midpoint=root.onRoadTrap;
   function frame(time){
@@ -117,7 +119,8 @@ export function scrollRoute(root,before,after,speed,blur,onEnd,{pageArt,setFocus
     const {pan,pos,actor:p,pose}=scrollFrame(paths,before,after,t,steps);
     const approach=ease((t-.17)/.76),arrive=ease((t-.64)/.29);
     const depart=1-ease((t-.1)/.59),walked=1-ease((t-.65)/.35);
-    for(const {el,d} of planes)el.setAttribute('transform',`translate(${offset(before.view.now,d)-d*pan} 0)`);
+    paving?.setAttribute('patternTransform',pavingTransform(before.view.now+pan));
+    for(const {el,d,period} of planes)el.setAttribute('transform',`translate(${offset(before.view.now,d,period)-d*pan} 0)`);
     for(const {el,d} of classic)el.setAttribute('transform',`translate(${-d*Math.sin(pan*Math.PI)} 0)`);
     actor.setAttribute('transform',shift(p));
     followRoad(actor,pose,t>=.84);

@@ -4,7 +4,7 @@ export const mapTitles={
   MAP_STAGES:'階層・道・危険度',MAP_SIDES:'脇道と踏破報酬',MAP_TRAPS:'罠の効果',MAP_EVENTS:'イベント・選択肢',MAP_REST:'休憩の効果と文章',MAP_DISPLAY:'移動・ゲージの演出',MAP_CUES:'敵ごとの痕跡',
 };
 export const mapLabels={
-  name:'名前',theme:'舞台',boss:'ボスの編成',sideBoss:'脇道ボスの編成',bossRewards:'ボス勝利で通常報酬を出す',next:'次の階層（省略でクリア）',
+  name:'名前',theme:'舞台（cave 石牢の洞穴 / gallows 城への道 / flood 水牢）',boss:'ボスの編成',sideBoss:'脇道ボスの編成',bossRewards:'ボス勝利で通常報酬を出す',next:'次の階層（省略でクリア）',
   depth:'ボスまでの歩数',width:'横並びの最大マス数',forks:'最大分岐・合流数',branching:'分岐率（%）',branchHelp:'追加接続率（%）',
   minimum:'通常戦の最低回数',streak:'通常戦の連続上限',battle:'戦闘の重み',event:'イベントの重み',rest:'休憩の重み',trap:'罠の重み',
   low:'最低危険度',high:'最高危険度',spread:'危険度の揺れ（±）',entrances:'脇道の入口数',mode:'入口形式（node 専用 / extra 併設 / mixed 混在）',

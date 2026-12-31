@@ -528,13 +528,17 @@ const server = http.createServer(async (req, res) => {
             res.end(await fs.readFile(path.join(root, 'assets/font/Kei_Ji-P.ttf')));
             return;
         }
+        if(url.pathname==='/map-cave.png'){
+            res.writeHead(200,{'Content-Type':'image/png'});
+            res.end(await fs.readFile(path.join(root,'assets/image/map/studies/cave.png')));return;
+        }
         if(url.pathname==='/map-steps.webp'){
             res.writeHead(200,{'Content-Type':'image/webp'});
             res.end(await fs.readFile(path.join(root,'assets/sprite/map/steps.webp')));return;
         }
         const sharedModules = {
             '/models/encounter.ts':'src/models/encounter.ts',
-            ...Object.fromEntries(['graph','forecast','projection','stage','road-curve','scroll-route','prison-art','paper-art','encounter-cues','encounter-art','walker','walker/rig','walker/sequence'].map(id=>['/shared/'+id+'.mjs','src/map/'+id+'.mjs'])),
+            ...Object.fromEntries(['graph','forecast','projection','stage','road-curve','scroll-route','prison-art','stone','paper-art','encounter-cues','encounter-art','walker','walker/rig','walker/sequence'].map(id=>['/shared/'+id+'.mjs','src/map/'+id+'.mjs'])),
             '/shared/reactionArt.js':'src/ui/reactionArt.ts',
             '/shared/reactionComic.mjs':'src/ui/reactionComic.mjs',
             '/shared/reactionJoin.mjs':'src/ui/reactionJoin.mjs',

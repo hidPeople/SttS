@@ -1,14 +1,35 @@
 import {snapshot,surveyView} from './projection.mjs';
-import {layout,landscape,setFocus,transition} from './stage.mjs';
+import {layout,mountLandscape,setFocus,transition} from './stage.mjs';
 import {setupSurvey} from './survey.mjs';
 import {idlePlayer} from './walker.mjs';
 
+// SVG loaded as a save thumbnail cannot reference an external texture.
+// Keep the atlas out of the startup bundle and embed it only in the copy.
+async function snapshotSource(picture){
+  const copy=picture.cloneNode(true);
+  const atlas=copy.querySelector('#cave-sheet');
+  if(atlas){
+    const response=await fetch(atlas.getAttribute('href'));
+    if(!response.ok)throw Error('Map texture: '+response.status);
+    const blob=await response.blob();
+    const data=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=()=>reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    atlas.setAttribute('href',data);
+  }
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(copy));
+}
+
 // The same fixed logical viewport as the HUD. Phaser owns input including FHD scaling.
-export function theatre(canvas,sheet,getRun,config,cues,display,fast){
+export function theatre(canvas,images,getRun,config,cues,display,fast){
   const scene=document.createElement('div');
   scene.className='route-stage';
   scene.innerHTML='<svg width="1280" height="720" viewBox="0 0 1280 720"></svg><div></div>';
   const [picture,spots]=scene.children;
+  picture.mapImages=images;
   picture.style.setProperty('--route-blur',display.defocus+'px');
   const elements={scene,picture,spots,defocus:{value:display.defocus},surveyRange:{},surveyDepth:{},survey:{}};
   const resize=()=>{
@@ -41,10 +62,7 @@ export function theatre(canvas,sheet,getRun,config,cues,display,fast){
     const same=last&&last.side===plan.view.side&&last.origin===plan.view.origin
       &&JSON.stringify(last.tiles)===JSON.stringify(plan.view.tiles)
       &&JSON.stringify(last.paths)===JSON.stringify(plan.view.paths);
-    if(!preserve&&!same){
-      picture.innerHTML=landscape(plan);
-      picture.querySelector('#walker-sheet').setAttribute('href',sheet);
-    }
+    if(!preserve&&!same)mountLandscape(picture,plan);
     picture.displayed=plan.view;
     spots.replaceChildren();
     for(const t of plan.view.tiles){
@@ -89,7 +107,7 @@ export function theatre(canvas,sheet,getRun,config,cues,display,fast){
     },
     async background(){
       const image=new Image();
-      image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(picture));
+      image.src=await snapshotSource(picture);
       await image.decode();
       return image;
     },

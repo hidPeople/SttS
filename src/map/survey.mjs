@@ -1,6 +1,7 @@
 import {position} from './projection.mjs';
 import {layout,rowArt,setFocus} from './stage.mjs';
 import {shift,updateRoad,nearTileOpacity} from './scroll-route.mjs';
+import {pavingTransform} from './stone.mjs';
 import {offset} from './prison-art.mjs';
 
 const pitch=418;
@@ -83,8 +84,9 @@ export function setupSurvey(getView,getMode,canOpen,getFocus,host){
     const {pos,travel}=cameraFrame(plan,pixels);
     camera.travel=travel;
     range.value=travel*pitch;
-    for(const {el,d,classic} of planes){
-      const x=classic?-d*travel/(1+Math.abs(travel)):offset(plan.view.now+travel,d);
+    camera.paving?.setAttribute('patternTransform',pavingTransform(plan.view.now+travel));
+    for(const {el,d,classic,period} of planes){
+      const x=classic?-d*travel/(1+Math.abs(travel)):offset(plan.view.now+travel,d,period);
       el.setAttribute('transform',`translate(${x} 0)`);
     }
     const base=pos[plan.view.origin];
@@ -133,7 +135,7 @@ export function setupSurvey(getView,getMode,canOpen,getFocus,host){
       return plan.view.paths.some(e=>e.history&&e.from===el.dataset.incoming&&e.to===to);
     });
     const planes=Array.from(svg.querySelectorAll('[data-scroll],[data-plane]'),el=>({
-      el,d:+(el.dataset.scroll??el.dataset.plane),classic:el.hasAttribute('data-plane')
+      el,period:+el.dataset.period,d:+(el.dataset.scroll??el.dataset.plane),classic:el.hasAttribute('data-plane')
     }));
     const places=Array.from(world.querySelectorAll('.place'),el=>({el,id:el.dataset.place,layer:+el.dataset.depth}));
     const roads=Array.from(world.querySelectorAll('.road-art'),el=>({
@@ -149,7 +151,7 @@ export function setupSurvey(getView,getMode,canOpen,getFocus,host){
       spots.append(el);
     }
     const labels=Array.from(spots.children,el=>({el,t:plan.view.byId[el.dataset.id]}));
-    camera={plan,world,extra,past,spurs,planes,places,roads,labels,travel:0,
+    camera={plan,paving:svg.querySelector('[data-paving]'),world,extra,past,spurs,planes,places,roads,labels,travel:0,
       actor:svg.querySelector('.actor'),foot};
     scene.classList.add('scouting');
     range.min=plan.min;range.max=plan.max;

@@ -1,5 +1,5 @@
 #views [data-mode], #foePath,#partialPath,#mergePath { display:none }
-.showcase #views [data-mode=overview],.overview #views [data-mode=gallows]{display:block}
+.showcase #views [data-mode=overview],.overview #views [data-mode=cave]{display:block}
 .overview #views .variants,.overview #views .materials{display:none}
 #views {background:#211922;gap:10px 18px}
 #views .device {color:#f8d3ac;font-size:17px;white-space:nowrap}
@@ -8,19 +8,4 @@
 #views .variants button[aria-pressed=true]{background:#ffcf9d;border-color:#ffe4bb}
 .materials label{color:#c7aaac;font-size:12px;margin-left:6px}
 .materials select{background:#30232f;color:#fff2dc;border:1px solid #674954;border-radius:5px;font-size:13px;margin-left:6px;padding:5px}
-#picture:not([data-road="0"]) :is(.road-art,[data-incoming])>path:first-child {stroke:#260f23;transform:translateY(8px)}
-#picture:not([data-road="0"]) :is(.road-art,[data-incoming])>path:nth-child(2) {stroke:#592c36}
-#picture:not([data-road="0"]) :is(.road-art,[data-incoming])>path:nth-child(3) {stroke:url(#pavers)}
-#picture:not([data-road="0"]) :is(.road-art,[data-incoming])>path:nth-child(4) {stroke:#f8d0ab;stroke-opacity:.46}
-#picture:not([data-road="0"]) .road-art.flow>.shine{stroke:#fff8c8;filter:drop-shadow(0 1px 2px #671529)}
-#picture[data-road="2"] :is(.road-art,[data-incoming])>path:nth-child(3) {stroke:url(#rubble)}
-#picture[data-road="2"] :is(.road-art,[data-incoming])>path:nth-child(2) {stroke:#da8360}
-#picture[data-road="3"] :is(.road-art,[data-incoming])>path:nth-child(3) {stroke:url(#tiles)}
-#picture[data-road="3"] :is(.road-art,[data-incoming])>path:nth-child(4) {opacity:0}
-#picture:not([data-floor="0"]) .footing>ellipse {fill:transparent;stroke:#ffe8b2;opacity:.65}
-#picture:not([data-wall="0"]) .scenery [data-scroll="163"]{opacity:.56}
-#picture[data-wall="2"] .scenery [data-scroll="163"]{opacity:.24}
-#picture[data-wall="3"] .scenery [data-scroll="163"]{opacity:.36}
-#picture:not([data-wall="0"]) .scenery [data-scroll="492"]{opacity:.74}
-#picture:not([data-wall="0"]) .scenery [data-scroll="76"]{opacity:.85}
 #views .missing {color:#f2af9b}

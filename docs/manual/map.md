@@ -6,7 +6,7 @@
 
 ## 道と戦闘
 
-- MAP_STAGES は 1 から始まる階層番号がキーです。theme の gallows は吊り牢、flood は水牢です。next は次の階層番号で、省略するとボス撃破後に踏破画面へ進みます。道中曲は [BGM_BINDINGS.stageRoutes](audio.md) に同じ階層番号で指定します。
+- MAP_STAGES は 1 から始まる階層番号がキーです。theme は `cave`（石畳・岩棚・鉄格子の影が入る洞穴）、`gallows`（従来の吊り牢がある城への道）、`flood`（水牢）から選べます。next は次の階層番号で、省略するとボス撃破後に踏破画面へ進みます。道中曲は [BGM_BINDINGS.stageRoutes](audio.md) に同じ階層番号で指定します。
 - depth はスタートからボスまでの移動数、width は同じ深度に並ぶマスの上限、forks は行き先数の上限です。branching と branchHelp は分岐追加と一本道緩和の確率（%）です。最初の戦闘とボス前の休憩は共通の一本道です。minimum は本線の各経路の最低戦闘数、streak はランダムな戦闘マスの連続上限です。battle、event、rest、trap は相対重みです。専用入口を増やすと戦闘可能なマスは減ります。
 - low から high へ進行に合わせて危険度が上がります。spread は上下の揺れ幅です。通常戦は [敵定義と ENCOUNTER_RULES](combatants.md) を参照します。boss と sideBoss は敵 ID の配列で、危険度抽選をしません。bossRewards は本線ボスの通常報酬の有無です。
 - layoutSight、kindSight、gateSight、dangerSight、cueSight、roadSight は順に地形・種類・入口・危険度・敵の痕跡・道中の罠が見える距離（移動数）です。−1 は無制限、0 は現在地までです。隣の地形は常に表示します。痕跡は種類と危険度も見える場合に表示します。revealTrap が有効なときは罠名も公開します。

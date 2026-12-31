@@ -169,9 +169,13 @@ function emblem(type){
 }
 
 export const accents={start:'#7fddc8',boss:'#ff5c82',gate:'#d9a0ff',exit:'#d9a0ff',rest:'#94dfa6',battle:'#ff896c',trap:'#ffc671',event:'#94cfff',hidden:'#c5b6d0'};
-export function model(type,mode,bare=false,base=''){
+export function model(type,mode,bare=false,base='',stone=false){
   const color=accents[type],book=mode==='book';
   const edge=book?'#6f3836':'#352345';
+  const symbol=bare?'':`<g class="stand">
+    ${at(2,4,1.04,`<g fill="#271523" opacity=".25" style="filter:brightness(0)">${emblem(type)}</g>`)}
+    ${emblem(type)}</g>`;
+  if(stone)return `<g color="${color}">${base}${symbol}</g>`;
   return `<g color="${color}">
     <ellipse cy="11" rx="132" ry="21" fill="#170c27" opacity=".28"/>
     ${base||(mode==='side'?at(0,0,.87,use('stone')):path('M-126 3Q-111-17-14-20Q100-24 126 3L115 19L0 32L-116 17Z',edge))}
@@ -180,9 +184,7 @@ export function model(type,mode,bare=false,base=''){
     ${copies(2,j=>`<g transform="scale(${j?-1:1} 1)">
       ${at(55,0,.33,use('leaf'),13)}
       ${at(82,-31,.46,path(star,color))}</g>`)}
-    ${bare?'':`<g class="stand">
-    ${at(2,4,1.04,`<g fill="#271523" opacity=".25" style="filter:brightness(0)">${emblem(type)}</g>`)}
-    ${emblem(type)}</g>`}
+    ${symbol}
     ${path('M-73 2L-40-8L-29-3L-13-9L4-2L41-7L66 0L0 9Z',edge)}
     ${at(0,4,.54,path(star,shell))}
     </g>`;

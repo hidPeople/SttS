@@ -4,7 +4,7 @@
 
 ## 既存の部品を使う場合
 
-1. [prison-art.mjs](prison-art.mjs) の `themes` に新しいキーで1件追加します。比較ボタンとテスト対象には自動で追加されます。`stageThemes` でステージ番号と背景を対応させます。現在は第1ステージが A2（gallows）、第2ステージが A3（flood）です。編成と進行は第1ステージで共通です。
+1. [prison-art.mjs](prison-art.mjs) の `themes` に新しいキーで1件追加します。比較ボタンとテスト対象には自動で追加されます。`stageThemes` でステージ番号と背景を対応させます。現在は第1ステージが A4（cave）、第2ステージが A3（flood）です。A2（gallows）は「城への道」として選べます。本体の舞台は `src/data/map.ts` の `MAP_STAGES` で指定します。編成と進行は第1ステージで共通です。
 2. `name` は表示名、`sky` は空の上から下の色、`ink / wall / trim` は影・壁・縁、`light / fire` は光源と差し色です。`road` は道の影・地・縫い目、`floor` は足場（石積み masonry、鉄板 iron、筏 raft）を選びます。
 3. `planes` を奥から並べます。各組は絵柄と1歩分の移動量（論理px）です。遠景は20～40、中景は60～170、手前は400～500程度が目安です。最後の層だけが道・キャラクターより前に出ます。上端の鎖や下端の草など、分岐を隠さない物を置きます。
 
@@ -62,6 +62,6 @@ node --test tests/map-simulator.mjs tests/map-theatre.mjs tests/prison-map.mjs t
 
 ## 第一層の石牢比較
 
-[地形比較](../../docs/outputs/map-stone.html) は緋の吊り牢の同じ経路で道・足場・奥壁を個別に切り替えます。A～C は組み合わせ例です。ステージ設定には保存しません。歩行後に「移動を再生」で同じ動きを比較できます。
+[地形比較](../../docs/outputs/map-stone.html) は本体の「石畳・岩棚・洞穴」で開き、同じ経路で道・足場・奥壁を個別に切り替えます。A～C は組み合わせ例です。ステージ設定には保存しません。歩行後に「移動を再生」で同じ動きを比較できます。
 
-`node tools/map-simulator/build.mjs --stone` で生成し、同じコマンドに `--check` を足すと更新漏れを検出します。比較用の原画は Git 管理外の `assets/image/map/studies/cave.png`（1254 × 1254）に置きます。上から牢壁、岩盤、石畳です。[制作プロンプト](cave.prompt.txt) も参照してください。
+`node tools/map-simulator/build.mjs --stone` で生成し、同じコマンドに `--check` を足すと更新漏れを検出します。本体・編集ツール・比較ページの共通原画は Git 管理外の `assets/image/map/studies/cave.png`（1254 × 1254）に置きます。上から牢壁、岩盤、石畳です。[制作プロンプト](cave.prompt.txt) も参照してください。

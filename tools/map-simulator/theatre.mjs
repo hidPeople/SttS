@@ -9,7 +9,7 @@ import {setupSurvey} from './survey.mjs';
 import {idlePlayer} from './walker.mjs';
 import {snapshot,surveyView} from './projection.mjs';
 import {accents} from './paper-art.mjs';
-import {layout,landscape,setFocus,transition} from './stage.mjs';
+import {layout,mountLandscape,setFocus,transition} from './stage.mjs';
 
 const $=id=>document.getElementById(id);
 const session=mapSession();
@@ -116,8 +116,9 @@ function show(preserve=false){
   scene.className=mode;
   scene.classList.toggle('canSurvey',canSurvey());
   info(view);
-  if(!preserve)svg.innerHTML=landscape(plan);
+  if(!preserve)mountLandscape(svg,plan);
   svg.displayed=view;
+  for(const el of document.querySelectorAll('#views select'))el.disabled=false;
   $('gear').disabled=false;
   const canMove=view.phase==='move';
   choices.hidden=$('caption').hidden=!canMove;
@@ -154,6 +155,7 @@ function show(preserve=false){
 function animate({before,after,id},replay=false){
   survey.close();
   busy=true;
+  for(const el of document.querySelectorAll('#views select'))el.disabled=true;
   $('gear').disabled=true;
   $('again').textContent=replay?'▶ 再生中…':'移動中…';
   scene.classList.add('moving');
@@ -205,7 +207,7 @@ function select(value){
   if(busy)return;
   survey.close();
   const simple=value==='overview';
-  for(const b of document.querySelectorAll('#views button'))b.setAttribute('aria-pressed',b.dataset.mode===value);
+  for(const b of document.querySelectorAll('#views button[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode===value);
   document.body.classList.toggle('showcase',!simple);
   document.body.classList.toggle('overview',simple);
   if(simple){

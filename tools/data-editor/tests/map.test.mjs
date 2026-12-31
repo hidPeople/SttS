@@ -12,6 +12,13 @@ test('map data: editor reads the real stage, catches invalid bounds and unresolv
   assert.deepEqual(check(),[]);
   const get=(n,key)=>n.entries.find(e=>e.key===key).node;
   const stage=get(model.declarations.find(d=>d.name==='MAP_STAGES').node,'1');
+  const theme=get(stage,'theme');
+  assert.equal(theme.value,'cave');
+  for(const id of ['gallows','flood','cave']){
+    theme.value=id;
+    assert.equal(mapData(model).MAP_STAGES[1].theme,id);
+    assert.deepEqual(inspectModel(model),[]);
+  }
   const low=get(stage,'low'),original=low.value;
   low.value=-1;
   assert.ok(check().length);

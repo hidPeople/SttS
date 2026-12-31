@@ -1,7 +1,7 @@
 import {stageMaps} from '/shared/graph.mjs';
 import {snapshot} from '/shared/projection.mjs';
 import {encounters} from '/shared/forecast.mjs';
-import {layout,landscape,setFocus,transition} from '/shared/stage.mjs';
+import {layout,mountLandscape,setFocus,transition} from '/shared/stage.mjs';
 import {mapData,encounterData} from './map-fields.js';
 
 let seed='140',stage='1';
@@ -45,6 +45,7 @@ export async function mapPreview(root,model,group,entry,readEnemies){
       svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
       svg.setAttribute('viewBox','0 0 1280 720');
       svg.style.setProperty('--route-blur',data.MAP_DISPLAY.defocus+'px');
+      svg.mapImages={walker:'/map-steps.webp',atlas:'/map-cave.png'};
       canvas.append(svg);
       show();
     }catch(error){info.textContent=error.message;}
@@ -53,10 +54,7 @@ export async function mapPreview(root,model,group,entry,readEnemies){
     const n=here(),g=maps[s.key];
     run.refresh();
     plan=take();
-    if(!preserve){
-      svg.innerHTML=landscape(plan);
-      svg.querySelector('#walker-sheet').setAttribute('href','/map-steps.webp');
-    }
+    if(!preserve)mountLandscape(svg,plan);
     svg.displayed=plan.view;
     setFocus(svg.querySelector('.world'),plan,null,data.MAP_DISPLAY.defocus);
     info.textContent=[g.side?c.sides[g.side].name:c.name.ja,'深度 '+n.d+' / '+g.depth,plan.view.byId[n.id].name,

@@ -121,7 +121,7 @@ test('merge approaches keep ordinary road strokes and gain opacity only near the
     assert.ok(merge.includes('opacity="'+nearTileOpacity+'"'));
     assert.ok(nearTileOpacity>unselectedOpacity&&nearTileOpacity<.5);
     assert.match(merge,/mask="url\(#incoming-road\)"/);
-    const masks=landscape(plan);
+    const masks=landscape(plan).match(/<radialGradient id="approach"[^]*?<mask id="past-road"[^]*?<\/mask>/)[0];
     const fades=[...masks.matchAll(/<stop [^>]*stop-color="white" stop-opacity="([^"]+)"/g)];
     assert.equal(fades.length,3);
     assert.ok(fades.every(([,opacity])=>Math.abs(+opacity*nearTileOpacity-unselectedOpacity)<1e-6));
@@ -216,7 +216,9 @@ test('stone study keeps its three independent material choices outside the regul
   const html=await page(true,true);
   assert.doesNotThrow(()=>new Function(html.split('<script>')[1].split('</script>')[0]));
   for(const key of ['石畳の吊り牢','崩れ岩の洞穴','石造りの獄廊','cave.png'])assert.ok(html.includes(key));
-  assert.ok(!(await page(true)).includes('cave.png'));
+  assert.ok(html.includes('石畳・岩棚・洞穴'));
+  assert.ok(html.includes('現行　城への道'));
+  assert.ok(!(await page(true)).includes('石畳の吊り牢'));
   const image='assets/image/map/studies/cave.png';
   if(existsSync(image)){
     const sheet=await sharp(image).metadata();

@@ -36,6 +36,22 @@ test('three single opponents are actual seeded rolls, not decorations',()=>{
     assert.ok(snapshot(run,{...config,[key]:0}).options.every(t=>!t.enemies.length&&!t.cues.length));
   }
 });
+test('cavern has only projected bars and torch pools, while the castle keeps its cages',()=>{
+  const view=snapshot(sample(),defaults);
+  const art=mode=>landscape(layout(mode,view));
+  const cave=art('cave'),castle=art('gallows');
+  assert.deepEqual(themes.cave.stone,{road:1,floor:2,depth:2});
+  assert.match(cave,/id="pavers"/);
+  assert.match(cave,/id="tile-ledge"/);
+  assert.match(cave,/id="basalt" width="960" height="720"/);
+  assert.match(cave,/data-scroll="34" data-period="1920"/);
+  assert.equal(cave.match(/url\(#bar-light\)/g).length,2);
+  assert.equal(cave.match(/url\(#firelight\)/g).length,2);
+  assert.doesNotMatch(cave,/tile-(cages|hooks|bridge)/);
+  assert.match(castle,/id="tile-cages"/);
+  assert.match(castle,/id="tile-hooks"/);
+  for(const other of [castle,art('flood')])assert.doesNotMatch(other,/stone-atlas|firelight|bar-light/);
+});
 test('mixed sample layers the two stains beneath one blade and preserves the real roll',()=>{
   const c={...defaults,...mixedSample.settings};
   const run=createRun(c,mixedSample.seed,game);
@@ -45,7 +61,7 @@ test('mixed sample layers the two stains beneath one blade and preserves the rea
   assert.deepEqual(view.options.map(t=>t.cues.map(cue=>cueTypes[cue.key].slot)),[
     ['blue','pink'],['blue','pink','blade'],['pink','blade']
   ]);
-  assert.equal(stageThemes[1],'gallows');
+  assert.equal(stageThemes[1],'cave');
   assert.equal(stageThemes[2],'flood');
   assert.equal(middle.risk,6);
   assert.equal(middle.cues[0].x,-middle.cues[1].x);

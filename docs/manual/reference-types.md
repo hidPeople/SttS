@@ -1451,7 +1451,7 @@
 | 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
 | --- | --- | --- | --- |
 | <code>name</code> | 必須 | <code>Label</code> | LocalizedText（l(en, ja)） |
-| <code>theme</code> | 必須 | <code>'gallows' &#124; 'flood'</code> |  |
+| <code>theme</code> | 必須 | <code>'cave' &#124; 'gallows' &#124; 'flood'</code> |  |
 | <code>boss</code> | 必須 | <code>string[]</code> |  |
 | <code>sideBoss</code> | 必須 | <code>string[]</code> |  |
 | <code>bossRewards</code> | 必須 | <code>boolean</code> |  |

@@ -1,3 +1,4 @@
+import {stoneDefs,slab} from './stone.mjs';
 import {position,curve,along,segment} from './projection.mjs';
 import {defs,background,frame,model,accents} from './paper-art.mjs';
 import {player,followRoad} from './walker.mjs';
@@ -109,14 +110,29 @@ const actorScale=mode=>mode==='hall'?.78:lateral(mode)?1.13:.93;
 export function landscape(plan){
   const {mode,pos,view}=plan;
   const style=lateral(mode)?'side':mode;
+  const stone=themes[mode]?.stone;
+  const rock=!!stone?.floor;
+  const classes=[stone?.road?'stone-road road-'+stone.road:'',rock?'stone-floor':''].filter(Boolean);
   const art=themes[mode]?scenery(themes[mode],view.side,view.now):null;
   const floor=art?'<use href="#floor-art"/>':'';
-  const pieces=Object.keys(accents).map(k=>`<g id="piece-${k}">${model(k,style,false,floor)}</g>`).join('');
-  return defs()+`<defs>${roadMasks()}<g id="floor-art">${art?platform(themes[mode]):''}</g>${pieces}${cueDefs()}<g id="piece-floor">${model('battle',style,true,floor)}</g></defs><g class="scenery">${art?.back??background(mode,view.side)}</g>
-    <g class="pathways">${pageArt(plan)}</g>
+  const pieces=Object.keys(accents).map(k=>`<g id="piece-${k}">${model(k,style,false,floor,rock)}</g>`).join('');
+  const textures=stone&&(stone.road||stone.floor||stone.depth)?stoneDefs(stone,view.now):'';
+  const base=rock?slab(stone.floor):art?platform(themes[mode]):'';
+  return defs()+textures+`<defs>${roadMasks()}<g id="floor-art">${base}</g>
+    ${pieces}${cueDefs()}<g id="piece-floor">${model('battle',style,true,floor,rock)}</g></defs>
+    <g class="scenery">${art?.back??background(mode,view.side)}</g>
+    <g class="pathways${classes.length?' '+classes.join(' '):''}">${pageArt(plan)}</g>
     <g class="actor" transform="${transform({...pos[view.origin],s:actorScale(mode)})}">${player()}</g>
     <g class="frame">${art?.front??frame(mode)}</g>
     <g class="turn"></g>`;
+}
+// Replays and side trips can also rebuild the SVG. Bind the host's assets
+// each time so saves, the editor and standalone previews keep the same art.
+export function mountLandscape(root,plan){
+  root.innerHTML=landscape(plan);
+  const {walker,atlas}=root.mapImages??{};
+  if(walker)root.querySelector('#walker-sheet').setAttribute('href',walker);
+  root.querySelector('#cave-sheet')?.setAttribute('href',atlas??'../../assets/image/map/studies/cave.png');
 }
 export function setFocus(root,plan,id,amount,travel=0){
   const tile=id?plan.view.byId[id]:null;
@@ -161,10 +177,10 @@ function fold(root,t){
 export function transition(root,oldPlan,nextPlan,id,speed,blur,onEnd){
   const mode=oldPlan.mode;
   if(lateral(mode)&&oldPlan.view.options.some(t=>t.id===id)){
-    scrollRoute(root,oldPlan,nextPlan,speed,blur,onEnd,{pageArt,setFocus,landscape});
+    scrollRoute(root,oldPlan,nextPlan,speed,blur,onEnd,{pageArt,setFocus,mountLandscape});
     return;
   }
-  root.innerHTML=landscape(oldPlan);
+  mountLandscape(root,oldPlan);
   const {pos,view}=oldPlan;
   const travel=!!view.byId[id];
   const actor=root.querySelector('.actor'),world=root.querySelector('.world');
@@ -193,7 +209,7 @@ export function transition(root,oldPlan,nextPlan,id,speed,blur,onEnd){
     }
     if(!travel){
       curtains.style.opacity=ease(Math.sin(Math.PI*t));
-      if(t>=.5 && root.contains(actor)) root.innerHTML=landscape(nextPlan);
+      if(t>=.5 && root.contains(actor)) mountLandscape(root,nextPlan);
     }else{
       const {tx,ty,zoom,x,y,pan}=walkFrame(mode,origin,target,t,steps);
       const reveal=ease((t-.51)/.46);

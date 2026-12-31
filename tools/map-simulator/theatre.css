@@ -31,7 +31,7 @@ body.showcase{min-width:0;background:#15121e;color:#ffeae4;overflow:hidden}
 #picture,#spots,.mist,.paper,#curtain{position:absolute;inset:0;pointer-events:none}
 #scene .paper{opacity:.56;background:url('../../assets/ui/menu-paper.webp');mix-blend-mode:overlay}
 .mist{inset:auto 0 0;height:145px;background:url('../../assets/image/overlay/HandBackground.png') repeat-x bottom/960px 145px;animation:mist 50s linear infinite;opacity:.42;filter:sepia(.65) hue-rotate(276deg)}
-#scene.book .mist{display:none}
+#scene.book .mist,#scene:has(#tile-braziers) .mist{display:none}
 @keyframes mist{to{background-position-x:960px}}
 #scene .brush,#scene .answer{isolation:isolate}
 #scene .brush:before,#scene .answer:before{content:"";position:absolute;inset:-6px -12px;z-index:-1;background:var(--paint,#282031f5);mask-image:var(--chalk,linear-gradient(black,black));mask-size:100% 100%}
