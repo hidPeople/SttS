@@ -1,3 +1,7 @@
+import { MAP_STAGES } from '../data/map';
+import { mainBoss } from '../map/run';
+import { advanceRunBattle } from '../models/RunState';
+import { restoredPlayer, nextReserve } from '../map/effects';
 import { encounterPool } from '../models/encounter';
 import { relicGrid } from '../models/relicLayout.mjs';
 import { BattleReactions } from '../ui/battleReactions';
@@ -646,22 +650,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private restorePlayerForBattle(): void {
-    this.player = new Player({ ...PLAYER_DEFINITION, relics: [...RUN_STATE.relicIds] });
-    this.player.hp = Phaser.Math.Clamp(RUN_STATE.playerHp, 0, this.player.maxHp);
-    this.player.orgasmCount = RUN_STATE.playerOrgasmCount;
-    this.player.epDamageByPart = { ...RUN_STATE.playerEpDamageByPart };
-    this.player.orgasmByPart = { ...RUN_STATE.playerOrgasmByPart };
-    this.player.recentOrgasmByPart = { ...RUN_STATE.playerRecentOrgasmByPart };
+    this.player = restoredPlayer(RUN_STATE);
     this.statusRuntime = new StatusRuntime();
-    this.player.arousalMark = RUN_STATE.playerArousalMark;
-    this.player.statusActiveTurns = { ...RUN_STATE.playerStatusActiveTurns };
-    for (const status of RUN_STATE.playerStatuses) {
-      if (status.stacks > 0) {
-        this.player.statuses.set(status.effect, status.stacks);
-      }
-    }
-    this.player.restoreGroupDefaults();
-    this.player.ep = Phaser.Math.Clamp(RUN_STATE.playerEp, 0, this.playerEffectiveMaxEp());
     // Restore levels before the first HUD/card preview or battle-start hook.
     for (const part of EP_DAMAGE_PARTS) {
       this.setPlayerSensitivityLevel(part, this.sensitivityLevelForProgress(
@@ -8247,9 +8237,7 @@ export class BattleScene extends Phaser.Scene {
 
   private nextPlayerEpRecoveryValue(): number {
     const maxEp = this.playerEffectiveMaxEp();
-    const reserveStep = Math.max(1, Math.floor(maxEp * 0.1));
-    const reserveCap = Math.floor(maxEp * 0.9);
-    return Math.min(reserveCap, this.playerEpReserveValue + reserveStep);
+    return nextReserve(maxEp,this.playerEpReserveValue);
   }
 
   private setEpFillImmediate(bars: HudBars, ep: number, maxEp: number, preserveFlash = false): void {
@@ -9234,8 +9222,14 @@ export class BattleScene extends Phaser.Scene {
             } else {
               resetRunState();
               if (eventBattle.victory === 'title') this.scene.start('TitleScene');
-              else this.scene.restart({ freshRun: false });
+              else this.scene.start('MapScene', {});
             }
+            return;
+          }
+          if (mainBoss(RUN_STATE.map) && !MAP_STAGES[RUN_STATE.stage].bossRewards) {
+            this.persistRunVitals();
+            advanceRunBattle();
+            this.scene.start('MapScene',{result:'victory'});
             return;
           }
           if (!this.scene.isActive('RewardScene')) {

@@ -40,6 +40,10 @@ export function referenceKey(key, parent, declaration) {
 
 /** Image references use the enclosing definition's namespace. */
 export function referenceFieldRule(key, declaration) {
+  if (declaration?.startsWith('MAP_')) {
+    const table=({boss:'enemies',sideBoss:'enemies',card:'cards',relic:'relics',conversation:'conversations',sidePool:'mapSides',eventPool:'mapEvents',trapPool:'mapTraps',status:'statuses'})[key];
+    if (table) return [table,'key'];
+  }
   if (['ENEMY_AFTERSHOCKS_OVERLOAD', 'CONVERSATION_EVENTS'].includes(declaration) && key === 'effect') return ['statuses', 'key'];
   if (declaration === 'CONVERSATIONS' && (key === 'se' || key === 'sound')) return ['soundEffects', 'key'];
   if (['FAINTED_BASE_VOICE', 'VICTORY_DEFAULT_VOICE'].includes(declaration)) return ['voices','key'];

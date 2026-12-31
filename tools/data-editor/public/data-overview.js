@@ -26,7 +26,7 @@ const terms={
     player:'プレイヤー',enemy:'敵',stacks:'スタック数に連動',
     starter:'スターター',event:'イベント',common:'コモン',uncommon:'アンコモン',rare:'レア',
     attack:'攻撃',utility:'スキル',caress:'愛撫',lust:'欲望',physiology:'生理',remedy:'回復',noMotion:'不動',
-    Passive:'常時',BattleStart:'戦闘開始',TurnStart:'ターン開始',PlayerActionStart:'行動開始',
+    MapMove:'マップ移動',MapEventEnd:'イベント終了',MapBattle:'マップ戦闘突入',MapStageStart:'ステージ開始',MapRest:'休憩終了',MapSideEnter:'脇道進入',MapSideExit:'脇道帰還',Passive:'常時',BattleStart:'戦闘開始',TurnStart:'ターン開始',PlayerActionStart:'行動開始',
     EnemyOrgasm:'敵の絶頂時',PlayerOrgasm:'自身の絶頂時',PlayerOrgasmRecovered:'絶頂からの復帰時',
     DamageCalculation:'ダメージ計算時',StatusApplied:'状態付与時',PurgePlayed:'解除カード使用時'
 };

@@ -113,6 +113,13 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 {
   Passive: 'passive',
   BattleStart: 'battleStart',
+  MapStageStart: 'mapStageStart',
+  MapMove: 'mapMove',
+  MapBattle: 'mapBattle',
+  MapEventEnd: 'mapEventEnd',
+  MapRest: 'mapRest',
+  MapSideEnter: 'mapSideEnter',
+  MapSideExit: 'mapSideExit',
   TurnStart: 'turnStart',
   EnemyOrgasm: 'enemyOrgasm',
   PlayerOrgasm: 'playerOrgasm',
@@ -500,6 +507,13 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | --- | --- | --- | --- |
 | <code>passive</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>battleStart</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>mapStageStart</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>mapMove</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>mapBattle</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>mapEventEnd</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>mapRest</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>mapSideEnter</code> | 必須 | <code>LocalizedText</code> |  |
+| <code>mapSideExit</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>turnStart</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>enemyOrgasm</code> | 必須 | <code>LocalizedText</code> |  |
 | <code>playerOrgasm</code> | 必須 | <code>LocalizedText</code> |  |
@@ -925,6 +939,61 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 [src/data/intentPools.ts](../../src/data/intentPools.ts) ／ [意味・単位・手順](combatants.md)
 
 ### INTENT_POOL_NAMES
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+
+## map.ts
+
+[src/data/map.ts](../../src/data/map.ts) ／ [意味・単位・手順](map.md)
+
+### MAP_STAGES
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+
+### MAP_SIDES
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+
+### MAP_TRAPS
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+
+### MAP_EVENTS
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+
+### MAP_REST
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>healPercent</code> | 必須 | <code>number</code> |  |
+| <code>epRetainedPercent</code> | 必須 | <code>number</code> |  |
+| <code>purgeEpPercent</code> | 必須 | <code>number</code> |  |
+| <code>purgeChance</code> | 必須 | <code>number</code> |  |
+| <code>removeCards</code> | 必須 | <code>number</code> |  |
+| <code>sleepMessage</code> | 必須 | <code>{ ja: string; en: string; }</code> |  |
+| <code>sleepMessage.ja</code> | 親を設定時必須 | <code>string</code> |  |
+| <code>sleepMessage.en</code> | 親を設定時必須 | <code>string</code> |  |
+| <code>calmMessage</code> | 必須 | <code>{ ja: string; en: string; }</code> |  |
+| <code>calmMessage.ja</code> | 親を設定時必須 | <code>string</code> |  |
+| <code>calmMessage.en</code> | 親を設定時必須 | <code>string</code> |  |
+
+### MAP_DISPLAY
+
+| 設定パス | 必須／任意 | 型 | 注記 |
+| --- | --- | --- | --- |
+| <code>walkSpeed</code> | 必須 | <code>number</code> |  |
+| <code>defocus</code> | 必須 | <code>number</code> |  |
+| <code>fadeMs</code> | 必須 | <code>number</code> |  |
+| <code>epRiseMs</code> | 必須 | <code>number</code> |  |
+| <code>flashMs</code> | 必須 | <code>number</code> |  |
+
+### MAP_CUES
 
 | 設定パス | 必須／任意 | 型 | 注記 |
 | --- | --- | --- | --- |

@@ -37,6 +37,19 @@ planes: [['drain', 24], ['gallery', 68], ['water', 119], ['ivy', 420]]
 - 右にドラッグすると、今いるマップの出発点まで振り返れます。選ばなかった道とマスは暗くぼかし、最後にその分岐を選べた時点の視界と編成予測を使います。脇道内では脇道の入口からの経路を表示します。
 - 進めるのは番号の付いた次のマスだけです。現在地付近までドラッグして離すか、Escまたは「現在地に戻る」で元の位置に戻ります。
 
+## マップを歩くキャラクター
+
+[待機から歩行までの動画見本](../../docs/outputs/map-walker/preview.gif) と [衣装の拡大図](../../docs/outputs/map-walker/idle.png) を用意しています。比較画面を移すときは、`assets/sprite/map/steps.webp`（元絵は `assets/image/map/walker/`） も同じ位置関係で置きます。
+
+絵は [素材用プロンプト](walker/prompts.txt) から作ったパーツを使います。1 が頭、2 が髪、3 が翼、4 が胴、5 が腕、7 が奥の縞の脚、8 が手前の黒い脚、9 が尻尾です。6 は不使用です。[rig.mjs](walker/rig.mjs) で関節と揺れを、[sequence.mjs](walker/sequence.mjs) で歩幅・一歩の時間・待機間隔を調整します。素材や動きを変えたときは下記の手順で WebP と見本を再作成します。
+
+移動開始時に道の曲線を分割し、カメラが動く前後の長さから着地点を決めます。歩行中は足を道の同じ地点に合わせてから膝を曲げます。見渡しのドラッグでは歩きません。[接地の確認用 GIF](../../docs/outputs/map-walker/contact.gif) は横幅418pxの平坦な道を半速で歩く例です。接地中の靴と下の目盛りが一緒に移動します。
+
+```sh
+node tools/map-simulator/walker/render.mjs
+node tools/map-simulator/build.mjs --theatre
+```
+
 ## 再生成と検証
 
 リポジトリ直下で実行します。進行や敵定義を変更した場合は簡易マップも再生成します。

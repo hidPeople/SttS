@@ -1,13 +1,75 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
+import {fileURLToPath} from 'node:url';
+import {pose,legAngles,cutPaper,transforms} from '../tools/map-simulator/walker/rig.mjs';
+import {unit,resting,routeSteps,gaitAt,footPose} from '../tools/map-simulator/walker/sequence.mjs';
+import {curve,along} from '../tools/map-simulator/road-curve.mjs';
+import {player,walkPlayer} from '../tools/map-simulator/walker.mjs';
 import {defaults} from '../tools/map-simulator/graph.mjs';
 import {loadModule,gameData,page} from '../tools/map-simulator/build.mjs';
 
 const {createRun}=await loadModule('simulation.mjs');
 const {snapshot,modes}=await loadModule('projection.mjs');
 const {layout,landscape,walkFrame,feeders,roadArt}=await loadModule('stage.mjs');
-const {unselectedOpacity,nearTileOpacity}=await loadModule('scroll-route.mjs');
+const {unselectedOpacity,nearTileOpacity,tracks,scrollSteps,scrollFrame}=await loadModule('scroll-route.mjs');
 const game=await gameData();
+test('map player keeps its contact and layers the unmirrored far hand behind both legs',async()=>{
+  const sprite=player();
+  const url=new URL(sprite.match(/href="([^"]+)"/)[1],new URL('../docs/outputs/map-theatre.html',import.meta.url));
+  const sheet=await sharp(fileURLToPath(url)).metadata();
+  assert.deepEqual([sheet.width,sheet.height,sheet.hasAlpha],[960,960,true]);
+  assert.match(sprite,/data-joint="farThigh"[^>]*>[^]*?href="#part7"/);
+  assert.match(sprite,/data-joint="nearThigh"[^>]*>[^]*?href="#part8"/);
+  const rest=resting(0);
+  assert.match(transforms(rest).farHand,/scale\(1\.57 /);
+  assert.match(transforms(rest).nearHand,/scale\(1\.57 /);
+  const layers=[...sprite.matchAll(/data-joint="(\w+)"/g)].map(m=>m[1]);
+  const order=['rightHair','farHand','farThigh','nearThigh','torso','nearHand','head'];
+  assert.deepEqual(layers.filter(name=>order.includes(name)),order);
+  assert.equal(transforms(resting(.2)).back,transforms(resting(.2)).torso);
+  assert.notEqual(cutPaper(resting(.3)),cutPaper(rest));
+  const joints=Array.from(sprite.matchAll(/data-joint="(\w+)"/g),m=>({
+    dataset:{joint:m[1]},setAttribute(k,v){assert.equal(k,'transform');this.value=v}
+  }));
+  const actor={querySelectorAll:()=>joints};
+  const arc=curve('side',{x:0,y:0},{x:418,y:-61});
+  const plan=routeSteps(arc,arc,1.13);
+  assert.ok(plan.steps>routeSteps(arc,arc,1.5).steps);
+  for(const end of [0,1]){
+    walkPlayer(actor,footPose(gaitAt(plan,end),arc,1.13));
+    assert.deepEqual(Object.fromEntries(joints.map(j=>[j.dataset.joint,j.value])),transforms(rest));
+  }
+});
+test('support foot stays over its original road point throughout camera motion',()=>{
+  const run=sample(),view=snapshot(run,defaults);
+  for(const move of view.options){
+    run.act(move.id);
+    const before=layout('side',view),after=layout('side',snapshot(run,defaults));
+    const paths=tracks(before,after),plan=scrollSteps(paths,before,after);
+    for(let i=0;i<=plan.steps;i++){
+      for(const part of [.01,.25,.5,.75,.99]){
+        const progress=(i+part)/(plan.steps+1);
+        const frame=scrollFrame(paths,before,after,progress*.84,plan);
+        const {actor,pos,pose:state}=frame;
+        const arc=curve('side',pos[view.origin],pos[move.id]);
+        const anchor=along(arc,plan.contacts[i]);
+        const foot=state.feet[i%2],k=unit*actor.s;
+        const lane=i===0||i===plan.steps?0:i%2?30:-31;
+        assert.equal(foot.lift,0);
+        assert.ok(Math.abs(actor.x+(foot.x-lane)*k-anchor.x)<1e-6);
+        assert.ok(Math.abs(actor.y+foot.y*k-anchor.y)<1e-6);
+        const {height}=pose(state);
+        for(const f of state.feet){
+          const {x,y,dx,dy}=legAngles(height,f);
+          assert.ok(dy>0);
+          assert.ok(Math.abs(Math.hypot(dx-x,dy-y)-Math.hypot(6,95)*1.5)<1e-6);
+        }
+      }
+    }
+    run.undo();
+  }
+});
 function sample(){
   const run=createRun(defaults,'0059',game);
   assert.ok(run.act('1-0')&&run.act('win'));

@@ -4,6 +4,7 @@
 
 - [効果・条件・フレーバー](../manual/effects.md)  `docs/manual/effects.md`
 - [イベント戦闘・会話・チュートリアルTips](../manual/events.md)  `docs/manual/events.md`
+- [マップ・脇道・休憩](../manual/map.md)  `docs/manual/map.md`
 - [プレイヤー・敵・状態異常・レリック](../manual/combatants.md)  `docs/manual/combatants.md`
 - [カードと説明文](../manual/cards.md)  `docs/manual/cards.md`
 - [画像・スプライト・立ち絵](../manual/assets.md)  `docs/manual/assets.md`

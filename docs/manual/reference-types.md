@@ -1388,6 +1388,111 @@
 | <code>beforeDrawEvents[].cardIds</code> | 任意 | <code>string[]</code> | cards.ts / CARD_DEFINITIONSのキー。省略・空配列ならカード追加なし。会話のみのイベントも可能。 |
 | <code>victory</code> | 必須 | <code>'newGame' &#124; 'title'</code> | 勝利会話を読み終えた後の行き先。会話がない場合は直接遷移する。 |
 
+## MapEffect
+
+定義: [src/data/map.ts](../../src/data/map.ts) ／ [使い方](effects.md)
+
+関連する型: [StatusEffect](reference-types.md#statuseffect)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>heal</code> | 任意 | <code>number</code> |  |
+| <code>ep</code> | 任意 | <code>number</code> |  |
+| <code>status</code> | 任意 | <code>StatusEffect</code> | statuses.ts / STATUS_DESCRIPTIONS（StatusEffect） |
+| <code>stacks</code> | 任意 | <code>number</code> |  |
+| <code>card</code> | 任意 | <code>string</code> |  |
+| <code>relic</code> | 任意 | <code>string</code> |  |
+
+## MapOption
+
+定義: [src/data/map.ts](../../src/data/map.ts) ／ [使い方](effects.md)
+
+関連する型: [LocalizedText](reference-types.md#localizedtext) / [MapEffect](reference-types.md#mapeffect)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>name</code> | 必須 | <code>Label</code> | LocalizedText（l(en, ja)） |
+| <code>effect</code> | 必須 | <code>MapEffect</code> |  |
+| <code>conversation</code> | 任意 | <code>string</code> |  |
+| <code>battle</code> | 任意 | <code>boolean</code> |  |
+
+## MapEvent
+
+定義: [src/data/map.ts](../../src/data/map.ts) ／ [使い方](effects.md)
+
+関連する型: [LocalizedText](reference-types.md#localizedtext) / [MapOption](reference-types.md#mapoption)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>name</code> | 必須 | <code>Label</code> | LocalizedText（l(en, ja)） |
+| <code>conversation</code> | 任意 | <code>string</code> |  |
+| <code>choices</code> | 必須 | <code>MapOption[]</code> |  |
+
+## MapSide
+
+定義: [src/data/map.ts](../../src/data/map.ts) ／ [使い方](effects.md)
+
+関連する型: [LocalizedText](reference-types.md#localizedtext) / [MapEffect](reference-types.md#mapeffect) / [MapOption](reference-types.md#mapoption)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>name</code> | 必須 | <code>Label</code> | LocalizedText（l(en, ja)） |
+| <code>offset</code> | 必須 | <code>number</code> |  |
+| <code>trap</code> | 必須 | <code>number</code> |  |
+| <code>reward</code> | 必須 | <code>MapEffect</code> |  |
+| <code>decline</code> | 任意 | <code>Omit&lt;MapOption, 'battle'&gt;</code> |  |
+
+## MapStage
+
+定義: [src/data/map.ts](../../src/data/map.ts) ／ [使い方](effects.md)
+
+関連する型: [LocalizedText](reference-types.md#localizedtext)
+
+| 項目 | 必須／任意 | 型・選択肢 | 参照・注意 |
+| --- | --- | --- | --- |
+| <code>name</code> | 必須 | <code>Label</code> | LocalizedText（l(en, ja)） |
+| <code>theme</code> | 必須 | <code>'gallows' &#124; 'flood'</code> |  |
+| <code>boss</code> | 必須 | <code>string[]</code> |  |
+| <code>sideBoss</code> | 必須 | <code>string[]</code> |  |
+| <code>bossRewards</code> | 必須 | <code>boolean</code> |  |
+| <code>next</code> | 任意 | <code>number</code> |  |
+| <code>depth</code> | 必須 | <code>number</code> |  |
+| <code>width</code> | 必須 | <code>number</code> |  |
+| <code>forks</code> | 必須 | <code>number</code> |  |
+| <code>branching</code> | 必須 | <code>number</code> |  |
+| <code>branchHelp</code> | 必須 | <code>number</code> |  |
+| <code>minimum</code> | 必須 | <code>number</code> |  |
+| <code>streak</code> | 必須 | <code>number</code> |  |
+| <code>battle</code> | 必須 | <code>number</code> |  |
+| <code>event</code> | 必須 | <code>number</code> |  |
+| <code>rest</code> | 必須 | <code>number</code> |  |
+| <code>trap</code> | 必須 | <code>number</code> |  |
+| <code>low</code> | 必須 | <code>number</code> |  |
+| <code>high</code> | 必須 | <code>number</code> |  |
+| <code>spread</code> | 必須 | <code>number</code> |  |
+| <code>entrances</code> | 必須 | <code>number</code> |  |
+| <code>mode</code> | 必須 | <code>'node' &#124; 'mixed' &#124; 'extra'</code> |  |
+| <code>gateFrom</code> | 必須 | <code>number</code> |  |
+| <code>gap</code> | 必須 | <code>number</code> |  |
+| <code>together</code> | 必須 | <code>boolean</code> |  |
+| <code>length</code> | 必須 | <code>number</code> |  |
+| <code>subBoss</code> | 必須 | <code>boolean</code> |  |
+| <code>stageEffects</code> | 必須 | <code>boolean</code> |  |
+| <code>sidePool</code> | 必須 | <code>string[]</code> |  |
+| <code>eventPool</code> | 必須 | <code>string[]</code> |  |
+| <code>trapPool</code> | 必須 | <code>string[]</code> |  |
+| <code>road</code> | 必須 | <code>number</code> |  |
+| <code>safe</code> | 必須 | <code>boolean</code> |  |
+| <code>safeFirst</code> | 必須 | <code>boolean</code> |  |
+| <code>consecutive</code> | 必須 | <code>boolean</code> |  |
+| <code>layoutSight</code> | 必須 | <code>number</code> |  |
+| <code>kindSight</code> | 必須 | <code>number</code> |  |
+| <code>gateSight</code> | 必須 | <code>number</code> |  |
+| <code>dangerSight</code> | 必須 | <code>number</code> |  |
+| <code>cueSight</code> | 必須 | <code>number</code> |  |
+| <code>roadSight</code> | 必須 | <code>number</code> |  |
+| <code>revealTrap</code> | 必須 | <code>boolean</code> |  |
+
 ## PlayerStateDefinition
 
 定義: [src/data/playerStates.ts](../../src/data/playerStates.ts) ／ [使い方](effects.md)

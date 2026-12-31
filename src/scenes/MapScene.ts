@@ -1,0 +1,431 @@
+import { peakRiseTail } from '../models/peakTiming';
+import { EP_HEART_EFFECT } from '../data/epPresentation';
+import Phaser from 'phaser';
+import sheet from '../../assets/sprite/map/steps.webp?inline';
+import { MAP_STAGES, MAP_REST, MAP_SIDES, MAP_EVENTS, MAP_TRAPS, MAP_CUES, MAP_DISPLAY, type MapEffect } from '../data/map';
+import { bodyPartDefaultName } from '../data/bodyParts';
+import { CARD_DEFINITIONS } from '../data/cards';
+import { RELIC_DEFINITIONS } from '../data/relics';
+import { STATUS_DESCRIPTIONS } from '../data/statuses';
+import { BGM_BINDINGS } from '../data/bgm';
+import { EFFECT_TIMINGS as T } from '../models/types';
+import { RUN_STATE as run, snapshotRunState, previousEncounter, setCurrentEncounterEnemyIds } from '../models/RunState';
+import { RUN_SAVES } from '../models/runSaves';
+import { reportStorageError } from '../models/storageErrors';
+import { logical } from '../models/renderResolution';
+import { localize, SETTINGS_STATE, toggleLanguage } from '../models/localization';
+import { here, resolveTile, gate, leaveSide, newJourney, advance, mapConfig, projection, mainBoss, type Journey } from '../map/run';
+import { visible } from '../map/graph.mjs';
+import { MapEffects, type Rise } from '../map/effects';
+import { theatre } from '../map/theatre.mjs';
+import { mapHud } from '../map/hud';
+import { BGM } from '../platform/bgm';
+import { BattleVoice } from '../platform/battleVoice';
+import { playSe } from '../platform/soundEffects';
+import { GAME_FONT } from '../ui/fonts';
+import { CrayonPatch, CRAYON_COLORS } from '../ui/crayon';
+import { isControlKeyHeld } from '../ui/gameSpeed';
+import { KeyboardNavigation } from '../ui/keyboardNavigation';
+import { installPointerBack, onButtonClick, pointerActionHandled } from '../ui/pointerActions';
+import { isNavigationInProgress, startScreen } from '../ui/navigation';
+import { openAudioSettings } from '../ui/audioSettings';
+import { closeMenuPage } from '../ui/menuPage';
+import { captureSavePreview } from '../ui/savePreview';
+import { saveMenuActions } from './SaveLoadScene';
+
+const ui=(ja:string,en:string)=>SETTINGS_STATE.language==='ja'?ja:en;
+type Data={newStage?:boolean;result?:'victory'|'defeat';inheritance?:boolean;loaded?:boolean;bgm?:string|null};
+type Choice=[string,()=>void,boolean?];
+type Group=Phaser.GameObjects.Container;
+const effectText=(e:MapEffect)=>[
+  e.heal?'HP +'+e.heal:'',e.ep?ui('快感値','EP')+' +'+e.ep:'',
+  e.status?localize(STATUS_DESCRIPTIONS[e.status].name)+' ×'+(e.stacks??1):'',
+  e.relic?localize(RELIC_DEFINITIONS[e.relic].name):'',e.card?localize(CARD_DEFINITIONS[e.card].name):'',
+].filter(Boolean).join('  ');
+
+export class MapScene extends Phaser.Scene {
+  constructor(){super('MapScene');}
+  private j!:Journey;
+  private effects!:MapEffects;
+  private board!:ReturnType<typeof theatre>;
+  private hud!:ReturnType<typeof mapHud>;
+  private voice!:BattleVoice;
+  private panel!:Group;
+  private menu!:Group;
+  private tools!:Group;
+  private busy=true;
+  private back?:()=>void;
+  private revision=0;
+  private get stage(){return MAP_STAGES[run.stage];}
+  private route=()=>projection(this.j,run.stage);
+
+  create(data:Data={}){
+    this.busy=true;this.back=undefined;
+    RUN_SAVES.invalidateRetry();
+    const fresh=!run.map;
+    if(!MAP_STAGES[run.stage])run.stage=1;
+    this.j=run.map??=newJourney(run.stage,undefined,data.newStage?0:run.battleIndex+Number(data.result==='defeat'),previousEncounter());
+    if(data.inheritance)this.j.inheritance=true;
+    const music=data.bgm!==undefined?data.bgm:BGM_BINDINGS.stageRoutes[run.stage];
+    if(music!==undefined)void BGM.play(music);
+    this.effects=new MapEffects(run,this.rise);
+    if(fresh)this.effects.timing(T.MapStageStart);
+    this.voice=new BattleVoice(()=>this.effects.voiceFacts());
+    this.board=theatre(this.game.canvas,sheet,this.route,mapConfig(this.stage),MAP_CUES,MAP_DISPLAY,isControlKeyHeld);
+    this.hud=mapHud(this,this.effects);
+    this.panel=this.add.container().setDepth(100);
+    this.tools=this.add.container().setDepth(500);
+    this.menu=this.add.container().setDepth(7000).setVisible(false);
+    this.bindInput();
+    this.events.once('shutdown',RUN_SAVES.setCaptureProvider(()=>this.capture()));
+    this.events.once('shutdown',()=>{this.revision++;this.voice.dispose();this.board.destroy();});
+    void this.resumeMap(fresh?undefined:data.result,data.loaded);
+  }
+
+  private async resumeMap(result?:Data['result'],loaded=false){
+    if(result && this.j.phase==='battle'){
+      this.j.cycle=0;
+      if(this.j.key!=='main'&&(result==='defeat'||here(this.j).kind==='boss')){
+        await this.returnFromSide(result==='victory');return;
+      }
+      if(mainBoss(this.j)){
+        const next=this.stage.next;
+        if(next){
+          run.stage=next;
+          delete run.map;
+          this.scene.restart({newStage:true});return;
+        }
+        this.j.phase='clear';
+      }else resolveTile(this.j);
+    }
+    if(this.j.phase==='fight'){await this.fight();return;}
+    this.stable(!loaded);
+  }
+  mapBackground(){return this.board.background();}
+  private capture(){
+    const p=this.effects.player;
+    return {bgm:BGM.state.id,scene:'map' as const,floor:run.stage,run:snapshotRunState(),
+      preview:{kind:'map' as const,hp:p.hp,maxHp:p.maxHp,ep:p.ep,maxEp:p.effectiveMaxEp}};
+  }
+  private stable(auto=true){
+    this.busy=false;
+    this.back=undefined;
+    this.panel.removeAll(true);
+    this.tools.setVisible(true).removeAll(true);
+    this.board.show();
+    this.hud.refresh();
+
+    const j=this.j, g=j.graphs[j.key];
+    const stageName=localize(g.side?MAP_SIDES[g.side].name:this.stage.name);
+    this.tools.add(this.label(640,659,stageName+'    '+here(j).d+' / '+g.depth,22));
+    if(j.phase==='move'){
+      this.button(this.tools,106,670,164,ui('デッキ','Deck')+'  '+run.deckIds.length,()=>this.deck(false));
+      this.button(this.tools,1080,670,128,ui('現在地','Center'),()=>this.board.survey.close());
+      this.button(this.tools,1200,670,104,ui('全体図','Map'),()=>this.overview());
+      this.tools.add(this.label(640,692,ui('行き先を選択  ·  左右ドラッグで見渡す','Choose a path  ·  Drag to look around'),15));
+    }else if(j.phase==='gate')this.sideChoice();
+    else if(j.phase==='event')this.eventChoice();
+    else if(j.phase==='clear')this.choices(ui('踏破しました！','Stage clear!'),[[ui('タイトルへ','Title'),()=>startScreen(this,'TitleScene',{})]]);
+    else this.rest();
+    this.button(this.tools,1220,28,102,ui('設定','Settings'),()=>this.settings());
+    if(auto){
+      const rev=++this.revision,save=this.capture();
+      void captureSavePreview(this).then(image=>{
+        if(rev===this.revision && this.sys.isActive())return RUN_SAVES.saveAuto({...save,preview:{...save.preview,image}});
+      }).catch(e=>reportStorageError(e,'auto'));
+    }
+  }
+  private lock(){
+    this.busy=true;this.back=undefined;
+    this.panel.removeAll(true);this.tools.removeAll(true);
+    this.hud.tooltip.hide();
+  }
+  private bindInput(){
+    const free=()=>!this.busy&&!this.menu.visible&&!this.panel.length&&this.j.phase==='move'&&!isNavigationInProgress(this.game);
+    const back=()=>{
+      if(this.busy||isNavigationInProgress(this.game))return;
+      if(this.menu.visible){if(!closeMenuPage(this.menu))this.closeSettings();return;}
+      if(this.back){this.back();return;}
+      if(this.board.survey.active){this.board.survey.close();return;}
+      this.settings();
+    };
+    installPointerBack(this,()=>{back();return true;});
+    KeyboardNavigation.for(this).configure({scope:()=>this.menu.visible?this.menu:undefined,escape:back});
+    this.input.keyboard?.on('keydown',(e:KeyboardEvent)=>{
+      if(!free()||e.repeat||!/^([123])$/.test(e.key))return;
+      const edge=here(this.j).edges[Number(e.key)-1];
+      if(edge)void this.travel(edge.to);
+    });
+    let press:{x:number;offset:number;target?:string;drag:boolean}|undefined;
+    const target=(p:Phaser.Input.Pointer)=>this.board.target(logical(p.x),logical(p.y));
+    this.input.on('pointerdown',(p:Phaser.Input.Pointer,over:unknown[])=>{
+      press=free()&&!over.length&&p.button===0?{x:logical(p.x),offset:this.board.survey.offset,target:target(p),drag:false}:undefined;
+    });
+    this.input.on('pointermove',(p:Phaser.Input.Pointer)=>{
+      if(!free())return;
+      if(press&&p.isDown){
+        const delta=press.x-logical(p.x);
+        if(Math.abs(delta)>6)press.drag=true;
+        if(press.drag){this.board.focus(null);this.board.survey.pan(press.offset+delta);}
+      }else this.board.focus(target(p)??null);
+    });
+    this.input.on('pointerup',(p:Phaser.Input.Pointer)=>{
+      const start=press;press=undefined;
+      if(!start||!free()||pointerActionHandled(p)||p.button!==0)return;
+      if(start.drag){if(Math.abs(this.board.survey.offset)<40)this.board.survey.close();return;}
+      if(start.target&&start.target===target(p))void this.travel(start.target);
+    });
+    this.input.on('pointerupoutside',()=>{press=undefined;});
+  }
+
+  private async travel(id:string){
+    const edge=here(this.j).edges.find(e=>e.to===id);
+    if(!edge||this.busy)return;
+    this.lock();playSe('confirm');
+    advance(this.j,id);
+    const n=here(this.j);
+    if(n.kind==='battle')this.chooseTeam();
+    await this.board.walk(id,edge.trap?()=>this.trap(edge.trap!):undefined);
+    this.effects.timing(T.MapMove);
+    if(n.kind==='exit'){await this.returnFromSide(true);return;}
+    if(n.kind==='event'&&this.novel(MAP_EVENTS[n.event!].conversation))return;
+    if(n.trap)await this.trap(n.trap);
+    if(this.j.phase==='fight')await this.fight();
+    else this.stable();
+  }
+  private chooseTeam(){
+    const n=here(this.j),ids=this.route().opponents(n);
+    if(n.kind!=='boss')this.j.previous={ids,threat:n.threat!};
+    return ids;
+  }
+  private async fight(){
+    this.lock();
+    const n=here(this.j);
+    const ids=n.kind==='battle'?this.j.previous!.ids:this.chooseTeam();
+    this.j.phase='battle';
+    this.effects.timing(T.MapBattle);
+    setCurrentEncounterEnemyIds(ids,n.threat);
+    const openingConversation=this.j.inheritance?'inheritanceStart':undefined;
+    delete this.j.inheritance;
+    const ms=MAP_DISPLAY.fadeMs;
+    this.cameras.main.fadeOut(ms);
+    await this.delay(ms);
+    startScreen(this,'BattleScene',{openingConversation});
+  }
+  private async trap(id:string){
+    const trap=MAP_TRAPS[id];
+    const text=this.label(640,604,localize(trap.name)+'   '+effectText(trap.effect),23).setDepth(600);
+    await this.effects.apply(trap.effect);this.hud.refresh();
+    await this.delay(800);text.destroy();
+  }
+  private novel(id?:string){
+    if(!id)return false;
+    startScreen(this,'DefeatEventScene',{conversationId:id,completion:'map'});
+    return true;
+  }
+  private eventChoice(){
+    const event=MAP_EVENTS[here(this.j).event!];
+    this.choices(localize(event.name),event.choices.map(o=>[
+      localize(o.name)+'   '+effectText(o.effect),async()=>{
+        this.lock();
+        await this.effects.apply(o.effect);
+        this.effects.timing(T.MapEventEnd);
+        if(o.battle)this.j.phase='fight';else resolveTile(this.j);
+        if(!this.novel(o.conversation))await this.resumeMap();
+      },
+    ]));
+  }
+  private sideChoice(){
+    const side=MAP_SIDES[here(this.j).gate!],opt=side.decline;
+    const mods=this.stage.stageEffects?[side.offset?ui('危険度 ','Danger ')+(side.offset>0?'+':'')+side.offset:'',side.trap?ui('道中の罠 ','Road traps ')+(side.trap>0?'+':'')+side.trap+'%':''].filter(Boolean).join('  '):'';
+    this.choices(localize(side.name),[
+      [ui('脇道に入る','Enter')+'   '+mods,()=>{gate(this.j,true);this.effects.timing(T.MapSideEnter);this.stable();}],
+      [opt?localize(opt.name)+'   '+effectText(opt.effect):ui('通り過ぎる','Pass by'),async()=>{
+        this.lock();gate(this.j,false);
+        if(opt)await this.effects.apply(opt.effect);
+        if(!this.novel(opt?.conversation))this.stable();
+      }],
+    ],ui('踏破報酬  ','Reward  ')+effectText(side.reward));
+  }
+  private async returnFromSide(won:boolean){
+    const side=MAP_SIDES[this.j.key];
+    if(won)await this.effects.apply(side.reward);
+    leaveSide(this.j);
+    this.effects.timing(T.MapSideExit);
+    this.board.show();
+    this.hud.refresh();
+    this.message(won?ui('脇道を踏破した。  ','Side path cleared.  ')+effectText(side.reward):ui('脇道の入口で目を覚ました。','She woke up at the entrance.'),()=>this.stable());
+  }
+
+  private finishRest(){
+    this.effects.timing(T.MapRest);
+    resolveTile(this.j);this.stable();
+  }
+  private rest(){
+    const f=this.effects,c=MAP_REST;
+    const done:Choice=[ui('休憩を終える','Finish'),()=>this.finishRest()];
+    const calm:Choice=[ui('身体を鎮める','Calm down')+'    '+ui('絶頂するまで','Until climax'),async()=>{
+      this.lock();this.j.phase='calm';
+      await f.calm();this.hud.refresh();
+      this.message(localize(c.calmMessage),()=>f.canCalm?this.stable():this.finishRest());
+    },f.canCalm];
+    const purge=(part:'V'|'A'):Choice=>[
+      localize(bodyPartDefaultName(part))+'    '+ui('快感値','EP')+' +'+f.purgeCost+'    '+c.purgeChance+'%',
+      async()=>{
+        this.lock();this.j.phase='purge';
+        const ok=await f.purge(part);this.hud.refresh();
+        this.message(ok?ui('異物を一つ掻き出した。','Removed one parasite.'):ui('異物を取り出せなかった。','Failed to remove a parasite.'),
+          ()=>f.canPurge('V')||f.canPurge('A')?this.stable():this.finishRest());
+      },f.canPurge(part)];
+    const parts=()=>this.choices(ui('異物を掻き出す','Remove a parasite'),[purge('V'),purge('A'),this.j.phase==='purge'?done:[ui('戻る','Back'),()=>this.rest()]]);
+    if(this.j.phase==='calm')this.choices(ui('身体を鎮める','Calm down'),[calm,done]);
+    else if(this.j.phase==='purge')parts();
+    else this.choices(ui('休憩','Rest'),[
+      [ui('休む','Sleep')+'     HP +'+c.healPercent+'%    '+ui('快感値・下限','EP & floor')+' ×'+c.epRetainedPercent+'%',()=>{
+        this.lock();f.sleep();this.hud.refresh();
+        this.message(localize(c.sleepMessage),()=>this.finishRest());
+      }],calm,
+      [ui('異物を掻き出す','Remove a parasite')+'    '+ui('快感値','EP')+' +'+f.purgeCost+'   '+c.purgeChance+'%',parts,f.canPurge('V')||f.canPurge('A')],
+      [ui('持ち物を整理する    最大','Remove up to ')+c.removeCards+ui('枚削除',' cards'),()=>this.deck(true),run.deckIds.length>1],
+    ],ui('行動を一つ選択','Choose one activity'));
+  }
+
+  private delay(ms:number):Promise<void>{return new Promise(resolve=>this.time.delayedCall(ms,()=>resolve()));}
+  private rise:Rise=async(start,end,max,part,peak,index)=>{
+    const voice=this.voice,hit=Symbol(),hud=this.hud;
+    const cause={['part:'+part]:1,...(this.j.phase==='calm'?{'source:card':1,'card:rubOneOut':1}:{'source:system':1})};
+    voice.beginAction();
+    const release=voice.play(peak?'peak':'ep',cause,hit);
+    const duration=MAP_DISPLAY.epRiseMs/(index?2:1);
+    const value=this.label(280,79,'+'+(end-start),23).setColor('#ff9dc7').setDepth(40);
+    const tween=(ms:number,update:(t:number)=>void)=>new Promise<void>(resolve=>this.tweens.addCounter({
+      from:0,to:1,duration:ms,onUpdate:t=>update(t.getValue()??0),onComplete:()=>resolve()
+    }));
+    const fill=(t:number)=>hud.setEp(start+(end-start)*t,max);
+    if(peak){
+      await tween(duration/2,t=>{fill(t/2);hud.ribbon.peakRise(t,'head');});
+      const untilCore=isControlKeyHeld()?0:voice.peakTiming(hit)?.start??0;
+      const tail=peakRiseTail(duration/2,untilCore,EP_HEART_EFFECT.travelDuration);
+      await tween(tail.duration,t=>{fill((1+tail.ease(t))/2);hud.ribbon.peakRise(t,tail);});
+      hud.epFill.setFillStyle(0xffd1ea);
+      for(let i=0;i<Math.max(1,4-index);i++){
+        hud.ribbon.beginFlash('normal');
+        await tween(MAP_DISPLAY.flashMs*2,t=>hud.epFill.setAlpha(.3+.7*Math.abs(2*t-1)));
+      }
+      hud.epFill.setFillStyle(0xf14694).setAlpha(1);
+      hud.ribbon.peakRise(0);
+    }else await tween(duration,t=>{fill(t);hud.ribbon.damageRise(t,end-start);});
+    value.destroy();release?.();voice.endAction();
+    this.time.delayedCall(0,()=>hud.refresh());
+  };
+
+  private label(x:number,y:number,s:string,size=18){
+    return this.add.text(x,y,s,{fontFamily:GAME_FONT,fontSize:size,color:'#ffefdc',stroke:'#201126',strokeThickness:4,align:'center'}).setOrigin(.5);
+  }
+  private button(root:Group,x:number,y:number,width:number,title:string,action:()=>void,enabled=true){
+    const bg=new CrayonPatch(this,x,y,width,38,CRAYON_COLORS.button,1,{surface:'button'});
+    const text=this.label(x,y,title,17);
+    if(text.width>width-18)text.setScale((width-18)/text.width);
+    root.add([bg,text]);
+    if(!enabled){bg.setAlpha(.42);text.setAlpha(.5);return bg;}
+    bg.setInteractive({useHandCursor:true});
+    bg.on('pointerover',()=>bg.setHoverColor(CRAYON_COLORS.hover));
+    bg.on('pointerout',()=>bg.setHoverColor());
+    onButtonClick(bg,()=>action(),'confirm',()=>!this.busy&&(!this.menu.visible||root===this.menu));
+    KeyboardNavigation.for(this).register(bg);
+    return bg;
+  }
+  private box(root:Group,w:number,h:number,title:string){
+    root.removeAll(true);
+    root.add([this.add.rectangle(640,360,1280,720,0x100b21,.46).setInteractive(),
+      new CrayonPatch(this,640,360,w,h,0x261c31,.97),this.label(640,400-h/2,title,24)]);
+  }
+  private choices(title:string,options:Choice[],caption=''){
+    const h=140+options.length*54;
+    this.box(this.panel,580,h,title);
+    if(caption)this.panel.add(this.label(640,431-h/2,caption,16));
+    options.forEach(([name,action,enabled],i)=>this.button(this.panel,640,478-h/2+i*54,490,name,action,enabled));
+  }
+  private message(s:string,next:()=>void){
+    this.busy=false;
+    this.back=()=>{};
+    this.panel.removeAll(true);
+    this.panel.add(new CrayonPatch(this,640,570,940,132,0x23182e,.98));
+    this.panel.add(this.label(640,550,s,21));
+    this.button(this.panel,640,600,160,ui('次へ','Next'),next);
+  }
+  private deck(edit:boolean,selected=new Set<number>(),page=0){
+    this.tools.setVisible(false);
+    this.hud.tooltip.hide();
+    const limit=Math.min(MAP_REST.removeCards,run.deckIds.length-1);
+    const close=()=>this.stable(false);
+    this.back=close;
+    this.box(this.panel,940,590,edit?ui('削除するカードを選択','Select cards to remove')+'   '+selected.size+' / '+limit:ui('デッキ','Deck'));
+    const first=page*24;
+    run.deckIds.slice(first,first+24).forEach((id,i)=>{
+      const n=i+first,x=355+i%3*285,y=166+Math.floor(i/3)*52;
+      const b=this.button(this.panel,x,y,265,(selected.has(n)?'✓  ':'')+localize(CARD_DEFINITIONS[id].name),()=>{
+        if(!edit)return;
+        if(selected.has(n))selected.delete(n);else if(selected.size<limit)selected.add(n);
+        this.deck(edit,selected,page);
+      });
+      b.on('pointerover',()=>{this.hud.tooltip.showCard(id);this.hud.tooltip.place(x+102,y);});
+      b.on('pointerout',()=>this.hud.tooltip.hide());
+    });
+    this.button(this.panel,268,599,115,ui('戻る','Back'),close);
+    this.button(this.panel,501,599,78,'◀',()=>this.deck(edit,selected,page-1),page>0);
+    this.panel.add(this.label(640,599,(page+1)+' / '+Math.ceil(run.deckIds.length/24)));
+    this.button(this.panel,770,599,78,'▶',()=>this.deck(edit,selected,page+1),first+24<run.deckIds.length);
+    if(edit)this.button(this.panel,986,599,190,ui('選択したカードを削除','Remove selected'),()=>{
+      if(this.effects.remove([...selected]))this.finishRest();
+    },selected.size>0);
+  }
+  private overview(){
+    this.tools.setVisible(false);
+    this.back=()=>this.stable(false);
+    this.box(this.panel,1170,566,ui('全体図','Overview'));
+    const j=this.j,g=j.graphs[j.key],c=mapConfig(this.stage),lines=this.add.graphics();
+    this.panel.add(lines);
+    const xy=(d:number,i:number)=>[120+1040*d/g.depth,355+(i-(g.rows[d].length-1)/2)*Math.min(93,380/Math.max(1,g.rows[d].length-1))];
+    const size=Math.min(21,465/g.depth);
+    const names={battle:ui('戦','Fight'),event:'?',trap:'!',boss:ui('ボス','Boss'),rest:ui('休','Rest'),gate:ui('脇','Gate'),exit:ui('出口','Exit'),start:'◈'};
+    for(const row of g.rows)for(const n of row){
+      const seen=visible(n,here(j).d,c);
+      if(!seen.layout)continue;
+      const [x,y]=xy(n.d,n.i),taken=j.path[n.d]===n.id;
+      for(const e of n.edges){
+        const next=g.rows[n.d+1].find(v=>v.id===e.to)!;
+        const vis=visible(next,here(j).d,c);
+        if(!vis.layout)continue;
+        const [u,v]=xy(next.d,next.i);
+        const used=taken&&j.path[next.d]===next.id;
+        lines.lineStyle(used?4:2,used?0xff86b2:0x91758b,1).lineBetween(x,y,u,v);
+        if(e.trap&&vis.road)this.panel.add(this.label((x+u)/2,(y+v)/2,'!',14));
+      }
+      lines.fillStyle(n===here(j)?0xad4f79:0x473048).fillCircle(x,y,size);
+      const title=seen.type&&!(n.kind==='gate'&&!seen.gate)?names[n.kind]:'·';
+      this.panel.add(this.label(x,y,title+(seen.risk&&n.kind==='battle'?n.threat:'')+(seen.gate&&n.kind!=='gate'?' +':''),15).setScale(size/21).setAlpha(!taken&&n.d<=here(j).d?.42:1));
+    }
+    this.button(this.panel,640,599,160,ui('閉じる','Close'),this.back);
+  }
+  private closeSettings(){this.menu.setVisible(false).removeAll(true);}
+  private settings(){
+    this.menu.setVisible(true);
+    this.hud.tooltip.hide();
+    this.box(this.menu,490,514,ui('設定','Settings'));
+    const saves=saveMenuActions(this,()=>this.closeSettings(),()=>this.settings());
+    const choices:Choice[]=[
+      [ui('言語  日本語','Language  English'),()=>{toggleLanguage();this.scene.restart({loaded:true});}],
+      [ui('セーブ','Save'),saves.save],[ui('セーブして終了','Save and Quit'),saves.saveQuit],
+      [ui('ロード','Load'),saves.load,RUN_SAVES.list().length>0],
+      [ui('音量・画面設定','Audio & Display'),()=>openAudioSettings(this.menu)],
+      [ui('タイトルに戻る','Return to Title'),()=>{
+        this.box(this.menu,490,260,ui('タイトルに戻りますか？','Return to Title?'));
+        this.button(this.menu,640,350,320,ui('戻る','Yes'),()=>startScreen(this,'TitleScene',{}));
+        this.button(this.menu,640,411,320,ui('キャンセル','Cancel'),()=>this.settings());
+      }],
+      [ui('閉じる','Close'),()=>this.closeSettings()],
+    ];
+    choices.forEach(([s,f,ok],i)=>this.button(this.menu,640,204+i*55,365,s,f,ok));
+  }
+}

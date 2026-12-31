@@ -4,7 +4,7 @@
 
 StatusRuntimeの`growth`はプレイヤー・敵の順で所有者ごとの累積指数を保存する。欠落時は成長なしから再開する。新しい戦闘ではカード成長と状態倍率を引き継がず、ランの基本デッキ定義から作り直す。
 
-`models/runSaves.ts`が通常と敗北それぞれ100枠、一覧ごとの最終保存ページ、現在Sceneのキャプチャ提供者を所有し、`platform/runSaveStorage.ts`が永続化先を所有する。0番は戦闘開始時のオートセーブ専用、1～99番は通常の手動保存用とする。敗北データは独立した1～100番。旧形式の slots 内の敗北データは番号を保ち、次の書き込み時に defeatSlots へ分離する。静的Web版はlocalStorageの`stts.run-saves`へ`{ version, lastPage, slots, defeatLastPage, defeatSlots }`を保存する。開発・preview版とWindows配布版はそれぞれ別のユーザー別ファイルを正本にする。端末設定とExtra解放履歴は別の保存先（静的Web版では`stts.user-settings`）に分離し、通常のラン保存・削除では変更しない。
+`models/runSaves.ts`が通常と敗北それぞれ100枠、一覧ごとの最終保存ページ、現在Sceneのキャプチャ提供者を所有し、`platform/runSaveStorage.ts`が永続化先を所有する。0番は戦闘開始時とマップの操作待ち時のオートセーブ専用、1～99番は通常の手動保存用とする。敗北データは独立した1～100番。旧形式の slots 内の敗北データは番号を保ち、次の書き込み時に defeatSlots へ分離する。静的Web版はlocalStorageの`stts.run-saves`へ`{ version, lastPage, slots, defeatLastPage, defeatSlots }`を保存する。開発・preview版とWindows配布版はそれぞれ別のユーザー別ファイルを正本にする。端末設定とExtra解放履歴は別の保存先（静的Web版では`stts.user-settings`）に分離し、通常のラン保存・削除では変更しない。
 
 各枠は保存日時、階層、Scene種別、`RunStateSnapshot`、Scene固有状態、一覧用プレビューを持つ。Battleは現在の乱数、プレイヤー・敵・デッキ・ターン・タッチ回数等を保存する。一時的なTweenそのものは保存せず、ロード時に安定したHUDと手札を現在値から再構築する。EnemyとDeckには乱数関数を注入し、復元用の疑似乱数状態を戦闘ロジックと共有する。立ち絵の見た目抽選は戦闘結果に影響しないため対象外。通常戦闘では敵編成決定直後のラン状態と乱数種を battleOrigin として戦闘・敗北会話中の保存に含める。敗北専用データには含めない。
 
@@ -66,7 +66,7 @@ Windows配布版は [desktopStorage.ts](../src/platform/desktopStorage.ts) か�
 
 保存する状態の意味・構造が変わる場合は`SAVE_VERSION`を更新し、互換補完と往復テストを追加する。
 
-TODO: マップ、ルート選択、ボス撃破等を実装した時は`RunSaveSlot`のバージョン移行を用意し、ゲーム進捗を追加する。マップSceneも既存Sceneと同じスナップショット取得経路へ登録し、マップ画面をそのまま一覧プレビューに使う。旧versionのScene固有状態も上記の互換読み込み方針に沿って補完する。
+バージョン6は [マップ](manual/map.md) の生成済み経路、シード、現在地、通過履歴、脇道の帰還先、使用済み入口、直前の編成、未完了の選択と休憩の種類を run.map に保存する。マップでは操作できる時点を保存し、一覧画像には背景と HUD を合成する。会話は completion が map のとき保存済みの進行段階に戻る。戦闘の再挑戦には同一シード、経路、脇道の開始情報だけを使う。旧版の進行中の戦闘と報酬は維持し、経路がない場合はマップへ戻る際に戦闘進捗を目安として本線を補完する。
 
 ## メニューの応答と表示資源
 

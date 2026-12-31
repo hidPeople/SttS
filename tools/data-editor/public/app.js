@@ -290,6 +290,7 @@ async function saveLiteral(n, value, wrap, key, context, target) {
     if (result.refs) catalog.refs = result.refs;
     updateLiteralModel(target, n, replacement, value, result.sourceHash);
     session.remember(target);
+    if(model===target && file==='src/data/map.ts') $('form').querySelector('.map-lab')?.refresh?.();
     target.marks=result.marks;
     if(target===model)refreshDraftBadges(target.marks);
     target.diagnostics = [];
@@ -1320,6 +1321,12 @@ function renderContent() {
         priorityEditor(form,model,n,catalog.refs,groupNames,(node,source)=>guard(()=>replace(node,source(),target)));
     } else if(custom && index) {
         overview(form,declaration,n,model,key=>navigate(()=>{entry=key;fullFile=false;focused=null;render();document.querySelector('.workspace').scrollTop=0;}));
+    } else if(n&&file==='src/data/map.ts'&&declaration.startsWith('MAP_')){
+        const layout=element('div',undefined,'map-workspace'),sample=element('section');
+        layout.append(field(n,entry??declaration,{},undefined,0),sample);
+        form.append(layout);
+        import('./map-preview.js').then(({mapPreview})=>mapPreview(sample,target,declaration,entry,
+          ()=>session.read('src/data/enemies.ts',name=>api('file?file='+encodeURIComponent(name))))).catch(e=>sample.textContent=e.message);
     } else if(n)form.append(field(n,entry??declaration,{},undefined,0));
     else form.append(element('p','このファイルには通常のデータ宣言がありません。ファイル全体のTypeScript入力で編集できます。'));
     if(!custom)renderCardTextPreviewButton(n);setCode(focused??n);renderIssues([...(model.diagnostics??[]),...(model.issues??[])]);

@@ -1,3 +1,4 @@
+import {mapRange} from './map-fields.js';
 // UI-only guidance. Bounds are warnings, never browser min/max constraints.
 export function isColorField(key, declaration) {
     return /colors?$/i.test(key) || ['surface', 'accent'].includes(key) || declaration === 'CARD_CATEGORY_COLORS'
@@ -29,6 +30,7 @@ export function scalarVariant(variants, node) {
 }
 
 export function numericPolicy(key, context = {}) {
+    if(context.declaration?.startsWith('MAP_'))return mapRange(key,context.declaration);
     if (context.declaration === 'REACTION_UI') {
         if (key === 'touchGap') return { step: 1, min: -80 };
         if (key === 'thoughtLength') return {step:1,min:50,max:150};

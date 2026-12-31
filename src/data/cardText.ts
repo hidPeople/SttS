@@ -40,6 +40,13 @@ export const ENEMY_STATUS_TARGETS: Record<EffectTarget, LocalizedText> = {
 
 export const ENEMY_STATUS_TIMINGS: Record<EffectTiming, LocalizedText> = {
   battleStart: l('At battle start', '戦闘開始時'),
+  mapStageStart: l('At stage start','ステージ開始時'),
+  mapMove: l('On arrival','マップ移動時'),
+  mapBattle: l('Before entering battle','戦闘マス突入時'),
+  mapEventEnd: l('After an event','イベント終了時'),
+  mapRest: l('After resting','休憩終了時'),
+  mapSideEnter: l('Entering a side path','脇道進入時'),
+  mapSideExit: l('Returning from a side path','脇道帰還時'),
   turnStart: l('At turn start', 'ターン開始時'),
   playerActionStart: l('At the start of your action phase', 'プレイヤー行動開始時'),
   statusApplied: l('When this status is applied', 'この状態の付与時'),

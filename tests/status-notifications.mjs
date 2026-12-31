@@ -6,7 +6,7 @@ import { createServer } from 'vite';
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const modules = {};
 for (const name of ['Combatants', 'statusChanges', 'statusRestrictions', 'conditions', 'localization', 'types', 'statusRuntime']) Object.assign(modules, await server.ssrLoadModule(`/src/models/${name}.ts`));
-for (const name of ['player', 'enemies', 'statuses', 'flavorCatalog', 'effectBuilders', 'eventBattles']) Object.assign(modules, await server.ssrLoadModule(`/src/data/${name}.ts`));
+for (const name of ['voices', 'player', 'enemies', 'statuses', 'flavorCatalog', 'effectBuilders', 'eventBattles']) Object.assign(modules, await server.ssrLoadModule(`/src/data/${name}.ts`));
 await server.close();
 const { Player, Enemy, PLAYER_DEFINITION, ENEMY_DEFINITIONS, STATUS_DESCRIPTIONS, GLOBAL_FLAVORS, statusChanges, statusNoticeKind, recordHpDrain, receivedEpDamage, evaluateConditions, effect: makeEffect, text: l, FLAVOR_EVENTS, StatusRuntime } = modules;
 const source = ts.createSourceFile('BattleScene.ts', fs.readFileSync(new URL('../src/scenes/BattleScene.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
@@ -14,7 +14,7 @@ const scene = source.statements.find(n => ts.isClassDeclaration(n) && n.name.tex
 const names = ['executeEffect', 'notifyAutomaticStatusChanges', 'consumeStatusWithNotice', 'addStatusApplicationLog', 'shouldLogStatusApplication', 'statusApplicationCoveredByRemovalTransition', 'statusApplicationLogKind', 'addStatusApplicationFlavorEvent', 'addStatusRemovalFlavorEvent', 'statusTransitionTargetForRemoval', 'statusRemovalLogKind', 'resolveFlavorLines', 'startTurnCounters'];
 const methods = names.map(name => scene.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n');
 const code = ts.transpileModule(`class Harness { ${methods} }`, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-const Harness = new Function('statusChanges', 'statusNoticeKind', 'makeEffect', 'l', 'FLAVOR_EVENTS', 'evaluateConditions', 'Enemy', 'IMPORTANT_LOG_PAUSE_MS', 'STATUS_REMOVAL_TRANSITIONS', 'ORGASM_BASE_FLASH_COUNT', `${code};return Harness;`)(statusChanges, statusNoticeKind, makeEffect, l, FLAVOR_EVENTS, evaluateConditions, Enemy, 1000, { MultipleOrgasms: 'OrgasmsHell', OrgasmsHell: 'MultipleOrgasmsTorture' }, 3);
+const Harness = new Function('TURN_START_VOICE_STATUSES','statusChanges', 'statusNoticeKind', 'makeEffect', 'l', 'FLAVOR_EVENTS', 'evaluateConditions', 'Enemy', 'IMPORTANT_LOG_PAUSE_MS', 'STATUS_REMOVAL_TRANSITIONS', 'ORGASM_BASE_FLASH_COUNT', `${code};return Harness;`)(modules.TURN_START_VOICE_STATUSES,statusChanges, statusNoticeKind, makeEffect, l, FLAVOR_EVENTS, evaluateConditions, Enemy, 1000, { MultipleOrgasms: 'OrgasmsHell', OrgasmsHell: 'MultipleOrgasmsTorture' }, 3);
 function fresh() {
  const s = new Harness();
  s.portraitOverlay = { advanceTurn() {} };

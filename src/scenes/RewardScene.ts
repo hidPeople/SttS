@@ -382,9 +382,7 @@ export class RewardScene extends Phaser.Scene {
 
     this.persistPreviousBattleVitals();
     advanceRunBattle();
-    // Phaser reuses the previous Scene data when start() receives no data. Passing an
-    // explicit value prevents the first battle's `freshRun: true` from resetting the run.
-    startScreen(this, 'BattleScene', { freshRun: false }, ['BattleScene']);
+    startScreen(this, 'MapScene', { result: 'victory' }, ['BattleScene']);
   }
 
   private showSkipRewardConfirm(): void {

@@ -147,6 +147,8 @@ afterDefeatExhaustion: [
 
 ## 呼出し条件まで依頼された場合だけ行うこと
 
+道中の会話は [マップの設定](../manual/map.md) を確認します。src/data/map.ts の MAP_EVENTS で到着時はイベント本体、選択結果は choices 内の該当する選択肢に conversation で会話 ID を指定します。脇道を見送った後は MAP_SIDES の decline.conversation を使います。画面の復帰や数値の変更はマップ側が行います。
+
 通常の会話依頼ではこの節を出力に追加する必要はありません。
 
 イベント戦闘の `defeatConversations` は先頭一致です。たとえば「プロローグのStarvation所持時に上の会話、それ以外は既存prologueDefeat2」と依頼された場合、EVENT_BATTLES.prologueの該当項目へ次を設定できます。

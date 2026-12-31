@@ -1,9 +1,17 @@
-export const labels = { acting: '口上の系統', epOutcome: '今回の絶頂判定', reactions: '戦闘の吹き出し', soundEffects: '効果音', intentPools: '特殊行動テーブル名', ruleTipText: '専用効果のTips文面', bgm: 'BGM・音量・場面割当', cardTacticsUi: 'カード選択・変換UI', conversationTransitions: '会話背景の切り替え', blockPresentation: 'ブロック演出', cardText: 'カード説明・用語Tips', conversationAppearance: '会話ウインドウ・自動送り', tutorialTips: 'チュートリアルTips', battlePresentation: '戦闘背景・登場演出', characterPortraits: 'キャラクター立ち絵', portraitFactors: '立ち絵の変更要因', portraitTouch: '立ち絵タッチ', playerStates: 'プレイヤー状態条件', conversations: '会話イベント', eventBattles: 'イベント戦闘', cards: 'カード', relics: 'レリック', statuses: '状態異常', enemies: '敵', enemySprites: '敵スプライト', sprites: 'エフェクト・UIスプライト', ui: 'UI演出', player: 'プレイヤー', flavorCatalog: '共通フレーバー', bodyParts: '部位名称', rarities: 'レアリティ', cardCategories: 'カード種別', effectBuilders: 'データ生成処理', types: '型定義・登録候補' };
+export const labels = { map:'マップ・脇道・休憩', acting: '口上の系統', epOutcome: '今回の絶頂判定', reactions: '戦闘の吹き出し', soundEffects: '効果音', intentPools: '特殊行動テーブル名', ruleTipText: '専用効果のTips文面', bgm: 'BGM・音量・場面割当', cardTacticsUi: 'カード選択・変換UI', conversationTransitions: '会話背景の切り替え', blockPresentation: 'ブロック演出', cardText: 'カード説明・用語Tips', conversationAppearance: '会話ウインドウ・自動送り', tutorialTips: 'チュートリアルTips', battlePresentation: '戦闘背景・登場演出', characterPortraits: 'キャラクター立ち絵', portraitFactors: '立ち絵の変更要因', portraitTouch: '立ち絵タッチ', playerStates: 'プレイヤー状態条件', conversations: '会話イベント', eventBattles: 'イベント戦闘', cards: 'カード', relics: 'レリック', statuses: '状態異常', enemies: '敵', enemySprites: '敵スプライト', sprites: 'エフェクト・UIスプライト', ui: 'UI演出', player: 'プレイヤー', flavorCatalog: '共通フレーバー', bodyParts: '部位名称', rarities: 'レアリティ', cardCategories: 'カード種別', effectBuilders: 'データ生成処理', types: '型定義・登録候補' };
 labels.cardAppearance = 'カード画像・レアリティ縁';
 labels.epPresentation = 'EPハート・立ち絵淫紋演出';
 labels.voices = '戦闘ボイスの割り当て';
 labels.baseVoice = 'ベースボイスの指標式';
 export const help = {
+    branchHelp:'1本道にもう1本つなげられる場合の追加率（%）。交差は作りません。',
+    gateFrom:'入口候補にする最初の深度。最終休憩の前までに指定数を配置します。',
+    cueSight:'何マス先まで敵の痕跡を表示するか。−1で無制限。危険度・種類・道の表示距離にも従います。',
+    subBoss:'オンにすると脇道の出口がボス戦になります。通常戦の危険度とは別に編成を指定します。',
+    purgeChance:'快感値の加算後、選んだ部位から寄生を1つ除去する確率（%）。',
+    MAP_CUES:'敵IDごとに痕跡の重みを指定します。0で非表示。同じ描画枠の痕跡は重なりません。',
+    MAP_REST:'選べる行動は1種類だけ。鎮静と排出は条件を満たす間、同じ行動を繰り返せます。',
+    MAP_EVENTS:'会話を指定すると選択前、選択肢内では効果の反映後に再生します。戦闘を指定した場合はその後に開始します。',
     holdApproach: 'イキ我慢で上限に届く時、ゲージ上昇前に出す短い反応。中の acting で専用の役を指定します。省略時は前半に出ません。',
     holdApproach: 'イキ我慢で上限に届く時、ゲージ上昇前に出す短い反応。中の acting で専用の役を指定します。省略時は前半に出ません。',
     acting: '被快感・絶頂の候補で使う系統。torture 拷問 → hell 地獄 → breathless 息切れ、craving 渇望 → aroused 興奮の順で最初に候補がある段から選びます。battered は満身創痍、general は一般、common は共通です。複数指定でも1票です。',

@@ -30,7 +30,7 @@ import { USER_SETTINGS } from '../models/userSettings';
 import { selectConversationPages, type ConversationContext } from '../models/conversationPages';
 
 // Design candidates are authoring material, never conversation assets.
-const assets = import.meta.glob(['../../assets/image/**/*.{png,jpg,jpeg,webp}', '!../../assets/image/icon/candidates/**'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const assets = import.meta.glob(['../../assets/image/**/*.{png,jpg,jpeg,webp}', '!../../assets/image/icon/candidates/**', '!../../assets/image/map/**'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export const conversationBackgroundTextureKey = (file: string) => `conversation-background:${file}`;
 export interface ConversationPresentation {
   fadeInDuration: number;

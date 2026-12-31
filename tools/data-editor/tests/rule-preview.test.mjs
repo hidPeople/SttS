@@ -41,7 +41,7 @@ test('unsaved rule previews agree with game descriptions for both languages and 
             assert.ok(reactionTables[table.key]);
             for(const row of table.node.items){
                 assert.ok(reactionStyles[child(row,'bubble').value]);
-                assert.doesNotMatch(reactionWhen(row),/[a-z]/i);
+                assert.doesNotMatch(reactionWhen(row).replace(/HP|EP|V\/A|Lv/g,''),/[a-z]/i);
             }
         }
         for(const [file,group] of [['cards','CARD_DEFINITIONS'],['statuses','STATUS_DESCRIPTIONS'],['relics','RELIC_DEFINITIONS']]){

@@ -69,6 +69,7 @@ const references = [
   ['戦闘', '発火箇所と置換値', 'scenes/BattleScene', 'BattleScene.addFlavorEvent BattleScene.addGlobalFlavorEvent BattleScene.flavorReplacements'],
   ['会話', 'シナリオとイベントへの接続', 'data/conversations', 'CONVERSATIONS CONVERSATION_EVENTS DEFEAT_CONVERSATIONS'],
   ['会話', 'ページ・条件・区間の入力', 'data/conversations', 'ConversationPage ConversationPageCondition ConversationEventMetadata ConversationVoiceRange ConversationVoiceClip ConversationBaseCut'],
+  ['会話', 'マップの到着・選択後・脇道見送り', 'data/map', 'MAP_STAGES MAP_EVENTS MAP_SIDES MapEvent MapOption'],
   ['会話', '戦闘の分岐と呼び出し', 'data/eventBattles', 'EVENT_BATTLES EventBattleDefinition'],
   ['会話', '画面の切り替えと演出', 'data/conversationTransitions', 'ConversationBackgroundTransition ConversationHeartbeat ConversationMotion ConversationTint CONVERSATION_TRANSITIONS'],
   ['会話', '曲と再生場面', 'data/bgm', 'BGM_TRACKS BGM_BINDINGS'],
@@ -94,7 +95,7 @@ for (const section of new Set(references.map(r=>r[0]))) {
     ref += '| '+label+' | '+sourceLink(file)+' | '+keys.split(' ').map(k=>'`'+k+'`').join('、')+' |\n';
   }
 }
-const manuals = ['effects','events','combatants','cards','assets','presentation','editor','audio'];
+const manuals = ['effects','events','map','combatants','cards','assets','presentation','editor','audio'];
 let manual = '# 設定マニュアルの参照先\n\n目的に合う章を開き、登録キーや型は [定義の索引](02-current-reference.md) から確認します。\n\n';
 for (const name of manuals) {
   const file = 'docs/manual/'+name+'.md';

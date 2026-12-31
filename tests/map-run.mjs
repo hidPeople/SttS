@@ -1,0 +1,158 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'vite';
+import {snapshot,surveyView} from '../src/map/projection.mjs';
+import {layout,landscape} from '../src/map/stage.mjs';
+const server=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
+const load=id=>server.ssrLoadModule('/src/'+id+'.ts');
+const {newJourney,mapConfig,here,advance,projection,resolveTile,gate,leaveSide,isJourney,mainBoss}=await load('map/run');
+const {MapEffects}=await load('map/effects');
+const {createInitialRunState,RUN_STATE,restoreRunState,setCurrentEncounterEnemyIds,resetRunState}=await load('models/RunState');
+const {normalizeSave,SAVE_VERSION}=await load('models/saveCompatibility');
+const {MAP_STAGES,MAP_CUES}=await load('data/map');
+await server.close();
+const fresh=()=>({...createInitialRunState(),map:newJourney(1,'test')});
+const restore=run=>normalizeSave(JSON.parse(JSON.stringify({slot:1,scene:'map',version:SAVE_VERSION,run}))).save.run;
+
+test('map: paths survive save/load, hints stay true and the shared rest leads to an unnumbered boss',()=>{
+  const c=mapConfig(MAP_STAGES[1]);
+  let sideCount=0;
+  for(let i=0;i<100;i++){
+    const run=fresh();
+    const j=run.map=newJourney(1,String(i));
+    assert.ok(isJourney(j));
+    assert.equal(Object.keys(j.graphs).length,3);
+    assert.equal(here(j).edges.some(e=>e.trap),false);
+    assert.ok(j.graphs.main.rows[1].every(n=>n.kind==='battle'));
+    while(!mainBoss(j)){
+      const n=here(j);
+      const edge=n.edges[i%n.edges.length];
+      const r=projection(j,1);
+      const next=r.maps.main.nodes[edge.to];
+      if(i<4){
+        const view=snapshot(r,c,false,MAP_CUES);
+        assert.ok(view.options.some(t=>t.id===edge.to));
+        assert.ok(landscape(layout(c.theme,view)).includes('walker-sheet'));
+        surveyView(r,c,false,MAP_CUES);
+      }
+      if(next.kind==='battle'){
+        const ids=r.opponents(next);
+        assert.ok(ids.length);
+        assert.ok(r.guaranteed(next).every(id=>ids.includes(id)));
+        j.previous={ids,threat:next.threat};
+      }
+      advance(j,edge.to);
+      if(mainBoss(j)){
+        assert.equal(n.kind,'rest');
+        assert.equal(here(j).threat,undefined);
+        assert.deepEqual(projection(j,1).opponents(here(j)),c.boss);
+        break;
+      }
+      resolveTile(j);
+      if(j.phase==='gate'){
+        const entry=here(j).id;
+        gate(j,true);
+        const loaded=restore(run);
+        assert.deepEqual(loaded.map,JSON.parse(JSON.stringify(j)));
+        leaveSide(loaded.map);
+        assert.equal(here(loaded.map).id,entry);
+        resolveTile(loaded.map);
+        assert.equal(loaded.map.phase,'move');
+        leaveSide(j);sideCount++;
+      }
+    }
+  }
+  assert.ok(sideCount);
+  const run=fresh();
+  run.map.path.push('no-such-tile');
+  assert.equal(restore(run).map,undefined);
+});
+test('map: sleep rounds the heal up and halves both EP values, removal uses deck indices',()=>{
+  const run=fresh();
+  Object.assign(run,{playerHp:1,playerEp:9,playerEpReserveValue:7,deckIds:['a','b','a','c']});
+  const f=new MapEffects(run);
+  f.sleep();
+  assert.equal(run.playerHp,1+Math.ceil(f.player.maxHp*.30));
+  assert.deepEqual([run.playerEp,run.playerEpReserveValue],[4,3]);
+  assert.equal(f.remove([0,0]),false);
+  assert.equal(f.remove([0,1,2]),false);
+  assert.equal(f.remove([2,1]),true);
+  assert.deepEqual(run.deckIds,['a','c']);
+});
+test('map: calm uses the exact gap, removes TurnedOn and carries Aftershocks into the next scene',async()=>{
+  const run=fresh(),rises=[];
+  const f=new MapEffects(run,async(...args)=>{rises.push(args)});
+  assert.equal(f.canCalm,false);
+  await f.apply({status:'TurnedOn'});
+  assert.ok(await f.calm());
+  assert.equal(rises.length,1);
+  assert.equal(rises[0][1],f.player.effectiveMaxEp);
+  assert.equal(run.playerOrgasmCount,1);
+  assert.equal(f.player.hasStatus('TurnedOn'),false);
+  assert.ok(new MapEffects(restore(run)).player.hasStatus('Aftershocks'));
+});
+test('map: V and A removal roll independently after the full charge and stop at a chain, HP never reaches zero',async()=>{
+  const run=fresh();run.playerHp=1;
+  const f=new MapEffects(run);
+  await f.apply({status:'InfestedV_Slime',stacks:2});
+  await f.apply({status:'InfestedA_Slime',stacks:2});
+  const cost=Math.ceil(f.player.effectiveMaxEp*1.5);
+  assert.equal(f.purgeCost,cost);
+  assert.equal(await f.purge('V',()=>0.49),true);
+  assert.equal(f.player.statuses.get('InfestedV_Slime'),1);
+  assert.equal(await f.purge('A',()=>0.5),false);
+  assert.equal(f.player.statuses.get('InfestedA_Slime'),2);
+  assert.equal(run.playerEpDamageByPart.A,cost);
+  await f.apply({ep:cost*4});
+  assert.ok(run.map.cycle>=5);
+  assert.equal(f.canPurge('V'),false);
+  assert.equal(f.canPurge('A'),false);
+  assert.equal(run.playerHp,1);
+});
+
+test('map: a repeatable rest choice stays locked after reload, and the final encounter never acquires a number',()=>{
+  const run=fresh(),j=run.map;
+  while(here(j).d<j.graphs.main.depth-1){
+    resolveTile(j);
+    if(j.phase==='gate')gate(j,false);
+    advance(j,here(j).edges[0].to);
+  }
+  assert.equal(j.phase,'rest');
+  for(const phase of ['calm','purge']){
+    j.phase=phase;
+    const after=restore(run).map;
+    assert.equal(after.phase,phase);
+    assert.throws(()=>advance(after,here(after).edges[0].to));
+  }
+  resolveTile(j);advance(j,here(j).edges[0].to);
+  j.phase='battle';
+  try {
+    restoreRunState(run);
+    setCurrentEncounterEnemyIds([...MAP_STAGES[1].boss]);
+    assert.equal(RUN_STATE.encounterThreat,undefined);
+    assert.ok(mainBoss(RUN_STATE.map));
+    assert.ok(isJourney(RUN_STATE.map));
+  }finally{resetRunState();}
+});
+test('map: saved conversations retain the before/after decision and pending event fight separately',()=>{
+  const run=fresh();
+  for(let i=0;i<100;i++){
+    const j=run.map=newJourney(1,'event'+i);
+    while(here(j).edges.length){
+      resolveTile(j);if(j.phase==='gate')gate(j,false);
+      advance(j,here(j).edges[0].to);
+      if(here(j).mayFight)break;
+    }
+    if(!here(j).mayFight)continue;
+    for(const phase of ['event','fight','move']){
+      j.phase=phase;
+      const {save}=normalizeSave({slot:1,scene:'novel',run,sceneState:{conversationId:'prologueAfterBattle',completion:'map',pageIndex:0}});
+      assert.equal(save.scene,'novel');
+      assert.equal(save.sceneState.completion,'map');
+      assert.equal(save.run.map.phase,phase);
+      assert.ok(projection(save.run.map,1).opponents(here(save.run.map)).length>0);
+    }
+    return;
+  }
+  assert.fail('no event battles');
+});

@@ -93,9 +93,13 @@ test('common nodes keep one continuous trajectory, all road endpoints stay attac
       for(const [id,p] of Object.entries(before.pos))near(p,start.pos[id]);
       for(const [id,p] of Object.entries(after.pos))near(p,end.pos[id]);
       near(before.pos[view.origin],start.actor);near(after.pos[move.id],end.actor);
+      assert.equal(start.walk,0);
+      assert.equal(end.walk,1);
       let prev=start;
       for(let i=1;i<=90;i++){
         const next=scrollFrame(paths,before,after,i/90);
+        assert.ok(next.walk>=prev.walk&&next.walk<=1);
+        if(i/90>=.84)near(next.actor,next.pos[move.id]);
         for(const e of [...before.roads,...after.roads])assert.ok(next.pos[e.from]&&next.pos[e.to]);
         for(const {id} of paths)assert.ok(Math.hypot(next.pos[id].x-prev.pos[id].x,next.pos[id].y-prev.pos[id].y)<24);
         assert.ok(Math.abs(next.actor.y-prev.actor.y)<20);

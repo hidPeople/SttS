@@ -1,4 +1,5 @@
 import {generate, random, pick, sides, traps, riskAt} from './graph.mjs';
+import {encounters} from '../../src/map/forecast.mjs';
 import {encounterPool,formationKey} from '../../src/models/encounter.ts';
 
 export const names={start:'出発点', battle:'戦闘', event:'イベント', trap:'トラップ', rest:'休憩', boss:'ボス', gate:'脇道入口', exit:'出口'};
@@ -46,59 +47,7 @@ export function createRun(c,seed,game) {
     s.phase='move';
     log((won?'踏破報酬 ＋'+side.reward+'。':'敗北。負傷を残して入口で目覚めた。')+side.name+'から同じマスに帰還。');
   }
-  function rollAt(g,n,prev) {
-    if(!n.threat)return [];
-    if(n.kind==='boss')return game.boss;
-    const rng=random(g.seed+'/arrive/'+n.id);
-    return encounterPool(game.enemies,game.stage,n.threat,game.rules,prev).roll(rng).map(enemy=>enemy.id);
-  }
-  const preceding=(state=s)=>state.fight&&!state.fight.boss?
-    {ids:state.fight.ids,threat:maps[state.key].nodes[state.path.at(-1)].threat}:state.previous;
-  const opponents=n=>rollAt(maps[s.key],n,preceding());
-  // Forward propagation over the DAG. Merge histories by the only state that
-  // can affect the next roll: previous threat and unordered team. Visiting a
-  // gate is optional; losing any side battle can return to that same gate.
-  const hints=new Map();
-  const forecasts=new WeakMap();
-  function forecast(g,initial,output,start,visited){
-    const outgoing={},returns=new Map();
-    for(const row of g.rows)for(const n of row){
-      const current=n===start;
-      let states=new Map(current||(!start&&!n.d)?initial:n.parents.flatMap(id=>[...(outgoing[id]??[])]));
-      if(!states.size)continue;
-      if(!current&&n.kind==='battle'){
-        const teams=new Map();
-        for(const prev of states.values()){
-          const ids=rollAt(g,n,prev);
-          teams.set(n.threat+'/'+formationKey(ids),{ids,threat:n.threat});
-        }
-        const options=[...teams.values()];
-        if(output===hints||teams.size===1){
-          output.set(n,[...new Set(options[0].ids)].filter(id=>options.every(o=>o.ids.includes(id))));
-        }
-        states=teams;
-        if(g.side)for(const [k,v] of teams)returns.set(k,v);
-      }
-      if(n.gate&&!(current&&visited)){
-        for(const [k,v] of forecast(maps[n.gate],states,output))states.set(k,v);
-      }
-      outgoing[n.id]=states;
-    }
-    return returns;
-  }
-  function guaranteed(n,state=s){
-    if(!hints.size)forecast(main,[['start',undefined]],hints);
-    // Preserve shared traces until the entire team is known. Historical
-    // branches use what was known at the fork, never a later opponent.
-    let resolved=forecasts.get(state);
-    if(!resolved){
-      resolved=new Map();
-      const g=maps[state.key],start=g.nodes[state.path.at(-1)];
-      forecast(g,[['current',preceding(state)]],resolved,start,state.visited[start.id]);
-      forecasts.set(state,resolved);
-    }
-    return resolved.get(n)??hints.get(n)??[];
-  }
+  const {opponents,guaranteed,forecasts}=encounters(maps,s,game);
   function arrival(edge) {
     s.path.push(edge.to);
     const n=here(), g=maps[s.key], side=c.stageEffects?sides[s.key]:null, rng=random(g.seed+'/arrive/'+n.id);

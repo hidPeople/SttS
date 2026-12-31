@@ -6,6 +6,7 @@
 
 | 設定したいこと | 編集先（src/data） | 主な定義 | 説明 |
 | --- | --- | --- | --- |
+| マップ生成・脇道・イベント・休憩・痕跡 | [map.ts](../../src/data/map.ts) | MAP_STAGES / MAP_SIDES / MAP_EVENTS / MAP_TRAPS / MAP_REST / MAP_CUES / MAP_DISPLAY | [マップ](map.md) |
 | 戦闘中の吹き出し・放置・タッチ反応 | [reactions.ts](../../src/data/reactions.ts)、[cards.ts](../../src/data/cards.ts) | REACTION_UI / REACTION_ROUTES / REACTION_TABLES / card.hover | [設定手順](editor.md#戦闘の吹き出し) |
 | カード追加・コスト・効果・台詞 | [cards.ts](../../src/data/cards.ts) | CARD_DEFINITIONS / defineCard | [カード](cards.md) |
 | カード画像・特殊戦闘の画像差分・レアリティ縁 | [cardAppearance.ts](../../src/data/cardAppearance.ts) | CARD_ARTWORK、CARD_FRAME、CARD_RARITY_FINISH | [素材](assets.md) |

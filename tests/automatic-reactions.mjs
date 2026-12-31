@@ -30,17 +30,20 @@ const {AutomaticReactions,peakJoinChance,createPeakForecast,quoteRules}=await im
 
 test('forecast respects enabled styles, event, first-peak override and adjacent random rules',()=>{
   const first={first:true,flash:5,rank:6,stored:false,mayRelease:false};
+  // The live Starvation override is evaluated before the chain and cannot be ruled out from peak facts.
+  assert.equal(peakJoinChance('pulse', first),'possible');
+  const forecast=createPeakForecast({...quoteRules,style:quoteRules.style.filter(rule=>!rule.when.some(([key,,v])=>key==='scenario'&&v==='飢餓'))});
   const repeat={...first,first:false,flash:3,chain:'MultipleOrgasmsTorture'};
   for(const id of ['milk','cloud','dizzy','pant','heart']){
     assert.equal(peakJoinChance(id,{...first,rank:1}),'none');
   }
-  assert.equal(peakJoinChance('overload',first),'certain');
-  assert.equal(peakJoinChance('burst',first),'none');
-  assert.equal(peakJoinChance('overload',repeat),'possible');
+  assert.equal(forecast('overload',first),'certain');
+  assert.equal(forecast('burst',first),'none');
+  assert.equal(forecast('overload',repeat),'possible');
   assert.equal(peakJoinChance('rupture',repeat),'possible');
-  assert.equal(peakJoinChance('overload',{...repeat,chain:'OrgasmsHell'}),'certain');
-  assert.equal(peakJoinChance('burst',{...repeat,chain:'MultipleOrgasms'}),'certain');
-  assert.equal(peakJoinChance('burst',{...repeat,chain:'MultipleOrgasms',mayRelease:true}),'possible');
+  assert.equal(forecast('overload',{...repeat,chain:'OrgasmsHell'}),'certain');
+  assert.equal(forecast('burst',{...repeat,chain:'MultipleOrgasms'}),'certain');
+  assert.equal(forecast('burst',{...repeat,chain:'MultipleOrgasms',mayRelease:true}),'possible');
 });
 
 test('unknown text retains the fallback, disabled and inactive rules never reserve space',()=>{

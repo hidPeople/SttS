@@ -112,9 +112,8 @@ export function applyDefeatStatuses(statuses: readonly DefeatStatusApplication[]
 }
 
 export function continueAfterDefeat(): void {
-  // TODO: マップ実装後はマップ選択に戻す。復帰HPの50%も仮値のため再調整する。
   RUN_STATE.playerHp = Math.ceil(PLAYER_DEFINITION.maxHp / 2);
-  clearCurrentEncounterEnemyIds(); // Keep battleIndex (threat) and stage.
+  clearCurrentEncounterEnemyIds();
 }
 
 export const INHERIT_LIMIT = 2;

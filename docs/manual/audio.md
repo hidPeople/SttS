@@ -36,7 +36,7 @@ Extraは`BGM_TRACKS`の定義順に、左から右へ3列・7行で曲を並べ�
 | battleDefault | 未割当の戦闘曲。必須 |
 | battleThreats | 戦闘開始時の脅威度（1以上の整数）→曲 |
 | stageBattles | ステージ番号→脅威度→曲。共通のbattleThreatsより優先 |
-| stageRoutes | ステージ番号→道中曲。道中画面は未実装。呼出し側を追加する際の設定枠 |
+| stageRoutes | ステージ番号→道中曲。マップ進入時に再生。未指定なら現在曲を継続 |
 | eventBattles | EVENT_BATTLESのキー→曲。通常戦闘設定より優先 |
 | conversations | CONVERSATIONSのキー→開始時の曲。未指定なら直前の曲を継続 |
 

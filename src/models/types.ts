@@ -164,6 +164,13 @@ export type ConditionOperator = 'eq' | 'notEq' | 'gt' | 'gte' | 'lt' | 'lte' | '
 export const EFFECT_TIMINGS = {
   Passive: 'passive',
   BattleStart: 'battleStart',
+  MapStageStart: 'mapStageStart',
+  MapMove: 'mapMove',
+  MapBattle: 'mapBattle',
+  MapEventEnd: 'mapEventEnd',
+  MapRest: 'mapRest',
+  MapSideEnter: 'mapSideEnter',
+  MapSideExit: 'mapSideExit',
   TurnStart: 'turnStart',
   EnemyOrgasm: 'enemyOrgasm',
   PlayerOrgasm: 'playerOrgasm',

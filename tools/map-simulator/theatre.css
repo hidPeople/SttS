@@ -100,10 +100,6 @@ body.showcase{min-width:0;background:#15121e;color:#ffeae4;overflow:hidden}
 #picture .lit .shine{opacity:1}
 .shine{opacity:0;transition:opacity .19s}
 @keyframes rise{from{transform:scale(1)}to{transform:translateY(-5px) scale(1.1)}}
-#picture .spirit{animation:breathe 2.1s ease-in-out infinite alternate}
-#picture .wing{transform-origin:18px -42px;animation:wing 1.3s ease-in-out infinite alternate}
-@keyframes breathe{to{transform:translateY(-6px) rotate(-2deg)}}
-@keyframes wing{to{transform:rotate(12deg)}}
 #picture .spark{animation:glitter 2s ease-in-out infinite alternate}
 @keyframes glitter{0%{opacity:.18}100%{opacity:1}}
 #scene.moving #spots,#scene.moving #decision,#scene.moving #caption{visibility:hidden}

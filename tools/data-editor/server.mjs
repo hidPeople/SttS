@@ -1,3 +1,4 @@
+import {validateMap} from './map-validation.mjs';
 import {illustrationPrompts} from './illustration-prompts.mjs';
 import {draftPages,changedStarts} from './draft-pages.mjs';
 import {relatedIndex} from './related-pages.mjs';
@@ -156,7 +157,7 @@ async function imageNames(relative = '') {
 }
 function referenceOptions(program) {
     const result = {};
-    for (const [file, name, group = file] of [['soundEffects', 'SE_FILES'], ['intentPools', 'INTENT_POOL_NAMES'], ['cards', 'CARD_DEFINITIONS'], ['relics', 'RELIC_DEFINITIONS'], ['statuses', 'STATUS_DESCRIPTIONS'], ['enemies', 'ENEMY_DEFINITIONS'], ['enemySprites', 'ENEMY_SPRITES'], ['sprites', 'EFFECT_SPRITES', 'effectSprites'], ['sprites', 'UI_SPRITES', 'uiSprites'], ['characterPortraits', 'CHARACTER_PORTRAITS', 'characterSprites'], ['conversations', 'CONVERSATIONS'], ['conversations', 'CONVERSATION_EVENTS', 'conversationEvents'], ['eventBattles', 'EVENT_BATTLES'], ['playerStates', 'PLAYER_STATE_CONDITIONS']]) {
+    for (const [file, name, group = file] of [['map','MAP_STAGES','mapStages'],['map','MAP_SIDES','mapSides'],['map','MAP_EVENTS','mapEvents'],['map','MAP_TRAPS','mapTraps'],['soundEffects', 'SE_FILES'], ['intentPools', 'INTENT_POOL_NAMES'], ['cards', 'CARD_DEFINITIONS'], ['relics', 'RELIC_DEFINITIONS'], ['statuses', 'STATUS_DESCRIPTIONS'], ['enemies', 'ENEMY_DEFINITIONS'], ['enemySprites', 'ENEMY_SPRITES'], ['sprites', 'EFFECT_SPRITES', 'effectSprites'], ['sprites', 'UI_SPRITES', 'uiSprites'], ['characterPortraits', 'CHARACTER_PORTRAITS', 'characterSprites'], ['conversations', 'CONVERSATIONS'], ['conversations', 'CONVERSATION_EVENTS', 'conversationEvents'], ['eventBattles', 'EVENT_BATTLES'], ['playerStates', 'PLAYER_STATE_CONDITIONS']]) {
         const declarations = analyze(program, root, `src/data/${file}.ts`).declarations;
         const rawDeclaration = declarations.find(d => d.name === name)?.node;
         const decl = rawDeclaration?.kind === 'wrap' ? rawDeclaration.inner : rawDeclaration;
@@ -195,6 +196,7 @@ function preflight() {
         analyze(currentProgram, root, 'src/data/characterPortraits.ts'),
     ])];
     const statusModel = analyze(currentProgram, root, 'src/data/statuses.ts');
+    issues.push(...validateMap(analyze(currentProgram, root, 'src/data/map.ts'),refs,analyze(currentProgram,root,'src/data/enemies.ts')));
     issues.push(...validateEventModels(root, analyze(currentProgram, root, 'src/data/conversations.ts'), analyze(currentProgram, root, 'src/data/eventBattles.ts'), analyze(currentProgram, root, 'src/data/characterPortraits.ts'), statusModel));
     issues.push(...validateBgm(root, analyze(currentProgram, root, 'src/data/bgm.ts'), analyze(currentProgram, root, 'src/data/conversations.ts'), analyze(currentProgram, root, 'src/data/eventBattles.ts')));
     issues.push(...validateTutorialTips(analyze(currentProgram, root, 'src/data/tutorialTips.ts')));
@@ -526,7 +528,13 @@ const server = http.createServer(async (req, res) => {
             res.end(await fs.readFile(path.join(root, 'assets/font/Kei_Ji-P.ttf')));
             return;
         }
+        if(url.pathname==='/map-steps.webp'){
+            res.writeHead(200,{'Content-Type':'image/webp'});
+            res.end(await fs.readFile(path.join(root,'assets/sprite/map/steps.webp')));return;
+        }
         const sharedModules = {
+            '/models/encounter.ts':'src/models/encounter.ts',
+            ...Object.fromEntries(['graph','forecast','projection','stage','road-curve','scroll-route','prison-art','paper-art','encounter-cues','encounter-art','walker','walker/rig','walker/sequence'].map(id=>['/shared/'+id+'.mjs','src/map/'+id+'.mjs'])),
             '/shared/reactionArt.js':'src/ui/reactionArt.ts',
             '/shared/reactionComic.mjs':'src/ui/reactionComic.mjs',
             '/shared/reactionJoin.mjs':'src/ui/reactionJoin.mjs',
@@ -627,6 +635,7 @@ const server = http.createServer(async (req, res) => {
             return;
         }
         const allowed = { '/source-format.js': ['source-format.js', 'text/javascript'], '/diagnostic-navigation.js': ['diagnostic-navigation.js', 'text/javascript'], '/portrait-preview.js': ['portrait-preview.js', 'text/javascript'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/reference-fields.js': ['reference-fields.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/help.js': ['help.js', 'text/javascript'], '/field-policy.js': ['field-policy.js', 'text/javascript'], '/sprite-checker.js': ['sprite-checker.js', 'text/javascript'], '/sprite-edit.js': ['sprite-edit.js', 'text/javascript'], '/sprite-values.js': ['sprite-values.js', 'text/javascript'] };
+        for(const name of ['map-fields','map-preview'])allowed['/'+name+'.js']=[name+'.js','text/javascript'];
         allowed['/visual-range.js'] = ['visual-range.js','text/javascript'];
         allowed['/enemy-tables.js'] = ['enemy-tables.js','text/javascript'];
         allowed['/enemy-editor.js'] = ['enemy-editor.js','text/javascript'];

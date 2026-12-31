@@ -63,7 +63,7 @@
     "ConditionTarget": "export type ConditionTarget = 'player' | 'actor' | 'self' | 'selectedEnemy' | 'triggerEnemy' | 'statusOwner';",
     "ConditionKind": "export type ConditionKind = | 'status' | 'relic' | 'enemyTrait' | 'enemyHasBindingAction' // targetの敵がBound付与行動を持つか。eq/notEqとvalue: booleanで判定。 | 'enemyOrgasmAftershocks' // 対象敵が絶頂余韻中か（Charmによる行動上書きも含む）。eq/notEqとvalue: boolean。 | 'hasEp' // targetの最大EPが正か。eq/notEqとvalue:booleanで判定。 | 'enemyHasEIntents' // targetの敵のintents_Eが空でないか。eq/notEqとvalue: booleanで判定。 | 'bodyPartStatus' | 'activeCardSelfEpPart' // カード効果処理中の自身が快感を受ける部位。partsとhas/notHasで指定。 | 'playerState' | 'cardsPlayedThisTurn' | 'intentUsageCount' | 'playerOrgasmsThisBattle' // プレイヤーのこの戦闘中の絶頂回数。valueに0以上の整数を指定して比較。 | 'flavorValue' | 'purgeCausedOrgasm' | 'purgeWillCauseOrgasm' | 'isPlayerTurn' | 'hp' | 'hpPercent' | 'ep' | 'epPercent' | 'block' | 'aliveEnemyCount';",
     "ConditionOperator": "export type ConditionOperator = 'eq' | 'notEq' | 'gt' | 'gte' | 'lt' | 'lte' | 'has' | 'notHas';",
-    "const EFFECT_TIMINGS": "{ readonly Passive: \"passive\"; readonly BattleStart: \"battleStart\"; readonly TurnStart: \"turnStart\"; readonly EnemyOrgasm: \"enemyOrgasm\"; readonly PlayerOrgasm: \"playerOrgasm\"; readonly PlayerOrgasmRecovered: \"playerOrgasmRecovered\"; readonly DamageCalculation: \"damageCalculation\"; readonly EnemyDamaged: \"enemyDamaged\"; readonly CardDrawn: \"cardDrawn\"; readonly BlockGained: \"blockGained\"; readonly PurgePlayed: \"purgePlayed\"; readonly StatusApplied: \"statusApplied\"; readonly PlayerActionStart: \"playerActionStart\"; }",
+    "const EFFECT_TIMINGS": "{ readonly Passive: \"passive\"; readonly BattleStart: \"battleStart\"; readonly MapStageStart: \"mapStageStart\"; readonly MapMove: \"mapMove\"; readonly MapBattle: \"mapBattle\"; readonly MapEventEnd: \"mapEventEnd\"; readonly MapRest: \"mapRest\"; readonly MapSideEnter: \"mapSideEnter\"; readonly MapSideExit: \"mapSideExit\"; readonly TurnStart: \"turnStart\"; readonly EnemyOrgasm: \"enemyOrgasm\"; readonly PlayerOrgasm: \"playerOrgasm\"; readonly PlayerOrgasmRecovered: \"playerOrgasmRecovered\"; readonly DamageCalculation: \"damageCalculation\"; readonly EnemyDamaged: \"enemyDamaged\"; readonly CardDrawn: \"cardDrawn\"; readonly BlockGained: \"blockGained\"; readonly PurgePlayed: \"purgePlayed\"; readonly StatusApplied: \"statusApplied\"; readonly PlayerActionStart: \"playerActionStart\"; }",
     "EffectTiming": "export type EffectTiming = typeof EFFECT_TIMINGS[keyof typeof EFFECT_TIMINGS];",
     "HpDrainValue": "export type HpDrainValue = number | 'targetMaxEp';",
     "EpRatioBase": "export type EpRatioBase = 'playerMaxEp' | 'playerCurrentEp' | 'playerEpReserve';",
@@ -468,5 +468,20 @@
     "const NO_SPEECH": "ReactionRule",
     "const REACTION_ROUTES": "ReactionRoute[]",
     "const REACTION_TABLES": "Record<ReactionTable, ReactionRule[]>"
+  },
+  "src/data/map.ts": {
+    "Label": "type Label = { ja: string; en: string };",
+    "MapEffect": "export interface MapEffect { heal?: number; ep?: number; status?: StatusEffect; stacks?: number; card?: string; relic?: string; }",
+    "MapOption": "export interface MapOption { name: Label; effect: MapEffect; conversation?: string; battle?: boolean; }",
+    "MapEvent": "export interface MapEvent { name: Label; conversation?: string; choices: MapOption[]; }",
+    "MapSide": "export interface MapSide { name: Label; offset: number; trap: number; reward: MapEffect; decline?: Omit<MapOption, 'battle'>; }",
+    "MapStage": "export interface MapStage { name: Label; theme: 'gallows' | 'flood'; boss: string[]; sideBoss: string[]; bossRewards: boolean; next?: number; depth: number; width: number; forks: number; branching: number; branchHelp: number; minimum: number; streak: number; battle: number; event: number; rest: number; trap: number; low: number; high: number; spread: number; entrances: number; mode: 'node' | 'mixed' | 'extra'; gateFrom: number; gap: number; together: boolean; length: number; subBoss: boolean; stageEffects: boolean; sidePool: string[]; eventPool: string[]; trapPool: string[]; road: number; safe: boolean; safeFirst: boolean; consecutive: boolean; layoutSight: number; kindSight: number; gateSight: number; dangerSight: number; cueSight: number; roadSight: number; revealTrap: boolean; }",
+    "const MAP_STAGES": "Record<number, MapStage>",
+    "const MAP_SIDES": "Record<string, MapSide>",
+    "const MAP_TRAPS": "Record<string, { name: Label; effect: MapEffect }>",
+    "const MAP_EVENTS": "Record<string, MapEvent>",
+    "const MAP_REST": "{ healPercent: number; epRetainedPercent: number; purgeEpPercent: number; purgeChance: number; removeCards: number; sleepMessage: { ja: string; en: string; }; calmMessage: { ja: string; en: string; }; }",
+    "const MAP_DISPLAY": "{ walkSpeed: number; defocus: number; fadeMs: number; epRiseMs: number; flashMs: number; }",
+    "const MAP_CUES": "Record<string, Record<string, number>>"
   }
 }

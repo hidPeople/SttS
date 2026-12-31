@@ -298,6 +298,9 @@ export class SaveLoadScene extends Phaser.Scene {
     }
     root.add(this.add.text(-104, 51, `${this.ui('Floor', '層')} ${floor}`, this.textStyle(11, '#dbe5f2')));
     root.add(this.add.text(-104, 72, `HP ${hp}/${maxHp}　EP ${ep}/${maxEp}`, this.textStyle(11, '#dbe5f2')));
+    if (slot.scene === 'map' && slot.run.map) root.add(this.add.text(-104,93,
+      (slot.run.map.key==='main'?this.ui('Map','マップ'):this.ui('Side path','脇道'))+'  '+(slot.run.map.path.length-1)+' / '+slot.run.map.graphs[slot.run.map.key].depth,
+      this.textStyle(11,'#ffd6a9')));
     if (slot.preview.turn !== undefined) root.add(this.add.text(-104, 93, `${this.ui('Turn', 'ターン')} ${slot.preview.turn}`, this.textStyle(11, '#dbe5f2')));
   }
 
@@ -411,9 +414,9 @@ export class SaveLoadScene extends Phaser.Scene {
   }
 
   private startDestination(scene: Exclude<RunSaveSlot['scene'], 'defeat'>, state?: unknown, bgm?: string | null): void {
-    const stop = [this.sourceScene, 'BattleScene', 'RewardScene', 'DefeatEventScene'];
+    const stop = [this.sourceScene, 'MapScene', 'BattleScene', 'RewardScene', 'DefeatEventScene'];
     if (scene === 'novel') startScreen(this, 'DefeatEventScene', { ...(state as object ?? {}), resume: true, bgm }, stop);
-    else if (this.mode === 'body') startScreen(this, 'BattleScene', { openingConversation: 'inheritanceStart' }, stop);
+    else if (this.mode === 'body' || scene === 'map') startScreen(this, 'MapScene', this.mode === 'body' ? { inheritance:true } : { bgm, loaded:true }, stop);
     else startScreen(this, scene === 'reward' ? 'RewardScene' : 'BattleScene', { resumeState: state, bgm }, stop);
   }
 
@@ -511,7 +514,7 @@ export class SaveLoadScene extends Phaser.Scene {
   }
 
   private goToTitle(): void {
-    startScreen(this, 'TitleScene', undefined, [this.sourceScene, 'BattleScene', 'RewardScene', 'DefeatEventScene']);
+    startScreen(this, 'TitleScene', undefined, [this.sourceScene, 'MapScene', 'BattleScene', 'RewardScene', 'DefeatEventScene']);
   }
 
   private createButton(x: number, y: number, width: number, height: number, label: MenuButtonLabel, action: () => void, enabled = true, danger = false, sound: 'confirm' | 'back' | false = 'confirm'): Phaser.GameObjects.Container {

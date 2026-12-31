@@ -411,3 +411,7 @@ illustration-prompts.mjs は固定パスの Markdown からコード枠の位置
 ### 被快感と絶頂の口上
 
 BattleFlavorLine.acting は任意の列挙値配列、epOutcome は任意の2択で、行の条件と同じ汎用フォームに保存する。contactAtStart は戦闘時のスナップショットで編集対象外。研究室は flavorCatalog.ts をビルド時に読み、通常の系統の継承に本体の actingPool を使う。ランク、部位、状態の推移は試作用の入力で、戦闘自体は実行しない。未評価の行は既存の輪郭採点から除く。
+
+## マップ
+
+[map-fields.js](../tools/data-editor/public/map-fields.js) が宣言から設定と敵候補を読み、[map-preview.js](../tools/data-editor/public/map-preview.js) が独立した進行状態を保持する。地形、編成予測、痕跡、歩行は src/map を直接配信し、プレビュー専用の戦闘処理は持たない。[map-validation.mjs](../tools/data-editor/map-validation.mjs) で数値範囲、参照先、階層循環、編成、複数シードの生成を検査する。詳細は[利用手順](manual/editor.md#マップ脇道休憩)を参照。

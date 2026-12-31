@@ -279,11 +279,11 @@ test('SE uses one decode per asset, shares layer timing, softens bursts and obse
     assert.equal(events.length,7);
     await audio.play('sigil'); // direct touch
     assert.equal(events.length,8);
-    assert.equal(events.at(-1).level,1.65);
+    assert.equal(events.at(-1).level,SE_MIX.sigil.gain);
     USER_SETTINGS.update({audio:{...USER_SETTINGS.value.audio,orgasmSe:true}});
     context.currentTime += 0.5;
     await audio.play('orgasmSigil');
-    assert.equal(events.at(-1).level,1);
+    assert.equal(events.at(-1).level,SE_MIX.orgasmSigil.gain);
     USER_SETTINGS.toggleAudioMute('master');
     await audio.play('back');
     await audio.play('titleNeon');

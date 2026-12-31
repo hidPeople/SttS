@@ -1,3 +1,4 @@
+import { sameLocation } from '../map/run';
 import { normalizeSave, SAVE_VERSION } from './saveCompatibility';
 import { reportStorageError } from './storageErrors';
 import type { RunStateSnapshot } from './RunState';
@@ -6,7 +7,7 @@ export const RUN_SAVE_STORAGE_KEY = 'stts.run-saves';
 export const RUN_SAVE_SLOT_COUNT = 100;
 export const RUN_SAVE_PAGE_SIZE = 10;
 
-export type RunSaveScene = 'battle' | 'reward' | 'novel' | 'defeat';
+export type RunSaveScene = 'map' | 'battle' | 'reward' | 'novel' | 'defeat';
 
 export interface RunSavePreview {
   kind: RunSaveScene;
@@ -214,11 +215,8 @@ export function retryableBattleAutoSave(run: RunStateSnapshot, from: 'battle' | 
   if (from === 'afterBattle' && run.eventBattleId === 'prologue') return undefined;
   const sameEncounter = save.run.encounterEnemyIds.length === run.encounterEnemyIds.length
     && save.run.encounterEnemyIds.every((enemyId, index) => enemyId === run.encounterEnemyIds[index]);
-  return save.run.stage === run.stage
+  return sameLocation(save.run.map, run.map) && save.run.stage === run.stage
     && save.run.battleIndex === run.battleIndex
     && save.run.eventBattleId === run.eventBattleId
     && sameEncounter ? save : undefined;
 }
-
-// TODO: マップ／ルート選択／ボス撃破などゲーム全体の進捗が実装された際はRunSaveSlotへ追加する。
-// TODO: マップ実装後はマップSceneも既存の画面スナップショット取得経路へ登録する。

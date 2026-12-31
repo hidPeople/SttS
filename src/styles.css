@@ -12,3 +12,18 @@ body,
 canvas {
   display: block;
 }
+
+canvas.route-hud {position:relative}
+.route-stage {
+  position:fixed;inset:0 auto auto 0;transform-origin:top left;width:1280px;height:720px;
+  overflow:hidden;pointer-events:none;background:#201426;color:#fff1d6;
+}
+.route-stage .focusable {transition:opacity .22s,filter .22s}
+.route-stage.scouting .focusable,.route-stage.walking .focusable {transition:none}
+.route-stage span {position:absolute;transform:translateX(-50%);font-weight:bold;white-space:nowrap}
+.route-stage .route-exit {
+  padding:6px 22px;background:#32182bec;box-shadow:0 3px 6px #1e081e88;
+  font-size:18px;clip-path:polygon(3% 6%,100% 0,97% 44%,100% 90%,0 100%,2% 48%,0 20%);
+}
+.route-stage .route-exit.hot {background:#b4366c;color:white}
+.route-stage .distant {padding:2px 9px;background:#241b32c9;border-radius:5px;font-size:15px;color:#ffe9e2}

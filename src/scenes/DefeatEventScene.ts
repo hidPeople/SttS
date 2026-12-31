@@ -1,3 +1,4 @@
+import { mainBoss } from '../map/run';
 import { retryWithRewind } from '../ui/turnRewind';
 import { createSmog, preloadSmog } from '../ui/smog';
 import { closeMenuPage, openMenuPage } from '../ui/menuPage';
@@ -32,7 +33,7 @@ interface DefeatEventSceneData {
   conversationId?: string;
   eventBattleId?: string;
   nextAction?: 'newGame';
-  completion?: 'battle' | 'newGame' | 'title' | 'extra';
+  completion?: 'map' | 'battle' | 'newGame' | 'title' | 'extra';
   pageIndex?: number;
   defeatChoices?: boolean;
   conversationContext?: ConversationContext;
@@ -48,7 +49,7 @@ export class DefeatEventScene extends Phaser.Scene {
   private localizedTextBindings: LocalizedTextBinding[] = [];
   private eventBattleId?: string;
   private nextAction?: 'newGame';
-  private completion?: 'battle' | 'newGame' | 'title' | 'extra';
+  private completion?: 'map' | 'battle' | 'newGame' | 'title' | 'extra';
   private initialPage = 0;
   private conversationContext?: ConversationContext;
 
@@ -128,6 +129,7 @@ export class DefeatEventScene extends Phaser.Scene {
         this.showDefeatEffects(event.defeatFlavor, event.defeatStatuses);
       } else this.showDefeatChoices();
     } else if (this.completion === 'battle' || this.completion === 'newGame') this.startBattle();
+    else if (this.completion === 'map') startScreen(this, 'MapScene', {});
     else if (this.completion === 'extra') this.returnToEventList();
     else this.returnToTitle(firstEnding ? this.conversationId : undefined);
   }
@@ -177,14 +179,17 @@ export class DefeatEventScene extends Phaser.Scene {
     });
     const retry = this.createButton(640, 399, 420, 46, () => this.uiText('Retry Previous Battle', '直前の戦闘をやりなおす'),
       () => this.retryBattle(), this.canRetryAutoSave());
-    const accept = this.createButton(640, 473, 420, 46, () => this.uiText('Help Her Escape and Continue', '脱出させて続ける'), () => {
+    const side = RUN_STATE.map && RUN_STATE.map.key !== 'main';
+    const boss = mainBoss(RUN_STATE.map);
+    const accept = this.createButton(640, 473, 420, 46, () => side ? this.uiText('Wake up at the entrance','入口で目を覚ます') : this.uiText('Help Her Escape and Continue', '脱出させて続ける'), () => {
+      if (boss) return;
       continueAfterDefeat();
-      this.startBattle();
-    });
+      startScreen(this, 'MapScene', { result: 'defeat' });
+    }, !boss);
     choices.add([caption(174, 'What will you do?', 'どうする？', 28), save,
       caption(316, 'End this run with a special defeat save.\nIn a new game, carry over your physical condition to choose\nup to 2 cards and 2 relics to keep.',
         '特殊な敗北データをセーブして終わります。\nニューゲーム開始時、身体の状態を引き継ぐ代わりに、カードを2枚、レリックを2つまで選んで持ち越せます。', 14),
-      retry, accept, caption(533, 'Continue this run with your current physical conditions.',
+      retry, accept, boss ? caption(533, 'You cannot escape the boss.', 'ボス戦からは脱出できません。') : caption(533, 'Continue this run with your current physical conditions.',
         '身体の状態異常を残したまま、このランを継続します。')]);
   }
 
@@ -375,7 +380,7 @@ export class DefeatEventScene extends Phaser.Scene {
   private startBattle(): void {
     if (this.completion === 'newGame' || this.nextAction === 'newGame') resetRunState();
     else if (this.eventBattleId) startEventBattle(this.eventBattleId);
-    startScreen(this, 'BattleScene', { freshRun: false });
+    startScreen(this, this.completion === 'newGame' ? 'MapScene' : 'BattleScene', { freshRun: false });
   }
 
   private retryBattle(): void {

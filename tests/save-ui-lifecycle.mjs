@@ -48,7 +48,7 @@ function harness(name, names, dependencies = {}) {
   });
   instance.mode = 'body';
   instance.startDestination('battle');
-  assert.deepEqual(destination, { key: 'BattleScene', data: { openingConversation: 'inheritanceStart' } });
+  assert.deepEqual(destination, { key: 'MapScene', data: { inheritance:true } });
   instance.mode = 'load';
   instance.startDestination('battle', { turn: 2 });
   assert.equal(destination.data.openingConversation, undefined);

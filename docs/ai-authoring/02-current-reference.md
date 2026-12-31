@@ -35,6 +35,7 @@
 | --- | --- | --- |
 | シナリオとイベントへの接続 | [src/data/conversations.ts](../../src/data/conversations.ts) | `CONVERSATIONS`、`CONVERSATION_EVENTS`、`DEFEAT_CONVERSATIONS` |
 | ページ・条件・区間の入力 | [src/data/conversations.ts](../../src/data/conversations.ts) | `ConversationPage`、`ConversationPageCondition`、`ConversationEventMetadata`、`ConversationVoiceRange`、`ConversationVoiceClip`、`ConversationBaseCut` |
+| マップの到着・選択後・脇道見送り | [src/data/map.ts](../../src/data/map.ts) | `MAP_STAGES`、`MAP_EVENTS`、`MAP_SIDES`、`MapEvent`、`MapOption` |
 | 戦闘の分岐と呼び出し | [src/data/eventBattles.ts](../../src/data/eventBattles.ts) | `EVENT_BATTLES`、`EventBattleDefinition` |
 | 画面の切り替えと演出 | [src/data/conversationTransitions.ts](../../src/data/conversationTransitions.ts) | `ConversationBackgroundTransition`、`ConversationHeartbeat`、`ConversationMotion`、`ConversationTint`、`CONVERSATION_TRANSITIONS` |
 | 曲と再生場面 | [src/data/bgm.ts](../../src/data/bgm.ts) | `BGM_TRACKS`、`BGM_BINDINGS` |

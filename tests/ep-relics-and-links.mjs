@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 const server = await createServer({ resolve: { preserveSymlinks: true }, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 const m = {};
 try {
+  m.nextReserve=(await server.ssrLoadModule('/src/map/effects.ts')).nextReserve;
   Object.assign(m, await server.ssrLoadModule('/src/data/voices.ts'));
   Object.assign(m, await server.ssrLoadModule('/src/models/peakTiming.ts'));
   Object.assign(m, await server.ssrLoadModule('/src/ui/gameSpeed.ts'));

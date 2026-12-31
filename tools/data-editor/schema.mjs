@@ -331,7 +331,7 @@ export function contractChanges(before, after) {
     for (const file of new Set([...Object.keys(before), ...Object.keys(after)]))
         for (const name of new Set([...Object.keys(before[file] ?? {}), ...Object.keys(after[file] ?? {})])) {
             const previous = before[file]?.[name], current = after[file]?.[name];
-            if (previous !== current)
+            if (previous?.replaceAll('\r\n','\n') !== current?.replaceAll('\r\n','\n'))
                 changes.push({ file, name, previous: previous ?? '(追加)', current: current ?? '(削除)', message: `データ編集ツールの追従確認をお願いします。${file} の ${name} が変更されました。\n以前: ${previous ?? '(なし)'}\n現在: ${current ?? '(なし)'}\n選択肢は最新ソースから再取得済みです。フォーム・参照・Tips・プレビューの対応を確認し、必要なら tools/data-editor を修正してください。` });
         }
     return changes;

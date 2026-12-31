@@ -1,3 +1,5 @@
+import { isJourney, sameLocation } from '../map/run';
+import { MAP_STAGES } from '../data/map';
 import { TURN_START_VOICE_STATUSES } from '../data/voices';
 import { enemyIntentPool } from '../data/intentPools';
 import { createInitialRunState, MAX_ENCOUNTER_ENEMIES, type RunStateSnapshot } from './RunState';
@@ -37,7 +39,7 @@ const RENAMED_BGM_IDS: ReadonlyMap<string, string> = new Map([
   ['Wobbly dungeon crawl2', 'Seraph’s Reign'],
 ]);
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 export interface CompatibleSave { save: RunSaveSlot; repaired: boolean; restartedBattle: boolean }
 const object = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const known = (registry: object, id: unknown): id is string => typeof id === 'string' && Object.prototype.hasOwnProperty.call(registry, id);
@@ -100,10 +102,14 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
         ...(e.spacing === undefined ? {} : { spacing: num(e.spacing) }) }];
     });
     run.nextBattleLogId = run.battleLogs.reduce((next, e) => Math.max(next, e.id + 1), run.nextBattleLogId);
+    if (r.map) {
+      if (isJourney(r.map) && MAP_STAGES[run.stage]) run.map=structuredClone(r.map);
+      else bad(undefined);
+    }
     return run;
   };
   const run = normalizeRun(object(input.run));
-  let scene = ['battle', 'reward', 'novel', 'defeat'].includes(String(input.scene)) ? input.scene as RunSaveSlot['scene'] : bad('battle' as const);
+  let scene = ['battle', 'reward', 'novel', 'defeat', 'map'].includes(String(input.scene)) ? input.scene as RunSaveSlot['scene'] : bad('battle' as const);
   let sceneState: unknown;
   let restartedBattle = false;
   const s = object(input.sceneState);
@@ -255,6 +261,9 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
       }; else bad(undefined);
       sceneState = result;
     }
+  } else if (scene === 'map') {
+    if (!run.map || run.map.phase==='battle') { delete run.map; bad(undefined); }
+    run.playerHp=Math.max(1,run.playerHp);
   } else if (scene === 'defeat') {
     // An event can be retired. Its save must never fall back to a playable battle.
     sceneState = { conversationId: typeof s.conversationId === 'string' ? s.conversationId : undefined };
@@ -273,7 +282,7 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
       conversationContext, ...(s.defeatChoices === true ? { defeatChoices: true } : {}),
       eventBattleId: known(EVENT_BATTLES, s.eventBattleId) ? s.eventBattleId : undefined,
       nextAction: s.nextAction === 'newGame' ? 'newGame' : undefined,
-      completion: ['battle', 'newGame', 'title', 'extra'].includes(String(s.completion)) ? s.completion : bad('title') };
+      completion: ['battle', 'newGame', 'title', 'extra', 'map'].includes(String(s.completion)) ? s.completion : bad('title') };
   } else { scene = bad('battle'); restartedBattle = true; run.playerHp = Math.max(1, run.playerHp); }
   const preview = object(input.preview);
   const save: RunSaveSlot = { slot: Number(input.slot), savedAt: typeof input.savedAt === 'string' ? input.savedAt : bad(''),
@@ -289,7 +298,7 @@ export function normalizeSave(value: unknown): CompatibleSave | undefined {
   if (input.battleOrigin && (scene === 'battle' || scene === 'novel') && !run.eventBattleId) {
     const origin = object(input.battleOrigin);
     const start = normalizeRun(object(origin.run));
-    if (start.stage === run.stage && start.battleIndex === run.battleIndex && !start.eventBattleId
+    if (sameLocation(run.map,start.map) && start.stage === run.stage && start.battleIndex === run.battleIndex && !start.eventBattleId
       && start.encounterEnemyIds.length && start.playerHp > 0) {
       save.battleOrigin = { run: start, seed: int(origin.seed, 1, 1, 0xffffffff) };
     }

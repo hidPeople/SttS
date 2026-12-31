@@ -297,7 +297,7 @@ export class TitleScene extends Phaser.Scene {
         fontFamily: GAME_FONT, fontSize: '24px', fontStyle: 'bold', color: '#f8fafc',
       }).setOrigin(0.5);
       const fresh = this.createButton(640, 330, 390, 48, this.ui('Start Fresh', '初期状態で開始'), () => {
-        resetRunState(); startScreen(this, 'BattleScene', { freshRun: true });
+        resetRunState(); startScreen(this, 'MapScene', {});
       });
       const body = this.createButton(640, 395, 390, 48, this.ui('Inherit from a Defeat Save', '敗北データから引き継ぐ'), () => {
         openSaveLoad(this, { mode: 'body' });

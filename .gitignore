@@ -200,3 +200,5 @@ node_modules/
 
 # Codex
 .codex-work
+
+/docs/outputs/map-walker/

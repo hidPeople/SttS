@@ -1,0 +1,101 @@
+import {snapshot,surveyView} from './projection.mjs';
+import {layout,landscape,setFocus,transition} from './stage.mjs';
+import {setupSurvey} from './survey.mjs';
+import {idlePlayer} from './walker.mjs';
+
+// The same fixed logical viewport as the HUD. Phaser owns input including FHD scaling.
+export function theatre(canvas,sheet,getRun,config,cues,display,fast){
+  const scene=document.createElement('div');
+  scene.className='route-stage';
+  scene.innerHTML='<svg width="1280" height="720" viewBox="0 0 1280 720"></svg><div></div>';
+  const [picture,spots]=scene.children;
+  picture.style.setProperty('--route-blur',display.defocus+'px');
+  const elements={scene,picture,spots,defocus:{value:display.defocus},surveyRange:{},surveyDepth:{},survey:{}};
+  const resize=()=>{
+    const box=canvas.getBoundingClientRect();
+    scene.style.transform=`translate(${box.left}px,${box.top}px) scale(${box.width/1280})`;
+  };
+  canvas.before(scene);
+  canvas.classList.add('route-hud');
+  const observer=new ResizeObserver(resize);
+  observer.observe(canvas);
+  observer.observe(canvas.parentElement);
+  resize();
+  let plan,active=null,walking=false;
+  const mode=config.theme;
+  const take=()=>layout(mode,snapshot(getRun(),config,false,cues));
+  const survey=setupSurvey(()=>surveyView(getRun(),config,false,cues),()=>mode,()=>!walking,()=>active,{get:key=>elements[key]});
+  const stop=idlePlayer(picture,()=>walking||document.hidden);
+  function focus(id){
+    if(active===id)return;
+    active=id;
+    if(!survey.focus())setFocus(picture.querySelector('.world'),plan,id,display.defocus);
+    for(const el of spots.children)el.classList.toggle('hot',el.dataset.id===id);
+  }
+  function show(preserve=false){
+    survey.close();
+    const last=plan?.view;
+    plan=take();
+    // Walking already installed the destination in depth order. Keep its actor,
+    // camera and paper layers unless a decision actually changed the visible road.
+    const same=last&&last.side===plan.view.side&&last.origin===plan.view.origin
+      &&JSON.stringify(last.tiles)===JSON.stringify(plan.view.tiles)
+      &&JSON.stringify(last.paths)===JSON.stringify(plan.view.paths);
+    if(!preserve&&!same){
+      picture.innerHTML=landscape(plan);
+      picture.querySelector('#walker-sheet').setAttribute('href',sheet);
+    }
+    picture.displayed=plan.view;
+    spots.replaceChildren();
+    for(const t of plan.view.tiles){
+      if(t.layer!==1&&t.layer!==2)continue;
+      const {x,y}=plan.pos[t.id];
+      const label=document.createElement('span');
+      label.dataset.id=t.id;
+      label.className=t.layer===1?'route-exit':'distant';
+      label.style.left=x+'px';
+      label.style.top=(y+(t.layer===1?50:13))+'px';
+      label.textContent=t.layer===1?[t.i+1+'  '+t.name,t.side,t.road?'⚠ '+t.road:t.trap].filter(Boolean).join('   '):t.name;
+      spots.append(label);
+    }
+    active=undefined;
+    spots.hidden=plan.view.phase!=='move';
+    focus(null);
+  }
+  show();
+  return {
+    show, survey,focus,
+    target(x,y){
+      if(walking||spots.hidden)return;
+      return plan.view.options.find(t=>{
+        const label=spots.querySelector('[data-id="'+t.id+'"]');
+        const dy=y-parseFloat(label.style.top);
+        return Math.abs(x-parseFloat(label.style.left))<119&&dy>=-139&&dy<=36&&label.style.opacity!=='0';
+      })?.id;
+    },
+    walk(id,pause){
+      survey.close();
+      walking=true;
+      scene.classList.add('walking');
+      spots.hidden=true;
+      picture.onRoadTrap=pause;
+      return new Promise(resolve=>transition(picture,plan,take(),id,()=>display.walkSpeed*(fast()?2:1),display.defocus,()=>{
+        walking=false;
+        picture.onRoadTrap=null;
+        scene.classList.remove('walking');
+        show(true);
+        resolve();
+      }));
+    },
+    async background(){
+      const image=new Image();
+      image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(picture));
+      await image.decode();
+      return image;
+    },
+    destroy(){
+      picture.cancelled=true;
+      observer.disconnect();stop();scene.remove();canvas.classList.remove('route-hud');
+    }
+  };
+}

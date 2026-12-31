@@ -21,6 +21,7 @@ export type SavedBattleLogEntry = {
 };
 
 export type RunState = {
+  map?: import('../map/run').Journey;
   stage: number; // 現在の階層。背景と通常敵の出現ステージで共用。
   eventBattleId?: string;
   deckIds: string[];
@@ -104,6 +105,7 @@ export const RUN_STATE: RunState = createInitialRunState();
 export function resetRunState(): void {
   previous = undefined;
   delete RUN_STATE.encounterThreat;
+  delete RUN_STATE.map;
   RUN_STATE.stage = 1;
   RUN_STATE.eventBattleId = undefined;
   RUN_STATE.deckIds = [...PLAYER_DEFINITION.startingDeckIds];
@@ -133,6 +135,7 @@ export function snapshotRunState(): RunStateSnapshot {
 
 export function restoreRunState(snapshot: RunStateSnapshot): void {
   resetRunState();
+  if (snapshot.map) RUN_STATE.map = structuredClone(snapshot.map);
   RUN_STATE.stage = Math.max(1, Math.floor(snapshot.stage || 1));
   RUN_STATE.eventBattleId = snapshot.eventBattleId && EVENT_BATTLES[snapshot.eventBattleId] ? snapshot.eventBattleId : undefined;
   RUN_STATE.deckIds = [...snapshot.deckIds];
@@ -198,7 +201,8 @@ export function addRelicToRun(relicId: string): void {
 
 export function setCurrentEncounterEnemyIds(enemyIds: string[], threat = RUN_STATE.encounterThreat ?? currentEncounterThreat()): void {
   previous = undefined;
-  if (enemyIds.length) RUN_STATE.encounterThreat = threat;
+  if (isMapBossBattle()) delete RUN_STATE.encounterThreat;
+  else if (enemyIds.length) RUN_STATE.encounterThreat = threat;
   RUN_STATE.encounterEnemyIds = enemyIds.slice(0, MAX_ENCOUNTER_ENEMIES);
 }
 
@@ -231,7 +235,13 @@ export function saveRunVitals(
   target.playerStatusActiveTurns = { ...playerStatusActiveTurns };
 }
 
+export function isMapBossBattle(): boolean {
+  const j=RUN_STATE.map;
+  return j?.phase==='battle' && j.graphs[j.key].depth===j.path.length-1;
+}
+
 export function currentEncounterThreat(): number {
+  if (RUN_STATE.map) return RUN_STATE.encounterThreat ?? 0; // boss music uses the default selection
   return Math.min(5, RUN_STATE.battleIndex + 1);
 }
 

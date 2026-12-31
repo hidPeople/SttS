@@ -1,3 +1,4 @@
+import { MapScene } from './scenes/MapScene';
 import { initializeRenderResolution, renderScale } from './models/renderResolution';
 import { USER_SETTINGS } from './models/userSettings';
 import { installSoundEffects } from './platform/soundEffects';
@@ -33,14 +34,14 @@ const config: Phaser.Types.Core.GameConfig & { fx: { glow: { quality: number; di
   } },
   parent: 'app',
   plugins: { scene: [{ key: 'UiTextRendering', plugin: UiTextRendering }] },
-  backgroundColor: '#171a1f',
+  transparent: true, // MapScene projects its SVG under the shared HUD canvas.
   // Enemy selection uses a shared sprite-local PreFX shader instead of per-enemy PostFX.
   fx: { glow: { quality: 0.1, distance: Math.max(1, Math.round(SELECTION_GLOW.enemy.spread)) } },
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [TitleScene, BattleScene, RewardScene, DefeatEventScene, ExtraScene, SaveLoadScene, StorageErrorScene],
+  scene: [TitleScene, MapScene, BattleScene, RewardScene, DefeatEventScene, ExtraScene, SaveLoadScene, StorageErrorScene],
 };
 
 void Promise.all([installDesktopCloseHandler(), initializeUserSettings(desktopStorage('settings')), initializeRunSaves(desktopStorage('runSaves')), loadGameFont().catch(error => {

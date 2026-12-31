@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 const server = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
 const { PortraitSelection } = await server.ssrLoadModule('/src/models/portraitSelection.ts');
 const { PORTRAIT_FACTORS } = await server.ssrLoadModule('/src/data/portraitFactors.ts');
+const { TURN_START_VOICE_STATUSES } = await server.ssrLoadModule('/src/data/voices.ts');
 await server.close();
 const source = ts.createSourceFile('BattleScene.ts',fs.readFileSync('src/scenes/BattleScene.ts','utf8'),ts.ScriptTarget.Latest,true);
 const scene = source.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='BattleScene');
@@ -13,13 +14,13 @@ const names=['playCard','startTurnCounters','playerPortraitContext','enemyHasBod
 const methods=names.map(name=>scene.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
 const code=ts.transpileModule(`class Harness { ${methods} }`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 const flights=[];
-const Harness=new Function('RUN_STATE','ORGASM_BASE_FLASH_COUNT','flyCard','cardBurst','playSe',`${code};return Harness;`)({eventBattleId:'tutorial'},3,(_scene,_container,_target,options)=>flights.push(options.onComplete),()=>{},()=>{});
+const Harness=new Function('TURN_START_VOICE_STATUSES','RUN_STATE','ORGASM_BASE_FLASH_COUNT','flyCard','cardBurst','playSe',`${code};return Harness;`)(TURN_START_VOICE_STATUSES,{eventBattleId:'tutorial'},3,(_scene,_container,_target,options)=>flights.push(options.onComplete),()=>{},()=>{});
 const id=tag=>'Succubus_tutorial_'+tag+'_1';
 const enemy=(status,count=1,defeated=false)=>({isDefeated:defeated,statuses:new Map(status?[[status,count]]:[]),hasStatus(s){return (this.statuses.get(s)??0)>0;}});
 function fresh() {
  const h=new Harness();
  h.portraitOverlay={advanceTurn(){}};
- h.player={definition:{id:'Succubus'},statuses:new Map(),relicIds:[],hp:10,maxHp:10,ep:0,energy:3};
+ h.player={hasStatus(s){return this.statuses.has(s);},definition:{id:'Succubus'},statuses:new Map(),relicIds:[],hp:10,maxHp:10,ep:0,energy:3};
  h.enemies=[enemy()];h.enemy=h.enemies[0];h.playerEffectiveMaxEp=()=>100;
  h.portraitSelection=new PortraitSelection(['idle','seduction','EPdamage','hasInserted','hasIntruded'].map(id),PORTRAIT_FACTORS);
  h.refreshPlayerPortrait=()=>{h.current=h.portraitSelection.select(h.playerPortraitContext());};
