@@ -1,0 +1,73 @@
+<div id="views">
+  <div class="device">✦　探索</div>
+  <button data-mode="side"><b>A</b> 月下の紙芝居</button>
+  <button data-mode="hall"><b>B</b> 深紅の回廊</button>
+  <button data-mode="book"><b>C</b> 折り本の迷宮</button>
+  <button data-mode="overview" class="atlas">◇ 簡易マップ・生成設定</button>
+</div>
+<div id="exhibit">
+  <div id="scene">
+    <svg id="picture" viewBox="0 0 1280 720" width="1280" height="720" xmlns="http://www.w3.org/2000/svg" aria-label="探索中の風景"></svg>
+    <div class="mist"></div><div class="paper"></div>
+    <div id="where" class="brush"></div>
+    <div id="battleHud">
+      <div id="health"></div><div id="epDemoBar"></div><div id="icons"></div>
+      <button id="gear" class="brush">設定</button>
+    </div>
+    <div id="status"></div>
+    <div id="spots"></div>
+    <div id="caption" class="brush"></div>
+    <div id="decision" class="brush"></div>
+    <div id="surveyBar" class="brush">
+      <span id="surveyDepth"></span>
+      <span>左右にドラッグ</span>
+      <input id="surveyRange" aria-label="見渡す位置" type="range" min="0" max="1">
+      <button id="exitSurvey">現在地に戻る　Esc</button>
+    </div>
+    <div id="curtain"></div>
+  </div>
+</div>
+<dialog id="hudSettings">
+  <form method="dialog">
+    <h2>マップ上の戦闘UI</h2>
+    <p>HP は探索に連動します。以下は表示の見本です。<br>レリックを増やすと、設定ボタンの手前で折り返します。</p>
+    <label>レリック数<input id="relicDemo" type="range" min="0" max="32" value="8"><output></output></label>
+    <label>状態異常数<input id="stateDemo" type="range" min="0" max="16" value="4"><output></output></label>
+    <label>現在 EP<input id="epDemo" type="range" min="0" max="10" value="6"><output></output></label>
+    <button class="primary">閉じる</button>
+  </form>
+</dialog>
+<dialog id="cueEditor">
+  <form>
+    <h2>戦闘マスの示唆</h2>
+    <div class="cueSummary">
+      <svg viewBox="-158 -155 316 245" width="220" height="164" id="cuePreview" aria-label="戦闘マスの見本"></svg>
+      <div>
+        <p>敵ごとに候補の重みを 0～9 で設定します。0 は対象外。<br>例えば 3 と 1 なら、それぞれ 75% と 25% で選びます。</p>
+        <p>敵1種につき専用の痕跡を1つ選びます。編成が未確定の間は全経路に共通する敵の痕跡を置き、共通する敵がいなければ交差した剣を置きます。確定後は全種類の痕跡を表示します。</p>
+        <button type="button" id="cueRoll">見本を再抽選</button> <span id="cueResult"></span>
+      </div>
+    </div>
+    <table><thead><tr id="cueHead"></tr></thead><tbody id="cueRows"></tbody></table>
+    <p>左のチェックは見本専用です。マップには実際の編成に応じて表示します。<br>重みはこのブラウザの演出比較ページに保存します。敵の出現率は変わりません。</p>
+    <button type="button" id="cueReset">重みを初期値に戻す</button>
+    <button type="button" id="cueCancel">キャンセル</button>
+    <button class="primary">マップに反映</button>
+  </form>
+</dialog>
+<div id="director">
+  <span id="runSeed"></span>
+  <button id="survey">マップを見渡す</button>
+  <button id="editCues">戦闘の示唆</button>
+  <button id="mergePath" title="生成設定を初期値に戻し、シード41で開始。2マス先の交差剣が、上の戦闘なら下級兵、下のイベントならスライムの痕跡に変わります">合流の見本</button>
+  <button id="partialPath" title="生成設定をリセットし、シード7・危険度3～4で開始。2マス先の剣に、上の道ならピンク、下なら水色の粘液が加わります">痕跡追加の見本</button>
+  <button id="mixPath" title="マップ設定をリセットし、シード1001・危険度3～6・振れ幅±3で開始。中央に3種が重なります">混成の見本</button>
+  <button id="foePath" title="設定を初期値に戻し、危険度の振れ幅を±2にしたシード140で開始">単種の見本</button>
+  <button id="samplePath">脇道の見本</button>
+  <button id="resetPath">最初から</button>
+  <button id="lastStep">↶ 戻す</button>
+  <button id="again">▶ 移動を再生</button>
+  <label>速度<select id="rate"><option value=".5">×0.5</option><option value="1" selected>×1</option><option value="1.5">×1.5</option><option value="2">×2</option></select></label>
+  <label>ぼかし<input id="defocus" type="range" min="0" max="9" step=".5" value="4"></label>
+  <button id="expand">画面を広げる</button>
+</div>

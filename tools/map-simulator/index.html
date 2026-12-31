@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>探索マップ・シミュレーター | SttS</title>
+<style>/* styles */</style></head>
+<body>
+<header>
+  <div class="brand"><svg width="39" height="39" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="20" cy="20" r="15"/><path d="M20 1v6m0 26v6M1 20h6m26 0h6M28 9l-4 15-13 7 5-15Z"/><path fill="currentColor" d="M28 9 16 16l8 8Z"/></svg><div><small>SttS  /  ROUTE LAB</small><h1>探索マップ</h1></div></div>
+  <div class="bar">
+    <label class="seed">シード <input id="seed" maxlength="40" autocomplete="off" aria-label="シード"></label>
+    <button id="same" title="入力したシードと設定で最初から試します">設定を適用</button>
+    <button class="primary" id="roll" title="新しいシードで現在の設定を適用します">⟳　再生成</button>
+  </div>
+  <div class="bar"><button id="stats">経路分析</button><button id="guide">使い方</button></div>
+</header>
+<main>
+  <aside id="config">
+    <div class="head"><h2>マップ設定</h2><span id="draft"></span></div>
+    <nav id="tabs"></nav>
+    <div id="controls" class="scroll"></div>
+    <footer><button id="reset">初期値</button><button id="load">読込</button><button id="save">設定を書出</button><input hidden id="file" type="file" accept=".json"></footer>
+  </aside>
+  <section class="map">
+    <div class="mapbar"><div id="stage"></div><div class="bar">
+      <button id="focus" title="現在地までスクロール">◎ 現在地</button>
+      <button id="fit" aria-pressed="false" title="マップを縦に縮めて経路を俯瞰">俯瞰</button>
+      <button id="reveal" aria-pressed="false" title="設定した視界を一時的に解除">全表示</button>
+    </div></div>
+    <div id="scroll" class="scroll"><div id="board"></div></div>
+    <div id="legend"></div>
+  </section>
+  <aside id="play">
+    <div class="head"><h2>探索を試す</h2><div class="bar"><button id="undo" title="最後の操作を取り消す">↶ 戻す</button><button id="restart" title="適用中のマップで出発点に戻る">最初から</button></div></div>
+    <div class="scroll" id="playScroll">
+      <div id="vitals"></div>
+      <div id="step" aria-live="polite"></div>
+      <div id="journal"></div>
+    </div>
+  </aside>
+</main>
+<dialog id="popup"><div class="head"><h2 id="title"></h2><button id="close">閉じる ×</button></div><article id="article"></article></dialog>
+<div id="hint" hidden role="tooltip"></div>
+<div id="toast" role="status" hidden></div>
+<script>/* app */</script></body></html>
