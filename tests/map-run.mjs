@@ -9,7 +9,7 @@ const {newJourney,mapConfig,here,advance,projection,resolveTile,gate,leaveSide,i
 const {MapEffects}=await load('map/effects');
 const {createInitialRunState,RUN_STATE,restoreRunState,setCurrentEncounterEnemyIds,resetRunState}=await load('models/RunState');
 const {normalizeSave,SAVE_VERSION}=await load('models/saveCompatibility');
-const {MAP_STAGES,MAP_CUES,MAP_TRAPS}=await load('data/map');
+const {MAP_STAGES,MAP_CUES,MAP_TRAPS,MAP_REST}=await load('data/map');
 await server.close();
 test('map: all three trap payloads survive saving and EP overflow is resolved before release',async()=>{
   assert.deepEqual(MAP_STAGES[1].trapPool,['mist','pool','needle']);
@@ -144,6 +144,14 @@ test('map: calm uses the exact gap, removes TurnedOn and carries Aftershocks int
   assert.equal(run.playerOrgasmCount,1);
   assert.equal(f.player.hasStatus('TurnedOn'),false);
   assert.ok(new MapEffects(restore(run)).player.hasStatus('Aftershocks'));
+});
+test('map: pulling failure text follows the displayed odds including both boundaries',()=>{
+  const f=new MapEffects(fresh());
+  for(const [value,key] of [[90,'pullFailure'],[50,'pullFailure'],[49,'pullTooDeep'],[20,'pullTooDeep'],[19,'pullExhausted'],[0,'pullExhausted']]){
+    Object.defineProperty(f,'pullChance',{configurable:true,value});
+    assert.equal(f.pullFailureMessage,MAP_REST[key]);
+    for(const lang of ['ja','en'])assert.match(f.pullFailureMessage[lang],/\{parasite\}/);
+  }
 });
 test('map: stir before pulling, odds use post-charge count, even at zero percent',async()=>{
   const run=fresh();run.playerHp=1;

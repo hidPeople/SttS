@@ -1,7 +1,7 @@
 import {snapshot,surveyView} from './projection.mjs';
 import {layout,mountLandscape,setFocus,transition} from './stage.mjs';
 import {setupSurvey} from './survey.mjs';
-import {trapStop} from './trap-motion.mjs';
+import {trapStop,waitAtTrap} from './trap-motion.mjs';
 import {idlePlayer} from './walker.mjs';
 
 // SVG loaded as a save thumbnail cannot reference an external texture.
@@ -63,7 +63,11 @@ export function theatre(canvas,images,getRun,config,cues,display,fast){
     const same=last&&last.side===plan.view.side&&last.origin===plan.view.origin
       &&JSON.stringify(last.tiles)===JSON.stringify(plan.view.tiles)
       &&JSON.stringify(last.paths)===JSON.stringify(plan.view.paths);
-    if(!preserve&&!same)mountLandscape(picture,plan);
+    if(!preserve&&!same){
+      mountLandscape(picture,plan);
+      const tile=getRun().here();
+      if(tile.trap)picture.waitingTrap=waitAtTrap(config.traps[tile.trap],picture.querySelector('.actor'),plan.pos[tile.id]);
+    }
     picture.displayed=plan.view;
     spots.replaceChildren();
     for(const t of plan.view.tiles){

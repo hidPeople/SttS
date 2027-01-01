@@ -343,7 +343,7 @@ export class MapScene extends Phaser.Scene {
         this.lock();
         const before=f.beforeChange(),ok=f.pull();
         await this.feedback(before);
-        this.message(describe(target,ok?c.pullSuccess:c.pullFailure),
+        this.message(describe(target,ok?c.pullSuccess:f.pullFailureMessage),
           ()=>f.canPurge('V')||f.canPurge('A')?this.stable():this.finishRest());
       }],done],localize(STATUS_DESCRIPTIONS[target].name));
       return;

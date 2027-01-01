@@ -26,7 +26,7 @@ export interface Journey {
 }
 export function mapConfig(stage:MapStage) {
   const names = SETTINGS_STATE.language === 'en' ? {start:'Start',battle:'Battle',event:'Event',trap:'Trap',rest:'Rest',boss:'Boss',gate:'Side path',exit:'Exit',hidden:'?'} : undefined;
-  const traps=Object.fromEntries(stage.trapPool.map(k=>[k,{name:localize(MAP_TRAPS[k].name),animation:MAP_TRAPS[k].animation}]));
+  const traps=Object.fromEntries(stage.trapPool.map(k=>[k,{...MAP_TRAPS[k],name:localize(MAP_TRAPS[k].name)}]));
   const sides=Object.fromEntries(stage.sidePool.map(k=>[k,{...MAP_SIDES[k],name:localize(MAP_SIDES[k].name)}]));
   return {...stage,names,traps,sides};
 }

@@ -1,4 +1,4 @@
-import {trapSurface} from './trap-surface.mjs';
+import {trapSurface,mistGradient} from './trap-surface.mjs';
 import {stoneDefs,slab} from './stone.mjs';
 import {position,curve,along,segment} from './projection.mjs';
 import {defs,background,frame,model,accents} from './paper-art.mjs';
@@ -120,7 +120,7 @@ export function landscape(plan){
   const pieces=Object.keys(accents).map(k=>`<g id="piece-${k}">${model(k,style,false,floor,rock)}</g>`).join('');
   const textures=stone&&(stone.road||stone.floor||stone.depth)?stoneDefs(stone,view.now):'';
   const base=rock?slab(stone.floor):art?platform(themes[mode]):'';
-  return defs()+textures+`<defs>${roadMasks()}<g id="floor-art">${base}</g>
+  return defs()+textures+`<defs>${mistGradient}${roadMasks()}<g id="floor-art">${base}</g>
     ${pieces}${cueDefs()}<g id="piece-floor">${model('battle',style,true,floor,rock)}</g></defs>
     <g class="scenery">${art?.back??background(mode,view.side)}</g>
     <g class="pathways${classes.length?' '+classes.join(' '):''}">${pageArt(plan)}</g>
@@ -131,6 +131,7 @@ export function landscape(plan){
 // Replays and side trips can also rebuild the SVG. Bind the host's assets
 // each time so saves, the editor and standalone previews keep the same art.
 export function mountLandscape(root,plan){
+  root.waitingTrap=undefined;
   root.innerHTML=landscape(plan);
   const {walker,atlas}=root.mapImages??{};
   if(walker)root.querySelector('#walker-sheet').setAttribute('href',walker);

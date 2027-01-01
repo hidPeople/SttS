@@ -162,6 +162,10 @@ export class MapEffects {
   }
   get restClimaxes(){return this.run.map?.restClimaxes??0;}
   get pullChance(){return Math.max(0,100-this.restClimaxes*MAP_REST.purgePenalty);}
+  get pullFailureMessage(){
+    const chance=this.pullChance;
+    return chance>=50?MAP_REST.pullFailure:chance>=20?MAP_REST.pullTooDeep:MAP_REST.pullExhausted;
+  }
   async stir(part:'V'|'A',announce:(id:StatusEffect)=>Promise<boolean>,rng=Math.random){
     const j=this.run.map!;
     if(!this.canPurge(part))return false;

@@ -1,4 +1,4 @@
-import {updateTrapSurface} from './trap-surface.mjs';
+import {updateTrapSurface,idleSurfaces} from './trap-surface.mjs';
 import {curve,along,segment} from './projection.mjs';
 import {pavingTransform} from './stone.mjs';
 import {offset} from './prison-art.mjs';
@@ -82,7 +82,9 @@ export function travelClock(duration,stops){
 }
 export function scrollRoute(root,before,after,speed,blur,onEnd,{pageArt,setFocus,mountLandscape}){
   if(root.displayed!==before.view)mountLandscape(root,before);
-  const current=root.querySelector('.world'),actor=root.querySelector('.actor');
+  let departing=root.waitingTrap;
+  root.waitingTrap=undefined;
+  const current=root.querySelector('.world'),actor=departing?.clean??root.querySelector('.actor');
   const next=document.createElementNS('http://www.w3.org/2000/svg','g');
   next.innerHTML=pageArt(after);
   const target=next.firstElementChild;
@@ -122,7 +124,9 @@ export function scrollRoute(root,before,after,speed,blur,onEnd,{pageArt,setFocus
   const classic=Array.from(root.querySelectorAll('[data-plane]'),el=>({el,d:+el.dataset.plane}));
   const stops=root.trapStops??[];
   const tileArt=a.get(goal)?.querySelector('[data-trap]');
-  const roadArt=roads.find(r=>r.from===start&&r.to===goal)?.surface;
+  const chosen=roads.find(r=>r.from===start&&r.to===goal);
+  const roadArt=chosen?.surface;
+  let lastAmbient=-Infinity;
   let clock=performance.now(),total=0;
   const tick=travelClock(steps.duration,stops);
   let currentStop=0,previousT;
@@ -132,19 +136,30 @@ export function scrollRoute(root,before,after,speed,blur,onEnd,{pageArt,setFocus
     const dt=Math.max(0,time-clock)*(typeof speed==='function'?speed():speed);
     clock=time;
     total+=dt;
-    const t=tick(dt);
+    const t=tick(departing?departing.prepare(dt):dt);
     const {pan,pos,actor:p,pose,walk}=scrollFrame(paths,before,after,t,steps);
     // The road and camera stay still during a reaction, only the actor
     // and the trap require per-frame updates.
-    if(stops.length){
+    root.followActor?.(p);
+    if(departing&&departing.walk(p,pos[start],pose,t,time,stops.length)){
+      departing.dispose(stops.length?a.get(start):undefined);
+      departing=undefined;
+    }
+    if(stops.length&&!departing){
       const next=stops.length===2&&t>=.63?1:0;
       if(next!==currentStop){stops[currentStop].dispose();currentStop=next;}
       const arc=curve('side',pos[start],pos[goal]);
-      const center=along(arc,anchorT[next]);
-      // The road pool itself stays on the paving throughout the entire walk.
-      if(roadArt&&roadArt.dataset.trap!=='pool')roadArt.style.opacity=1-ease(t/.08);
-      if(tileArt)tileArt.style.opacity=1-ease((t-.63)/.08);
-      stops[next].draw(actor,p,center,pose,t,total,arc,walk);
+      const stop=stops[next];
+      const center=stop.tile?pos[goal]:along(arc,anchorT[next]);
+      const surface=stop.tile?tileArt:roadArt;
+      // Transfer the existing particles/strands to the rig. The road continues
+      // to own the pool because its shoreline follows the full Bézier curve.
+      if(!stop.tile&&surface&&surface.dataset.trap!=='pool')chosen.surface=null;
+      stop.draw(actor,p,center,pose,t,total,arc,walk,surface,time);
+    }
+    if(time-lastAmbient>=80){
+      idleSurfaces(root,time);
+      lastAmbient=time;
     }
     if(t===previousT&&t<1){requestAnimationFrame(frame);return;}
     previousT=t;
@@ -183,7 +198,8 @@ export function scrollRoute(root,before,after,speed,blur,onEnd,{pageArt,setFocus
       else tint(el,alpha*mix(selected?(l?.87:1):unselectedOpacity,r?.87:1,approach),blur*mix(selected?l*.18:1,r*.18,approach));
     }
     if(t<1){requestAnimationFrame(frame);return;}
-    stops[currentStop]?.dispose();
+    root.waitingTrap=stops[currentStop]?.park?.(actor,pos[goal]);
+    if(!root.waitingTrap)stops[currentStop]?.dispose();
     // Reassemble in depth order without replacing the background, props or actor.
     for(const [id,el] of b){
       const row=id===goal?target:target.children[3-after.view.byId[id].layer];

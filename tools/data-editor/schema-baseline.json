@@ -481,7 +481,7 @@
     "const MAP_TRAPS": "Record<string, MapTrap>",
     "MapTrap": "export interface MapTrap { name: Label; effect: MapEffect; message?: Label; animation: 'mist' | 'pool' | 'vine' | 'none'; holdMs: number; coughDegrees?: number; wetMs?: number; fallMs?: number; sitMs?: number; riseMs?: number; tremor?: number; }",
     "const MAP_EVENTS": "Record<string, MapEvent>",
-    "const MAP_REST": "{ healPercent: number; epRetainedPercent: number; purgeEpPercent: number; purgePenalty: number; removeCards: number; stirMessage: { ja: string; en: string; }; pullSuccess: { ja: string; en: string; }; pullFailure: { ja: string; en: string; }; pullLimit: { ja: string; en: string; }; sleepMessage: { ja: string; en: string; }; calmMessage: { ja: string; en: string; }; }",
+    "const MAP_REST": "{ healPercent: number; epRetainedPercent: number; purgeEpPercent: number; purgePenalty: number; removeCards: number; stirMessage: { ja: string; en: string; }; pullSuccess: { ja: string; en: string; }; pullFailure: { ja: string; en: string; }; pullTooDeep: { ja: string; en: string; }; pullExhausted: { ja: string; en: string; }; pullLimit: { ja: string; en: string; }; sleepMessage: { ja: string; en: string; }; calmMessage: { ja: string; en: string; }; }",
     "const MAP_DISPLAY": "{ walkSpeed: number; defocus: number; fadeMs: number; epRiseMs: number; flashMs: number; rewardHoldMs: number; rewardFlightMs: number; changeMs: number; removeHoldMs: number; removeVanishMs: number; }",
     "const MAP_CUES": "Record<string, Record<string, number>>"
   }

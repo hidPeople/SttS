@@ -1,4 +1,4 @@
-import {poolDepth} from './trap-surface.mjs';
+import {poolDepth,tileDepth} from './trap-surface.mjs';
 import {trapArt} from './trap-art.mjs';
 import {trapPose,departure,scale} from './trap-pose.mjs';
 import {resting} from './walker/sequence.mjs';
@@ -26,6 +26,51 @@ export function holdPose(trap,elapsed){
   return mix(2170,3530,p);
 }
 
+// At a tile, finish the hit and park the rig. Departure must never call
+// apply() again, including when this pose is reconstructed after a load.
+const seated=4720;
+const waitTime=kind=>kind==='vine'?seated:departure(kind);
+function tilePoint(point,center,immersion){
+  return {...point,y:mix(point.y,center.y,ease(immersion*3))};
+}
+export function waitAtTrap(trap,actor,base,art){
+  const kind=trap?.animation;
+  if(!kind||kind==='none')return;
+  art??=trapArt(actor,kind,'tile');
+  let elapsed=0,origin=base,alpha=1;
+  const riseMs=kind==='vine'?(trap.riseMs??770)+140:0;
+  function idle(pos=origin,opacity=alpha){
+    origin=pos;alpha=opacity;
+    const now=performance.now(),time=waitTime(kind);
+    const frame=trapPose(kind,time,'hug',{x:640,immersion:1,state:resting(now/2400)});
+    frame.clock=now;
+    frame.opacity=opacity;
+    frame.wetTime=7000;
+    art.draw(time,frame,{...pos,s:pos.s*1.13},pos,opacity);
+  }
+  idle();
+  return {
+    clean:art.clean,idle,
+    prepare(dt){
+      const left=Math.max(0,riseMs-elapsed);
+      elapsed+=dt;
+      return Math.max(0,dt-left);
+    },
+    walk(point,center,state,progress,now,hasNextTrap){
+      const time=elapsed<riseMs?releasePose(trap,20+(trap.fallMs??245)+(trap.sitMs??925)+elapsed)
+        :departure(kind)+progress/.84*1760;
+      const out=elapsed-riseMs;
+      const immersion=kind==='pool'?tileDepth(Math.abs(point.x-center.x)):0;
+      const frame=trapPose(kind,time,'hug',{x:640,immersion,state});
+      frame.clock=now;
+      frame.wetTime=trap.wetMs===0?7000:4500+Math.max(0,out-180)*1450/(trap.wetMs??850);
+      art.draw(time,frame,tilePoint(point,center,immersion),center,hasNextTrap?1:1-ease((progress-.1)/.49));
+      return progress>=(hasNextTrap?.25:.84);
+    },
+    dispose:foot=>art.dispose(foot)
+  };
+}
+
 // One effect per stop. A long voice / multiple peaks may keep the actor
 // suspended past the minimum hold. Cosmetic status notifications can overlap
 // the walk out of the pool, but must finish before the next interaction.
@@ -47,23 +92,20 @@ export function trapStop(trap,apply,tile=false){
       leaving=true;
     }
     release+=dt;
-    // On a trap tile there is no second half of the road to walk up.
-    // Let the water recede and the first drops fall before camera settlement.
-    if(tile&&kind==='pool')return release>=680;
-    return releasePose(trap,release)>=departure(kind);
+    return releasePose(trap,release)>=(tile?waitTime(kind):departure(kind));
   }
-  function draw(actor,point,center,state,progress,elapsed,arc,walk){
+  function draw(actor,point,center,state,progress,elapsed,arc,walk,surface,now){
     if(!kind||kind==='none')return;
-    if(!art)art=trapArt(actor,kind,tile?'tile':'road');
+    if(!art)art=trapArt(actor,kind,tile?'tile':'road',surface);
     const ratio=point.s/scale;
     const dist=Math.hypot(point.x-center.x,point.y-center.y)/ratio;
     const before=progress<at;
     const past=leaving?Math.max(0,(progress-at)/(tile?.16:.42)):0;
     const lead=clamp(1-dist/215);
-    const leavingPool=ease(release/420);
     const time=before?mix(900,holdPose(trap,0),lead):
-      leaving?releasePose(trap,release)+past*1760:holdPose(trap,hold);
-    const x=640+(before?-1:1)*(tile&&!before?leavingPool*200:dist);
+      leaving?tile?Math.min(waitTime(kind),releasePose(trap,release))
+        :releasePose(trap,release)+past*1760:holdPose(trap,hold);
+    const x=640+(before?-1:1)*dist;
     // Set both feet down at the contact point and blend back into the
     // real gait. In particular don't freeze a mid-step boot during a hold.
     const weight=ease(dist/53);
@@ -73,12 +115,15 @@ export function trapStop(trap,apply,tile=false){
       gait.amount=state.amount*weight;
       gait.feet=state.feet.map(f=>({x:f.x*weight,y:f.y*weight,lift:f.lift*weight}));
     }
-    const immersion=tile?(before?clamp((83-dist)/54):1-leavingPool):poolDepth(walk);
+    const immersion=kind!=='pool'?0:tile?tileDepth(Math.abs(point.x-center.x)):poolDepth(walk);
     const frame=trapPose(kind,time,'hug',{x,immersion,state:gait,shake:shake*(trap.tremor??100)/100,cough:(trap.coughDegrees??21)/21});
     if(kind==='pool'&&!tile)frame.roadArc=arc;
-    frame.wetTime=!leaving||trap.wetMs===0?7000:4500+Math.max(0,release-180)*1450/(trap.wetMs??850);
-    frame.clock=elapsed;
-    art.draw(time,frame,point,center,ease((progress-(tile?.63:0))/.08)*(1-ease((progress-(tile?.93:.72))/(tile?.07:.28))));
+    frame.wetTime=tile||!leaving||trap.wetMs===0?7000:4500+Math.max(0,release-180)*1450/(trap.wetMs??850);
+    frame.clock=now;
+    art.draw(time,frame,tile?tilePoint(point,center,immersion):point,center,tile?1:1-ease((progress-.72)/.28));
   }
-  return {at,draw,advance,walk:dt=>{release+=dt;},finish:async()=>{await pending;if(failure)throw failure;},dispose:()=>art?.dispose()};
+  function park(actor,base){
+    if(tile&&art)return waitAtTrap(trap,actor,base,art);
+  }
+  return {at,tile,draw,advance,park,walk:dt=>{release+=dt;},finish:async()=>{await pending;if(failure)throw failure;},dispose:()=>art?.dispose()};
 }

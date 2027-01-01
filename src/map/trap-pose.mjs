@@ -1,20 +1,21 @@
+import {faceSpace,nearEye,farEye,lips} from './walker/face.mjs';
 import {curve,along} from './road-curve.mjs';
 import {routeSteps,gaitAt,footPose,resting,unit} from './walker/sequence.mjs';
-import {pose,transforms,legAngles} from './walker/rig.mjs';
+import {pose,transforms,legAngles,hipContour} from './walker/rig.mjs';
 
-export const expression=`<g transform="scale(1.82) translate(-178 -268)">
+export const expression=`<g transform="${faceSpace}">
   <defs><radialGradient id="rouge"><stop stop-color="#fa3659" stop-opacity=".93"/><stop offset="1" stop-color="#ff6786" stop-opacity="0"/></radialGradient></defs>
-  <path fill="#ffcfb4" d="M155 195Q175 182 197 188L217 201L215 228Q192 234 164 225Z"/>
-  <g id="both"><path fill="#ffcfb4" d="M239 197L268 192L272 217L258 228L237 225Z"/>
+  <path fill="#ffcfb4" d="${nearEye}"/>
+  <g id="both"><path fill="#ffcfb4" d="${farEye}"/>
     <path d="M241 211Q256 203 270 216M237 197L261 189" stroke="#461831" fill="none" stroke-width="5" stroke-linecap="round"/></g>
   <path id="lid" d="M161 216Q182 200 207 212" stroke="#391731" fill="none" stroke-linecap="round" stroke-width="6"/>
   <path d="M178 192L205 198M163 213L155 209" stroke="#60203b" fill="none" stroke-width="4" stroke-linecap="round"/>
   <ellipse cx="184" cy="230" rx="26" ry="14" fill="url(#rouge)"/><ellipse cx="256" cy="228" rx="16" ry="10" fill="url(#rouge)"/>
   <path d="M175 233l4-7m5 8 4-7m5 6 4-6" stroke="#cd3d62" stroke-width="1.8"/>
   <path d="M163 192q-15 18-3 18t3-18" fill="#d1f8ff" stroke="#643953" stroke-width="2"/>
-  <g id="grimace"><path fill="#ffcfb4" d="M211 231L251 235L243 261Q212 278 211 231Z"/>
+  <g id="grimace"><path fill="#ffcfb4" d="${lips}"/>
     <path d="M216 251Q219 241 225 246Q231 241 238 251" fill="none" stroke="#552039" stroke-linecap="round" stroke-width="3.8"/></g>
-  <g id="breath"><path fill="#ffcfb4" d="M211 231L251 235L243 261Q212 278 211 231Z"/>
+  <g id="breath"><path fill="#ffcfb4" d="${lips}"/>
     <path d="M218 249Q224 241 234 246Q234 256 227 256Q221 256 218 249" fill="#ae4359" stroke="#5a2339" stroke-width="2.6"/>
     <path d="M223 252Q227 249 232 251" stroke="#ffa193" stroke-width="2.4" fill="none"/></g>
 </g>`;
@@ -60,12 +61,14 @@ function spreadArm(j,m,side,x,y,w,brace){
 
 // Bend the legs under the pelvis, with the feet turned out and knees
 // close together. The shin swings away from the viewer, behind the thigh.
-function kneel(j,m,state,fold,height){
+function kneel(j,m,state,fold,height,lean){
+  let hipPath;
   for(const [i,side] of ['far','near'].entries()){
     const sign=i?-1:1;
     const initial=legAngles(m.height,state.feet[i]);
     const kneeX=lerp(initial.x,i?38:35,fold);
     const kneeY=lerp(initial.y,i?58:47,fold);
+    if(i&&fold>.2)hipPath=hipContour(kneeX,kneeY,lean);
     const ankleX=lerp(initial.dx,sign*120,fold);
     const ankleY=lerp(initial.dy,i?-2:40,fold);
     const segment=(x,y,dx,dy,axis,length,anchor)=>
@@ -76,6 +79,7 @@ function kneel(j,m,state,fold,height){
     j[side+'Boot']=move(ankleX,ankleY,-sign*fold*(i?92:73))+' scale(1.5) translate(-139 -240)';
   }
   j.root=move(875,1460-height);
+  return hipPath;
 }
 
 export function trapPose(kind,t,style='hug',sample){
@@ -97,6 +101,7 @@ export function trapPose(kind,t,style='hug',sample){
   const m=pose(state),j=transforms(state);
   const px=scale*unit;
   const reaction=(pool?ease((t-1260)/460):enter)*(1-ease((t-arrival(kind)-340)/600));
+  let hipPath;
   let y=430+depth*(m.height*px+1.4*sin(t*.012)),front=false;
   let tilt=(fog?-9:8)+(vine?3:1.4)*sin(t*.027);
   if(fog){
@@ -129,14 +134,16 @@ export function trapPose(kind,t,style='hug',sample){
     const impact=Math.max(0,t-impactTime);
     const rebound=impact?Math.exp(-impact/135)*sin(impact*.027):0;
     const height=lerp(m.height,110,fold)+16*rebound;
-    if(fold)kneel(j,m,state,fold,height);
     // Move the pelvis ballistically, independently of the shortening legs.
     const peak=63+2*sin(Math.min(fallStart,t)*.044);
     if(!fall)y-=peak*enter;
     else if(fall<1)y+=height*px-lerp(peak+raisedHeight*px,110*px,fall**2);
     if(fold)j.tail='rotate('+(35*fold)+') '+j.tail;
     const lean=fold*(10+8*Math.exp(-impact/160))+12*sin(PI*rise);
-    if(fold)j.torso=j.back=move(0,m.bob,m.lean+lean);
+    if(fold){
+      hipPath=kneel(j,m,state,fold,height,m.lean+lean);
+      j.torso=j.back=move(0,m.bob,m.lean+lean);
+    }
     tilt+=fold*(6+8*Math.exp(-impact/180));
   }
   if(vine&&bind&&sample?.shake){
@@ -154,6 +161,6 @@ export function trapPose(kind,t,style='hug',sample){
     return [[hip,21],[hip+leg.x,21+leg.y],[hip+leg.dx,21+leg.dy]]
       .map(([u,v])=>[u*px,(v-m.height)*px]);
   }):[];
-  return {x,y,j,front,depth,fold,bind,reaction,legs,height:m.height*px+430-y,
+  return {x,y,j,front,depth,fold,hipPath,bind,reaction,legs,height:m.height*px+430-y,
     grimace:pool||(vine&&t>=impactTime),breath:fog&&t>=2770,raised:fog&&t>=1740&&t<3270};
 }

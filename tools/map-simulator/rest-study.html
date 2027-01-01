@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>石牢の休息 ｜ マップ動作の比較</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f8ece1;background:radial-gradient(ellipse at 72% 0,#382539,transparent 65%),#15131e;font:14px/1.6 "Yu Gothic UI",Meiryo,sans-serif;min-height:100vh}
+main{width:min(1520px,96%);margin:auto;padding:2vh 0 30px}header,.bar,.line,.head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{margin-bottom:14px;gap:16px}h1,h2,p,figure{margin:0}h1,h2{font-family:"Yu Mincho",serif;letter-spacing:.08em;font-size:24px}h2{font-size:21px}header small{color:#ffc989;letter-spacing:.18em;font-weight:bold}header span{margin-left:auto;color:#baaaba;font-size:12px}
+.layout{display:grid;grid-template-columns:clamp(202px,18vw,264px) 1fr;align-items:start;gap:18px}section,nav{background:#231e2c;border:1px solid #4b3b50;border-radius:15px;min-width:0;overflow:hidden}nav{padding:10px;display:grid;gap:5px}nav strong{padding:5px 10px;color:#c4adbe;letter-spacing:.09em;font-size:12px}
+button,select{border:1px solid #564359;border-radius:8px;padding:7px 13px;color:inherit;background:#332a3b;font:inherit;cursor:pointer}button:hover,select:hover{background:#49394a;border-color:#bd8794}button[aria-pressed=true],#pause{background:#f6bbab;color:#371f31;border-color:#ffd6b4;font-weight:700}button:disabled{opacity:.38;pointer-events:none}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #f7dca1;outline-offset:2px}
+nav button{display:grid;grid-template-columns:30px 1fr;text-align:left;align-items:center;border-color:transparent;padding:9px 10px;background:#2c2535;font-size:15px}nav b{font:italic 18px Georgia;color:#da9b99}nav button[aria-pressed=true] b{color:#6f3d46}nav small{display:block;font-size:11px;opacity:.77}
+.head{padding:12px 18px}.head span{font-size:12px;color:#ffc98e;border:1px solid #855754;border-radius:30px;padding:2px 10px}.head button{margin-left:auto}
+figure{position:relative;background:#221923;isolation:isolate;overflow:hidden;border-block:1px solid #63414e}
+.stage{display:block;width:100%;aspect-ratio:16/8.35;max-height:59vh}
+.stage [data-bone]{display:none}.stage.bones [data-bone]{display:inline}
+#beat{position:absolute;left:14px;top:14px;border-radius:7px;padding:4px 12px;background:#190f20d9;color:#ffe0c0}
+#timecode{position:absolute;right:14px;bottom:12px;background:#190f20d9;padding:4px 12px;border-radius:6px;font:13px/1.6 Consolas,monospace}
+.controls{padding:14px 18px}.line{justify-content:space-between;gap:5px}.line button{padding:4px 9px;color:#ecb6ae;font-size:12px;border-color:transparent;background:transparent}.line button:hover{background:#453447}#time{width:100%;margin:6px 0 12px}input{accent-color:#eea28d;cursor:pointer}label{cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.bar{gap:7px}.bar+.bar{border-top:1px solid #48364b;padding-top:11px;margin-top:12px;gap:16px}#pause{min-width:90px}#memo{color:#d9c4cb;font-size:13px;margin:9px 2px 1px}#warn{position:absolute;bottom:16px;left:20px;background:#722340;color:white;padding:6px}#jump{color:#ffd394}.wide{flex:1}#rate{font-variant-numeric:tabular-nums}
+#pokes[hidden]{display:none}#pokes{padding-bottom:7px}#pokes button{padding:4px 12px;font-size:13px}
+#pokes small{color:#d9c4cb;margin-right:auto}#stage [data-poke]{cursor:pointer;pointer-events:all}
+#stage [data-bone]{pointer-events:none}
+[hidden]{display:none!important}
+#mode{display:flex;gap:4px;padding:4px;border-radius:12px;background:#231e2c;border:1px solid #4b3b50;width:fit-content;margin-bottom:10px}
+#mode button{padding:5px 18px}#mode button:not([aria-pressed=true]){background:transparent;border-color:transparent}
+.comparing .layout{grid-template-columns:1fr}.comparing nav{display:none}
+.comparing figure,#options{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#644657}
+.comparing .stage{width:100%;min-width:0;height:clamp(250px,50vh,650px);aspect-ratio:auto;background:#221923}
+#options>div{padding:9px 16px;background:#302637}#options .bar{gap:5px}
+#options b{margin-right:6px;font-size:13px;color:#fed8c3}
+#options button,#frames button{font-size:13px;padding:4px 10px}
+#options p{margin:5px 0 0;color:#dfc9c7;font-size:13px}
+#frames{gap:6px;margin-bottom:6px}#frames small{color:#d2baba;margin-right:8px}
+.head #detail{margin-left:auto}.head #swap{margin-left:0}
+@media(max-width:880px){.layout{grid-template-columns:1fr;gap:8px}nav{display:flex;overflow-x:auto}nav strong,nav small,header span{display:none}nav button{white-space:nowrap}#stage{max-height:none}.head,.controls{padding:10px}.head h2{font-size:17px}}
+</style>
+<main>
+<header><small>STtS　 /　 MOTION STUDY</small><h1>石牢の休息</h1><span>Space で再生・停止　｜　← → でコマ送り　｜　1〜9 で動作選択　｜　0 で待機</span></header>
+<div id="mode" role="group" aria-label="表示を選択"><button id="motions" aria-pressed="true">動作一覧</button><button id="compare" aria-pressed="false">座り込む ｜ 脚の付け根を比較</button></div>
+<div class="layout">
+<nav id="list"><strong>動作を選ぶ</strong></nav>
+<section>
+<div class="head"><h2 id="title"></h2><span id="tag"></span><button id="detail" hidden>全身を見る</button><button id="swap" hidden>左右を交換</button><button id="zoom">マップの縮尺で見る</button></div>
+<div id="options" hidden><div><div class="bar"><b>左</b></div><p></p></div><div><div class="bar"><b>右</b></div><p></p></div></div>
+<figure>
+<svg class="stage" id="stage" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg>
+<svg class="stage" hidden id="peer" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg>
+<div id="beat"></div><output id="timecode"></output>
+<p id="warn" hidden>マップ用の素材を読み込めません。リポジトリ内の docs/outputs から開いてください。</p>
+</figure>
+<div class="controls">
+<div class="bar" id="pokes" hidden><small>キャラをクリックで交互につつく　／　ボタンで個別に再生</small>
+<button data-kind="">待機のみ</button><button data-kind="step">踏みとどまって笑う</button><button data-kind="balance">片足でバランス</button></div>
+<div class="bar" id="frames" hidden><small>指定位置で一時停止</small><button data-at="1320">腰を下ろす途中</button><button data-at="2100">深く座る</button><button data-at="3770">反り返る</button><button data-at="6240">腰を上げる途中</button></div>
+<div class="line" id="marks"></div>
+<input id="time" min="0" max="7600" value="0" type="range" step="1" aria-label="再生位置">
+<div class="bar"><button id="pause">一時停止</button><button id="again">最初から</button><button id="prev" aria-label="1コマ戻す">◀︎ 1</button><button id="next" aria-label="1コマ進める">1 ▶︎</button><button id="jump">絶頂直前から</button>
+<div class="wide"></div>
+<select id="rate" aria-label="再生速度"><option value=".2">0.2 倍</option><option value=".5">0.5 倍</option><option value="1" selected>等速</option><option value="1.5">1.5 倍</option><option value="2">2 倍</option></select>
+<label><input type="checkbox" id="repeat" checked>ループ</label></div>
+<div class="bar"><label><input id="peak" type="checkbox" checked>絶頂の反応</label><label><input id="drops" type="checkbox" checked>雫・飛沫</label>
+<label>表情<select id="face"><option value="auto">動きに合わせる</option><option value="open">目を閉じて口を開く</option><option value="clench">食いしばる</option><option value="strain">片目を閉じる</option></select></label>
+<label><input id="bones" type="checkbox">関節・接地線</label></div>
+<p id="memo"></p>
+</div></section></div></main>
+<script>/* app */</script></html>

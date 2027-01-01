@@ -95,7 +95,8 @@ export function setupSurvey(getView,getMode,canOpen,getFocus,host){
     for(const spur of spurs)spur.style.opacity=nearTileOpacity*(1-reveal);
     foot.style.opacity=actor.style.opacity=clamp(4+travel);
     foot.setAttribute('transform',shift(base));
-    actor.setAttribute('transform',shift({...base,s:1.13*base.s}));
+    if(svg.waitingTrap)svg.waitingTrap.idle(base,clamp(4+travel));
+    else actor.setAttribute('transform',shift({...base,s:1.13*base.s}));
     for(const {el,id,layer} of places){
       const visible=layer-travel<4&&pos[id].x>-240;
       el.style.display=visible?'':'none';

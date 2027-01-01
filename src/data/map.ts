@@ -118,7 +118,7 @@ export const MAP_TRAPS: Record<string, MapTrap> = {
     message: { ja: '石の隙間から、甘い霧が噴き出した。\n口を覆ったときには、もう指先まで熱い。', en: 'Sweet mist hisses through the cracks. By the time she covers her mouth, even her fingertips are burning.' } },
   pool: { name: { ja: '媚薬の沼', en: 'Aphrodisiac pool' }, effect: { status: 'Aphrodisiac', stacks: 3 },
     animation: 'pool', holdMs: 340, wetMs: 850,
-    message: { ja: '浅い水たまりだと思って踏み込んだ途端、腰まで沈み込んだ。\n這い上がっても、肌に絡んだ甘い雫が拭いきれない。', en: 'One step into what looked like a puddle sinks her to the waist. Sweet droplets cling to her skin even on dry ground.' } },
+    message: { ja: '浅い水たまりだと思って踏み込んだ途端、腰まで沈み込んだ。\n肌にまとわりつく甘い液が、じわじわと身体を熱くしていく。', en: 'One step into what looked like a puddle sinks her to the waist. The sweet liquid clings to her skin, slowly warming her from head to toe.' } },
   // 旧セーブの道とマスが参照する ID は維持する。
   needle: { name: { ja: '触手の道', en: 'Tentacle path' }, effect: { ep: 6 },
     animation: 'vine', holdMs: 1150, fallMs: 245, sitMs: 925, riseMs: 770, tremor: 100,
@@ -141,6 +141,8 @@ export const MAP_REST = {
   stirMessage: { ja: '{part}を掻き回され、体内の{parasite}が激しく抵抗する。', en: 'As she probes her {part}, the {parasite} inside her fights back fiercely.' },
   pullSuccess: { ja: '指先に絡みついた{parasite}を、ひと思いに引き抜いた。\nようやく一匹、床に転がり落ちた。', en: 'With one sharp tug she pulls the {parasite} free. It drops to the floor.' },
   pullFailure: { ja: 'あと少しのところで指が滑った。\n{parasite}はまた身体の奥へと逃げ込んでしまった。', en: 'Her fingers slip just as she almost has it. The {parasite} wriggles back inside.' },
+  pullTooDeep: { ja: '身体の奥深くに潜り込んだ{parasite}に、指先が届かない。\nそこでもぞりと身じろぎされるたび、甘い痺れに腰が浮いた。', en: 'The {parasite} has burrowed just beyond her reach. Each little stir sends a sweet shiver through her, lifting her hips.' },
+  pullExhausted: { ja: '何度もイかされて、もう指にうまく力が入らない。\nようやく触れた{parasite}が、震える指の間をすり抜けた。', en: 'She’s come so many times she can barely curl her fingers. Just as she touches the {parasite}, it slips through her trembling grasp.' },
   pullLimit: { ja: 'イきすぎてもうこれ以上無理っ！！', en: "I've come too many times! I can't take any more!!" },
   sleepMessage: { ja: '扉の向こうの足音が遠ざかる。\n壁に背を預けたまま、ほんの少しだけ眠った。', en: 'The footsteps beyond the door faded. She dozed for a little while, her back against the wall.' },
   calmMessage: { ja: '物陰に身を寄せ、火照った身体を慰めた。\n息を整えながら、そっと廊下の様子をうかがう。', en: 'She soothed her flushed body in a sheltered corner. Catching her breath, she peers out into the corridor.' },

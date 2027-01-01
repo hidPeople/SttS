@@ -1,9 +1,11 @@
-import {trapSurface,waterClip} from './trap-surface.mjs';
+import {bindFoldedLeg} from './walker/rig.mjs';
+import {bindNormalFace} from './walker/face.mjs';
+import {trapSurface,waterClip,surfaceMotion,mistGradient,surfaceScale} from './trap-surface.mjs';
 import {expression,scale,trapPose} from './trap-pose.mjs';
 
 // Scope pins and face controls to this SVG so editor previews and replays
 // don't share a pose. The clean walker is restored on handoff.
-export function trapArt(actor,kind,location){
+export function trapArt(actor,kind,location,surface){
   const clean=actor;
   actor=clean.cloneNode(true);
   clean.replaceWith(actor);
@@ -19,23 +21,22 @@ export function trapArt(actor,kind,location){
   const pins=Array.from(actor.querySelectorAll('[data-joint]'),el=>[el.dataset.joint,el]);
   const head=joint('head'),near=joint('nearArm'),farHand=joint('farHand'),torso=joint('torso');
   const forearm=insert(near,'beforebegin','<g><g clip-path="url(#lower)"><use href="#part5"/></g></g>');
+  const neutral=bindNormalFace(actor);
   const face=insert(head,'beforeend',expression);
   const shadow=actor.querySelector('ellipse');
   const knees=['far','near'].map(side=>[joint(side+'Knee'),joint(side+'Shin'),joint(side+'Boot')]);
+  const legDepth=kind==='vine'?bindFoldedLeg(actor):null;
   let folded=false;
   const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>clamp(x)**2*(3-2*clamp(x));
-  const mix=(a,b,t)=>a+(b-a)*t,group=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
-  const sin=Math.sin,cos=Math.cos;
-  function mist(){
-    ground.innerHTML=`<defs><radialGradient id="mist"><stop stop-color="#ffc5e3" stop-opacity=".94"/><stop offset=".48" stop-color="#ff6daf" stop-opacity=".72"/><stop offset="1" stop-color="#e73385" stop-opacity="0"/></radialGradient></defs>`+
-      group(2,i=>`<ellipse cx="${i?78:-78}" cy="${i?13:-12}" rx="29" ry="6" fill="#521334" stroke="#ff82ad" stroke-width="2"/>`);
-    const jets=Array.from({length:24},(_,i)=>insert(i%2&&i%3?overlay:ground,'beforeend',`<g fill="url(#mist)"><ellipse rx="55" ry="35"/><ellipse cx="-25" cy="-12" rx="36" ry="31"/></g>`));
-    return t=>jets.forEach((el,i)=>{
-      const dir=i%2?1:-1,p=(t/1750+i%2*.5+(i>>1)*.087)%1;
-      const power=.22+.78*Math.max(0,sin(t/295+dir*Math.PI*.5))**2;
-      set(el,'opacity',power*sin(p*Math.PI)*.78);
-      set(el,'transform',`translate(${dir*(78-p*103)+sin(8*p+i)*22*p} ${dir*13-161*p}) scale(${.36+1.1*p})`);
-    });
+  const group=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+  let frontLayer;
+  if(kind!=='pool'||location==='tile'){
+    if(!surface){
+      if(!location&&kind==='mist')ground.innerHTML='<defs>'+mistGradient+'</defs>';
+      surface=insert(ground,'beforeend',trapSurface(kind));
+    }else ground.append(surface);
+    surface.removeAttribute('transform');
+    frontLayer=surface.querySelector('[data-front]');
   }
   // A wet sheen follows each moving leg. Once a bead comes loose, keep its
   // release point in map coordinates so seeking and slow motion are deterministic.
@@ -96,7 +97,6 @@ export function trapArt(actor,kind,location){
     };
   }
   function pool(){
-    if(location==='tile')ground.innerHTML=trapSurface('pool');
     // The standalone study has no map layer. In game the road owns the water.
     if(!location)ground.innerHTML=`<defs><linearGradient id="wine" x2="0" y2="1"><stop stop-color="#ae366f"/><stop offset=".5" stop-color="#fa76a7"/><stop offset="1" stop-color="#a42c64"/></linearGradient></defs>
       <path d="M-183 3Q-193-13-125-12Q-58-26 16-16Q192-21 182 2Q153 18 86 15Q-113 25-183 3Z" fill="url(#wine)" stroke="#ffabc5" stroke-width="3"/>
@@ -120,41 +120,29 @@ export function trapArt(actor,kind,location){
       <path d="M-9-6Q-6 2 9 6M-10 0Q-1 8 8 9" stroke="#421232" stroke-width="7"/>
       <path d="M-9-6Q-6 2 9 6M-10 0Q-1 8 8 9" stroke="#d95185" stroke-width="4"/>
       <path d="M-5-3L0 0" stroke="#ffced7" stroke-width="2"/></g>`));
-    const strands=Array.from({length:8},(_,i)=>{
-      const holder=insert(i<2?ground:overlay,'beforeend',`<g fill="none" stroke-linecap="round">
-        <path stroke="#411231" stroke-width="15"/><path stroke="#ad396a" stroke-width="11"/>
-        <path stroke="#ff94af" stroke-width="3" transform="translate(0 -3)"/>
-        <path stroke="#ffcad0" stroke-width="2.4" stroke-dasharray="1 8" transform="translate(0 2)"/></g>`);
-      return Array.from(holder.children);
-    });
-    return (t,x,v,h)=>strands.forEach((paths,i)=>{
-      const dir=i%2?1:-1,j=i>>1,s=t*.006+i*1.36;
-      const base=dir*(44+j*21),idleY=-23-14*sin(s*.6)-j*4;
-      const dx=[50,39,15,4][j],dy=[-60,36,0,-24][j];
-      const end=mix(base+18*sin(s),x+dx*dir+sin(s*2)*4,v);
-      const y=mix(idleY,-h+dy+cos(s)*3,v);
-      const bend=20*cos(s);
-      const d=`M${base} 5 C${base+25*dir} -30 ${(base+end)*.5+bend} ${y-12*dir} ${end} ${y} q${-dir*(7+5*v)} ${sin(s)*8-6} ${-dir*(13+2*v)} ${-6+cos(s)*5}`;
-      for(const p of paths)set(p,'d',d);
-      if(i<4){
-        const wrap=smooth((v-.65)/.35);
-        set(coils[i],'transform',`translate(${x+dir*dx} ${-h+dy}) scale(${wrap*dir} ${wrap})`);
-      }
-    });
+    const paint=surfaceMotion(surface);
+    return (t,x,v,h)=>paint(t,x,v,h,coils);
   }
   insert(actor,'beforeend','<defs><clipPath id="waterline"><path id="depth"/></clipPath></defs>');
-  const effects=({mist,pool,vine:vines})[kind]();
+  const effects=kind==='pool'?pool():kind==='vine'?vines():surfaceMotion(surface);
+  if(frontLayer){
+    frontLayer.setAttribute('fill','none');
+    frontLayer.setAttribute('stroke-linecap','round');
+    overlay.append(frontLayer);
+  }
   function draw(t,frame,point,center,opacity=1){
     const ratio=point.s/scale;
     const offset=(point.x-center.x)/ratio;
-    const transform=`translate(${center.x} ${center.y}) scale(${ratio})`;
+    const surfaceSize=location==='tile'?center.s*(kind==='pool'?1:surfaceScale):ratio;
+    const transform=`translate(${center.x} ${center.y}) scale(${surfaceSize})`;
     for(const g of [ground,overlay]){
-      set(g,'transform',g===overlay&&frame.roadArc
+      set(g,'transform',g===overlay&&kind==='pool'&&location
         ?`translate(${center.x} ${point.y}) scale(${ratio})`:transform);
       set(g,'opacity',opacity);
     }
     const {y,j,front,depth,fold,bind,reaction,height,raised}=frame;
     set(actor,'transform',`translate(${point.x} ${point.y+(y-430)*ratio}) scale(${point.s})`);
+    if(location==='tile')set(actor,'opacity',frame.opacity??1);
     set(shadow,'cy',(430-y)/scale);
     set(shadow,'opacity',.52*(1-depth)*(1-.7*bind));
     for(const [key,el] of pins)set(el,'transform',j[key]);
@@ -163,6 +151,7 @@ export function trapArt(actor,kind,location){
     set(forearm,'transform',j.farArm+' '+j.farHand);
     if(raised&&near.nextElementSibling)torso.append(near);
     else if(!raised&&!near.nextElementSibling)torso.insertBefore(near,head);
+    legDepth?.(j,fold>.2,frame.hipPath);
     if(folded!==(fold>.2)){
       folded=fold>.2;
       for(const [knee,shin,boot] of knees){
@@ -170,6 +159,7 @@ export function trapArt(actor,kind,location){
         else knee.parentNode.append(shin,boot);
       }
     }
+    neutral(frame.clock??t,false,reaction<=.42);
     set(face,'opacity',reaction>.42?1:0);
     set($('grimace'),'display',frame.grimace?'inline':'none');
     set($('breath'),'display',frame.breath?'inline':'none');
@@ -178,9 +168,15 @@ export function trapArt(actor,kind,location){
     set(actor,'clip-path',depth?'url(#waterline)':'none');
     if(depth)set($('depth'),'d',frame.roadArc?waterClip(frame.roadArc,point,y,scale)
       :`M-160 -300H160V${(432-y)/scale}H-160Z`);
-    effects(frame.clock??t,offset,kind==='pool'?depth:bind,height,frame);
+    if(kind==='pool')effects(frame.clock??t,offset,depth,height,frame);
+    else effects(frame.clock??t,offset,bind,height);
   }
-  return {draw,dispose(){
+  return {draw,clean,face,dispose(foot){
+    if(foot&&surface){
+      if(frontLayer)surface.append(frontLayer);
+      surface.setAttribute('transform',`scale(${kind==='pool'?1:surfaceScale})`);
+      foot.append(surface);
+    }
     ground.remove();overlay.remove();actor.replaceWith(clean);return clean;
   }};
 }

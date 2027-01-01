@@ -1,6 +1,7 @@
 import {stageMaps} from '/shared/graph.mjs';
 import {snapshot} from '/shared/projection.mjs';
 import {encounters} from '/shared/forecast.mjs';
+import {idlePlayer} from '/shared/walker.mjs';
 import {layout,mountLandscape,setFocus,transition} from '/shared/stage.mjs';
 import {mapData,encounterData} from './map-fields.js';
 
@@ -18,6 +19,11 @@ function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
   ep.oninput();
   tile.onchange=zoom.onchange=ep.onchange=()=>play();
   const controls=element('div'),bar=element('div'),msg=element('span');
+  const depart=button('次のマスへ',()=>{
+    depart.disabled=true;
+    frame.contentWindow.postMessage({type:'depart'},location.origin);
+  });
+  depart.hidden=true;
   const stageControls=root.firstElementChild;
   const frame=element('iframe'),count=element('select'),amount=element('label','削除枚数 ');
   const choices={card:'カード獲得',relic:'レリック獲得',remove:'カード削除',heal:'HP回復',full:'HP満タン',
@@ -38,12 +44,14 @@ function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
     const display=previous;
     for(const [key,b] of Object.entries(buttons))b.setAttribute('aria-pressed',String(key===mode));
     if(trapId){
+      depart.hidden=!tile.checked||trap?.animation==='none';
+      depart.disabled=true;
       epLabel.hidden=!trap?.effect?.ep;
       if(!ready){msg.textContent='演出を読み込み中…';return;}
       if(!trap?.effect){msg.textContent='罠の効果を設定してください。';return;}
-      const type=({mist:'咳き込んでから腕を下ろします。',pool:'中央で付与し、通知中でも歩き出します。',
+      const type=({mist:'咳き込んでから腕を下ろします。',pool:'中央で媚薬状態を付与します。',
         vine:'磔の間に快感値を受けます。絶頂が続く間は落下を待ちます。',none:'効果だけを適用します。'})[trap.animation];
-      hint.textContent=type+' 「罠マス」を外すと道中で発動します。開始時のEPと拡大はプレビュー専用で、ボイスは省略します。';
+      hint.textContent=type+(depart.hidden?' 「罠マス」を外すと道中で発動します。':' 到着後「次のマスへ」で待機姿勢から出発します。')+'開始時のEPと拡大はプレビュー専用で、ボイスは省略します。';
       msg.textContent=trap.name?.ja??trapId;
       frame.contentWindow.postMessage({type:'play',kind:'trap',display,trap,tile:tile.checked,zoom:zoom.checked,
         startEp:Number(ep.value),theme:read().MAP_STAGES[stage]?.theme??'cave'},location.origin);
@@ -73,11 +81,12 @@ function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
   count.value=String(Math.min(2,max));count.onchange=play;
   amount.append(count);
   amount.hidden=!!trapId;
-  bar.append(button('↻ 再生',play),amount,msg);
+  bar.append(button('↻ 再生',play),depart,amount,msg);
   root.prepend(controls);canvas.after(bar);
   const receive=e=>{
     if(e.source!==frame.contentWindow||e.origin!==location.origin)return;
     if(e.data?.type==='ready'){clearTimeout(loading);ready=true;play();}
+    if(e.data?.type==='waiting')depart.disabled=false;
     if(e.data?.type==='failed')msg.textContent='再生エラー　'+e.data.message;
   };
   window.addEventListener('message',receive);
@@ -141,13 +150,20 @@ export async function mapPreview(root,model,group,entry,readEnemies){
     return;
   }
   const game=encounterData(await readEnemies());
-  let maps,s,c,run,plan,data,svg,parents=[];
+  let maps,s,c,run,plan,data,svg,stopIdle,parents=[];
+  const cleanup=new MutationObserver(()=>{
+    if(!root.isConnected||!canvas.isConnected){
+      stopIdle?.();cleanup.disconnect();
+    }
+  });
+  cleanup.observe(document.querySelector('#form'),{childList:true,subtree:true});
   if(group==='MAP_STAGES'&&entry)stage=entry;
   const here=()=>maps[s.key].nodes[s.path.at(-1)];
   const take=()=>layout(c.theme,snapshot(run,c,false,data.MAP_CUES));
   select.onchange=()=>{stage=select.value;reset();};
   function reset(preview){
     if(!root.isConnected)return;
+    stopIdle?.();
     if(svg)svg.cancelled=true;
     nav.replaceChildren();canvas.querySelector('svg')?.remove();
     try{
@@ -174,6 +190,7 @@ export async function mapPreview(root,model,group,entry,readEnemies){
       svg.mapImages={walker:'/map-steps.webp',atlas:'/map-cave.png'};
       canvas.append(svg);
       show();
+      stopIdle=idlePlayer(svg,()=>svg.hidden||!nav.childElementCount);
     }catch(error){info.textContent=error.message;}
   }
   function show(preserve=false){

@@ -414,6 +414,8 @@ BattleFlavorLine.acting は任意の列挙値配列、epOutcome は任意の2択
 
 ## マップ
 
-MAP_TRAPS の個別プレビューは、同じ演出フレーム内にサンプルの一本道とプレイヤーを作る。`src/map/scroll-route.mjs` の移動時計と `trap-motion.mjs` の停止・再開を本体と共用する。`trap-surface.mjs` が次の移動で踏める罠の予告と道に固定する沼の形状を担う。`trap-pose.mjs` で姿勢、`trap-art.mjs` でキャラや波紋などの描画を担当する。効果は独立した MapEffects で適用し、animateMapRise の点滅から震えを駆動する。再生条件と罠の設定は値として渡し、再生をやり直すと旧シーンの描画も停止する。
+MAP_REST の引き抜き失敗文は、表示成功率に対応する3つのローカライズ項目を `map-fields.js` で区別する。0%の台詞はこれらと独立している。
+
+MAP_TRAPS の個別プレビューは、同じ演出フレーム内にサンプルの一本道とプレイヤーを作る。`src/map/scroll-route.mjs` の移動時計と `trap-motion.mjs` の停止・再開を本体と共用する。`trap-surface.mjs` が次の移動で踏める罠の予告と道に固定する沼の形状を担う。霧の粒子・触手の線は経路選択前から同じ SVG 要素と時計を使う。罠マスでは `waitAtTrap` が効果処理を持たずに到着姿勢を保持し、次の出発時に続きを再生する。個別プレビューの「次のマスへ」も同じ経路で再生する。`trap-pose.mjs` で姿勢、`trap-art.mjs` でキャラや波紋などの描画を担当する。効果は独立した MapEffects で適用し、animateMapRise の点滅から震えを駆動する。再生条件と罠の設定は値として渡し、再生をやり直すと旧シーンの描画も停止する。
 
 [map-fields.js](../tools/data-editor/public/map-fields.js) が宣言から設定と敵候補を読み、[map-preview.js](../tools/data-editor/public/map-preview.js) が独立した進行状態を保持する。地形、編成予測、痕跡、歩行は src/map を直接配信し、洞穴の原画と歩行素材は共通の mountLandscape に渡す。プレビュー専用の戦闘処理は持たない。MAP_DISPLAY の見本は [map-motion.mjs](../tools/data-editor/map-motion.mjs) で必要時のみビルドし、同一オリジンの専用フレームで Phaser を起動する。本体の [feedback.ts](../src/map/feedback.ts)、mapHud、showRemovedCards を共用し、再生ごとにシーンとサンプル用ランを初期化する。メッセージで演出の選択・設定値とプレビュー用の初期条件を渡す。下書きのソースは実行せず、素材はバンドル内から参照されたものだけを配信する。[map-validation.mjs](../tools/data-editor/map-validation.mjs) で数値範囲、参照先、階層循環、編成、複数シードの生成を検査する。詳細は[利用手順](manual/editor.md#マップ脇道休憩)を参照。

@@ -38,15 +38,17 @@ export async function page(theatre=false,stone=false){
     .replace('/* app */',()=>result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'));
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  const rest=process.argv.includes('--rest');
   const traps=process.argv.includes('--traps');
   const stone=process.argv.includes('--stone');
   const theatre=stone||process.argv.includes('--theatre');
-  const file='../../docs/outputs/'+(traps?'map-traps':stone?'map-stone':theatre?'map-theatre':'map-simulator')+'.html';
+  const file='../../docs/outputs/'+(rest?'map-rest':traps?'map-traps':stone?'map-stone':theatre?'map-theatre':'map-simulator')+'.html';
   let html;
-  if(traps){
-    const result=await build({absWorkingDir:dir,entryPoints:['trap-study.mjs'],write:false,format:'iife',bundle:true,
+  if(traps||rest){
+    const study=rest?'rest-study':'trap-study';
+    const result=await build({absWorkingDir:dir,entryPoints:[study+'.mjs'],write:false,format:'iife',bundle:true,
       charset:'utf8',target:'es2022',minify:true});
-    html=(await read('trap-study.html')).replace('/* app */',()=>result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'));
+    html=(await read(study+'.html')).replace('/* app */',()=>result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'));
   }else html=await page(theatre,stone);
   if(process.argv.includes('--check')){
     if(html.replaceAll('\r','')!==(await read(file)).replaceAll('\r','')) throw Error('マップシミュレーターを再生成してください。');

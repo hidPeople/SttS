@@ -1,9 +1,9 @@
 import test from 'node:test';
 import {snapshot} from '../src/map/projection.mjs';
-import {poolDepth,poolPaths,trapSurface,waterClip} from '../src/map/trap-surface.mjs';
+import {poolDepth,poolPaths,tileDepth,trapSurface,waterClip,surfaceMotion} from '../src/map/trap-surface.mjs';
 import {curve,along} from '../src/map/road-curve.mjs';
 import {travelClock,scrollRoute} from '../src/map/scroll-route.mjs';
-import {trapStop,releasePose,holdPose} from '../src/map/trap-motion.mjs';
+import {trapStop,releasePose,holdPose,waitAtTrap} from '../src/map/trap-motion.mjs';
 import assert from 'node:assert/strict';
 import {trapPose,arrival,departure,duration,scale} from '../src/map/trap-pose.mjs';
 import {unit,resting} from '../src/map/walker/sequence.mjs';
@@ -75,6 +75,65 @@ test('repeated frames at a stop still draw the reaction and schedule arrival',()
   }finally{
     for(const [k,d] of globals)if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];
   }
+});
+
+test('route particles and strands retain their animation phase through handoff',()=>{
+  for(const kind of ['mist','vine']){
+    const svg=trapSurface(kind);
+    const key=kind==='mist'?'jet':'strand';
+    const numbers=Array.from(svg.matchAll(new RegExp('data-'+key+'="([0-9]+)"','g')),m=>+m[1]);
+    assert.equal(numbers.length,kind==='mist'?24:8);
+    const groups=numbers.map(i=>{
+      const attrs={},path={setAttribute:(k,v)=>attrs[k]=v};
+      return {...path,children:[path],attrs,dataset:{[key]:i}};
+    });
+    const surface={querySelectorAll:q=>q==='[data-'+key+']'?groups:[]};
+    const draw=surfaceMotion(surface);
+    draw(580);
+    const first=JSON.stringify(groups.map(g=>g.attrs));
+    surface.querySelectorAll=()=>[];
+    surfaceMotion(surface)(580,30,0,110);
+    assert.equal(JSON.stringify(groups.map(g=>g.attrs)),first);
+    surfaceMotion(surface)(620,30,.8,110);
+    assert.notEqual(JSON.stringify(groups.map(g=>g.attrs)),first);
+  }
+});
+
+test('arrival posture survives idle and panning, and only departure plays the rise',()=>{
+  assert.equal(tileDepth(0),1);
+  assert.ok(tileDepth(95)>0&&tileDepth(95)<.5);
+  assert.equal(tileDepth(145),0);
+  for(const animation of ['vine','mist','pool']){
+    const trap={animation,fallMs:230,sitMs:700,riseMs:750};
+    let frame,point;
+    const wait=waitAtTrap(trap,null,{x:210,y:466,s:1},{draw:(_t,f,p)=>{frame=f;point=p;}});
+    wait.idle({x:70,y:360,s:.8},.7);
+    wait.idle();
+    assert.equal(point.x,70);
+    assert.equal(frame.opacity,.7);
+    assert.equal(frame.fold,animation==='vine'?1:0);
+    assert.equal(frame.depth,animation==='pool'?1:0);
+    assert.equal(frame.breath,animation==='mist');
+    assert.equal(wait.prepare(400),animation==='vine'?0:400);
+    const base={x:210,y:466,s:1};
+    wait.walk({...base,s:1.13},base,resting(0),0,1000,false);
+    if(animation==='vine')assert.ok(frame.fold>0&&frame.fold<1);
+    assert.equal(wait.prepare(600),animation==='vine'?110:600);
+    assert.equal(wait.walk({x:390,y:450,s:1.13},base,resting(0),.84,1600,false),true);
+    assert.equal(frame.fold+frame.depth,0);
+  }
+});
+
+test('a vine tile resolves after landing without consuming the next departure',async()=>{
+  let hits=0;
+  const stop=trapStop({animation:'vine',effect:{ep:6},holdMs:100,fallMs:230,sitMs:700,riseMs:750},
+    async()=>{hits++;},true);
+  assert.equal(stop.advance(0),false);
+  await stop.finish();
+  assert.equal(stop.advance(100),false);
+  assert.equal(stop.advance(849),false);
+  assert.equal(stop.advance(1),true);
+  assert.equal(hits,1);
 });
 
 test('all trap poses can be sampled out of order and keep the reaction through arrival',()=>{

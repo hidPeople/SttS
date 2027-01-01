@@ -1,3 +1,5 @@
+import {normalFace} from './face.mjs';
+
 /** Articulated cut-paper parts. All coordinates refer to 320px source cells. */
 const rad=Math.PI/180;
 const move=(x,y,a=0)=>`translate(${x} ${y}) rotate(${a})`;
@@ -85,9 +87,62 @@ export function cutPaper(state){
   const fingers='<path d="M159 295Q156 290 157 285 M173 296Q170 290 171 284 M186 295Q184 291 184 286 M198 278Q189 275 184 267" fill="none" stroke="#9b5450" stroke-width="3.3" stroke-linecap="round" opacity=".8"/>';
   const arm=side=>group(side+'Arm',fixed(5,piece(0,0,-2,1.57,148,55),'upper')
     +group(side+'Hand',part(5,'lower')+(side==='far'?fingers:'')));
-  const head=group('head',group('leftHair',part(2))+fixed(1,piece(0,0,0,1.82,178,268)));
+  const head=group('head',group('leftHair',part(2))+fixed(1,piece(0,0,0,1.82,178,268))+normalFace);
   return group('root',group('tail',part(9))+group('wing',part(3))
     +group('back',group('rightHair',part(2))+arm('far'))
     +leg('far',7,62)+leg('near',8,-59)
     +group('torso',fixed(4,piece(0,0,0,1.34,160,264),'shorts')+arm('near')+head));
+}
+
+// The thigh texture starts at (156,32) and the ink at its cut spans
+// x=118..195. Overlap by a few texels and leave the join itself unstroked.
+export function hipContour(kneeX,kneeY,leanDegrees){
+  const angle=Math.atan2(kneeX,kneeY)+Math.atan2(11,113);
+  const lean=leanDegrees*rad;
+  const depth=Math.max(0,Math.min(1,(angle+lean-.45)/1.2));
+  // Project the rear edge of the waistband into the thigh's moving axes.
+  // Keep both sides monotone, even at maximum backward lean.
+  const dx=59-113*Math.cos(lean),dy=-21-113*Math.sin(lean);
+  const rear=156+Math.max(-8,Math.min(21,(dx*Math.cos(angle)-dy*Math.sin(angle))*.36));
+  const top=Math.max(-22,Math.min(4,32+(dx*Math.sin(angle)+dy*Math.cos(angle))*.76));
+  const x=156+(rear-156)*depth,y=6+(top-6)*depth;
+  return 'M119 38 C119 18 126 '+y+' '+x+' '+y+' C'+(x+(193-x)*.8)+' '+y+' 193 10 193 38';
+}
+
+// The shorts are part of the torso texture. In a crouch, paint that texture
+// between the legs, leaving the hip socket below it and both arms independent.
+export function bindFoldedLeg(actor){
+  const torso=actor.querySelector('[data-joint="torso"]');
+  const thigh=actor.querySelector('[data-joint="nearThigh"]');
+  const leg=thigh.parentNode;
+  const cap=actor.ownerDocument.createElementNS(actor.namespaceURI,'path');
+  cap.setAttribute('fill','#fdd3bf');
+  cap.setAttribute('stroke','#290d16');
+  cap.setAttribute('stroke-width','4.5');
+  cap.setAttribute('stroke-linecap','round');
+  const body=torso.firstElementChild;
+  const socket=leg.firstElementChild;
+  const layer=actor.ownerDocument.createElementNS(actor.namespaceURI,'g');
+  layer.setAttribute('data-folded-body','');
+  leg.before(layer);
+  let active=false;
+  return (j,folded,contour)=>{
+    if(folded&&contour){
+      if(!cap.parentNode)thigh.prepend(cap);
+      cap.setAttribute('d',contour);
+    }else if(cap.parentNode)cap.remove();
+    if(folded!==active){
+      active=folded;
+      if(active){
+        socket.setAttribute('transform',leg.getAttribute('transform'));
+        layer.before(socket);
+        layer.append(body);
+      }else{
+        socket.removeAttribute('transform');
+        leg.prepend(socket);
+        torso.prepend(body);
+      }
+    }
+    if(active)layer.setAttribute('transform',j.torso);
+  };
 }

@@ -1,3 +1,5 @@
+import {bindNormalFace} from './walker/face.mjs';
+import {idleSurfaces} from './trap-surface.mjs';
 import {unit,idleFrames,idleMs,resting} from './walker/sequence.mjs';
 import {clips,cutPaper,transforms} from './walker/rig.mjs';
 
@@ -31,23 +33,27 @@ export function followRoad(actor,state,arrived){
   walkPlayer(actor,state);
 }
 
-export function walkPlayer(actor,state){
-  let joints=pins.get(actor);
-  if(!joints){
-    joints=Array.from(actor.querySelectorAll('[data-joint]'),el=>[el.dataset.joint,el]);
-    pins.set(actor,joints);
+export function walkPlayer(actor,state,waiting=false){
+  let rig=pins.get(actor);
+  if(!rig){
+    const joints=Array.from(actor.querySelectorAll('[data-joint]'),el=>[el.dataset.joint,el]);
+    rig={joints,face:bindNormalFace(actor)};
+    pins.set(actor,rig);
   }
   const t=transforms(state);
-  for(const [key,el] of joints)el.setAttribute('transform',t[key]);
+  for(const [key,el] of rig.joints)el.setAttribute('transform',t[key]);
+  rig.face(performance.now(),waiting);
 }
 
 export function idlePlayer(root,paused){
   let i=0;
   const timer=setInterval(()=>{
     if(paused()||document.hidden)return;
+    idleSurfaces(root,performance.now());
+    if(root.waitingTrap){root.waitingTrap.idle();return;}
     const actor=root.querySelector('.actor');
     if(moving.has(actor)){i=0;return;}
-    if(actor)walkPlayer(actor,resting(i/idleFrames));
+    if(actor)walkPlayer(actor,resting(i/idleFrames),true);
     i=(i+1)%idleFrames;
   },idleMs);
   return ()=>clearInterval(timer);
