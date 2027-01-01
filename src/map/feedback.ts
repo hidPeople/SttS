@@ -25,7 +25,7 @@ type Hud = ReturnType<typeof mapHud>;
 type DeckButton = (root: Group, count: number) => Phaser.GameObjects.Text;
 
 export async function animateMapRise(scene: Phaser.Scene,hud:Hud,start:number,end:number,max:number,
-  peak:boolean,index:number,voiceDelay=()=>0,display=MAP_DISPLAY){
+  peak:boolean,index:number,voiceDelay=()=>0,display=MAP_DISPLAY,shake?:(value:number)=>void){
     const duration=display.epRiseMs/(index?2:1);
     const value=scene.add.text(280,79,'+'+(end-start),{fontFamily:GAME_FONT,fontSize:23,stroke:'#201126',strokeThickness:4}).setOrigin(.5).setColor('#ff9dc7').setDepth(40);
     const tween=(ms:number,update:(t:number)=>void)=>new Promise<void>(resolve=>scene.tweens.addCounter({
@@ -41,7 +41,11 @@ export async function animateMapRise(scene: Phaser.Scene,hud:Hud,start:number,en
       hud.epFill.setFillStyle(0xffd1ea);
       for(let i=0;display.flashMs>0&&i<Math.max(1,4-index);i++){
         hud.ribbon.beginFlash('normal');
-        await tween(display.flashMs*2,t=>hud.epFill.setAlpha(.3+.7*Math.abs(2*t-1)));
+        await tween(display.flashMs*2,t=>{
+          hud.epFill.setAlpha(.3+.7*Math.abs(2*t-1));
+          shake?.(Math.sin(6*Math.PI*t)*(1-.45*t));
+        });
+        shake?.(0);
       }
       hud.epFill.setFillStyle(0xf14694).setAlpha(1);
       hud.ribbon.peakRise(0);

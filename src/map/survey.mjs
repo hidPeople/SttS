@@ -140,7 +140,7 @@ export function setupSurvey(getView,getMode,canOpen,getFocus,host){
     const places=Array.from(world.querySelectorAll('.place'),el=>({el,id:el.dataset.place,layer:+el.dataset.depth}));
     const roads=Array.from(world.querySelectorAll('.road-art'),el=>({
       el,from:el.dataset.from,to:el.dataset.to,layer:+el.dataset.depth,
-      paths:Array.from(el.children).slice(0,5),sign:el.querySelector('g')
+      paths:Array.from(el.children).slice(0,5),sign:el.querySelector('[data-road-sign]'),surface:el.querySelector('[data-trap]')
     }));
     for(const t of plan.view.tiles){
       if(t.layer<3&&!t.history)continue;

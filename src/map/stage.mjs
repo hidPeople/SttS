@@ -1,3 +1,4 @@
+import {trapSurface} from './trap-surface.mjs';
 import {stoneDefs,slab} from './stone.mjs';
 import {position,curve,along,segment} from './projection.mjs';
 import {defs,background,frame,model,accents} from './paper-art.mjs';
@@ -56,14 +57,14 @@ function roadMasks(){
       <rect x="-1" y="-12" width="3" height="25" fill="url(#road-ends)"/>
     </mask>`;
 }
-export function roadArt({layer,arc,road,point,from,to,history},mode){
+export function roadArt({layer,arc,road,point,from,to,history,hazard},mode){
   const width=roadWidth(mode,layer),line=segment(arc),sign=layer>0?.55:1;
   return `<g class="focusable road-art" data-from="${from}" data-to="${to}" data-depth="${layer}" data-history="${history??''}" stroke-linecap="round" fill="none"${history==='skipped'?' mask="url(#past-road)"':''}>
     ${roadSurface(mode,line,width)}
     <path class="shine" d="${line}" stroke="#fff1be" stroke-width="${width*.23}" stroke-dasharray="8 15"/>
-    ${road?`<g transform="translate(${point.x} ${point.y}) scale(${sign})">
+    ${trapSurface(hazard,arc)||(road?`<g data-road-sign="" transform="translate(${point.x} ${point.y}) scale(${sign})">
       <path d="M-23 0L0-24L23 0L0 23Z" fill="#902946" stroke="#ffd995" stroke-width="3"/>
-      <path d="M0-11V2M0 10V11" stroke="#ffebbf" stroke-width="5"/></g>`:''}
+      <path d="M0-11V2M0 10V11" stroke="#ffebbf" stroke-width="5"/></g>`:'')}
     </g>`;
 }
 // The destination already supplies perspective scaling. Reuse the foreground
@@ -79,11 +80,12 @@ export function feeders(tile,mode){
 }
 export function cutout(tile,pos,mode){
   const {id,type,layer}=tile, color=accents[type];
+  const obstacle=trapSurface(tile.hazard);
   return `<g transform="${transform(pos)}" class="focusable place" data-place="${id}" data-depth="${layer}" data-history="${tile.history??''}">
     ${feeders(tile,mode)}
     <g class="shine"><ellipse cy="-48" rx="155" ry="132" fill="url(#light)" opacity=".7"/>
       ${[-1,1].map(d=>`<use class="spark" href="#art-spark" color="#fff1b9" transform="translate(${76*d} -86) scale(1.25)"/>`).join('')}</g>
-    <g class="stand">${tile.cues.length?'<use href="#piece-floor"/>'+drawCues(tile.cues):'<use href="#piece-'+type+'"/>'}</g>
+    <g class="stand">${obstacle||tile.cues.length?'<use href="#piece-floor"/>'+(obstacle||drawCues(tile.cues)):'<use href="#piece-'+type+'"/>'}</g>
     ${tile.side && type!=='gate'?'<use href="#piece-gate" transform="translate(87 -5) scale(.47)"/>':''}
     ${layer===1?`<path d="M-10 -144L0-136L10-144" fill="none" stroke="${mode==='book'?'#87354a':color}" stroke-width="5" stroke-linecap="round"><animateTransform attributeName="transform" type="translate" values="0 -2;0 5;0 -2" dur="1.8s" repeatCount="indefinite"/></path>`:''}
   </g>`;

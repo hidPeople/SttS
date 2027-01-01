@@ -1,9 +1,12 @@
 import {literal} from './sprite-values.js';
 import {child} from './conversation-fields.js';
 export const mapTitles={
-  MAP_STAGES:'階層・道・危険度',MAP_SIDES:'脇道と踏破報酬',MAP_TRAPS:'罠の効果',MAP_EVENTS:'イベント・選択肢',MAP_REST:'休憩の効果と文章',MAP_DISPLAY:'移動・ゲージ・獲得の演出',MAP_CUES:'敵ごとの痕跡',
+  MAP_STAGES:'階層・道・危険度',MAP_SIDES:'脇道と踏破報酬',MAP_TRAPS:'罠の効果・演出',MAP_EVENTS:'イベント・選択肢',MAP_REST:'休憩の効果と文章',MAP_DISPLAY:'移動・ゲージ・獲得の演出',MAP_CUES:'敵ごとの痕跡',
 };
 export const mapLabels={
+  animation:'演出（mist 霧 / pool 沼 / vine 触手 / none なし）',holdMs:'中央での反応時間（ms）',
+  coughDegrees:'咳き込む角度（度）',wetMs:'脚を伝う雫の時間（ms）',fallMs:'落下時間（ms）',
+  sitMs:'座り込む時間（ms）',riseMs:'立ち上がる時間（ms）',tremor:'絶頂時の震え（%）',
   name:'名前',theme:'舞台（cave 石牢の洞穴 / gallows 城への道 / flood 水牢）',boss:'ボスの編成',sideBoss:'脇道ボスの編成',bossRewards:'ボス勝利で通常報酬を出す',next:'次の階層（省略でクリア）',
   depth:'ボスまでの歩数',width:'横並びの最大マス数',forks:'最大分岐・合流数',branching:'分岐率（%）',branchHelp:'追加接続率（%）',
   minimum:'通常戦の最低回数',streak:'通常戦の連続上限',battle:'戦闘の重み',event:'イベントの重み',rest:'休憩の重み',trap:'罠の重み',
@@ -24,6 +27,11 @@ export const mapLabels={
   rose:'桃色の染み',fizz:'桃色の泡',cluster:'群生の泡溜まり',
 };
 export function mapRange(key,group){
+  if(group==='MAP_TRAPS'){
+    if(key==='coughDegrees')return {min:0,max:35,step:1};
+    if(key==='tremor')return {min:0,max:200,step:1};
+    if(key==='ep')return {min:0,max:100,step:1};
+  }
   if(key.endsWith('Sight'))return {min:-1,max:60,step:1};
   if(group==='MAP_SIDES'&&['trap','offset'].includes(key))return {min:-100,max:100,step:1};
   const [min,max,step=1]=({depth:[4,60],length:[2,30],forks:[1,3],width:[1,8],gateFrom:[2,60],gap:[1,60],streak:[1,60],minimum:[1,60],

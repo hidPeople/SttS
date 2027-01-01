@@ -22,6 +22,16 @@ test('map data: editor reads the real stage, catches invalid bounds and unresolv
     assert.equal(mapData(model).MAP_STAGES[1].theme,id);
     assert.deepEqual(inspectModel(model),[]);
   }
+  const traps=model.declarations.find(d=>d.name==='MAP_TRAPS').node;
+  for(const [id,key] of [['mist','coughDegrees'],['pool','wetMs'],['needle','tremor'],['needle','holdMs'],['needle','fallMs'],['needle','sitMs'],['needle','riseMs']]){
+    const n=get(get(traps,id),key),old=n.value;
+    assert.ok(visualField('MAP_TRAPS',key));
+    n.value=0;
+    assert.deepEqual(check(),[]);
+    n.value=-1;
+    assert.ok(check().length);
+    n.value=old;
+  }
   const low=get(stage,'low'),original=low.value;
   const display=model.declarations.find(d=>d.name==='MAP_DISPLAY').node;
   for(const key of ['rewardHoldMs','rewardFlightMs','changeMs','removeHoldMs','removeVanishMs']){
@@ -44,7 +54,7 @@ test('map data: editor reads the real stage, catches invalid bounds and unresolv
 
 test('map motion preview bundles the game renderers and resolves all local asset references',async()=>{
   const {code,files}=await motionBundle(process.cwd());
-  for(const name of ['animateMapRise','showMapChanges','showRemovedCards','createPilePreview','mapHud'])
+  for(const name of ['animateMapRise','showMapChanges','showRemovedCards','createPilePreview','mapHud','trapStop','trapArt','trapPose','scrollRoute'])
     assert.ok(code.includes('function '+name+'('),name);
   assert.doesNotMatch(code,/import\.meta\.glob|virtual:voice|new URL\("\/assets\//);
   assert.ok(files.size>0);

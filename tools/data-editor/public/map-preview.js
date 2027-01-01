@@ -5,7 +5,18 @@ import {layout,mountLandscape,setFocus,transition} from '/shared/stage.mjs';
 import {mapData,encounterData} from './map-fields.js';
 
 let lastKind='card';
-function installFeedback(root,canvas,nav,hint,read,element,button){
+function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
+  let mode=lastKind;
+  const ep=element('input'),epLabel=element('label','開始時のEP '),epValue=element('span');
+  const tile=element('input'),zoom=element('input');
+  tile.type=zoom.type='checkbox';
+  ep.type='range';ep.min='0';ep.max='100';ep.value='90';
+  const tileLabel=element('label','罠マス '),zoomLabel=element('label','拡大 ');
+  tileLabel.append(tile);zoomLabel.append(zoom);
+  epLabel.append(ep,epValue);
+  ep.oninput=()=>epValue.textContent=ep.value+'%';
+  ep.oninput();
+  tile.onchange=zoom.onchange=ep.onchange=()=>play();
   const controls=element('div'),bar=element('div'),msg=element('span');
   const stageControls=root.firstElementChild;
   const frame=element('iframe'),count=element('select'),amount=element('label','削除枚数 ');
@@ -14,6 +25,7 @@ function installFeedback(root,canvas,nav,hint,read,element,button){
   const buttons={};
   const reset=root.refresh;
   let ready=false,timer,previous=read().MAP_DISPLAY;
+  let trap=trapId?read().MAP_TRAPS[trapId]:undefined;
   const loading=setTimeout(()=>{
     if(!ready)msg.textContent='読み込めません。編集ツールを再起動し、このページを開き直してください。';
   },30000);
@@ -22,29 +34,45 @@ function installFeedback(root,canvas,nav,hint,read,element,button){
   controls.className='motion-options';
   function play(){
     clearTimeout(timer);
-    const walk=lastKind==='walk';
+    const walk=mode==='walk';
     const display=previous;
-    for(const [key,b] of Object.entries(buttons))b.setAttribute('aria-pressed',String(key===lastKind));
-    amount.hidden=lastKind!=='remove';
+    for(const [key,b] of Object.entries(buttons))b.setAttribute('aria-pressed',String(key===mode));
+    if(trapId){
+      epLabel.hidden=!trap?.effect?.ep;
+      if(!ready){msg.textContent='演出を読み込み中…';return;}
+      if(!trap?.effect){msg.textContent='罠の効果を設定してください。';return;}
+      const type=({mist:'咳き込んでから腕を下ろします。',pool:'中央で付与し、通知中でも歩き出します。',
+        vine:'磔の間に快感値を受けます。絶頂が続く間は落下を待ちます。',none:'効果だけを適用します。'})[trap.animation];
+      hint.textContent=type+' 「罠マス」を外すと道中で発動します。開始時のEPと拡大はプレビュー専用で、ボイスは省略します。';
+      msg.textContent=trap.name?.ja??trapId;
+      frame.contentWindow.postMessage({type:'play',kind:'trap',display,trap,tile:tile.checked,zoom:zoom.checked,
+        startEp:Number(ep.value),theme:read().MAP_STAGES[stage]?.theme??'cave'},location.origin);
+      return;
+    }
+    amount.hidden=mode!=='remove';
     stageControls.style.display=nav.style.display=walk?'':'none';
     frame.hidden=walk;
     hint.textContent=walk?'行き先にカーソルを合わせてぼかしを確認し、クリックで移動します。':
       '本体の描画処理を使用。数値の変更で自動再生します。音声とボイス待ちは省略します。';
     if(walk){reset(previous);msg.textContent='';return;}
     if(!ready){msg.textContent='演出を読み込み中…';return;}
-    frame.contentWindow.postMessage({type:'play',kind:lastKind,display,count:Number(count.value)},location.origin);
+    frame.contentWindow.postMessage({type:'play',kind:mode,display,count:Number(count.value)},location.origin);
     const duration=({card:display.rewardHoldMs+display.rewardFlightMs,relic:display.rewardHoldMs+display.rewardFlightMs,
-      remove:display.removeHoldMs+display.removeVanishMs,peak:display.epRiseMs+8*display.flashMs,fade:display.fadeMs})[lastKind]??display.changeMs;
-    msg.textContent=(lastKind==='remove'?'1枚目 ':'')+(duration/1000).toFixed(2)+' 秒'+(lastKind==='remove'&&display.removeVanishMs?' ＋ 残光':'');
+      remove:display.removeHoldMs+display.removeVanishMs,peak:display.epRiseMs+8*display.flashMs,fade:display.fadeMs})[mode]??display.changeMs;
+    msg.textContent=(mode==='remove'?'1枚目 ':'')+(duration/1000).toFixed(2)+' 秒'+(mode==='remove'&&display.removeVanishMs?' ＋ 残光':'');
   }
-  for(const [key,name] of Object.entries(choices)){
-    const b=buttons[key]=button(name,()=>{lastKind=key;play();});
+  if(trapId){
+    stageControls.style.display=nav.style.display='none';
+    controls.append(tileLabel,zoomLabel,epLabel);
+  }else for(const [key,name] of Object.entries(choices)){
+    const b=buttons[key]=button(name,()=>{mode=lastKind=key;play();});
     controls.append(b);
   }
   const max=Math.min(24,Math.max(1,read().MAP_REST.removeCards));
   for(let i=1;i<=max;i++)count.add(new Option(i+' 枚',i));
   count.value=String(Math.min(2,max));count.onchange=play;
   amount.append(count);
+  amount.hidden=!!trapId;
   bar.append(button('↻ 再生',play),amount,msg);
   root.prepend(controls);canvas.after(bar);
   const receive=e=>{
@@ -67,8 +95,25 @@ function installFeedback(root,canvas,nav,hint,read,element,button){
     const group=key.startsWith('reward')?['card','relic']:key.startsWith('remove')?['remove']:
       key==='changeMs'?['heal','sleep','status','full']:key==='flashMs'||key==='epRiseMs'?['peak']:
       key==='fadeMs'?['fade']:['walk'];
-    if(!group.includes(lastKind))lastKind=group[0];
+    if(!group.includes(mode))mode=lastKind=group[0];
     clearTimeout(timer);timer=setTimeout(play,130);
+  }
+  if(trapId){
+    const preview=next=>{
+      if(JSON.stringify(trap)===JSON.stringify(next))return;
+      trap=next;
+      clearTimeout(timer);timer=setTimeout(play,140);
+    };
+    root.refresh=()=>preview(read().MAP_TRAPS[trapId]);
+    root.parentElement.addEventListener('input',e=>{
+      if(root.contains(e.target)||e.target.type!=='number')return;
+      const key=e.target.getAttribute('aria-label'),value=e.target.valueAsNumber;
+      if(!Number.isFinite(value)||value<0||value>5000)return;
+      if(Object.hasOwn(trap,key))preview({...trap,[key]:value});
+      else if(Object.hasOwn(trap.effect,key)&&value<=100)preview({...trap,effect:{...trap.effect,[key]:value}});
+    });
+    play();
+    return;
   }
   root.refresh=()=>update(read().MAP_DISPLAY);
   root.parentElement.addEventListener('input',e=>{
@@ -91,6 +136,10 @@ export async function mapPreview(root,model,group,entry,readEnemies){
   const hint=element('p','行き先で移動。戦闘は勝利扱いで、イベント・罠・休憩の効果は省略します。表示距離は −1 で無制限、0 で現在地のみ。隣の道は常に表示します。');
   controls.append(select,element('span','シード'),input,button('再生成',()=>{seed=input.value=String(Math.floor(Math.random()*1e6));reset();}),button('出発点へ',()=>reset()));
   root.append(controls,canvas,info,nav,hint);
+  if(group==='MAP_TRAPS'&&entry){
+    installFeedback(root,canvas,nav,hint,()=>mapData(model),element,button,entry);
+    return;
+  }
   const game=encounterData(await readEnemies());
   let maps,s,c,run,plan,data,svg,parents=[];
   if(group==='MAP_STAGES'&&entry)stage=entry;

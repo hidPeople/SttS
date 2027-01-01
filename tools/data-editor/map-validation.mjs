@@ -22,6 +22,10 @@ export function validateMap(model,refs,enemyModel){
     }
   };
   for(const [name,v] of Object.entries(data))if(v)visit(v,name);
+  for(const [id,trap] of Object.entries(traps??{})){
+    if(!['none','mist','pool','vine'].includes(trap.animation)||!Number.isFinite(trap.holdMs))
+      add('MAP_TRAPS',id+' の演出と反応時間を指定してください。');
+  }
   if(!stages?.[1])add('MAP_STAGES','最初の階層 1 が必要です。');
   for(const [id,e] of Object.entries(events??{}))if(!e.choices?.length)add('MAP_EVENTS',id+' の選択肢が必要です。');
   for(const [id,row] of Object.entries(cues??{})){

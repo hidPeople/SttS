@@ -9,8 +9,24 @@ const {newJourney,mapConfig,here,advance,projection,resolveTile,gate,leaveSide,i
 const {MapEffects}=await load('map/effects');
 const {createInitialRunState,RUN_STATE,restoreRunState,setCurrentEncounterEnemyIds,resetRunState}=await load('models/RunState');
 const {normalizeSave,SAVE_VERSION}=await load('models/saveCompatibility');
-const {MAP_STAGES,MAP_CUES}=await load('data/map');
+const {MAP_STAGES,MAP_CUES,MAP_TRAPS}=await load('data/map');
 await server.close();
+test('map: all three trap payloads survive saving and EP overflow is resolved before release',async()=>{
+  assert.deepEqual(MAP_STAGES[1].trapPool,['mist','pool','needle']);
+  const run=fresh(),peaks=[];
+  const f=new MapEffects(run,async(a,b,max,part,peak)=>peaks.push(peak));
+  await f.apply(MAP_TRAPS.mist.effect);
+  await f.apply(MAP_TRAPS.pool.effect);
+  const loaded=new MapEffects(restore(run));
+  assert.ok(loaded.player.hasStatus('TurnedOn'));
+  assert.equal(loaded.player.statuses.get('Aphrodisiac'),3);
+  f.player.ep=f.player.effectiveMaxEp-1;
+  await f.apply(MAP_TRAPS.needle.effect);
+  assert.ok(peaks[0]);
+  assert.ok(f.player.hasStatus('Aftershocks'));
+  assert.equal(f.player.hasStatus('TurnedOn'),false);
+  assert.ok(new MapEffects(restore(run)).player.hasStatus('Aftershocks'));
+});
 const fresh=()=>({...createInitialRunState(),map:newJourney(1,'test')});
 const restore=run=>normalizeSave(JSON.parse(JSON.stringify({slot:1,scene:'map',version:SAVE_VERSION,run}))).save.run;
 

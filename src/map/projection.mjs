@@ -20,6 +20,9 @@ const roadName=(e,vis,c,inspect)=>vis.road&&e.trap?(inspect||c.revealTrap?(c.tra
 export function snapshot(run,c,inspect=false,weights,limit=3) {
   const s=run.s, current=run.here(), g=run.maps[s.key];
   const layers=[], paths=[];
+  // Reveal the actual obstacle only on immediately reachable paths and tiles.
+  // Longer-range labels still follow the map's visibility settings.
+  const hazard=id=>id?c.traps?.[id]?.animation:undefined;
   let row=[current];
   for(let layer=0;row.length && layer<=limit;layer++){
     const children=new Set();
@@ -30,9 +33,10 @@ export function snapshot(run,c,inspect=false,weights,limit=3) {
         if(!view.layout)continue;
         children.add(e.to);
         const road=roadName(e,view,c,inspect);
-        paths.push({from:n.id,to:e.to,layer,road});
+        paths.push({from:n.id,to:e.to,layer,road,hazard:layer===0?hazard(e.trap):undefined});
       }
-      return {...describe(n,vis,c,inspect,weights,g,layer?()=>run.guaranteed(n):null),i,layer,total:row.length};
+      return {...describe(n,vis,c,inspect,weights,g,layer?()=>run.guaranteed(n):null),
+        i,layer,total:row.length,hazard:layer===1?hazard(n.trap):undefined};
     });
     layers.push(tiles);
     row=[...children].map(id=>g.nodes[id]).sort((a,b)=>a.i-b.i);

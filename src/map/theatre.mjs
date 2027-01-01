@@ -1,6 +1,7 @@
 import {snapshot,surveyView} from './projection.mjs';
 import {layout,mountLandscape,setFocus,transition} from './stage.mjs';
 import {setupSurvey} from './survey.mjs';
+import {trapStop} from './trap-motion.mjs';
 import {idlePlayer} from './walker.mjs';
 
 // SVG loaded as a save thumbnail cannot reference an external texture.
@@ -91,18 +92,19 @@ export function theatre(canvas,images,getRun,config,cues,display,fast){
         return Math.abs(x-parseFloat(label.style.left))<119&&dy>=-139&&dy<=36&&label.style.opacity!=='0';
       })?.id;
     },
-    walk(id,pause){
+    walk(id,events=[]){
       survey.close();
       walking=true;
       scene.classList.add('walking');
       spots.hidden=true;
-      picture.onRoadTrap=pause;
+      const stops=events.map(e=>trapStop(e.trap,e.apply,e.tile));
+      picture.trapStops=stops;
       return new Promise(resolve=>transition(picture,plan,take(),id,()=>display.walkSpeed*(fast()?2:1),display.defocus,()=>{
         walking=false;
-        picture.onRoadTrap=null;
+        picture.trapStops=null;
         scene.classList.remove('walking');
         show(true);
-        resolve();
+        resolve(Promise.all(stops.map(s=>s.finish())).then(()=>{}));
       }));
     },
     async background(){

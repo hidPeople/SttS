@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import {layout,mountLandscape,transition} from '../../src/map/stage.mjs';
+import {trapStop} from '../../src/map/trap-motion.mjs';
 import {mapHud} from '../../src/map/hud';
 import {MapEffects} from '../../src/map/effects';
 import {animateMapRise,showMapChanges} from '../../src/map/feedback';
@@ -24,14 +26,23 @@ class Preview extends Phaser.Scene {
     };
     if(request?.type==='play')this.play(request).catch(e=>notify('failed',e.message));
   }
-  async play({kind,display,count}){
+  async play({kind,display,count,trap,tile,zoom,startEp,theme}){
     const t={...MAP_DISPLAY};
     for(const key of Object.keys(t))if(Number.isFinite(display[key]))t[key]=Math.min(5000,Math.max(0,display[key]));
     const run=createInitialRunState();
     run.relicIds=run.relicIds.filter(id=>id!==samples.relic.relic);
     if(kind==='heal'||kind==='sleep')run.playerHp=Math.ceil(run.playerHp*.4);
     if(kind==='sleep'){run.playerEp=8;run.playerEpReserveValue=4;}
-    const effects=new MapEffects(run),hud=mapHud(this,effects);
+    let shake;
+    const effects=new MapEffects(run,async(a,b,max,part,peak,index)=>{
+      if(index)hud.refresh();
+      await animateMapRise(this,hud,a,b,max,peak,index,()=>0,t,shake);
+    });
+    if(trap){
+      run.map={cycle:0};
+      effects.player.ep=Math.round(effects.player.effectiveMaxEp*startEp/100);
+    }
+    const hud=mapHud(this,effects);
     const deckButton=(root,n)=>{
       root.setPosition(106,670);
       const text=this.add.text(0,0,'デッキ  '+n,{fontFamily:GAME_FONT,fontSize:17,color:'#ffefdc',stroke:'#201126',strokeThickness:4}).setOrigin(.5);
@@ -39,6 +50,37 @@ class Preview extends Phaser.Scene {
       return text;
     };
     const max=effects.player.effectiveMaxEp;
+    if(trap){
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.mapImages={walker:'/map-steps.webp',atlas:'/map-cave.png'};
+      svg.setAttribute('viewBox','0 0 1280 720');
+      svg.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:-1';
+      this.game.canvas.before(svg);
+      this.events.once('shutdown',()=>{svg.cancelled=true;svg.remove();});
+      const start={id:'a',type:'start',i:0,total:1,layer:0,feeds:[],cues:[]};
+      const goal={...start,id:'b',type:tile?'trap':'rest',layer:1,route:['b'],hazard:tile?trap.animation:undefined};
+      const before=layout(theme,{tiles:[start,goal],paths:[{from:'a',to:'b',layer:0,road:!tile,hazard:tile?undefined:trap.animation}],
+        byId:{a:start,b:goal},origin:'a',now:0,phase:'move',options:[goal]});
+      const end={...goal,layer:0};
+      const after=layout(theme,{tiles:[end],paths:[],byId:{b:end},origin:'b',now:1,options:[]});
+      mountLandscape(svg,before);
+      svg.displayed=before.view;
+      const stop=trapStop(trap,async pulse=>{
+        shake=pulse;
+        const original=effects.beforeChange();
+        await effects.apply(trap.effect);
+        await showMapChanges(this,hud,effects,effects.changesSince(original,trap.effect),deckButton,false,t);
+      },tile);
+      if(zoom){
+        const draw=stop.draw;
+        stop.draw=(actor,point,...args)=>{
+          svg.setAttribute('viewBox',`${point.x-264} ${point.y-250} 528 297`);
+          draw(actor,point,...args);
+        };
+      }
+      svg.trapStops=[stop];
+      return new Promise(resolve=>transition(svg,before,after,'b',Math.max(.1,t.walkSpeed),t.defocus,()=>resolve(stop.finish())));
+    }
     if(kind==='fade'){
       this.cameras.main.fadeOut(t.fadeMs);
       this.time.delayedCall(t.fadeMs+220,()=>this.cameras.main.fadeIn(180));

@@ -81,7 +81,7 @@ export const MAP_STAGES: Record<number, MapStage> = {
     minimum: 4, streak: 3, battle: 50, event: 25, rest: 15, trap: 10,
     low: 1, high: 7, spread: 1,
     entrances: 2, mode: 'node', gateFrom: 2, gap: 3, together: true, length: 4, subBoss: false, stageEffects: true,
-    sidePool: ['pit', 'mire'], eventPool: ['altar', 'chest'], trapPool: ['mist', 'needle'],
+    sidePool: ['pit', 'mire'], eventPool: ['altar', 'chest'], trapPool: ['mist', 'pool', 'needle'],
     road: 15, safe: true, safeFirst: true, consecutive: false,
     layoutSight: -1, kindSight: -1, gateSight: -1, dangerSight: -1, cueSight: -1, roadSight: -1, revealTrap: false,
   },
@@ -99,11 +99,30 @@ export const MAP_SIDES: Record<string, MapSide> = {
   },
 };
 
-export const MAP_TRAPS: Record<string, { name: Label; effect: MapEffect; message?: Label }> = {
-  mist: { name: { ja: '媚薬の霧', en: 'Aphrodisiac mist' }, effect: { status: 'Aphrodisiac', stacks: 3 },
+export interface MapTrap {
+  name: Label;
+  effect: MapEffect;
+  message?: Label;
+  animation: 'mist' | 'pool' | 'vine' | 'none';
+  holdMs: number;
+  coughDegrees?: number;
+  wetMs?: number;
+  fallMs?: number;
+  sitMs?: number;
+  riseMs?: number;
+  tremor?: number;
+}
+export const MAP_TRAPS: Record<string, MapTrap> = {
+  mist: { name: { ja: '媚毒の霧', en: 'Bewitching mist' }, effect: { status: 'TurnedOn', stacks: 1 },
+    animation: 'mist', holdMs: 1050, coughDegrees: 21,
     message: { ja: '石の隙間から、甘い霧が噴き出した。\n口を覆ったときには、もう指先まで熱い。', en: 'Sweet mist hisses through the cracks. By the time she covers her mouth, even her fingertips are burning.' } },
-  needle: { name: { ja: '刺激の罠', en: 'Stimulation trap' }, effect: { ep: 6 },
-    message: { ja: '踏んだ石が、かちりと沈む。\n足の裏から背筋まで、甘い痺れが駆け抜けた。', en: 'The flagstone clicks underfoot. A sweet tingle races from her soles up her spine.' } },
+  pool: { name: { ja: '媚薬の沼', en: 'Aphrodisiac pool' }, effect: { status: 'Aphrodisiac', stacks: 3 },
+    animation: 'pool', holdMs: 340, wetMs: 850,
+    message: { ja: '浅い水たまりだと思って踏み込んだ途端、腰まで沈み込んだ。\n這い上がっても、肌に絡んだ甘い雫が拭いきれない。', en: 'One step into what looked like a puddle sinks her to the waist. Sweet droplets cling to her skin even on dry ground.' } },
+  // 旧セーブの道とマスが参照する ID は維持する。
+  needle: { name: { ja: '触手の道', en: 'Tentacle path' }, effect: { ep: 6 },
+    animation: 'vine', holdMs: 1150, fallMs: 245, sitMs: 925, riseMs: 770, tremor: 100,
+    message: { ja: '石畳の隙間から伸びた触手が、手足に巻きついた。\n床にへたり込んだ今も、肌の上を何かが這う気がする。', en: 'Tendrils lash around her limbs. Even after she collapses on the stones, she can still feel them crawling over her skin.' } },
 };
 
 export const MAP_EVENTS: Record<string, MapEvent> = {

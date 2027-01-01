@@ -213,11 +213,27 @@ export class MapScene extends Phaser.Scene {
     if(shouldSkipMapBattle(n.kind))resolveTile(this.j);
     // DEBUG_MODE_END
     if(n.kind==='battle'&&this.j.phase==='fight')this.chooseTeam();
-    await this.board.walk(id,edge.trap?()=>this.trap(edge.trap!):undefined);
-    this.effects.timing(T.MapMove);
+    const messages:{text:string;ms:number}[]=[];
+    const stop=(key:string,tile:boolean)=>({
+      trap:MAP_TRAPS[key],tile,
+      apply:async(shake:(value:number)=>void)=>{
+        if(tile)this.effects.timing(T.MapMove);
+        const message={text:'',ms:0};
+        messages.push(message);
+        this.trapShake=shake;
+        try{
+          const trap=MAP_TRAPS[key],result=await this.applyEffect(trap.effect);
+          const title=[localize(trap.name),result].filter(Boolean).join('　');
+          message.text=trap.message?localize(trap.message)+'\n'+title:title;
+          message.ms=trap.message?2600:800;
+        }finally{if(this.trapShake===shake)this.trapShake=undefined;}
+      }
+    });
+    await this.board.walk(id,[...(edge.trap?[stop(edge.trap,false)]:[]),...(n.trap?[stop(n.trap,true)]:[])]);
+    if(!n.trap)this.effects.timing(T.MapMove);
+    for(const {text,ms} of messages)await this.narrate(text,ms);
     if(n.kind==='exit'){await this.returnFromSide(true);return;}
     if(n.kind==='event'&&this.novel(MAP_EVENTS[n.event!].conversation))return;
-    if(n.trap)await this.trap(n.trap);
     if(this.j.phase==='fight')await this.fight();
     else this.stable();
   }
@@ -261,12 +277,7 @@ export class MapScene extends Phaser.Scene {
       relic:change.owned?undefined:effect.relic,status:status&&status.to>status.from?status.id:undefined,
       stacks:status?status.to-status.from:undefined});
   }
-  private async trap(id:string){
-    const trap=MAP_TRAPS[id];
-    const result=await this.applyEffect(trap.effect);
-    const title=[localize(trap.name),result].filter(Boolean).join('　');
-    await this.narrate(trap.message?localize(trap.message)+'\n'+title:title,trap.message?2600:800);
-  }
+  private trapShake?: (value:number)=>void;
   private novel(id?:string){
     if(!id)return false;
     startScreen(this,'DefeatEventScene',{conversationId:id,completion:'map'});
@@ -373,7 +384,7 @@ export class MapScene extends Phaser.Scene {
     const cause={['part:'+part]:1,...(this.j.phase==='calm'?{'source:card':1,'card:rubOneOut':1}:{'source:system':1})};
     voice.beginAction();
     const release=voice.play(peak?'peak':'ep',cause,hit);
-    await animateMapRise(this,hud,start,end,max,peak,index,()=>isControlKeyHeld()?0:voice.peakTiming(hit)?.start??0);
+    await animateMapRise(this,hud,start,end,max,peak,index,()=>isControlKeyHeld()?0:voice.peakTiming(hit)?.start??0,MAP_DISPLAY,this.trapShake);
     release?.();voice.endAction();
   };
 

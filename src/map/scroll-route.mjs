@@ -1,3 +1,4 @@
+import {updateTrapSurface} from './trap-surface.mjs';
 import {curve,along,segment} from './projection.mjs';
 import {pavingTransform} from './stone.mjs';
 import {offset} from './prison-art.mjs';
@@ -43,7 +44,7 @@ export function scrollFrame(paths,before,after,t,steps=scrollSteps(paths,before,
 const edgeId=el=>el.dataset.from+'/'+el.dataset.to;
 const groupBy=(root,cls,key)=>new Map(Array.from(root.querySelectorAll(cls),el=>[key(el),el]));
 const placeId=el=>el.dataset.place;
-export function updateRoad({paths,sign,from,to},pos,depth){
+export function updateRoad({paths,sign,surface,from,to},pos,depth){
   const arc=curve('side',pos[from],pos[to]),line=segment(arc);
   const d=Math.max(0,Math.min(2,depth)),far=Math.min(1,d);
   const w=roadWidth('side',d),sizes=[w+6,w+2,w,w*.19,w*.23];
@@ -52,6 +53,7 @@ export function updateRoad({paths,sign,from,to},pos,depth){
     path.setAttribute('stroke-width',sizes[i]);
   });
   paths[3].setAttribute('stroke-dasharray',w*.24+' '+w*.53);
+  if(surface)updateTrapSurface(surface,arc,mix(1,.55,far));
   if(sign){
     const point=along(arc,mix(.55,.5,far));
     sign.setAttribute('transform',shift({...point,s:mix(1,.55,far)}));
@@ -61,6 +63,22 @@ const depthAlpha=layer=>layer===3?.56:layer===2?.87:1;
 function tint(el,alpha,blur){
   el.style.opacity=alpha;
   el.style.filter=blur>.05?'blur('+blur.toFixed(1)+'px)':'none';
+}
+// Advance to each contact exactly once, even across a large frame jump.
+// The movement clock is frozen while the trap's own clock keeps ticking.
+export function travelClock(duration,stops){
+  let elapsed=0,index=0,stopped=false;
+  return dt=>{
+    const stop=stops[index];
+    if(!stopped)elapsed+=dt;
+    const t=stopped?stop.at:Math.min(stop?.at??1,elapsed*.84/duration);
+    if(stop&&t>=stop.at){
+      elapsed=stop.at*duration/.84;
+      stopped=!stop.advance(stopped?dt:0);
+      if(!stopped)index++;
+    }else if(index)stops[index-1].walk(dt);
+    return t;
+  };
 }
 export function scrollRoute(root,before,after,speed,blur,onEnd,{pageArt,setFocus,mountLandscape}){
   if(root.displayed!==before.view)mountLandscape(root,before);
@@ -90,33 +108,46 @@ export function scrollRoute(root,before,after,speed,blur,onEnd,{pageArt,setFocus
     if(!old)current.insertBefore(el,current.firstChild);
     const {from,to}=el.dataset;
     const l=+(old?.dataset.depth??2),r=+(fresh?.dataset.depth??2);
-    const sign=el.querySelector('g'),added=old&&!sign&&fresh?.querySelector('g')?.cloneNode(true);
+    const sign=el.querySelector('[data-road-sign]');
+    const added=old&&!sign&&fresh?.querySelector('[data-road-sign]')?.cloneNode(true);
     if(added)el.append(added);
-    return {el,from,to,l,r,paths:Array.from(el.children).slice(0,5),sign:sign||added,added,
+    const upcoming=old&&fresh?.querySelector('[data-trap]')?.cloneNode(true);
+    if(upcoming)el.append(upcoming);
+    const surface=upcoming||el.querySelector('[data-trap]');
+    return {el,from,to,l,r,surface,upcoming,paths:Array.from(el.children).slice(0,5),sign:sign||added,added,
       selected:route.includes(to)&&(from===start||route.includes(from)),enter:!old,leave:!fresh};
   });
   const paving=root.querySelector('[data-paving]');
   const planes=Array.from(root.querySelectorAll('[data-scroll]'),el=>({el,d:+el.dataset.scroll,period:+el.dataset.period}));
   const classic=Array.from(root.querySelectorAll('[data-plane]'),el=>({el,d:+el.dataset.plane}));
-  let clock=performance.now(),elapsed=0,midpoint=root.onRoadTrap;
+  const stops=root.trapStops??[];
+  const tileArt=a.get(goal)?.querySelector('[data-trap]');
+  const roadArt=roads.find(r=>r.from===start&&r.to===goal)?.surface;
+  let clock=performance.now(),total=0;
+  const tick=travelClock(steps.duration,stops);
+  let currentStop=0,previousT;
+  const anchorT=stops.map(stop=>gaitAt(steps,stop.at/.84).p);
   function frame(time){
     if(root.cancelled)return;
-    elapsed+=Math.max(0,time-clock)*(typeof speed==='function'?speed():speed);
+    const dt=Math.max(0,time-clock)*(typeof speed==='function'?speed():speed);
     clock=time;
-    const t=Math.min(midpoint?.42:1,elapsed*.84/steps.duration);
-    const stopping=midpoint && t>=.42;
-    if(stopping){
-      const pause=midpoint;
-      midpoint=null;
-      elapsed=.42*steps.duration/.84;
-      requestAnimationFrame(async()=>{
-        if(root.cancelled)return;
-        await pause();
-        clock=performance.now();
-        requestAnimationFrame(frame);
-      });
+    total+=dt;
+    const t=tick(dt);
+    const {pan,pos,actor:p,pose,walk}=scrollFrame(paths,before,after,t,steps);
+    // The road and camera stay still during a reaction, only the actor
+    // and the trap require per-frame updates.
+    if(stops.length){
+      const next=stops.length===2&&t>=.63?1:0;
+      if(next!==currentStop){stops[currentStop].dispose();currentStop=next;}
+      const arc=curve('side',pos[start],pos[goal]);
+      const center=along(arc,anchorT[next]);
+      // The road pool itself stays on the paving throughout the entire walk.
+      if(roadArt&&roadArt.dataset.trap!=='pool')roadArt.style.opacity=1-ease(t/.08);
+      if(tileArt)tileArt.style.opacity=1-ease((t-.63)/.08);
+      stops[next].draw(actor,p,center,pose,t,total,arc,walk);
     }
-    const {pan,pos,actor:p,pose}=scrollFrame(paths,before,after,t,steps);
+    if(t===previousT&&t<1){requestAnimationFrame(frame);return;}
+    previousT=t;
     const approach=ease((t-.17)/.76),arrive=ease((t-.64)/.29);
     const depart=1-ease((t-.1)/.59),walked=1-ease((t-.65)/.35);
     paving?.setAttribute('patternTransform',pavingTransform(before.view.now+pan));
@@ -141,13 +172,18 @@ export function scrollRoute(root,before,after,speed,blur,onEnd,{pageArt,setFocus
     for(const road of roads){
       const {el,from,to,l,r,sign,added,selected,enter,leave}=road;
       updateRoad(road,pos,mix(l,r,pan));
+      if(road.upcoming){
+        road.upcoming.style.opacity=approach;
+        if(sign)sign.style.opacity=1-approach;
+      }
       if(sign&&(added||from===start))sign.style.opacity=added?approach:1-ease((t-.34)/.2);
       const alpha=leave?(to===goal?walked:depart):enter?pan:1;
       // A discarded approach must stay out of focus until it disappears.
       if(leave&&!selected)tint(el,alpha*unselectedOpacity,blur);
       else tint(el,alpha*mix(selected?(l?.87:1):unselectedOpacity,r?.87:1,approach),blur*mix(selected?l*.18:1,r*.18,approach));
     }
-    if(t<1){if(!stopping)requestAnimationFrame(frame);return;}
+    if(t<1){requestAnimationFrame(frame);return;}
+    stops[currentStop]?.dispose();
     // Reassemble in depth order without replacing the background, props or actor.
     for(const [id,el] of b){
       const row=id===goal?target:target.children[3-after.view.byId[id].layer];
