@@ -336,5 +336,10 @@ input[type=range].visual-range:disabled{cursor:default;opacity:.5}
 .map-lab{position:sticky;top:8px;background:#182331;border:1px solid #48536c;padding:12px;border-radius:10px}
 .map-lab>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .map-lab svg{display:block;width:100%;margin-top:10px;border-radius:7px}
+.map-lab .motion-stage{position:relative;aspect-ratio:16/9;margin:10px 0;overflow:hidden;border-radius:7px}
+.map-lab .motion-stage svg{margin:0}
+.motion-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.motion-options button[aria-pressed=true]{background:#ffcf85;color:#251833;border-color:#ffe1ae}
+.motion-options{margin-bottom:8px}
 .map-lab p:last-child{font-size:13px;color:#b7cada}
 @media(max-width:1100px){.map-workspace{display:flex;flex-direction:column-reverse}.map-lab{position:static}}

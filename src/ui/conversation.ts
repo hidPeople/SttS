@@ -63,10 +63,10 @@ export function preloadConversationAssets(scene: Phaser.Scene, conversationIds: 
 /** A modal page sequence; neither the battle nor input callbacks need to know its page count. */
 export class ConversationWindow {
   /** One in-place page without a story ID, BGM change, portrait or scene transition. */
-  static narration(scene: Phaser.Scene, text: ConversationPage['text'], dismissMs?: number) {
+  static narration(scene: Phaser.Scene, text: ConversationPage['text'], dismissMs?: number, speaker: ConversationPage['speaker'] = 'narration') {
     let timer: Phaser.Time.TimerEvent | undefined;
     const dialogue = new ConversationWindow(scene, '', undefined, undefined, undefined, 0, undefined, undefined, false, {
-      text, allowSkip: true,
+      text, speaker, allowSkip: true,
       opened: () => {
         if (dismissMs !== undefined) timer = scene.time.delayedCall(dismissMs, () => {
           if (!dialogue.hidden && !dialogue.log) dialogue.next();
@@ -120,9 +120,9 @@ export class ConversationWindow {
   private hidden = false;
 
   constructor(private scene: Phaser.Scene, readonly id: string, private blocked: () => boolean = () => false, private originalPortrait?: Phaser.GameObjects.Container, private presentation?: ConversationPresentation, initialPage = 0, context?: ConversationContext, initialBgm?: BgmSelection, private keepBackdrop = false,
-    private epilogue?: { text: ConversationPage['text']; opened: () => void; allowSkip?: boolean }) {
+    private epilogue?: { speaker?: ConversationPage['speaker']; text: ConversationPage['text']; opened: () => void; allowSkip?: boolean }) {
     this.previousMusic = BGM.state.id;
-    this.pages = epilogue ? [{ speaker: 'narration', text: epilogue.text }] : selectConversationPages(CONVERSATIONS[id] ?? [], context);
+    this.pages = epilogue ? [{ speaker: epilogue.speaker ?? 'narration', text: epilogue.text }] : selectConversationPages(CONVERSATIONS[id] ?? [], context);
     this.index = Math.max(0, Math.min(this.pages.length - 1, initialPage));
     for (const tone of new Set(this.pages.flatMap(p =>
       p.heartbeat && p.heartbeat.sound !== false ? [p.heartbeat.tone ?? 'sigil' as const] : []))) prepareSe(tone);

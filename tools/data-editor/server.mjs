@@ -1,3 +1,4 @@
+import {serveMapMotion} from './map-motion.mjs';
 import {validateMap} from './map-validation.mjs';
 import {illustrationPrompts} from './illustration-prompts.mjs';
 import {draftPages,changedStarts} from './draft-pages.mjs';
@@ -508,6 +509,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (req.method !== 'GET')
             return json(res, { error: '未対応の操作です。' }, 405);
+        if(await serveMapMotion(root,url,res))return;
         if(await serveStudio(root,url,res))return;
         if(url.pathname==='/data/reactionPlacement.json'){
             res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});

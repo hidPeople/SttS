@@ -2,6 +2,10 @@
 
 [演出比較](../../docs/outputs/map-theatre.html) の試作用。進行と抽選は簡易マップと共通です。
 
+## 道中の罠の試作
+
+[霧・沼・触手の動作比較](../../docs/outputs/map-traps.html) は `node tools/map-simulator/build.mjs --traps` で再生成します。背景・関節・接地はゲームのものを使い、罠の描画と表情の変更は比較ページ内だけに適用します。状態付与や快感値は見本の表示のみです。
+
 ## 既存の部品を使う場合
 
 1. [prison-art.mjs](prison-art.mjs) の `themes` に新しいキーで1件追加します。比較ボタンとテスト対象には自動で追加されます。`stageThemes` でステージ番号と背景を対応させます。現在は第1ステージが A4（cave）、第2ステージが A3（flood）です。A2（gallows）は「城への道」として選べます。本体の舞台は `src/data/map.ts` の `MAP_STAGES` で指定します。編成と進行は第1ステージで共通です。

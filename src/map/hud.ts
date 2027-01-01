@@ -26,6 +26,8 @@ export function mapHud(scene:Phaser.Scene,effects:MapEffects){
   const tooltip=new TipPanel(scene,context).setDepth(6500);
   const hover=new HoverTooltip(scene,()=>tooltip.hide(),()=>tooltip);
   const icons=scene.add.container().setDepth(10);
+  const relicIcons=new Map<string,Phaser.GameObjects.Container>();
+  const statusIcons=new Map<StatusEffect,Phaser.GameObjects.Container>();
   const tip=(icon:Phaser.GameObjects.GameObject,text:()=>string,x:number,y:number)=>{
     hover.bind(icon,()=>{tooltip.show(text());tooltip.place(x,y+22);});
   };
@@ -43,37 +45,43 @@ export function mapHud(scene:Phaser.Scene,effects:MapEffects){
       tooltip.place(hit.x,hit.y+14);
     });
   }
-  const setEp=(v:number,max:number)=>{
+  const setEp=(v:number,max:number,reserve=effects.run.playerEpReserveValue)=>{
     epFill.setScale(v/max,1);
-    epReserveFill.setScale(effects.run.playerEpReserveValue/max,1);
+    epReserveFill.setScale(reserve/max,1);
     ep.setText('EP  '+Math.round(v)+' / '+max);
   };
   // RibbonHud samples the highest fill from its first frame, including construction.
   hpFill.setScale(p.hp/p.maxHp,1);
   setEp(p.ep,p.effectiveMaxEp);
   const ribbon=new RibbonHud(scene,{hpBg,hpFill,epBg,epFill,epReserveFill},true);
+  const setHp=(value:number)=>{
+    hpFill.setScale(value/p.maxHp,1);
+    hpFill.setFillStyle(value<p.maxHp/3?0xd94a56:0x39b769);
+    ribbon.setVitals(value,p.maxHp,0,false,false);
+    hp.setText('HP  '+Math.round(value)+' / '+p.maxHp);
+  };
   const refresh=()=>{
     name.setText(localize(p.definition.name));
-    hpFill.setScale(p.hp/p.maxHp,1);
-    hpFill.setFillStyle(p.hp<p.maxHp/3?0xd94a56:0x39b769);
-    ribbon.setVitals(p.hp,p.maxHp,0,false,false);
-    hp.setText('HP  '+p.hp+' / '+p.maxHp);
+    setHp(p.hp);
     setEp(p.ep,p.effectiveMaxEp);
     icons.removeAll(true);
+    relicIcons.clear();statusIcons.clear();
     hover.refreshVisible();
     const grid=relicGrid(R,I.gap);
     p.relicIds.forEach((id,i)=>{
       const def=RELIC_DEFINITIONS[id],pos=grid.offset(i);
       const {group,icon}=createDataIcon(scene,'Relic',id,def,R.iconSize,{counter:def.counter});
       icons.add(group.setPosition(R.x+pos.x,R.y+pos.y));
+      relicIcons.set(id,group);
       tip(icon,()=>relicTipDescription(def,p.orgasmCount),group.x,group.y);
     });
     [...p.statuses].forEach(([id,stacks],i)=>{
       const {group,icon}=createDataIcon(scene,'Status',id,STATUS_DESCRIPTIONS[id],S.iconSize,{stacks,defeatMark:hasDefeatMark(id,effects.run)});
       icons.add(group.setPosition(S.x+(i%I.statusColumns)*(S.iconSize+I.gap),S.y+Math.floor(i/I.statusColumns)*(S.iconSize+I.statusRowGap)));
+      statusIcons.set(id,group);
       tip(icon,()=>cardTermDescription(id,context().carryBlock,undefined,'player',context().consumptionBonus),group.x,group.y);
     });
   };
   refresh();
-  return {ribbon,refresh,setEp,tooltip,epFill,context,hover,bars};
+  return {ribbon,refresh,setHp,setEp,tooltip,epFill,context,hover,bars,relicIcons,statusIcons};
 }

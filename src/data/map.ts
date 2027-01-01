@@ -99,9 +99,11 @@ export const MAP_SIDES: Record<string, MapSide> = {
   },
 };
 
-export const MAP_TRAPS: Record<string, { name: Label; effect: MapEffect }> = {
-  mist: { name: { ja: '媚薬の霧', en: 'Aphrodisiac mist' }, effect: { status: 'Aphrodisiac', stacks: 3 } },
-  needle: { name: { ja: '刺激の罠', en: 'Stimulation trap' }, effect: { ep: 6 } },
+export const MAP_TRAPS: Record<string, { name: Label; effect: MapEffect; message?: Label }> = {
+  mist: { name: { ja: '媚薬の霧', en: 'Aphrodisiac mist' }, effect: { status: 'Aphrodisiac', stacks: 3 },
+    message: { ja: '石の隙間から、甘い霧が噴き出した。\n口を覆ったときには、もう指先まで熱い。', en: 'Sweet mist hisses through the cracks. By the time she covers her mouth, even her fingertips are burning.' } },
+  needle: { name: { ja: '刺激の罠', en: 'Stimulation trap' }, effect: { ep: 6 },
+    message: { ja: '踏んだ石が、かちりと沈む。\n足の裏から背筋まで、甘い痺れが駆け抜けた。', en: 'The flagstone clicks underfoot. A sweet tingle races from her soles up her spine.' } },
 };
 
 export const MAP_EVENTS: Record<string, MapEvent> = {
@@ -116,12 +118,20 @@ export const MAP_EVENTS: Record<string, MapEvent> = {
 };
 
 export const MAP_REST = {
-  healPercent: 30, epRetainedPercent: 50, purgeEpPercent: 150, purgeChance: 50, removeCards: 2,
-  sleepMessage: { ja: '外の様子を警戒しながら、少しだけ仮眠をとった。', en: 'She took a short nap, keeping an ear out for danger.' },
-  calmMessage: { ja: '安全そうな部屋の隅で、火照った身体を慰めた。', en: 'She soothed her flushed body in a safe corner of the room.' },
+  healPercent: 30, epRetainedPercent: 50, purgeEpPercent: 150, purgePenalty: 10, removeCards: 2,
+  stirMessage: { ja: '{part}を掻き回され、体内の{parasite}が激しく抵抗する。', en: 'As she probes her {part}, the {parasite} inside her fights back fiercely.' },
+  pullSuccess: { ja: '指先に絡みついた{parasite}を、ひと思いに引き抜いた。\nようやく一匹、床に転がり落ちた。', en: 'With one sharp tug she pulls the {parasite} free. It drops to the floor.' },
+  pullFailure: { ja: 'あと少しのところで指が滑った。\n{parasite}はまた身体の奥へと逃げ込んでしまった。', en: 'Her fingers slip just as she almost has it. The {parasite} wriggles back inside.' },
+  pullLimit: { ja: 'イきすぎてもうこれ以上無理っ！！', en: "I've come too many times! I can't take any more!!" },
+  sleepMessage: { ja: '扉の向こうの足音が遠ざかる。\n壁に背を預けたまま、ほんの少しだけ眠った。', en: 'The footsteps beyond the door faded. She dozed for a little while, her back against the wall.' },
+  calmMessage: { ja: '物陰に身を寄せ、火照った身体を慰めた。\n息を整えながら、そっと廊下の様子をうかがう。', en: 'She soothed her flushed body in a sheltered corner. Catching her breath, she peers out into the corridor.' },
 };
 
-export const MAP_DISPLAY = { walkSpeed: 1, defocus: 3, fadeMs: 350, epRiseMs: 440, flashMs: 115 };
+export const MAP_DISPLAY = {
+  walkSpeed: 1, defocus: 3, fadeMs: 350, epRiseMs: 440, flashMs: 115,
+  rewardHoldMs: 650, rewardFlightMs: 440, changeMs: 900,
+  removeHoldMs: 560, removeVanishMs: 420,
+};
 export const MAP_CUES: Record<string, Record<string, number>> = {
   grunt: { sword: 3, banner: 2 }, slime: { aqua: 2, foam: 1 },
   aphrodisiacSlime: { rose: 1, fizz: 2 }, slimeColony: { cluster: 1 },

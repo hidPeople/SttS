@@ -3,6 +3,7 @@ import {numericPolicy} from './field-policy.js';
 // Generic detail forms share the same controls as the dedicated previews.
 // Keep gameplay, probability and audio values out of the visual editor.
 const visualGroups = new Set([
+    'MAP_DISPLAY',
     'BATTLE_ENTRANCE','BATTLE_ACTION_TIMING','BLOCK_PRESENTATION','CARD_ARTWORK','CARD_FRAME','CARD_RARITY_FINISH',
     'CARD_TACTICS_UI','DEFAULT_PORTRAIT_EP_POINTS','DEFAULT_CHARACTER_PLACEMENT','CHARACTER_PORTRAITS',
     'CONVERSATION_THEMES','CONVERSATION_APPEARANCE','NOVEL_AUTO','CONVERSATION_TRANSITIONS','SMOG_LAYERS',

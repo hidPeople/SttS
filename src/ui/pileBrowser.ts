@@ -1,6 +1,5 @@
 import { logical } from '../models/renderResolution';
-import { playSe } from '../platform/soundEffects';
-import { onButtonClick, onPrimaryClick } from './pointerActions';
+import { onBackdropClick, onButtonClick, onPrimaryClick } from './pointerActions';
 import { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y } from './layout';
 import { GAME_FONT } from './fonts';
 import { CrayonPatch, CRAYON_COLORS } from './crayon';
@@ -46,13 +45,16 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
   };
   const ja = SETTINGS_STATE.language === 'ja';
   const navigation = KeyboardNavigation.for(scene);
-  const viewport = new Phaser.Geom.Rectangle(88, 143, 800, 490);
+  const removal = options.removal;
   const columns = 6, rowHeight = 188, scale = 0.74;
-  let ordered = [...cards], scrollY = 0;
+  const viewport = new Phaser.Geom.Rectangle(88, 143, 800, removal ? rowHeight * 2 : 490);
+  const compareCategories = (a: CardInstance, b: CardInstance) => compareCardCategories(a.definition, b.definition);
+  // Never expose the draw order or mutate a live pile.
+  let ordered = [...cards].sort(compareCategories), scrollY = 0;
   const contentHeight = Math.ceil(cards.length / columns) * rowHeight;
   const maxScroll = Math.max(0, contentHeight - viewport.height);
   const shade = scene.add.rectangle(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_WIDTH, SCREEN_HEIGHT, 0x080d16, 0.88).setInteractive();
-  onPrimaryClick(shade, () => { playSe('back'); options.close(); });
+  onBackdropClick(shade, options.close);
   const panel = scene.add.rectangle(640, 360, 1184, 648, 0x171e2a).setStrokeStyle(1, 0x9a8561, 0.85).setInteractive();
   const heading = scene.add.text(88, 67, `${options.title}  /  ${cards.length}`, { fontFamily: GAME_FONT, fontSize: '27px', color: '#f3e6cd', fontStyle: 'bold' });
   const subtitle = scene.add.text(89, 106, options.subtitle, { fontFamily: GAME_FONT, fontSize: '13px', color: '#a4afbf' });
@@ -92,7 +94,6 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
   };
   // Identity follows the original deck entry, even for duplicates and after sorting.
   const selected = new Set<CardInstance>();
-  const removal = options.removal;
   const updateSelection: Array<() => void> = [];
   let refreshConfirm = () => {};
   const render = () => {
@@ -154,11 +155,11 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
     host.add([bg, text]);
     return { bg, text };
   };
-  const sortLabel = scene.add.text(682, 107, ja ? '並び順：標準' : 'ORDER: DEFAULT', { fontFamily: GAME_FONT, fontSize: '11px', color: '#a4afbf' });
+  const categoryLabel = ja ? '並び順：種別' : 'ORDER: CATEGORY';
+  const sortLabel = scene.add.text(682, 107, categoryLabel, { fontFamily: GAME_FONT, fontSize: '11px', color: '#a4afbf' });
   host.add(sortLabel);
   const compareNames = (a: CardInstance, b: CardInstance) =>
     localizeGameText(a.definition.name).localeCompare(localizeGameText(b.definition.name), ja ? 'ja' : 'en');
-  const compareCategories = (a: CardInstance, b: CardInstance) => compareCardCategories(a.definition, b.definition);
   button(725, 84, ja ? 'コスト' : 'Cost', () => {
     ordered = [...cards].sort((a, b) => a.definition.cost - b.definition.cost || compareCategories(a, b));
     sortLabel.setText(ja ? '並び順：コスト' : 'ORDER: COST');
@@ -171,16 +172,34 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
   });
   button(921, 84, ja ? '種別' : 'Category', () => {
     ordered = [...cards].sort(compareCategories);
-    sortLabel.setText(ja ? '並び順：種別' : 'ORDER: CATEGORY');
+    sortLabel.setText(categoryLabel);
     render();
   });
   button(1145, 110, ja ? '閉じる  ×' : 'Close  ×', options.close);
   if (removal) {
-    const { bg, text } = button(535, 215, '', () => {
-      if (selected.size) removal.confirm(cards.flatMap((card, i) => selected.has(card) ? [i] : []));
-    });
+    const line = scene.add.rectangle(viewport.centerX, 539, viewport.width, 1, 0x8794a9, .38);
+    const count = scene.add.text(viewport.left, 562, '', { fontFamily: GAME_FONT, fontSize: 16, color: '#ffcf7e' });
+    const names = scene.add.text(viewport.left, 608, '', { fontFamily: GAME_FONT, fontSize: 21, color: '#fff0db' }).setOrigin(0, .5);
+    const bg = new CrayonPatch(scene, 748, 595, 280, 66, 0x993851, 1, { surface: 'button' })
+      .setStrokeStyle(2, 0xffbdab).setInteractive({ useHandCursor: true });
+    const text = scene.add.text(748, 595, ja ? '削除を確定' : 'Confirm removal', {
+      fontFamily: GAME_FONT, fontSize: 23, fontStyle: 'bold', color: '#fff4ee',
+    }).setOrigin(.5);
+    bg.on('pointerover', () => bg.setHoverColor(0xc54b69));
+    bg.on('pointerout', () => bg.setHoverColor());
+    onButtonClick(bg, () => removal.confirm([...selected].map(card => cards.indexOf(card))), 'confirm', () => selected.size > 0);
+    navigation.register(bg, { group: 'pile-confirm' });
+    host.add([line, count, names, bg, text]);
     refreshConfirm = () => {
-      text.setText((ja ? '選択したカードを削除' : 'Remove selected') + '  ' + selected.size + ' / ' + removal.limit);
+      count.setText((ja ? '削除するカード' : 'Cards to remove') + '   ' + selected.size + ' / ' + removal.limit);
+      const labels = [...selected].map(card => options.localize(card.definition.name));
+      names.setText(labels.length ? labels.join('  /  ') : (ja ? '未選択' : 'None selected'));
+      // Custom rest settings allow up to 24 picks. Keep the footer readable.
+      while (names.width > 600 && labels.length > 1) {
+        labels.pop();
+        names.setText(labels.join('  /  ') + (ja ? '  ほか' + (selected.size - labels.length) + '枚' : '  +' + (selected.size - labels.length)));
+      }
+      names.setScale(Math.min(1, 490 / Math.max(1, names.width))).setAlpha(selected.size ? 1 : .55);
       if (bg.input) bg.input.enabled = selected.size > 0;
       bg.setAlpha(selected.size ? 1 : .45);
       text.setAlpha(selected.size ? 1 : .6);
@@ -221,13 +240,16 @@ export function populatePileBrowser(scene: Phaser.Scene, host: Phaser.GameObject
   navigation.setScopeMove(host, (direction, current, items) => {
     const cards = items.filter(item => item.group === 'pile-card');
     const buttons = items.filter(item => item.group === 'pile-buttons');
+    const confirm = items.find(item => item.group === 'pile-confirm');
     if (!current) return cards[0] ?? buttons[0];
+    if (current === confirm) return direction === 'up' ? cards[cards.length - 1] : buttons[0];
     if (current.group === 'pile-card') {
       const delta = direction === 'left' ? -1 : direction === 'right' ? 1 : direction === 'up' ? -columns : columns;
+      if (confirm && direction === 'down' && cards.indexOf(current) + columns >= cards.length) return confirm;
       return cards[cards.indexOf(current) + delta] ?? buttons[0];
     }
     if (direction === 'down') return cards[0] ?? current;
-    if (direction === 'up') return cards[cards.length - 1] ?? current;
+    if (direction === 'up') return confirm ?? cards[cards.length - 1] ?? current;
     return buttons[(buttons.indexOf(current) + (direction === 'left' ? -1 : 1) + buttons.length) % buttons.length];
   });
   render();

@@ -1,10 +1,10 @@
-import { peakRiseTail } from '../models/peakTiming';
-import { EP_HEART_EFFECT } from '../data/epPresentation';
+import { animateMapRise } from '../map/feedback';
 import Phaser from 'phaser';
 import atlas from '../../assets/image/map/studies/cave.png?url';
 import sheet from '../../assets/sprite/map/steps.webp?inline';
 import { MAP_STAGES, MAP_REST, MAP_SIDES, MAP_EVENTS, MAP_TRAPS, MAP_CUES, MAP_DISPLAY, type MapEffect } from '../data/map';
 import { bodyPartDefaultName } from '../data/bodyParts';
+import { ENEMY_DEFINITIONS } from '../data/enemies';
 import { CARD_DEFINITIONS } from '../data/cards';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
@@ -20,10 +20,12 @@ import { visible } from '../map/graph.mjs';
 import { MapEffects, type Rise } from '../map/effects';
 import { theatre } from '../map/theatre.mjs';
 import { mapHud } from '../map/hud';
+import { showMapChanges } from '../map/feedback';
 import { BGM } from '../platform/bgm';
 import { BattleVoice } from '../platform/battleVoice';
 import { playSe } from '../platform/soundEffects';
-import { populatePileBrowser } from '../ui/pileBrowser';
+import { createPilePreview, populatePileBrowser } from '../ui/pileBrowser';
+import { showRemovedCards } from '../ui/cardMotion';
 import { ConversationWindow } from '../ui/conversation';
 import { preloadConversationGraphite } from '../ui/conversationGraphite';
 import { localizeGameText } from '../models/gameText';
@@ -138,7 +140,9 @@ export class MapScene extends Phaser.Scene {
     const stageName=localize(g.side?MAP_SIDES[g.side].name:this.stage.name);
     this.tools.add(this.label(640,659,stageName+'    '+here(j).d+' / '+g.depth,22));
     if(j.phase==='move'){
-      this.button(this.tools,106,670,164,ui('デッキ','Deck')+'  '+run.deckIds.length,()=>this.deck(false));
+      const deck=this.add.container();
+      this.tools.add(deck);
+      this.deckButton(deck,run.deckIds.length);
       this.button(this.tools,1080,670,128,ui('現在地','Center'),()=>this.board.survey.close());
       this.button(this.tools,1200,670,104,ui('全体図','Map'),()=>this.overview());
       this.tools.add(this.label(640,692,ui('行き先を選択  ·  左右ドラッグで見渡す','Choose a path  ·  Drag to look around'),15));
@@ -236,10 +240,32 @@ export class MapScene extends Phaser.Scene {
     await this.delay(ms);
     startScreen(this,'BattleScene',{openingConversation});
   }
+  private deckButton(root:Group,count:number){
+    root.setPosition(106,670);
+    const {bg,text}=this.button(root,0,0,164,ui('デッキ','Deck')+'  '+count,()=>this.deck(false));
+    if(this.busy)bg.disableInteractive();
+    return text;
+  }
+  private async feedback(before:ReturnType<MapEffects['beforeChange']>,effect:MapEffect={},sleep=false){
+    const change=this.effects.changesSince(before,effect);
+    await showMapChanges(this,this.hud,this.effects,change,(root,count)=>this.deckButton(root,count),sleep);
+    return change;
+  }
+  private async applyEffect(effect:MapEffect){
+    const before=this.effects.beforeChange();
+    await this.effects.apply(effect);
+    const change=await this.feedback(before,effect);
+    // Descriptions before a choice show nominal values. After it, report the actual result.
+    const status=change.statuses.find(s=>s.id===effect.status);
+    return effectText({...effect,heal:change.hp>0?change.hp:undefined,
+      relic:change.owned?undefined:effect.relic,status:status&&status.to>status.from?status.id:undefined,
+      stacks:status?status.to-status.from:undefined});
+  }
   private async trap(id:string){
     const trap=MAP_TRAPS[id];
-    await this.effects.apply(trap.effect);this.hud.refresh();
-    await this.narrate(localize(trap.name)+'   '+effectText(trap.effect),800);
+    const result=await this.applyEffect(trap.effect);
+    const title=[localize(trap.name),result].filter(Boolean).join('　');
+    await this.narrate(trap.message?localize(trap.message)+'\n'+title:title,trap.message?2600:800);
   }
   private novel(id?:string){
     if(!id)return false;
@@ -251,7 +277,7 @@ export class MapScene extends Phaser.Scene {
     this.choices(localize(event.name),event.choices.map(o=>[
       localize(o.name)+'   '+effectText(o.effect),async()=>{
         this.lock();
-        await this.effects.apply(o.effect);
+        await this.applyEffect(o.effect);
         this.effects.timing(T.MapEventEnd);
         if(o.battle)this.j.phase='fight';else resolveTile(this.j);
         if(!this.novel(o.conversation))await this.resumeMap();
@@ -265,19 +291,19 @@ export class MapScene extends Phaser.Scene {
       [ui('脇道に入る','Enter')+'   '+mods,()=>{gate(this.j,true);this.effects.timing(T.MapSideEnter);this.stable();}],
       [opt?localize(opt.name)+'   '+effectText(opt.effect):ui('通り過ぎる','Pass by'),async()=>{
         this.lock();gate(this.j,false);
-        if(opt)await this.effects.apply(opt.effect);
+        if(opt)await this.applyEffect(opt.effect);
         if(!this.novel(opt?.conversation))this.stable();
       }],
     ],ui('踏破報酬  ','Reward  ')+effectText(side.reward));
   }
   private async returnFromSide(won:boolean){
     const side=MAP_SIDES[this.j.key];
-    if(won)await this.effects.apply(side.reward);
+    const result=won?await this.applyEffect(side.reward):'';
     leaveSide(this.j);
     this.effects.timing(T.MapSideExit);
     this.board.show();
     this.hud.refresh();
-    this.message(won?ui('脇道を踏破した。  ','Side path cleared.  ')+effectText(side.reward):ui('脇道の入口で目を覚ました。','She woke up at the entrance.'),()=>this.stable());
+    this.message(won?ui('狭い通路を抜けると、見覚えのある分かれ道に出た。','She emerges at a familiar fork. She made it through the side path.')+(result?'\n'+result:''):ui('脇道の入口で目を覚ました。頬に触れる石が冷たい。\n身体に残る痛みが、さっきの出来事を思い出させる。','The cold stone wakes her at the side path entrance. The ache in her body brings it all back.'),()=>this.stable());
   }
 
   private finishRest(){
@@ -290,16 +316,37 @@ export class MapScene extends Phaser.Scene {
     const done:Choice=[ui('休憩を終える','Finish'),()=>this.finishRest()];
     const calm:Choice=[ui('身体を鎮める','Calm down')+'    '+ui('絶頂するまで','Until climax'),async()=>{
       this.lock();this.j.phase='calm';
-      await f.calm();this.hud.refresh();
+      const before=f.beforeChange();
+      await f.calm();await this.feedback(before);
       this.message(localize(c.calmMessage),()=>f.canCalm?this.stable():this.finishRest());
     },f.canCalm];
+    const describe=(id:NonNullable<Journey['purgeTarget']>,text:LocalizedText)=>{
+      const kind=id.split('_')[1],enemy=ENEMY_DEFINITIONS[kind[0].toLowerCase()+kind.slice(1)];
+      return localize(text).replace(/\{parasite\}/g,localize((enemy??STATUS_DESCRIPTIONS[id]).name))
+        .replace(/\{part\}/g,localize(bodyPartDefaultName(id.startsWith('InfestedV')?'V':'A')));
+    };
+    const target=this.j.purgeTarget;
+    if(target){
+      const title=ui('引き抜く　絶頂','Pull out　Climaxes ')+f.restClimaxes+ui('回　成功率 ','　Chance ')+f.pullChance+'%';
+      this.choices(ui('異物を掻き出す','Remove a parasite'),[[title,async()=>{
+        this.lock();
+        const before=f.beforeChange(),ok=f.pull();
+        await this.feedback(before);
+        this.message(describe(target,ok?c.pullSuccess:c.pullFailure),
+          ()=>f.canPurge('V')||f.canPurge('A')?this.stable():this.finishRest());
+      }],done],localize(STATUS_DESCRIPTIONS[target].name));
+      return;
+    }
     const purge=(part:'V'|'A'):Choice=>[
-      localize(bodyPartDefaultName(part))+'    '+ui('快感値','EP')+' +'+f.purgeCost+'    '+c.purgeChance+'%',
+      localize(bodyPartDefaultName(part))+'    '+ui('快感値','EP')+' +'+f.purgeCost,
       async()=>{
         this.lock();this.j.phase='purge';
-        const ok=await f.purge(part);this.hud.refresh();
-        this.message(ok?ui('異物を一つ掻き出した。','Removed one parasite.'):ui('異物を取り出せなかった。','Failed to remove a parasite.'),
-          ()=>f.canPurge('V')||f.canPurge('A')?this.stable():this.finishRest());
+        const before=f.beforeChange();
+        const previousChance=f.pullChance;
+        if(!await f.stir(part,id=>this.narrate(describe(id,c.stirMessage))))return;
+        await this.feedback(before);
+        if(previousChance>0&&!f.pullChance&&!await this.narrate(localize(c.pullLimit),undefined,'quote'))return;
+        this.stable();
       },f.canPurge(part)];
     const parts=()=>{
       this.back=this.j.phase==='purge'?undefined:()=>this.rest();
@@ -308,42 +355,26 @@ export class MapScene extends Phaser.Scene {
     if(this.j.phase==='calm')this.choices(ui('身体を鎮める','Calm down'),[calm,done]);
     else if(this.j.phase==='purge')parts();
     else this.choices(ui('休憩','Rest'),[
-      [ui('休む','Sleep')+'     HP +'+c.healPercent+'%    '+ui('快感値・下限','EP & floor')+' ×'+c.epRetainedPercent+'%',()=>{
-        this.lock();f.sleep();this.hud.refresh();
+      [ui('休む','Sleep')+'     HP +'+c.healPercent+'%    '+ui('快感値・下限','EP & floor')+' ×'+c.epRetainedPercent+'%',async()=>{
+        this.lock();
+        const before=f.beforeChange();
+        f.sleep();await this.feedback(before,{heal:c.healPercent},true);
         this.message(localize(c.sleepMessage),()=>this.finishRest());
       }],calm,
-      [ui('異物を掻き出す','Remove a parasite')+'    '+ui('快感値','EP')+' +'+f.purgeCost+'   '+c.purgeChance+'%',parts,f.canPurge('V')||f.canPurge('A')],
+      [ui('異物を掻き出す','Remove a parasite'),parts,f.canPurge('V')||f.canPurge('A')],
       [ui('持ち物を整理する    最大','Remove up to ')+c.removeCards+ui('枚削除',' cards'),()=>this.deck(true),run.deckIds.length>1],
-    ],ui('行動を一つ選択','Choose one activity'));
+    ],ui('次の見回りまで、できることは一つだけ。','Time for one activity before the next patrol.'));
   }
 
   private delay(ms:number):Promise<void>{return new Promise(resolve=>this.time.delayedCall(ms,()=>resolve()));}
   private rise:Rise=async(start,end,max,part,peak,index)=>{
     const voice=this.voice,hit=Symbol(),hud=this.hud;
+    if(index)hud.refresh();
     const cause={['part:'+part]:1,...(this.j.phase==='calm'?{'source:card':1,'card:rubOneOut':1}:{'source:system':1})};
     voice.beginAction();
     const release=voice.play(peak?'peak':'ep',cause,hit);
-    const duration=MAP_DISPLAY.epRiseMs/(index?2:1);
-    const value=this.label(280,79,'+'+(end-start),23).setColor('#ff9dc7').setDepth(40);
-    const tween=(ms:number,update:(t:number)=>void)=>new Promise<void>(resolve=>this.tweens.addCounter({
-      from:0,to:1,duration:ms,onUpdate:t=>update(t.getValue()??0),onComplete:()=>resolve()
-    }));
-    const fill=(t:number)=>hud.setEp(start+(end-start)*t,max);
-    if(peak){
-      await tween(duration/2,t=>{fill(t/2);hud.ribbon.peakRise(t,'head');});
-      const untilCore=isControlKeyHeld()?0:voice.peakTiming(hit)?.start??0;
-      const tail=peakRiseTail(duration/2,untilCore,EP_HEART_EFFECT.travelDuration);
-      await tween(tail.duration,t=>{fill((1+tail.ease(t))/2);hud.ribbon.peakRise(t,tail);});
-      hud.epFill.setFillStyle(0xffd1ea);
-      for(let i=0;i<Math.max(1,4-index);i++){
-        hud.ribbon.beginFlash('normal');
-        await tween(MAP_DISPLAY.flashMs*2,t=>hud.epFill.setAlpha(.3+.7*Math.abs(2*t-1)));
-      }
-      hud.epFill.setFillStyle(0xf14694).setAlpha(1);
-      hud.ribbon.peakRise(0);
-    }else await tween(duration,t=>{fill(t);hud.ribbon.damageRise(t,end-start);});
-    value.destroy();release?.();voice.endAction();
-    this.time.delayedCall(0,()=>hud.refresh());
+    await animateMapRise(this,hud,start,end,max,peak,index,()=>isControlKeyHeld()?0:voice.peakTiming(hit)?.start??0);
+    release?.();voice.endAction();
   };
 
   private label(x:number,y:number,s:string,size=18){
@@ -354,13 +385,13 @@ export class MapScene extends Phaser.Scene {
     const text=this.label(x,y,title,17);
     if(text.width>width-18)text.setScale((width-18)/text.width);
     root.add([bg,text]);
-    if(!enabled){bg.setAlpha(.42);text.setAlpha(.5);return bg;}
+    if(!enabled){bg.setAlpha(.42);text.setAlpha(.5);return {bg,text};}
     bg.setInteractive({useHandCursor:true});
     bg.on('pointerover',()=>bg.setHoverColor(CRAYON_COLORS.hover));
     bg.on('pointerout',()=>bg.setHoverColor());
     onButtonClick(bg,()=>action(),'confirm',()=>!this.busy&&(!this.modalOverlay.visible||root===this.modalOverlay));
     KeyboardNavigation.for(this).register(bg);
-    return bg;
+    return {bg,text};
   }
   private box(root:Group,w:number,h:number,title:string){
     root.removeAll(true);
@@ -374,10 +405,10 @@ export class MapScene extends Phaser.Scene {
     if(caption)this.panel.add(this.label(640,431-h/2,caption,16));
     options.forEach(([name,action,enabled],i)=>this.button(this.panel,640,478-h/2+i*54,490,name,action,enabled));
   }
-  private async narrate(text:string,dismissMs?:number){
+  private async narrate(text:string,dismissMs?:number,speaker?:'quote'){
     this.lock();
     this.dialogue=true;
-    const completed=await ConversationWindow.narration(this,text,dismissMs);
+    const completed=await ConversationWindow.narration(this,text,dismissMs,speaker);
     if(completed)this.dialogue=false;
     return completed;
   }
@@ -398,12 +429,14 @@ export class MapScene extends Phaser.Scene {
     this.back=()=>{close();this.stable(false);};
     const tip=this.hud.tooltip;
     let owner:Group|undefined;
-    populatePileBrowser(this,this.panel,run.deckIds.map((id,index)=>({uid:'deck-'+index,definition:CARD_DEFINITIONS[id]})),{
+    const cards=run.deckIds.map((id,index)=>({uid:'deck-'+index,definition:CARD_DEFINITIONS[id]}));
+    const displayText=(text:LocalizedText)=>localizeGameText(text,undefined,undefined,context().consumptionBonus);
+    populatePileBrowser(this,this.panel,cards,{
       title:edit?ui('持ち物を整理する','Organize deck'):ui('デッキ','Deck'),
       subtitle:edit?ui('削除するカードを選択してください。もう一度選ぶと解除します。','Select cards to remove. Select again to deselect.'):
         ui('所持カード一覧・表示順はドロー順とは異なります','All cards · display order is not draw order'),
       close:this.back,
-      localize:text=>localizeGameText(text,undefined,undefined,context().consumptionBonus),
+      localize:displayText,
       hover:this.hud.hover,
       tips:view=>({
         enabled:()=>!this.modalOverlay.visible,
@@ -416,7 +449,12 @@ export class MapScene extends Phaser.Scene {
         },
       }),
       removal:edit?{limit,confirm:indices=>{
-        if(this.effects.remove(indices)){close();this.finishRest();}
+        if(this.busy||!this.effects.remove(indices))return;
+        close();
+        this.lock();
+        this.panel.add(this.add.rectangle(640,360,1280,720,0x080d16,.88).setInteractive());
+        const views=indices.map(i=>createPilePreview(this,cards[i].definition,640,360,1,displayText));
+        showRemovedCards(this,views,()=>this.finishRest(),MAP_DISPLAY);
       }}:undefined,
     });
   }

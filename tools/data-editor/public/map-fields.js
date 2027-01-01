@@ -1,7 +1,7 @@
 import {literal} from './sprite-values.js';
 import {child} from './conversation-fields.js';
 export const mapTitles={
-  MAP_STAGES:'階層・道・危険度',MAP_SIDES:'脇道と踏破報酬',MAP_TRAPS:'罠の効果',MAP_EVENTS:'イベント・選択肢',MAP_REST:'休憩の効果と文章',MAP_DISPLAY:'移動・ゲージの演出',MAP_CUES:'敵ごとの痕跡',
+  MAP_STAGES:'階層・道・危険度',MAP_SIDES:'脇道と踏破報酬',MAP_TRAPS:'罠の効果',MAP_EVENTS:'イベント・選択肢',MAP_REST:'休憩の効果と文章',MAP_DISPLAY:'移動・ゲージ・獲得の演出',MAP_CUES:'敵ごとの痕跡',
 };
 export const mapLabels={
   name:'名前',theme:'舞台（cave 石牢の洞穴 / gallows 城への道 / flood 水牢）',boss:'ボスの編成',sideBoss:'脇道ボスの編成',bossRewards:'ボス勝利で通常報酬を出す',next:'次の階層（省略でクリア）',
@@ -15,9 +15,12 @@ export const mapLabels={
   cueSight:'敵の痕跡の表示距離',roadSight:'道中の罠の表示距離',revealTrap:'罠の名前を開示',
   offset:'危険度補正',reward:'踏破報酬',decline:'入らない場合の選択肢',effect:'効果',choices:'選択肢',conversation:'会話イベント',
   card:'獲得カード',relic:'獲得レリック',hp:'HP',heal:'HP回復量',ep:'快感値加算',stacks:'付与数',healPercent:'最大HPからの回復率（%）',
-  epRetainedPercent:'現在値・下限の残存率（%）',purgeEpPercent:'排出時の最大EP比（%）',purgeChance:'排出成功率（%）',removeCards:'削除枚数上限',
+  epRetainedPercent:'現在値・下限の残存率（%）',purgeEpPercent:'排出時の最大EP比（%）',purgePenalty:'休憩中の絶頂1回ごとの成功率低下（ポイント）',removeCards:'削除枚数上限',
+  message:'罠を受けた後の文章',stirMessage:'抵抗の描写（{part}＝部位、{parasite}＝寄生元）',pullSuccess:'引き抜き成功（{parasite}＝寄生元）',pullFailure:'引き抜き失敗（{parasite}＝寄生元）',pullLimit:'成功率0%の台詞',
+  removeHoldMs:'削除前の中央表示（ms）',removeVanishMs:'カードの消滅（ms）',
   sleepMessage:'仮眠後の文章',calmMessage:'鎮静後の文章',walkSpeed:'歩行速度（倍）',defocus:'ぼかし（px）',fadeMs:'戦闘への暗転（ms）',
   epRiseMs:'快感値の上昇（ms）',flashMs:'点滅の半周期（ms）',sword:'直剣',banner:'布巻き剣',aqua:'水色の染み',foam:'水色の泡',
+  rewardHoldMs:'カード・レリックの中央表示（ms）',rewardFlightMs:'デッキ・所持欄への移動（ms）',changeMs:'回復・状態変化の表示（ms）',
   rose:'桃色の染み',fizz:'桃色の泡',cluster:'群生の泡溜まり',
 };
 export function mapRange(key,group){

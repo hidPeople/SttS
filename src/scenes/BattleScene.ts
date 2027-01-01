@@ -102,7 +102,7 @@ import { cardDescriptionLines, cardTermDescription, statusTipDescription, type C
 import { bindCardTermHover } from '../ui/cardTermHover';
 import { renderCardText } from '../ui/cardText';
 import { CARD_WIDTH, CARD_HEIGHT, createCardShell, fitCardName } from '../ui/cardPresentation';
-import { HAND_REST_Y, handPose, flyCard, cardBurst } from '../ui/cardMotion';
+import { HAND_REST_Y, handPose, flyCard, cardBurst, vanishCard } from '../ui/cardMotion';
 import { createPilePreview, populatePileBrowser } from '../ui/pileBrowser';
 import { HoverTooltip } from '../ui/hoverTooltip';
 import { setPunctuationAwareWordWrap, TOOLTIP_LAYOUT } from '../ui/textLayout';
@@ -2089,18 +2089,9 @@ export class BattleScene extends Phaser.Scene {
       onButtonClick(label, open, 'menu');
       KeyboardNavigation.for(this).register(label, { group: 'piles' });
     };
-    bind(this.deckPileText, () => this.showPileOverlay('Deck', this.sortedDrawPileForDisplay()));
+    bind(this.deckPileText, () => this.showPileOverlay('Deck', this.deck.drawPile));
     bind(this.discardPileText, () => this.showPileOverlay('Discard', this.deck.discardPile));
     bind(this.exhaustedPileText, () => this.showPileOverlay('Exhausted', this.deck.exhaustedPile));
-  }
-
-  private sortedDrawPileForDisplay(): CardInstance[] {
-    return [...this.deck.drawPile].sort((a, b) => this.cardUidOrder(a.uid) - this.cardUidOrder(b.uid));
-  }
-
-  private cardUidOrder(uid: string): number {
-    const value = Number(uid.split('-').pop());
-    return Number.isFinite(value) ? value : 0;
   }
 
   private showPileOverlay(titleText: 'Deck' | 'Discard' | 'Exhausted', cards: CardInstance[]): void {
@@ -5314,11 +5305,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private animateCardVanish(cardView: Phaser.GameObjects.Container, onComplete: () => void, soundOnRemoval = true, baseScale = 1): void {
-    if (soundOnRemoval) playSe('vanish');
-    this.tweens.killTweensOf(cardView);
-    cardView.setDepth(2100);
-    cardBurst(this, cardView.x, cardView.y - 20, 0xe5beed);
-    this.tweens.add({targets:cardView,y:cardView.y-44,alpha:0,scaleX:baseScale*0.65,scaleY:baseScale*1.12,duration:420,ease:'Cubic.easeIn',onComplete});
+    vanishCard(this, cardView, onComplete, soundOnRemoval, baseScale);
   }
 
   private markCardExiting(cardUid: string): void {

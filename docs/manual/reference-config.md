@@ -974,8 +974,20 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>healPercent</code> | 必須 | <code>number</code> |  |
 | <code>epRetainedPercent</code> | 必須 | <code>number</code> |  |
 | <code>purgeEpPercent</code> | 必須 | <code>number</code> |  |
-| <code>purgeChance</code> | 必須 | <code>number</code> |  |
+| <code>purgePenalty</code> | 必須 | <code>number</code> |  |
 | <code>removeCards</code> | 必須 | <code>number</code> |  |
+| <code>stirMessage</code> | 必須 | <code>{ ja: string; en: string; }</code> |  |
+| <code>stirMessage.ja</code> | 親を設定時必須 | <code>string</code> |  |
+| <code>stirMessage.en</code> | 親を設定時必須 | <code>string</code> |  |
+| <code>pullSuccess</code> | 必須 | <code>{ ja: string; en: string; }</code> |  |
+| <code>pullSuccess.ja</code> | 親を設定時必須 | <code>string</code> |  |
+| <code>pullSuccess.en</code> | 親を設定時必須 | <code>string</code> |  |
+| <code>pullFailure</code> | 必須 | <code>{ ja: string; en: string; }</code> |  |
+| <code>pullFailure.ja</code> | 親を設定時必須 | <code>string</code> |  |
+| <code>pullFailure.en</code> | 親を設定時必須 | <code>string</code> |  |
+| <code>pullLimit</code> | 必須 | <code>{ ja: string; en: string; }</code> |  |
+| <code>pullLimit.ja</code> | 親を設定時必須 | <code>string</code> |  |
+| <code>pullLimit.en</code> | 親を設定時必須 | <code>string</code> |  |
 | <code>sleepMessage</code> | 必須 | <code>{ ja: string; en: string; }</code> |  |
 | <code>sleepMessage.ja</code> | 親を設定時必須 | <code>string</code> |  |
 | <code>sleepMessage.en</code> | 親を設定時必須 | <code>string</code> |  |
@@ -992,6 +1004,11 @@ src/dataの公開設定を列挙します。登録データの本文・現在値
 | <code>fadeMs</code> | 必須 | <code>number</code> |  |
 | <code>epRiseMs</code> | 必須 | <code>number</code> |  |
 | <code>flashMs</code> | 必須 | <code>number</code> |  |
+| <code>rewardHoldMs</code> | 必須 | <code>number</code> |  |
+| <code>rewardFlightMs</code> | 必須 | <code>number</code> |  |
+| <code>changeMs</code> | 必須 | <code>number</code> |  |
+| <code>removeHoldMs</code> | 必須 | <code>number</code> |  |
+| <code>removeVanishMs</code> | 必須 | <code>number</code> |  |
 
 ### MAP_CUES
 

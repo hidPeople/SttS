@@ -79,6 +79,44 @@ test('map: sleep rounds the heal up and halves both EP values, removal uses deck
   assert.equal(f.remove([2,1]),true);
   assert.deepEqual(run.deckIds,['a','c']);
 });
+test('map: feedback counts new cards by copy, reports only effective healing and does not award an owned relic twice',async()=>{
+  const run=fresh(),f=new MapEffects(run);
+  f.player.hp=f.player.maxHp-2;
+  const reward={heal:8,card:'crescentSlash',relic:'extremeYoga',status:'Aphrodisiac',stacks:3};
+  const before=f.beforeChange();
+  await f.apply(reward);
+  const result=f.changesSince(before,reward);
+  assert.equal(result.hp,2);
+  assert.equal(result.full,false);
+  assert.equal(result.deck,run.deckIds.length-1);
+  assert.deepEqual(result.cards,[reward.card]);
+  assert.deepEqual(result.relics,[reward.relic]);
+  assert.equal(result.owned,undefined);
+  assert.deepEqual(result.statuses,[{id:reward.status,from:0,to:3}]);
+  const again=f.beforeChange();
+  await f.apply(reward);
+  const repeat=f.changesSince(again,reward);
+  assert.equal(repeat.hp,0);
+  assert.equal(repeat.full,true);
+  assert.deepEqual(repeat.cards,[reward.card]);
+  assert.deepEqual(repeat.relics,[]);
+  assert.equal(repeat.owned,reward.relic);
+  assert.deepEqual(repeat.statuses,[{id:reward.status,from:3,to:3}]);
+  assert.equal(run.relicIds.filter(id=>id===reward.relic).length,1);
+});
+test('map: rest recovers both gauges and identifies the exact stack removed',async()=>{
+  const run=fresh();
+  Object.assign(run,{playerHp:1,playerEp:9,playerEpReserveValue:7});
+  const f=new MapEffects(run),before=f.beforeChange();
+  f.sleep();
+  const delta=f.changesSince(before);
+  assert.deepEqual([delta.hp,delta.ep,delta.floor],[f.player.hp-1,-5,-4]);
+  await f.apply({status:'InfestedV_Slime',stacks:2});
+  const infested=f.beforeChange();
+  await f.stir('V',async()=>true);
+  f.pull(()=>0);
+  assert.deepEqual(f.changesSince(infested).statuses.find(s=>s.id==='InfestedV_Slime'),{id:'InfestedV_Slime',from:2,to:1});
+});
 test('map: calm uses the exact gap, removes TurnedOn and carries Aftershocks into the next scene',async()=>{
   const run=fresh(),rises=[];
   const f=new MapEffects(run,async(...args)=>{rises.push(args)});
@@ -91,26 +129,37 @@ test('map: calm uses the exact gap, removes TurnedOn and carries Aftershocks int
   assert.equal(f.player.hasStatus('TurnedOn'),false);
   assert.ok(new MapEffects(restore(run)).player.hasStatus('Aftershocks'));
 });
-test('map: V and A removal roll independently after the full charge and stop at a chain, HP never reaches zero',async()=>{
+test('map: stir before pulling, odds use post-charge count, even at zero percent',async()=>{
   const run=fresh();run.playerHp=1;
   const f=new MapEffects(run);
   await f.apply({status:'InfestedV_Slime',stacks:2});
   await f.apply({status:'InfestedA_Slime',stacks:2});
   const cost=Math.ceil(f.player.effectiveMaxEp*1.5);
   assert.equal(f.purgeCost,cost);
-  assert.equal(await f.purge('V',()=>0.49),true);
+  assert.equal(await f.stir('V',async id=>{assert.equal(id,'InfestedV_Slime');return false;}),false);
+  assert.equal(run.playerOrgasmCount,0);
+  assert.ok(await f.stir('V',async()=>true));
+  assert.equal(f.pullChance,90);
+  assert.equal(f.canPurge('A'),false);
+  assert.equal(f.pull(()=>0.49),true);
+  assert.equal(f.pull(()=>0),false);
   assert.equal(f.player.statuses.get('InfestedV_Slime'),1);
-  assert.equal(await f.purge('A',()=>0.5),false);
+  assert.ok(await f.stir('A',async()=>true));
+  assert.equal(f.pull(()=>.9999),false);
   assert.equal(f.player.statuses.get('InfestedA_Slime'),2);
   assert.equal(run.playerEpDamageByPart.A,cost);
   await f.apply({ep:cost*4});
   assert.ok(run.map.cycle>=5);
-  assert.equal(f.canPurge('V'),false);
-  assert.equal(f.canPurge('A'),false);
+  assert.ok(f.pullChance>0);
+  run.map.restClimaxes=9;
+  assert.ok(await f.stir('A',async()=>true));
+  assert.equal(f.pullChance,0);
+  assert.equal(f.pull(()=>0),false);
+  assert.ok(f.canPurge('A'));
   assert.equal(run.playerHp,1);
 });
 
-test('map: a repeatable rest choice stays locked after reload, and the final encounter never acquires a number',()=>{
+test('map: a repeatable rest choice stays locked after reload, and the final encounter never acquires a number',async()=>{
   const run=fresh(),j=run.map;
   while(here(j).d<j.graphs.main.depth-1){
     resolveTile(j);
@@ -124,7 +173,20 @@ test('map: a repeatable rest choice stays locked after reload, and the final enc
     assert.equal(after.phase,phase);
     assert.throws(()=>advance(after,here(after).edges[0].to));
   }
-  resolveTile(j);advance(j,here(j).edges[0].to);
+  const f=new MapEffects(run);
+  f.player.orgasmCount=100;
+  await f.apply({status:'InfestedA_Slime',stacks:2});
+  assert.ok(await f.stir('A',async()=>true));
+  const saved=restore(run),again=new MapEffects(saved);
+  assert.equal(again.restClimaxes,1);
+  assert.equal(again.pullChance,90);
+  assert.equal(saved.map.purgeTarget,'InfestedA_Slime');
+  assert.equal(again.pull(()=>.9),false);
+  assert.equal(again.player.orgasmCount,101);
+  resolveTile(j);
+  assert.equal(f.restClimaxes,0);
+  assert.equal(j.purgeTarget,undefined);
+  advance(j,here(j).edges[0].to);
   j.phase='battle';
   try {
     restoreRunState(run);

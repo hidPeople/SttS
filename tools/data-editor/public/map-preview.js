@@ -4,6 +4,82 @@ import {encounters} from '/shared/forecast.mjs';
 import {layout,mountLandscape,setFocus,transition} from '/shared/stage.mjs';
 import {mapData,encounterData} from './map-fields.js';
 
+let lastKind='card';
+function installFeedback(root,canvas,nav,hint,read,element,button){
+  const controls=element('div'),bar=element('div'),msg=element('span');
+  const stageControls=root.firstElementChild;
+  const frame=element('iframe'),count=element('select'),amount=element('label','削除枚数 ');
+  const choices={card:'カード獲得',relic:'レリック獲得',remove:'カード削除',heal:'HP回復',full:'HP満タン',
+    sleep:'休む',status:'状態付与',peak:'快感値・点滅',fade:'戦闘へ暗転',walk:'移動・ぼかし'};
+  const buttons={};
+  const reset=root.refresh;
+  let ready=false,timer,previous=read().MAP_DISPLAY;
+  const loading=setTimeout(()=>{
+    if(!ready)msg.textContent='読み込めません。編集ツールを再起動し、このページを開き直してください。';
+  },30000);
+  canvas.classList.add('motion-stage');
+  frame.title='マップ演出の再生';
+  controls.className='motion-options';
+  function play(){
+    clearTimeout(timer);
+    const walk=lastKind==='walk';
+    const display=previous;
+    for(const [key,b] of Object.entries(buttons))b.setAttribute('aria-pressed',String(key===lastKind));
+    amount.hidden=lastKind!=='remove';
+    stageControls.style.display=nav.style.display=walk?'':'none';
+    frame.hidden=walk;
+    hint.textContent=walk?'行き先にカーソルを合わせてぼかしを確認し、クリックで移動します。':
+      '本体の描画処理を使用。数値の変更で自動再生します。音声とボイス待ちは省略します。';
+    if(walk){reset(previous);msg.textContent='';return;}
+    if(!ready){msg.textContent='演出を読み込み中…';return;}
+    frame.contentWindow.postMessage({type:'play',kind:lastKind,display,count:Number(count.value)},location.origin);
+    const duration=({card:display.rewardHoldMs+display.rewardFlightMs,relic:display.rewardHoldMs+display.rewardFlightMs,
+      remove:display.removeHoldMs+display.removeVanishMs,peak:display.epRiseMs+8*display.flashMs,fade:display.fadeMs})[lastKind]??display.changeMs;
+    msg.textContent=(lastKind==='remove'?'1枚目 ':'')+(duration/1000).toFixed(2)+' 秒'+(lastKind==='remove'&&display.removeVanishMs?' ＋ 残光':'');
+  }
+  for(const [key,name] of Object.entries(choices)){
+    const b=buttons[key]=button(name,()=>{lastKind=key;play();});
+    controls.append(b);
+  }
+  const max=Math.min(24,Math.max(1,read().MAP_REST.removeCards));
+  for(let i=1;i<=max;i++)count.add(new Option(i+' 枚',i));
+  count.value=String(Math.min(2,max));count.onchange=play;
+  amount.append(count);
+  bar.append(button('↻ 再生',play),amount,msg);
+  root.prepend(controls);canvas.after(bar);
+  const receive=e=>{
+    if(e.source!==frame.contentWindow||e.origin!==location.origin)return;
+    if(e.data?.type==='ready'){clearTimeout(loading);ready=true;play();}
+    if(e.data?.type==='failed')msg.textContent='再生エラー　'+e.data.message;
+  };
+  window.addEventListener('message',receive);
+  const observer=new MutationObserver(()=>{
+    if(!root.isConnected){
+      clearTimeout(loading);clearTimeout(timer);window.removeEventListener('message',receive);observer.disconnect();
+    }
+  });
+  observer.observe(document.querySelector('#form'),{childList:true,subtree:true});
+  frame.src='/map-motion/';canvas.append(frame);
+  function update(next){
+    const key=Object.keys(next).find(k=>next[k]!==previous[k]);
+    previous=next;
+    if(!key)return;
+    const group=key.startsWith('reward')?['card','relic']:key.startsWith('remove')?['remove']:
+      key==='changeMs'?['heal','sleep','status','full']:key==='flashMs'||key==='epRiseMs'?['peak']:
+      key==='fadeMs'?['fade']:['walk'];
+    if(!group.includes(lastKind))lastKind=group[0];
+    clearTimeout(timer);timer=setTimeout(play,130);
+  }
+  root.refresh=()=>update(read().MAP_DISPLAY);
+  root.parentElement.addEventListener('input',e=>{
+    const key=e.target.getAttribute('aria-label');
+    if(e.target.type==='number'&&Object.hasOwn(previous,key)){
+      const value=e.target.valueAsNumber;
+      update({...previous,[key]:Number.isFinite(value)?value:read().MAP_DISPLAY[key]});
+    }
+  });
+  play();
+}
 let seed='140',stage='1';
 export async function mapPreview(root,model,group,entry,readEnemies){
   const element=(tag,text='')=>{const el=document.createElement(tag);el.textContent=text;return el;};
@@ -21,12 +97,13 @@ export async function mapPreview(root,model,group,entry,readEnemies){
   const here=()=>maps[s.key].nodes[s.path.at(-1)];
   const take=()=>layout(c.theme,snapshot(run,c,false,data.MAP_CUES));
   select.onchange=()=>{stage=select.value;reset();};
-  function reset(){
+  function reset(preview){
     if(!root.isConnected)return;
     if(svg)svg.cancelled=true;
-    nav.replaceChildren();canvas.replaceChildren();
+    nav.replaceChildren();canvas.querySelector('svg')?.remove();
     try{
       data=mapData(model);
+      if(preview)data.MAP_DISPLAY=preview;
       select.replaceChildren();
       for(const [key,st] of Object.entries(data.MAP_STAGES))select.add(new Option(key+'  '+st.name.ja,key));
       if(!data.MAP_STAGES[stage])stage=select.value;
@@ -81,4 +158,5 @@ export async function mapPreview(root,model,group,entry,readEnemies){
   }
   root.refresh=reset;
   reset();
+  if(group==='MAP_DISPLAY'&&svg)installFeedback(root,canvas,nav,hint,()=>mapData(model),element,button);
 }

@@ -4,7 +4,7 @@ import { STATUS_DESCRIPTIONS, statusTriggersForTiming } from '../data/statuses';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { Player } from '../models/Combatants';
 import { evaluateConditions, playerStateValues, statusGroupLevel } from '../models/conditions';
-import { chainStatusToApply, nextChainStatus } from '../models/orgasmPresentation';
+import { chainStatusToApply } from '../models/orgasmPresentation';
 import { isOrgasmIntervalDue } from '../models/relicRules';
 import { sensitivityLevelForProgress, type RunState } from '../models/RunState';
 import { EFFECT_TIMINGS as T, EP_DAMAGE_PARTS, type BattleEventContext, type EffectDefinition, type EffectTiming, type EpDamagePart, type StatusEffect } from '../models/types';
@@ -32,6 +32,27 @@ export class MapEffects {
   readonly player:Player;
   constructor(readonly run:RunState, private rise:Rise=async()=>{}) {
     this.player=restoredPlayer(run);
+  }
+  // Snapshot only the values displayed on the map. Compare actual changes,
+  // including capped healing, refreshed durations and duplicate relics.
+  beforeChange() {
+    const p=this.player;
+    return {hp:p.hp,ep:p.ep,floor:this.run.playerEpReserveValue,deck:this.run.deckIds.length,
+      relics:p.relicIds.length,statuses:new Map(p.statuses)};
+  }
+  changesSince(before:ReturnType<MapEffects['beforeChange']>,effect:MapEffect={}) {
+    const p=this.player;
+    const ids=new Set([...before.statuses.keys(),...p.statuses.keys()]);
+    const statuses=[...ids].map(id=>({id,from:before.statuses.get(id)??0,to:p.statuses.get(id)??0}))
+      .filter(s=>s.from!==s.to||s.id===effect.status);
+    return {
+      hp:p.hp-before.hp, full:!!effect.heal&&before.hp===p.maxHp,
+      ep:p.ep-before.ep, floor:this.run.playerEpReserveValue-before.floor,
+      cards:this.run.deckIds.slice(before.deck),deck:before.deck,
+      relics:p.relicIds.slice(before.relics),
+      owned:effect.relic&&p.relicIds.slice(0,before.relics).includes(effect.relic)?effect.relic:undefined,
+      statuses,
+    };
   }
   sync() {
     const p=this.player;
@@ -126,7 +147,7 @@ export class MapEffects {
   parasites(part:'V'|'A'){
     return [...this.player.statuses.keys()].filter(id=>id.startsWith('Infested'+part+'_')&&this.player.hasStatus(id));
   }
-  canPurge(part:'V'|'A'){return !nextChainStatus(this.player,0)&&this.parasites(part).length>0;}
+  canPurge(part:'V'|'A'){return !this.run.map?.purgeTarget&&this.parasites(part).length>0;}
   sleep(){
     const p=this.player;
     p.healHp(Math.ceil(p.maxHp*MAP_REST.healPercent/100));
@@ -139,12 +160,26 @@ export class MapEffects {
     await this.pleasure(Math.max(1,this.player.effectiveMaxEp-this.player.ep),'C');
     return true;
   }
-  async purge(part:'V'|'A',rng=Math.random){
+  get restClimaxes(){return this.run.map?.restClimaxes??0;}
+  get pullChance(){return Math.max(0,100-this.restClimaxes*MAP_REST.purgePenalty);}
+  async stir(part:'V'|'A',announce:(id:StatusEffect)=>Promise<boolean>,rng=Math.random){
+    const j=this.run.map!;
     if(!this.canPurge(part))return false;
-    const ids=this.parasites(part);
+    const ids=this.parasites(part),id=ids[Math.floor(rng()*ids.length)];
+    if(!await announce(id))return false;
+    // Only one activity can be repeated per rest. Road effects at arrival do not count.
+    const before=this.player.orgasmCount;
     await this.pleasure(this.purgeCost,part);
-    const ok=rng()*100<MAP_REST.purgeChance;
-    if(ok)this.player.consumeStatus(ids[Math.floor(rng()*ids.length)]);
+    j.restClimaxes=this.restClimaxes+(this.player.orgasmCount-before);
+    j.purgeTarget=id;
+    return true;
+  }
+  pull(rng=Math.random){
+    const j=this.run.map!,id=j.purgeTarget;
+    if(!id)return false;
+    delete j.purgeTarget;
+    const ok=this.player.hasStatus(id)&&rng()*100<this.pullChance;
+    if(ok)this.player.consumeStatus(id);
     this.sync();
     return ok;
   }

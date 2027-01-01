@@ -274,6 +274,65 @@ test('inspection captures only selected positions; deselection and retention are
   assert.deepEqual(audio,['draw','discard','draw','vanish','vanish']);
 });
 
+test('map removal supports immediate display and skipping both phases',()=>{
+  const {showRemovedCards}=removalMotion(()=>{},()=>{});
+  let alpha,destroyed=0,done=0;
+  const view={setPosition(){return this;},setAlpha(a){alpha=a;return this;},setScale(){return this;},setDepth(){return this;},destroy(){destroyed++;}};
+  const scene={time:{delayedCall:(_,cb)=>cb()},tweens:{killTweensOf(){},add(t){
+    assert.equal(alpha,1);
+    assert.equal(t.duration,275);
+    t.onComplete();
+  }}};
+  for(const removeVanishMs of [0,275]){
+    showRemovedCards(scene,[view],()=>done++,{removeHoldMs:0,removeVanishMs});
+  }
+  assert.equal(destroyed,2);
+  assert.equal(done,2);
+});
+
+function removalMotion(cardBurst, playSe) {
+  const source = ts.createSourceFile('cardMotion.ts', fs.readFileSync('src/ui/cardMotion.ts', 'utf8'), 99, true);
+  const body = source.statements.filter(n => ts.isFunctionDeclaration(n) && ['vanishCard','showRemovedCards'].includes(n.name.text))
+    .map(n => n.getText(source).replace(/^export /, '')).join('\n');
+  const js = ts.transpileModule(body, { compilerOptions: {target:ts.ScriptTarget.ES2020} }).outputText;
+  return new Function('cardBurst', 'playSe', js+';return {vanishCard,showRemovedCards};')(cardBurst, playSe);
+}
+
+test('rest shows the full selection and finishes once after the final battle vanish', () => {
+  for (const count of [1,2,9,24]) {
+    const queue=[],sounds=[],bursts=[],removed=[];
+    let finished=0;
+    const {showRemovedCards}=removalMotion((_scene,x,y)=>bursts.push([x,y]),s=>sounds.push(s));
+    const views=Array.from({length:count},(_,i)=>({
+      setPosition(x,y){Object.assign(this,{x,y});return this;}, setDepth(){return this;},
+      setAlpha(){return this;},setScale(){return this;},destroy(){removed.push(i);},
+    }));
+    const scene={
+      time:{delayedCall:(delay,fn)=>queue.push({delay,fn})},
+      tweens:{killTweensOf(){},add(t){
+        if(t.alpha===1)Object.assign(t.targets,{y:t.y,scale:t.scale});
+        else {
+          assert.equal(t.scaleX,t.targets.scale*.65);
+          assert.equal(t.duration,420);
+          queue.push({delay:t.duration,fn:t.onComplete});
+        }
+      }},
+    };
+    showRemovedCards(scene,views,()=>finished++);
+    assert.equal(new Set(views.map(v=>v.x+','+v.y)).size,count);
+    assert.ok(views.every(v=>v.x>=80*v.scale && v.x<=1280-80*v.scale && v.y>=116*v.scale && v.y<=720-116*v.scale));
+    assert.equal(sounds.length,0);
+    while(queue.length){
+      assert.equal(finished,0);
+      queue.shift().fn();
+    }
+    assert.deepEqual(sounds,['vanish']);
+    assert.equal(bursts.length,count);
+    assert.deepEqual(removed,views.map((_,i)=>i));
+    assert.equal(finished,1);
+  }
+});
+
 test('inspection flights start from confirmed poses and follow the resolved piles without replaying audio', async () => {
   const methods=['renderHand','animateInspectionExit','animateCardToDiscard','animateCardVanish'];
   const body=methods.map(name=>cls.members.find(n=>n.name?.getText(source)===name).getText(source)).join('\n');
@@ -287,6 +346,7 @@ test('inspection flights start from confirmed poses and follow the resolved pile
       opts.onStart?.();opts.onComplete();
     },
   };
+  deps.vanishCard=removalMotion(deps.cardBurst,deps.playSe).vanishCard;
   const Motion=new Function(...Object.keys(deps),js+';return Motion;')(...Object.values(deps));
   const visual=(x,y,scaleX)=>({x,y,scaleX,setPosition(x,y){Object.assign(this,{x,y});return this},
     setAlpha(){return this},setScale(scaleX){this.scaleX=scaleX;return this},setDepth(){return this},setAngle(){return this},destroy(){}});

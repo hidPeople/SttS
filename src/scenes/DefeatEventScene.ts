@@ -181,7 +181,7 @@ export class DefeatEventScene extends Phaser.Scene {
       () => this.retryBattle(), this.canRetryAutoSave());
     const side = RUN_STATE.map && RUN_STATE.map.key !== 'main';
     const boss = mainBoss(RUN_STATE.map);
-    const accept = this.createButton(640, 473, 420, 46, () => side ? this.uiText('Wake up at the entrance','入口で目を覚ます') : this.uiText('Help Her Escape and Continue', '脱出させて続ける'), () => {
+    const accept = this.createButton(640, 473, 420, 46, () => side ? this.uiText('Wake up at the side path entrance','脇道の入口で目を覚ます') : this.uiText('Help Her Escape and Continue', '脱出させて続ける'), () => {
       if (boss) return;
       continueAfterDefeat();
       startScreen(this, 'MapScene', { result: 'defeat' });

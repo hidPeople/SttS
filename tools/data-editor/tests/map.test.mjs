@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {analyze,programFor} from '../schema.mjs';
 import {inspectModel} from '../semantics.mjs';
+import {motionBundle} from '../map-motion.mjs';
+import {visualField} from '../public/visual-range.js';
+import {existsSync} from 'node:fs';
 import {validateMap} from '../map-validation.mjs';
 import {mapData} from '../public/map-fields.js';
 test('map data: editor reads the real stage, catches invalid bounds and unresolved boss ids',()=>{
@@ -20,10 +23,33 @@ test('map data: editor reads the real stage, catches invalid bounds and unresolv
     assert.deepEqual(inspectModel(model),[]);
   }
   const low=get(stage,'low'),original=low.value;
+  const display=model.declarations.find(d=>d.name==='MAP_DISPLAY').node;
+  for(const key of ['rewardHoldMs','rewardFlightMs','changeMs','removeHoldMs','removeVanishMs']){
+    assert.ok(visualField('MAP_DISPLAY',key));
+    const field=get(display,key),value=field.value;
+    field.value=0;
+    assert.equal(mapData(model).MAP_DISPLAY[key],0);
+    assert.deepEqual(check(),[]);
+    field.value=-1;
+    assert.ok(check().length);
+    field.value=value;
+  }
   low.value=-1;
   assert.ok(check().length);
   low.value=original;
   assert.equal(mapData(model).MAP_STAGES[1].low,original);
   get(stage,'boss').items[0].value='nonexistent';
   assert.ok(check().length);
+});
+
+test('map motion preview bundles the game renderers and resolves all local asset references',async()=>{
+  const {code,files}=await motionBundle(process.cwd());
+  for(const name of ['animateMapRise','showMapChanges','showRemovedCards','createPilePreview','mapHud'])
+    assert.ok(code.includes('function '+name+'('),name);
+  assert.doesNotMatch(code,/import\.meta\.glob|virtual:voice|new URL\("\/assets\//);
+  assert.ok(files.size>0);
+  for(const [url,file] of files){
+    assert.ok(url.startsWith('/map-motion/asset/'));
+    assert.ok(existsSync(file),file);
+  }
 });

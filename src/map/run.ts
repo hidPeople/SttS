@@ -1,3 +1,4 @@
+import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import { MAP_STAGES, MAP_EVENTS, MAP_TRAPS, MAP_SIDES, type MapStage } from '../data/map';
 import { ENCOUNTER_RULES, ENEMY_DEFINITIONS } from '../data/enemies';
 import { localize, SETTINGS_STATE } from '../models/localization';
@@ -18,6 +19,8 @@ export interface Journey {
   visited:Record<string,boolean>;
   history:Departure[];
   phase:Phase;
+  restClimaxes?:number;
+  purgeTarget?:import('../models/types').StatusEffect;
   inheritance?:boolean;
   cycle:number;
 }
@@ -66,6 +69,8 @@ export function isJourney(value:unknown):value is Journey {
     }
     const pathOk=(key:string,path:string[])=>path.length>0&&path.every((id,d)=>j.graphs[key].rows[d].some(n=>n.id===id&&(!d||n.parents.includes(path[d-1]))));
     const n=here(j);
+    if(j.restClimaxes!==undefined&&(j.phase!=='purge'||!Number.isSafeInteger(j.restClimaxes)||j.restClimaxes<0))return false;
+    if(j.purgeTarget!==undefined&&(j.phase!=='purge'||!/^Infested[VA]_/.test(j.purgeTarget)||!STATUS_DESCRIPTIONS[j.purgeTarget]))return false;
     if(['rest','purge','calm'].includes(j.phase)&&n.kind!=='rest'||j.phase==='clear'&&!mainBoss(j))return false;
     if(['fight','battle'].includes(j.phase)&&!(n.kind==='boss'||n.kind==='battle'&&j.previous||n.kind==='event'&&n.mayFight))return false;
     return pathOk(j.key,j.path)&&(j.key==='main'||!!j.parent&&pathOk('main',j.parent))&&
@@ -80,6 +85,8 @@ export function projection(j:Journey,stage:number) {
   return {maps,s,history:j.history,here:()=>here(j),...encounters(maps,s,{enemies:Object.values(ENEMY_DEFINITIONS),stage,rules:ENCOUNTER_RULES,boss,sideBoss})};
 }
 export function resolveTile(j:Journey) {
+  delete j.purgeTarget;
+  delete j.restClimaxes;
   j.phase=here(j).gate&&!j.visited[here(j).id]?'gate':'move';
 }
 export function advance(j:Journey,id:string) {

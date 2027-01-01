@@ -478,10 +478,10 @@
     "MapStage": "export interface MapStage { name: Label; theme: 'cave' | 'gallows' | 'flood'; boss: string[]; sideBoss: string[]; bossRewards: boolean; next?: number; depth: number; width: number; forks: number; branching: number; branchHelp: number; minimum: number; streak: number; battle: number; event: number; rest: number; trap: number; low: number; high: number; spread: number; entrances: number; mode: 'node' | 'mixed' | 'extra'; gateFrom: number; gap: number; together: boolean; length: number; subBoss: boolean; stageEffects: boolean; sidePool: string[]; eventPool: string[]; trapPool: string[]; road: number; safe: boolean; safeFirst: boolean; consecutive: boolean; layoutSight: number; kindSight: number; gateSight: number; dangerSight: number; cueSight: number; roadSight: number; revealTrap: boolean; }",
     "const MAP_STAGES": "Record<number, MapStage>",
     "const MAP_SIDES": "Record<string, MapSide>",
-    "const MAP_TRAPS": "Record<string, { name: Label; effect: MapEffect }>",
+    "const MAP_TRAPS": "Record<string, { name: Label; effect: MapEffect; message?: Label }>",
     "const MAP_EVENTS": "Record<string, MapEvent>",
-    "const MAP_REST": "{ healPercent: number; epRetainedPercent: number; purgeEpPercent: number; purgeChance: number; removeCards: number; sleepMessage: { ja: string; en: string; }; calmMessage: { ja: string; en: string; }; }",
-    "const MAP_DISPLAY": "{ walkSpeed: number; defocus: number; fadeMs: number; epRiseMs: number; flashMs: number; }",
+    "const MAP_REST": "{ healPercent: number; epRetainedPercent: number; purgeEpPercent: number; purgePenalty: number; removeCards: number; stirMessage: { ja: string; en: string; }; pullSuccess: { ja: string; en: string; }; pullFailure: { ja: string; en: string; }; pullLimit: { ja: string; en: string; }; sleepMessage: { ja: string; en: string; }; calmMessage: { ja: string; en: string; }; }",
+    "const MAP_DISPLAY": "{ walkSpeed: number; defocus: number; fadeMs: number; epRiseMs: number; flashMs: number; rewardHoldMs: number; rewardFlightMs: number; changeMs: number; removeHoldMs: number; removeVanishMs: number; }",
     "const MAP_CUES": "Record<string, Record<string, number>>"
   }
 }
