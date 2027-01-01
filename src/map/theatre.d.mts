@@ -1,9 +1,19 @@
 export function theatre(canvas:HTMLCanvasElement,images:{walker:string;atlas:string},getRun:()=>object,config:object,cues:object,display:object,fast:()=>boolean):{
+  motion:{
+    current?:string;
+    poke():Promise<void>|undefined;
+    enter(id:string,instant?:boolean):Promise<void>;
+    exit():Promise<void>;
+    rise(progress:number,atPeak:boolean):void;
+    settle():Promise<void>|undefined;
+  };
+  calmPose(count:number):string;
+  hitsPlayer(x:number,y:number):boolean;
   show(preserve?:boolean):void;
   focus(id:string|null):void;
   survey:{active:boolean;close():void;pan(x:number):void;offset:number};
   target(x:number,y:number):string|undefined;
-  walk(id:string,events?:{trap:import('../data/map').MapTrap;tile:boolean;apply:(shake:(value:number)=>void)=>Promise<void>}[]):Promise<void>;
+  walk(id:string,events?:{trap:import('../data/map').MapTrap;tile:boolean;apply:(shake:(value:number)=>void,peak:()=>void)=>Promise<void>}[]):Promise<void>;
   background():Promise<HTMLImageElement>;
   destroy():void;
 };

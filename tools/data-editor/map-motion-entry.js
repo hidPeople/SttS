@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
 import {layout,mountLandscape,transition} from '../../src/map/stage.mjs';
 import {idlePlayer} from '../../src/map/walker.mjs';
+import {mapMotion,calmPose,pokePose} from '../../src/map/rest-motion.mjs';
+import cues from 'virtual:voice-index';
+import {selectVoicePool} from '../../src/models/voiceSelection';
 import {trapStop} from '../../src/map/trap-motion.mjs';
 import {mapHud} from '../../src/map/hud';
 import {MapEffects} from '../../src/map/effects';
@@ -17,6 +20,25 @@ import {preloadCrayonMaterial} from '../../src/ui/crayonMaterial';
 
 const notify=(type,message='')=>parent.postMessage({type,message},location.origin);
 const samples={card:{card:'crescentSlash'},relic:{relic:'extremeYoga'},heal:{heal:8},full:{heal:8},status:{status:'Aphrodisiac',stacks:3}};
+async function auditionHead(scene,effects,svg){
+  const pick=list=>list[Math.floor(Math.random()*list.length)];
+  const choice=pick(selectVoicePool('touch',{...effects.voiceFacts(),'touch:head':1},
+    (file,rule)=>rule.intervals==='headTouch'&&cues[file]?.headTouch.length));
+  if(!choice)throw Error('頭タッチの区間がありません。');
+  const file=choice.file,{headTouch,sha256}=cues[file],cut=pick(headTouch);
+  const audio=new AudioContext();
+  scene.events.once('shutdown',()=>audio.close());
+  const response=await fetch('/api/voice-audio?'+new URLSearchParams({name:file,sha256}));
+  if(!response.ok)throw Error('頭タッチの音声を読み込めません。');
+  const buffer=await audio.decodeAudioData(await response.arrayBuffer());
+  if(svg.cancelled)return;
+  const source=audio.createBufferSource(),gain=audio.createGain();
+  source.buffer=buffer;gain.gain.value=.35;
+  source.connect(gain).connect(audio.destination);
+  if(audio.state==='suspended')await audio.resume();
+  return ()=>source.start(0,cut.start/1000,(cut.end-cut.start)/1000);
+}
+
 class Preview extends Phaser.Scene {
   preload(){preloadCrayonMaterial(this);}
   create(request){
@@ -29,21 +51,26 @@ class Preview extends Phaser.Scene {
     };
     if(request?.type==='play')this.play(request).catch(e=>notify('failed',e.message));
   }
-  async play({kind,display,count,trap,tile,zoom,startEp,theme}){
+  async play({kind,display,count,trap,tile,zoom,startEp,theme,voice}){
     const t={...MAP_DISPLAY};
     for(const key of Object.keys(t))if(Number.isFinite(display[key]))t[key]=Math.min(5000,Math.max(0,display[key]));
     const run=createInitialRunState();
     run.relicIds=run.relicIds.filter(id=>id!==samples.relic.relic);
     if(kind==='heal'||kind==='sleep')run.playerHp=Math.ceil(run.playerHp*.4);
     if(kind==='sleep'){run.playerEp=8;run.playerEpReserveValue=4;}
-    let shake;
+    const rest=['sleep','calm','purge','pant','poke','step','balance'].includes(kind);
+    let shake,trigger,motion;
     const effects=new MapEffects(run,async(a,b,max,part,peak,index)=>{
       if(index)hud.refresh();
-      await animateMapRise(this,hud,a,b,max,peak,index,()=>0,t,shake);
+      await animateMapRise(this,hud,a,b,max,peak,index,()=>0,t,shake,(ratio,atPeak)=>{
+        if(atPeak)trigger?.();
+        motion?.rise(ratio,atPeak);
+      });
+      await motion?.settle();
     });
-    if(trap){
+    if(trap||rest){
       run.map={cycle:0};
-      effects.player.ep=Math.round(effects.player.effectiveMaxEp*startEp/100);
+      if(kind!=='sleep')effects.player.ep=Math.round(effects.player.effectiveMaxEp*startEp/100);
     }
     const hud=mapHud(this,effects);
     const deckButton=(root,n)=>{
@@ -53,7 +80,7 @@ class Preview extends Phaser.Scene {
       return text;
     };
     const max=effects.player.effectiveMaxEp;
-    if(trap){
+    if(trap||rest){
       const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
       svg.mapImages={walker:'/map-steps.webp',atlas:'/map-cave.png'};
       svg.setAttribute('viewBox','0 0 1280 720');
@@ -61,6 +88,47 @@ class Preview extends Phaser.Scene {
       this.game.canvas.before(svg);
       this.events.once('shutdown',()=>{svg.cancelled=true;svg.remove();});
       const start={id:'a',type:'start',i:0,total:1,layer:0,feeds:[],cues:[]};
+      if(rest){
+        const wait=ms=>new Promise(resolve=>this.time.delayedCall(ms,resolve));
+        start.type='rest';
+        const board=layout(theme,{tiles:[start],paths:[],byId:{a:start},origin:'a',now:1,options:[]});
+        mountLandscape(svg,board);
+        const {x,y}=board.pos.a;
+        if(zoom)svg.setAttribute('viewBox',[x-194,y-177,388,218.25].join(' '));
+        motion=mapMotion(svg,t);
+        const stop=idlePlayer(svg,()=>svg.cancelled);
+        this.events.once('shutdown',()=>{stop();motion.destroy();});
+        if(kind==='pant')return motion.enter('pant');
+        if(['step','balance','poke'].includes(kind)){
+          const sound=voice?await auditionHead(this,effects,svg):null;
+          if(svg.cancelled)return;
+          sound?.();
+          return motion.poke(kind==='poke'?pokePose(t):kind);
+        }
+        if(kind==='sleep'){
+          const original=effects.beforeChange();
+          await motion.enter('sleep');
+          if(svg.cancelled)return;
+          effects.sleep();
+          await showMapChanges(this,hud,effects,effects.changesSince(original,{heal:1}),deckButton,true,t);
+        }else if(kind==='purge'){
+          await motion.enter('squat');
+          await wait(450);
+          await effects.pleasure(effects.purgeCost,'V');
+          await motion.enter('sit');
+        }else{
+          for(let i=0;i<3;i++){
+            await motion.enter(calmPose(i));
+            if(svg.cancelled)return;
+            await effects.pleasure(Math.max(1,effects.player.effectiveMaxEp-effects.player.ep),'C');
+            hud.refresh();
+            await wait(400);
+          }
+        }
+        hud.refresh();
+        await wait(1100);
+        return motion.exit();
+      }
       const goal={...start,id:'b',type:tile?'trap':'rest',layer:1,route:['b'],hazard:tile?trap.animation:undefined};
       const before=layout(theme,{tiles:[start,goal],paths:[{from:'a',to:'b',layer:0,road:!tile,hazard:tile?undefined:trap.animation}],
         byId:{a:start,b:goal},origin:'a',now:0,phase:'move',options:[goal]});
@@ -70,12 +138,12 @@ class Preview extends Phaser.Scene {
         byId:{b:end,c:exit},origin:'b',now:1,options:[exit]});
       mountLandscape(svg,before);
       svg.displayed=before.view;
-      const stop=trapStop(trap,async pulse=>{
-        shake=pulse;
+      const stop=trapStop(trap,async(pulse,peak)=>{
+        shake=pulse;trigger=peak;
         const original=effects.beforeChange();
         await effects.apply(trap.effect);
         await showMapChanges(this,hud,effects,effects.changesSince(original,trap.effect),deckButton,false,t);
-      },tile);
+      },tile,t.weakWalkPercent);
       if(zoom)svg.followActor=point=>svg.setAttribute('viewBox',`${point.x-264} ${point.y-250} 528 297`);
       const speed=Math.max(.1,t.walkSpeed);
       svg.trapStops=[stop];
@@ -117,9 +185,8 @@ class Preview extends Phaser.Scene {
       return;
     }
     const before=effects.beforeChange(),e=samples[kind]??{};
-    if(kind==='sleep')effects.sleep();
-    else await effects.apply(e);
-    await showMapChanges(this,hud,effects,effects.changesSince(before,e),deckButton,kind==='sleep',t);
+    await effects.apply(e);
+    await showMapChanges(this,hud,effects,effects.changesSince(before,e),deckButton,false,t);
   }
 }
 await loadGameFont();

@@ -1,3 +1,4 @@
+import {conversationVoiceCatalog} from './voice-review.mjs';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 
@@ -20,8 +21,16 @@ export async function motionBundle(root){
           files.set(url,file);return JSON.stringify(url);
         });
       },
-      resolveId(id){if(id==='phaser')return '\0preview-phaser';},
-      load(id){
+      resolveId(id){
+        if(id==='virtual:voice-index')return '\0preview-head-cuts';
+        if(id==='phaser')return '\0preview-phaser';},
+      async load(id){
+        if(id==='\0preview-head-cuts'){
+          const tracks=await conversationVoiceCatalog(root);
+          const cuts=Object.fromEntries(Object.entries(tracks).filter(([,v])=>v.headTouch.length)
+            .map(([file,{headTouch,sha256}])=>[file,{headTouch,sha256}]));
+          return 'export default '+JSON.stringify(cuts);
+        }
         if(id==='\0preview-phaser')return 'export default window.Phaser';
         const file=path.resolve(id.split('?')[0]);
         if(!file.startsWith(base)||!(/\.(png|webp|jpg|jpeg|ttf|otf|mp3)$/i.test(file)))return;

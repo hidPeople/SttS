@@ -9,6 +9,8 @@ let lastKind='card';
 function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
   let mode=lastKind;
   const ep=element('input'),epLabel=element('label','開始時のEP '),epValue=element('span');
+  const sound=element('input'),soundLabel=element('label','頭タッチの声 ');
+  sound.type='checkbox';soundLabel.append(sound);sound.onchange=()=>play();
   const tile=element('input'),zoom=element('input');
   tile.type=zoom.type='checkbox';
   ep.type='range';ep.min='0';ep.max='100';ep.value='90';
@@ -27,7 +29,8 @@ function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
   const stageControls=root.firstElementChild;
   const frame=element('iframe'),count=element('select'),amount=element('label','削除枚数 ');
   const choices={card:'カード獲得',relic:'レリック獲得',remove:'カード削除',heal:'HP回復',full:'HP満タン',
-    sleep:'休む',status:'状態付与',peak:'快感値・点滅',fade:'戦闘へ暗転',walk:'移動・ぼかし'};
+    sleep:'休む',calm:'鎮める・3姿勢',purge:'掻き出す → 座る',pant:'余韻待機',
+    poke:'つつき抽選',step:'踏みとどまる',balance:'片足でバランス',weak:'解放後の歩き',status:'状態付与',peak:'快感値・点滅',fade:'戦闘へ暗転',walk:'移動・ぼかし'};
   const buttons={};
   const reset=root.refresh;
   let ready=false,timer,previous=read().MAP_DISPLAY;
@@ -57,14 +60,31 @@ function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
         startEp:Number(ep.value),theme:read().MAP_STAGES[stage]?.theme??'cave'},location.origin);
       return;
     }
+    const pose=['sleep','calm','purge','pant','poke','step','balance','weak'].includes(mode);
     amount.hidden=mode!=='remove';
+    zoomLabel.hidden=!pose;
+    epLabel.hidden=!['calm','purge','weak'].includes(mode);
+    soundLabel.hidden=!['poke','step','balance'].includes(mode);
     stageControls.style.display=nav.style.display=walk?'':'none';
     frame.hidden=walk;
     hint.textContent=walk?'行き先にカーソルを合わせてぼかしを確認し、クリックで移動します。':
       '本体の描画処理を使用。数値の変更で自動再生します。音声とボイス待ちは省略します。';
     if(walk){reset(previous);msg.textContent='';return;}
     if(!ready){msg.textContent='演出を読み込み中…';return;}
-    frame.contentWindow.postMessage({type:'play',kind:mode,display,count:Number(count.value)},location.origin);
+    const trapData=mode==='weak'?Object.values(read().MAP_TRAPS).find(t=>t.animation==='vine'):undefined;
+    if(mode==='weak'&&!trapData){msg.textContent='触手の罠が未登録です。';return;}
+    frame.contentWindow.postMessage({type:'play',kind:mode,display,count:Number(count.value),trap:trapData,
+      zoom:zoom.checked,voice:sound.checked,startEp:Number(ep.value),theme:read().MAP_STAGES[stage]?.theme??'cave'},location.origin);
+    if(pose){
+      msg.textContent=choices[mode];
+      hint.textContent=({calm:'膝立ち → 座り込み → 深くしゃがむ。実際の再選択には状態条件があります。',
+        purge:'深くしゃがんだまま快感値を受け、引き抜きの選択までに座ります。',
+        pant:'絶頂余韻がある時の通常マスでの待機です。',weak:'触手の道を通り、立ち上がった後の歩きまで再生します。',
+        sleep:'丸まって眠り、回復後に立ち上がります。'})[mode]??
+        '抽選は設定した確率、個別のボタンは動きを固定して再生します。頭タッチの声は通常状態での試聴です。';
+      if(!epLabel.hidden)hint.textContent+=' 開始時のEPはプレビュー専用。ボイス待ちは省略します。';
+      return;
+    }
     const duration=({card:display.rewardHoldMs+display.rewardFlightMs,relic:display.rewardHoldMs+display.rewardFlightMs,
       remove:display.removeHoldMs+display.removeVanishMs,peak:display.epRiseMs+8*display.flashMs,fade:display.fadeMs})[mode]??display.changeMs;
     msg.textContent=(mode==='remove'?'1枚目 ':'')+(duration/1000).toFixed(2)+' 秒'+(mode==='remove'&&display.removeVanishMs?' ＋ 残光':'');
@@ -81,6 +101,7 @@ function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
   count.value=String(Math.min(2,max));count.onchange=play;
   amount.append(count);
   amount.hidden=!!trapId;
+  if(!trapId){zoom.checked=true;ep.value='30';ep.oninput();controls.append(zoomLabel,epLabel,soundLabel);}
   bar.append(button('↻ 再生',play),depart,amount,msg);
   root.prepend(controls);canvas.after(bar);
   const receive=e=>{
@@ -101,8 +122,10 @@ function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
     const key=Object.keys(next).find(k=>next[k]!==previous[k]);
     previous=next;
     if(!key)return;
-    const group=key.startsWith('reward')?['card','relic']:key.startsWith('remove')?['remove']:
-      key==='changeMs'?['heal','sleep','status','full']:key==='flashMs'||key==='epRiseMs'?['peak']:
+    const group=key==='weakWalkPercent'?['weak']:key==='pokeStepPercent'?['poke']:
+      key==='pokeSpeed'?['poke','step','balance']:key.startsWith('rest')?
+      ['calm','purge',...(['restEnterMs','restExitMs'].includes(key)?['sleep','pant']:[])]:key.startsWith('reward')?['card','relic']:key.startsWith('remove')?['remove']:
+      key==='changeMs'?['heal','sleep','status','full']:key==='flashMs'||key==='epRiseMs'?['peak','calm','purge','weak']:
       key==='fadeMs'?['fade']:['walk'];
     if(!group.includes(mode))mode=lastKind=group[0];
     clearTimeout(timer);timer=setTimeout(play,130);

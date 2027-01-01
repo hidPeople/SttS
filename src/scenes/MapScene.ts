@@ -134,6 +134,7 @@ export class MapScene extends Phaser.Scene {
     this.panel.removeAll(true);
     this.tools.setVisible(true).removeAll(true);
     this.board.show();
+    this.syncPose();
     this.hud.refresh();
 
     const j=this.j, g=j.graphs[j.key];
@@ -166,6 +167,15 @@ export class MapScene extends Phaser.Scene {
     this.panel.removeAll(true);this.tools.removeAll(true);
     this.hud.hover.cancel();
   }
+  private syncPose(){
+    const {motion,calmPose}=this.board;
+    const j=this.j;
+    if(j.phase==='purge'||j.phase==='calm'){
+      if(!motion.current)void motion.enter(j.phase==='purge'?'sit':calmPose(Math.max(0,(j.calmCount??1)-1)),true);
+    }else if(this.effects.player.hasStatus('Aftershocks')){
+      if(!motion.current)void motion.enter('pant');
+    }else if(motion.current==='pant')void motion.exit();
+  }
   private bindInput(){
     const free=()=>!this.busy&&!this.modalOverlay.visible&&!this.panel.length&&this.j.phase==='move'&&!isNavigationInProgress(this.game);
     // DEBUG_MODE_START
@@ -181,10 +191,11 @@ export class MapScene extends Phaser.Scene {
       const edge=here(this.j).edges[Number(e.key)-1];
       if(edge)void this.travel(edge.to);
     });
-    let press:{x:number;offset:number;target?:string;drag:boolean}|undefined;
+    const onActor=(p:Phaser.Input.Pointer)=>this.board.hitsPlayer(logical(p.x),logical(p.y));
+    let press:{x:number;actor:boolean;offset:number;target?:string;drag:boolean}|undefined;
     const target=(p:Phaser.Input.Pointer)=>this.board.target(logical(p.x),logical(p.y));
     this.input.on('pointerdown',(p:Phaser.Input.Pointer,over:unknown[])=>{
-      press=free()&&!over.length&&p.button===0?{x:logical(p.x),offset:this.board.survey.offset,target:target(p),drag:false}:undefined;
+      press=free()&&!over.length&&p.button===0?{x:logical(p.x),actor:onActor(p),offset:this.board.survey.offset,target:target(p),drag:false}:undefined;
     });
     this.input.on('pointermove',(p:Phaser.Input.Pointer)=>{
       if(!free())return;
@@ -198,6 +209,14 @@ export class MapScene extends Phaser.Scene {
       const start=press;press=undefined;
       if(!start||!free()||pointerActionHandled(p)||p.button!==0)return;
       if(start.drag){if(Math.abs(this.board.survey.offset)<40)this.board.survey.close();return;}
+      if(start.actor&&onActor(p)){
+        const done=this.board.motion.poke();
+        if(done){
+          const release=this.voice.play('touch',{'touch:head':1});
+          void done.finally(()=>release?.());
+        }
+        return;
+      }
       if(start.target&&start.target===target(p))void this.travel(start.target);
     });
     this.input.on('pointerupoutside',()=>{press=undefined;});
@@ -216,17 +235,17 @@ export class MapScene extends Phaser.Scene {
     const messages:{text:string;ms:number}[]=[];
     const stop=(key:string,tile:boolean)=>({
       trap:MAP_TRAPS[key],tile,
-      apply:async(shake:(value:number)=>void)=>{
+      apply:async(shake:(value:number)=>void,peak:()=>void)=>{
         if(tile)this.effects.timing(T.MapMove);
         const message={text:'',ms:0};
         messages.push(message);
-        this.trapShake=shake;
+        this.trapShake=shake;this.trapPeak=peak;
         try{
           const trap=MAP_TRAPS[key],result=await this.applyEffect(trap.effect);
           const title=[localize(trap.name),result].filter(Boolean).join('　');
           message.text=trap.message?localize(trap.message)+'\n'+title:title;
           message.ms=trap.message?2600:800;
-        }finally{if(this.trapShake===shake)this.trapShake=undefined;}
+        }finally{if(this.trapShake===shake){this.trapShake=undefined;this.trapPeak=undefined;}}
       }
     });
     await this.board.walk(id,[...(edge.trap?[stop(edge.trap,false)]:[]),...(n.trap?[stop(n.trap,true)]:[])]);
@@ -277,6 +296,7 @@ export class MapScene extends Phaser.Scene {
       relic:change.owned?undefined:effect.relic,status:status&&status.to>status.from?status.id:undefined,
       stacks:status?status.to-status.from:undefined});
   }
+  private trapPeak?:()=>void;
   private trapShake?: (value:number)=>void;
   private novel(id?:string){
     if(!id)return false;
@@ -317,7 +337,10 @@ export class MapScene extends Phaser.Scene {
     this.message(won?ui('狭い通路を抜けると、見覚えのある分かれ道に出た。','She emerges at a familiar fork. She made it through the side path.')+(result?'\n'+result:''):ui('脇道の入口で目を覚ました。頬に触れる石が冷たい。\n身体に残る痛みが、さっきの出来事を思い出させる。','The cold stone wakes her at the side path entrance. The ache in her body brings it all back.'),()=>this.stable());
   }
 
-  private finishRest(){
+  private async finishRest(){
+    this.lock();
+    await this.board.motion.exit();
+    if(!this.scene.isActive())return;
     this.effects.timing(T.MapRest);
     resolveTile(this.j);this.stable();
   }
@@ -327,6 +350,9 @@ export class MapScene extends Phaser.Scene {
     const done:Choice=[ui('休憩を終える','Finish'),()=>this.finishRest()];
     const calm:Choice=[ui('身体を鎮める','Calm down')+'    '+ui('絶頂するまで','Until climax'),async()=>{
       this.lock();this.j.phase='calm';
+      const count=this.j.calmCount??0;
+      await this.board.motion.enter(this.board.calmPose(count));
+      this.j.calmCount=count+1;
       const before=f.beforeChange();
       await f.calm();await this.feedback(before);
       this.message(localize(c.calmMessage),()=>f.canCalm?this.stable():this.finishRest());
@@ -352,9 +378,11 @@ export class MapScene extends Phaser.Scene {
       localize(bodyPartDefaultName(part))+'    '+ui('快感値','EP')+' +'+f.purgeCost,
       async()=>{
         this.lock();this.j.phase='purge';
+        await this.board.motion.enter('squat');
         const before=f.beforeChange();
         const previousChance=f.pullChance;
         if(!await f.stir(part,id=>this.narrate(describe(id,c.stirMessage))))return;
+        await this.board.motion.enter('sit');
         await this.feedback(before);
         if(previousChance>0&&!f.pullChance&&!await this.narrate(localize(c.pullLimit),undefined,'quote'))return;
         this.stable();
@@ -369,6 +397,7 @@ export class MapScene extends Phaser.Scene {
       [ui('休む','Sleep')+'     HP +'+c.healPercent+'%    '+ui('快感値・下限','EP & floor')+' ×'+c.epRetainedPercent+'%',async()=>{
         this.lock();
         const before=f.beforeChange();
+        await this.board.motion.enter('sleep');
         f.sleep();await this.feedback(before,{heal:c.healPercent},true);
         this.message(localize(c.sleepMessage),()=>this.finishRest());
       }],calm,
@@ -384,8 +413,12 @@ export class MapScene extends Phaser.Scene {
     const cause={['part:'+part]:1,...(this.j.phase==='calm'?{'source:card':1,'card:rubOneOut':1}:{'source:system':1})};
     voice.beginAction();
     const release=voice.play(peak?'peak':'ep',cause,hit);
-    await animateMapRise(this,hud,start,end,max,peak,index,()=>isControlKeyHeld()?0:voice.peakTiming(hit)?.start??0,MAP_DISPLAY,this.trapShake);
+    await animateMapRise(this,hud,start,end,max,peak,index,()=>isControlKeyHeld()?0:voice.peakTiming(hit)?.start??0,MAP_DISPLAY,this.trapShake,(ratio,atPeak)=>{
+      if(atPeak)this.trapPeak?.();
+      this.board.motion.rise(ratio,atPeak);
+    });
     release?.();voice.endAction();
+    await this.board.motion.settle();
   };
 
   private label(x:number,y:number,s:string,size=18){
@@ -534,6 +567,7 @@ export class MapScene extends Phaser.Scene {
     // DEBUG_MODE_START
     appendMapDebugButtons(this,this.modalOverlay,this.effects,()=>{
       this.hud.refresh();
+      this.syncPose();
       if(['rest','calm','purge'].includes(this.j.phase))this.rest();
     });
     // DEBUG_MODE_END

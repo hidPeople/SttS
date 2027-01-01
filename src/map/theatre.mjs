@@ -2,6 +2,7 @@ import {snapshot,surveyView} from './projection.mjs';
 import {layout,mountLandscape,setFocus,transition} from './stage.mjs';
 import {setupSurvey} from './survey.mjs';
 import {trapStop,waitAtTrap} from './trap-motion.mjs';
+import {mapMotion,calmPose} from './rest-motion.mjs';
 import {idlePlayer} from './walker.mjs';
 
 // SVG loaded as a save thumbnail cannot reference an external texture.
@@ -47,6 +48,7 @@ export function theatre(canvas,images,getRun,config,cues,display,fast){
   const mode=config.theme;
   const take=()=>layout(mode,snapshot(getRun(),config,false,cues));
   const survey=setupSurvey(()=>surveyView(getRun(),config,false,cues),()=>mode,()=>!walking,()=>active,{get:key=>elements[key]});
+  const motion=mapMotion(picture,display,fast);
   const stop=idlePlayer(picture,()=>walking||document.hidden);
   function focus(id){
     if(active===id)return;
@@ -64,9 +66,10 @@ export function theatre(canvas,images,getRun,config,cues,display,fast){
       &&JSON.stringify(last.tiles)===JSON.stringify(plan.view.tiles)
       &&JSON.stringify(last.paths)===JSON.stringify(plan.view.paths);
     if(!preserve&&!same){
+      motion.clear();
       mountLandscape(picture,plan);
       const tile=getRun().here();
-      if(tile.trap)picture.waitingTrap=waitAtTrap(config.traps[tile.trap],picture.querySelector('.actor'),plan.pos[tile.id]);
+      if(tile.trap)picture.waitingTrap=waitAtTrap(config.traps[tile.trap],picture.querySelector('.actor'),plan.pos[tile.id],undefined,display.weakWalkPercent);
     }
     picture.displayed=plan.view;
     spots.replaceChildren();
@@ -87,7 +90,16 @@ export function theatre(canvas,images,getRun,config,cues,display,fast){
   }
   show();
   return {
-    show, survey,focus,
+    show,survey,focus,motion,calmPose,
+    hitsPlayer(x,y){
+      if(walking||picture.waitingTrap)return false;
+      const actor=picture.querySelector('.actor');
+      if(!actor||actor.style.opacity==='0')return false;
+      const matrix=actor.getScreenCTM();
+      if(!matrix)return false;
+      const p=new DOMPoint(x,y).matrixTransform(picture.getScreenCTM()).matrixTransform(matrix.inverse());
+      return Math.abs(p.x)<=42&&p.y>=-126&&p.y<=6;
+    },
     target(x,y){
       if(walking||spots.hidden)return;
       return plan.view.options.find(t=>{
@@ -96,12 +108,14 @@ export function theatre(canvas,images,getRun,config,cues,display,fast){
         return Math.abs(x-parseFloat(label.style.left))<119&&dy>=-139&&dy<=36&&label.style.opacity!=='0';
       })?.id;
     },
-    walk(id,events=[]){
+    async walk(id,events=[]){
       survey.close();
       walking=true;
       scene.classList.add('walking');
       spots.hidden=true;
-      const stops=events.map(e=>trapStop(e.trap,e.apply,e.tile));
+      await motion.exit();
+      if(picture.cancelled)return;
+      const stops=events.map(e=>trapStop(e.trap,e.apply,e.tile,display.weakWalkPercent));
       picture.trapStops=stops;
       return new Promise(resolve=>transition(picture,plan,take(),id,()=>display.walkSpeed*(fast()?2:1),display.defocus,()=>{
         walking=false;
@@ -118,6 +132,7 @@ export function theatre(canvas,images,getRun,config,cues,display,fast){
       return image;
     },
     destroy(){
+      motion.destroy();
       picture.cancelled=true;
       observer.disconnect();stop();scene.remove();canvas.classList.remove('route-hud');
     }

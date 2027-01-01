@@ -1,6 +1,7 @@
 import {poolDepth,tileDepth} from './trap-surface.mjs';
 import {trapArt} from './trap-art.mjs';
 import {trapPose,departure,scale} from './trap-pose.mjs';
+import {weakGait} from './rest-poses.mjs';
 import {resting} from './walker/sequence.mjs';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -26,6 +27,21 @@ export function holdPose(trap,elapsed){
   return mix(2170,3530,p);
 }
 
+// Keep the feet on the existing route and fade back into its stride at handoff.
+function stumble(frame,state,time,u,percent){
+  if(time<=0||!percent)return;
+  const amount=percent/100*(1-ease((u-.75)/.25));
+  if(amount>0){
+    const walk=weakGait(state,time,u,amount);
+    frame.j=walk.j;
+    frame.front=walk.front;
+  }
+  frame.reaction=Math.max(frame.reaction,amount);
+  frame.grimace=false;
+  frame.breath=true;
+  frame.weak=true;
+}
+
 // At a tile, finish the hit and park the rig. Departure must never call
 // apply() again, including when this pose is reconstructed after a load.
 const seated=4720;
@@ -33,7 +49,7 @@ const waitTime=kind=>kind==='vine'?seated:departure(kind);
 function tilePoint(point,center,immersion){
   return {...point,y:mix(point.y,center.y,ease(immersion*3))};
 }
-export function waitAtTrap(trap,actor,base,art){
+export function waitAtTrap(trap,actor,base,art,weak=100){
   const kind=trap?.animation;
   if(!kind||kind==='none')return;
   art??=trapArt(actor,kind,'tile');
@@ -62,6 +78,7 @@ export function waitAtTrap(trap,actor,base,art){
       const out=elapsed-riseMs;
       const immersion=kind==='pool'?tileDepth(Math.abs(point.x-center.x)):0;
       const frame=trapPose(kind,time,'hug',{x:640,immersion,state});
+      if(kind==='vine')stumble(frame,state,out,progress/(hasNextTrap?.25:.84),weak);
       frame.clock=now;
       frame.wetTime=trap.wetMs===0?7000:4500+Math.max(0,out-180)*1450/(trap.wetMs??850);
       art.draw(time,frame,tilePoint(point,center,immersion),center,hasNextTrap?1:1-ease((progress-.1)/.49));
@@ -74,14 +91,14 @@ export function waitAtTrap(trap,actor,base,art){
 // One effect per stop. A long voice / multiple peaks may keep the actor
 // suspended past the minimum hold. Cosmetic status notifications can overlap
 // the walk out of the pool, but must finish before the next interaction.
-export function trapStop(trap,apply,tile=false){
+export function trapStop(trap,apply,tile=false,weak=100){
   const kind=trap.animation,at=tile?.84:.42;
   let art,hold=0,release=0,activated=false,done=false,leaving=false,shake=0;
-  let failure;
+  let failure,peakTime,walkTime=0;
   let pending=Promise.resolve();
   const effect=()=>{
     activated=true;
-    pending=apply(value=>{shake=value;}).catch(e=>{failure=e;}).finally(()=>{done=true;shake=0;});
+    pending=apply(value=>{shake=value;},()=>{peakTime=hold;}).catch(e=>{failure=e;}).finally(()=>{done=true;shake=0;});
   };
   function advance(dt){
     if(!activated)effect();
@@ -117,13 +134,17 @@ export function trapStop(trap,apply,tile=false){
     }
     const immersion=kind!=='pool'?0:tile?tileDepth(Math.abs(point.x-center.x)):poolDepth(walk);
     const frame=trapPose(kind,time,'hug',{x,immersion,state:gait,shake:shake*(trap.tremor??100)/100,cough:(trap.coughDegrees??21)/21});
+    if(kind==='vine'){
+      if(!tile&&past>0)stumble(frame,gait,walkTime,past,weak);
+      if(peakTime!==undefined)frame.peakElapsed=hold-peakTime;
+    }
     if(kind==='pool'&&!tile)frame.roadArc=arc;
     frame.wetTime=tile||!leaving||trap.wetMs===0?7000:4500+Math.max(0,release-180)*1450/(trap.wetMs??850);
     frame.clock=now;
     art.draw(time,frame,tile?tilePoint(point,center,immersion):point,center,tile?1:1-ease((progress-.72)/.28));
   }
   function park(actor,base){
-    if(tile&&art)return waitAtTrap(trap,actor,base,art);
+    if(tile&&art)return waitAtTrap(trap,actor,base,art,weak);
   }
-  return {at,tile,draw,advance,park,walk:dt=>{release+=dt;},finish:async()=>{await pending;if(failure)throw failure;},dispose:()=>art?.dispose()};
+  return {at,tile,draw,advance,park,walk:dt=>{release+=dt;walkTime+=dt;},finish:async()=>{await pending;if(failure)throw failure;},dispose:()=>art?.dispose()};
 }

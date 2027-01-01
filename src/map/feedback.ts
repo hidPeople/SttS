@@ -25,19 +25,24 @@ type Hud = ReturnType<typeof mapHud>;
 type DeckButton = (root: Group, count: number) => Phaser.GameObjects.Text;
 
 export async function animateMapRise(scene: Phaser.Scene,hud:Hud,start:number,end:number,max:number,
-  peak:boolean,index:number,voiceDelay=()=>0,display=MAP_DISPLAY,shake?:(value:number)=>void){
+  peak:boolean,index:number,voiceDelay=()=>0,display=MAP_DISPLAY,shake?:(value:number)=>void,progress?:(value:number,atPeak:boolean)=>void){
     const duration=display.epRiseMs/(index?2:1);
     const value=scene.add.text(280,79,'+'+(end-start),{fontFamily:GAME_FONT,fontSize:23,stroke:'#201126',strokeThickness:4}).setOrigin(.5).setColor('#ff9dc7').setDepth(40);
     const tween=(ms:number,update:(t:number)=>void)=>new Promise<void>(resolve=>scene.tweens.addCounter({
       from:0,to:1,duration:ms,onUpdate:t=>update(t.getValue()??0),onComplete:()=>resolve()
     }));
-    const fill=(t:number)=>hud.setEp(start+(end-start)*t,max);
+    const fill=(t:number)=>{
+      const ep=start+(end-start)*t;
+      hud.setEp(ep,max);
+      progress?.(ep/max,false);
+    };
     if(peak){
       if(duration>0){
         await tween(duration/2,t=>{fill(t/2);hud.ribbon.peakRise(t,'head');});
         const tail=peakRiseTail(duration/2,voiceDelay(),EP_HEART_EFFECT.travelDuration);
         await tween(tail.duration,t=>{fill((1+tail.ease(t))/2);hud.ribbon.peakRise(t,tail);});
       }else fill(1);
+      progress?.(1,true);
       hud.epFill.setFillStyle(0xffd1ea);
       for(let i=0;display.flashMs>0&&i<Math.max(1,4-index);i++){
         hud.ribbon.beginFlash('normal');

@@ -1,3 +1,5 @@
+import {bindDrops} from './rest-art.mjs';
+import {peakAt} from './rest-poses.mjs';
 import {bindFoldedLeg} from './walker/rig.mjs';
 import {bindNormalFace} from './walker/face.mjs';
 import {trapSurface,waterClip,surfaceMotion,mistGradient,surfaceScale} from './trap-surface.mjs';
@@ -130,6 +132,7 @@ export function trapArt(actor,kind,location,surface){
     frontLayer.setAttribute('stroke-linecap','round');
     overlay.append(frontLayer);
   }
+  let drops;
   function draw(t,frame,point,center,opacity=1){
     const ratio=point.s/scale;
     const offset=(point.x-center.x)/ratio;
@@ -163,7 +166,14 @@ export function trapArt(actor,kind,location,surface){
     set(face,'opacity',reaction>.42?1:0);
     set($('grimace'),'display',frame.grimace?'inline':'none');
     set($('breath'),'display',frame.breath?'inline':'none');
-    set($('both'),'opacity',kind==='vine'||frame.breath?0:1);
+    set($('both'),'opacity',frame.weak?1:kind==='vine'||frame.breath?0:1);
+    if(kind==='vine'&&frame.peakElapsed!==undefined){
+      if(!drops){
+        const layer=insert(overlay,'beforeend','<g transform="translate(-640 -430)"/>');
+        drops=bindDrops(layer,kind,()=>true,true);
+      }
+      drops({...frame,x:640},peakAt(kind)+frame.peakElapsed);
+    }else if(drops)drops(frame,0);
     set($('lid'),'d',kind==='vine'||frame.breath?'M161 202L203 211L164 218':'M161 216Q182 200 207 212');
     set(actor,'clip-path',depth?'url(#waterline)':'none');
     if(depth)set($('depth'),'d',frame.roadArc?waterClip(frame.roadArc,point,y,scale)

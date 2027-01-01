@@ -152,6 +152,8 @@ export const MAP_DISPLAY = {
   walkSpeed: 1, defocus: 3, fadeMs: 350, epRiseMs: 440, flashMs: 115,
   rewardHoldMs: 650, rewardFlightMs: 440, changeMs: 900,
   removeHoldMs: 560, removeVanishMs: 420,
+  restEnterMs: 1050, restShiftMs: 520, restExitMs: 850, restPeakMs: 1450,
+  restStrainPercent: 75, pokeStepPercent: 50, pokeSpeed: 1, weakWalkPercent: 100,
 };
 export const MAP_CUES: Record<string, Record<string, number>> = {
   grunt: { sword: 3, banner: 2 }, slime: { aqua: 2, foam: 1 },

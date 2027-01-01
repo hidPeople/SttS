@@ -193,9 +193,16 @@ test('map: a repeatable rest choice stays locked after reload, and the final enc
   assert.equal(j.phase,'rest');
   for(const phase of ['calm','purge']){
     j.phase=phase;
+    if(phase==='calm')j.calmCount=2;
     const after=restore(run).map;
     assert.equal(after.phase,phase);
     assert.throws(()=>advance(after,here(after).edges[0].to));
+    if(phase==='calm'){
+      assert.equal(after.calmCount,2);
+      resolveTile(after);
+      assert.equal(after.calmCount,undefined);
+      delete j.calmCount;
+    }
   }
   const f=new MapEffects(run);
   f.player.orgasmCount=100;

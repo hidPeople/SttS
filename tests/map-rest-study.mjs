@@ -7,6 +7,39 @@ import {scale,trapPose} from '../src/map/trap-pose.mjs';
 import {normalFaceAt,bindNormalFace} from '../src/map/walker/face.mjs';
 import {hipOptions,capPath} from '../tools/map-simulator/hip-study.mjs';
 
+import {calmPose,pokePose} from '../src/map/rest-motion.mjs';
+import {weakGait,shiftPose} from '../src/map/rest-poses.mjs';
+
+test('rest stays low between repetitions, even when changing the supporting leg',()=>{
+  const poses=[0,1,2,3,4].map(calmPose);
+  assert.deepEqual(poses,['kneel','sit','squat','sit','squat']);
+  for(let i=1;i<poses.length;i++){
+    const a=sample(poses[i-1],3000),b=sample(poses[i],2000);
+    for(let step=0;step<=40;step++){
+      const f=shiftPose(a,b,step/40);
+      assert.ok(f.height<235*unit*scale);
+      assert.doesNotMatch(Object.values(f.j).join(' '),/undefined|Infinity|NaN/);
+      for(const [hip,knee,ankle] of f.legs){
+        assert.ok(ankle[1]<0&&knee[1]<0&&hip[1]<0);
+        assert.ok(Math.hypot(knee[0]-ankle[0],knee[1]-ankle[1])>110*unit*scale);
+      }
+    }
+  }
+});
+test('poke odds include both endpoints and the weak gait leaves route contacts intact',()=>{
+  for(const [pct,value,want] of [[0,0,'balance'],[50,.499,'step'],[50,.5,'balance'],[100,.999,'step']])
+    assert.equal(pokePose({pokeStepPercent:pct},()=>value),want);
+  const state=resting(.3);
+  state.feet[0]={x:10,y:4,lift:0};
+  state.feet[1]={x:0,y:-40,lift:40};
+  const before=structuredClone(state);
+  const walk=weakGait(state,1000,.25,1);
+  assert.deepEqual(state,before);
+  const [,x,y]=/translate\(([^ ]+) ([^)]+)\)/.exec(walk.j.farBoot);
+  assert.equal(+x,10);
+  assert.ok(Math.abs(+y-(walk.height/(unit*scale)-21-93+4))<.001);
+});
+
 const angle=transform=>Number(/rotate\(([^)]+)\)/.exec(transform)[1]);
 
 test('the live contour follows every foreground thigh and clears on standing',()=>{

@@ -20,6 +20,7 @@ export interface Journey {
   history:Departure[];
   phase:Phase;
   restClimaxes?:number;
+  calmCount?:number;
   purgeTarget?:import('../models/types').StatusEffect;
   inheritance?:boolean;
   cycle:number;
@@ -69,6 +70,7 @@ export function isJourney(value:unknown):value is Journey {
     }
     const pathOk=(key:string,path:string[])=>path.length>0&&path.every((id,d)=>j.graphs[key].rows[d].some(n=>n.id===id&&(!d||n.parents.includes(path[d-1]))));
     const n=here(j);
+    if(j.calmCount!==undefined&&(j.phase!=='calm'||!Number.isSafeInteger(j.calmCount)||j.calmCount<0))return false;
     if(j.restClimaxes!==undefined&&(j.phase!=='purge'||!Number.isSafeInteger(j.restClimaxes)||j.restClimaxes<0))return false;
     if(j.purgeTarget!==undefined&&(j.phase!=='purge'||!/^Infested[VA]_/.test(j.purgeTarget)||!STATUS_DESCRIPTIONS[j.purgeTarget]))return false;
     if(['rest','purge','calm'].includes(j.phase)&&n.kind!=='rest'||j.phase==='clear'&&!mainBoss(j))return false;
@@ -87,6 +89,7 @@ export function projection(j:Journey,stage:number) {
 export function resolveTile(j:Journey) {
   delete j.purgeTarget;
   delete j.restClimaxes;
+  delete j.calmCount;
   j.phase=here(j).gate&&!j.visited[here(j).id]?'gate':'move';
 }
 export function advance(j:Journey,id:string) {

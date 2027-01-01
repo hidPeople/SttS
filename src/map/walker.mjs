@@ -50,6 +50,7 @@ export function idlePlayer(root,paused){
   const timer=setInterval(()=>{
     if(paused()||document.hidden)return;
     idleSurfaces(root,performance.now());
+    if(root.poseActive)return;
     if(root.waitingTrap){root.waitingTrap.idle();return;}
     const actor=root.querySelector('.actor');
     if(moving.has(actor)){i=0;return;}

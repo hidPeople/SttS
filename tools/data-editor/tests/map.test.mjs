@@ -34,7 +34,7 @@ test('map data: editor reads the real stage, catches invalid bounds and unresolv
   }
   const low=get(stage,'low'),original=low.value;
   const display=model.declarations.find(d=>d.name==='MAP_DISPLAY').node;
-  for(const key of ['rewardHoldMs','rewardFlightMs','changeMs','removeHoldMs','removeVanishMs']){
+  for(const key of ['rewardHoldMs','rewardFlightMs','changeMs','removeHoldMs','removeVanishMs','restShiftMs','restEnterMs','restExitMs','restPeakMs','restStrainPercent','weakWalkPercent','pokeStepPercent']){
     assert.ok(visualField('MAP_DISPLAY',key));
     const field=get(display,key),value=field.value;
     field.value=0;
@@ -54,7 +54,7 @@ test('map data: editor reads the real stage, catches invalid bounds and unresolv
 
 test('map motion preview bundles the game renderers and resolves all local asset references',async()=>{
   const {code,files}=await motionBundle(process.cwd());
-  for(const name of ['animateMapRise','showMapChanges','showRemovedCards','createPilePreview','mapHud','trapStop','trapArt','trapPose','scrollRoute'])
+  for(const name of ['animateMapRise','showMapChanges','showRemovedCards','createPilePreview','mapHud','trapStop','trapArt','trapPose','scrollRoute','mapMotion','restArt','weakGait','shiftPose','selectVoicePool'])
     assert.ok(code.includes('function '+name+'('),name);
   assert.doesNotMatch(code,/import\.meta\.glob|virtual:voice|new URL\("\/assets\//);
   assert.ok(files.size>0);

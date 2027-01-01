@@ -21,6 +21,10 @@ export const mapLabels={
   epRetainedPercent:'現在値・下限の残存率（%）',purgeEpPercent:'排出時の最大EP比（%）',purgePenalty:'休憩中の絶頂1回ごとの成功率低下（ポイント）',removeCards:'削除枚数上限',
   message:'罠を受けた後の文章',stirMessage:'抵抗の描写（{part}＝部位、{parasite}＝寄生元）',pullSuccess:'引き抜き成功（{parasite}＝寄生元）',pullFailure:'失敗・成功率50%以上（{parasite}＝寄生元）',
   pullTooDeep:'失敗・20%以上50%未満（{parasite}＝寄生元）',pullExhausted:'失敗・20%未満（{parasite}＝寄生元）',pullLimit:'成功率0%の台詞',
+  restEnterMs:'休憩姿勢に入る時間（ms・仮眠は1.55倍）',restShiftMs:'低い姿勢のまま移る時間（ms）',
+  restExitMs:'立ち上がり（ms）',restPeakMs:'上限到達から反応が収まるまで（ms）',
+  restStrainPercent:'片目をつむる表情に変わるEP（最大値の%）',weakWalkPercent:'触手から解放後の脱力の強さ（%）',
+  pokeStepPercent:'つついた時に踏みとどまる確率（%・残りは片足）',pokeSpeed:'つつき反応の再生速度（倍）',
   removeHoldMs:'削除前の中央表示（ms）',removeVanishMs:'カードの消滅（ms）',
   sleepMessage:'仮眠後の文章',calmMessage:'鎮静後の文章',walkSpeed:'歩行速度（倍）',defocus:'ぼかし（px）',fadeMs:'戦闘への暗転（ms）',
   epRiseMs:'快感値の上昇（ms）',flashMs:'点滅の半周期（ms）',sword:'直剣',banner:'布巻き剣',aqua:'水色の染み',foam:'水色の泡',
@@ -36,7 +40,7 @@ export function mapRange(key,group){
   if(key.endsWith('Sight'))return {min:-1,max:60,step:1};
   if(group==='MAP_SIDES'&&['trap','offset'].includes(key))return {min:-100,max:100,step:1};
   const [min,max,step=1]=({depth:[4,60],length:[2,30],forks:[1,3],width:[1,8],gateFrom:[2,60],gap:[1,60],streak:[1,60],minimum:[1,60],
-    low:[1,100],high:[1,100],walkSpeed:[.1,5,.1],defocus:[0,10,.1],removeCards:[1,24],stacks:[1,100],purgeEpPercent:[1,500]})[key]??[0,key.endsWith('Ms')?5000:100];
+    low:[1,100],high:[1,100],pokeSpeed:[.25,3,.05],walkSpeed:[.1,5,.1],defocus:[0,10,.1],removeCards:[1,24],stacks:[1,100],purgeEpPercent:[1,500]})[key]??[0,key.endsWith('Ms')?5000:100];
   return {min,max,step};
 }
 export function mapData(model){
