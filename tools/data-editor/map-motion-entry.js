@@ -51,7 +51,7 @@ class Preview extends Phaser.Scene {
     };
     if(request?.type==='play')this.play(request).catch(e=>notify('failed',e.message));
   }
-  async play({kind,display,count,trap,tile,zoom,startEp,theme,voice,tired}){
+  async play({kind,display,count,trap,tile,zoom,startEp,theme,voice,tired,cellBedX}){
     const t={...MAP_DISPLAY};
     for(const key of Object.keys(t))if(Number.isFinite(display[key]))t[key]=Math.min(5000,Math.max(0,display[key]));
     const run=createInitialRunState();
@@ -91,7 +91,8 @@ class Preview extends Phaser.Scene {
       if(rest){
         const wait=ms=>new Promise(resolve=>this.time.delayedCall(ms,resolve));
         start.type='rest';
-        const board=layout(theme,{tiles:[start],paths:[],byId:{a:start},origin:'a',now:1,options:[]});
+        if(theme==='cave')start.cellBedX=cellBedX;
+        const board=layout(theme,{landmarks:!!start.cellBedX,tiles:[start],paths:[],byId:{a:start},origin:'a',now:1,options:[]});
         mountLandscape(svg,board);
         const {x,y}=board.pos.a;
         if(zoom)svg.setAttribute('viewBox',[x-194,y-177,388,218.25].join(' '));

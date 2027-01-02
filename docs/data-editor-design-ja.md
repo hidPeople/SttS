@@ -414,6 +414,8 @@ BattleFlavorLine.acting は任意の列挙値配列、epOutcome は任意の2択
 
 ## マップ
 
+階層の希少入口率、休憩の隣接制限、脇道別の最終マス・敵プール・道の罠は graph.mjs と forecast.mjs を本体とプレビューで共有する。入口へのショートカットは確認用のコピーで入口を1つに絞る。舞台と藁床は projection.mjs、stage.mjs、cell-art.mjs、rest-motion.mjs を参照する。報酬率、固定敵、カード候補、罠IDは map-validation.mjs で検査し、戦闘報酬画面と各イベントの操作は本体で確認する。
+
 MAP_REST の引き抜き失敗文は、表示成功率に対応する3つのローカライズ項目を `map-fields.js` で区別する。0%の台詞はこれらと独立している。
 
 MAP_TRAPS の個別プレビューは、同じ演出フレーム内にサンプルの一本道とプレイヤーを作る。`src/map/scroll-route.mjs` の移動時計と `trap-motion.mjs` の停止・再開を本体と共用する。`trap-surface.mjs` が次の移動で踏める罠の予告と道に固定する沼の形状を担う。霧の粒子・触手の線は経路選択前から同じ SVG 要素と時計を使う。罠マスでは `waitAtTrap` が効果処理を持たずに到着姿勢を保持し、次の出発時に続きを再生する。個別プレビューの「次のマスへ」も同じ経路で再生する。`trap-pose.mjs` で姿勢、`trap-art.mjs` でキャラや波紋などの描画を担当する。効果は独立した MapEffects で適用し、animateMapRise の点滅から震えを駆動する。再生条件と罠の設定は値として渡し、再生をやり直すと旧シーンの描画も停止する。

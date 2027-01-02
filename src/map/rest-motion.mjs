@@ -1,6 +1,25 @@
 import {restArt} from './rest-art.mjs';
 import {sample,shiftPose,peakAt,pokeDuration,pantPokeDuration,pantReaction} from './rest-poses.mjs';
 import {scale} from './trap-pose.mjs';
+import {unit,routeSteps,gaitAt,footPose} from './walker/sequence.mjs';
+import {curve,along} from './road-curve.mjs';
+import {transforms} from './walker/rig.mjs';
+
+// The head pivot is the neck. Measure the centre at full curl, using the
+// map's actor scale rather than the larger pose-study canvas.
+export function bedRoute(x,start=0){
+  const f=sample('sleep',3600,false);
+  const a=f.lean*Math.PI/180;
+  const neck=Number(f.j.head.match(/rotate\(([^)]+)/)[1])*Math.PI/180;
+  const root=Number(f.j.root.match(/translate\(([^ ]+)/)[1])-875;
+  const head=(root+319*Math.sin(a)+178*Math.sin(a+neck))*1.13*unit;
+  const arc=curve('cave',{x:start,y:0},{x:x-head,y:0});
+  const steps=routeSteps(arc,arc,1.13);
+  return u=>{
+    const gait=gaitAt(steps,u);
+    return {x:along(arc,gait.p).x,j:transforms(footPose(gait,arc,1.13))};
+  };
+}
 
 export const calmPose=count=>count===0?'kneel':count%2?'sit':'squat';
 export const pokePose=(display,random=Math.random)=>random()*100<display.pokeStepPercent?'step':'balance';
@@ -17,12 +36,17 @@ function bind(root,actor,id,original){
 
 export function mapMotion(root,display,fast=()=>false){
   let actor,original,render,id,frame,clock=0,task,raf,last,disposed=false;
-  let held=0,peak,stage=0;
+  let held=0,peak,stage=0,bed,carrier;
+  function approach(u){
+    const step=bed(u);
+    carrier.setAttribute('transform','translate('+step.x/1.13+' 0)');
+    draw(0,{...pose(0),j:step.j});
+  }
   function clear(){
     cancelAnimationFrame(raf);
     if(actor)actor.replaceChildren(...original);
     root.poseActive=root.peakActive=false;
-    actor=original=render=id=frame=undefined;
+    actor=original=render=id=frame=bed=carrier=undefined;
     // Interrupted cosmetic gestures must not change the next scene or run.
     task?.resolve(false);
     task=peak=undefined;
@@ -86,9 +110,19 @@ export function mapMotion(root,display,fast=()=>false){
   }
   async function enter(next,instant=false){
     if(id==='idle')clear();
+    const bedX=next==='sleep'&&Number(root.querySelector('.footing [data-bed]')?.dataset.bed);
+    if(bedX&&id==='pant')await exit();
     const previous=frame;
     if(!use(next))return;
     stage=0;
+    if(bedX&&!bed){
+      bed=bedRoute(bedX);
+      carrier=document.createElementNS(root.namespaceURI,'g');
+      carrier.append(...Array.from(actor.childNodes));
+      actor.append(carrier);
+      if(instant)approach(1);
+      else if(!await run(Math.min(480,display.restEnterMs),approach))return;
+    }
     if(instant){draw(3000,pose(3000));return;}
     if(previous){
       const end=next==='sleep'?2850:2000;
@@ -116,7 +150,10 @@ export function mapMotion(root,display,fast=()=>false){
     if(await run(display.restExitMs*(id==='pant'?.4:1),u=>{
       const t=start+(7400-start)*u;
       draw(t,pose(t));
-    }))clear();
+    })){
+      if(bed&&!await run(Math.min(480,display.restExitMs),u=>approach(1-u)))return;
+      clear();
+    }
   }
   function poke(kind=pokePose(display)){
     if((id&&id!=='pant')||root.waitingTrap||disposed||task)return;

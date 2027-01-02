@@ -1,5 +1,6 @@
 import {trapSurface,mistGradient} from './trap-surface.mjs';
 import {stoneDefs,slab} from './stone.mjs';
+import {studyDefs,fissure,gaol,straw} from './cell-art.mjs';
 import {position,curve,along,segment} from './projection.mjs';
 import {defs,background,frame,model,accents} from './paper-art.mjs';
 import {player,followRoad} from './walker.mjs';
@@ -78,15 +79,21 @@ export function feeders(tile,mode){
       ${roadSurface(mode,d,roadWidth(mode,0))}</g>`;
   }).join('');
 }
+function landmark(tile){
+  if(tile.cellBedX)return '<g data-bed="'+tile.cellBedX+'"><use href="#cell-gaol"/>'+straw(2,tile.cellBedX)+'</g>';
+  if(tile.entrance&&tile.type==='gate')return '<use href="#rift-'+tile.entrance+'"/>';
+  return '';
+}
 export function cutout(tile,pos,mode){
   const {id,type,layer}=tile, color=accents[type];
   const obstacle=trapSurface(tile.hazard);
+  const prop=landmark(tile);
   return `<g transform="${transform(pos)}" class="focusable place" data-place="${id}" data-depth="${layer}" data-history="${tile.history??''}">
     ${feeders(tile,mode)}
     <g class="shine"><ellipse cy="-48" rx="155" ry="132" fill="url(#light)" opacity=".7"/>
       ${[-1,1].map(d=>`<use class="spark" href="#art-spark" color="#fff1b9" transform="translate(${76*d} -86) scale(1.25)"/>`).join('')}</g>
-    <g class="stand">${obstacle||tile.cues.length?'<use href="#piece-floor"/>'+(obstacle||drawCues(tile.cues)):'<use href="#piece-'+type+'"/>'}</g>
-    ${tile.side && type!=='gate'?'<use href="#piece-gate" transform="translate(87 -5) scale(.47)"/>':''}
+    <g class="stand">${prop||obstacle||tile.cues.length?'<use href="#piece-floor"/>'+(prop||obstacle||drawCues(tile.cues)):'<use href="#piece-'+type+'"/>'}</g>
+    ${tile.side && type!=='gate'?'<use href="#'+(tile.entrance?'rift-'+tile.entrance:'piece-gate')+'" transform="translate(87 -5) scale(.47)"/>':''}
     ${layer===1?`<path d="M-10 -144L0-136L10-144" fill="none" stroke="${mode==='book'?'#87354a':color}" stroke-width="5" stroke-linecap="round"><animateTransform attributeName="transform" type="translate" values="0 -2;0 5;0 -2" dur="1.8s" repeatCount="indefinite"/></path>`:''}
   </g>`;
 }
@@ -99,12 +106,13 @@ export function rowArt({mode,pos,roads,view},layer,past=false){
 function pageArt(plan){
   const {mode,pos,roads,view}=plan;
   const origin=pos[view.origin];
+  const prop=landmark(view.byId[view.origin]);
   return `<g class="world">
     ${[2,1,0].map(layer=>rowArt(plan,layer)).join('')}
     <g class="footing" transform="${transform(origin)}">
       ${feeders(view.byId[view.origin],mode)}
       ${lateral(mode)?'<use href="#piece-floor"/>':'<ellipse cy="5" rx="94" ry="20" fill="#492540" stroke="#ffc5a0" stroke-width="4"/>'}
-      <ellipse cy="0" rx="74" ry="13" fill="#673854" stroke="#ffb9b9" stroke-width="2" stroke-dasharray="6 3"/>
+      ${prop||'<ellipse cy="0" rx="74" ry="13" fill="#673854" stroke="#ffb9b9" stroke-width="2" stroke-dasharray="6 3"/>'}
     </g>
     </g>`;
 }
@@ -115,14 +123,19 @@ export function landscape(plan){
   const stone=themes[mode]?.stone;
   const rock=!!stone?.floor;
   const classes=[stone?.road?'stone-road road-'+stone.road:'',rock?'stone-floor':''].filter(Boolean);
-  const art=themes[mode]?scenery(themes[mode],view.side,view.now):null;
+  const art=themes[mode]?scenery(themes[mode],view.side,view.now,view.stains):null;
   const floor=art?'<use href="#floor-art"/>':'';
   const pieces=Object.keys(accents).map(k=>`<g id="piece-${k}">${model(k,style,false,floor,rock)}</g>`).join('');
   const textures=stone&&(stone.road||stone.floor||stone.depth)?stoneDefs(stone,view.now):'';
   const base=rock?slab(stone.floor):art?platform(themes[mode]):'';
-  return defs()+textures+`<defs>${mistGradient}${roadMasks()}<g id="floor-art">${base}</g>
+  // Include every prop for arriving tiles that were outside the previous view.
+  const sceneryDefs=view.landmarks?studyDefs+'<defs><g id="cell-gaol">'+gaol(2)+'</g>'+
+    ['pink','timber','water'].map((key,i)=>'<g id="rift-'+key+'">'+fissure(i)+'</g>').join('')+'</defs>':'';
+  const stains=view.stains?'<g opacity=".52">'+[[57,223,1.1],[276,318,.73],[498,189,1.32],[747,268,.71],[933,144,1.14],[1139,406,1.5],[450,541,.93],[814,480,1.24]]
+    .map(([x,y,s],i)=>'<use href="#cue-'+(i%3?'rose':'fizz')+'" transform="translate('+x+' '+y+') scale('+s+' '+s*1.6+')"/>').join('')+'</g>':'';
+  return defs()+textures+sceneryDefs+`<defs>${mistGradient}${roadMasks()}<g id="floor-art">${base}</g>
     ${pieces}${cueDefs()}<g id="piece-floor">${model('battle',style,true,floor,rock)}</g></defs>
-    <g class="scenery">${art?.back??background(mode,view.side)}</g>
+    <g class="scenery">${art?.back??background(mode,view.side)}${stains}</g>
     <g class="pathways${classes.length?' '+classes.join(' '):''}">${pageArt(plan)}</g>
     <g class="actor" transform="${transform({...pos[view.origin],s:actorScale(mode)})}">${player()}</g>
     <g class="frame">${art?.front??frame(mode)}</g>

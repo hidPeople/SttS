@@ -1,7 +1,7 @@
 export type Tile = {
   id:string; d:number; i:number; kind:'start'|'battle'|'boss'|'rest'|'trap'|'gate'|'event'|'exit';
   edges:{to:string;trap?:string}[]; parents:string[]; threat?:number; trap?:string; gate?:string;
-  event?:string; mayFight?:boolean;
+  event?:string; mayFight?:boolean; team?:string[]; camp?:boolean;
 };
 export type Graph = {entryRisk?:number;seed:string;depth:number;side:string|null;nodes:Record<string,Tile>;rows:Tile[][]};
 export function generate(config:object,seed:string,side?:string,entryRisk?:number):Graph;

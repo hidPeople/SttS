@@ -4,10 +4,14 @@ import { encounterPool, formationKey } from '../models/encounter.ts';
 export function encounters(maps,s,game) {
   const main=maps.main;
   function rollAt(g,n,prev) {
+    const zone=game.sides?.[g.side];
+    if(n.team)return n.team;
+    if(n.kind==='boss'&&zone?.finalTeam)return zone.finalTeam;
     if(n.kind==='boss')return g.side ? game.sideBoss??game.boss : game.boss;
     if(!n.threat)return [];
     const rng=random(g.seed+'/arrive/'+n.id);
-    return encounterPool(game.enemies,game.stage,n.threat,game.rules,prev).roll(rng).map(enemy=>enemy.id);
+    const pool=zone?.excludeEnemies?game.enemies.filter(e=>!zone.excludeEnemies.includes(e.id)):game.enemies;
+    return encounterPool(pool,zone?.enemyStage??game.stage,n.threat,game.rules,zone?.allowRepeat?undefined:prev).roll(rng).map(enemy=>enemy.id);
   }
   const preceding=(state=s)=>state.fight&&!state.fight.boss?
     {ids:state.fight.ids,threat:maps[state.key].nodes[state.path.at(-1)].threat}:state.previous;

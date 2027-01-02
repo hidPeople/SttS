@@ -45,9 +45,11 @@ export function theatre(canvas,images,getRun,config,cues,display,fast){
   observer.observe(canvas.parentElement);
   resize();
   let plan,active=null,walking=false;
-  const mode=config.theme;
-  const take=()=>layout(mode,snapshot(getRun(),config,false,cues));
-  const survey=setupSurvey(()=>surveyView(getRun(),config,false,cues),()=>mode,()=>!walking,()=>active,{get:key=>elements[key]});
+  const take=()=>{
+    const view=snapshot(getRun(),config,false,cues);
+    return layout(view.theme??config.theme,view);
+  };
+  const survey=setupSurvey(()=>surveyView(getRun(),config,false,cues),()=>plan?.mode??config.theme,()=>!walking,()=>active,{get:key=>elements[key]});
   const motion=mapMotion(picture,display,fast);
   const stop=idlePlayer(picture,()=>walking||document.hidden);
   function focus(id){

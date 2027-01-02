@@ -105,7 +105,15 @@ function gates(c,graph) {
   const {nodes,rows,seed}=graph;
   const rng=random(seed+'/entrances');
   let path=rows[0][0];
-  const options=c.sidePool.slice();
+  // One roll per map, then shuffle the entrance slots without replacement.
+  const options=c.sidePool.filter(k=>k!==c.rareSide);
+  if(c.entrances&&c.rareSide&&c.sidePool.includes(c.rareSide)){
+    const extra=random(seed+'/rare-entrance');
+    if(options.length<c.entrances||extra()*100<c.rareSideChance*c.entrances){
+      while(options.length>=c.entrances)options.splice(int(extra,0,options.length-1),1);
+      options.push(c.rareSide);
+    }
+  }
   let start=c.gateFrom;
   for (let n=0;n<c.entrances;n++) {
     const d=int(rng,start,c.depth-2-(c.entrances-n-1)*c.gap);
@@ -120,7 +128,8 @@ function gates(c,graph) {
 function populate(c,g,attempt) {
   const {nodes,rows,depth,seed,side}=g;
   const rng=random(seed+'/tiles/'+attempt), risk=random(seed+'/danger'), road=random(seed+'/traps');
-  const min=side?1:c.minimum;
+  const zone=side?c.sides?.[side]:null;
+  const min=side?(zone?.noBattleTiles?0:1):c.minimum;
   // Capacity along the tightest remaining route, not just the number of rows.
   const capacity={}, progress={};
   for (const row of [...rows].reverse()) for(const n of row) {
@@ -133,13 +142,18 @@ function populate(c,g,attempt) {
     const chain=Math.max(0,...prev.map(p=>p.streak));
     let kind;
     if (!n.d) kind='start';
-    else if (n.d===depth) kind=side&&!c.subBoss?'exit':'boss';
+    else if (n.d===depth) {
+      if(zone?.camp){kind='rest';n.camp=true;}
+      else kind=side&&!zone?.finalTeam&&(zone?.noBattleTiles||!c.subBoss)?'exit':'boss';
+    }
     else if (!side && n.d===depth-1) kind='rest';
-    else if (n.d===1) kind='battle';
+    else if (n.d===1&&!zone?.noBattleTiles) kind='battle';
     else if (n.dedicated) kind='gate';
     else {
       const possible=['battle','event','rest','trap'].filter(k=> c[k]>0 &&
-        (k==='battle'?chain<c.streak:done+capacity[n.id]>min) &&
+        (k==='battle'?!zone?.noBattleTiles&&chain<c.streak:done+capacity[n.id]>min) &&
+        (k!=='rest' || !c.avoidConsecutiveRest ||
+          (!n.parents.some(id=>nodes[id].kind==='rest') && (side ? !zone?.camp||n.d!==depth-1 : n.d!==depth-2))) &&
         (k!=='trap' || !n.parents.some(id=>nodes[id].kind==='trap')));
       let r=rng()*possible.reduce((s,k)=>s+c[k],0);
       kind=possible.find(k=>(r-=c[k])<0);
@@ -161,6 +175,10 @@ function populate(c,g,attempt) {
     const prevTrap=n.parents.some(id=>nodes[id].edges.some(e=>e.to===n.id && e.trap));
     for(const e of n.edges) {
       const end=nodes[e.to];
+      if(zone?.everyRoad?.length){
+        e.trap=pick(road,zone.everyRoad);
+        continue;
+      }
       const blocked=(c.safeFirst && !n.d) || (c.safe && end.kind==='boss') || (!c.consecutive && (prevTrap || n.trap || end.trap));
       const bonus=c.stageEffects?(c.sides??sides)[side]?.trap||0:0;
       if (!blocked && road()*100<c.road+bonus) e.trap=pick(road,Object.keys(c.traps??traps));
@@ -223,7 +241,9 @@ export function stageMaps(c,seed,events){
     maps[n.gate]=generate(c,seed+'/'+n.gate,n.gate,riskAt(c,n.d));
   for(const g of Object.values(maps))for(const n of Object.values(g.nodes))if(n.kind==='event'){
     n.event=pick(random(g.seed+'/event/'+n.id),c.eventPool);
-    if(events[n.event].choices.some(o=>o.battle)){
+    const fights=events[n.event].choices.filter(o=>o.battle);
+    if(fights.length){
+      if(fights.length===1&&fights[0].team)n.team=fights[0].team;
       n.mayFight=true;
       n.threat=g.side?g.entryRisk:riskAt(c,n.d);
     }

@@ -59,7 +59,7 @@ function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
       hint.textContent=type+(depart.hidden?' 「罠マス」を外すと道中で発動します。':' 到着後「次のマスへ」で待機姿勢から出発します。')+'開始時のEPと拡大はプレビュー専用で、ボイスは省略します。';
       msg.textContent=trap.name?.ja??trapId;
       frame.contentWindow.postMessage({type:'play',kind:'trap',display,trap,tile:tile.checked,zoom:zoom.checked,
-        startEp:Number(ep.value),theme:read().MAP_STAGES[stage]?.theme??'cave'},location.origin);
+        startEp:Number(ep.value),cellBedX:read().MAP_STAGES[stage]?.cellBedX,theme:read().MAP_STAGES[stage]?.theme??'cave'},location.origin);
       return;
     }
     const pose=['sleep','calm','purge','pant','poke','step','balance','weak'].includes(mode);
@@ -76,7 +76,7 @@ function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
     const trapData=mode==='weak'?Object.values(read().MAP_TRAPS).find(t=>t.animation==='vine'):undefined;
     if(mode==='weak'&&!trapData){msg.textContent='触手の罠が未登録です。';return;}
     frame.contentWindow.postMessage({type:'play',kind:mode,display,count:Number(count.value),trap:trapData,
-      zoom:zoom.checked,voice:sound.checked,tired:tired.checked,startEp:Number(ep.value),theme:read().MAP_STAGES[stage]?.theme??'cave'},location.origin);
+      zoom:zoom.checked,voice:sound.checked,tired:tired.checked,startEp:Number(ep.value),cellBedX:read().MAP_STAGES[stage]?.cellBedX,theme:read().MAP_STAGES[stage]?.theme??'cave'},location.origin);
     if(pose){
       msg.textContent=choices[mode];
       hint.textContent=({calm:'膝立ち → 座り込み → 深くしゃがむ。実際の再選択には状態条件があります。',
@@ -169,7 +169,8 @@ export async function mapPreview(root,model,group,entry,readEnemies){
   input.value=seed;input.style.width='95px';input.onchange=()=>{seed=input.value;reset();};
   const hint=element('p','行き先で移動。戦闘は勝利扱いで、イベント・罠・休憩の効果は省略します。表示距離は −1 で無制限、0 で現在地のみ。隣の道は常に表示します。');
   controls.append(select,element('span','シード'),input,button('再生成',()=>{seed=input.value=String(Math.floor(Math.random()*1e6));reset();}),button('出発点へ',()=>reset()));
-  root.append(controls,canvas,info,nav,hint);
+  const shortcuts=element('div');
+  root.append(controls,shortcuts,canvas,info,nav,hint);
   if(group==='MAP_TRAPS'&&entry){
     installFeedback(root,canvas,nav,hint,()=>mapData(model),element,button,entry);
     return;
@@ -184,9 +185,9 @@ export async function mapPreview(root,model,group,entry,readEnemies){
   cleanup.observe(document.querySelector('#form'),{childList:true,subtree:true});
   if(group==='MAP_STAGES'&&entry)stage=entry;
   const here=()=>maps[s.key].nodes[s.path.at(-1)];
-  const take=()=>layout(c.theme,snapshot(run,c,false,data.MAP_CUES));
+  const take=()=>layout(c.sides[s.key]?.theme??c.theme,snapshot(run,c,false,data.MAP_CUES));
   select.onchange=()=>{stage=select.value;reset();};
-  function reset(preview){
+  function reset(preview,focusSide){
     if(!root.isConnected)return;
     stopIdle?.();
     if(svg)svg.cancelled=true;
@@ -202,11 +203,22 @@ export async function mapPreview(root,model,group,entry,readEnemies){
       if(!(st.depth>=4&&st.depth<=60&&st.length>=2&&st.length<=30&&st.forks>=1&&st.forks<=3&&st.width>=1&&st.width<=8&&st.entrances>=0&&st.entrances<=30))throw Error('深度・幅・分岐数・入口数を確認してください。');
       const labels=table=>Object.fromEntries(Object.entries(table).map(([id,v])=>[id,{...v,name:v.name.ja}]));
       c={...st,sides:labels(data.MAP_SIDES),traps:labels(Object.fromEntries(st.trapPool.map(id=>[id,data.MAP_TRAPS[id]])))};
+      shortcuts.replaceChildren();
+      if(group!=='MAP_DISPLAY'&&st.entrances){
+        shortcuts.append(element('span','入口へ移動（確認用に指定の脇道だけを生成）'));
+        for(const key of st.sidePool)shortcuts.append(button(c.sides[key].name,()=>reset(undefined,key)));
+      }
+      if(focusSide)c={...c,entrances:1,sidePool:[focusSide],rareSide:undefined};
       maps=stageMaps(c,seed,data.MAP_EVENTS);
       s={key:'main',path:['0-0'],phase:'move',visited:{},log:[]};
+      if(focusSide){
+        let n=Object.values(maps.main.nodes).find(t=>t.gate===focusSide);
+        s.path=[n.id];
+        while(n.parents.length){n=maps.main.nodes[n.parents[0]];s.path.unshift(n.id);}
+      }
       run={maps,s,here,guaranteed:(n)=>roll.guaranteed(n)};
       let roll;
-      const refresh=()=>roll=encounters(maps,s,{...game,stage:Number(stage),boss:c.boss,sideBoss:c.sideBoss});
+      const refresh=()=>roll=encounters(maps,s,{...game,stage:Number(stage),boss:c.boss,sideBoss:c.sideBoss,sides:c.sides});
       run.refresh=refresh;run.roll=n=>roll.opponents(n);
       refresh();
       svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -227,6 +239,17 @@ export async function mapPreview(root,model,group,entry,readEnemies){
     setFocus(svg.querySelector('.world'),plan,null,data.MAP_DISPLAY.defocus);
     info.textContent=[g.side?c.sides[g.side].name:c.name.ja,'深度 '+n.d+' / '+g.depth,plan.view.byId[n.id].name,
       n.event?data.MAP_EVENTS[n.event].name.ja:'',n.kind==='battle'?s.previous.ids.join(' + '):n.kind==='boss'?run.roll(n).join(' + '):''].filter(Boolean).join(' ・ ');
+    const zone=data.MAP_SIDES[n.gate??g.side];
+    if(zone){
+      const odds=zone.rewardRates;
+      info.textContent+='　'+zone.description.ja+'　'+zone.goal.ja+
+        (odds?'　コモン '+odds.common+'% ／ アンコモン '+odds.uncommon+'% ／ レア '+odds.rare+'%':'');
+    }
+    if(n.event){
+      const e=data.MAP_EVENTS[n.event];
+      info.textContent+='　'+(e.prompt?.ja??'')+'　'+e.choices.map(o=>o.name.ja+
+        (o.team?' → '+o.team.join(' + '):o.chooseCard?' → '+o.chooseCard.count+'枚から1枚':'')).join(' ／ ');
+    }
     nav.replaceChildren();
     if(n.gate&&!s.visited[n.id]){
       nav.append(button(c.sides[n.gate].name+'に入る',()=>{s.visited[n.id]=true;parents=s.path;s.key=n.gate;s.path=['0-0'];show();}),

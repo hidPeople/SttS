@@ -1,9 +1,10 @@
+import { CARD_DEFINITIONS } from '../data/cards';
 import { STATUS_DESCRIPTIONS } from '../data/statuses';
 import { MAP_STAGES, MAP_EVENTS, MAP_TRAPS, MAP_SIDES, type MapStage } from '../data/map';
 import { ENCOUNTER_RULES, ENEMY_DEFINITIONS } from '../data/enemies';
 import { localize, SETTINGS_STATE } from '../models/localization';
 import type { Encounter } from '../models/encounter';
-import { stageMaps, type Graph, type Tile } from './graph.mjs';
+import { random, stageMaps, type Graph, type Tile } from './graph.mjs';
 import { encounters } from './forecast.mjs';
 
 type Phase = 'move'|'gate'|'rest'|'calm'|'purge'|'event'|'fight'|'battle'|'clear';
@@ -21,6 +22,8 @@ export interface Journey {
   phase:Phase;
   restClimaxes?:number;
   calmCount?:number;
+  campUsed?:('sleep'|'calm'|'purge'|'deck')[];
+  offer?:{choice:number;ids:string[]};
   purgeTarget?:import('../models/types').StatusEffect;
   inheritance?:boolean;
   cycle:number;
@@ -65,11 +68,16 @@ export function isJourney(value:unknown):value is Journey {
           n.parents.some(id=>!g.rows[d-1]?.some(m=>m.id===id&&m.edges.some(e=>e.to===n.id)))||
           n.edges.some(e=>!g.rows[d+1]?.some(m=>m.id===e.to&&m.parents.includes(n.id))||e.trap&&!Object.prototype.hasOwnProperty.call(MAP_TRAPS,e.trap))||
           n.gate&&(key!=='main'||n.gate==='main'||!Object.prototype.hasOwnProperty.call(j.graphs,n.gate))||n.trap&&!Object.prototype.hasOwnProperty.call(MAP_TRAPS,n.trap)||
+          n.team&&(!Array.isArray(n.team)||!n.team.length||n.team.length>3||n.team.some(id=>!Object.prototype.hasOwnProperty.call(ENEMY_DEFINITIONS,id)))||
           n.kind==='event'&&(!n.event||!Object.prototype.hasOwnProperty.call(MAP_EVENTS,n.event)))return false;
       }
     }
     const pathOk=(key:string,path:string[])=>path.length>0&&path.every((id,d)=>j.graphs[key].rows[d].some(n=>n.id===id&&(!d||n.parents.includes(path[d-1]))));
     const n=here(j);
+    if(j.campUsed&&(!n.camp||!Array.isArray(j.campUsed)||j.campUsed.some(id=>!['sleep','calm','purge','deck'].includes(id))))return false;
+    if(j.offer && (j.phase!=='event'||!n.event||!MAP_EVENTS[n.event].choices[j.offer.choice]?.chooseCard||
+      !Array.isArray(j.offer.ids)||!j.offer.ids.length||j.offer.ids.length>3||new Set(j.offer.ids).size!==j.offer.ids.length||
+      !j.offer.ids.every(id=>Object.prototype.hasOwnProperty.call(CARD_DEFINITIONS,id))))return false;
     if(j.calmCount!==undefined&&(j.phase!=='calm'||!Number.isSafeInteger(j.calmCount)||j.calmCount<0))return false;
     if(j.restClimaxes!==undefined&&(j.phase!=='purge'||!Number.isSafeInteger(j.restClimaxes)||j.restClimaxes<0))return false;
     if(j.purgeTarget!==undefined&&(j.phase!=='purge'||!/^Infested[VA]_/.test(j.purgeTarget)||!STATUS_DESCRIPTIONS[j.purgeTarget]))return false;
@@ -84,9 +92,20 @@ export function projection(j:Journey,stage:number) {
   for(const [key,g] of Object.entries(j.graphs))maps[key]={...g,nodes:Object.fromEntries(g.rows.flat().map(n=>[n.id,n]))};
   const s={...j,log:[]};
   const {boss,sideBoss}=MAP_STAGES[stage];
-  return {maps,s,history:j.history,here:()=>here(j),...encounters(maps,s,{enemies:Object.values(ENEMY_DEFINITIONS),stage,rules:ENCOUNTER_RULES,boss,sideBoss})};
+  return {maps,s,history:j.history,here:()=>here(j),...encounters(maps,s,{enemies:Object.values(ENEMY_DEFINITIONS),stage,rules:ENCOUNTER_RULES,boss,sideBoss,sides:MAP_SIDES})};
+}
+export function offerCards(j:Journey,choice:number){
+  if(j.phase!=='event'||j.offer)return;
+  const n=here(j),opt=MAP_EVENTS[n.event!].choices[choice].chooseCard;
+  if(!opt)return;
+  const rng=random(j.graphs[j.key].seed+'/cards/'+n.id+'/'+choice);
+  const pool=Object.values(CARD_DEFINITIONS).filter(card=>card.categories.includes(opt.category)&&card.rarity!=='starter'&&card.rarity!=='event');
+  const ids:string[]=[];
+  while(pool.length&&ids.length<opt.count)ids.push(pool.splice(Math.floor(rng()*pool.length),1)[0].id);
+  if(ids.length)j.offer={choice,ids};
 }
 export function resolveTile(j:Journey) {
+  delete j.offer;
   delete j.purgeTarget;
   delete j.restClimaxes;
   delete j.calmCount;
@@ -109,7 +128,13 @@ export function gate(j:Journey,enter:boolean) {
 }
 export function leaveSide(j:Journey) {
   if(!j.parent)return;
+  delete j.campUsed;
   j.key='main'; j.path=j.parent; delete j.parent; j.phase='move';
+}
+export function mapRewardPolicy(j?:Journey){
+  if(!j||j.phase!=='battle'||j.key==='main'||here(j).kind==='event')return;
+  const zone=MAP_SIDES[j.key];
+  return zone.finalRare&&here(j).kind==='boss'?'rare':zone.rewardRates;
 }
 export function mainBoss(j?:Journey) {
   return !!j&&j.key==='main'&&here(j).kind==='boss';

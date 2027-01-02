@@ -115,7 +115,7 @@ function motif(key,t){
     default:throw Error('Unknown paper layer '+key);
   }
 }
-export function scenery(t,side,depthIndex){
+export function scenery(t,side,depthIndex,stains=false){
   const defs=gradient('dusk',...t.sky)+gradient('pool',t.trim,t.wall,t.ink)+
     `<radialGradient id="torch"><stop stop-color="${t.light}" stop-opacity=".72"/><stop offset="1" stop-color="${t.fire}" stop-opacity="0"/></radialGradient>`+
     t.planes.map(([key])=>tile(key,motif(key,t))).join('');
@@ -131,7 +131,7 @@ export function scenery(t,side,depthIndex){
         return `<use href="#tile-${key}" x="${x}"${flip}/>`;
       })}</g>`;
   });
-  const tint={pit:'#c13728',vault:'#843fca',well:'#23ceea',mire:'#779c30'}[side];
+  const tint=stains?'#b6296f':{pit:'#c13728',vault:'#843fca',well:'#23ceea',mire:'#779c30'}[side];
   return {back:`<defs>${defs}</defs>${rect(0,0,1280,720,'url(#dusk)')}${layers.slice(0,-1).join('')}
     ${tint?`<rect width="1280" height="720" fill="${tint}" opacity=".28"/>`:''}
     <rect width="1280" height="720" fill="url(#shade)"/>`,front:layers.at(-1)};

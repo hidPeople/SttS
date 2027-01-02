@@ -36,6 +36,7 @@ import { CARD_DEFINITIONS } from '../data/cards';
 import { RELIC_DEFINITIONS } from '../data/relics';
 import { relicStatusConsumptionBonus } from '../models/relicRules';
 import { relatedTipCards, relicTipDescription } from '../models/tipTerms';
+import { mapRewardPolicy } from '../map/run';
 import { REWARD_RARITY_DROP_RATES } from '../data/rarities';
 import { localizeGameText as localize } from '../models/gameText';
 import { SETTINGS_STATE, text as l, toggleLanguage, type LocalizedText } from '../models/localization';
@@ -147,12 +148,15 @@ export class RewardScene extends Phaser.Scene {
     title.setOrigin(0.5);
 
     this.createBoundText(365, 152, () => this.uiText('Choose a card', 'カードを選択'), this.sectionStyle());
-    this.createBoundText(365, 442, () => this.uiText('Choose a relic', 'レリックを選択'), this.sectionStyle());
+    const rareOnly=mapRewardPolicy(RUN_STATE.map)==='rare';
 
     const cardChoices = this.resumeState?.cardIds.flatMap(id => CARD_DEFINITIONS[id] ? [CARD_DEFINITIONS[id]] : []) ?? this.pickRewardCards(3);
     cardChoices.forEach((card, index) => this.createCardReward(card, 480 + index * 210, 292));
 
     const relicChoices = this.resumeState?.relicIds.flatMap(id => RELIC_DEFINITIONS[id] ? [RELIC_DEFINITIONS[id]] : []) ?? this.pickRewardRelics(2);
+    this.createBoundText(365, 442, () => rareOnly&&!relicChoices.length
+      ? this.uiText('All rare relics already owned', 'レアレリックはすべて所持済み')
+      : this.uiText('Choose a relic', 'レリックを選択'), this.sectionStyle());
     relicChoices.forEach((relic, index) => this.createRelicReward(relic, 585 + index * 260, 540));
 
     this.createButton(700, 662, 220, 44, () => this.uiText('Next', '次へ'), () => this.nextReward());
@@ -216,10 +220,11 @@ export class RewardScene extends Phaser.Scene {
 
   private pickWeightedUnique<T extends { rarity: Rarity }>(items: T[], count: number): T[] {
     const results: T[] = [];
-    const pool = [...items];
+    const policy = mapRewardPolicy(RUN_STATE.map);
+    const pool = policy === 'rare' ? items.filter(item => item.rarity === 'rare') : [...items];
 
     while (results.length < count && pool.length > 0) {
-      const rarity = this.rollRewardRarity();
+      const rarity = policy==='rare'?'rare':this.rollRewardRarity(policy);
       let rarityPool = pool.filter((item) => item.rarity === rarity);
       if (rarityPool.length === 0) {
         rarityPool = pool;
@@ -233,11 +238,11 @@ export class RewardScene extends Phaser.Scene {
     return results;
   }
 
-  private rollRewardRarity(): Rarity {
+  private rollRewardRarity(rates?: { common:number; uncommon:number; rare:number }): Rarity {
     const roll = Math.random();
     let cursor = 0;
-    for (const rarity of ['common', 'uncommon', 'rare'] as Rarity[]) {
-      cursor += REWARD_RARITY_DROP_RATES[rarity] ?? 0;
+    for (const rarity of ['common', 'uncommon', 'rare'] as const) {
+      cursor += rates ? rates[rarity]/100 : REWARD_RARITY_DROP_RATES[rarity] ?? 0;
       if (roll <= cursor) {
         return rarity;
       }

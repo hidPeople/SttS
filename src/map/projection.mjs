@@ -13,7 +13,9 @@ function describe(n,vis,c,inspect,weights,g,opponents){
   const enemies=type==='battle'&&risk&&vis.cues&&opponents?opponents():[];
   const cueSeed=g.seed+'/node/'+n.id;
   const cues=chooseCues(enemies,cueSeed,weights);
-  return {id:n.id,name,type,risk,side,trap,enemies,cueSeed,cues,feeds:[]};
+  const entrance=side?c.sides?.[n.gate]?.entrance:undefined;
+  const cellBedX=type==='rest'&&!n.camp&&(c.sides?.[g.side]?.theme??c.theme)==='cave'?c.cellBedX:undefined;
+  return {id:n.id,name,type,risk,side,trap,entrance,cellBedX,enemies,cueSeed,cues,feeds:[]};
 }
 const roadName=(e,vis,c,inspect)=>vis.road&&e.trap?(inspect||c.revealTrap?(c.traps??traps)[e.trap].name:c.names?'Road trap':'道中の罠'):null;
 
@@ -61,7 +63,8 @@ export function snapshot(run,c,inspect=false,weights,limit=3) {
   const place=g.side?(c.sides??sides)[g.side].name:'監獄';
   const arrival=s.path.length>1?g.nodes[s.path.at(-2)].edges.find(e=>e.to===current.id):null;
   const triggered=arrival?.trap?(c.traps??traps)[arrival.trap]:null;
-  return {tiles,byId,paths,options:layers[1]??[],place,depth:g.depth,now:current.d,origin:current.id,
+  return {theme:c.sides?.[g.side]?.theme,stains:c.sides?.[g.side]?.stains,landmarks:!!c.cellBedX||!!c.sidePool?.some(k=>c.sides?.[k]?.entrance),
+    tiles,byId,paths,options:layers[1]??[],place,depth:g.depth,now:current.d,origin:current.id,
     phase:s.phase,summary:{hp:s.hp,loot:s.loot,wounds:s.wounds,tired:s.tired},side:g.side,
     effect:g.side&&c.stageEffects?(c.sides??sides)[g.side].effect:null,log:s.log[0],
     notice:triggered&&!s.visited[current.id]?'道中の罠・'+triggered.name+'　'+triggered.result:null};

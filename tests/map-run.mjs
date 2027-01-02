@@ -5,13 +5,109 @@ import {snapshot,surveyView} from '../src/map/projection.mjs';
 import {layout,landscape} from '../src/map/stage.mjs';
 const server=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
 const load=id=>server.ssrLoadModule('/src/'+id+'.ts');
-const {newJourney,mapConfig,here,advance,projection,resolveTile,gate,leaveSide,isJourney,mainBoss}=await load('map/run');
+const {newJourney,mapConfig,offerCards,mapRewardPolicy,here,advance,projection,resolveTile,gate,leaveSide,isJourney,mainBoss}=await load('map/run');
 const {MapEffects}=await load('map/effects');
 const {createInitialRunState,RUN_STATE,restoreRunState,setCurrentEncounterEnemyIds,resetRunState}=await load('models/RunState');
 const {normalizeSave,SAVE_VERSION}=await load('models/saveCompatibility');
 const {CARD_DEFINITIONS}=await load('data/cards');
-const {MAP_STAGES,MAP_CUES,MAP_TRAPS,MAP_REST}=await load('data/map');
+const {MAP_STAGES,MAP_CUES,MAP_TRAPS,MAP_REST,MAP_EVENTS}=await load('data/map');
 await server.close();
+
+test('stage routes: avoid every adjacent rest, including merges, tent and pre-boss',()=>{
+  assert.equal(MAP_STAGES[1].next,2);
+  assert.equal(MAP_STAGES[2].theme,'flood');
+  let water=0,entrances=0,optional=false;
+  for(const stage of [1,2]){
+    assert.equal(MAP_STAGES[stage].rest,21);
+    for(let i=0;i<500;i++){
+      const j=newJourney(stage,'side-'+i);
+      assert.ok(isJourney(j));
+      const r=projection(j,stage);
+      for(const [key,g] of Object.entries(r.maps)){
+        if(g.side)entrances++;
+        if(key==='sewer')water++;
+        for(const n of Object.values(g.nodes)){
+          if(n.kind==='rest')assert.ok(n.parents.every(id=>g.nodes[id].kind!=='rest'));
+          if(key==='pit'){
+            assert.ok(!['battle','boss'].includes(n.kind));
+            if(n.d===g.depth)assert.ok(n.camp&&n.kind==='rest');
+            optional||=!!n.mayFight;
+          }
+          if(key==='mire'){
+            for(const edge of n.edges)assert.ok(['mist','pool'].includes(edge.trap));
+            r.s.key=key;
+            if(n.kind==='battle'){
+              const ids=r.opponents(n);
+              assert.ok(ids.length&&!ids.includes('slime'));
+              r.s.previous={ids,threat:n.threat};
+              assert.deepEqual(r.opponents(n),ids);
+            }
+            if(n.d===g.depth){
+              assert.equal(n.kind,'boss');
+              assert.deepEqual(r.opponents(n),Array(3).fill('aphrodisiacSlime'));
+            }
+          }
+          if(n.mayFight){
+            assert.deepEqual(n.team,Array(3).fill('prologueGrunt'));
+            assert.deepEqual(r.opponents(n),n.team);
+          }
+        }
+      }
+    }
+  }
+  assert.ok(optional);
+  assert.ok(water/entrances>.17&&water/entrances<.23);
+  console.log('waterway entrances',water,entrances);
+});
+test('grave offers stay unique, match the prayer and survive save/load',()=>{
+  for(const [choice,category] of ['caress','attack'].entries()){
+    const run=fresh(),j=run.map=newJourney(1,'graves');
+    const n=here(j);
+    n.kind='event';n.event='altar';j.phase='event';
+    offerCards(j,choice);
+    assert.equal(new Set(j.offer.ids).size,3);
+    assert.ok(j.offer.ids.every(id=>CARD_DEFINITIONS[id].categories.includes(category)));
+    const saved=restore(run).map;
+    offerCards(saved,1-choice);
+    assert.deepEqual(saved.offer,j.offer);
+    resolveTile(saved);
+    assert.equal(saved.offer,undefined);
+    assert.equal(MAP_EVENTS.altar.choices[choice].chooseCard.category,category);
+  }
+});
+test('side rewards and saved camp actions stay local to the side route',()=>{
+  for(const key of ['pit','mire','sewer']){
+    const run=fresh();
+    for(let i=0;i<50;i++){
+      run.map=newJourney(1,'zones-'+i);
+      if(run.map.graphs[key])break;
+    }
+    const j=run.map;
+    j.key=key;j.parent=['0-0'];
+    const g=j.graphs[key];
+    j.path=['0-0'];
+    while(here(j).edges.length)j.path.push(here(j).edges[0].to);
+    if(key==='pit'){
+      j.phase='rest';j.campUsed=['sleep','deck'];
+      const saved=restore(run).map;
+      assert.deepEqual(saved.campUsed,j.campUsed);
+      leaveSide(saved);
+      assert.equal(saved.campUsed,undefined);
+    }else{
+      j.phase='battle';
+      if(key==='sewer'){
+        j.path=j.path.slice(0,2);
+        const n=here(j);
+        j.previous={ids:projection(j,1).opponents(n),threat:n.threat};
+      }
+      assert.equal(isJourney(j),true);
+      if(key==='sewer')assert.equal(mapRewardPolicy(j).rare,20);
+      else assert.equal(mapRewardPolicy(j),'rare');
+      leaveSide(j);
+      assert.equal(mapRewardPolicy(j),undefined);
+    }
+  }
+});
 test('map: all three trap payloads survive saving and EP overflow is resolved before release',async()=>{
   assert.deepEqual(MAP_STAGES[1].trapPool,['mist','pool','needle']);
   const run=fresh(),peaks=[];

@@ -1,0 +1,29 @@
+<!doctype html><html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>石牢の洞穴 ｜ 脇道と休憩所の美術検討</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 34% 0,#342031,transparent 55%),#14111b;color:#f6eadd;font:14px/1.55 "Yu Gothic UI",Meiryo,sans-serif}main{max-width:1620px;margin:auto;padding:20px 3vw}
+header,nav,.row,.controls,.quick,.pick{display:flex;align-items:center;gap:6px;flex-wrap:wrap}h1{font:600 23px/1.5 'Yu Mincho',serif;letter-spacing:.08em;margin:0}small{font-size:11px;color:#ddb99b;letter-spacing:.14em}header{justify-content:space-between;margin-bottom:17px}button{background:#302532;color:inherit;border:1px solid #5b4350;border-radius:7px;font:inherit;cursor:pointer;padding:7px 12px}button:hover{border-color:#eaac81}button[aria-pressed=true],#play{color:#291624;background:#ffcb8d;border-color:#ffdc99;font-weight:700}
+section,aside{background:#201a25;border-radius:12px;border:1px solid #513949;min-width:0}section{overflow:hidden}.work{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}aside{padding:14px}#stage{display:block;width:100%;aspect-ratio:16/9;background:#26152c}.shine{opacity:0}.place[data-depth="2"],.road-art[data-depth="1"]{filter:blur(1.7px);opacity:.86}
+.controls{padding:12px 15px;border-top:1px solid #4a3340}input{accent-color:#f8bd78;cursor:pointer}#seek{flex:1;min-width:70px}output{font-variant-numeric:tabular-nums;color:#ffda9d}h2{font-size:15px;margin:0 0 7px}h2 span{color:#d4a393;font-size:12px;margin-right:8px}p{font-size:13px;color:#d7c2c6;margin:8px 0 14px}aside p{min-height:40px}aside hr{height:1px;border:0;background:#4e3847;margin:15px 0}.pick{flex-wrap:nowrap}.pick button{padding:4px;flex:1;min-width:0;font-size:12px}.pick svg{display:block;width:100%;background:linear-gradient(#442738,#2a1b28);border-radius:4px;margin-bottom:4px}.row{justify-content:space-between}.quick button{padding:5px 10px;font-size:13px}.quick{padding:0 15px 14px}.hint{margin-left:auto;font-size:12px;color:#d8b8b2}#bed{width:100%}label{cursor:pointer}.caption{padding:10px 15px;background:#2b1f2d;color:#f2ccb2}.caption strong{color:#ffdda8}#time{min-width:66px;text-align:center}#guide{vertical-align:middle}
+@media(max-width:1040px){.work{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;gap:16px}aside hr{display:none}}@media(max-width:650px){aside{display:block}body{font-size:12px}aside hr{display:block}button{padding:6px}}
+</style>
+<main>
+<header><div><small>STAGE 01　/　美術検討</small><h1>石牢の洞穴　脇道と休憩所</h1></div>
+<nav id="view"><button data-v="pair">両方</button><button data-v="gate">脇道を拡大</button><button data-v="rest">休憩所を拡大</button><button data-v="map">マップ全景</button></nav></header>
+<div class="work"><section>
+<svg id="stage" width="100%" xmlns="http://www.w3.org/2000/svg"></svg>
+<div class="caption row"><strong id="caption"></strong><label><input type="checkbox" id="guide"> 藁床の中心と待機位置</label></div>
+<div class="controls"><button id="play">再生</button><button id="reset">最初へ</button><input id="seek" type="range" min="0" max="8000" step="1" aria-label="再生位置"><output id="time"></output><label><input type="checkbox" id="loop">繰り返し</label></div>
+<div id="poses" class="quick"><button data-p="sleep">休む</button><button data-p="idle">待機</button><button data-p="pant">余韻</button><button data-p="kneel">膝立ち</button><button data-p="squat">しゃがむ</button><button data-p="sit">座り込む</button><button data-p="empty">無人</button></div>
+</section>
+<aside>
+<div><h2><span>01</span>脇道の入口</h2><div id="rocks" class="pick"></div><p id="rockInfo"></p></div><hr>
+<div><h2><span>02</span>鉄格子の開いた牢</h2><div id="cells" class="pick"></div><p id="cellInfo"></p></div><hr>
+<div><div class="row"><h2><span>03</span>藁床の中心</h2><output id="offset"></output></div>
+<input type="range" min="56" max="80" id="bed" value="72" aria-label="藁床の中心 X">
+<p>マス中央を 0 とした横位置です。休むときだけ藁床に歩み寄ります。ほかの姿勢では左側の空きに留まります。</p>
+<div class="row"><button id="still">寝た位置で停止</button><button id="defaults">初期案に戻す</button></div></div>
+</aside></div>
+<p>ゲーム本体の岩棚・キャラクター・休憩モーションを使った比較用の固定ルートです。サムネイルから入口と牢を別々に選べます。選択はこのページ内だけで有効です。</p>
+</main><script>/* app */</script></html>

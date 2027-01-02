@@ -15,7 +15,7 @@ import { RUN_SAVES } from '../models/runSaves';
 import { reportStorageError } from '../models/storageErrors';
 import { logical } from '../models/renderResolution';
 import { localize, SETTINGS_STATE, text as l, type LocalizedText } from '../models/localization';
-import { here, resolveTile, gate, leaveSide, newJourney, advance, mapConfig, projection, mainBoss, type Journey } from '../map/run';
+import { here, offerCards, resolveTile, gate, leaveSide, newJourney, advance, mapConfig, projection, mainBoss, type Journey } from '../map/run';
 import { visible } from '../map/graph.mjs';
 import { MapEffects, type Rise } from '../map/effects';
 import { theatre } from '../map/theatre.mjs';
@@ -305,15 +305,43 @@ export class MapScene extends Phaser.Scene {
   }
   private eventChoice(){
     const event=MAP_EVENTS[here(this.j).event!];
-    this.choices(localize(event.name),event.choices.map(o=>[
-      localize(o.name)+'   '+effectText(o.effect),async()=>{
-        this.lock();
-        await this.applyEffect(o.effect);
-        this.effects.timing(T.MapEventEnd);
-        if(o.battle)this.j.phase='fight';else resolveTile(this.j);
-        if(!this.novel(o.conversation))await this.resumeMap();
-      },
-    ]));
+    const choose=async(index:number,card?:string)=>{
+      if(this.busy)return;
+      const o=event.choices[index];
+      if(o.chooseCard&&!card){
+        offerCards(this.j,index);
+        if(this.j.offer){this.stable();return;}
+      }
+      this.lock();
+      await this.applyEffect(card?{...o.effect,card}:o.effect);
+      this.effects.timing(T.MapEventEnd);
+      if(o.battle){
+        if(o.team)here(this.j).team=o.team;
+        this.j.phase='fight';
+      }else resolveTile(this.j);
+      if(!this.novel(o.conversation))await this.resumeMap();
+    };
+    const offer=this.j.offer;
+    if(offer){
+      this.box(this.panel,718,432,ui('祈りに応えたカードを1枚選ぶ','Choose one card'));
+      const text=(value:LocalizedText)=>localizeGameText(value,undefined,undefined,this.hud.context().consumptionBonus);
+      offer.ids.forEach((id,i)=>{
+        const x=640+(i-(offer.ids.length-1)/2)*214;
+        const view=createPilePreview(this,CARD_DEFINITIONS[id],x,352,1,text);
+        this.panel.add(view);
+        const hit=this.add.rectangle(x,352,170,235,0,0).setInteractive({useHandCursor:true});
+        this.panel.add(hit);
+        hit.on('pointerover',()=>view.setScale(1.07));
+        hit.on('pointerout',()=>view.setScale(1));
+        onButtonClick(hit,()=>choose(offer.choice,id),'confirm',()=>!this.busy&&!this.modalOverlay.visible);
+        this.button(this.panel,x,520,170,ui('受け取る','Take'),()=>choose(offer.choice,id));
+      });
+      return;
+    }
+    this.choices(localize(event.name),event.choices.map((o,index)=>[
+      localize(o.name)+(o.chooseCard?'　'+ui(o.chooseCard.category==='caress'?'愛撫':'攻撃',o.chooseCard.category==='caress'?'Caress':'Attack')+
+        ui(' '+o.chooseCard.count+'枚から1枚',' · 1 of '+o.chooseCard.count):'   '+effectText(o.effect)),()=>choose(index),
+    ]),event.prompt?localize(event.prompt):'');
   }
   private sideChoice(){
     const side=MAP_SIDES[here(this.j).gate!],opt=side.decline;
@@ -325,7 +353,7 @@ export class MapScene extends Phaser.Scene {
         if(opt)await this.applyEffect(opt.effect);
         if(!this.novel(opt?.conversation))this.stable();
       }],
-    ],ui('踏破報酬  ','Reward  ')+effectText(side.reward));
+    ],localize(side.description)+'\n'+localize(side.goal)+(effectText(side.reward)?'   '+effectText(side.reward):''));
   }
   private async returnFromSide(won:boolean){
     const side=MAP_SIDES[this.j.key];
@@ -337,12 +365,26 @@ export class MapScene extends Phaser.Scene {
     this.message(won?ui('狭い通路を抜けると、見覚えのある分かれ道に出た。','She emerges at a familiar fork. She made it through the side path.')+(result?'\n'+result:''):ui('脇道の入口で目を覚ました。頬に触れる石が冷たい。\n身体に残る痛みが、さっきの出来事を思い出させる。','The cold stone wakes her at the side path entrance. The ache in her body brings it all back.'),()=>this.stable());
   }
 
-  private async finishRest(){
+  private async finishRest(action?:'deck'|'sleep'){
     this.lock();
     await this.board.motion.exit();
     if(!this.scene.isActive())return;
+    const j=this.j;
+    if(here(j).camp){
+      const used=action??(j.phase==='purge'?'purge':j.phase==='calm'?'calm':undefined);
+      if(used){
+        (j.campUsed??=[]).push(used);
+        delete j.calmCount;delete j.restClimaxes;delete j.purgeTarget;
+        j.phase='rest';
+        this.message(ui('この場所はまだ安全そうだ。','This place still seems safe.'),()=>this.stable());
+        return;
+      }
+      this.effects.timing(T.MapRest);
+      await this.returnFromSide(true);
+      return;
+    }
     this.effects.timing(T.MapRest);
-    resolveTile(this.j);this.stable();
+    resolveTile(j);this.stable();
   }
   private rest(){
     this.back=undefined;
@@ -393,17 +435,27 @@ export class MapScene extends Phaser.Scene {
     };
     if(this.j.phase==='calm')this.choices(ui('身体を鎮める','Calm down'),[calm,done]);
     else if(this.j.phase==='purge')parts();
-    else this.choices(ui('休憩','Rest'),[
+    else {
+      const camp=here(this.j).camp;
+      const activities:Choice[]=[
       [ui('休む','Sleep')+'     HP +'+c.healPercent+'%    '+ui('快感値・下限','EP & floor')+' ×'+c.epRetainedPercent+'%',async()=>{
         this.lock();
         const before=f.beforeChange();
         await this.board.motion.enter('sleep');
         f.sleep();await this.feedback(before,{heal:c.healPercent},true);
-        this.message(localize(c.sleepMessage),()=>this.finishRest());
+        this.message(this.boardConfig.cellBedX&&!camp&&(MAP_SIDES[this.j.key]?.theme??this.stage.theme)==='cave'?localize(c.sleepMessage):localize(c.tentMessage),()=>this.finishRest('sleep'));
       }],calm,
       [ui('異物を掻き出す','Remove a parasite'),parts,f.canPurge('V')||f.canPurge('A')],
       [ui('持ち物を整理する    最大','Remove up to ')+c.removeCards+ui('枚削除',' cards'),()=>this.deck(true),run.deckIds.length>1],
-    ],ui('次の見回りまで、できることは一つだけ。','Time for one activity before the next patrol.'));
+      ];
+      if(camp){
+        const used=this.j.campUsed??[];
+        const keys=['sleep','calm','purge','deck'] as const;
+        this.choices(ui('放置されたテント','Abandoned tent'),[
+          ...activities.filter((_,i)=>!used.includes(keys[i])),[ui('脇道の入口に戻る','Return to the entrance'),()=>this.finishRest()],
+        ],ui('それぞれの行動を一度ずつ選べる。','Each activity is available once.'));
+      }else this.choices(ui('休憩','Rest'),activities,ui('次の見回りまで、できることは一つだけ。','Time for one activity before the next patrol.'));
+    }
   }
 
   private delay(ms:number):Promise<void>{return new Promise(resolve=>this.time.delayedCall(ms,()=>resolve()));}
@@ -444,10 +496,15 @@ export class MapScene extends Phaser.Scene {
     root.add([shade,new CrayonPatch(this,640,360,w,h,0x261c31,.97).setInteractive(),this.label(640,400-h/2,title,24)]);
   }
   private choices(title:string,options:Choice[],caption=''){
-    const h=140+options.length*54;
+    const extra=caption.includes('\n')?24:0;
+    const h=140+options.length*54+extra;
     this.box(this.panel,580,h,title);
-    if(caption)this.panel.add(this.label(640,431-h/2,caption,16));
-    options.forEach(([name,action,enabled],i)=>this.button(this.panel,640,478-h/2+i*54,490,name,action,enabled));
+    if(caption){
+      const hint=this.label(640,431+extra/2-h/2,caption,16);
+      if(hint.width>540)hint.setScale(540/hint.width);
+      this.panel.add(hint);
+    }
+    options.forEach(([name,action,enabled],i)=>this.button(this.panel,640,478+extra-h/2+i*54,490,name,action,enabled));
   }
   private async narrate(text:string,dismissMs?:number,speaker?:'quote'){
     this.lock();
@@ -498,7 +555,7 @@ export class MapScene extends Phaser.Scene {
         this.lock();
         this.panel.add(this.add.rectangle(640,360,1280,720,0x080d16,.88).setInteractive());
         const views=indices.map(i=>createPilePreview(this,cards[i].definition,640,360,1,displayText));
-        showRemovedCards(this,views,()=>this.finishRest(),MAP_DISPLAY);
+        showRemovedCards(this,views,()=>this.finishRest('deck'),MAP_DISPLAY);
       }}:undefined,
     });
   }

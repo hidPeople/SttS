@@ -41,7 +41,7 @@ export function referenceKey(key, parent, declaration) {
 /** Image references use the enclosing definition's namespace. */
 export function referenceFieldRule(key, declaration) {
   if (declaration?.startsWith('MAP_')) {
-    const table=({boss:'enemies',sideBoss:'enemies',card:'cards',relic:'relics',conversation:'conversations',sidePool:'mapSides',eventPool:'mapEvents',trapPool:'mapTraps',status:'statuses'})[key];
+    const table=({boss:'enemies',sideBoss:'enemies',team:'enemies',finalTeam:'enemies',excludeEnemies:'enemies',rareSide:'mapSides',everyRoad:'mapTraps',card:'cards',relic:'relics',conversation:'conversations',sidePool:'mapSides',eventPool:'mapEvents',trapPool:'mapTraps',status:'statuses'})[key];
     if (table) return [table,'key'];
   }
   if (['ENEMY_AFTERSHOCKS_OVERLOAD', 'CONVERSATION_EVENTS'].includes(declaration) && key === 'effect') return ['statuses', 'key'];
