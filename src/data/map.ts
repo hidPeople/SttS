@@ -1,9 +1,10 @@
-import type { StatusEffect } from '../models/types';
+import type { EpDamagePart, StatusEffect } from '../models/types';
 
 type Label = { ja: string; en: string };
 export interface MapEffect {
   heal?: number;
   ep?: number;
+  epDamageParts?: EpDamagePart[];
   status?: StatusEffect;
   stacks?: number;
   card?: string;
@@ -120,7 +121,7 @@ export const MAP_TRAPS: Record<string, MapTrap> = {
     animation: 'pool', holdMs: 340, wetMs: 850,
     message: { ja: '浅い水たまりだと思って踏み込んだ途端、腰まで沈み込んだ。\n肌にまとわりつく甘い液が、じわじわと身体を熱くしていく。', en: 'One step into what looked like a puddle sinks her to the waist. The sweet liquid clings to her skin, slowly warming her from head to toe.' } },
   // 旧セーブの道とマスが参照する ID は維持する。
-  needle: { name: { ja: '触手の道', en: 'Tentacle path' }, effect: { ep: 6 },
+  needle: { name: { ja: '触手の道', en: 'Tentacle path' }, effect: { ep: 6, epDamageParts: ['B', 'C'] },
     animation: 'vine', holdMs: 1150, fallMs: 245, sitMs: 925, riseMs: 770, tremor: 100,
     message: { ja: '石畳の隙間から伸びた触手が、手足に巻きついた。\n床にへたり込んだ今も、肌の上を何かが這う気がする。', en: 'Tendrils lash around her limbs. Even after she collapses on the stones, she can still feel them crawling over her skin.' } },
 };

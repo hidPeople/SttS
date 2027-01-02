@@ -1,5 +1,5 @@
 import {restArt} from './rest-art.mjs';
-import {sample,shiftPose,peakAt,pokeDuration} from './rest-poses.mjs';
+import {sample,shiftPose,peakAt,pokeDuration,pantPokeDuration,pantReaction} from './rest-poses.mjs';
 import {scale} from './trap-pose.mjs';
 
 export const calmPose=count=>count===0?'kneel':count%2?'sit':'squat';
@@ -120,23 +120,20 @@ export function mapMotion(root,display,fast=()=>false){
   }
   function poke(kind=pokePose(display)){
     if((id&&id!=='pant')||root.waitingTrap||disposed||task)return;
-    const tired=id==='pant';
-    async function react(){
-      if(tired&&!await run(150,u=>{
-        const t=6070+u*1330;
-        draw(t,pose(t));
-      }))return;
-      if(!use('idle'))return;
-      const duration=pokeDuration[kind];
-      if(await run(duration/Math.max(.1,display.pokeSpeed),u=>{
+    const speed=Math.max(.1,display.pokeSpeed);
+    if(id==='pant'){
+      const duration=pantPokeDuration[kind];
+      return run(duration/speed,u=>{
         const t=u*duration;
-        draw(t,sample('idle',t,false,kind));
-      })){
-        clear();
-        if(tired)void enter('pant');
-      }
+        draw(t,pantReaction(kind,t,clock));
+      });
     }
-    return react();
+    if(!use('idle'))return;
+    const duration=pokeDuration[kind];
+    return run(duration/speed,u=>{
+      const t=u*duration;
+      draw(t,sample('idle',t,false,kind));
+    }).then(done=>{if(done)clear();});
   }
   return {enter,exit,poke,rise,settle:()=>peak,clear,
     get current(){return id;},

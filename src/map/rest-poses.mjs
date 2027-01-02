@@ -78,9 +78,27 @@ function leg(j,i,knee,ankle,boot){
   j[s+'Knee']=move(...knee);
   j[s+'Thigh']=seg([0,0],knee,-11,113,'-156 -32');
   j[s+'Shin']=seg(knee,ankle,6,95,'-145 -145');
-  j[s+'Boot']=move(...ankle,boot)+' scale(1.5) translate(-139 -240)';
+  if(boot!==undefined)j[s+'Boot']=move(...ankle,boot)+' scale(1.5) translate(-139 -240)';
 }
-function stationary(id,t,peak,clock=t){
+// Keep the step reaction low and let both palms follow the moving knees.
+export const pantPokeDuration={step:1220,balance:1800};
+function bracedStep(t){
+  const recoil=windowAt(t,0,125,150,420);
+  const catchStep=windowAt(t,80,335,540,1000);
+  const settle=windowAt(t,915,1020,1040,1215);
+  const stepLift=(a,b)=>t>a&&t<b?sin(PI*(t-a)/(b-a))**2:0;
+  return {
+    x:-15*recoil-45*catchStep,
+    h:-22*recoil-24*settle-13*catchStep,
+    lean:-10*recoil+6*settle+5*catchStep,
+    neck:-9*recoil+7*settle,
+    travel:-90*catchStep,
+    lift:32*stepLift(80,335)+24*stepLift(540,1000),
+    face:recoil>.32?'clench':settle>.22?'strain':undefined,
+  };
+}
+
+function stationary(id,t,peak,clock=t,gesture){
   const state=resting(clock/3100),j=transforms(state);
   const {arch,shake,kick}=peak;
   const sleep=id==='sleep',seated=id==='sit'||sleep;
@@ -117,6 +135,9 @@ function stationary(id,t,peak,clock=t){
       near=[100,-188];front=false;break;
     case 'pant':
       h=342+7*air;x=-45;lean=32+5*air;neck=11-28*catchBreath;
+      if(gesture){
+        h+=gesture.h;x+=gesture.x;lean+=gesture.lean;neck+=gesture.neck;
+      }
       break;
     case 'search':{
       const pick=windowAt(t,1690,2780,3170,4300);
@@ -145,6 +166,11 @@ function stationary(id,t,peak,clock=t){
       boot=81*w;
     }else{
       const foot={x:-x+sign*w*(id==='squat'?54:12),y:0};
+      if(i&&gesture){
+        foot.x+=gesture.travel;
+        foot.y-=gesture.lift;
+        boot=-gesture.lift*.14;
+      }
       const a=legAngles(height,foot);
       knee=[a.x,a.y];ankle=[a.dx,a.dy];
     }
@@ -166,7 +192,7 @@ function stationary(id,t,peak,clock=t){
   return {j,armDepth,lean,legInFront:seated?lower>.16:id==='squat'&&w>.36,
     behindThigh:(id==='sit'||id==='squat')&&w>=.48,front:id==='pant'||(front&&w>.38),wrap:id==='guard'?band(w,.26,.45):0,blink,closed,x:640,y:430,height:height*k,legs,
     folded:id==='sit'||sleep||id==='kneel'||id==='search',curl,w,
-    face:sleep&&curl>.54?'sleep':w<.45?'normal':action?'warm':id==='search'?'normal':'tired'};
+    face:gesture?.face??(sleep&&curl>.54?'sleep':w<.45?'normal':action?'warm':id==='search'?'normal':'tired')};
 }
 
 const path=curve('side',{x:448,y:430},{x:832,y:430});
@@ -258,6 +284,30 @@ function idlePose(t,poke,offset){
   return {...frame,legs,lean,height:height*k,legInFront:balance&&raised>.28,shadowX:shift*unit};
 }
 
+export function pantReaction(kind,elapsed,clock){
+  const peak=pulse(-1000);
+  if(kind==='step')return {...stationary('pant',3000,peak,clock,bracedStep(elapsed)),peak};
+
+  // Blend into the normal recoil itself, then leave the tilt, foot lift and
+  // flutter untouched. As the foot lands, recover onto the knees, not to idle.
+  const end=pantPokeDuration.balance;
+  const braced={...stationary('pant',3000,peak,clock),peak};
+  if(elapsed<=0||elapsed>=end)return braced;
+  const balance=sample('idle',elapsed,false,'balance');
+  balance.armDepth=1;
+  if(elapsed>=128&&elapsed<=1410)return balance;
+
+  // Match the far arm's projected scale to the braced rig at both joins.
+  balance.j.farArm+=' scale(1)';
+  balance.j.farHand=balance.j.farHand.replace('scale(1.57)','scale(1.57 1.57)');
+  const progress=elapsed<128?elapsed/128:(end-elapsed)/(end-1410);
+  const f=shiftPose(braced,balance,progress);
+  f.armDepth=mix(braced.armDepth,1,smooth(progress));
+  f.shadowX=balance.shadowX*smooth(progress);
+  f.face=balance.face==='startled'?'startled':'tired';
+  return f;
+}
+
 export function sample(id,t,enabled=true,poke=null,offset=0,clock=t){
   const p=t-peakAt(id);
   const peak=pulse(enabled&&canPeak(id)?p:-1000);
@@ -318,7 +368,8 @@ export function shiftPose(from,to,progress){
     knee[0]=hip[0]+thigh*cos(angle);
     knee[1]=hip[1]+thigh*sin(angle);
     const relative=p=>p.map((v,n)=>(v-hip[n])/k);
-    leg(f.j,i,relative(knee),relative(ankle),81*mix(+from.folded,+to.folded,w));
+    // Boot translation and rotation already follow the interpolated ankle.
+    leg(f.j,i,relative(knee),relative(ankle));
     if(i&&f.legInFront)f.hipPath=hipContour(knee[0]-hip[0],knee[1]-hip[1],f.lean);
     return points;
   });

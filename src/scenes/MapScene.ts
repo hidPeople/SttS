@@ -407,10 +407,10 @@ export class MapScene extends Phaser.Scene {
   }
 
   private delay(ms:number):Promise<void>{return new Promise(resolve=>this.time.delayedCall(ms,()=>resolve()));}
-  private rise:Rise=async(start,end,max,part,peak,index)=>{
+  private rise:Rise=async(start,end,max,parts,peak,index)=>{
     const voice=this.voice,hit=Symbol(),hud=this.hud;
     if(index)hud.refresh();
-    const cause={['part:'+part]:1,...(this.j.phase==='calm'?{'source:card':1,'card:rubOneOut':1}:{'source:system':1})};
+    const cause={...Object.fromEntries(parts.map(part=>['part:'+part,1])),...(this.j.phase==='calm'?{'source:card':1,'card:rubOneOut':1}:{'source:system':1})};
     voice.beginAction();
     const release=voice.play(peak?'peak':'ep',cause,hit);
     await animateMapRise(this,hud,start,end,max,peak,index,()=>isControlKeyHeld()?0:voice.peakTiming(hit)?.start??0,MAP_DISPLAY,this.trapShake,(ratio,atPeak)=>{

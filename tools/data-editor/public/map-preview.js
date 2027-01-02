@@ -9,6 +9,8 @@ let lastKind='card';
 function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
   let mode=lastKind;
   const ep=element('input'),epLabel=element('label','開始時のEP '),epValue=element('span');
+  const tired=element('input'),tiredLabel=element('label','絶頂余韻中 ');
+  tired.type='checkbox';tiredLabel.append(tired);tired.onchange=()=>play();
   const sound=element('input'),soundLabel=element('label','頭タッチの声 ');
   sound.type='checkbox';soundLabel.append(sound);sound.onchange=()=>play();
   const tile=element('input'),zoom=element('input');
@@ -64,7 +66,7 @@ function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
     amount.hidden=mode!=='remove';
     zoomLabel.hidden=!pose;
     epLabel.hidden=!['calm','purge','weak'].includes(mode);
-    soundLabel.hidden=!['poke','step','balance'].includes(mode);
+    tiredLabel.hidden=soundLabel.hidden=!['poke','step','balance'].includes(mode);
     stageControls.style.display=nav.style.display=walk?'':'none';
     frame.hidden=walk;
     hint.textContent=walk?'行き先にカーソルを合わせてぼかしを確認し、クリックで移動します。':
@@ -74,14 +76,14 @@ function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
     const trapData=mode==='weak'?Object.values(read().MAP_TRAPS).find(t=>t.animation==='vine'):undefined;
     if(mode==='weak'&&!trapData){msg.textContent='触手の罠が未登録です。';return;}
     frame.contentWindow.postMessage({type:'play',kind:mode,display,count:Number(count.value),trap:trapData,
-      zoom:zoom.checked,voice:sound.checked,startEp:Number(ep.value),theme:read().MAP_STAGES[stage]?.theme??'cave'},location.origin);
+      zoom:zoom.checked,voice:sound.checked,tired:tired.checked,startEp:Number(ep.value),theme:read().MAP_STAGES[stage]?.theme??'cave'},location.origin);
     if(pose){
       msg.textContent=choices[mode];
       hint.textContent=({calm:'膝立ち → 座り込み → 深くしゃがむ。実際の再選択には状態条件があります。',
         purge:'深くしゃがんだまま快感値を受け、引き抜きの選択までに座ります。',
         pant:'絶頂余韻がある時の通常マスでの待機です。',weak:'触手の道を通り、立ち上がった後の歩きまで再生します。',
         sleep:'丸まって眠り、回復後に立ち上がります。'})[mode]??
-        '抽選は設定した確率、個別のボタンは動きを固定して再生します。頭タッチの声は通常状態での試聴です。';
+        '抽選は設定した確率、個別のボタンは動きを固定して再生します。「絶頂余韻中」では反応後に両手を膝に戻します。声も選んだ状態で試聴できます。';
       if(!epLabel.hidden)hint.textContent+=' 開始時のEPはプレビュー専用。ボイス待ちは省略します。';
       return;
     }
@@ -101,7 +103,7 @@ function installFeedback(root,canvas,nav,hint,read,element,button,trapId){
   count.value=String(Math.min(2,max));count.onchange=play;
   amount.append(count);
   amount.hidden=!!trapId;
-  if(!trapId){zoom.checked=true;ep.value='30';ep.oninput();controls.append(zoomLabel,epLabel,soundLabel);}
+  if(!trapId){zoom.checked=true;ep.value='30';ep.oninput();controls.append(zoomLabel,epLabel,tiredLabel,soundLabel);}
   bar.append(button('↻ 再生',play),depart,amount,msg);
   root.prepend(controls);canvas.after(bar);
   const receive=e=>{

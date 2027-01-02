@@ -471,7 +471,7 @@
   },
   "src/data/map.ts": {
     "Label": "type Label = { ja: string; en: string };",
-    "MapEffect": "export interface MapEffect { heal?: number; ep?: number; status?: StatusEffect; stacks?: number; card?: string; relic?: string; }",
+    "MapEffect": "export interface MapEffect { heal?: number; ep?: number; epDamageParts?: EpDamagePart[]; status?: StatusEffect; stacks?: number; card?: string; relic?: string; }",
     "MapOption": "export interface MapOption { name: Label; effect: MapEffect; conversation?: string; battle?: boolean; }",
     "MapEvent": "export interface MapEvent { name: Label; conversation?: string; choices: MapOption[]; }",
     "MapSide": "export interface MapSide { name: Label; offset: number; trap: number; reward: MapEffect; decline?: Omit<MapOption, 'battle'>; }",

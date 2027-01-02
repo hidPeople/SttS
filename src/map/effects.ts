@@ -1,3 +1,4 @@
+import { CARD_DEFINITIONS } from '../data/cards';
 import { MAP_REST, type MapEffect } from '../data/map';
 import { PLAYER_DEFINITION } from '../data/player';
 import { STATUS_DESCRIPTIONS, statusTriggersForTiming } from '../data/statuses';
@@ -27,7 +28,7 @@ export function restoredPlayer(run:RunState) {
 export function nextReserve(max:number, floor:number) {
   return Math.min(Math.floor(max*.9),floor+Math.max(1,Math.floor(max*.1)));
 }
-export type Rise = (start:number,end:number,max:number,part:EpDamagePart,peak:boolean,index:number)=>Promise<void>;
+export type Rise = (start:number,end:number,max:number,parts:EpDamagePart[],peak:boolean,index:number)=>Promise<void>;
 export class MapEffects {
   readonly player:Player;
   constructor(readonly run:RunState, private rise:Rise=async()=>{}) {
@@ -115,19 +116,20 @@ export class MapEffects {
     if(e.status)this.grant(e.status,e.stacks??1);
     if(e.card)this.run.deckIds.push(e.card);
     if(e.relic&&!p.relicIds.includes(e.relic)){p.relicIds.push(e.relic);this.run.relicIds.push(e.relic);}
-    if(e.ep)await this.pleasure(e.ep,'C');
+    if(e.ep)await this.pleasure(e.ep,e.epDamageParts);
     this.sync();
   }
   // Map amounts are final values. Carry overflow through every peak, including the one at full EP.
-  async pleasure(amount:number,part:EpDamagePart) {
+  async pleasure(amount:number,targets?:EpDamagePart[]) {
+    const parts:EpDamagePart[]=targets?.length?[...new Set(targets)]:['C'];
     const p=this.player,j=this.run.map!;
     let index=0;
     while(amount>0){
       const max=p.effectiveMaxEp,add=Math.min(amount,Math.max(0,max-p.ep)),peak=p.ep+add>=max;
-      await this.rise(p.ep,p.ep+add,max,part,peak,index++);
+      await this.rise(p.ep,p.ep+add,max,parts,peak,index++);
       amount-=add;
       p.ep+=add;
-      p.recordEpDamage({amount:add,parts:[part],causedOrgasm:peak,source:'system',sourceName:'Map'});
+      p.recordEpDamage({amount:add,parts,causedOrgasm:peak,source:'system',sourceName:'Map'});
       if(peak){
         const chain=chainStatusToApply(p,++j.cycle);
         if(chain){
@@ -157,7 +159,8 @@ export class MapEffects {
   }
   async calm(){
     if(!this.canCalm)return false;
-    await this.pleasure(Math.max(1,this.player.effectiveMaxEp-this.player.ep),'C');
+    const hit=CARD_DEFINITIONS.rubOneOut.effects.find(e=>e.kind==='epDamage'&&e.target==='player');
+    await this.pleasure(Math.max(1,this.player.effectiveMaxEp-this.player.ep),hit?.epDamageParts);
     return true;
   }
   get restClimaxes(){return this.run.map?.restClimaxes??0;}
@@ -173,7 +176,7 @@ export class MapEffects {
     if(!await announce(id))return false;
     // Only one activity can be repeated per rest. Road effects at arrival do not count.
     const before=this.player.orgasmCount;
-    await this.pleasure(this.purgeCost,part);
+    await this.pleasure(this.purgeCost,[part]);
     j.restClimaxes=this.restClimaxes+(this.player.orgasmCount-before);
     j.purgeTarget=id;
     return true;

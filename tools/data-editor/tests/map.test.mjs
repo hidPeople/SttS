@@ -32,6 +32,14 @@ test('map data: editor reads the real stage, catches invalid bounds and unresolv
     assert.ok(check().length);
     n.value=old;
   }
+  const parts=get(get(get(traps,'needle'),'effect'),'epDamageParts');
+  assert.deepEqual(mapData(model).MAP_TRAPS.needle.effect.epDamageParts,['B','C']);
+  for(const invalid of ['B','X']){
+    parts.items[1].value=invalid;
+    assert.ok(check().some(issue=>issue.message.includes('記録部位')));
+  }
+  parts.items[1].value='C';
+  assert.deepEqual(check(),[]);
   const low=get(stage,'low'),original=low.value;
   const display=model.declarations.find(d=>d.name==='MAP_DISPLAY').node;
   for(const key of ['rewardHoldMs','rewardFlightMs','changeMs','removeHoldMs','removeVanishMs','restShiftMs','restEnterMs','restExitMs','restPeakMs','restStrainPercent','weakWalkPercent','pokeStepPercent']){

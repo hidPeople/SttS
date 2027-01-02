@@ -17,6 +17,8 @@ export function validateMap(model,refs,enemyModel){
         const {min,max,step}=mapRange(key,group);
         if(!Number.isFinite(v)||v<min||v>max||step===1&&!Number.isInteger(v))add(group,key+' は '+min+'～'+max+(step===1?' の整数':'')+'で指定してください。');
       }
+      if(key==='epDamageParts'&&(!Array.isArray(v)||!v.length||new Set(v).size!==v.length||v.some(part=>!['M','B','C','V','A'].includes(part))))
+        add(group,'記録部位は M・B・C・V・A から重複しないように選択してください。省略すると C です。');
       const table=({conversation:'conversations',card:'cards',relic:'relics',status:'statuses'})[key];
       if(table&&refs[table]&&!refs[table].some(r=>r.key===v))add(group,'未登録の参照先 '+key+' '+v);
     }

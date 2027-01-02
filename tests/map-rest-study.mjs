@@ -8,7 +8,36 @@ import {normalFaceAt,bindNormalFace} from '../src/map/walker/face.mjs';
 import {hipOptions,capPath} from '../tools/map-simulator/hip-study.mjs';
 
 import {calmPose,pokePose} from '../src/map/rest-motion.mjs';
-import {weakGait,shiftPose} from '../src/map/rest-poses.mjs';
+import {weakGait,shiftPose,pantReaction,pantPokeDuration} from '../src/map/rest-poses.mjs';
+
+test('aftershock gestures share the normal balancing motion and return directly to the braced pose',()=>{
+  for(const [kind,end] of Object.entries(pantPokeDuration)){
+    const faces=new Set(),clock=2370;
+    let minHeight=Infinity,maxHeight=0;
+    for(let t=0;t<=end;t+=10){
+      const f=pantReaction(kind,t,clock+t);
+      minHeight=Math.min(minHeight,f.height);
+      maxHeight=Math.max(maxHeight,f.height);
+      faces.add(f.face);
+      assert.ok(f.armDepth>.4&&f.armDepth<1.4);
+      if(kind==='step')assert.ok(f.lean>12);
+      if(kind==='balance'&&t>=130&&t<=1410){
+        const normal=sample('idle',t,false,'balance');
+        assert.deepEqual(f.j,normal.j);
+        assert.equal(f.hipPath,normal.hipPath);
+        assert.equal(f.face,normal.face);
+      }
+      assert.doesNotMatch(Object.values(f.j).join(' '),/NaN|undefined|Infinity/);
+      assert.ok(Math.abs(f.legs[0][2][1]+93*unit*scale)<1e-6);
+      if(t===0||t===end)assert.deepEqual(f.j,sample('pant',3000,false,null,0,clock+t).j);
+    }
+    assert.ok(maxHeight-minHeight>10*unit*scale);
+    if(kind==='step')assert.ok(maxHeight<=350*unit*scale);
+    else assert.ok(maxHeight<420*unit*scale);
+    assert.ok(!faces.has('normal')&&!faces.has('smile'));
+    assert.equal(faces.has('startled'),kind==='balance');
+  }
+});
 
 test('rest stays low between repetitions, even when changing the supporting leg',()=>{
   const poses=[0,1,2,3,4].map(calmPose);

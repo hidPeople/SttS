@@ -9,6 +9,7 @@ const {newJourney,mapConfig,here,advance,projection,resolveTile,gate,leaveSide,i
 const {MapEffects}=await load('map/effects');
 const {createInitialRunState,RUN_STATE,restoreRunState,setCurrentEncounterEnemyIds,resetRunState}=await load('models/RunState');
 const {normalizeSave,SAVE_VERSION}=await load('models/saveCompatibility');
+const {CARD_DEFINITIONS}=await load('data/cards');
 const {MAP_STAGES,MAP_CUES,MAP_TRAPS,MAP_REST}=await load('data/map');
 await server.close();
 test('map: all three trap payloads survive saving and EP overflow is resolved before release',async()=>{
@@ -133,12 +134,43 @@ test('map: rest recovers both gauges and identifies the exact stack removed',asy
   f.pull(()=>0);
   assert.deepEqual(f.changesSince(infested).statuses.find(s=>s.id==='InfestedV_Slime'),{id:'InfestedV_Slime',from:2,to:1});
 });
+test('map: parts get full credit without doubling the gauge or run count, including overflow and reload',async()=>{
+  const run=fresh(),hits=[];
+  const f=new MapEffects(run,async(...args)=>hits.push(args));
+  const max=f.player.effectiveMaxEp;
+  f.player.ep=max-1;
+  const {effect}=MAP_TRAPS.needle;
+  const start=structuredClone(run);
+  await f.apply(effect);
+  assert.ok(hits.every(hit=>hit[3].join()==='B,C'));
+  assert.equal(hits.reduce((sum,[a,b])=>sum+b-a,0),effect.ep);
+  assert.equal(run.playerOrgasmCount-start.playerOrgasmCount,1);
+  const loaded=new MapEffects(restore(run)).player;
+  for(const part of ['M','B','C','V','A']){
+    const used=['B','C'].includes(part);
+    assert.equal(loaded.epDamageByPart[part]-start.playerEpDamageByPart[part],used?effect.ep:0);
+    assert.equal(loaded.orgasmByPart[part]-start.playerOrgasmByPart[part],used?1:0);
+    assert.equal(loaded.recentOrgasmByPart[part]-start.playerRecentOrgasmByPart[part],used?1:0);
+  }
+  const before=run.playerEpDamageByPart.C;
+  await f.apply({ep:3});
+  assert.equal(run.playerEpDamageByPart.C-before,3);
+});
+
 test('map: calm uses the exact gap, removes TurnedOn and carries Aftershocks into the next scene',async()=>{
   const run=fresh(),rises=[];
   const f=new MapEffects(run,async(...args)=>{rises.push(args)});
   assert.equal(f.canCalm,false);
   await f.apply({status:'TurnedOn'});
+  const before=structuredClone(run);
+  const delta=f.player.effectiveMaxEp-f.player.ep;
   assert.ok(await f.calm());
+  const hit=CARD_DEFINITIONS.rubOneOut.effects.find(e=>e.kind==='epDamage'&&e.target==='player');
+  assert.deepEqual(rises[0][3],hit.epDamageParts);
+  for(const part of hit.epDamageParts){
+    assert.equal(run.playerEpDamageByPart[part]-before.playerEpDamageByPart[part],delta);
+    assert.equal(run.playerOrgasmByPart[part]-before.playerOrgasmByPart[part],1);
+  }
   assert.equal(rises.length,1);
   assert.equal(rises[0][1],f.player.effectiveMaxEp);
   assert.equal(run.playerOrgasmCount,1);
@@ -158,11 +190,15 @@ test('map: stir before pulling, odds use post-charge count, even at zero percent
   const f=new MapEffects(run);
   await f.apply({status:'InfestedV_Slime',stacks:2});
   await f.apply({status:'InfestedA_Slime',stacks:2});
+  const initial=structuredClone(run);
   const cost=Math.ceil(f.player.effectiveMaxEp*1.5);
   assert.equal(f.purgeCost,cost);
   assert.equal(await f.stir('V',async id=>{assert.equal(id,'InfestedV_Slime');return false;}),false);
   assert.equal(run.playerOrgasmCount,0);
   assert.ok(await f.stir('V',async()=>true));
+  assert.equal(run.playerEpDamageByPart.V-initial.playerEpDamageByPart.V,cost);
+  assert.equal(run.playerOrgasmByPart.V-initial.playerOrgasmByPart.V,1);
+  assert.equal(run.playerOrgasmByPart.A-initial.playerOrgasmByPart.A,0);
   assert.equal(f.pullChance,90);
   assert.equal(f.canPurge('A'),false);
   assert.equal(f.pull(()=>0.49),true);
@@ -171,7 +207,9 @@ test('map: stir before pulling, odds use post-charge count, even at zero percent
   assert.ok(await f.stir('A',async()=>true));
   assert.equal(f.pull(()=>.9999),false);
   assert.equal(f.player.statuses.get('InfestedA_Slime'),2);
-  assert.equal(run.playerEpDamageByPart.A,cost);
+  assert.equal(run.playerEpDamageByPart.A-initial.playerEpDamageByPart.A,cost);
+  assert.equal(run.playerEpDamageByPart.V-initial.playerEpDamageByPart.V,cost);
+  assert.equal(run.playerOrgasmByPart.A-initial.playerOrgasmByPart.A,run.playerOrgasmCount-1);
   await f.apply({ep:cost*4});
   assert.ok(run.map.cycle>=5);
   assert.ok(f.pullChance>0);

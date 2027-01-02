@@ -13,20 +13,20 @@ export function restArt(svg,actor,id,options){
   const joints=Array.from(actor.querySelectorAll('[data-joint]'),el=>[el.dataset.joint,el]);
   const shadow=actor.querySelector('ellipse'),head=joint('head');
   const neutral=vine?null:bindNormalFace(actor);
-  const legDepth=['sleep','sit','squat','idle'].includes(id)?bindFoldedLeg(actor):null;
+  const legDepth=['sleep','sit','squat','idle','pant'].includes(id)?bindFoldedLeg(actor):null;
   // Keep the real trap expression intact when seeking between the fall,
   // the seated hold and the first step.
   const face=add(head,expression.replaceAll('id="','id="'+prefix+'study-').replaceAll('url(#rouge)','url(#'+prefix+'study-rouge)'));
   let smile,surprise;
-  if(id==='idle'){
-    if(options.onPoke){
+  if(id==='idle'||id==='pant'){
+    if(id==='idle'&&options.onPoke){
       const hit=add(actor,'<rect data-poke="" x="-42" y="-126" width="84" height="132" rx="22" fill="transparent"/>');
       hit.addEventListener('click',options.onPoke);
     }
     const features='<path d="'+nearEye+' '+farEye+' '+lips+'" fill="#ffcfb4"/>';
     const blush='<ellipse cx="185" cy="230" rx="21" ry="10" fill="url(#study-rouge)"/><ellipse cx="256" cy="227" rx="15" ry="8" fill="url(#study-rouge)"/>';
     const start='<g transform="'+faceSpace+'" stroke-linecap="round" stroke-linejoin="round">'+features+blush;
-    smile=add(head,start+'<path d="M161 213Q181 190 206 211M241 209Q256 193 268 209" fill="none" stroke="#391731" stroke-width="5.5"/>'+
+    if(id==='idle')smile=add(head,start+'<path d="M161 213Q181 190 206 211M241 209Q256 193 268 209" fill="none" stroke="#391731" stroke-width="5.5"/>'+
       '<path d="M214 245Q225 258 238 244" fill="none" stroke="#63253a" stroke-width="3.8"/></g>');
     surprise=add(head,start+'<path d="M161 196L205 211L163 222M268 196L241 210L267 220" fill="none" stroke="#391731" stroke-width="6"/>'+
       '<path d="M214 254Q215 235 227 236Q240 237 239 254Q225 263 214 254Z" fill="#8e3153" stroke="#542039" stroke-width="3"/>'+
@@ -105,9 +105,9 @@ export function restArt(svg,actor,id,options){
     const override=options.face?.()??'auto';
     const style=override!=='auto'&&f.peak.arch>.18?override:f.face;
     const sleepy=style==='sleep',hard=style==='clench'||style==='strain';
-    if(smile){
-      show(smile,style==='smile');
-      show(surprise,style==='startled');
+    if(surprise)show(surprise,style==='startled');
+    if(smile||style==='startled'){
+      if(smile)show(smile,style==='smile');
       set(face,'opacity',0);
       neutral(time+(options.offset?.()??0),true,style==='normal');
       return;

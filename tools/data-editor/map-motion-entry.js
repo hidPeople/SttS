@@ -51,7 +51,7 @@ class Preview extends Phaser.Scene {
     };
     if(request?.type==='play')this.play(request).catch(e=>notify('failed',e.message));
   }
-  async play({kind,display,count,trap,tile,zoom,startEp,theme,voice}){
+  async play({kind,display,count,trap,tile,zoom,startEp,theme,voice,tired}){
     const t={...MAP_DISPLAY};
     for(const key of Object.keys(t))if(Number.isFinite(display[key]))t[key]=Math.min(5000,Math.max(0,display[key]));
     const run=createInitialRunState();
@@ -60,7 +60,7 @@ class Preview extends Phaser.Scene {
     if(kind==='sleep'){run.playerEp=8;run.playerEpReserveValue=4;}
     const rest=['sleep','calm','purge','pant','poke','step','balance'].includes(kind);
     let shake,trigger,motion;
-    const effects=new MapEffects(run,async(a,b,max,part,peak,index)=>{
+    const effects=new MapEffects(run,async(a,b,max,parts,peak,index)=>{
       if(index)hud.refresh();
       await animateMapRise(this,hud,a,b,max,peak,index,()=>0,t,shake,(ratio,atPeak)=>{
         if(atPeak)trigger?.();
@@ -100,6 +100,11 @@ class Preview extends Phaser.Scene {
         this.events.once('shutdown',()=>{stop();motion.destroy();});
         if(kind==='pant')return motion.enter('pant');
         if(['step','balance','poke'].includes(kind)){
+          if(tired){
+            await effects.apply({status:'Aftershocks'});
+            hud.refresh();
+            await motion.enter('pant',true);
+          }
           const sound=voice?await auditionHead(this,effects,svg):null;
           if(svg.cancelled)return;
           sound?.();
@@ -114,13 +119,14 @@ class Preview extends Phaser.Scene {
         }else if(kind==='purge'){
           await motion.enter('squat');
           await wait(450);
-          await effects.pleasure(effects.purgeCost,'V');
+          await effects.pleasure(effects.purgeCost,['V']);
           await motion.enter('sit');
         }else{
           for(let i=0;i<3;i++){
             await motion.enter(calmPose(i));
             if(svg.cancelled)return;
-            await effects.pleasure(Math.max(1,effects.player.effectiveMaxEp-effects.player.ep),'C');
+            await effects.apply({status:'TurnedOn'});
+            await effects.calm();
             hud.refresh();
             await wait(400);
           }
